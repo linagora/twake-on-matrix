@@ -2,6 +2,8 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # nightly.yaml dispatches this workflow on a nightly tag.
+  workflow_dispatch:
 
 env:
   FLUTTER_VERSION: 3.47.8
@@ -12,6 +14,7 @@ name: Release
 jobs:
   release_mobile:
     name: Release on mobile
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ${{ matrix.runner }}
     environment: prod
 
@@ -144,7 +147,7 @@ jobs:
   # (Settings > Secrets and variables > Actions > Variables), once match is seeded.
   release_macos:
     name: Release on macOS
-    if: vars.MACOS_TESTFLIGHT_ENABLED == 'true'
+    if: vars.MACOS_TESTFLIGHT_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
     runs-on: xcode-27
     environment: prod
 
@@ -208,6 +211,7 @@ jobs:
 
   release_github:
     name: Release on Github
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
     runs-on: ubuntu-latest
     needs:
       - release_mobile

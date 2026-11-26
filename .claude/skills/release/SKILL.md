@@ -84,7 +84,7 @@ CHANGELOG rules (enforced):
 
 To collect commit messages since last tag:
 ```bash
-git log $(git describe --tags --abbrev=0)..HEAD --oneline
+git log $(git describe --tags --abbrev=0 --exclude '*-nightly*')..HEAD --oneline
 ```
 
 ### Step 3 — Bump version in pubspec.yaml

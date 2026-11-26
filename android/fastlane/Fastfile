@@ -21,7 +21,7 @@ platform :android do
       json_key: "./keys.json"
     )
     last_version = versions[0].to_i
-    version_name = last_git_tag.gsub("v", "")
+    version_name = last_git_tag.sub(/\Av/, "").sub(/-.*/, "")
     Dir.chdir("../..") do
       re = /version:\s([0-9]*\.[0-9]*\.[0-9]*)\+[0-9]*/i
       config = File.read("./pubspec.yaml")

@@ -1,0 +1,45 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  tag_and_release:
+    name: Tag main and start the release
+    runs-on: ubuntu-latest
+    if: github.repository == 'linagora/twake-on-matrix' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # The script needs every tag.
+          fetch-depth: 0
+
+      # The prod environment only accepts version tags, and a tag pushed with
+      # GITHUB_TOKEN triggers nothing: release.yaml has to be dispatched.
+      - name: Tag and dispatch release.yaml
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(./scripts/nightly-tag.sh)
+          if [ -z "$tag" ]; then
+            echo "::notice::HEAD already has a nightly tag, nothing to release"
+            exit 0
+          fi
+          git tag "$tag"
+          git push origin "refs/tags/$tag"
+          if ! gh workflow run release.yaml --ref "$tag"; then
+            # A leftover tag would make the next run skip this commit.
+            git push origin --delete "refs/tags/$tag"
+            exit 1
+          fi
