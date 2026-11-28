@@ -8,8 +8,9 @@ part 'matrix_profile_providers.g.dart';
 /// The Matrix SDK sits behind this provider: consumers never touch
 /// `Matrix.of(context).client` to resolve a profile.
 ///
-/// Rebuilds only when the `Client` instance changes.
-@riverpod
+/// Rebuilds only when the `Client` instance changes. Kept alive like the
+/// client it wraps, so session-wide readers can use it.
+@Riverpod(keepAlive: true)
 MatrixProfileDatasource matrixProfileDatasource(Ref ref) {
   final client = ref.watch(activeMatrixClientProvider);
   return MatrixProfileDatasourceImpl(client);

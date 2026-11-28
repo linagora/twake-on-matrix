@@ -1,30 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 
-/// The notifiers start as the real controller seeds them: nothing loaded.
+import 'settings_fakes.dart';
+
+const _userId = '@alice:example.org';
+
 class _FakeController extends Fake implements SettingsController {
-  @override
-  final ValueNotifier<Uri?> avatarUriNotifier = ValueNotifier(null);
-
-  @override
-  final ValueNotifier<String?> displayNameNotifier = ValueNotifier(null);
-
-  @override
-  final ValueNotifier<bool?> showChatBackupSwitch = ValueNotifier(null);
-
-  @override
-  final ValueNotifier<bool> backupStateLoading = ValueNotifier(true);
-
   @override
   final ValueNotifier<SettingEnum?> optionsSelectNotifier = ValueNotifier(null);
 
@@ -42,30 +38,45 @@ class _FakeController extends Fake implements SettingsController {
       '_FakeController';
 }
 
-/// Pumps [SettingsView] over a fake controller and reads what it shows.
+/// Pumps [SettingsView] over the account and profile fakes, and reads what
+/// it shows. The backup state comes from the account, the profile from the
+/// profile port.
 class _SettingsViewScreen {
-  const _SettingsViewScreen(this.tester, this.controller);
+  _SettingsViewScreen(this.tester, {List<Future<MatrixUserProfile?>>? profiles})
+    : profiles = FakeProfiles(profiles ?? const []);
 
   final WidgetTester tester;
-  final _FakeController controller;
+  final FakeProfiles profiles;
+  final client = FakeSettingsClient(_userId);
 
   Future<void> pump({bool twakeSupported = false}) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [twakeSupportedProvider.overrideWithValue(twakeSupported)],
+        overrides: [
+          twakeSupportedProvider.overrideWithValue(twakeSupported),
+          activeMatrixClientProvider.overrideWith((ref) => client),
+          matrixProfileDatasourceProvider.overrideWithValue(profiles),
+        ],
         child: MaterialApp(
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
           home: SettingsView(
-            controller,
-            mxid: '@alice:example.org',
+            _FakeController(),
+            mxid: _userId,
             fallbackDisplayName: 'alice',
           ),
         ),
       ),
     );
     await tester.pump();
+  }
+
+  /// Lets the backup check and the profile lookup end.
+  Future<void> settle() async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
   }
 
   String? get avatarName => tester.widget<Avatar>(find.byType(Avatar)).name;
@@ -87,70 +98,79 @@ class _SettingsViewScreen {
 }
 
 void main() {
-  late _FakeController controller;
-
-  setUp(() {
-    GetIt.instance.registerSingleton(ResponsiveUtils());
-    controller = _FakeController();
-  });
+  setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
 
   tearDown(() => GetIt.instance.reset());
 
   testWidgets('backup state not known yet: a loading tile, no switch', (
     tester,
   ) async {
-    await _SettingsViewScreen(tester, controller).pump();
+    final screen = _SettingsViewScreen(tester);
+    screen.client.accountDataLoading = Completer<void>().future;
+    await screen.pump();
 
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    // Ends the pending timeout of the held check.
+    await tester.pump(SettingsController.backupCheckTimeout);
   });
 
   testWidgets('backup check ended without a result: the switch is off', (
     tester,
   ) async {
-    await _SettingsViewScreen(tester, controller).pump();
+    final screen = _SettingsViewScreen(tester);
+    screen.client.encryptionEnabled = false;
+    await screen.pump();
+    await screen.settle();
 
-    controller.backupStateLoading.value = false;
-    await tester.pump();
-
-    _SettingsViewScreen(tester, controller).expectUnknownBackupSwitch();
+    screen.expectUnknownBackupSwitch();
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('backup state known: the switch replaces the loading tile', (
     tester,
   ) async {
-    await _SettingsViewScreen(tester, controller).pump();
+    final screen = _SettingsViewScreen(tester);
+    await screen.pump();
+    await screen.settle();
 
-    controller.showChatBackupSwitch.value = false;
-    await tester.pump();
-
-    _SettingsViewScreen(tester, controller).expectBackupSwitchOn();
+    screen.expectBackupSwitchOn();
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
   testWidgets('profile not loaded yet: the avatar uses the fallback name', (
     tester,
   ) async {
-    await _SettingsViewScreen(tester, controller).pump();
+    final screen = _SettingsViewScreen(tester);
+    await screen.pump();
 
-    expect(_SettingsViewScreen(tester, controller).avatarName, 'alice');
+    expect(screen.avatarName, 'alice');
   });
 
   testWidgets('display name loaded without a picture: the avatar follows it', (
     tester,
   ) async {
-    await _SettingsViewScreen(tester, controller).pump();
+    final screen = _SettingsViewScreen(
+      tester,
+      profiles: [
+        Future.value(
+          const MatrixUserProfile(
+            matrixId: _userId,
+            displayName: 'Alice Martin',
+          ),
+        ),
+      ],
+    );
+    await screen.pump();
+    await screen.settle();
 
-    controller.displayNameNotifier.value = 'Alice Martin';
-    await tester.pump();
-
-    expect(_SettingsViewScreen(tester, controller).avatarName, 'Alice Martin');
+    expect(screen.avatarName, 'Alice Martin');
     expect(find.text('Alice Martin'), findsOneWidget);
   });
 
   testWidgets('account with a ToM server: no backup row', (tester) async {
-    await _SettingsViewScreen(tester, controller).pump(twakeSupported: true);
+    await _SettingsViewScreen(tester).pump(twakeSupported: true);
 
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);

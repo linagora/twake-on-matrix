@@ -78,6 +78,9 @@ class _SettingsScreen {
   Client? _active;
   late MatrixState _matrix;
 
+  /// The failures sent to the app's failure report.
+  final _failures = <Object>[];
+
   Future<void> pump(Client client) async {
     _active = client;
     _matrix = _FakeMatrix(client);
@@ -90,6 +93,9 @@ class _SettingsScreen {
         overrides: [
           activeMatrixClientProvider.overrideWith((ref) => _active),
           twakeSupportedProvider.overrideWithValue(false),
+          reportFailureProvider.overrideWithValue(
+            (error, _, _) => _failures.add(error),
+          ),
         ],
         child: Provider<MatrixState>.value(
           value: _matrix,
@@ -118,25 +124,18 @@ class _SettingsScreen {
   /// Starts a second backup check that waits on the returned completer, and
   /// expects the loading tile while it runs.
   ///
-  /// The check is an `async void`: its error reaches the zone that starts it,
-  /// so that zone records what it throws. The completer is created in the same
-  /// zone, because an error does not cross into another error zone.
-  Future<({Completer<void> accountData, List<Object> errors})>
-  startHeldCheck() async {
+  /// What the check throws is read with [reported].
+  Future<Completer<void>> startHeldCheck() async {
     final client = _FakeClient();
     await pump(client);
     await tester.pump();
 
-    late final Completer<void> accountData;
-    final errors = <Object>[];
-    runZonedGuarded(() {
-      accountData = Completer<void>();
-      client.accountDataLoading = accountData.future;
-      tester.state<SettingsController>(find.byType(Settings)).checkBootstrap();
-    }, (error, _) => errors.add(error));
+    final accountData = Completer<void>();
+    client.accountDataLoading = accountData.future;
+    tester.state<SettingsController>(find.byType(Settings)).checkBootstrap();
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    return (accountData: accountData, errors: errors);
+    return accountData;
   }
 
   void expectSwitchOffAndNoLoadingTile() {
@@ -149,14 +148,21 @@ class _SettingsScreen {
   /// Closes the screen while a check is held, then ends the check, with
   /// [error] when given. Returns what the check threw.
   Future<List<Object>> closeDuringCheck([Object? error]) async {
-    final check = await startHeldCheck();
+    final accountData = await startHeldCheck();
     await tester.pumpWidget(const SizedBox());
-    error == null
-        ? check.accountData.complete()
-        : check.accountData.completeError(error);
+    error == null ? accountData.complete() : accountData.completeError(error);
     await tester.pump();
-    return check.errors;
+    return reported();
   }
+
+  /// What the check reported, whichever way: the zone that started it, the
+  /// Flutter error report (where provider errors go), or the app's failure
+  /// report. A failure must be reported once, not lost.
+  List<Object> reported([List<Object> zoneErrors = const []]) => [
+    ...zoneErrors,
+    ?tester.takeException(),
+    ..._failures,
+  ];
 
   /// Starts a check on a screen that is already closed. Returns what it threw.
   Future<List<Object>> checkAfterClose() async {
@@ -167,7 +173,7 @@ class _SettingsScreen {
     final errors = <Object>[];
     runZonedGuarded(controller.checkBootstrap, (e, _) => errors.add(e));
     await tester.pump();
-    return errors;
+    return reported(errors);
   }
 }
 
@@ -324,23 +330,24 @@ void main() {
 
   testWidgets('a failed check: an error, the switch is off', (tester) async {
     final error = StateError('account data');
-    final check = await _SettingsScreen(tester).startHeldCheck();
+    final screen = _SettingsScreen(tester);
+    final accountData = await screen.startHeldCheck();
 
-    check.accountData.completeError(error);
+    accountData.completeError(error);
     await tester.pump();
 
-    expect(check.errors, [error]);
-    _SettingsScreen(tester).expectSwitchOffAndNoLoadingTile();
+    expect(screen.reported(), [error]);
+    screen.expectSwitchOffAndNoLoadingTile();
   });
 
   testWidgets('a check that never ends: the switch is off', (tester) async {
     final screen = _SettingsScreen(tester);
-    final check = await screen.startHeldCheck();
+    await screen.startHeldCheck();
 
     await tester.pump(SettingsController.backupCheckTimeout);
     await tester.pump();
 
-    expect(check.errors, isEmpty);
+    expect(screen.reported(), isEmpty);
     screen.expectSwitchOffAndNoLoadingTile();
   });
 

@@ -9,6 +9,8 @@ import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/settings_state_providers.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -39,6 +41,13 @@ class SettingsView extends ConsumerWidget {
     final appbarTheme = theme.appBarTheme;
     final textTheme = theme.textTheme;
     final colorScheme = theme.colorScheme;
+    final userId = ref.watch(activeMatrixClientProvider)?.userID;
+    final profile = userId == null
+        ? null
+        : ref.watch(ownProfileControllerProvider(userId)).value;
+    final displayName = profile?.displayName ?? fallbackDisplayName;
+    final avatarUrl = profile?.avatarUrl;
+    final backupState = ref.watch(chatBackupStateControllerProvider);
 
     return Scaffold(
       extendBody: true,
@@ -70,39 +79,24 @@ class SettingsView extends ConsumerWidget {
                     padding: SettingsViewStyle.itemBuilderPadding,
                     child: Row(
                       children: [
-                        // The initials come from the display name, so the
-                        // avatar follows both notifiers.
-                        ListenableBuilder(
-                          listenable: Listenable.merge([
-                            controller.avatarUriNotifier,
-                            controller.displayNameNotifier,
-                          ]),
-                          builder: (context, _) {
-                            final avatarUrl =
-                                controller.avatarUriNotifier.value;
-                            return Padding(
-                              padding: SettingsViewStyle.avatarPadding,
-                              child: Material(
-                                elevation:
-                                    appbarTheme.scrolledUnderElevation ?? 4,
-                                shadowColor: appbarTheme.shadowColor,
-                                shape: RoundedRectangleBorder(
-                                  side: BorderSide(color: theme.dividerColor),
-                                  borderRadius: .circular(
-                                    AvatarStyle.defaultSize,
-                                  ),
-                                ),
-                                child: Avatar(
-                                  mxContent: avatarUrl,
-                                  name:
-                                      controller.displayNameNotifier.value ??
-                                      fallbackDisplayName,
-                                  size: AvatarStyle.defaultSize,
-                                  fontSize: SettingsViewStyle.fontSizeAvatar,
-                                ),
-                              ),
-                            );
-                          },
+                        Padding(
+                          padding: SettingsViewStyle.avatarPadding,
+                          child: Material(
+                            elevation: appbarTheme.scrolledUnderElevation ?? 4,
+                            shadowColor: appbarTheme.shadowColor,
+                            shape: RoundedRectangleBorder(
+                              side: BorderSide(color: theme.dividerColor),
+                              borderRadius: .circular(AvatarStyle.defaultSize),
+                            ),
+                            child: Avatar(
+                              mxContent: avatarUrl == null
+                                  ? null
+                                  : Uri.tryParse(avatarUrl),
+                              name: displayName,
+                              size: AvatarStyle.defaultSize,
+                              fontSize: SettingsViewStyle.fontSizeAvatar,
+                            ),
+                          ),
                         ),
                         Expanded(
                           child: Row(
@@ -113,19 +107,13 @@ class SettingsView extends ConsumerWidget {
                                   mainAxisAlignment: .center,
                                   crossAxisAlignment: .start,
                                   children: [
-                                    ValueListenableBuilder(
-                                      valueListenable:
-                                          controller.displayNameNotifier,
-                                      builder: (context, displayName, _) {
-                                        return Text(
-                                          displayName ?? fallbackDisplayName,
-                                          style: textTheme.titleLarge?.copyWith(
-                                            color: colorScheme.onSurface,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        );
-                                      },
+                                    Text(
+                                      displayName,
+                                      style: textTheme.titleLarge?.copyWith(
+                                        color: colorScheme.onSurface,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
                                       mxid,
@@ -161,37 +149,27 @@ class SettingsView extends ConsumerWidget {
               ),
             ),
             if (!ref.watch(twakeSupportedProvider))
-              ListenableBuilder(
-                listenable: Listenable.merge([
-                  controller.showChatBackupSwitch,
-                  controller.backupStateLoading,
-                ]),
-                builder: (_, child) {
-                  final backUpAvailable = controller.showChatBackupSwitch.value;
-                  // Still checking: show the loading tile, not an off switch.
-                  if (backUpAvailable == null &&
-                      controller.backupStateLoading.value) {
-                    return child!;
-                  }
-                  return SwitchListTile(
-                    controlAffinity: .trailing,
-                    contentPadding: SettingsViewStyle.backupSwitchPadding,
-                    value: backUpAvailable == false,
-                    secondary: const Icon(Icons.backup_outlined),
-                    title: Text(l10n.chatBackup),
-                    // Unknown state: no action, a tap must not confirm that
-                    // the backup is enabled.
-                    onChanged: backUpAvailable == null
-                        ? null
-                        : controller.firstRunBootstrapAction,
-                  );
-                },
-                child: ListTile(
+              // Still checking: show the loading tile, not an off switch.
+              if (!backupState.hasValue ||
+                  (backupState.isLoading && backupState.value == null))
+                ListTile(
                   leading: const Icon(Icons.backup_outlined),
                   title: Text(l10n.chatBackup),
                   trailing: const CircularProgressIndicator.adaptive(),
+                )
+              else
+                SwitchListTile(
+                  controlAffinity: .trailing,
+                  contentPadding: SettingsViewStyle.backupSwitchPadding,
+                  value: backupState.value == false,
+                  secondary: const Icon(Icons.backup_outlined),
+                  title: Text(l10n.chatBackup),
+                  // Unknown state: no action, a tap must not confirm that
+                  // the backup is enabled.
+                  onChanged: backupState.value == null
+                      ? null
+                      : controller.firstRunBootstrapAction,
                 ),
-              ),
             Column(
               children: controller.getListSettingItem.map((SettingEnum item) {
                 return Column(
