@@ -13,6 +13,9 @@ class SettingsViewStyle {
   static EdgeInsetsDirectional itemBuilderPadding =
       const EdgeInsetsDirectional.only(top: 16.0, bottom: 16.0, start: 8.0);
 
+  static EdgeInsetsDirectional itemBuilderPaddingCompact =
+      const EdgeInsetsDirectional.only(top: 6.0, bottom: 6.0, start: 8.0);
+
   static EdgeInsetsDirectional leadingItemBuilderPadding =
       const EdgeInsetsDirectional.only(end: 8);
 
@@ -39,6 +42,7 @@ class SettingsViewStyle {
   static EdgeInsets profileItemDividerPadding(BuildContext context) =>
       EdgeInsets.only(right: responsiveUtils.isMobile(context) ? 0 : 16.0);
   static const double settingsItemHeight = 80;
+  static const double settingsItemHeightCompact = 56;
 
   static const double maxWidthCancelButton = 127;
 }

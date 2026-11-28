@@ -1,8 +1,11 @@
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view_style.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
-class SettingsItemBuilder extends StatelessWidget {
+class SettingsItemBuilder extends ConsumerWidget {
   final String title;
   final Color? titleColor;
   final Color? leadingIconColor;
@@ -35,15 +38,26 @@ class SettingsItemBuilder extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final compact = ref.watch(
+      displayPreferencesProvider.select(
+        (preferences) => preferences.density == ChatListDensity.compact,
+      ),
+    );
     return TwakeInkWell(
       isSelected: isSelected,
       onTap: onTap,
       key: key,
       child: SizedBox(
-        height: height ?? SettingsViewStyle.settingsItemHeight,
+        height:
+            height ??
+            (compact
+                ? SettingsViewStyle.settingsItemHeightCompact
+                : SettingsViewStyle.settingsItemHeight),
         child: Padding(
-          padding: SettingsViewStyle.itemBuilderPadding,
+          padding: compact
+              ? SettingsViewStyle.itemBuilderPaddingCompact
+              : SettingsViewStyle.itemBuilderPadding,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
