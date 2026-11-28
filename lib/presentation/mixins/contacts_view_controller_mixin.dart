@@ -132,16 +132,11 @@ mixin class ContactsViewControllerMixin {
     _unifiedContactsSubscription?.close();
     _unifiedContactsSubscription = container.listen(
       contactsControllerProvider,
-      (previous, next) {
-        next.whenData((contacts) {
-          _unifiedContacts = contacts;
-          _refreshAllContacts(
-            context: context,
-            client: client,
-            matrixLocalizations: matrixLocalizations,
-          );
-        });
-      },
+      (previous, next) => _refreshAllContacts(
+        context: context,
+        client: client,
+        matrixLocalizations: matrixLocalizations,
+      ),
       fireImmediately: true,
     );
   }
@@ -436,14 +431,31 @@ mixin class ContactsViewControllerMixin {
     );
   }
 
+  /// Renders the store snapshot already loaded, so a reopened tab shows its
+  /// contacts on the first frame instead of waiting for the listener.
+  void seedContactsFromStore(BuildContext context) {
+    if (!_syncUnifiedContacts(context)) return;
+    final keyword = _debouncer.value.trim();
+    _refreshContacts(keyword);
+    _refreshPhoneBookContacts(keyword);
+  }
+
+  /// Copies the store snapshot. False while the store has not emitted yet:
+  /// an empty list then would be a fake "no contacts" result.
+  bool _syncUnifiedContacts(BuildContext context) {
+    final store = _tryContainer(context)?.read(contactsControllerProvider);
+    if (store == null) return true;
+    if (store.isLoading && !store.hasValue) return false;
+    _unifiedContacts = store.value ?? _unifiedContacts;
+    return true;
+  }
+
   void _refreshAllContacts({
     required BuildContext context,
     required Client client,
     required MatrixLocalizations matrixLocalizations,
   }) {
-    _unifiedContacts =
-        _tryContainer(context)?.read(contactsControllerProvider).value ??
-        _unifiedContacts;
+    if (!_syncUnifiedContacts(context)) return;
     final keyword = _debouncer.value.trim();
     _refreshContacts(keyword);
     _refreshPhoneBookContacts(keyword);

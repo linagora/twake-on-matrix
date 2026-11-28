@@ -52,6 +52,7 @@ class ContactsTabController extends ConsumerState<ContactsTab>
   @override
   void initState() {
     super.initState();
+    seedContactsFromStore(context);
     // The well-known can land after contacts without a Matrix ID were hidden.
     _invitationEnabledSubscription = ref.listenManual(
       loginHomeserverSummaryProvider.select(

@@ -18,10 +18,12 @@ class SliverEmptyContacts extends StatelessWidget {
         controller.presentationRecentContactNotifier,
       ]),
       builder: (context, _) {
-        if (controller.isLoadingContacts || controller.hasVisibleContacts) {
+        final keyword = controller.textEditingController.text;
+        if (controller.isLoadingContacts ||
+            controller.hasVisibleContacts ||
+            (keyword.isEmpty && controller.isWaitingContacts)) {
           return const SliverToBoxAdapter();
         }
-        final keyword = controller.textEditingController.text;
         if (keyword.isEmpty) {
           return SliverToBoxAdapter(
             child: EmptyContactBody(
