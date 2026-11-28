@@ -11,6 +11,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_bar.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 
 import '../../../fake_client.dart';
 import '../../../pages/activity/activity_test_support.dart';
@@ -140,6 +141,7 @@ void main() {
   _openTests();
   _closeTests();
   _alignmentTests();
+  _centringTests();
   _narrowPhoneTests();
 }
 
@@ -346,6 +348,59 @@ void _alignmentTests() {
         }),
       );
     }
+  });
+}
+
+// Report of 2026-11-28 (screenshots, iPhone and Android): in the open field
+// the search icon and « Recherche » sit in the upper part of the capsule, an
+// empty band below them.
+void _centringTests() {
+  group('FloatingNavigationBar search, open: centred in its capsule', () {
+    testWidgets(
+      'THEN the search icon and the placeholder are vertically centred in '
+      'the field capsule, level with the close icon',
+      (tester) async {
+        final search = await _pumpBar(tester, appTheme: true);
+        search.open.value = true;
+        await tester.pump(const Duration(milliseconds: 450));
+        await tester.pumpAndSettle();
+
+        Finder inField(Finder matching) =>
+            find.descendant(of: find.byKey(_searchField), matching: matching);
+        final capsule = find
+            .ancestor(
+              of: find.byKey(_searchField),
+              matching: find.byType(FloatingCapsule),
+            )
+            .first;
+        final capsuleRect = tester.getRect(capsule);
+        final capsuleY = capsuleRect.center.dy;
+        final iconY = tester.getCenter(inField(find.byIcon(Icons.search))).dy;
+        final hintY = tester.getCenter(inField(find.text('Search'))).dy;
+        final closeY = tester
+            .getCenter(
+              find.descendant(
+                of: find.byKey(_closeButton),
+                matching: find.byIcon(Icons.close),
+              ),
+            )
+            .dy;
+        final fieldRect = tester.getRect(find.byKey(_searchField));
+        final report =
+            'capsule $capsuleRect (centre $capsuleY), field $fieldRect, '
+            'icon $iconY, hint $hintY, close $closeY';
+
+        expect(capsuleRect.height, FloatingNavigationBar.height);
+        expect(iconY, moreOrLessEquals(capsuleY, epsilon: 1), reason: report);
+        expect(hintY, moreOrLessEquals(capsuleY, epsilon: 1), reason: report);
+        expect(iconY, moreOrLessEquals(closeY, epsilon: 1), reason: report);
+        expect(hintY, moreOrLessEquals(closeY, epsilon: 1), reason: report);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
   });
 }
 

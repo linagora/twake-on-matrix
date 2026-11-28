@@ -200,9 +200,12 @@ class FloatingNavigationBar extends StatelessWidget {
                               alignment: AlignmentDirectional.centerStart,
                               minWidth: fieldWidth,
                               maxWidth: fieldWidth,
-                              child: _SearchField(
-                                query: searchQuery!,
-                                suffix: searchSuffix,
+                              // Its own height, on the capsule's centre.
+                              child: Center(
+                                child: _SearchField(
+                                  query: searchQuery!,
+                                  suffix: searchSuffix,
+                                ),
                               ),
                             )
                           : IgnorePointer(
