@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -9,8 +12,13 @@ import 'package:twake_chat/pages/chat/seen_readers.dart';
 import 'package:twake_chat/pages/personalize/personalize_choices.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_bar.dart';
+import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/option_cards/option_cards.dart';
+import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
+import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_navigation_icon.dart';
 
+part 'personalize_mini_bar.dart';
 part 'personalize_step_body.dart';
 part 'personalize_step_cards.dart';
 
@@ -92,42 +100,47 @@ class _MiniRoomList extends StatelessWidget {
   }
 }
 
-/// [child] (the rooms) with a drawn search above it (collapsing) or below it
-/// (bottom bar); alone when [style] is null.
+/// [child] (the rooms) with a drawn tab bar below it, and a drawn search: the
+/// field above the rooms (collapsing) or the button of the bar (bottom bar);
+/// alone when [style] is null. [animated] loops the opening of the bar search.
 class _WithSearch extends StatelessWidget {
-  const _WithSearch({required this.style, required this.child});
+  const _WithSearch({
+    required this.style,
+    required this.child,
+    this.animated = false,
+  });
 
   final ChatListSearchStyle? style;
   final Widget child;
+  final bool animated;
 
   @override
   Widget build(BuildContext context) {
     final style = this.style;
     if (style == null) return child;
     final scheme = Theme.of(context).colorScheme;
-    final search = switch (style) {
-      ChatListSearchStyle.bottomBar => Align(
-        alignment: Alignment.centerRight,
-        child: Icon(Icons.search, size: 16, color: scheme.primary),
-      ),
-      ChatListSearchStyle.collapsing => Container(
-        height: 18,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest,
-          borderRadius: const BorderRadius.all(Radius.circular(9)),
-        ),
-        child: Icon(Icons.search, size: 12, color: scheme.onSurfaceVariant),
-      ),
-    };
+    final bottom = style == ChatListSearchStyle.bottomBar;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: [
-        if (style == ChatListSearchStyle.collapsing) search,
+        if (!bottom)
+          Container(
+            key: const ValueKey('personalize-mini-search-field-top'),
+            height: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: const BorderRadius.all(Radius.circular(9)),
+            ),
+            child: Icon(Icons.search, size: 12, color: scheme.onSurfaceVariant),
+          ),
         Expanded(child: child),
-        if (style == ChatListSearchStyle.bottomBar) search,
+        KeyedSubtree(
+          key: const ValueKey('personalize-mini-tabs'),
+          child: _MiniTabBar(search: bottom, animated: animated),
+        ),
       ],
     );
   }
