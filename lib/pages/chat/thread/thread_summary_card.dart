@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/thread/thread_resolved_mark.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
@@ -88,10 +90,11 @@ class ThreadSummaryCard extends StatelessWidget {
                     _Faces(faces: faces, ring: _bubbleColor),
                     const SizedBox(width: LinagoraSpacing.base),
                   ],
-                  Icon(
-                    Icons.forum_outlined,
-                    size: ThreadSummaryCardStyle.iconSize,
-                    color: primary,
+                  SvgPicture.asset(
+                    Assets.images.icThread.path,
+                    width: ThreadSummaryCardStyle.iconSize,
+                    height: ThreadSummaryCardStyle.iconSize,
+                    colorFilter: ColorFilter.mode(primary, BlendMode.srcIn),
                   ),
                   const SizedBox(width: LinagoraSpacing.base * 0.5),
                   Flexible(

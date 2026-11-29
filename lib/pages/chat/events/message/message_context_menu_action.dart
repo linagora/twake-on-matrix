@@ -115,7 +115,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.reply:
         return null;
       case MessageContextMenuAction.startThread:
-        return Icons.forum_outlined;
+        return null;
       case MessageContextMenuAction.forward:
         return Icons.shortcut;
       case MessageContextMenuAction.copy:
@@ -150,6 +150,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.reply:
         return Assets.images.icReply.path;
       case MessageContextMenuAction.startThread:
+        return Assets.images.icThread.path;
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
       case MessageContextMenuAction.copy:
