@@ -1,4 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/domain/personalization/room_sections.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -57,6 +60,15 @@ class _RoomListSliver extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final content = ref.watch(roomListContentProvider(activeRoomId));
+    final bySections = ref.watch(
+      displayPreferencesProvider.select(
+        (preferences) => preferences.roomOrder == RoomOrder.sections,
+      ),
+    );
+    // Like the joinable sub-spaces, the add line stays out of a filter chip.
+    final showsAddRows = ref.watch(
+      shownRoomListFilterProvider.select((view) => view.showsJoinableSubspaces),
+    );
     final entryById = {for (final entry in content.visible) entry.id: entry};
     return ChatListSortRooms(
       rooms: rooms,
@@ -67,11 +79,16 @@ class _RoomListSliver extends ConsumerWidget {
           return const SliverToBoxAdapter();
         }
         final roomById = {for (final room in sortedRooms) room.id: room};
-        final rows = buildRoomListRows(
-          <RoomListEntry>[for (final room in sortedRooms) ?entryById[room.id]],
-          foldedSpaceIds: content.foldedSpaceIds,
-          joinableBySpace: content.joinableBySpace,
-        );
+        final visible = <RoomListEntry>[
+          for (final room in sortedRooms) ?entryById[room.id],
+        ];
+        final rows =
+            (bySections ? buildSectionedRoomListRows : buildRoomListRows)(
+              visible,
+              foldedSpaceIds: content.foldedSpaceIds,
+              joinableBySpace: content.joinableBySpace,
+              showsAddRows: showsAddRows,
+            );
         final indexByKey = {
           for (final (index, row) in rows.indexed) row.key: index,
         };
@@ -87,10 +104,18 @@ class _RoomListSliver extends ConsumerWidget {
               final RoomListAddRow row => AddToSpaceRow(
                 key: ValueKey(row.key),
                 depth: row.depth,
-                onTap: () => controller.goToNewGroupChat(
+                onAddRoom: () => controller.goToNewGroupChat(
                   context,
                   parentSpaceId: row.spaceId,
                 ),
+                onAddSubspace: () => controller.goToNewSpace(
+                  context,
+                  parentSpaceId: row.spaceId,
+                ),
+              ),
+              final RoomListSectionTitleRow row => _SectionTitle(
+                key: ValueKey(row.key),
+                kind: row.kind,
               ),
               final RoomListJoinableRow row => JoinableSubspaceRow(
                 key: ValueKey(row.key),
@@ -122,6 +147,31 @@ class _RoomListSliver extends ConsumerWidget {
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle({super.key, required this.kind});
+
+  final RoomSectionKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    return Padding(
+      padding: ChatListViewStyle.paddingSectionTitle,
+      child: Text(
+        switch (kind) {
+          RoomSectionKind.unread => l10n.unread,
+          RoomSectionKind.spaces => l10n.roomSectionSpaces,
+          RoomSectionKind.directs => l10n.directChats,
+          RoomSectionKind.groups => l10n.groups,
+        },
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
 class _RoomRow extends ConsumerWidget {
   const _RoomRow({
     super.key,
@@ -145,7 +195,6 @@ class _RoomRow extends ConsumerWidget {
       fold: row.fold,
       roomCount: row.roomCount,
       unreadCount: row.unreadCount,
-      mentionCount: row.mentionCount,
       onToggleFold: () => ref
           .read(foldedSpacesControllerProvider.notifier)
           .toggle(row.entry.id),

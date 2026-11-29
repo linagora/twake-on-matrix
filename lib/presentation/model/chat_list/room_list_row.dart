@@ -1,3 +1,5 @@
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/domain/personalization/room_sections.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/space_models.dart';
 import 'package:twake_chat/domain/spaces/space_tree.dart';
@@ -30,7 +32,6 @@ class RoomListSpaceRow extends RoomListRow {
     required this.fold,
     required this.roomCount,
     required this.unreadCount,
-    required this.mentionCount,
   });
 
   final RoomListEntry entry;
@@ -39,7 +40,6 @@ class RoomListSpaceRow extends RoomListRow {
   /// The joined rooms under it at any depth, folded or not.
   final int roomCount;
   final int unreadCount;
-  final int mentionCount;
 }
 
 /// A sub-space the user may join, under its space.
@@ -62,6 +62,14 @@ class RoomListAddRow extends RoomListRow {
   final String spaceId;
 }
 
+/// The title of a section of the room order « sections ».
+class RoomListSectionTitleRow extends RoomListRow {
+  RoomListSectionTitleRow(this.kind)
+    : super(key: 'section:${kind.name}', depth: 0);
+
+  final RoomSectionKind kind;
+}
+
 /// The list as it shows: the pinned rooms, then every room by its place in
 /// [visible], each space with its rooms under it, at the place of its most
 /// recent room.
@@ -69,13 +77,67 @@ List<RoomListRow> buildRoomListRows(
   List<RoomListEntry> visible, {
   Set<String> foldedSpaceIds = const {},
   Map<String, List<SpaceChannel>> joinableBySpace = const {},
+  bool showsAddRows = true,
 }) {
+  final (:pinned, :placed) = _arrange(
+    visible,
+    foldedSpaceIds,
+    joinableBySpace,
+    showsAddRows,
+  );
+  return [...pinned, ...placed];
+}
+
+/// The list in the room order « sections »: the pinned rooms first, as in
+/// [buildRoomListRows], then each section after its title row. The spaces keep
+/// their rooms under them; a room in a space is not listed again.
+List<RoomListRow> buildSectionedRoomListRows(
+  List<RoomListEntry> visible, {
+  Set<String> foldedSpaceIds = const {},
+  Map<String, List<SpaceChannel>> joinableBySpace = const {},
+  bool showsAddRows = true,
+}) {
+  final byId = {for (final entry in visible) entry.id: entry};
+  bool inSpace(RoomListEntry entry) =>
+      !entry.isDirect && parentSpaceOf(entry, byId) != null;
+  final (:pinned, placed: spaces) = _arrange(
+    [
+      for (final entry in visible)
+        if (entry.isFavourite || entry.isSpace || inSpace(entry)) entry,
+    ],
+    foldedSpaceIds,
+    joinableBySpace,
+    showsAddRows,
+  );
+  final sections = roomSections([
+    for (final entry in visible)
+      if (!entry.isFavourite && !inSpace(entry)) entry,
+  ], RoomOrder.sections);
+  return [
+    ...pinned,
+    for (final section in sections) ...[
+      RoomListSectionTitleRow(section.kind!),
+      if (section.kind == RoomSectionKind.spaces)
+        ...spaces
+      else
+        for (final entry in section.entries)
+          RoomListRoomRow(entry, key: entry.id),
+    ],
+  ];
+}
+
+({List<RoomListRow> pinned, List<RoomListRow> placed}) _arrange(
+  List<RoomListEntry> visible,
+  Set<String> foldedSpaceIds,
+  Map<String, List<SpaceChannel>> joinableBySpace,
+  bool showsAddRows,
+) {
   final byId = {for (final entry in visible) entry.id: entry};
   final indexOf = {
     for (final (index, entry) in visible.indexed) entry.id: index,
   };
   List<RoomListRow> spaceRows(SpaceNode node) =>
-      _spaceRows(node, 0, foldedSpaceIds, joinableBySpace);
+      _spaceRows(node, 0, foldedSpaceIds, joinableBySpace, showsAddRows);
   // A pinned room stays in its space: the space keeps all its channels.
   final arranged = arrangeRooms([
     for (final entry in visible)
@@ -106,7 +168,7 @@ List<RoomListRow> buildRoomListRows(
         (indexOf[entry.id]!, [RoomListRoomRow(entry, key: entry.id)]),
   ]..sort((a, b) => a.$1.compareTo(b.$1));
 
-  return [...pinned, ...placed.expand((item) => item.$2)];
+  return (pinned: pinned, placed: [...placed.expand((item) => item.$2)]);
 }
 
 List<RoomListRow> _spaceRows(
@@ -114,6 +176,7 @@ List<RoomListRow> _spaceRows(
   int depth,
   Set<String> foldedSpaceIds,
   Map<String, List<SpaceChannel>> joinableBySpace,
+  bool showsAddRows,
 ) {
   // What the space listed a moment ago may be joined by now.
   final held = {for (final child in node.children) child.entry.id};
@@ -141,12 +204,17 @@ List<RoomListRow> _spaceRows(
           ? SpaceFold.open
           : SpaceFold.folded,
       unreadCount: counted.fold(0, (sum, e) => sum + e.unreadCount),
-      mentionCount: counted.fold(0, (sum, e) => sum + e.mentionCount),
     ),
     if (isOpen) ...[
       for (final child in node.children)
         if (child.entry.isSpace)
-          ..._spaceRows(child, depth + 1, foldedSpaceIds, joinableBySpace)
+          ..._spaceRows(
+            child,
+            depth + 1,
+            foldedSpaceIds,
+            joinableBySpace,
+            showsAddRows,
+          )
         else
           RoomListRoomRow(child.entry, key: child.entry.id, depth: depth + 1),
       for (final subspace in joinable)
@@ -155,7 +223,7 @@ List<RoomListRow> _spaceRows(
           parentSpaceId: node.entry.id,
           depth: depth + 1,
         ),
-      if (depth == 0 && node.entry.canAddChildren)
+      if (showsAddRows && depth == 0 && node.entry.canAddChildren)
         RoomListAddRow(node.entry.id, depth: 1),
     ],
   ];
