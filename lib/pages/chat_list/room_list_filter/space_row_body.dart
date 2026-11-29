@@ -24,7 +24,6 @@ class SpaceRowBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final small = Theme.of(context).textTheme.bodySmall;
     return Row(
       children: [
         Expanded(
@@ -39,14 +38,14 @@ class SpaceRowBody extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ListItemStyle.titleTextStyle().copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: ListItemStyle.titleTextStyle(),
                     ),
                   ),
                   if (isPinned)
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(start: 4),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: ChatListItemStyle.readIconGap,
+                      ),
                       child: Icon(
                         Icons.push_pin_outlined,
                         size: ChatListItemStyle.readIconSize,
@@ -58,7 +57,7 @@ class SpaceRowBody extends StatelessWidget {
               if (isInvitation)
                 Text(
                   l10n.invited,
-                  style: small?.copyWith(
+                  style: ListItemStyle.subtitleTextStyle().copyWith(
                     color: LinagoraSysColors.material().primary,
                   ),
                 )
@@ -73,7 +72,6 @@ class SpaceRowBody extends StatelessWidget {
                           text: l10n.spaceUnreadCount(space.unreadCount),
                           style: TextStyle(
                             color: LinagoraSysColors.material().primary,
-                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -81,7 +79,7 @@ class SpaceRowBody extends StatelessWidget {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: small,
+                  style: ListItemStyle.subtitleTextStyle(),
                 ),
             ],
           ),

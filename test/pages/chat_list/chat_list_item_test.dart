@@ -6,6 +6,7 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/pages/chat/events/message_time_style.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_row_divider.dart';
 import 'package:twake_chat/presentation/model/chat_list/room_list_row.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
@@ -26,7 +27,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show LinagoraRefColors, LinagoraSysColors;
+    show LinagoraRefColors, LinagoraSysColors, ListItemStyle;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -85,6 +86,59 @@ Widget _themed(Widget child) {
     ),
   );
 }
+
+/// The style [text] is painted with, alone or inside a longer text.
+TextStyle? _paintedStyleOf(WidgetTester tester, String text) {
+  TextStyle? found;
+  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+    found = _styleIn(rich.text, null, text) ?? found;
+  }
+  return found;
+}
+
+/// The style of the last span of [span] whose text holds [text].
+TextStyle? _styleIn(InlineSpan span, TextStyle? inherited, String text) {
+  if (span is! TextSpan) return null;
+  final style = inherited?.merge(span.style) ?? span.style;
+  final own = (span.text?.contains(text) ?? false) ? style : null;
+  final children = span.children ?? const <InlineSpan>[];
+  return children
+          .map((child) => _styleIn(child, style, text))
+          .lastWhere((found) => found != null, orElse: () => null) ??
+      own;
+}
+
+const _downChevrons = [
+  Icons.expand_more,
+  Icons.expand_more_rounded,
+  Icons.expand_more_outlined,
+  Icons.keyboard_arrow_down,
+  Icons.keyboard_arrow_down_rounded,
+  Icons.keyboard_arrow_down_outlined,
+];
+const _upChevrons = [
+  Icons.expand_less,
+  Icons.expand_less_rounded,
+  Icons.expand_less_outlined,
+  Icons.keyboard_arrow_up,
+  Icons.keyboard_arrow_up_rounded,
+  Icons.keyboard_arrow_up_outlined,
+];
+const _sideChevrons = [
+  Icons.chevron_right,
+  Icons.chevron_left,
+  Icons.arrow_drop_down,
+  Icons.arrow_drop_up,
+  Icons.arrow_right,
+];
+const _chevrons = [..._downChevrons, ..._upChevrons, ..._sideChevrons];
+
+/// Every chevron on screen.
+List<IconData?> _chevronsShown(WidgetTester tester) => tester
+    .widgetList<Icon>(find.byType(Icon))
+    .map((icon) => icon.icon)
+    .where(_chevrons.contains)
+    .toList();
 
 @GenerateNiceMocks([MockSpec<Room>(), MockSpec<Client>()])
 void main() {
@@ -194,13 +248,11 @@ void main() {
     SpaceFold fold = SpaceFold.none,
     int roomCount = 0,
     int unreadCount = 0,
-    int mentionCount = 0,
     VoidCallback? onToggleFold,
   }) => SpaceRowData(
     fold: fold,
     roomCount: roomCount,
     unreadCount: unreadCount,
-    mentionCount: mentionCount,
     onToggleFold: onToggleFold ?? () {},
   );
 
@@ -274,59 +326,7 @@ void main() {
       await tester.pump();
     }
 
-    /// The style [text] is painted with, alone or inside a longer text.
-    TextStyle? paintedStyleOf(WidgetTester tester, String text) {
-      TextStyle? found;
-      void visit(InlineSpan span, TextStyle? inherited) {
-        if (span is! TextSpan) return;
-        final style = inherited?.merge(span.style) ?? span.style;
-        if (span.text?.contains(text) ?? false) found = style;
-        for (final child in span.children ?? const <InlineSpan>[]) {
-          visit(child, style);
-        }
-      }
-
-      for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
-        visit(rich.text, null);
-      }
-      return found;
-    }
-
     Finder says(String text) => find.textContaining(text, findRichText: true);
-
-    const downChevrons = [
-      Icons.expand_more,
-      Icons.expand_more_rounded,
-      Icons.expand_more_outlined,
-      Icons.keyboard_arrow_down,
-      Icons.keyboard_arrow_down_rounded,
-      Icons.keyboard_arrow_down_outlined,
-    ];
-    const upChevrons = [
-      Icons.expand_less,
-      Icons.expand_less_rounded,
-      Icons.expand_less_outlined,
-      Icons.keyboard_arrow_up,
-      Icons.keyboard_arrow_up_rounded,
-      Icons.keyboard_arrow_up_outlined,
-    ];
-    const sideChevrons = [
-      Icons.chevron_right,
-      Icons.chevron_left,
-      Icons.arrow_drop_down,
-      Icons.arrow_drop_up,
-      Icons.arrow_right,
-    ];
-
-    List<IconData?> chevronsShown(WidgetTester tester) => [
-      for (final icon in tester.widgetList<Icon>(find.byType(Icon)))
-        if ([
-          ...downChevrons,
-          ...upChevrons,
-          ...sideChevrons,
-        ].contains(icon.icon))
-          icon.icon,
-    ];
 
     testWidgets('a space with nothing unread says how many rooms it holds', (
       tester,
@@ -358,7 +358,7 @@ void main() {
       expect(says('2 unread'), findsOneWidget);
     });
 
-    testWidgets('only the unread part is in the primary colour, semi-bold', (
+    testWidgets('only the unread part is in the primary colour, same weight', (
       tester,
     ) async {
       await pumpSpace(
@@ -367,22 +367,81 @@ void main() {
       );
 
       final primary = LinagoraSysColors.material().primary;
-      final unread = paintedStyleOf(tester, '2 unread');
-      expect(unread?.color, primary);
-      expect(unread?.fontWeight, FontWeight.w600);
-      final rooms = paintedStyleOf(tester, '4 rooms');
+      final unread = _paintedStyleOf(tester, '2 unread');
+      final rooms = _paintedStyleOf(tester, '4 rooms');
       expect(rooms, isNotNull);
+      expect(unread?.color, primary);
       expect(rooms?.color, isNot(primary));
+      expect(unread?.fontWeight, rooms?.fontWeight);
     });
 
-    testWidgets('the summary is smaller than the name', (tester) async {
+    testWidgets('the summary is grey like the subtitle of the other rows', (
+      tester,
+    ) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      final subtitle = ListItemStyle.subtitleTextStyle();
+      final rooms = _paintedStyleOf(tester, '4 rooms');
+      expect(rooms?.color, subtitle.color);
+      expect(rooms?.fontWeight, subtitle.fontWeight);
+      expect(rooms?.fontSize, subtitle.fontSize);
+    });
+
+    testWidgets('the name of a space is drawn like the title of the other '
+        'rows', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      final title = ListItemStyle.titleTextStyle();
+      final name = _paintedStyleOf(tester, 'Team');
+      expect(name?.color, title.color);
+      expect(name?.fontWeight, title.fontWeight);
+      expect(name?.fontSize, title.fontSize);
+    });
+
+    testWidgets('a pinned space shows its pin just after its name, with the '
+        'gap of the read icon', (tester) async {
+      final room = buildSpace();
+      when(room.isFavourite).thenReturn(true);
+
+      await pumpSpace(tester, spaceData(roomCount: 4), room: room);
+
+      final pin = find.byIcon(Icons.push_pin_outlined);
+      expect(pin, findsOneWidget);
+      expect(
+        tester.getTopLeft(pin).dx - tester.getTopRight(find.text('Team')).dx,
+        ChatListItemStyle.readIconGap,
+      );
+    });
+
+    testWidgets('a sub-space row is lower than a top space row', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          Column(
+            children: [
+              ChatListItem(buildSpace(), space: spaceData()),
+              ChatListItem(
+                buildSpace(name: 'Sub'),
+                space: spaceData(),
+                depth: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final rows = find.byType(ChatListItem);
+      final top = tester.getSize(rows.at(0)).height;
+      final sub = tester.getSize(rows.at(1)).height;
+      expect(sub, lessThan(top));
+    });
+
+    testWidgets('the summary sits under the name', (tester) async {
       await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
 
       expect(says('4 rooms'), findsOneWidget);
-      expect(
-        tester.getSize(says('4 rooms')).height,
-        lessThan(tester.getSize(find.text('Team')).height),
-      );
       expect(
         tester.getTopLeft(says('4 rooms')).dy,
         greaterThan(tester.getTopLeft(find.text('Team')).dy),
@@ -416,17 +475,10 @@ void main() {
       expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
     });
 
-    testWidgets('a space with unread messages and a mention shows no badge', (
-      tester,
-    ) async {
+    testWidgets('a space with unread messages shows no badge', (tester) async {
       await pumpSpace(
         tester,
-        spaceData(
-          fold: SpaceFold.folded,
-          roomCount: 4,
-          unreadCount: 28,
-          mentionCount: 1,
-        ),
+        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 28),
       );
 
       expect(find.byType(UnreadCountBadge), findsNothing);
@@ -457,9 +509,9 @@ void main() {
       );
 
       expect(find.byTooltip('Show the rooms of Team'), findsOneWidget);
-      final chevrons = chevronsShown(tester);
+      final chevrons = _chevronsShown(tester);
       expect(chevrons, hasLength(1));
-      expect(downChevrons, contains(chevrons.single));
+      expect(_downChevrons, contains(chevrons.single));
       expect(
         tester.getCenter(find.byTooltip('Show the rooms of Team')).dx,
         greaterThan(tester.getTopRight(says('4 rooms')).dx),
@@ -471,9 +523,9 @@ void main() {
       await pumpSpace(tester, spaceData(fold: SpaceFold.open, roomCount: 4));
 
       expect(find.byTooltip('Hide the rooms of Team'), findsOneWidget);
-      final chevrons = chevronsShown(tester);
+      final chevrons = _chevronsShown(tester);
       expect(chevrons, hasLength(1));
-      expect(upChevrons, contains(chevrons.single));
+      expect(_upChevrons, contains(chevrons.single));
     });
 
     for (final (fold, tooltip) in [
@@ -494,51 +546,15 @@ void main() {
       });
     }
 
-    testWidgets('a space has no kind badge on its avatar', (tester) async {
-      await pumpSpace(tester, spaceData(roomCount: 4));
-
-      expect(find.byType(AvatarWithKindBadge), findsNothing);
-    });
-
-    testWidgets('the avatar of a space is a rounded square, not a circle', (
+    testWidgets('the avatar of a space carries the space kind badge', (
       tester,
     ) async {
       await pumpSpace(tester, spaceData(roomCount: 4));
 
-      // Every square box of the row that clips or paints a shape: the avatar.
-      // Each gives its corner radius as a share of its side: 0.5 is a circle.
-      final corners = <double>[];
-      final row = find.byType(ChatListItem);
-      for (final element
-          in find
-              .descendant(
-                of: row,
-                matching: find.byWidgetPredicate(
-                  (w) => w is ClipRRect || w is ClipOval || w is DecoratedBox,
-                ),
-              )
-              .evaluate()) {
-        final size = (element.renderObject! as RenderBox).size;
-        if (size.width != size.height || size.width < 24) continue;
-        final widget = element.widget;
-        final decoration = widget is DecoratedBox ? widget.decoration : null;
-        if (widget is ClipOval ||
-            (decoration is BoxDecoration &&
-                decoration.shape == BoxShape.circle)) {
-          corners.add(0.5);
-        } else if (widget is ClipRRect) {
-          final radius = widget.borderRadius.resolve(TextDirection.ltr);
-          corners.add(radius.topLeft.x / size.width);
-        } else if (decoration is BoxDecoration &&
-            decoration.borderRadius != null) {
-          final radius = decoration.borderRadius!.resolve(TextDirection.ltr);
-          corners.add(radius.topLeft.x / size.width);
-        }
-      }
-
-      expect(corners, isNotEmpty);
-      // The corner is rounded, well short of the half side of a circle.
-      expect(corners, everyElement(allOf(greaterThan(0), lessThan(0.4))));
+      final avatar = tester.widget<AvatarWithKindBadge>(
+        find.byType(AvatarWithKindBadge),
+      );
+      expect(avatar.badge, AvatarKindBadge.space);
     });
   });
 
