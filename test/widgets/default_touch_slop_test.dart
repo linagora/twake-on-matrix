@@ -3,61 +3,61 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/default_touch_slop.dart';
 
-void main() {
-  Future<List<String>> pumpList(
-    WidgetTester tester, {
-    double? platformTouchSlop,
-  }) async {
-    final tapped = <String>[];
-    await tester.pumpWidget(
-      MediaQuery(
-        data: MediaQueryData(
-          size: const Size(400, 800),
-          gestureSettings: DeviceGestureSettings(touchSlop: platformTouchSlop),
-        ),
-        child: MaterialApp(
-          home: Scaffold(
-            appBar: AppBar(
-              title: GestureDetector(
-                key: const ValueKey('outside'),
-                behavior: HitTestBehavior.opaque,
-                onLongPress: () => tapped.add('outside'),
-                child: const SizedBox(width: 200, height: 40),
-              ),
+Future<List<String>> pumpList(
+  WidgetTester tester, {
+  double? platformTouchSlop,
+}) async {
+  final tapped = <String>[];
+  await tester.pumpWidget(
+    MediaQuery(
+      data: MediaQueryData(
+        size: const Size(400, 800),
+        gestureSettings: DeviceGestureSettings(touchSlop: platformTouchSlop),
+      ),
+      child: MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            title: GestureDetector(
+              key: const ValueKey('outside'),
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () => tapped.add('outside'),
+              child: const SizedBox(width: 200, height: 40),
             ),
-            body: DefaultTouchSlop(
-              child: ListView(
-                children: [
-                  for (var i = 0; i < 30; i++)
-                    InkWell(
-                      key: ValueKey('row$i'),
-                      onTap: () => tapped.add('row$i'),
-                      child: const SizedBox(height: 80),
-                    ),
-                ],
-              ),
+          ),
+          body: DefaultTouchSlop(
+            child: ListView(
+              children: [
+                for (var i = 0; i < 30; i++)
+                  InkWell(
+                    key: ValueKey('row$i'),
+                    onTap: () => tapped.add('row$i'),
+                    child: const SizedBox(height: 80),
+                  ),
+              ],
             ),
           ),
         ),
       ),
-    );
-    return tapped;
+    ),
+  );
+  return tapped;
+}
+
+Future<void> flick(WidgetTester tester, double distance) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byKey(const ValueKey('row5'))),
+  );
+  for (var moved = 0.0; moved < distance; moved += 4) {
+    await gesture.moveBy(const Offset(0, -4));
   }
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
 
-  Future<void> flick(WidgetTester tester, double distance) async {
-    final gesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const ValueKey('row5'))),
-    );
-    for (var moved = 0.0; moved < distance; moved += 4) {
-      await gesture.moveBy(const Offset(0, -4));
-    }
-    await gesture.up();
-    await tester.pumpAndSettle();
-  }
+double scrollOffset(WidgetTester tester) =>
+    tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
 
-  double scrollOffset(WidgetTester tester) =>
-      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
-
+void main() {
   testWidgets('a short flick on a row scrolls the list instead of tapping it', (
     tester,
   ) async {
