@@ -167,4 +167,105 @@ void main() {
 
     expect(controller.text, 'hi @room ');
   });
+
+  group('inserting a suggestion', _insertionTests);
+}
+
+Future<void> _pick(
+  WidgetTester tester,
+  TextEditingController controller, {
+  required String text,
+  required int cursor,
+  required Map<String, String?> suggestion,
+}) async {
+  await _type(tester, text);
+  controller.selection = TextSelection.collapsed(offset: cursor);
+  tester
+      .widget<TypeAheadField<Map<String, String?>>>(
+        find.byType(TypeAheadField<Map<String, String?>>),
+      )
+      .onSelected!(suggestion);
+  await tester.pump(const Duration(milliseconds: 200));
+}
+
+void _insertionTests() {
+  const member = {'type': 'user', 'mention': '@robert'};
+  const roomMention = {'type': 'room_mention', 'mention': '@room'};
+
+  for (final suggestion in [member, roomMention]) {
+    final mention = suggestion['mention'];
+
+    testWidgets('$mention keeps the character after the cursor', (
+      tester,
+    ) async {
+      final (controller, _) = await _pumpInputBar(tester, canNotifyRoom: true);
+
+      await _pick(
+        tester,
+        controller,
+        text: 'hi @ro!',
+        cursor: 6,
+        suggestion: suggestion,
+      );
+
+      expect(controller.text, 'hi $mention !');
+      expect(controller.selection.baseOffset, 'hi $mention '.length);
+    });
+
+    testWidgets('$mention reuses the space after the cursor', (tester) async {
+      final (controller, _) = await _pumpInputBar(tester, canNotifyRoom: true);
+
+      await _pick(
+        tester,
+        controller,
+        text: 'hi @ro there',
+        cursor: 6,
+        suggestion: suggestion,
+      );
+
+      expect(controller.text, 'hi $mention there');
+    });
+
+    testWidgets('$mention at the end of the text', (tester) async {
+      final (controller, _) = await _pumpInputBar(tester, canNotifyRoom: true);
+
+      await _pick(
+        tester,
+        controller,
+        text: 'hi @ro',
+        cursor: 6,
+        suggestion: suggestion,
+      );
+
+      expect(controller.text, 'hi $mention ');
+    });
+  }
+
+  testWidgets('a command keeps the character after the cursor', (tester) async {
+    final (controller, _) = await _pumpInputBar(tester, canNotifyRoom: true);
+
+    await _pick(
+      tester,
+      controller,
+      text: '/sh!',
+      cursor: 3,
+      suggestion: {'type': 'command', 'name': 'shrug'},
+    );
+
+    expect(controller.text, '/shrug !');
+  });
+
+  testWidgets('an emoji keeps the character after the cursor', (tester) async {
+    final (controller, _) = await _pumpInputBar(tester, canNotifyRoom: true);
+
+    await _pick(
+      tester,
+      controller,
+      text: 'hi :smi!',
+      cursor: 7,
+      suggestion: {'type': 'emoji', 'emoji': '😄', 'current_word': ':smi'},
+    );
+
+    expect(controller.text, 'hi 😄 !');
+  });
 }

@@ -302,16 +302,13 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
 
   void insertSuggestion(Map<String, String?> suggestion) {
     if (widget.room!.isDirectChat && !widget.isDraftChat) return;
-    final replaceText = widget.controller!.text.substring(
-      0,
-      widget.controller!.selection.baseOffset,
-    );
+    final text = widget.controller!.text;
+    final cursor = widget.controller!.selection.baseOffset;
+    final replaceText = text.substring(0, cursor);
     var startText = '';
-    final afterText = replaceText == widget.controller!.text
-        ? ''
-        : widget.controller!.text.substring(
-            widget.controller!.selection.baseOffset + 1,
-          );
+    var afterText = text.substring(cursor);
+    // The inserted text already ends with a space.
+    if (afterText.startsWith(' ')) afterText = afterText.substring(1);
     var insertText = '';
     if (suggestion['type'] == 'command') {
       insertText = '${suggestion['name']!} ';
