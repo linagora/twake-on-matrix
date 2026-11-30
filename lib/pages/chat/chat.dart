@@ -587,9 +587,10 @@ class ChatController extends ConsumerState<Chat>
   /// server summary yet, so the album index needs them.
   Set<String> get liveThreadRootIds => _threadEventsByRoot.keys.toSet();
 
+  ThreadUnreadAccess? _threadUnreadStore;
+
   /// The thread counters of the account; widgets listen to it themselves.
-  ThreadUnreadAccess? get threadUnreadStore =>
-      ref.read(threadUnreadStoreProvider(client));
+  ThreadUnreadAccess? get threadUnreadStore => _threadUnreadStore;
 
   int threadUnreadCount(String rootId) =>
       threadUnreadStore?.unreadCount(ThreadRef(roomId!, rootId)) ?? 0;
@@ -3933,6 +3934,7 @@ class ChatController extends ConsumerState<Chat>
 
   @override
   Widget build(BuildContext context) {
+    _threadUnreadStore = ref.watch(threadUnreadStoreProvider(client));
     return ChatView(this);
   }
 }

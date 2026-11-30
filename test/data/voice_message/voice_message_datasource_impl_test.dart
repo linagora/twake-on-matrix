@@ -1,7 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:twake_chat/data/voice_message/datasources_impl/voice_message_datasource_impl.dart';
+import 'package:twake_chat/data/voice_message/datasources/voice_message_datasource.dart';
+import 'package:twake_chat/data/voice_message/datasources_impl/voice_message_datasource.provider.dart';
+import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 import '../../fake_client.dart';
@@ -40,7 +43,7 @@ class _Client extends Client implements ThreadUnreadStoreOwner {
 
 void main() {
   late _Client client;
-  late VoiceMessageDatasourceImpl datasource;
+  late VoiceMessageDatasource datasource;
   var ts = 0;
 
   Event event(
@@ -91,10 +94,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     client = _Client(_Database());
-    datasource = VoiceMessageDatasourceImpl(
-      client,
-      threadUnread: client.threadUnread,
-    );
+    datasource = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [matrixClientProvider.overrideWithValue(client)],
+    ).read(voiceMessageDatasourceProvider);
   });
 
   test('returns the voice message right after the one that ended', () async {

@@ -16,6 +16,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/model/thread/thread_ref.dart';
+import 'package:twake_chat/domain/model/thread/thread_unread.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.provider.dart';
 import 'package:twake_chat/domain/repository/reactions/reactions_repository.dart';
@@ -36,6 +38,8 @@ import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../fake_client.dart';
@@ -175,6 +179,25 @@ class _ThreadRepository implements ThreadRepository<Event> {
   }
 }
 
+class _RecordingStore extends ChangeNotifier implements ThreadUnreadAccess {
+  final remembered = <String>[];
+
+  @override
+  final Listenable resolvedChanges = ChangeNotifier();
+
+  @override
+  void rememberThreadReply(Event reply) => remembered.add(reply.eventId);
+
+  @override
+  int unreadCount(ThreadRef thread) => 0;
+
+  @override
+  List<ThreadUnread> threadsOf(Room room) => const [];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _NoRecentReactions implements ReactionsRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -279,7 +302,10 @@ void main() {
   });
 
   /// The room screen, with the thread of [_rootId] opened over it.
-  Future<void> openThread(WidgetTester tester) async {
+  Future<void> openThread(
+    WidgetTester tester, {
+    ThreadUnreadAccess? store,
+  }) async {
     router = GoRouter(
       initialLocation: '/rooms/$_roomId/threads/$_rootId',
       routes: [
@@ -306,6 +332,7 @@ void main() {
           getRecentReactionsUseCaseProvider.overrideWithValue(
             GetRecentReactionsUseCase(_NoRecentReactions()),
           ),
+          threadUnreadStoreProvider.overrideWith((ref, _) => store),
         ],
         child: provider.Provider<MatrixState>.value(
           value: _FakeMatrixState(client),
@@ -361,6 +388,19 @@ void main() {
     await sendReply(tester, 'hello');
 
     expect(room.sent, [(text: 'hello', rootId: _rootId, lastEventId: _r1)]);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('the replies of a page are told to the thread counters of '
+      'the account', (tester) async {
+    final store = _RecordingStore();
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+
+    await openThread(tester, store: store);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(store.remembered, [_r1]);
     await leaveTheApp(tester);
   });
 

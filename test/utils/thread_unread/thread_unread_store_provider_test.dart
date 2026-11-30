@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +8,12 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/data/datasource_impl/activity/activity_datasource.provider.dart';
+import 'package:twake_chat/data/datasource_impl/activity/activity_mentions_datasource.provider.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_datasource.provider.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 
@@ -33,6 +37,7 @@ void main() {
 
   group('threadUnreadStoreProvider', _bridgeTests);
   group('the room list, through the providers', _roomListTests);
+  group('the activity, through the providers', _activityTests);
 }
 
 const _roomId = '!room:example.com';
@@ -159,5 +164,111 @@ void _roomListTests() {
 
     await followIn(second.threadUnread, _thread);
     expect(ticks, [1, 2]);
+  });
+}
+
+class _SpyStore extends ChangeNotifier implements ThreadUnreadAccess {
+  final asked = <String>[];
+
+  @override
+  final Listenable resolvedChanges = ChangeNotifier();
+
+  @override
+  Iterable<ThreadRef> get followedThreads {
+    asked.add('followedThreads');
+    return const [];
+  }
+
+  @override
+  Future<Event?> threadRoot(
+    ThreadRef thread, {
+    bool serverFirst = false,
+  }) async {
+    asked.add('threadRoot');
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+void _activityTests() {
+  late RecordingThreadClient account;
+  late _SpyStore store;
+
+  setUp(() {
+    account = _account('account-a');
+    when(account.rooms).thenReturn([]);
+    store = _SpyStore();
+  });
+
+  ProviderContainer containerWithSpy() => _container([
+    ...activeAccountOverrides(account),
+    threadUnreadStoreProvider.overrideWith(
+      (ref, client) => identical(client, account) ? store : null,
+    ),
+  ]);
+
+  test(
+    'lists the followed threads of the store of the active account',
+    () async {
+      final container = containerWithSpy();
+
+      await container.read(activityDatasourceProvider).watchActivity().first;
+
+      expect(store.asked, contains('followedThreads'));
+    },
+  );
+
+  test('titles a mention in a thread from the store of the active '
+      'account', () async {
+    when(account.onRoomState).thenReturn(
+      CachedStreamController<({String roomId, StrippedStateEvent state})>(),
+    );
+    final room = Room(id: _roomId, client: account)
+      ..setState(
+        Event(
+          type: EventTypes.RoomMember,
+          content: {'membership': Membership.join.name},
+          stateKey: '@bob:example.com',
+          eventId: r'$bob',
+          senderId: '@bob:example.com',
+          originServerTs: DateTime(2026, 11, 30),
+          room: Room(id: _roomId, client: account),
+        ),
+      );
+    when(account.getRoomById(_roomId)).thenReturn(room);
+    when(account.database).thenReturn(StoredEvents([]));
+    when(account.getNotifications(only: 'highlight', limit: 50)).thenAnswer(
+      (_) async => GetNotificationsResponse(
+        notifications: [
+          Notification(
+            actions: const [],
+            read: false,
+            roomId: _roomId,
+            ts: 0,
+            event: MatrixEvent(
+              type: EventTypes.Message,
+              content: {
+                'msgtype': MessageTypes.Text,
+                'body': '@alice look',
+                'm.relates_to': {
+                  'rel_type': RelationshipTypes.thread,
+                  'event_id': _thread.rootEventId,
+                },
+              },
+              eventId: r'$mention',
+              senderId: '@bob:example.com',
+              originServerTs: DateTime(2026, 11, 30),
+            ),
+          ),
+        ],
+      ),
+    );
+    final container = containerWithSpy();
+
+    await container.read(activityMentionsDatasourceProvider).getMentions();
+
+    expect(store.asked, contains('threadRoot'));
   });
 }
