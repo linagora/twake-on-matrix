@@ -22,7 +22,7 @@ Future<void> _pump(
     localizationsDelegates: L10n.localizationsDelegates,
     supportedLocales: L10n.supportedLocales,
     home: Scaffold(
-      body: CallLineBubble(line: line, sentAt: _sentAt),
+      body: CallLineBubble(line: line, sentAt: _sentAt, isAlignedToEnd: false),
     ),
   ),
 );

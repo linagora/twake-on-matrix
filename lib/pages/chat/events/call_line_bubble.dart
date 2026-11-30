@@ -11,7 +11,7 @@ class CallLineBubble extends StatelessWidget {
     super.key,
     required this.line,
     required this.sentAt,
-    this.isAlignedToEnd = false,
+    required this.isAlignedToEnd,
   });
 
   final CallLine line;

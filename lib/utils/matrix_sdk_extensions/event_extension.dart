@@ -185,8 +185,7 @@ extension LocalizedBody on Event {
       return true;
     }
 
-    final isPreviousOrNextEventMessage = EventTypeRules.messageContentTypes
-        .contains(comparedEvent.type);
+    final isPreviousOrNextEventMessage = comparedEvent.isTimelineBubble;
 
     final isPreviousOrNextEventRedacted = {
       RelationshipTypes.edit,
@@ -204,6 +203,10 @@ extension LocalizedBody on Event {
     return senderId != comparedEvent.senderId ||
         !originServerTs.sameEnvironment(comparedEvent.originServerTs);
   }
+
+  bool get isTimelineBubble =>
+      EventTypeRules.messageContentTypes.contains(type) ||
+      type == CallEventTypes.callLine;
 
   bool get isOwnMessage => senderId == room.client.userID;
 
@@ -239,7 +242,8 @@ extension LocalizedBody on Event {
     required bool alignOwnRight,
   }) =>
       isMobile && room.isDirectChat ||
-      !isSameSenderWith(nextEvent) ||
+      (nextEvent?.type != CallEventTypes.callLine &&
+          !isSameSenderWith(nextEvent)) ||
       (isOwnMessage && redacted) ||
       type == EventTypes.Encrypted ||
       shouldAlignOwnMessageInDifferentSide(alignOwnRight);

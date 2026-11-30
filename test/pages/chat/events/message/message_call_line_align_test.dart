@@ -1,5 +1,6 @@
 // ignore_for_file: implementation_imports
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,8 @@ import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/swipeable.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -50,7 +53,7 @@ class _DirectRoom extends Room {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final client = _FakeClient();
-  final group = Room(id: '!group:example.org', client: client);
+  final groupRoom = Room(id: '!group:example.org', client: client);
   final dm = _DirectRoom(client: client);
   final sentAt = DateTime(2026, 11, 30, 10);
 
@@ -64,39 +67,45 @@ void main() {
     await getIt.reset();
   });
 
-  Event text(Room room, String senderId) => Event(
+  Event text(Room room, String senderId, {String id = ''}) => Event(
     content: {'body': 'Hello', 'msgtype': MessageTypes.Text},
     type: EventTypes.Message,
-    eventId: '\$text-$senderId',
+    eventId: '\$text-$senderId$id',
     senderId: senderId,
     originServerTs: sentAt,
     status: EventStatus.synced,
     room: room,
   );
 
-  Event callLine(Room room, String senderId) => Event(
+  Event callLine(Room room, String senderId, {String id = ''}) => Event(
     content: {
       'intent': 'video',
       'started_ts': sentAt.millisecondsSinceEpoch,
       'ended_ts': sentAt.millisecondsSinceEpoch,
     },
     type: CallEventTypes.callLine,
-    eventId: '\$call-$senderId',
+    eventId: '\$call-$senderId$id',
     senderId: senderId,
     originServerTs: sentAt,
     status: EventStatus.synced,
     room: room,
   );
 
-  Future<void> pumpMessage(
+  /// [newestFirst] as the timeline lists them, each with its neighbours.
+  Future<void> pumpEvents(
     WidgetTester tester,
-    Event event, {
-    required String align,
+    List<Event> newestFirst, {
+    String align = 'left',
+    bool selectMode = false,
+    bool selected = false,
+    OnSwipe? onSwipe,
+    OnHover? onHover,
   }) async {
     SharedPreferences.setMockInitialValues({SettingKeys.bubbleAlign: align});
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(390, 900);
     addTearDown(tester.view.reset);
+    final room = newestFirst.first.room;
     await tester.pumpWidget(
       ProviderScope(
         child: ThemeBuilder(
@@ -115,18 +124,32 @@ void main() {
               primaryColor,
             ),
             home: Scaffold(
-              body: Message(
-                event,
-                timeline: Timeline(
-                  room: event.room,
-                  chunk: TimelineChunk(events: [event]),
-                ),
-                isHoverNotifier: ValueNotifier(null),
-                listHorizontalActionMenu: const [],
-                listAction: const [],
-                maxWidth: 390,
-                selectMode: false,
-                onAvatarTap: (_) {},
+              body: Column(
+                children: [
+                  for (final (i, event) in newestFirst.indexed)
+                    Message(
+                      event,
+                      key: ValueKey(event.eventId),
+                      previousEvent: i > 0 ? newestFirst[i - 1] : null,
+                      nextEvent: i + 1 < newestFirst.length
+                          ? newestFirst[i + 1]
+                          : null,
+                      timeline: Timeline(
+                        room: room,
+                        chunk: TimelineChunk(events: newestFirst),
+                      ),
+                      isHoverNotifier: ValueNotifier(null),
+                      listHorizontalActionMenu: const [],
+                      listAction: const [],
+                      maxWidth: 390,
+                      selectMode: selectMode,
+                      selected: selected,
+                      onSelect: (_) {},
+                      onSwipe: onSwipe,
+                      onHover: onHover,
+                      onAvatarTap: (_) {},
+                    ),
+                ],
               ),
             ),
           ),
@@ -136,6 +159,12 @@ void main() {
     await tester.pump();
   }
 
+  Future<void> pumpMessage(
+    WidgetTester tester,
+    Event event, {
+    required String align,
+  }) => pumpEvents(tester, [event], align: align);
+
   Rect bubbleOf(WidgetTester tester, {Finder? within}) => tester.getRect(
     find.descendant(
       of: within ?? find.byType(Message),
@@ -143,7 +172,7 @@ void main() {
     ),
   );
 
-  for (final (name, room) in [('group', group), ('direct chat', dm)]) {
+  for (final (name, room) in [('group', groupRoom), ('direct chat', dm)]) {
     for (final (who, senderId) in [
       ('incoming', '@bob:example.org'),
       ('outgoing', '@alice:example.org'),
@@ -169,12 +198,12 @@ void main() {
   }
 
   test('a message right after a call line is spaced as after a message', () {
-    final bob = text(group, '@bob:example.org');
+    final bob = text(groupRoom, '@bob:example.org');
 
     expect(
       MessageStyle.messageSpacing(
         false,
-        callLine(group, '@bob:example.org'),
+        callLine(groupRoom, '@bob:example.org'),
         bob,
       ),
       LinagoraSpacing.base / 4,
@@ -182,10 +211,89 @@ void main() {
     expect(
       MessageStyle.messageSpacing(
         false,
-        callLine(group, '@alice:example.org'),
+        callLine(groupRoom, '@alice:example.org'),
         bob,
       ),
       LinagoraSpacing.base,
     );
+  });
+
+  testWidgets('in a group, a call line takes the avatar of its sender as a '
+      'message would', (tester) async {
+    Future<List<bool>> avatars(List<Event> events) async {
+      await pumpEvents(tester, events);
+      return [
+        for (final event in events)
+          find
+              .descendant(
+                of: find.byKey(ValueKey(event.eventId)),
+                matching: find.byType(Avatar),
+              )
+              .evaluate()
+              .isNotEmpty,
+      ];
+    }
+
+    List<Event> timeline(Event middle) => [
+      text(groupRoom, '@charlie:example.org', id: '4'),
+      text(groupRoom, '@bob:example.org', id: '3'),
+      middle,
+      text(groupRoom, '@bob:example.org', id: '1'),
+      text(groupRoom, '@charlie:example.org', id: '0'),
+    ];
+
+    final withMessage = await avatars(
+      timeline(text(groupRoom, '@bob:example.org', id: '2')),
+    );
+    final withCallLine = await avatars(
+      timeline(callLine(groupRoom, '@bob:example.org', id: '2')),
+    );
+
+    expect(withMessage, [true, true, false, false, true]);
+    expect(withCallLine, withMessage);
+  });
+
+  group('a call line has nothing to act on', () {
+    Event bobCall() => callLine(groupRoom, '@bob:example.org');
+
+    testWidgets('no selection circle in selection mode', (tester) async {
+      await pumpEvents(tester, [bobCall()], selectMode: true);
+
+      expect(find.byIcon(Icons.circle_outlined), findsNothing);
+    });
+
+    testWidgets('never drawn as selected', (tester) async {
+      await pumpEvents(tester, [bobCall()], selectMode: true, selected: true);
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox &&
+              widget.color == LinagoraSysColors.material().secondaryContainer,
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('no swipe to reply', (tester) async {
+      await pumpEvents(tester, [bobCall()], onSwipe: (_) {});
+
+      expect(find.byType(Swipeable), findsNothing);
+    });
+
+    testWidgets('no hover menu', (tester) async {
+      final hovered = <bool>[];
+      await pumpEvents(tester, [
+        bobCall(),
+      ], onHover: (hover, _) => hovered.add(hover));
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.byType(MessageBubble)));
+      await tester.pump();
+
+      expect(hovered, isEmpty);
+    });
   });
 }

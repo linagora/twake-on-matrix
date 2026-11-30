@@ -2,8 +2,6 @@ import 'dart:math';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
-import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
@@ -203,10 +201,7 @@ class MessageStyle {
     Event? nextEvent,
     Event currentEvent,
   ) {
-    if (nextEvent == null ||
-        displayTime ||
-        (!EventTypeRules.messageContentTypes.contains(nextEvent.type) &&
-            nextEvent.type != CallEventTypes.callLine)) {
+    if (nextEvent == null || displayTime || !nextEvent.isTimelineBubble) {
       return 0;
     }
 
