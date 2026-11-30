@@ -188,6 +188,28 @@ void main() {
     expect(shows('the deck is ready'), isTrue);
   });
 
+  testWidgets('text set without typing, as an iOS paste, filters too', (
+    tester,
+  ) async {
+    await pump(tester);
+    tester.widget<TextField>(find.byType(TextField)).controller!.text =
+        'Durand';
+    await tester.pumpAndSettle();
+
+    expect(shown(), {
+      'numbers are in': false,
+      'Ship it': true,
+      'le résumé est prêt': false,
+      'the deck is ready': false,
+    });
+
+    await selectFilter(tester, 'Mentions');
+    await selectFilter(tester, 'All');
+
+    expect(find.text('Durand'), findsOneWidget);
+    expect(shows('Ship it'), isTrue);
+  });
+
   testWidgets('the search keeps the chosen filter', (tester) async {
     await pump(tester);
     await selectFilter(tester, 'Mentions');

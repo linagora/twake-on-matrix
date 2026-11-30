@@ -36,9 +36,15 @@ class ActivityPage extends ConsumerStatefulWidget {
 }
 
 class _ActivityPageState extends ConsumerState<ActivityPage> {
+  // Listened to rather than onChanged: a paste injected by the iOS menu sets the text without it.
   late final TextEditingController _search = TextEditingController(
     text: ref.read(activityViewControllerProvider).query,
-  );
+  )..addListener(_syncQuery);
+
+  void _syncQuery() {
+    if (ref.read(activityViewControllerProvider).query == _search.text) return;
+    ref.read(activityViewControllerProvider.notifier).search(_search.text);
+  }
 
   @override
   void dispose() {
@@ -191,9 +197,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
               hintText: l10n.search,
               clearTooltip: l10n.clear,
               contextMenuBuilder: mobileTwakeContextMenuBuilder,
-              onChanged: ref
-                  .read(activityViewControllerProvider.notifier)
-                  .search,
             ),
           ),
           FilterPills(
