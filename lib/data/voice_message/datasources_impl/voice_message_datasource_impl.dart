@@ -6,9 +6,14 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/voice_message_extension.d
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 class VoiceMessageDatasourceImpl implements VoiceMessageDatasource {
-  const VoiceMessageDatasourceImpl(this._client);
+  const VoiceMessageDatasourceImpl(
+    this._client, {
+    required ThreadUnreadStore? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   final Client _client;
+
+  final ThreadUnreadStore? _threadUnread;
 
   static const _firstPageSize = 50;
   static const _maxEvents = 3200;
@@ -49,7 +54,7 @@ class VoiceMessageDatasourceImpl implements VoiceMessageDatasource {
     if (!played.isVoiceMessage) return null;
     final inThread = threadRootId != null;
     final knownThreadReplyIds =
-        _client.threadUnread?.knownThreadReplyIds(played.room) ?? const {};
+        _threadUnread?.knownThreadReplyIds(played.room) ?? const {};
     for (final event in newer) {
       if (inThread && event.threadRootId != threadRootId) continue;
       if (!EventVisibilityResolver.isVisibleInTimeline(

@@ -91,7 +91,10 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     client = _Client(_Database());
-    datasource = VoiceMessageDatasourceImpl(client);
+    datasource = VoiceMessageDatasourceImpl(
+      client,
+      threadUnread: client.threadUnread,
+    );
   });
 
   test('returns the voice message right after the one that ended', () async {

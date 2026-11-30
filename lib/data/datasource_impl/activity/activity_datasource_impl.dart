@@ -17,11 +17,16 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 /// Reads the Activity tab from the sync data the client holds in memory.
 class ActivityDatasourceImpl implements ActivityDatasource {
-  ActivityDatasourceImpl(this._client);
+  ActivityDatasourceImpl(
+    this._client, {
+    required ThreadUnreadStore? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   static const Duration _changesRate = Duration(seconds: 1);
 
   final Client? _client;
+
+  final ThreadUnreadStore? _threadUnread;
 
   /// The root of each followed thread, once read. A root that could not be
   /// read is not kept: it is asked again at the next change.
@@ -84,7 +89,7 @@ class ActivityDatasourceImpl implements ActivityDatasource {
   /// marks, and when a root has been read; at most once a second, the last
   /// state always following.
   Stream<void> _changes(Client client) {
-    final store = client.threadUnread;
+    final store = _threadUnread;
     return StreamGroup.merge([
       Stream<void>.value(null),
       client.onSync.stream.where(_changesLists),
@@ -124,7 +129,7 @@ class ActivityDatasourceImpl implements ActivityDatasource {
 
   Future<List<ActivityItem>> _read(Client client) async {
     final rooms = client.rooms.where(_isUnreadRoom);
-    final threads = client.threadUnread?.followedThreads ?? const [];
+    final threads = _threadUnread?.followedThreads ?? const [];
     final items = [
       for (final room in rooms) await _unreadRoomItem(room),
       for (final thread in threads) ?await _threadItem(client, thread),
@@ -160,12 +165,12 @@ class ActivityDatasourceImpl implements ActivityDatasource {
     final room = client.getRoomById(thread.roomId);
     if (room == null || room.membership != Membership.join) return null;
     if (!_roots.containsKey(thread)) {
-      _readRootOrWait(client, thread);
+      _readRootOrWait(thread);
       return null;
     }
     final root = _roots[thread];
     if (root == null) return null;
-    final store = client.threadUnread;
+    final store = _threadUnread;
     final live = store?.latestReplyOf(thread);
     final summary = ThreadSummary.fromRoot(root, liveEvents: [?live]);
     final last = summary?.lastReply;
@@ -190,13 +195,13 @@ class ActivityDatasourceImpl implements ActivityDatasource {
     );
   }
 
-  void _readRootOrWait(Client client, ThreadRef thread) {
+  void _readRootOrWait(ThreadRef thread) {
     if (_givenUp.contains(thread)) return;
     final wait = _waits[thread] ?? 0;
     if (wait > 0) {
       _waits[thread] = wait - 1;
     } else {
-      unawaited(_fetchRoot(client, thread));
+      unawaited(_fetchRoot(thread));
     }
   }
 
@@ -210,8 +215,8 @@ class ActivityDatasourceImpl implements ActivityDatasource {
 
   /// Reads the root of the thread; with no reply of the session known, the
   /// server gives its thread aggregate. A failure is logged and not kept: it is asked again after a backoff counted in changes, unless it is final.
-  Future<void> _fetchRoot(Client client, ThreadRef thread) async {
-    final store = client.threadUnread;
+  Future<void> _fetchRoot(ThreadRef thread) async {
+    final store = _threadUnread;
     if (store == null || !_fetching.add(thread)) return;
     try {
       _roots[thread] = await store.threadRoot(

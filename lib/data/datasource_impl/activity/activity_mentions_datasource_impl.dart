@@ -10,9 +10,14 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 /// the client has not loaded. A mention is a notification the server
 /// highlighted; an encrypted room the server cannot highlight has none.
 class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
-  const ActivityMentionsDatasourceImpl(this._client);
+  const ActivityMentionsDatasourceImpl(
+    this._client, {
+    required ThreadUnreadStore? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   final Client? _client;
+
+  final ThreadUnreadStore? _threadUnread;
 
   static const _limit = 50;
 
@@ -57,7 +62,7 @@ class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
 
   Future<String?> _rootText(Client client, ThreadRef thread) async {
     try {
-      final root = await client.threadUnread?.threadRoot(thread);
+      final root = await _threadUnread?.threadRoot(thread);
       return (await root?.decryptedBy(client))?.activityText;
     } on Exception catch (e, s) {
       Logs().w('Unable to read the root of a thread with a mention', e, s);

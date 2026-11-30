@@ -346,7 +346,10 @@ void _savedHereTests() {
 
   setUp(() async {
     await _account.start();
-    choices = ThreadPrefsDatasourceImpl(_account);
+    choices = ThreadPrefsDatasourceImpl(
+      _account,
+      threadUnread: _account.threadUnread,
+    );
     _store.markFollowed(lunchThread);
     _lunchUnread();
   });
