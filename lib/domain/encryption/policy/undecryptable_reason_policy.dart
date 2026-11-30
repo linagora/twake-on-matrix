@@ -3,7 +3,7 @@ import 'package:twake_chat/domain/encryption/entities/undecryptable_reason.dart'
 class UndecryptableReasonPolicy {
   const UndecryptableReasonPolicy();
 
-  static const String _joinedMembership = 'join';
+  static const Set<String> _keyReceivingMemberships = {'join', 'invite'};
 
   UndecryptableReason resolve({
     required String? membershipAtEvent,
@@ -11,12 +11,13 @@ class UndecryptableReasonPolicy {
     required bool isDeviceVerified,
     required bool isChannelCorrupted,
   }) {
-    if (membershipAtEvent != null && membershipAtEvent != _joinedMembership) {
+    if (isChannelCorrupted) return UndecryptableReason.channelCorrupted;
+    if (!isKeyMissing) return UndecryptableReason.other;
+    if (membershipAtEvent != null &&
+        !_keyReceivingMemberships.contains(membershipAtEvent)) {
       return UndecryptableReason.sentBeforeJoined;
     }
-    if (isChannelCorrupted) return UndecryptableReason.channelCorrupted;
     if (!isDeviceVerified) return UndecryptableReason.deviceNotVerified;
-    if (isKeyMissing) return UndecryptableReason.keyMissing;
-    return UndecryptableReason.other;
+    return UndecryptableReason.keyMissing;
   }
 }
