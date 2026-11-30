@@ -8,82 +8,126 @@ const _upgradedCreateContent = <String, Object?>{
   'predecessor': {'room_id': _olderRoomId, 'event_id': r'$tombstone'},
 };
 
-bool _knowsOlderRoom(String roomId) => roomId == _olderRoomId;
+typedef _Case = ({
+  String name,
+  bool isThread,
+  bool? canRequestHistory,
+  Map<String, Object?>? createContent,
+  OlderChatOpening? olderRoomOpening,
+  String? expected,
+});
 
-bool _knowsNoRoom(String roomId) => false;
+_Case _case(
+  String name, {
+  required String? expected,
+  bool isThread = false,
+  bool? canRequestHistory = false,
+  Map<String, Object?>? createContent = _upgradedCreateContent,
+  OlderChatOpening? olderRoomOpening = OlderChatOpening.room,
+}) => (
+  name: name,
+  isThread: isThread,
+  canRequestHistory: canRequestHistory,
+  createContent: createContent,
+  olderRoomOpening: olderRoomOpening,
+  expected: expected,
+);
+
+final List<_Case> _cases = [
+  _case(
+    'shows the older room once the start of history is reached',
+    expected: _olderRoomId,
+  ),
+  _case(
+    'shows the older room when the predecessor has no event id',
+    createContent: {
+      'predecessor': {'room_id': _olderRoomId},
+    },
+    expected: _olderRoomId,
+  ),
+  _case(
+    'shows an older room that opens in the archive',
+    olderRoomOpening: OlderChatOpening.archive,
+    expected: _olderRoomId,
+  ),
+  _case(
+    'shows nothing when the older room cannot be opened',
+    olderRoomOpening: null,
+    expected: null,
+  ),
+  _case(
+    'shows nothing for a room that has no predecessor',
+    createContent: {'room_version': '11'},
+    expected: null,
+  ),
+  _case(
+    'shows nothing when the create event is not loaded',
+    createContent: null,
+    expected: null,
+  ),
+  _case(
+    'shows nothing for a predecessor without a room id',
+    createContent: {
+      'predecessor': {'event_id': r'$tombstone'},
+    },
+    expected: null,
+  ),
+  _case(
+    'shows nothing for a predecessor with an empty room id',
+    createContent: {
+      'predecessor': {'room_id': ''},
+    },
+    expected: null,
+  ),
+  _case(
+    'shows nothing for a predecessor whose room id is not text',
+    createContent: {
+      'predecessor': {'room_id': 42},
+    },
+    expected: null,
+  ),
+  _case(
+    'shows nothing while older history can still load',
+    canRequestHistory: true,
+    expected: null,
+  ),
+  _case(
+    'shows nothing before the timeline is loaded',
+    canRequestHistory: null,
+    expected: null,
+  ),
+  _case('shows nothing inside a thread', isThread: true, expected: null),
+];
 
 void main() {
-  test('shows the older room once the start of history is reached', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: _upgradedCreateContent,
-      isKnownRoom: _knowsOlderRoom,
-    );
+  group('olderRoomIdToShow', () {
+    for (final testCase in _cases) {
+      test(testCase.name, () {
+        final roomId = _policy.olderRoomIdToShow(
+          isThread: testCase.isThread,
+          canRequestHistory: testCase.canRequestHistory,
+          createContent: testCase.createContent,
+          openingOf: (_) => testCase.olderRoomOpening,
+        );
 
-    expect(roomId, _olderRoomId);
-  });
+        expect(roomId, testCase.expected);
+      });
+    }
 
-  test('shows the older room when the predecessor has no event id', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: const {
-        'predecessor': {'room_id': _olderRoomId},
-      },
-      isKnownRoom: _knowsOlderRoom,
-    );
+    test('asks how to open the predecessor room', () {
+      final askedRoomIds = <String>[];
 
-    expect(roomId, _olderRoomId);
-  });
+      _policy.olderRoomIdToShow(
+        isThread: false,
+        canRequestHistory: false,
+        createContent: _upgradedCreateContent,
+        openingOf: (roomId) {
+          askedRoomIds.add(roomId);
+          return OlderChatOpening.room;
+        },
+      );
 
-  test('shows nothing for a room that has no predecessor', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: const {'room_version': '11'},
-      isKnownRoom: _knowsOlderRoom,
-    );
-
-    expect(roomId, isNull);
-  });
-
-  test('shows nothing when the create event is not loaded', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: null,
-      isKnownRoom: _knowsOlderRoom,
-    );
-
-    expect(roomId, isNull);
-  });
-
-  test('shows nothing for a predecessor without a room id', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: const {
-        'predecessor': {'event_id': r'$tombstone'},
-      },
-      isKnownRoom: _knowsOlderRoom,
-    );
-
-    expect(roomId, isNull);
-  });
-
-  test('shows nothing when the client does not know the older room', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: true,
-      createContent: _upgradedCreateContent,
-      isKnownRoom: _knowsNoRoom,
-    );
-
-    expect(roomId, isNull);
-  });
-
-  test('shows nothing while older history can still load', () {
-    final roomId = _policy.olderRoomIdToShow(
-      reachedStartOfHistory: false,
-      createContent: _upgradedCreateContent,
-      isKnownRoom: _knowsOlderRoom,
-    );
-
-    expect(roomId, isNull);
+      expect(askedRoomIds, [_olderRoomId]);
+    });
   });
 }

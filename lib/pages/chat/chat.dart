@@ -133,6 +133,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/pages/chat/older_chat_link/older_chat_link_policy.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/images_picker/asset_counter.dart';
@@ -1853,6 +1854,31 @@ class ChatController extends ConsumerState<Chat>
     final newRoomId = result.result;
     if (result.error == null && newRoomId != null) {
       RoomRoute(roomid: newRoomId).go(context);
+    }
+  }
+
+  String? get olderChatRoomId => const OlderChatLinkPolicy().olderRoomIdToShow(
+    isThread: isThread,
+    canRequestHistory: timeline?.canRequestHistory,
+    createContent: room?.getState(EventTypes.RoomCreate)?.content,
+    openingOf: _olderChatOpeningOf,
+  );
+
+  OlderChatOpening? _olderChatOpeningOf(String roomId) =>
+      switch (room?.client.getRoomById(roomId)?.membership) {
+        Membership.join || Membership.invite => OlderChatOpening.room,
+        Membership.leave => OlderChatOpening.archive,
+        Membership.ban || Membership.knock || null => null,
+      };
+
+  void openOlderChatAction(String roomId) {
+    switch (_olderChatOpeningOf(roomId)) {
+      case OlderChatOpening.room:
+        RoomRoute(roomid: roomId).go(context);
+      case OlderChatOpening.archive:
+        ArchiveRoomRoute(roomid: roomId).go(context);
+      case null:
+        return;
     }
   }
 

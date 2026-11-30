@@ -4004,5 +4004,15 @@
   "@editHistoryCurrentVersion": {
     "type": "text",
     "placeholders": {}
+  },
+  "thisChatContinuesAnOlderChat": "This chat continues an older one.",
+  "@thisChatContinuesAnOlderChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seeOlderMessages": "See older messages",
+  "@seeOlderMessages": {
+    "type": "text",
+    "placeholders": {}
   }
 }
