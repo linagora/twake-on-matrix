@@ -14,9 +14,17 @@ import 'package:twake_chat/data/thread/datasources_impl/thread_room_source.provi
 import 'package:twake_chat/data/thread/datasources_impl/thread_room_source_impl.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 import '../../../providers/fake_active_account.dart';
 import 'thread_room_source_impl_test.mocks.dart';
+
+class _Counters extends Fake implements ThreadUnreadAccess {
+  final List<String> remembered = [];
+
+  @override
+  void rememberThreadReply(Event reply) => remembered.add(reply.eventId);
+}
 
 @GenerateNiceMocks([
   MockSpec<Client>(),
@@ -63,7 +71,7 @@ void main() {
     room = MockRoom();
     when(room.id).thenReturn(roomId);
     when(room.client).thenReturn(client);
-    source = ThreadRoomSourceImpl(room, rootId);
+    source = ThreadRoomSourceImpl(room, rootId, null);
   });
 
   group('loadRoot', () {
@@ -266,6 +274,27 @@ void main() {
       await subscription.cancel();
 
       expect(received, isEmpty);
+    });
+  });
+
+  group('rememberReply', () {
+    test('gives the reply to the thread counters of the account', () {
+      final counters = _Counters();
+
+      ThreadRoomSourceImpl(
+        room,
+        rootId,
+        counters,
+      ).rememberReply(event(eventId: r'$r1'));
+
+      expect(counters.remembered, [r'$r1']);
+    });
+
+    test('does nothing for an account that keeps no thread counters', () {
+      expect(
+        () => source.rememberReply(event(eventId: r'$r1')),
+        returnsNormally,
+      );
     });
   });
 

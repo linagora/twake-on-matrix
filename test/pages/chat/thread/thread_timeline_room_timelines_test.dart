@@ -159,7 +159,7 @@ void main() {
     container.listen(_provider, (_, _) {});
     await pumpEventQueue();
     pages.answer([]);
-    await container.read(_provider.notifier).ready;
+    await untilOpened(container);
     await pumpEventQueue();
   }
 
@@ -216,8 +216,14 @@ void main() {
     container.listen(_provider, (_, _) {});
     await pumpEventQueue();
     pages.answer([sentReply(eventId: r'$r1', status: EventStatus.synced)]);
-    await container.read(_provider.notifier).ready;
+    await untilOpened(container);
 
     expect(shownIds(), [r'$r1']);
   });
+}
+
+Future<void> untilOpened(ProviderContainer container) async {
+  while (!container.read(_provider).isOpened) {
+    await pumpEventQueue();
+  }
 }

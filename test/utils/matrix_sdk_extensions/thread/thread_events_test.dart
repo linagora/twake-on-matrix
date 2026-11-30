@@ -41,7 +41,6 @@ class _Server {
 ///
 /// Conventions these specs fix:
 /// - the first page is fetched as soon as [ThreadEvents] is created;
-/// - [ThreadEvents.ready] completes normally, also when that page fails;
 /// - a page comes newest first (`dir=b`), and [ThreadEvents.events] is
 ///   newest first whatever the order of the pages and of the timeline.
 void main() {
@@ -162,7 +161,8 @@ void main() {
   }) async {
     final thread = create();
     await server.answer(firstPage, nextBatch: nextBatch);
-    await thread.ready;
+    await pumpEventQueue();
+    expect(thread.view.isOpened, isTrue);
     thread.updateLive(const [], root: root());
     return thread;
   }
@@ -217,32 +217,28 @@ void main() {
       expect(server.calls, [null]);
     });
 
-    test('ready waits for the first page', () async {
+    test('is opened once the first page arrived', () async {
       final thread = create();
-      var ready = false;
-      unawaited(thread.ready.then((_) => ready = true));
       await pumpEventQueue();
-      expect(ready, isFalse);
+      expect(thread.view.isOpened, isFalse);
       expect(thread.isLoading, isTrue);
 
       await server.answer([reply(r'$r1', 1)]);
-      await thread.ready;
+      await pumpEventQueue();
 
+      expect(thread.view.isOpened, isTrue);
       expect(thread.isLoading, isFalse);
       expect(idsOf(thread), contains(r'$r1'));
     });
 
-    test('ready completes when the first page fails, and the user can try '
+    test('is opened when the first page fails, and the user can try '
         'again', () async {
       final thread = create();
-      final ready = expectLater(
-        thread.ready.timeout(const Duration(seconds: 1)),
-        completes,
-      );
 
       await server.fail();
+      await pumpEventQueue();
 
-      await ready;
+      expect(thread.view.isOpened, isTrue);
       expect(thread.isLoading, isFalse);
       expect(thread.canLoadMore, isTrue);
 

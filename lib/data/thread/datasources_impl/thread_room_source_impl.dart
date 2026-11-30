@@ -2,14 +2,16 @@ import 'dart:async';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/thread/datasources/thread_room_source.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 const _rootLoadLimit = Duration(seconds: 10);
 
 class ThreadRoomSourceImpl implements ThreadRoomSource {
-  const ThreadRoomSourceImpl(this._room, this._rootEventId);
+  const ThreadRoomSourceImpl(this._room, this._rootEventId, this._threadUnread);
 
   final Room _room;
   final String _rootEventId;
+  final ThreadUnreadAccess? _threadUnread;
 
   @override
   Future<Event?> loadRoot() async {
@@ -71,4 +73,7 @@ class ThreadRoomSourceImpl implements ThreadRoomSource {
     final decrypted = await encryption.decryptRoomEvent(reply);
     return decrypted.type == EventTypes.Encrypted ? null : decrypted;
   }
+
+  @override
+  void rememberReply(Event reply) => _threadUnread?.rememberThreadReply(reply);
 }

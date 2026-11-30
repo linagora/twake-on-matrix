@@ -10,4 +10,6 @@ abstract interface class ThreadRoomSource {
   Stream<String> get sessionKeys;
 
   Future<Event?> decrypt(Event reply);
+
+  void rememberReply(Event reply);
 }

@@ -563,6 +563,8 @@ class ChatController extends ConsumerState<Chat>
 
   final Completer<void> _threadReady = Completer<void>();
 
+  final Completer<void> _threadOpened = Completer<void>();
+
   late final ThreadReadMarker _threadReadMarker = ThreadReadMarker(
     (reply) =>
         room!.setThreadReadMarker(reply, ThreadRef(room!.id, threadRootId!)),
@@ -668,7 +670,7 @@ class ChatController extends ConsumerState<Chat>
       _onThreadTimelineChanged,
       fireImmediately: true,
     );
-    await ref.read(threadTimeline.notifier).ready;
+    await _threadOpened.future;
     if (!mounted) return;
     final error = _threadView?.lastError;
     if (error != null) {
@@ -683,6 +685,7 @@ class ChatController extends ConsumerState<Chat>
     ThreadTimelineState? previous,
     ThreadTimelineState next,
   ) {
+    if (next.isOpened && !_threadOpened.isCompleted) _threadOpened.complete();
     final timeline = this.timeline;
     if (timeline != null && !identical(previous?.relations, next.relations)) {
       next.relations.forEach(timeline.addAggregatedEvent);
@@ -3706,6 +3709,7 @@ class ChatController extends ConsumerState<Chat>
     disposeAutoMarkAsReadMixin();
     _threadTimelineSubscription?.close();
     _threadTimelineSubscription = null;
+    if (!_threadOpened.isCompleted) _threadOpened.complete();
     if (!_threadReady.isCompleted) _threadReady.complete();
     _lifecycleListener?.dispose();
     _voiceAutoplaySubscription?.close();

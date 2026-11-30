@@ -16,7 +16,6 @@ import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_events.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 import '../../../domain/model/room/room_extension_test.mocks.dart';
 import '../../../providers/fake_active_account.dart';
@@ -34,6 +33,7 @@ class _ThreadRoom implements ThreadRoomSource {
   final StreamController<String> sentSessionKeys = StreamController.broadcast();
   final Map<String, Event> decryptable = {};
   final List<String> decryptAsked = [];
+  final List<String> remembered = [];
 
   bool get isListened =>
       sentLive.hasListener ||
@@ -57,6 +57,9 @@ class _ThreadRoom implements ThreadRoomSource {
     decryptAsked.add(reply.eventId);
     return decryptable[reply.eventId];
   }
+
+  @override
+  void rememberReply(Event reply) => remembered.add(reply.eventId);
 }
 
 class _DecryptingLater extends _ThreadRoom {
@@ -105,14 +108,7 @@ class _Pages implements ThreadRepository<Event> {
   void fail() => _pending.removeAt(0).completeError(Exception('offline'));
 }
 
-class _ThreadCounters extends Fake implements ThreadUnreadStore {
-  final List<String> remembered = [];
-
-  @override
-  void rememberThreadReply(Event reply) => remembered.add(reply.eventId);
-}
-
-class _Account extends Fake implements Client, ThreadUnreadStoreOwner {
+class _Account extends Fake implements Client {
   _Account(this.room) {
     when(room.id).thenReturn(_roomId);
   }
@@ -121,9 +117,6 @@ class _Account extends Fake implements Client, ThreadUnreadStoreOwner {
   final pages = _Pages();
   final List<_ThreadRoom> threadRooms = [_ThreadRoom()];
   var _built = 0;
-
-  @override
-  final _ThreadCounters threadUnread = _ThreadCounters();
 
   _ThreadRoom get threadRoom => threadRooms.first;
 
@@ -238,6 +231,12 @@ void main() {
 
   void open() => container.listen(_provider, (_, _) => notifications++);
 
+  Future<void> untilOpened() async {
+    while (!view().isOpened) {
+      await pumpEventQueue();
+    }
+  }
+
   setUp(() {
     account = _Account(MockRoom());
     container = _containerOf([account]);
@@ -258,10 +257,11 @@ void main() {
 
       expect(shownIds(), [_rootId]);
       expect(view().isLoading, isTrue);
+      expect(view().isOpened, isFalse);
       expect(pages().asked, [null]);
 
       pages().answer([]);
-      await controller().ready;
+      await untilOpened();
     });
 
     test('asks the pages of its own thread in its room', () async {
@@ -278,7 +278,7 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$r2', 2), reply(r'$r1', 1)], nextBatch: 'next');
-      await controller().ready;
+      await untilOpened();
 
       expect(shownIds(), [r'$r2', r'$r1', _rootId]);
       expect(view().isLoading, isFalse);
@@ -294,7 +294,7 @@ void main() {
         threadRoom().root.complete(rootEvent());
         await pumpEventQueue();
         pages().answer([]);
-        await controller().ready;
+        await untilOpened();
 
         threadRoom().sentLive.add([liveRoot]);
         await pumpEventQueue();
@@ -309,7 +309,7 @@ void main() {
       threadRoom().root.complete(null);
       await pumpEventQueue();
       pages().answer([reply(r'$r1', 1)]);
-      await controller().ready;
+      await untilOpened();
 
       expect(shownIds(), [r'$r1']);
     });
@@ -326,7 +326,7 @@ void main() {
       expect(view().isLoading, isTrue);
 
       pages().answer([reply(r'$r2', 2), reply(r'$r1', 1)]);
-      await controller().ready;
+      await untilOpened();
 
       expect(shownIds(), [r'$r2', r'$r1', _rootId]);
       expect(view().isLoading, isFalse);
@@ -337,21 +337,20 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().fail();
-      await controller().ready;
+      await untilOpened();
 
       expect(view().lastError, isA<Exception>());
       expect(view().isLoading, isFalse);
     });
 
-    test('remembers the replies of its pages in the thread counters of the '
-        'account', () async {
+    test('gives the replies of its pages to its room to remember', () async {
       open();
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reaction(r'$like', to: r'$r1'), reply(r'$r1', 1)]);
-      await controller().ready;
+      await untilOpened();
 
-      expect(account.threadUnread.remembered, [r'$r1']);
+      expect(threadRoom().remembered, [r'$r1']);
     });
 
     test('a rebuild supersedes the opening still loading its root', () async {
@@ -366,7 +365,7 @@ void main() {
       firstRoom.root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$r1', 1)]);
-      await controller().ready;
+      await untilOpened();
 
       expect(pages().asked, [null]);
       expect(firstRoom.isListened, isFalse);
@@ -382,7 +381,7 @@ void main() {
       firstRoom.root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$old', 1)]);
-      await controller().ready;
+      await untilOpened();
       expect(firstRoom.isListened, isTrue);
 
       container.invalidate(threadRoomSourceProvider(_thread));
@@ -405,7 +404,7 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer(firstPage);
-      await controller().ready;
+      await untilOpened();
     }
 
     test('keeps showing live replies to the older screen of a thread when a '
@@ -414,7 +413,7 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$r1', 1)]);
-      await controller().ready;
+      await untilOpened();
       final newerScreen = container.listen(_provider, (_, _) {});
 
       newerScreen.close();
@@ -475,7 +474,7 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$r2', 2)], nextBatch: 'next');
-      await controller().ready;
+      await untilOpened();
 
       final loading = controller().loadMore();
       expect(view().isLoading, isTrue);
@@ -581,21 +580,17 @@ void main() {
   group('closed', () {
     test('while its root loads, asks no page and listens to nothing', () async {
       open();
-      final ready = controller().ready;
       container.dispose();
 
       threadRoom().root.complete(rootEvent());
-      await ready;
       await pumpEventQueue();
 
       expect(pages().asked, isEmpty);
       expect(threadRoom().isListened, isFalse);
     });
 
-    test('while its first page loads, stops listening and lets the screen '
-        'waiting for it go on', () async {
+    test('while its first page loads, stops listening', () async {
       open();
-      final ready = controller().ready;
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       expect(threadRoom().isListened, isTrue);
@@ -603,7 +598,6 @@ void main() {
       container.dispose();
 
       expect(threadRoom().isListened, isFalse);
-      await expectLater(ready, completes);
     });
 
     test('while its first page loads, takes no reply of the late page in the '
@@ -616,7 +610,7 @@ void main() {
       pages().answer([reply(r'$r1', 1)]);
       await pumpEventQueue();
 
-      expect(account.threadUnread.remembered, isEmpty);
+      expect(threadRoom().remembered, isEmpty);
     });
 
     test('while a next page loads, ends that load without an error', () async {
@@ -624,7 +618,7 @@ void main() {
       threadRoom().root.complete(rootEvent());
       await pumpEventQueue();
       pages().answer([reply(r'$r2', 2)], nextBatch: 'next');
-      await controller().ready;
+      await untilOpened();
       final loading = controller().loadMore();
 
       container.dispose();
@@ -644,7 +638,7 @@ void main() {
         encryptedReply(r'$r2', 2, session: 'late'),
         encryptedReply(r'$r1', 1, session: 'late'),
       ]);
-      await controller().ready;
+      await untilOpened();
 
       source.sentSessionKeys.add('late');
       await pumpEventQueue();
@@ -673,7 +667,7 @@ void main() {
       account.threadRoom.root.complete(rootEvent());
       await pumpEventQueue();
       account.pages.answer([reply(r'$r1', 1)], nextBatch: 'next');
-      await controller().ready;
+      await untilOpened();
       expect(shownIds(), [r'$r1', _rootId]);
 
       switchAccount();
@@ -695,7 +689,7 @@ void main() {
       account.pages.answer([reply(r'$r1', 1)]);
       await pumpEventQueue();
       expect(view().events, isEmpty);
-      expect(account.threadUnread.remembered, isEmpty);
+      expect(threadRoom().remembered, isEmpty);
 
       secondAccount.threadRoom.root.complete(rootEvent(secondAccount.room));
       await pumpEventQueue();
@@ -726,7 +720,7 @@ void main() {
       account.threadRoom.root.complete(rootEvent());
       await pumpEventQueue();
       account.pages.answer([reply(r'$r1', 1)], nextBatch: 'next');
-      await controller().ready;
+      await untilOpened();
 
       switchAccount();
       await pumpEventQueue();

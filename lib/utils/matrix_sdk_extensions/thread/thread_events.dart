@@ -12,6 +12,7 @@ typedef ThreadPageFetcher = Future<ThreadPage> Function(String? from);
 
 typedef ThreadTimelineState = ({
   List<Event> events,
+  bool isOpened,
   bool isLoading,
   bool canLoadMore,
   Object? lastError,
@@ -31,7 +32,7 @@ final class ThreadEvents {
   }) {
     _root = loadedRoot;
     _rebuild();
-    ready = _load().then((_) {}, onError: (_) {});
+    _load().ignore();
   }
 
   final String rootEventId;
@@ -44,9 +45,6 @@ final class ThreadEvents {
 
   final void Function()? onChanged;
 
-  /// Completes once the first page arrived or failed.
-  late final Future<void> ready;
-
   final Map<String, Event> _pageReplies = {};
   final Map<String, Event> _live = {};
   final Set<String> _liveReplyIds = {};
@@ -54,6 +52,7 @@ final class ThreadEvents {
   final List<StreamSubscription<Object?>> _subscriptions = [];
   List<Event> _relations = const [];
   var _closed = false;
+  var _isOpened = false;
   Event? _root;
   String? _nextBatch;
   bool _canLoadMore = true;
@@ -75,6 +74,7 @@ final class ThreadEvents {
 
   ThreadTimelineState get view => (
     events: _events,
+    isOpened: _isOpened,
     isLoading: isLoading,
     canLoadMore: _canLoadMore,
     lastError: _lastError,
@@ -83,6 +83,7 @@ final class ThreadEvents {
 
   static const ThreadTimelineState none = (
     events: <Event>[],
+    isOpened: false,
     isLoading: false,
     canLoadMore: false,
     lastError: null,
@@ -124,6 +125,7 @@ final class ThreadEvents {
       rethrow;
     } finally {
       _loading = null;
+      _isOpened = true;
       _rebuild();
       onChanged?.call();
     }
