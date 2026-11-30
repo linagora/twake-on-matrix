@@ -91,6 +91,13 @@ Future<void> _open(
 final _screen = find.byKey(const Key('incoming-call-screen'));
 
 void main() {
+  group('opening', _openingTests);
+  group('answer and decline', _answerAndDeclineTests);
+  group('closing', _closingTests);
+  group('answerIfOpen', _answerIfOpenTests);
+}
+
+void _openingTests() {
   testWidgets('open_showsWhoCalls', (tester) async {
     // Arrange
     final app = await _pumpApp(tester);
@@ -104,6 +111,21 @@ void main() {
     expect(find.text('is calling you'), findsOneWidget);
   });
 
+  testWidgets('back_doesNotLeaveTheRing', (tester) async {
+    // Arrange
+    final app = await _pumpApp(tester);
+    await _open(tester, app, _ring());
+
+    // Act
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(_screen, findsOneWidget);
+  });
+}
+
+void _answerAndDeclineTests() {
   testWidgets('decline_sendsTheDeclineAndCloses', (tester) async {
     // Arrange
     final app = await _pumpApp(tester);
@@ -146,20 +168,9 @@ void main() {
     expect(app.repository.calls, contains('join !dm:hs.test video=false'));
     expect(find.byType(CallScreen), findsOneWidget);
   });
+}
 
-  testWidgets('back_doesNotLeaveTheRing', (tester) async {
-    // Arrange
-    final app = await _pumpApp(tester);
-    await _open(tester, app, _ring());
-
-    // Act
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-
-    // Assert
-    expect(_screen, findsOneWidget);
-  });
-
+void _closingTests() {
   testWidgets('aRingThatLapses_closes', (tester) async {
     // Arrange
     final app = await _pumpApp(tester);
@@ -248,7 +259,9 @@ void main() {
     expect(_screen, findsOneWidget);
     expect(find.text('Carol'), findsOneWidget);
   });
+}
 
+void _answerIfOpenTests() {
   testWidgets('answerIfOpen_answersTheRingOnScreen', (tester) async {
     // Arrange
     final app = await _pumpApp(tester);

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
@@ -21,6 +22,7 @@ final _ring = CallRing(
 );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   final l10n = lookupL10n(const Locale('en'));
 
   group('payload', () {
@@ -163,58 +165,57 @@ void main() {
   });
 
   group('show', () {
+    const channel = MethodChannel('dexterous.com/flutter/local_notifications');
+    late List<Map<Object?, Object?>> shown;
+
+    setUp(() {
+      shown = [];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'show') {
+              shown.add(call.arguments as Map<Object?, Object?>);
+            }
+            return null;
+          });
+    });
+
+    tearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null),
+    );
+
+    Future<void> show(CallRing ring) => CallRingNotification.show(
+      FlutterLocalNotificationsPlugin(),
+      ring,
+      receiverId: '@bob:hs.test',
+      l10n: l10n,
+    );
+
     test('aRingThatLapsedBeforeItIsShown_isNotPosted', () async {
       // Arrange
-      final plugin = _Plugin();
       final lapsed = _ring.copyWith(
         expiresAt: DateTime.now().subtract(const Duration(seconds: 1)),
       );
 
       // Act
-      await CallRingNotification.show(
-        plugin,
-        lapsed,
-        receiverId: '@bob:hs.test',
-        l10n: l10n,
-      );
+      await show(lapsed);
 
       // Assert
-      expect(plugin.shown, isEmpty);
+      expect(shown, isEmpty);
     });
 
     test('aRingStillRinging_isPostedUntilItLapses', () async {
       // Arrange
-      final plugin = _Plugin();
       final ringing = _ring.copyWith(
         expiresAt: DateTime.now().add(const Duration(seconds: 30)),
       );
 
       // Act
-      await CallRingNotification.show(
-        plugin,
-        ringing,
-        receiverId: '@bob:hs.test',
-        l10n: l10n,
-      );
+      await show(ringing);
 
       // Assert
-      expect(
-        plugin.shown.single.android!.timeoutAfter,
-        inInclusiveRange(29000, 30000),
-      );
+      final android = shown.single['platformSpecifics']! as Map;
+      expect(android['timeoutAfter'], inInclusiveRange(29000, 30000));
     });
   });
-}
-
-class _Plugin extends Fake implements FlutterLocalNotificationsPlugin {
-  final shown = <NotificationDetails>[];
-
-  @override
-  Future<void> show(
-    int id,
-    String? title,
-    String? body,
-    NotificationDetails? notificationDetails, {
-    String? payload,
-  }) async => shown.add(notificationDetails!);
 }
