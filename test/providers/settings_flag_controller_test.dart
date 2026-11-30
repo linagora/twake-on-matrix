@@ -25,6 +25,12 @@ class _FailingStore extends Store {
       throw Exception('disk full');
 }
 
+class _UnreadableStore extends _FailingStore {
+  @override
+  Future<bool> getItemBool(String key, [bool? defaultValue]) async =>
+      throw Exception('unreadable');
+}
+
 void main() {
   const key = 'chat.test.setting';
 
@@ -66,17 +72,27 @@ void main() {
       );
     });
 
-    test('set_always_writesTheStoreAndUpdatesTheState', () async {
-      SharedPreferences.setMockInitialValues({});
-      final container = containerWith();
-      final provider = settingsFlagControllerProvider(key, false);
-      await container.read(provider.future);
+    for (final (name, makeStore, initial, expected) in [
+      ('set_always_writesTheStoreAndUpdatesTheState', Store.new, false, true),
+      (
+        'set_whenTheWriteFails_restoresThePreviousValue',
+        _FailingStore.new,
+        true,
+        true,
+      ),
+    ]) {
+      test(name, () async {
+        SharedPreferences.setMockInitialValues({key: initial});
+        final container = containerWith(makeStore());
+        final provider = settingsFlagControllerProvider(key, false);
+        await container.read(provider.future);
 
-      await container.read(provider.notifier).set(true);
+        final kept = await container.read(provider.notifier).set(!initial);
 
-      expect(container.read(provider).value, isTrue);
-      expect(await stored(), isTrue);
-    });
+        expect((kept, container.read(provider).value), (expected, expected));
+        expect(await stored(), expected);
+      });
+    }
 
     test('set_whenCalledBeforeTheStoredValueIsRead_keepsTheNewValue', () async {
       SharedPreferences.setMockInitialValues({key: true});
@@ -112,17 +128,18 @@ void main() {
       expect(await stored(), isFalse);
     });
 
-    test('set_whenTheWriteFails_restoresThePreviousValue', () async {
-      SharedPreferences.setMockInitialValues({key: true});
-      final container = containerWith(_FailingStore());
-      final provider = settingsFlagControllerProvider(key, false);
-      await container.read(provider.future);
+    test(
+      'set_whenTheValueCouldNotBeReadAndTheWriteFails_fallsBackToTheDefault',
+      () async {
+        final container = containerWith(_UnreadableStore());
+        final provider = settingsFlagControllerProvider(key, false);
+        await expectLater(container.read(provider.future), throwsException);
 
-      await container.read(provider.notifier).set(false);
+        await container.read(provider.notifier).set(true);
 
-      expect(container.read(provider).value, isTrue);
-      expect(await stored(), isTrue);
-    });
+        expect(container.read(provider).value, isFalse);
+      },
+    );
 
     test('set_whenDisposedDuringTheWrite_stillStoresTheValue', () async {
       SharedPreferences.setMockInitialValues({});
@@ -139,5 +156,29 @@ void main() {
 
       expect(await stored(), isTrue);
     });
+
+    test(
+      'set_whenCalledTwiceAndDisposedDuringTheFirstWrite_storesTheLastValue',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final store = _GatedStore();
+        final container = containerWith(store);
+        final provider = settingsFlagControllerProvider(key, false);
+        await container.read(provider.future);
+        final notifier = container.read(provider.notifier);
+
+        final first = notifier.set(true);
+        final second = notifier.set(false);
+        await pumpEventQueue();
+        container.dispose();
+        store.gates.single.complete();
+        await first;
+        await pumpEventQueue();
+        store.gates.last.complete();
+        await second;
+
+        expect(await stored(), isFalse);
+      },
+    );
   });
 }
