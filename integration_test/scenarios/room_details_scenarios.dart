@@ -85,19 +85,26 @@ class RoomDetailsMuteScenario extends BaseTestScenario {
     invite: const [_member],
     body: (room) async {
       final groupInfo = GroupInformationRobot($);
-      await groupInfo.toggleMute(muted: false);
-      await waitForSync(
-        this,
-        () => room.pushRuleState == PushRuleState.mentionsOnly,
-        'the mute push rule',
-      );
+      try {
+        await groupInfo.toggleMute(muted: false);
+        await waitForSync(
+          this,
+          () => room.pushRuleState == PushRuleState.mentionsOnly,
+          'the mute push rule',
+        );
 
-      await groupInfo.toggleMute(muted: true);
-      await waitForSync(
-        this,
-        () => room.pushRuleState == PushRuleState.notify,
-        'the unmute',
-      );
+        await groupInfo.toggleMute(muted: true);
+        await waitForSync(
+          this,
+          () => room.pushRuleState == PushRuleState.notify,
+          'the unmute',
+        );
+      } finally {
+        // The room push rule lives on the account: leaving the group keeps it.
+        if (room.pushRuleState != PushRuleState.notify) {
+          await room.setPushRuleState(PushRuleState.notify);
+        }
+      }
     },
   );
 }
