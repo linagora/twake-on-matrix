@@ -49,6 +49,7 @@ class IncomingCallHost extends ConsumerStatefulWidget {
 class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   AudioPlayer? _player;
   late final ProviderSubscription<EnsureCallRingPushRuleUseCase> _pushRules;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
@@ -63,6 +64,10 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
     if (PlatformInfos.isAndroid) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_askForFullScreen()),
+      );
+      // A call may ring from a push while the app is in the background.
+      _lifecycle = AppLifecycleListener(
+        onResume: () => unawaited(_askForFullScreen()),
       );
     }
   }
@@ -99,6 +104,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   @override
   void dispose() {
     _pushRules.close();
+    _lifecycle?.dispose();
     _stopRing();
     super.dispose();
   }

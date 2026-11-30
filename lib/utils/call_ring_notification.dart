@@ -26,10 +26,10 @@ abstract final class CallRingNotification {
   // Notification.FLAG_INSISTENT: the ringtone loops.
   static const _insistent = 4;
 
-  /// On screen the app rings the call itself. A push that starts a closed app
-  /// runs before it has any lifecycle state.
+  /// On screen, inactive included, the app rings the call itself. A push that
+  /// starts a closed app runs before it has any lifecycle state.
   static bool isOffScreen(AppLifecycleState? state) =>
-      state != AppLifecycleState.resumed;
+      state != AppLifecycleState.resumed && state != AppLifecycleState.inactive;
 
   /// Stable from one isolate to another, unlike [String.hashCode].
   static int idOf(String ringId) {
@@ -129,18 +129,23 @@ abstract final class CallRingNotification {
     ),
   );
 
+  /// Not once the ring lapsed: Android cancels only after a positive timeout.
   static Future<void> show(
     FlutterLocalNotificationsPlugin plugin,
     CallRing ring, {
     required String receiverId,
     required L10n l10n,
-  }) => plugin.show(
-    idOf(ring.eventId),
-    ring.callerLabel,
-    ring.ringText(l10n),
-    detailsOf(ring, l10n, now: DateTime.now()),
-    payload: payloadOf(ring, receiverId: receiverId),
-  );
+  }) async {
+    final now = DateTime.now();
+    if (!ring.expiresAt.isAfter(now)) return;
+    await plugin.show(
+      idOf(ring.eventId),
+      ring.callerLabel,
+      ring.ringText(l10n),
+      detailsOf(ring, l10n, now: now),
+      payload: payloadOf(ring, receiverId: receiverId),
+    );
+  }
 
   static Future<void> cancel(String ringId) =>
       FlutterLocalNotificationsPlugin().cancel(idOf(ringId));

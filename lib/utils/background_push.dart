@@ -829,17 +829,18 @@ class BackgroundPush {
     if (outcome is NotificationAccountFailed) return;
     final call = CallRingNotification.ringOf(response?.payload)?.ring;
     if (call != null && call.expiresAt.isAfter(DateTime.now())) {
+      final isAnswered =
+          response?.actionId == CallRingNotification.answerAction;
+      if (isAnswered && IncomingCallScreen.answerIfOpen(call.eventId)) return;
       // A closed app gets the full-screen intent twice: as it opens, then
       // from its launch details.
       if (_openedRingId == call.eventId) return;
       _openedRingId = call.eventId;
       final navigator = await _navigatorOnceBuilt();
-      if (navigator != null) {
-        await IncomingCallScreen.open(
-          navigator,
-          call,
-          isAnswered: response?.actionId == CallRingNotification.answerAction,
-        );
+      if (navigator == null) {
+        _openedRingId = null;
+      } else {
+        await IncomingCallScreen.open(navigator, call, isAnswered: isAnswered);
         return;
       }
     }

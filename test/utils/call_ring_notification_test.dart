@@ -139,18 +139,19 @@ void main() {
   });
 
   group('isOffScreen', () {
-    test('anAppOnScreen_ringsItself', () {
-      // Act + Assert
-      expect(
-        CallRingNotification.isOffScreen(AppLifecycleState.resumed),
-        isFalse,
-      );
-    });
+    for (final state in [
+      AppLifecycleState.resumed,
+      AppLifecycleState.inactive,
+    ]) {
+      test('anAppOnScreen_${state.name}_ringsItself', () {
+        // Act + Assert
+        expect(CallRingNotification.isOffScreen(state), isFalse);
+      });
+    }
 
     for (final state in [
       null,
       AppLifecycleState.detached,
-      AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.paused,
     ]) {
@@ -160,4 +161,60 @@ void main() {
       });
     }
   });
+
+  group('show', () {
+    test('aRingThatLapsedBeforeItIsShown_isNotPosted', () async {
+      // Arrange
+      final plugin = _Plugin();
+      final lapsed = _ring.copyWith(
+        expiresAt: DateTime.now().subtract(const Duration(seconds: 1)),
+      );
+
+      // Act
+      await CallRingNotification.show(
+        plugin,
+        lapsed,
+        receiverId: '@bob:hs.test',
+        l10n: l10n,
+      );
+
+      // Assert
+      expect(plugin.shown, isEmpty);
+    });
+
+    test('aRingStillRinging_isPostedUntilItLapses', () async {
+      // Arrange
+      final plugin = _Plugin();
+      final ringing = _ring.copyWith(
+        expiresAt: DateTime.now().add(const Duration(seconds: 30)),
+      );
+
+      // Act
+      await CallRingNotification.show(
+        plugin,
+        ringing,
+        receiverId: '@bob:hs.test',
+        l10n: l10n,
+      );
+
+      // Assert
+      expect(
+        plugin.shown.single.android!.timeoutAfter,
+        inInclusiveRange(29000, 30000),
+      );
+    });
+  });
+}
+
+class _Plugin extends Fake implements FlutterLocalNotificationsPlugin {
+  final shown = <NotificationDetails>[];
+
+  @override
+  Future<void> show(
+    int id,
+    String? title,
+    String? body,
+    NotificationDetails? notificationDetails, {
+    String? payload,
+  }) async => shown.add(notificationDetails!);
 }

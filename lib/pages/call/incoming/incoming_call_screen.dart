@@ -39,12 +39,22 @@ class IncomingCallScreen extends ConsumerStatefulWidget {
     ),
   );
 
+  /// Answers [ringId] when its screen is open: its notification still offers
+  /// to answer. False when no screen shows it.
+  static bool answerIfOpen(String ringId) {
+    final screen = _IncomingCallScreenState._open[ringId];
+    if (screen == null) return false;
+    unawaited(screen._answer());
+    return true;
+  }
+
   @override
   ConsumerState<IncomingCallScreen> createState() => _IncomingCallScreenState();
 }
 
 class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   static const _avatarSize = 96.0;
+  static final _open = <String, _IncomingCallScreenState>{};
 
   Timer? _lapse;
   late final ProviderSubscription<AsyncValue<List<CallRing>>> _rings;
@@ -59,9 +69,11 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     if (PlatformInfos.isAndroid) {
       unawaited(AndroidCallScreen.showWhenLocked(isShown: true));
     }
+    _open[_ring.eventId] = this;
     _lapse = Timer(_ring.expiresAt.difference(DateTime.now()), _close);
+    _hasSynced = _isRinging(ref.read(callRingsProvider)) ?? false;
     _rings = ref.listenManual(callRingsProvider, (_, rings) {
-      final isRinging = rings.value?.any((r) => r.eventId == _ring.eventId);
+      final isRinging = _isRinging(rings);
       if (isRinging == true) _hasSynced = true;
       // Answered elsewhere, declined on another device, or the caller left.
       if (isRinging == false && _hasSynced) _close();
@@ -74,8 +86,12 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     });
   }
 
+  bool? _isRinging(AsyncValue<List<CallRing>> rings) =>
+      rings.value?.any((ring) => ring.eventId == _ring.eventId);
+
   @override
   void dispose() {
+    if (identical(_open[_ring.eventId], this)) _open.remove(_ring.eventId);
     _lapse?.cancel();
     _rings.close();
     unawaited(CallRingNotification.cancel(_ring.eventId));
@@ -88,7 +104,14 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   void _close() {
     if (_isClosing || !mounted) return;
     _isClosing = true;
-    Navigator.of(context).pop();
+    // Another ring may show above this one.
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    if (route == null || route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   Future<void> _answer() async {
@@ -97,14 +120,17 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     if (_isClosing || !mounted) return;
     _isClosing = true;
     ref.read(incomingCallControllerProvider.notifier).answerRing(_ring);
-    unawaited(
-      Navigator.of(context).pushReplacement(
-        CallScreen.route(
-          roomId: _ring.room.id,
-          title: _ring.roomName ?? _ring.room.id,
-        ),
-      ),
+    final call = CallScreen.route(
+      roomId: _ring.room.id,
+      title: _ring.roomName ?? _ring.room.id,
     );
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    if (route == null || route.isCurrent) {
+      unawaited(navigator.pushReplacement(call));
+    } else {
+      navigator.replace(oldRoute: route, newRoute: call);
+    }
   }
 
   void _decline() {

@@ -93,16 +93,7 @@ abstract class ClientManager {
         await Store().getItem(_legacyClientNamespace);
     if (raw == null) return null;
     for (final name in (jsonDecode(raw) as List).cast<String>()) {
-      final database = await MatrixSdkDatabase.init(
-        name,
-        database: await openSqfliteDb(name: name),
-      );
-      final Map<String, dynamic>? session;
-      try {
-        session = await database.getClient(name);
-      } finally {
-        await database.close();
-      }
+      final session = await _storedSession(name);
       if (session?['user_id'] != userId) continue;
       final homeserver = session?['homeserver_url'];
       final token = session?['token'];
@@ -110,6 +101,24 @@ abstract class ClientManager {
       return MatrixApi(homeserver: Uri.parse(homeserver), accessToken: token);
     }
     return null;
+  }
+
+  /// One account whose database cannot be opened must not stop the others.
+  static Future<Map<String, dynamic>?> _storedSession(String name) async {
+    try {
+      final database = await MatrixSdkDatabase.init(
+        name,
+        database: await openSqfliteDb(name: name),
+      );
+      try {
+        return await database.getClient(name);
+      } finally {
+        await database.close();
+      }
+    } catch (e, s) {
+      Logs().w('Unable to read the session of $name', e, s);
+      return null;
+    }
   }
 
   /// Initialises [client] and syncs its session to the keychain. A failure is
