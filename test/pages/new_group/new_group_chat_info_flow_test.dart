@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -104,7 +103,6 @@ void main() {
         ],
         child: MaterialApp.router(
           routerConfig: router,
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,

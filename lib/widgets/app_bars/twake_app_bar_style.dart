@@ -25,12 +25,13 @@ class TwakeAppBarStyle {
           height: 32 / 24,
         )
       : responsiveUtils.isMobile(context)
-      ? Theme.of(
-          context,
-        ).extension<LinagoraTextThemeExtension>()!.bodyLarge1.copyWith(
-          color: Theme.of(context).colorScheme.onSurface,
-          height: 24 / 17,
-        )
+      ? (Theme.of(context).extension<LinagoraTextThemeExtension>() ??
+                LinagoraTextThemeExtension.material())
+            .bodyLarge1
+            .copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+              height: 24 / 17,
+            )
       : Theme.of(context).textTheme.titleLarge?.copyWith(
           color: Theme.of(context).colorScheme.onSurface,
           height: 28 / 22,

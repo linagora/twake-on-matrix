@@ -104,6 +104,30 @@ void _phoneBarTests() {
       expect(style.fontWeight, FontWeight.w600);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isTrue);
     });
+
+    testWidgets('keeps that title under a theme without the text extension', (
+      tester,
+    ) async {
+      tester.view.physicalSize = _phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              appBar: TwakeAppBar(
+                title: 'Settings',
+                context: context,
+                isDialog: true,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<Text>(find.text('Settings')).style!.fontSize, 17);
+    });
   });
 }
 
