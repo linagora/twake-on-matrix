@@ -18,19 +18,26 @@ class StorageDirectoryManager {
 
   static const _decryptedFolder = 'decrypted';
 
-  Future<String> getFileStoreDirectory() async =>
-      await _appFileStoreDirectory() ?? (await getDownloadsDirectory())!.path;
+  Future<String> _fileStoreDirectory(String eventId) async =>
+      await _appFileStoreDirectory(eventId) ??
+      (await getDownloadsDirectory())!.path;
 
   final _cacheSweeps = <Future<void>>{};
+  final _scans = <Set<String>>[];
+  final _deletions = <String, Future<void>>{};
 
-  /// A path handed out during a sweep could be deleted by it.
   Future<void> waitForCacheSweeps() async {
     if (_cacheSweeps.isEmpty) return;
     await Future.wait(_cacheSweeps.toList());
   }
 
-  Future<String?> _appFileStoreDirectory() async {
-    await waitForCacheSweeps();
+  // A sweep skips the events looked up while it scans, and holds back the
+  // lookups of the events it deletes from: a path handed out stays valid.
+  Future<String?> _appFileStoreDirectory(String eventId) async {
+    for (final lookedUp in _scans) {
+      lookedUp.add(eventId);
+    }
+    await _deletions[eventId];
     return _appOwnedRoot();
   }
 
@@ -46,7 +53,7 @@ class StorageDirectoryManager {
 
   /// Only the manager's own folders, never the public Downloads fallback.
   Future<void> deleteDownloadedFiles() async {
-    final root = await _appFileStoreDirectory();
+    final root = await _appOwnedRoot();
     if (root == null) return;
     final directory = Directory(root);
     if (!await directory.exists()) return;
@@ -64,19 +71,42 @@ class StorageDirectoryManager {
 
   /// Only the manager's own folders, never the public Downloads fallback.
   Future<void> deleteFilesCachedBefore(DateTime cutoff) {
-    final sweep = _sweepFilesCachedBefore(cutoff);
+    final lookedUp = <String>{};
+    _scans.add(lookedUp);
+    final sweep = _sweepFilesCachedBefore(
+      cutoff,
+      lookedUp,
+    ).whenComplete(() => _scans.remove(lookedUp));
     final gate = sweep.then<void>((_) {}, onError: (_) {});
     _cacheSweeps.add(gate);
     gate.whenComplete(() => _cacheSweeps.remove(gate));
     return sweep;
   }
 
-  Future<void> _sweepFilesCachedBefore(DateTime cutoff) async {
+  Future<void> _sweepFilesCachedBefore(
+    DateTime cutoff,
+    Set<String> lookedUp,
+  ) async {
     final root = await _appOwnedRoot();
     if (root == null) return;
-    final failures = await Isolate.run(
-      () => _deleteFilesCachedBefore(root, cutoff),
+    final scanned = await Isolate.run(() => _foldersToSweep(root, cutoff));
+    _scans.remove(lookedUp);
+    final folders = [
+      for (final folder in scanned)
+        if (!lookedUp.contains(p.basename(folder))) folder,
+    ];
+    if (folders.isEmpty) return;
+    final deletion = Isolate.run(
+      () => [
+        for (final folder in folders)
+          ..._deleteOldFiles(Directory(folder), cutoff),
+      ],
     );
+    final done = deletion.then<void>((_) {}, onError: (_) {});
+    for (final folder in folders) {
+      _holdLookups(p.basename(folder), done);
+    }
+    final failures = await deletion;
     if (failures.isNotEmpty) {
       // Error codes only: a path holds the file name.
       Logs().w(
@@ -86,9 +116,20 @@ class StorageDirectoryManager {
     }
   }
 
-  static List<int?> _deleteFilesCachedBefore(String root, DateTime cutoff) => [
+  void _holdLookups(String eventId, Future<void> done) {
+    final previous = _deletions[eventId];
+    final Future<void> held = previous == null
+        ? done
+        : Future.wait([previous, done]);
+    _deletions[eventId] = held;
+    held.whenComplete(() {
+      if (identical(_deletions[eventId], held)) _deletions.remove(eventId);
+    });
+  }
+
+  static List<String> _foldersToSweep(String root, DateTime cutoff) => [
     for (final folder in _eventFolders(Directory(root)))
-      ..._deleteOldFiles(folder, cutoff),
+      if (_hasExpiredOrNoFiles(folder, cutoff)) folder.path,
   ];
 
   static Iterable<Directory> _eventFolders(Directory root) sync* {
@@ -100,6 +141,18 @@ class StorageDirectoryManager {
       if (name == _decryptedFolder) {
         yield* folder.listSync(followLinks: false).whereType<Directory>();
       }
+    }
+  }
+
+  static bool _hasExpiredOrNoFiles(Directory folder, DateTime cutoff) {
+    try {
+      final files = folder
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>();
+      return files.isEmpty ||
+          files.any((file) => file.lastModifiedSync().isBefore(cutoff));
+    } on FileSystemException {
+      return true;
     }
   }
 
@@ -146,8 +199,7 @@ class StorageDirectoryManager {
     required String eventId,
     required String fileName,
   }) async {
-    final fileStoreDirectory = await StorageDirectoryManager.instance
-        .getFileStoreDirectory();
+    final fileStoreDirectory = await _fileStoreDirectory(eventId);
     return '$fileStoreDirectory/$eventId/${fileName.safeFileName}';
   }
 
@@ -197,8 +249,7 @@ class StorageDirectoryManager {
     required String eventId,
     required String fileName,
   }) async {
-    final fileStoreDirectory = await StorageDirectoryManager.instance
-        .getFileStoreDirectory();
+    final fileStoreDirectory = await _fileStoreDirectory(eventId);
     return _decryptedFilePath(fileStoreDirectory, eventId, fileName);
   }
 
@@ -209,7 +260,7 @@ class StorageDirectoryManager {
     required String eventId,
     required MatrixFile file,
   }) async {
-    final root = await _appFileStoreDirectory();
+    final root = await _appFileStoreDirectory(eventId);
     if (root == null) {
       throw StateError('No app-owned directory for decrypted files');
     }

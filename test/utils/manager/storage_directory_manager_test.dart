@@ -371,28 +371,52 @@ void main() {
     );
 
     test(
-      'getFilePathInAppDownloads_duringTheSweep_resolvesOnceItIsDone',
+      'getFilePathInAppDownloads_duringTheSweep_keepsTheFileItHandsOut',
       () async {
         // Arrange
-        final cached = place('\$old/a.pdf', old);
+        final handedOut = place('\$old/a.pdf', old);
+        final other = place('\$other/b.pdf', old);
 
         // Act
         final sweep = StorageDirectoryManager.instance.deleteFilesCachedBefore(
           cutoff,
         );
-        await StorageDirectoryManager.instance.getFilePathInAppDownloads(
-          eventId: r'$old',
-          fileName: 'a.pdf',
-        );
+        final path = await StorageDirectoryManager.instance
+            .getFilePathInAppDownloads(eventId: r'$old', fileName: 'a.pdf');
+        await sweep;
 
         // Assert
-        expect(cached.existsSync(), isFalse);
-        await sweep;
+        expect(path, handedOut.path);
+        expect(handedOut.existsSync(), isTrue);
+        expect(other.existsSync(), isFalse);
       },
     );
 
+    test('getFilePathInAppDownloads_duringASweep_doesNotWaitForIt', () async {
+      // Arrange
+      final release = Completer<void>();
+      var calls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, (_) async {
+            if (calls++ == 0) await release.future;
+            return tempDir.path;
+          });
+      final sweep = StorageDirectoryManager.instance.deleteFilesCachedBefore(
+        cutoff,
+      );
+
+      // Act
+      final path = await StorageDirectoryManager.instance
+          .getFilePathInAppDownloads(eventId: r'$e', fileName: 'a.pdf');
+      release.complete();
+      await sweep;
+
+      // Assert
+      expect(path, p.join(tempDir.path, r'$e', 'a.pdf'));
+    });
+
     test(
-      'getFilePathInAppDownloads_whenASecondSweepEndsFirst_waitsForTheFirst',
+      'waitForCacheSweeps_whenASecondSweepEndsFirst_waitsForTheFirst',
       () async {
         // Arrange
         final release = Completer<void>();
@@ -409,14 +433,14 @@ void main() {
         var resolved = false;
 
         // Act
-        final path = StorageDirectoryManager.instance
-            .getFilePathInAppDownloads(eventId: r'$e', fileName: 'a.pdf')
+        final waiting = StorageDirectoryManager.instance
+            .waitForCacheSweeps()
             .whenComplete(() => resolved = true);
         await Future<void>.delayed(const Duration(milliseconds: 20));
         final resolvedDuringTheFirst = resolved;
         release.complete();
         await first;
-        await path;
+        await waiting;
 
         // Assert
         expect(resolvedDuringTheFirst, isFalse);
