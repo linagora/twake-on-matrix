@@ -1,94 +1,243 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_impl.provider.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exception.dart';
+import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_controller.dart';
+import 'package:twake_chat/pages/chat_draft/states/draft_chat_room_result.dart';
 import 'package:twake_chat/pages/chat_draft/states/draft_chat_state.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/report_failure_provider.dart';
 
 const _bob = '@bob:s';
 const _alice = '@alice:s';
 
-ProviderContainer _container() {
-  final container = ProviderContainer.test(retry: (_, _) => null);
-  for (final contact in [_bob, _alice]) {
-    container.listen(draftChatControllerProvider(contact), (_, _) {});
-  }
-  return container;
+class _FakeClient extends Fake implements Client {}
+
+class _ActiveClient extends Notifier<Client?> {
+  _ActiveClient(this.initial);
+
+  final Client? initial;
+
+  @override
+  Client? build() => initial;
+
+  // ignore: use_setters_to_change_properties
+  void set(Client? client) => state = client;
 }
 
-DraftChatController _controller(ProviderContainer container, String contact) =>
-    container.read(draftChatControllerProvider(contact).notifier);
+class _GatedRepository implements DirectChatRepository {
+  final calls = <Completer<String>>[];
+  final requestedFor = <String>[];
+  var usable = true;
 
-DraftChatState _state(ProviderContainer container, String contact) =>
-    container.read(draftChatControllerProvider(contact));
+  @override
+  Future<String> createDirectChat({required String contactMxId}) {
+    requestedFor.add(contactMxId);
+    final call = Completer<String>();
+    calls.add(call);
+    return call.future;
+  }
+
+  @override
+  bool isUsableDirectChat({
+    required String roomId,
+    required String contactMxId,
+  }) => usable;
+
+  @override
+  String? findDirectChat({required String contactMxId}) => null;
+}
+
+class _Draft {
+  _Draft() {
+    container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        activeMatrixClientProvider.overrideWith(
+          (ref) => ref.watch(activeClient),
+        ),
+        directChatRepositoryProvider.overrideWithValue(repository),
+        reportFailureProvider.overrideWithValue(
+          (error, _, what) => reported.add((error, what)),
+        ),
+      ],
+    );
+    for (final contact in [_bob, _alice]) {
+      subscriptions[contact] = container.listen(
+        draftChatControllerProvider(contact),
+        (_, _) {},
+      );
+    }
+  }
+
+  final repository = _GatedRepository();
+  final reported = <(Object, String)>[];
+  final subscriptions = <String, ProviderSubscription<DraftChatState>>{};
+  final activeClient = NotifierProvider<_ActiveClient, Client?>(
+    () => _ActiveClient(_FakeClient()),
+  );
+  late final ProviderContainer container;
+
+  DraftChatController controller([String contact = _bob]) =>
+      container.read(draftChatControllerProvider(contact).notifier);
+
+  DraftChatState state([String contact = _bob]) =>
+      container.read(draftChatControllerProvider(contact));
+
+  Future<DraftChatRoomResult> createRoom([String contact = _bob]) =>
+      controller(contact).createRoom();
+
+  Completer<String> get lastCall => repository.calls.last;
+}
+
+Matcher _created(String roomId) =>
+    isA<DraftChatRoomCreated>().having((r) => r.roomId, 'roomId', roomId);
 
 void main() {
-  test('a new draft is idle with the emoji picker hidden', () {
-    final container = _container();
+  test('a new draft is idle', () {
+    final draft = _Draft();
 
-    expect(_state(container, _bob), const DraftChatState());
-    expect(_state(container, _bob).isSending, isFalse);
-    expect(_state(container, _bob).isEmojiPickerVisible, isFalse);
+    expect(draft.state(), const DraftChatState());
   });
 
-  test('a send in progress blocks the draft until it ends', () {
-    final container = _container();
+  test('a created room is handed back and the draft is idle again', () async {
+    final draft = _Draft();
 
-    _controller(container, _bob).startSending();
-    expect(_state(container, _bob).isSending, isTrue);
+    final result = draft.createRoom();
+    expect(draft.state().isSending, isTrue);
+    expect(draft.repository.requestedFor, [_bob]);
+    draft.lastCall.complete('!r:s');
 
-    _controller(container, _bob).stopSending();
-    expect(_state(container, _bob).isSending, isFalse);
+    expect(await result, _created('!r:s'));
+    expect(draft.state().isSending, isFalse);
+    expect(draft.reported, isEmpty);
   });
 
-  test('the emoji picker opens and closes', () {
-    final container = _container();
+  group('a typed failure ends the send and is not reported', () {
+    for (final failure in <Object>[
+      const CreateDirectChatForbiddenException(),
+      CreateDirectChatFailedException(StateError('offline')),
+    ]) {
+      test('${failure.runtimeType}', () async {
+        final draft = _Draft();
 
-    _controller(container, _bob).showEmojiPicker();
-    expect(_state(container, _bob).isEmojiPickerVisible, isTrue);
+        final result = draft.createRoom();
+        draft.lastCall.completeError(failure);
 
-    _controller(container, _bob).hideEmojiPicker();
-    expect(_state(container, _bob).isEmojiPickerVisible, isFalse);
+        expect(await result, isA<DraftChatRoomFailed>());
+        expect(draft.state().isSending, isFalse);
+        expect(draft.reported, isEmpty);
+      });
+    }
   });
 
-  test('sending and the emoji picker change independently', () {
-    final container = _container();
+  group('an unexpected error ends the send and is reported', () {
+    for (final failure in <Object>[
+      StateError('No active Matrix client'),
+      ArgumentError('boom'),
+    ]) {
+      test('${failure.runtimeType}', () async {
+        final draft = _Draft();
 
-    _controller(container, _bob).showEmojiPicker();
-    _controller(container, _bob).startSending();
-    _controller(container, _bob).hideEmojiPicker();
+        final result = draft.createRoom();
+        draft.lastCall.completeError(failure);
 
-    expect(
-      _state(container, _bob),
-      const DraftChatState(isSending: true, isEmojiPickerVisible: false),
-    );
+        expect(await result, isA<DraftChatRoomFailed>());
+        expect(draft.state().isSending, isFalse);
+        expect(draft.reported, [(failure, 'DraftChatController::createRoom')]);
+      });
+    }
   });
 
-  test('each contact has its own draft state', () {
-    final container = _container();
+  test(
+    'a room that is not a usable chat with the contact is unusable',
+    () async {
+      final draft = _Draft();
+      draft.repository.usable = false;
 
-    _controller(container, _bob).startSending();
-    _controller(container, _alice).showEmojiPicker();
+      final result = draft.createRoom();
+      draft.lastCall.complete('!r:s');
 
-    expect(
-      _state(container, _bob),
-      const DraftChatState(isSending: true, isEmojiPickerVisible: false),
-    );
-    expect(
-      _state(container, _alice),
-      const DraftChatState(isSending: false, isEmojiPickerVisible: true),
-    );
+      expect(await result, isA<DraftChatRoomUnusable>());
+      expect(draft.state().isSending, isFalse);
+    },
+  );
+
+  test('an account switched during the request is stale', () async {
+    final draft = _Draft();
+
+    final result = draft.createRoom();
+    draft.container.read(draft.activeClient.notifier).set(_FakeClient());
+    await draft.container.pump();
+    draft.lastCall.complete('!r:s');
+
+    expect(await result, isA<DraftChatRoomStale>());
+    expect(draft.state().isSending, isFalse);
+  });
+
+  test(
+    'a request made with no active account still hands back its room',
+    () async {
+      final draft = _Draft();
+      draft.container.read(draft.activeClient.notifier).set(null);
+
+      final result = draft.createRoom();
+      draft.lastCall.complete('!r:s');
+
+      expect(await result, _created('!r:s'));
+    },
+  );
+
+  test('a newer request supersedes the older one', () async {
+    final draft = _Draft();
+    final older = draft.createRoom();
+    final olderCall = draft.lastCall;
+    final newer = draft.createRoom();
+
+    olderCall.complete('!old:s');
+    expect(await older, isA<DraftChatRoomStale>());
+    expect(draft.state().isSending, isTrue);
+
+    draft.lastCall.complete('!new:s');
+    expect(await newer, _created('!new:s'));
+    expect(draft.state().isSending, isFalse);
+  });
+
+  test('a request that ends after its draft is gone is stale', () async {
+    final draft = _Draft();
+    final result = draft.createRoom();
+
+    draft.subscriptions[_bob]!.close();
+    await draft.container.pump();
+    draft.lastCall.complete('!r:s');
+
+    expect(await result, isA<DraftChatRoomStale>());
+    expect(draft.container.exists(draftChatControllerProvider(_bob)), isFalse);
+  });
+
+  test('each contact has its own send', () async {
+    final draft = _Draft();
+
+    final result = draft.createRoom();
+
+    expect(draft.repository.requestedFor, [_bob]);
+    expect(draft.state().isSending, isTrue);
+    expect(draft.state(_alice).isSending, isFalse);
+    draft.lastCall.complete('!r:s');
+    await result;
   });
 
   test('a draft nobody watches any more starts idle again', () async {
-    final container = ProviderContainer.test(retry: (_, _) => null);
-    final subscription = container.listen(
-      draftChatControllerProvider(_bob),
-      (_, _) {},
-    );
-    _controller(container, _bob).startSending();
+    final draft = _Draft();
+    unawaited(draft.createRoom());
 
-    subscription.close();
-    await container.pump();
+    draft.subscriptions[_bob]!.close();
+    await draft.container.pump();
 
-    expect(_state(container, _bob).isSending, isFalse);
+    expect(draft.state().isSending, isFalse);
   });
 }

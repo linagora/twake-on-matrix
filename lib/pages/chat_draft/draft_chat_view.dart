@@ -14,12 +14,14 @@ import 'package:twake_chat/pages/chat/chat_device_verifycation_banner/chat_devic
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/chat_view_style.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat.dart';
+import 'package:twake_chat/pages/chat_draft/draft_chat_controller.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_empty_widget.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_input_row.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_view_style.dart';
 import 'package:twake_chat/pages/chat_draft/providers/is_user_blocked_provider.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -35,7 +37,10 @@ import 'package:matrix/matrix.dart';
 class DraftChatView extends StatelessWidget {
   const DraftChatView({super.key, required this.controller});
 
-  final DraftChatController controller;
+  final DraftChatScreenState controller;
+
+  DraftChatControllerProvider get _draftChatProvider =>
+      draftChatControllerProvider(controller.contactMxId);
 
   bool _isBlocked(WidgetRef ref) =>
       ref
@@ -49,10 +54,12 @@ class DraftChatView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: controller.isSendingNotifier,
-      builder: (context, isIgnorePointer, child) {
-        return IgnorePointer(ignoring: isIgnorePointer, child: child);
+    return Consumer(
+      builder: (context, ref, child) {
+        final isSending = ref.watch(
+          _draftChatProvider.select((state) => state.isSending),
+        );
+        return IgnorePointer(ignoring: isSending, child: child);
       },
       child: KeyboardDismissOnTap(
         child: Scaffold(
@@ -171,7 +178,11 @@ class DraftChatView extends StatelessWidget {
                     show: controller.showAddContactBanner,
                   ),
                 ),
-                ChatDeviceVerificationBanner(client: controller.client),
+                Consumer(
+                  builder: (context, ref, _) => ChatDeviceVerificationBanner(
+                    client: ref.watch(matrixClientProvider),
+                  ),
+                ),
                 Expanded(
                   child: Center(
                     child: DraftChatEmpty(
@@ -214,7 +225,9 @@ class DraftChatView extends StatelessWidget {
                         focusSuggestionController:
                             controller.focusSuggestionController,
                         inputText: controller.inputText,
-                        isSendingNotifier: controller.isSendingNotifier,
+                        isSending: ref.watch(
+                          _draftChatProvider.select((state) => state.isSending),
+                        ),
                         onLongPressAudioRecord:
                             controller.onLongPressAudioRecordInMobile,
                         audioRecordStateNotifier:
@@ -275,6 +288,7 @@ class DraftChatView extends StatelessWidget {
                   },
                   onExit: (_) async {
                     await Future.delayed(const Duration(seconds: 1));
+                    if (!context.mounted) return;
                     controller.showEmojiPickerComposerNotifier.value = false;
                   },
                   child: Container(

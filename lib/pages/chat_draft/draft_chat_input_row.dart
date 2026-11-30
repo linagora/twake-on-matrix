@@ -25,7 +25,7 @@ class DraftChatInputRow extends StatelessWidget {
   final OnSendFileClick onSendFileClick;
   final ValueNotifier<String> inputText;
   final OnInputBarSubmitted onInputBarSubmitted;
-  final ValueNotifier<bool> isSendingNotifier;
+  final bool isSending;
   final OnEmojiAction onEmojiAction;
   final ValueKey typeAheadKey;
   final OnInputBarChanged onInputBarChanged;
@@ -51,7 +51,7 @@ class DraftChatInputRow extends StatelessWidget {
     required this.onSendFileClick,
     required this.inputText,
     required this.onInputBarSubmitted,
-    required this.isSendingNotifier,
+    required this.isSending,
     required this.onEmojiAction,
     required this.typeAheadKey,
     required this.onInputBarChanged,
@@ -146,10 +146,10 @@ class DraftChatInputRow extends StatelessWidget {
                       );
                     },
                   ),
-                  ChatInputRowSendBtn(
+                  _DraftChatSendButton(
                     inputText: inputText,
                     onTap: onInputBarSubmitted,
-                    sendingNotifier: isSendingNotifier,
+                    isSending: isSending,
                     onTapRecorderWeb: onTapRecorderWeb,
                     audioRecordStateNotifier: audioRecordStateNotifier,
                     onFinishRecorderWeb: onFinishRecorderWeb,
@@ -369,6 +369,65 @@ class DraftChatInputRow extends StatelessWidget {
           onPasteImages: onPasteImages,
         ),
       ],
+    );
+  }
+}
+
+class _DraftChatSendButton extends StatefulWidget {
+  const _DraftChatSendButton({
+    required this.inputText,
+    required this.onTap,
+    required this.isSending,
+    required this.audioRecordStateNotifier,
+    this.onTapRecorderWeb,
+    this.onFinishRecorderWeb,
+    this.onDeleteRecorderWeb,
+  });
+
+  final ValueNotifier<String> inputText;
+  final void Function() onTap;
+  final bool isSending;
+  final ValueNotifier<AudioRecordState> audioRecordStateNotifier;
+  final Function()? onTapRecorderWeb;
+  final void Function()? onFinishRecorderWeb;
+  final void Function()? onDeleteRecorderWeb;
+
+  @override
+  State<_DraftChatSendButton> createState() => _DraftChatSendButtonState();
+}
+
+class _DraftChatSendButtonState extends State<_DraftChatSendButton> {
+  late final ValueNotifier<bool> _isSendingNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSendingNotifier = ValueNotifier(widget.isSending);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DraftChatSendButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _isSendingNotifier.value = widget.isSending;
+  }
+
+  @override
+  void dispose() {
+    _isSendingNotifier.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChatInputRowSendBtn(
+      inputText: widget.inputText,
+      onTap: widget.onTap,
+      // TODO: [transitional] #3392
+      sendingNotifier: _isSendingNotifier,
+      onTapRecorderWeb: widget.onTapRecorderWeb,
+      audioRecordStateNotifier: widget.audioRecordStateNotifier,
+      onFinishRecorderWeb: widget.onFinishRecorderWeb,
+      onDeleteRecorderWeb: widget.onDeleteRecorderWeb,
     );
   }
 }
