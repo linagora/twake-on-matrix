@@ -3,9 +3,9 @@ import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
-import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -28,30 +28,34 @@ class ContactsAppBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
+    final isPhone = responsiveUtils.isMobile(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         TwakeAppBar(
           title: l10n.contacts,
           context: context,
-          actions: [
-            Padding(
-              padding: PlatformInfos.isMobile
-                  ? EdgeInsets.zero
-                  : const EdgeInsetsDirectional.only(end: 4),
-              child: IconButton(
-                onPressed: () {
-                  showAddContactDialog(context);
-                },
-                icon: Icon(
-                  Icons.person_add_alt,
-                  color: LinagoraSysColors.material().primary,
-                ),
-                padding: PlatformInfos.isMobile
-                    ? EdgeInsets.zero
-                    : const EdgeInsets.all(12),
+          capsuleActions: [
+            if (isPhone)
+              TwakeAppBarAction(
+                icon: Icons.person_add_alt,
+                tooltip: l10n.newContact,
+                onPressed: () => showAddContactDialog(context),
               ),
-            ),
+          ],
+          actions: [
+            if (!isPhone)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 4),
+                child: IconButton(
+                  onPressed: () => showAddContactDialog(context),
+                  icon: Icon(
+                    Icons.person_add_alt,
+                    color: LinagoraSysColors.material().primary,
+                  ),
+                  padding: const EdgeInsets.all(12),
+                ),
+              ),
           ],
         ),
         ValueListenableBuilder<bool>(
@@ -59,7 +63,7 @@ class ContactsAppBar extends StatelessWidget {
           builder: (context, isSearchMode, child) {
             return Container(
               decoration: BoxDecoration(
-                color: LinagoraSysColors.material().onPrimary,
+                color: isPhone ? null : LinagoraSysColors.material().onPrimary,
               ),
               height: ContactsAppbarStyle.textFieldHeight,
               padding: ContactsAppbarStyle.searchFieldPadding,

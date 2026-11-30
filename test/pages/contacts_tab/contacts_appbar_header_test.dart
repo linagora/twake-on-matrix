@@ -5,9 +5,11 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 
-/// The header of Contacts: the header of every page on a phone (D42), and
-/// on a wide screen the header of main, unchanged.
+/// The header of Contacts: the header of every page on a phone (D42), with
+/// adding a contact in a capsule; on a wide screen the header of main,
+/// unchanged.
 Future<void> _pump(WidgetTester tester, {required double width}) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
@@ -44,6 +46,26 @@ void main() {
 
   final addContact = find.byIcon(Icons.person_add_alt);
 
+  testWidgets('on a phone, adding a contact is a dark icon in a capsule', (
+    tester,
+  ) async {
+    await _pump(tester, width: 400);
+
+    expect(
+      find.ancestor(of: addContact, matching: find.byType(FloatingCapsule)),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('New contact'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.ancestor(of: addContact, matching: find.byType(IconButton)),
+          )
+          .color,
+      LinagoraSysColors.material().onSurface,
+    );
+  });
+
   testWidgets('on a phone, no divider sits under the search', (tester) async {
     await _pump(tester, width: 400);
 
@@ -54,6 +76,7 @@ void main() {
       'icon to add a contact and no divider', (tester) async {
     await _pump(tester, width: 1300);
 
+    expect(find.byType(FloatingCapsule), findsNothing);
     expect(
       tester.widget<Icon>(addContact).color,
       LinagoraSysColors.material().primary,

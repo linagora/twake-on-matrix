@@ -22,6 +22,8 @@ import 'package:twake_chat/pages/activity/activity_view_controller.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
@@ -154,36 +156,29 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       for (final item in rooms)
         if (item.kind == ActivityKind.unreadRoom) item.roomId,
     ];
+    void markAllRead() => _markAllRead(unreadRoomIds);
     return Scaffold(
       extendBody: true,
       backgroundColor: LinagoraSysColors.material().onPrimary,
       bottomNavigationBar: widget.bottomNavigationBar,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        // As the title of Chats: centred on a phone, 16 px in on a wide screen.
-        centerTitle: isMobile,
-        title: Padding(
-          padding: ContactsAppbarStyle.titlePadding(context),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(l10n.activity, overflow: TextOverflow.ellipsis),
-              ),
-              if (count > 0) ...[
-                const SizedBox(width: 8),
-                _CountBadge(count: count),
-              ],
-            ],
-          ),
-        ),
+      appBar: TwakeAppBar(
+        title: l10n.activity,
+        context: context,
+        titleTrailing: count > 0 ? _CountBadge(count: count) : null,
+        capsuleActions: [
+          if (isMobile)
+            TwakeAppBarAction(
+              icon: Icons.done_all,
+              tooltip: l10n.activityMarkAllRead,
+              onPressed: unreadRoomIds.isEmpty ? null : markAllRead,
+            ),
+        ],
         actions: [
-          TextButton(
-            onPressed: unreadRoomIds.isEmpty
-                ? null
-                : () => _markAllRead(unreadRoomIds),
-            child: Text(l10n.activityMarkAllRead),
-          ),
+          if (!isMobile)
+            TextButton(
+              onPressed: unreadRoomIds.isEmpty ? null : markAllRead,
+              child: Text(l10n.activityMarkAllRead),
+            ),
         ],
       ),
       body: Column(
