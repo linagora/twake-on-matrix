@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_navigation_icon.dart';
 import 'package:twake_chat/widgets/unread_rooms_badge.dart';
 
@@ -15,13 +17,26 @@ class _FakeClient extends Fake implements Client {
   final List<Room> rooms = [];
 }
 
-Future<void> _pumpBadge(WidgetTester tester, Client? Function() active) =>
-    tester.pumpWidget(
-      ProviderScope(
-        overrides: [activeMatrixClientProvider.overrideWith((ref) => active())],
-        child: MaterialApp(home: UnreadRoomsBadge(filter: (_) => true)),
-      ),
-    );
+class _Store extends ChangeNotifier implements ThreadUnreadAccess {
+  void counted() => notifyListeners();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _pumpBadge(
+  WidgetTester tester,
+  Client? Function() active, {
+  ThreadUnreadAccess? store,
+}) => tester.pumpWidget(
+  ProviderScope(
+    overrides: [
+      activeMatrixClientProvider.overrideWith((ref) => active()),
+      threadUnreadStoreProvider.overrideWith((ref, _) => store),
+    ],
+    child: MaterialApp(home: UnreadRoomsBadge(filter: (_) => true)),
+  ),
+);
 
 int _shownCount(WidgetTester tester) => tester
     .widget<TwakeNavigationIcon>(find.byType(TwakeNavigationIcon))
@@ -66,5 +81,25 @@ void main() {
     // Assert
     expect(tester.takeException(), isNull);
     expect(find.byType(TwakeNavigationIcon), findsNothing);
+  });
+
+  testWidgets('UnreadRoomsBadge_whenThreadCountersOfItsProviderChange_'
+      'countsAgain', (tester) async {
+    final client = _FakeClient();
+    final store = _Store();
+    await _pumpBadge(tester, () => client, store: store);
+    expect(_shownCount(tester), 0);
+
+    client.rooms.add(
+      Room(
+        id: '!invite:localhost',
+        client: client,
+        membership: Membership.invite,
+      ),
+    );
+    store.counted();
+    await tester.pump();
+
+    expect(_shownCount(tester), 1);
   });
 }

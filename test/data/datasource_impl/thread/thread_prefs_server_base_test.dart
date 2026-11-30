@@ -65,7 +65,7 @@ Future<void> _onUnreadableDevice(_Choice body) async {
   runZonedGuarded(() async {
     try {
       await account.openAsTheApp();
-      await body(ThreadPrefsDatasourceImpl(account));
+      await body(_datasourceOf(account));
       done.complete();
     } catch (failure) {
       done.complete(failure);
@@ -90,7 +90,7 @@ void _serverBaseTests() {
     );
     await account.startBeforeCatchUp();
 
-    await ThreadPrefsDatasourceImpl(
+    await _datasourceOf(
       account,
     ).saveThreadPref(lunchThread, ThreadPref.unfollow);
 
@@ -105,7 +105,7 @@ void _serverBaseTests() {
   test('an account that never synced on this device: the choice is saved, '
       'the choices of the web kept', () async {
     await _followLunchOverWebMute(
-      (follow) => follow(ThreadPrefsDatasourceImpl(ThreadAccount(_server))),
+      (follow) => follow(_datasourceOf(ThreadAccount(_server))),
     );
   });
 
@@ -142,7 +142,7 @@ Future<void> _threeQuickChoices(
   ThreadAccount account,
   List<(ThreadRef, ThreadPref)> choices,
 ) async {
-  final datasource = ThreadPrefsDatasourceImpl(account);
+  final datasource = _datasourceOf(account);
   _server.hold(threadPrefsWrite);
   final saves = [
     for (final (thread, pref) in choices)
@@ -216,7 +216,7 @@ void _otherAccountTests() {
 
   setUp(() async {
     account = await _startedAccount();
-    datasource = ThreadPrefsDatasourceImpl(account);
+    datasource = _datasourceOf(account);
     await datasource.saveThreadPref(lunchThread, ThreadPref.mute);
     await account.logOutThenLogIn(_otherUser);
   });
@@ -276,14 +276,14 @@ void _serializedTests() {
   test(
     'a slow save of one account does not hold the choice of another',
     () async {
-      final slow = ThreadPrefsDatasourceImpl(await _startedAccount());
+      final slow = _datasourceOf(await _startedAccount());
       _server.hold(threadPrefsWrite);
       unawaited(slow.saveThreadPref(lunchThread, ThreadPref.mute));
       await pumpEventQueue();
       final otherServer = RecordingHomeserver();
       final other = await _startedAccount(otherServer);
 
-      await ThreadPrefsDatasourceImpl(other)
+      await _datasourceOf(other)
           .saveThreadPref(releaseThread, ThreadPref.unfollow)
           .timeout(const Duration(seconds: 2));
 
@@ -301,7 +301,7 @@ void _serializedTests() {
 Future<ThreadAccount> _muteThenLogOut(ServerRoute held) async {
   final account = await _startedAccount();
   _server.hold(held);
-  final save = ThreadPrefsDatasourceImpl(
+  final save = _datasourceOf(
     account,
   ).saveThreadPref(lunchThread, ThreadPref.mute).then((_) {}, onError: (_) {});
   await pumpEventQueue();
@@ -317,9 +317,7 @@ void _logOutMidSaveTests() {
     final next = await _muteThenLogOut(threadPrefsWrite);
 
     expect(next.threadUnread.prefOf(lunchThread), isNull);
-    final shown = await ThreadPrefsDatasourceImpl(
-      next,
-    ).watchThread(lunchThread).first;
+    final shown = await _datasourceOf(next).watchThread(lunchThread).first;
     expect(shown.follow.isMuted, isFalse);
   });
 
@@ -333,7 +331,7 @@ void _logOutMidSaveTests() {
   test('a save of the user before, stuck on the network, does not hold the '
       'first choice of the next user', () async {
     final account = await _startedAccount();
-    final datasource = ThreadPrefsDatasourceImpl(account);
+    final datasource = _datasourceOf(account);
     _server.hold(threadPrefsWrite);
     unawaited(datasource.saveThreadPref(lunchThread, ThreadPref.mute));
     await pumpEventQueue();
@@ -357,7 +355,7 @@ Future<void> _changeLunch(
   ThreadPref then,
   void Function() writeFails,
 ) async {
-  final datasource = ThreadPrefsDatasourceImpl(await _startedAccount());
+  final datasource = _datasourceOf(await _startedAccount());
   await datasource.saveThreadPref(lunchThread, first);
   writeFails();
   await datasource
@@ -446,3 +444,6 @@ void _failedWriteTests() {
 Iterable<ServerCall> get _afterTheListWrite => _server.calls.skip(
   _server.calls.lastIndexWhere((call) => call.hits(threadPrefsWrite)) + 1,
 );
+
+ThreadPrefsDatasourceImpl _datasourceOf(ThreadAccount account) =>
+    ThreadPrefsDatasourceImpl(account, threadUnread: account.threadUnread);

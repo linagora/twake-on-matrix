@@ -10,10 +10,13 @@ import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/space_models.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extension.dart';
 import 'package:twake_chat/utils/stream_extension.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 class SpaceDatasourceImpl implements SpaceDatasource {
-  const SpaceDatasourceImpl(this._activeClient);
+  const SpaceDatasourceImpl(
+    this._activeClient, {
+    required ThreadUnreadAccess? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   /// One page: the home shows the first channels, as the React client.
   /// Spec: [`/hierarchy`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv1roomsroomidhierarchy).
@@ -33,6 +36,8 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   static final RegExp _validOrder = RegExp(r'^[\x20-\x7E]{1,50}$');
 
   final Client? _activeClient;
+
+  final ThreadUnreadAccess? _threadUnread;
 
   Client get _client =>
       _activeClient ?? (throw StateError('No active Matrix client'));
@@ -54,7 +59,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   /// thread counters, which also move between two syncs (follow lookup).
   Stream<void> _syncOrThreadCounterChanges(Client client) {
     final controller = StreamController<void>();
-    final store = client.threadUnread;
+    final store = _threadUnread;
     void notify() => controller.add(null);
     StreamSubscription<SyncUpdate>? syncSubscription;
     controller
