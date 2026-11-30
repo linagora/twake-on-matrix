@@ -4,8 +4,8 @@
 # Usage:
 #   scripts/migration_status.sh                 print the metrics of the working tree
 #   scripts/migration_status.sh --check <ref>   fail if a legacy metric grew since <ref>
-#   scripts/migration_status.sh --write         refresh the table in MIGRATION_STATUS.md,
-#                                               on an up-to-date main only
+#   scripts/migration_status.sh --write         refresh the table in MIGRATION_STATUS.md and add
+#                                               today's History row, on an up-to-date main only
 #
 # Only tracked files are measured: `git add` new files before a check.
 
