@@ -371,6 +371,20 @@ void main() {
     );
 
     test(
+      'deleteFilesCachedBefore_whenAFileIsExactlyAtTheCutoff_keepsIt',
+      () async {
+        // Arrange
+        final atCutoff = place('\$edge/a.pdf', cutoff);
+
+        // Act
+        await StorageDirectoryManager.instance.deleteFilesCachedBefore(cutoff);
+
+        // Assert
+        expect(atCutoff.existsSync(), isTrue);
+      },
+    );
+
+    test(
       'getFilePathInAppDownloads_duringTheSweep_keepsTheFileItHandsOut',
       () async {
         // Arrange
