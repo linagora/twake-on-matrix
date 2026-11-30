@@ -3979,5 +3979,20 @@
   "@mentionRoomHint": {
     "type": "text",
     "placeholders": {}
+  },
+  "undecryptableHelp": "Verify this device with your recovery key to read it.",
+  "@undecryptableHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpBeforeJoined": "This message was sent before you joined this chat, so no key exists for it.",
+  "@undecryptableHelpBeforeJoined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpNoKey": "No key for this message has reached this device. It was probably sent before this device could receive it.",
+  "@undecryptableHelpNoKey": {
+    "type": "text",
+    "placeholders": {}
   }
 }
