@@ -4,32 +4,29 @@ import 'package:twake_chat/data/notifications/datasources_impl/notification_perm
 import 'package:twake_chat/domain/notifications/entities/notification_permission.dart';
 
 void main() {
-  test('toNotificationPermission_whenDeniedAndAskable_isDenied', () {
+  test('toNotificationPermission_whenDeniedAndTheSystemCanAsk_isDenied', () {
     expect(
-      toNotificationPermission(PermissionStatus.denied, canAskAtRuntime: true),
+      toNotificationPermission(PermissionStatus.denied, systemCanAsk: true),
       NotificationPermission.denied,
     );
   });
 
   test(
-    'toNotificationPermission_whenDeniedBeforeAndroid13_isPermanentlyDenied',
+    'toNotificationPermission_whenDeniedWithNoDialogLeft_isPermanentlyDenied',
     () {
       expect(
-        toNotificationPermission(
-          PermissionStatus.denied,
-          canAskAtRuntime: false,
-        ),
+        toNotificationPermission(PermissionStatus.denied, systemCanAsk: false),
         NotificationPermission.permanentlyDenied,
       );
     },
   );
 
-  test('toNotificationPermission_whenGranted_isGrantedAtEverySdk', () {
-    for (final canAskAtRuntime in [true, false]) {
+  test('toNotificationPermission_whenGranted_isGrantedEitherWay', () {
+    for (final systemCanAsk in [true, false]) {
       expect(
         toNotificationPermission(
           PermissionStatus.granted,
-          canAskAtRuntime: canAskAtRuntime,
+          systemCanAsk: systemCanAsk,
         ),
         NotificationPermission.granted,
       );
@@ -42,9 +39,43 @@ void main() {
       PermissionStatus.restricted,
     ]) {
       expect(
-        toNotificationPermission(status, canAskAtRuntime: true),
+        toNotificationPermission(status, systemCanAsk: true),
         NotificationPermission.permanentlyDenied,
       );
     }
+  });
+
+  group('canAskAtRuntime', () {
+    Future<bool> canAskOn(int? sdkInt) => NotificationPermissionDatasourceImpl(
+      androidSdkInt: () async => sdkInt,
+    ).canAskAtRuntime();
+
+    test('canAskAtRuntime_onAndroid12L_isFalse', () async {
+      expect(await canAskOn(32), isFalse);
+    });
+
+    test('canAskAtRuntime_onAndroid13_isTrue', () async {
+      expect(await canAskOn(33), isTrue);
+    });
+
+    test('canAskAtRuntime_outsideAndroid_isTrue', () async {
+      expect(await canAskOn(null), isTrue);
+    });
+
+    test('canAskAtRuntime_afterAFailedLookup_looksUpAgain', () async {
+      var calls = 0;
+      final datasource = NotificationPermissionDatasourceImpl(
+        androidSdkInt: () async {
+          calls++;
+          if (calls == 1) throw Exception('device info unavailable');
+          return 32;
+        },
+      );
+
+      await expectLater(datasource.canAskAtRuntime(), throwsException);
+      expect(await datasource.canAskAtRuntime(), isFalse);
+      expect(await datasource.canAskAtRuntime(), isFalse);
+      expect(calls, 2);
+    });
   });
 }

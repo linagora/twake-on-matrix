@@ -1,5 +1,6 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
+import 'package:matrix/matrix.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:twake_chat/data/notifications/datasources/notification_permission_datasource.dart';
 import 'package:twake_chat/domain/notifications/entities/notification_permission.dart';
@@ -7,56 +8,78 @@ import 'package:twake_chat/utils/platform_infos.dart';
 
 const _firstSdkWithRuntimeNotificationPermission = 33;
 
+Future<int?> _platformAndroidSdkInt() async => PlatformInfos.isAndroid
+    ? (await DeviceInfoPlugin().androidInfo).version.sdkInt
+    : null;
+
 class NotificationPermissionDatasourceImpl
     implements NotificationPermissionDatasource {
-  NotificationPermissionDatasourceImpl({DeviceInfoPlugin? deviceInfo})
-    : _deviceInfo = deviceInfo ?? DeviceInfoPlugin();
+  /// [androidSdkInt] gives null outside Android.
+  NotificationPermissionDatasourceImpl({
+    Future<int?> Function() androidSdkInt = _platformAndroidSdkInt,
+  }) : _androidSdkInt = androidSdkInt;
 
-  final DeviceInfoPlugin _deviceInfo;
+  final Future<int?> Function() _androidSdkInt;
 
-  late final Future<bool> _canAskAtRuntime = _computeCanAskAtRuntime();
+  bool? _canAskAtRuntime;
 
   @override
   Future<NotificationPermission> status() async {
     // Only the mobile apps ask the system before showing a notification.
     if (!PlatformInfos.isMobile) return NotificationPermission.granted;
-    return toNotificationPermission(
-      await Permission.notification.status,
-      canAskAtRuntime: await _canAskAtRuntime,
-    );
+    return _withDialogCheck(await Permission.notification.status);
   }
 
   @override
   Future<NotificationPermission> request() async {
     if (!PlatformInfos.isMobile) return NotificationPermission.granted;
-    return toNotificationPermission(
-      await Permission.notification.request(),
-      canAskAtRuntime: await _canAskAtRuntime,
-    );
+    return _withDialogCheck(await Permission.notification.request());
+  }
+
+  Future<NotificationPermission> _withDialogCheck(
+    PermissionStatus status,
+  ) async => toNotificationPermission(
+    status,
+    systemCanAsk: status.isDenied ? await _systemCanAsk() : true,
+  );
+
+  // The app first asks through flutter_local_notifications, so
+  // permission_handler can report a plain denial after « Don't allow » twice;
+  // only the rationale tells that Android will show no dialog any more.
+  Future<bool> _systemCanAsk() async {
+    if (!await canAskAtRuntime()) return false;
+    if (!PlatformInfos.isAndroid) return true;
+    return Permission.notification.shouldShowRequestRationale;
   }
 
   @override
-  Future<void> openSystemSettings() => openAppSettings();
+  Future<void> openSystemSettings() async {
+    if (!await openAppSettings()) {
+      Logs().w('NotificationPermissionDatasource: the settings did not open');
+    }
+  }
 
-  Future<bool> _computeCanAskAtRuntime() async {
-    if (!PlatformInfos.isAndroid) return true;
-    final sdkInt = (await _deviceInfo.androidInfo).version.sdkInt;
-    return sdkInt >= _firstSdkWithRuntimeNotificationPermission;
+  // Before Android 13 there is no dialog. A failed lookup is not kept.
+  @visibleForTesting
+  Future<bool> canAskAtRuntime() async {
+    if (_canAskAtRuntime case final cached?) return cached;
+    final sdkInt = await _androidSdkInt();
+    return _canAskAtRuntime =
+        sdkInt == null || sdkInt >= _firstSdkWithRuntimeNotificationPermission;
   }
 }
 
-/// Before Android 13 notifications are only turned off in the settings, with
-/// no dialog to ask: a denial there can only be undone in the settings.
+/// A denial the system shows no dialog for can only be undone in the settings.
 @visibleForTesting
 NotificationPermission toNotificationPermission(
   PermissionStatus status, {
-  required bool canAskAtRuntime,
+  required bool systemCanAsk,
 }) => switch (status) {
   PermissionStatus.granted ||
   PermissionStatus.limited ||
   PermissionStatus.provisional => NotificationPermission.granted,
   PermissionStatus.denied =>
-    canAskAtRuntime
+    systemCanAsk
         ? NotificationPermission.denied
         : NotificationPermission.permanentlyDenied,
   PermissionStatus.permanentlyDenied ||
