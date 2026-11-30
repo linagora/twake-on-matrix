@@ -8,6 +8,17 @@ typedef ThreadPage = ({List<Event> events, String? nextBatch});
 
 typedef ThreadPageFetcher = Future<ThreadPage> Function(String? from);
 
+typedef ThreadLiveEvents = Iterable<Event> Function();
+
+typedef ThreadEventHandler = void Function(Event event);
+
+typedef ThreadEventsView = ({
+  List<Event> events,
+  bool isLoading,
+  bool canLoadMore,
+  Object? lastError,
+});
+
 /// The events of the thread screen. The SDK has no thread timeline: the
 /// replies come from pages going up (`/relations`) completed by the live room
 /// timeline, which wins when both have an event.
@@ -54,6 +65,20 @@ final class ThreadEvents {
 
   /// Newest first, the root last.
   List<Event> get events => _events;
+
+  static const ThreadEventsView none = (
+    events: <Event>[],
+    isLoading: false,
+    canLoadMore: false,
+    lastError: null,
+  );
+
+  ThreadEventsView get view => (
+    events: _events,
+    isLoading: isLoading,
+    canLoadMore: canLoadMore,
+    lastError: _lastError,
+  );
 
   /// Fetches the next page; a call during a fetch shares it. Throws when the
   /// page fails: the next call fetches the same page again.
