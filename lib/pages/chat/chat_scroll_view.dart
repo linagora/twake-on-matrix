@@ -3,6 +3,7 @@ import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/album_timeline_index.dart';
 import 'package:twake_chat/pages/chat/chat_event_list_item.dart';
+import 'package:twake_chat/pages/chat/older_chat_link/older_chat_link.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_list_extension.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show setEquals;
@@ -205,6 +206,13 @@ class _ChatScrollViewState extends State<ChatScrollView> {
                       onPressed: controller.requestHistory,
                       icon: const Icon(Icons.refresh_outlined),
                     ),
+                  );
+                }
+                final olderChatRoomId = controller.olderChatRoomId;
+                if (olderChatRoomId != null) {
+                  return OlderChatLink(
+                    onOpen: () =>
+                        controller.openOlderChatAction(olderChatRoomId),
                   );
                 }
                 return const SizedBox.shrink();
