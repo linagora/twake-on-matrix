@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
+import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/thread/thread_resolved_mark.dart';
 import 'package:twake_chat/pages/chat/thread/thread_summary_card.dart';
@@ -142,10 +144,17 @@ Finder _unreadDot() => _inRow(
   }),
 );
 
-/// The thread icon: an icon of the row that is neither a face nor the
-/// resolved check.
-Finder _threadIcon() =>
-    find.byType(Icon).filterInRowOutside([Avatar, ResolvedMark]);
+/// The thread icon: the web's `Thread` icon (twake-space-chat
+/// src/ds/icons.tsx, Figma « lin_thread »), drawn from its SVG asset.
+Finder _threadIcon() => _inRow(
+  find.byWidgetPredicate(
+    (widget) =>
+        widget is SvgPicture &&
+        widget.bytesLoader is SvgAssetLoader &&
+        (widget.bytesLoader as SvgAssetLoader).assetName ==
+            Assets.images.icThread.path,
+  ),
+);
 
 extension on Finder {
   /// Only what is in the row and outside every widget of [types].
@@ -320,10 +329,10 @@ void _countTests() {
     await _pumpRow(tester);
 
     expect(_threadIcon(), findsOneWidget);
-    final icon = tester.widget<Icon>(_threadIcon());
-    final iconColor =
-        icon.color ?? IconTheme.of(tester.element(_threadIcon())).color;
-    expect(iconColor, _primary);
+    expect(
+      tester.widget<SvgPicture>(_threadIcon()).colorFilter,
+      ColorFilter.mode(_primary, BlendMode.srcIn),
+    );
     final iconRect = tester.getRect(_threadIcon());
     final lastFace = _faceRects(
       tester,
