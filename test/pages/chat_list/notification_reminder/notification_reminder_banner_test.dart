@@ -119,6 +119,20 @@ Future<void> _turnOnOpensTheSettingsAndHidesOnceAllowed(
   expect(_banner, findsNothing);
 }
 
+Future<void> _actionsFitWithLargeTextOnANarrowPhone(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(320, 800);
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = 2;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+  await _pumpBanner(tester, FakeNotificationReminderRepository());
+
+  expect(tester.takeException(), isNull);
+  expect(find.text('Turn on').hitTestable(), findsOneWidget);
+  expect(find.text('Not now').hitTestable(), findsOneWidget);
+}
+
 void main() {
   testWidgets(
     'build_whenNotificationsAreDenied_showsTheReminder',
@@ -147,5 +161,9 @@ void main() {
   testWidgets(
     'tapTurnOn_whenPermanentlyDenied_opensTheSettingsAndHidesOnceAllowed',
     _turnOnOpensTheSettingsAndHidesOnceAllowed,
+  );
+  testWidgets(
+    'build_withLargeTextOnANarrowPhone_keepsBothActionsVisible',
+    _actionsFitWithLargeTextOnANarrowPhone,
   );
 }

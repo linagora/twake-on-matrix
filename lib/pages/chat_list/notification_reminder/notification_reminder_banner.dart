@@ -85,8 +85,10 @@ class _NotificationReminderBannerState
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            spacing: 8,
             children: [
               TextButton(
                 onPressed: controller.dismiss,
@@ -95,7 +97,6 @@ class _NotificationReminderBannerState
                   style: textStyle.labelLarge.copyWith(color: colors.primary),
                 ),
               ),
-              const SizedBox(width: 8),
               FilledButton(
                 onPressed: controller.turnOn,
                 child: Text(
