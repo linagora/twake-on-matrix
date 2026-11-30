@@ -11,6 +11,15 @@ import 'package:twake_chat/providers/active_user_id_provider.dart';
 
 import '../../../domain/profile/fake_profile_repository.dart';
 
+class _ActiveUser extends Notifier<String?> {
+  @override
+  String? build() => '@alice:server';
+
+  void switchTo(String userId) => state = userId;
+}
+
+final _activeUser = NotifierProvider<_ActiveUser, String?>(_ActiveUser.new);
+
 void main() {
   const alice = AccountProfile(userId: '@alice:server', displayName: 'Alice');
   const bob = AccountProfile(userId: '@bob:server', displayName: 'Bob');
@@ -149,6 +158,49 @@ void main() {
 
     // Assert
     expect(shownProfile(container), second);
+  });
+
+  test('save_beforeTheProfileLoads_waitsAndSaves', () async {
+    // Arrange
+    final container = createContainer();
+
+    // Act
+    await controllerOf(container).save(displayName: 'Alicia');
+    await flushRefresh();
+
+    // Assert
+    expect(repository.writes, ['Alicia']);
+    expect(shownProfile(container)?.displayName, 'Alicia');
+  });
+
+  test('save_whenTheAccountSwitchesMidSave_keepsTheNewAccount', () async {
+    // Arrange
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        activeUserIdProvider.overrideWith((ref) => ref.watch(_activeUser)),
+        profileRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    container.listen(settingsProfileControllerProvider, (_, _) {});
+    await loadProfile(container);
+    final pending = Completer<void>();
+    repository.pendingWrite = pending;
+    final save = controllerOf(container).save(displayName: 'Alicia');
+    await flushRefresh();
+    repository.profile = bob;
+    container.read(_activeUser.notifier).switchTo('@bob:server');
+    await loadProfile(container);
+    final callsAfterSwitch = repository.profileCalls.length;
+
+    // Act
+    pending.complete();
+    await save;
+    await flushRefresh();
+
+    // Assert
+    expect(shownProfile(container), bob);
+    expect(repository.profileCalls.length, callsAfterSwitch);
   });
 
   test('save_whenTheServerRejects_throwsAndKeepsTheProfile', () async {

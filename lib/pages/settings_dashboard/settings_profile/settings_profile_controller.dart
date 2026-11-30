@@ -34,23 +34,30 @@ class SettingsProfileController extends _$SettingsProfileController {
     );
   }
 
-  /// Throws [SaveOwnProfileException]. Re-reads the server either way: a
-  /// failed save may have written part of the profile.
+  /// Throws [SaveOwnProfileException]. Waits for the profile if it is still
+  /// loading, and re-reads the server either way: a failed save may have
+  /// written part of the profile.
   Future<void> save({String? displayName, AvatarUpload? avatar}) async {
-    final profile = state.value?.profile;
-    if (profile == null) return;
+    final AccountProfile profile;
+    try {
+      profile = (await future).profile;
+    } on Exception catch (e, s) {
+      Error.throwWithStackTrace(SaveOwnProfileException(e), s);
+    }
+    if (_isStale(profile.userId)) return;
     try {
       final saved = await ref
           .read(saveOwnProfileUseCaseProvider)
           .execute(profile, displayName: displayName, avatar: avatar);
-      if (!ref.mounted) return;
+      if (_isStale(profile.userId)) return;
       _applySave(saved);
     } finally {
-      if (ref.mounted) unawaited(_refresh());
+      if (!_isStale(profile.userId)) unawaited(_refresh());
     }
   }
 
-  /// Throws [RemoveOwnAvatarException]. Re-reads the server either way.
+  /// Throws [RemoveOwnAvatarException]. Re-reads the server either way. The
+  /// screen offers removal only once the profile shows an avatar.
   Future<void> removeAvatar() async {
     final profile = state.value?.profile;
     if (profile == null) return;
@@ -58,12 +65,16 @@ class SettingsProfileController extends _$SettingsProfileController {
       final saved = await ref
           .read(removeOwnAvatarUseCaseProvider)
           .execute(profile);
-      if (!ref.mounted) return;
+      if (_isStale(profile.userId)) return;
       _applySave(saved);
     } finally {
-      if (ref.mounted) unawaited(_refresh());
+      if (!_isStale(profile.userId)) unawaited(_refresh());
     }
   }
+
+  /// True once the notifier is gone or another account became active.
+  bool _isStale(String userId) =>
+      !ref.mounted || ref.read(activeUserIdProvider) != userId;
 
   void _applySave(AccountProfile saved) {
     _saveRevision++;
@@ -89,7 +100,7 @@ class SettingsProfileController extends _$SettingsProfileController {
     } on FetchOwnProfileException {
       return;
     }
-    if (!ref.mounted || revision != _saveRevision) return;
+    if (_isStale(userId) || revision != _saveRevision) return;
     if (profile != null) _show(profile);
   }
 }

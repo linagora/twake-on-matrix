@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,27 @@ void main() {
     // Assert
     expect(uri, Uri.parse('mxc://server/uploaded'));
     expect(client.uploads, [(3, 'a.png', 'image/png')]);
+  });
+
+  test('uploadAvatar_withFile_uploadsItsBytes', () async {
+    // Arrange
+    final dir = await Directory.systemTemp.createTemp('avatar');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/photo.jpg');
+    await file.writeAsBytes(List.filled(5, 1));
+    final datasource = OwnProfileDatasourceImpl(client);
+
+    // Act
+    await datasource.uploadAvatar(
+      AvatarUpload.fromFile(
+        path: file.path,
+        name: 'photo.jpg',
+        mimeType: 'image/jpeg',
+      ),
+    );
+
+    // Assert
+    expect(client.uploads, [(5, 'photo.jpg', 'image/jpeg')]);
   });
 
   test('announce_addsTheUploadAvatarEvent', () async {

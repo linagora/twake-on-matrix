@@ -70,4 +70,25 @@ void main() {
     );
     expect(repository.announced, isEmpty);
   });
+
+  test('execute_whenTheUploadFails_writesNothingElse', () async {
+    // Arrange
+    final error = Exception('M_TOO_LARGE');
+    final repository = FakeProfileRepository()..uploadError = error;
+
+    // Act
+    final result = SaveOwnProfileUseCase(
+      repository,
+    ).execute(current, displayName: 'Alicia', avatar: avatar);
+
+    // Assert
+    await expectLater(
+      result,
+      throwsA(
+        isA<SaveOwnProfileException>().having((e) => e.cause, 'cause', error),
+      ),
+    );
+    expect(repository.writes, [avatar]);
+    expect(repository.announced, isEmpty);
+  });
 }

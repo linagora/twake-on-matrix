@@ -15,6 +15,7 @@ class FakeProfileRepository implements ProfileRepository {
   Completer<void>? pendingFresh;
   final List<(String, bool)> profileCalls = [];
   Object? writeError;
+  Object? uploadError;
   Completer<void>? pendingWrite;
   Uri uploadedUri = Uri.parse('mxc://server/uploaded');
 
@@ -49,6 +50,10 @@ class FakeProfileRepository implements ProfileRepository {
 
   @override
   Future<Uri> uploadAvatar(AvatarUpload avatar) async {
+    if (uploadError != null) {
+      writes.add(avatar);
+      throw uploadError!;
+    }
     await _write(avatar);
     return uploadedUri;
   }
