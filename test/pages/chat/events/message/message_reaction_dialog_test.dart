@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:linagora_design_flutter/chat/bubble_shape.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:linagora_design_flutter/reaction/reaction_picker.dart';
 import 'package:pull_down_button/pull_down_button.dart';
@@ -303,5 +304,39 @@ void main() {
       tester,
       menuItem(tester, MessageContextMenuAction.delete),
     );
+  });
+
+  ClipRRect previewClip(WidgetTester tester) => tester.widget<ClipRRect>(
+    find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+  );
+
+  testWidgets('a short message preview is not clipped', (tester) async {
+    await pumpDialog(tester, actions: fullMenu);
+
+    expect(previewClip(tester).clipBehavior, Clip.none);
+  });
+
+  testWidgets('a tall message scrolls inside the bubble corners', (
+    tester,
+  ) async {
+    await pumpTallMessageOnPhone(tester);
+
+    expect(previewClip(tester).borderRadius, BubbleRadius.all);
+    expect(previewClip(tester).clipBehavior, Clip.antiAlias);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+        matching: find.byType(ShaderMask),
+      ),
+      findsNothing,
+    );
+
+    await tester.drag(
+      find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+      const Offset(0, -10000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(previewClip(tester).borderRadius, BubbleRadius.all);
   });
 }

@@ -10,6 +10,7 @@ import 'package:twake_chat/providers/emoji_data_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
+import 'package:linagora_design_flutter/chat/bubble_shape.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_list_extension.dart';
@@ -81,7 +82,7 @@ class MessageReactionDialog extends ConsumerWidget {
                 valueListenable: displayEmojiPicker,
                 builder: (context, display, child) {
                   return ReactionsDialogWidget(
-                    messageWidget: _FadingScrollPreview(child: messageWidget),
+                    messageWidget: _ScrollablePreview(child: messageWidget),
                     reactionWidget:
                         !showReactions || !event.room.canSendReactions
                         ? const SizedBox.shrink()
@@ -190,47 +191,29 @@ class _PagedContextMenuState extends State<_PagedContextMenu> {
   }
 }
 
-class _FadingScrollPreview extends StatefulWidget {
+class _ScrollablePreview extends StatefulWidget {
   final Widget child;
 
-  const _FadingScrollPreview({required this.child});
+  const _ScrollablePreview({required this.child});
 
   @override
-  State<_FadingScrollPreview> createState() => _FadingScrollPreviewState();
+  State<_ScrollablePreview> createState() => _ScrollablePreviewState();
 }
 
-class _FadingScrollPreviewState extends State<_FadingScrollPreview> {
-  static const double _fadeExtent = 32;
-
-  final ValueNotifier<bool> _hasContentBelow = ValueNotifier(false);
+class _ScrollablePreviewState extends State<_ScrollablePreview> {
+  final ValueNotifier<bool> _overflows = ValueNotifier(false);
 
   @override
   void dispose() {
-    _hasContentBelow.dispose();
+    _overflows.dispose();
     super.dispose();
   }
 
   bool _onScrollMetrics(ScrollMetrics metrics, int depth) {
     if (depth == 0) {
-      _hasContentBelow.value = metrics.extentAfter > 0;
+      _overflows.value = metrics.maxScrollExtent > 0;
     }
     return false;
-  }
-
-  Shader _fadeShader(Rect bounds, {required bool hasContentBelow}) {
-    final fadeStart = hasContentBelow && bounds.height > _fadeExtent
-        ? 1 - _fadeExtent / bounds.height
-        : 1.0;
-    return LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        Colors.white,
-        Colors.white,
-        hasContentBelow ? Colors.transparent : Colors.white,
-      ],
-      stops: [0, fadeStart, 1],
-    ).createShader(bounds);
   }
 
   @override
@@ -242,11 +225,11 @@ class _FadingScrollPreviewState extends State<_FadingScrollPreview> {
         onNotification: (notification) =>
             _onScrollMetrics(notification.metrics, notification.depth),
         child: ValueListenableBuilder<bool>(
-          valueListenable: _hasContentBelow,
-          builder: (context, hasContentBelow, child) => ShaderMask(
-            blendMode: BlendMode.dstIn,
-            shaderCallback: (bounds) =>
-                _fadeShader(bounds, hasContentBelow: hasContentBelow),
+          valueListenable: _overflows,
+          builder: (context, overflows, child) => ClipRRect(
+            key: const ValueKey('MessagePreviewBubbleClip'),
+            borderRadius: overflows ? BubbleRadius.all : BorderRadius.zero,
+            clipBehavior: overflows ? Clip.antiAlias : Clip.none,
             child: child,
           ),
           child: SingleChildScrollView(
