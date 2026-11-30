@@ -15,7 +15,7 @@ import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/pages/device_settings/device_settings_state.dart';
-import 'package:twake_chat/pages/device_settings/device_settings_view_model.dart';
+import 'package:twake_chat/pages/device_settings/device_settings_controller.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_dialog.dart';
 import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -46,8 +46,8 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
 
   Future<void> _loadDevices() async {
     final client = ref.read(matrixClientProvider);
-    final notifier = ref.read(devicesSettingsViewModelProvider.notifier);
-    await notifier.loadUserDevices(client);
+    final notifier = ref.read(devicesSettingsControllerProvider.notifier);
+    await notifier.loadUserDevices();
     unawaited(notifier.syncDeviceKeys(client));
   }
 
@@ -55,7 +55,7 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
   Widget build(BuildContext context) {
     final client = ref.watch(activeMatrixClientProvider);
     if (client == null) return const SizedBox.shrink();
-    final notifier = ref.read(devicesSettingsViewModelProvider.notifier);
+    final notifier = ref.read(devicesSettingsControllerProvider.notifier);
 
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
@@ -79,7 +79,7 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
       body: FutureBuilder<void>(
         future: _loadDevicesFuture,
         builder: (BuildContext context, snapshot) {
-          final state = ref.watch(devicesSettingsViewModelProvider);
+          final state = ref.watch(devicesSettingsControllerProvider);
           if (snapshot.hasError || state is DevicesSettingsError) {
             return MaxWidthBody(
               child: Center(
@@ -89,7 +89,7 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
                     const Icon(Icons.error_outlined),
                     Text(
                       state is DevicesSettingsError
-                          ? state.exception.toString()
+                          ? state.exception.cause.toString()
                           : snapshot.error.toString(),
                     ),
                   ],
@@ -150,8 +150,8 @@ class _DevicesList extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(matrixClientProvider);
-    final notifier = ref.read(devicesSettingsViewModelProvider.notifier);
-    final state = ref.watch(devicesSettingsViewModelProvider);
+    final notifier = ref.read(devicesSettingsControllerProvider.notifier);
+    final state = ref.watch(devicesSettingsControllerProvider);
     final thisDevice = notifier.thisDevice(client);
     final notThisDevice = notifier.notThisDevice(client);
     final errorDeletingDevices = switch (state) {
@@ -247,7 +247,7 @@ class _DevicesList extends ConsumerWidget {
 Future<void> removeDevicesAction(
   BuildContext context,
   Client client,
-  DevicesSettingsViewModel notifier,
+  DevicesSettingsController notifier,
   List<Device> devices, {
   bool removeAll = false,
 }) async {
@@ -290,7 +290,7 @@ Future<void> removeDevicesAction(
 Future<void> renameDeviceAction(
   BuildContext context,
   Client client,
-  DevicesSettingsViewModel notifier,
+  DevicesSettingsController notifier,
   Device device,
 ) async {
   await ChangeDeviceNameDialog.show(
@@ -307,7 +307,7 @@ Future<void> renameDeviceAction(
 Future<void> verifyDeviceAction(
   BuildContext context,
   Client client,
-  DevicesSettingsViewModel notifier,
+  DevicesSettingsController notifier,
   Device device,
 ) async {
   // Keep a handle so a dismissed loading dialog cannot orphan the request.

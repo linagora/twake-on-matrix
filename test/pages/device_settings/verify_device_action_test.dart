@@ -8,7 +8,7 @@ import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/device_settings/device_settings.dart';
-import 'package:twake_chat/pages/device_settings/device_settings_view_model.dart';
+import 'package:twake_chat/pages/device_settings/device_settings_controller.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
@@ -50,7 +50,7 @@ class _FakeClient extends Fake implements Client {
   }
 }
 
-class _FakeViewModel extends Fake implements DevicesSettingsViewModel {}
+class _FakeController extends Fake implements DevicesSettingsController {}
 
 Future<void> _tapVerify(WidgetTester tester, Client client) async {
   await tester.pumpWidget(
@@ -70,7 +70,7 @@ Future<void> _tapVerify(WidgetTester tester, Client client) async {
             onPressed: () => verifyDeviceAction(
               context,
               client,
-              _FakeViewModel(),
+              _FakeController(),
               Device(deviceId: _deviceId),
             ),
             child: const Text('verify'),
