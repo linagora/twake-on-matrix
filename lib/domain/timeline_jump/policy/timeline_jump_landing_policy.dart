@@ -11,20 +11,12 @@ class TimelineJumpLandingPolicy {
     final onOrAfter = visible.where(
       (candidate) => !candidate.originServerTs.isBefore(from),
     );
-    if (onOrAfter.isNotEmpty) {
-      return onOrAfter.reduce(_earlier).eventId;
-    }
-    if (visible.isEmpty) return null;
-    return visible.reduce(_later).eventId;
+    if (onOrAfter.isEmpty) return null;
+    return onOrAfter.reduce(_earlier).eventId;
   }
 
   TimelineJumpCandidate _earlier(
     TimelineJumpCandidate kept,
     TimelineJumpCandidate next,
   ) => next.originServerTs.isBefore(kept.originServerTs) ? next : kept;
-
-  TimelineJumpCandidate _later(
-    TimelineJumpCandidate kept,
-    TimelineJumpCandidate next,
-  ) => next.originServerTs.isAfter(kept.originServerTs) ? next : kept;
 }

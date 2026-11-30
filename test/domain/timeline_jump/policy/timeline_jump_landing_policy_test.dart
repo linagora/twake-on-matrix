@@ -46,7 +46,7 @@ void main() {
       );
     });
 
-    test('whenNothingVisibleComesAfter_landsOnTheLastVisibleBefore', () {
+    test('whenNothingVisibleComesAfter_landsNowhere', () {
       expect(
         landing([
           candidate(r'$long ago', minutesFromTarget: -60),
@@ -54,7 +54,7 @@ void main() {
           candidate(r'$target', minutesFromTarget: 0, isVisible: false),
           candidate(r'$hiddenAfter', minutesFromTarget: 3, isVisible: false),
         ]),
-        r'$justBefore',
+        isNull,
       );
     });
 

@@ -4070,5 +4070,25 @@
   "@turnOn": {
     "type": "text",
     "placeholders": {}
+  },
+  "jumpToDate": "Jump to date",
+  "@jumpToDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToStart": "Jump to start",
+  "@jumpToStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageOnOrAfterThisDate": "No message on or after this date",
+  "@noMessageOnOrAfterThisDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageFound": "No message found",
+  "@noMessageFound": {
+    "type": "text",
+    "placeholders": {}
   }
 }

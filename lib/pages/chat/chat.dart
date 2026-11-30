@@ -47,6 +47,8 @@ import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_context_menu_actions.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
+import 'package:twake_chat/pages/chat/chat_timeline_jump_mixin.dart';
+import 'package:twake_chat/domain/timeline_jump/entities/timeline_jump_candidate.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
 import 'package:twake_chat/pages/chat/context_item_chat_action.dart';
 import 'package:twake_chat/pages/chat/dialog_reject_invite_widget.dart';
@@ -204,7 +206,8 @@ class ChatController extends ConsumerState<Chat>
         UnblockUserMixin,
         RetryTextMessageMixin,
         AudioMixin,
-        AutoMarkAsReadMixin {
+        AutoMarkAsReadMixin,
+        ChatTimelineJumpMixin {
   emoji_mart.EmojiData get emojiData =>
       ref.read(emojiDataProvider).requireValue;
 
@@ -307,7 +310,29 @@ class ChatController extends ConsumerState<Chat>
 
   String? get roomName => widget.roomName;
 
+  @override
   String? get roomId => widget.roomId;
+
+  @override
+  DateTime? get roomCreationDate =>
+      switch (room?.getState(EventTypes.RoomCreate)) {
+        final MatrixEvent createEvent => createEvent.originServerTs,
+        _ => null,
+      };
+
+  @override
+  List<TimelineJumpCandidate> get timelineJumpCandidates => [
+    for (final event in timeline?.events ?? const <Event>[])
+      TimelineJumpCandidate(
+        eventId: event.eventId,
+        originServerTs: event.originServerTs,
+        isVisible: event.isVisibleInGui,
+      ),
+  ];
+
+  @override
+  Future<bool> revealTimelineJumpEvent(String eventId) =>
+      scrollToEventId(eventId, highlight: true);
 
   User? get user =>
       room?.unsafeGetUserFromMemoryOrFallback(room?.directChatMatrixID ?? '');
@@ -3055,7 +3080,10 @@ class ChatController extends ConsumerState<Chat>
   }
 
   List<ChatAppBarActions> _getListActionAppbarMenuNormal() {
-    return [if (!isSupportChat) ChatAppBarActions.leaveGroup];
+    return ChatAppBarActions.normalMode(
+      isSupportChat: isSupportChat,
+      isThread: isThread,
+    );
   }
 
   List<ContextMenuAction> _mapAppbarMenuActionToContextMenuAction(
@@ -3097,6 +3125,12 @@ class ChatController extends ConsumerState<Chat>
         actionWithClearSelections(
           () => reportEventAction(selectedEvents.single),
         );
+        break;
+      case ChatAppBarActions.jumpToDate:
+        unawaited(jumpToDate());
+        break;
+      case ChatAppBarActions.jumpToStart:
+        unawaited(jumpToStart());
         break;
       case ChatAppBarActions.leaveGroup:
         leaveChat(context, room);
