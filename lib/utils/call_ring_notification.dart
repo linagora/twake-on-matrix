@@ -51,11 +51,9 @@ abstract final class CallRingNotification {
     SharedPreferences store, {
     required Future<bool> Function() canUseFullScreen,
   }) async {
-    if (store.getBool(SettingKeys.callRingNotified) != true ||
-        store.getBool(SettingKeys.callFullScreenAsked) == true ||
-        await canUseFullScreen()) {
-      return false;
-    }
+    if (store.getBool(SettingKeys.callRingNotified) != true) return false;
+    if (store.getBool(SettingKeys.callFullScreenAsked) == true) return false;
+    if (await canUseFullScreen()) return false;
     await store.setBool(SettingKeys.callFullScreenAsked, true);
     return true;
   }
