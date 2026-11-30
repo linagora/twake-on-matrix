@@ -1,8 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/utils/famedlysdk_store.provider.dart';
+import 'package:twake_chat/providers/settings_flag_controller.dart';
 
-class SettingsSwitchListTile extends ConsumerStatefulWidget {
+class SettingsSwitchListTile extends ConsumerWidget {
   final bool defaultValue;
   final String storeKey;
   final String title;
@@ -17,26 +19,15 @@ class SettingsSwitchListTile extends ConsumerStatefulWidget {
   });
 
   @override
-  SettingsSwitchListTileState createState() => SettingsSwitchListTileState();
-}
-
-class SettingsSwitchListTileState
-    extends ConsumerState<SettingsSwitchListTile> {
-  @override
-  Widget build(BuildContext context) {
-    final store = ref.watch(storeProvider);
-    return FutureBuilder<bool>(
-      future: store.getItemBool(widget.storeKey, widget.defaultValue),
-      builder: (context, snapshot) => SwitchListTile.adaptive(
-        value: snapshot.data ?? widget.defaultValue,
-        title: Text(widget.title),
-        onChanged: (bool newValue) async {
-          widget.onChanged?.call(newValue);
-          await store.setItemBool(widget.storeKey, newValue);
-          if (!mounted) return;
-          setState(() {});
-        },
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final flag = settingsFlagControllerProvider(storeKey, defaultValue);
+    return SwitchListTile.adaptive(
+      value: ref.watch(flag).value ?? defaultValue,
+      title: Text(title),
+      onChanged: (bool newValue) {
+        final kept = ref.read(flag.notifier).set(newValue);
+        unawaited(kept.then((value) => onChanged?.call(value)));
+      },
     );
   }
 }
