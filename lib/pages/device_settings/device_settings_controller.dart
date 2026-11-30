@@ -1,14 +1,14 @@
 import 'package:collection/collection.dart';
-import 'package:twake_chat/domain/app_state/device_settings/get_devices_state.dart';
+import 'package:twake_chat/domain/device_settings/exceptions/device_settings_exception.dart';
+import 'package:twake_chat/domain/device_settings/usecases/fetch_devices_usecase.provider.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_state.dart';
-import 'package:twake_chat/pages/device_settings/providers/device_settings_providers.dart';
 import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-part 'device_settings_view_model.g.dart';
+part 'device_settings_controller.g.dart';
 
 @riverpod
-class DevicesSettingsViewModel extends _$DevicesSettingsViewModel {
+class DevicesSettingsController extends _$DevicesSettingsController {
   Future<void>? _loadInFlight;
 
   @override
@@ -98,51 +98,36 @@ class DevicesSettingsViewModel extends _$DevicesSettingsViewModel {
     _transition(bannerVisibility: VerificationBannerVisibility.dismissed);
   }
 
-  Future<void> loadUserDevices(Client client) {
+  Future<void> loadUserDevices() {
     if (_devices != null) return Future.value();
-    return _loadInFlight ??= _loadUserDevices(client).whenComplete(() {
+    return _loadInFlight ??= _loadUserDevices().whenComplete(() {
       _loadInFlight = null;
     });
   }
 
-  Future<void> _loadUserDevices(
-    Client client, {
-    bool preserveStateOnFailure = false,
-  }) async {
-    await ref
-        .read(getDevicesInteractorProvider)
-        .execute(client: client)
-        .forEach((either) {
-          either.fold(
-            (failure) {
-              if (failure is GetDevicesEmpty) {
-                state = const DevicesSettingsState.loaded(devices: []);
-              } else if (failure is GetDevicesFailed) {
-                if (preserveStateOnFailure) return;
-                state = DevicesSettingsState.error(
-                  exception: failure.exception,
-                );
-              }
-            },
-            (success) {
-              if (success is GetDevicesSuccess) {
-                state = DevicesSettingsState.loaded(devices: success.devices);
-              }
-            },
-          );
-        });
+  Future<void> _loadUserDevices({bool preserveStateOnFailure = false}) async {
+    final fetchDevices = ref.read(fetchDevicesUseCaseProvider);
+    try {
+      final devices = await fetchDevices.execute();
+      if (!ref.mounted) return;
+      state = DevicesSettingsState.loaded(devices: devices);
+    } on DeviceSettingsException catch (e, s) {
+      Logs().e('DevicesSettingsController::_loadUserDevices', e, s);
+      if (!ref.mounted || preserveStateOnFailure) return;
+      state = DevicesSettingsState.error(exception: e);
+    }
   }
 
-  Future<void> reload(Client client) {
+  Future<void> reload() {
     state = const DevicesSettingsState.initial();
-    return _loadInFlight ??= _loadUserDevices(client).whenComplete(() {
+    return _loadInFlight ??= _loadUserDevices().whenComplete(() {
       _loadInFlight = null;
     });
   }
 
-  Future<void> _softReload(Client client) {
-    return _loadInFlight ??=
-        _loadUserDevices(client, preserveStateOnFailure: true).whenComplete(() {
+  Future<void> _softReload() {
+    return _loadInFlight ??= _loadUserDevices(preserveStateOnFailure: true)
+        .whenComplete(() {
           _loadInFlight = null;
         });
   }
@@ -153,9 +138,10 @@ class DevicesSettingsViewModel extends _$DevicesSettingsViewModel {
     required String displayName,
   }) async {
     await client.updateDevice(deviceId, displayName: displayName);
+    if (!ref.mounted) return;
     // Keep the new name if soft-reload fails with preserveStateOnFailure.
     _applyLocalDisplayName(deviceId, displayName);
-    await _softReload(client);
+    await _softReload();
   }
 
   void _applyLocalDisplayName(String deviceId, String displayName) {

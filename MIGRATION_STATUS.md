@@ -39,7 +39,7 @@ _Measured on 2026-10-21 by `scripts/migration_status.sh --write`._
 |---|---|---|
 | contacts_invitation | Controller, still on legacy interactors | #3233 |
 | bootstrap, verify_device | Controllers; `twakeSupported` read from Riverpod, `showToMBootstrap` still on `MatrixState` | #3292 |
-| device_settings | Controller, still on `app_state` | #3389 |
+| device_settings | Fetching the devices on a use case + native providers + controller, GetIt and `app_state` removed; rename, delete and device keys still call the `Client` from the controller and the screen | #3389 |
 | contacts | In review | #3459 |
 | reactions | Use cases + native providers, GetIt removed | #3527 |
 | recovery | Fetching ToM recovery words on a use case (login path covered by unit tests and a manual iOS check, no Patrol scenario with ToM); save/delete wait for their Patrol scenarios; key cache, SSSS unlock and self-verification still on interactors | #3530 |
