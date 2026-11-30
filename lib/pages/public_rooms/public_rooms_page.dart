@@ -13,7 +13,9 @@ import 'package:twake_chat/pages/public_rooms/public_room_open_message.dart';
 import 'package:twake_chat/pages/public_rooms/public_room_row.dart';
 import 'package:twake_chat/pages/public_rooms/public_rooms_controller.dart';
 import 'package:twake_chat/pages/public_rooms/public_rooms_state.dart';
-import 'package:twake_chat/pages/search/search_text_field.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
+import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
+import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
@@ -109,9 +111,13 @@ class _PublicRoomsPageState extends ConsumerState<PublicRoomsPage> {
               onTap: () => context.pop(),
             ),
             Expanded(
-              child: SearchTextField(
-                textEditingController: _searchController,
+              child: LinagoraSearchBar(
+                controller: _searchController,
+                autofocus: true,
                 hintText: l10n.searchPublicGroups,
+                clearTooltip: l10n.clear,
+                contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                onTapOutside: (_) => dismissKeyboard(context),
               ),
             ),
           ],

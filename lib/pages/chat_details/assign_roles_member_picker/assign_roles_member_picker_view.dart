@@ -2,7 +2,6 @@ import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_member_picker/assign_roles_member_picker.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_member_picker/assign_roles_member_picker_search_state.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_member_picker/assign_roles_member_picker_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/utils/user_extension.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -27,13 +26,14 @@ class AssignRolesMemberPickerView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Scaffold(
       backgroundColor: isDialog
           ? Colors.transparent
           : LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
-        title: L10n.of(context)!.assignRoles,
+        title: l10n.assignRoles,
         centerTitle: true,
         withDivider: true,
         context: context,
@@ -71,42 +71,13 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16.0),
-                      child: TextField(
+                      child: LinagoraSearchBar(
                         controller: controller.textEditingController,
-                        contextMenuBuilder: mobileTwakeContextMenuBuilder,
                         focusNode: controller.inputFocus,
-                        textInputAction: TextInputAction.search,
-                        autofocus: false,
-                        onTapOutside: (_) {
-                          controller.inputFocus.unfocus();
-                        },
-                        decoration:
-                            ChatListHeaderStyle.searchInputDecoration(
-                              context,
-                              prefixIconColor:
-                                  LinagoraSysColors.material().tertiary,
-                            ).copyWith(
-                              hintStyle: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    color:
-                                        LinagoraSysColors.material().tertiary,
-                                  ),
-                              hintText: L10n.of(context)!.searchGroupMembers,
-                              suffixIcon: ValueListenableBuilder(
-                                valueListenable:
-                                    controller.textEditingController,
-                                builder: (context, value, child) =>
-                                    value.text.isNotEmpty
-                                    ? IconButton(
-                                        onPressed: () {
-                                          controller.textEditingController
-                                              .clear();
-                                        },
-                                        icon: const Icon(Icons.close),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                            ),
+                        hintText: l10n.searchGroupMembers,
+                        clearTooltip: l10n.clear,
+                        contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                        onTapOutside: (_) => controller.inputFocus.unfocus(),
                       ),
                     ),
                     Divider(
@@ -171,7 +142,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                         onTap: () {
                           Navigator.of(context).pop();
                         },
-                        message: L10n.of(context)!.cancel,
+                        message: l10n.cancel,
                         borderHover: 100,
                         buttonDecoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(100),
@@ -186,7 +157,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                       ),
                     ),
                     TwakeTextButton(
-                      message: L10n.of(context)!.next,
+                      message: l10n.next,
                       onTap: () {
                         controller.navigateToAssignRolesEditor(context);
                       },

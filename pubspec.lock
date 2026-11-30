@@ -1850,11 +1850,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.4.3"
-      resolved-ref: d92acf0810e6879db1e29b85f3bd4659115e584e
+      ref: "feat/search-bar"
+      resolved-ref: cef121abd121a9605684df7a6f4ed408e237743c
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
-    version: "0.4.3"
+    version: "0.4.4"
   linkfy_text:
     dependency: "direct main"
     description:

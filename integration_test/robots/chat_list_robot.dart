@@ -1,3 +1,4 @@
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'dart:async';
 
 import 'package:twake_chat/pages/chat/chat_view.dart';
@@ -114,7 +115,7 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
     if (button.exists) {
       await button.tap();
     } else {
-      await $(TextField).tap();
+      await $(LinagoraSearchBar).tap();
     }
   }
 

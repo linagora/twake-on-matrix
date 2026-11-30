@@ -67,7 +67,7 @@ void main() {
 
       expect(find.text("Title"), findsOneWidget);
       expect(find.text("Hint"), findsOneWidget);
-      expect(find.byIcon(Icons.search_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget);
       expect(find.byIcon(Icons.arrow_back_ios), findsNothing);
     });
@@ -82,7 +82,7 @@ void main() {
 
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget);
-      expect(find.byIcon(Icons.search_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
     testWidgets("Display back button remove back button", (widgetTester) async {
@@ -92,7 +92,7 @@ void main() {
 
       expect(find.byType(TextField), findsOneWidget);
       expect(find.byIcon(Icons.close), findsNothing);
-      expect(find.byIcon(Icons.search_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.search), findsOneWidget);
     });
 
     testWidgets("Hide the clear button when the search text is empty", (

@@ -1,7 +1,7 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
-import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import '../base/core_robot.dart';
@@ -41,11 +41,11 @@ class SearchRobot extends CoreRobot implements AbstractSearchRobot {
   bool isSearchFieldVisible() => getSearchTextField().exists;
 
   PatrolFinder getSearchingIcon() {
-    return (getSearchTextField()).$(Icon).at(0);
+    return $(LinagoraSearchBar).$(Icons.search).hitTestable();
   }
 
   PatrolFinder getDeleteSearchingIcon() {
-    return (getSearchTextField()).$(TwakeIconButton).$(Icon);
+    return $(LinagoraSearchBar).$(Icons.close).hitTestable();
   }
 
   @override

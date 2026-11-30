@@ -9,7 +9,6 @@ import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pil
 import 'package:twake_chat/pages/search/search.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
-import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
@@ -17,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 
 class ChatListHeader extends StatelessWidget {
   final ChatListController controller;
@@ -64,6 +64,7 @@ class ChatListHeader extends StatelessWidget {
           Container(
             height: ChatListHeaderStyle.searchBarContainerHeight,
             padding: ChatListHeaderStyle.searchInputPadding,
+            alignment: Alignment.center,
             child: PlatformInfos.isDesktop
                 ? _normalModeWidgetWeb(context)
                 : _normalModeWidgetsMobile(context),
@@ -90,24 +91,7 @@ class ChatListHeader extends StatelessWidget {
   }
 
   Widget _normalModeWidgetsMobile(BuildContext context) {
-    return Stack(
-      alignment: AlignmentDirectional.centerEnd,
-      children: [
-        GestureDetector(
-          onTap: () => _navigateWithSlideAnimation(context),
-          child: TextField(
-            textInputAction: TextInputAction.search,
-            enabled: false,
-            decoration: ChatListHeaderStyle.searchInputDecoration(context),
-          ),
-        ),
-        // A disabled TextField ignores pointers, so its suffixIcon can't be tapped.
-        const Padding(
-          padding: EdgeInsetsDirectional.only(end: 4),
-          child: BrowsePublicGroupsButton(),
-        ),
-      ],
-    );
+    return _OpeningSearchBar(onTap: () => _navigateWithSlideAnimation(context));
   }
 
   void _navigateWithSlideAnimation(BuildContext context) {
@@ -117,30 +101,30 @@ class ChatListHeader extends StatelessWidget {
   }
 
   Widget _normalModeWidgetWeb(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: InkWell(
-            borderRadius: BorderRadius.circular(
-              ChatListHeaderStyle.searchRadiusBorder,
-            ),
-            onTap: onOpenSearchPageInMultipleColumns,
-            child: ValueListenableBuilder(
-              valueListenable: controller.matrixState.showToMBootstrap,
-              builder: (context, value, _) {
-                return TextField(
-                  textInputAction: TextInputAction.search,
-                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
-                  enabled: false,
-                  decoration: ChatListHeaderStyle.searchInputDecoration(
-                    context,
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
-      ],
+    return _OpeningSearchBar(
+      onTap: onOpenSearchPageInMultipleColumns,
+      browsePublicGroups: false,
+    );
+  }
+}
+
+class _OpeningSearchBar extends StatelessWidget {
+  const _OpeningSearchBar({
+    required this.onTap,
+    this.browsePublicGroups = true,
+  });
+
+  final VoidCallback? onTap;
+  final bool browsePublicGroups;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    return LinagoraSearchBar(
+      hintText: l10n.search,
+      clearTooltip: l10n.clear,
+      onTap: onTap ?? () {},
+      trailing: browsePublicGroups ? const BrowsePublicGroupsButton() : null,
     );
   }
 }
@@ -172,32 +156,7 @@ class _CollapsingSearchField extends StatelessWidget {
           child: SizedBox(
             key: NavigationKeys.collapsingSearchField.key,
             height: ChatListHeaderStyle.collapsingSearchFieldHeight,
-            child: Stack(
-              alignment: AlignmentDirectional.centerEnd,
-              children: [
-                Semantics(
-                  container: true,
-                  button: true,
-                  label: L10n.of(context)!.search,
-                  excludeSemantics: true,
-                  onTap: onTap,
-                  child: GestureDetector(
-                    onTap: onTap,
-                    child: TextField(
-                      enabled: false,
-                      decoration: ChatListHeaderStyle.searchInputDecoration(
-                        context,
-                      ),
-                    ),
-                  ),
-                ),
-                // A disabled TextField ignores pointers, so its suffixIcon can't be tapped.
-                const Padding(
-                  padding: EdgeInsetsDirectional.only(end: 4),
-                  child: BrowsePublicGroupsButton(),
-                ),
-              ],
-            ),
+            child: _OpeningSearchBar(onTap: onTap),
           ),
         ),
       ),

@@ -5,13 +5,13 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
-import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 /// The phone tab bar: a capsule that hugs equal-width tabs and ignores the
 /// system text size, its labels shrinking instead of being cut.
@@ -49,6 +49,7 @@ class FloatingNavigationBar extends StatelessWidget {
   static const double _homeIndicatorOverlap = 13;
   static const double _gestureBarGap = 8;
   static const double _searchGap = 8;
+  static const double _searchFieldInset = 8;
   static const Duration _searchDuration = Duration(milliseconds: 400);
 
   static TextStyle get _labelStyle => LinagoraTextStyle.material().labelMedium;
@@ -336,28 +337,19 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
-    return TextField(
-      key: NavigationKeys.searchField.key,
-      controller: query,
-      autofocus: true,
-      // The theme's decoration would sit above the icon.
-      textAlignVertical: TextAlignVertical.center,
-      textInputAction: TextInputAction.search,
-      contextMenuBuilder: mobileTwakeContextMenuBuilder,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        hintText: l10n.search,
-        prefixIcon: Icon(Icons.search, color: colors.onSurface),
-        suffixIcon: ValueListenableBuilder(
-          valueListenable: query,
-          builder: (context, value, _) => value.text.isEmpty
-              ? suffix ?? const SizedBox.shrink()
-              : TwakeIconButton(
-                  tooltip: l10n.clear,
-                  icon: Icons.close,
-                  onTap: query.clear,
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FloatingNavigationBar._searchFieldInset,
+      ),
+      child: Center(
+        child: LinagoraSearchBar(
+          key: NavigationKeys.searchField.key,
+          controller: query,
+          autofocus: true,
+          hintText: l10n.search,
+          clearTooltip: l10n.clear,
+          trailing: suffix,
+          contextMenuBuilder: mobileTwakeContextMenuBuilder,
         ),
       ),
     );
