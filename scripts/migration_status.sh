@@ -163,6 +163,24 @@ write() {
   ' "$STATUS_FILE" >"$STATUS_FILE.new"
   mv "$STATUS_FILE.new" "$STATUS_FILE"
   rm -f "$tmp"
+  append_history
+}
+
+# One row per measurement date, kept so the trend stays visible.
+append_history() {
+  local end='<!-- history:end -->' today row name
+  grep -qxF "$end" "$STATUS_FILE" || return 0
+  today=$(date +%F)
+  row="| $today |"
+  for name in "${LEGACY[@]}" riverpod_providers; do
+    row="$row $(metric "" "$name") |"
+  done
+  awk -v end="$end" -v row="$row" -v today="| $today |" '
+    index($0, today) == 1 { next }
+    $0 == end { print row }
+    { print }
+  ' "$STATUS_FILE" >"$STATUS_FILE.new"
+  mv "$STATUS_FILE.new" "$STATUS_FILE"
 }
 
 case "${1:-}" in

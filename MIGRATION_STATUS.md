@@ -33,6 +33,16 @@ _Measured on 2026-11-30 by `scripts/migration_status.sh --write`._
 | `StatefulWidget`s | 89 |
 <!-- metrics:end -->
 
+## History
+
+One row per `--write`, so the trend stays visible.
+
+| Date | `Matrix.of` | `getIt` uses | `getIt.register*` | `Stream<Either>` | `dartz` files | `app_state` files | UI `package:matrix` | `@riverpod` providers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-21 | 288 | 347 | 145 | 56 | 121 | 70 | 327 | 26 |
+| 2026-11-30 | 63 | 249 | 115 | 44 | 101 | 54 | 293 | 292 |
+<!-- history:end -->
+
 ## Modules
 
 | Module | Status | Pull request |
