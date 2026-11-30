@@ -1851,7 +1851,7 @@ packages:
     description:
       path: "."
       ref: "feat/search-bar"
-      resolved-ref: cef121abd121a9605684df7a6f4ed408e237743c
+      resolved-ref: c471833290ad53a7b0cec062a31cad9609499a5e
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
