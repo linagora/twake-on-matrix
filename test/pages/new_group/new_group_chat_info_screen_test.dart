@@ -125,6 +125,7 @@ void main() {
           ),
         ],
         child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,

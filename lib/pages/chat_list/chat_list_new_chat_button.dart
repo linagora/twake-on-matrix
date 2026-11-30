@@ -4,6 +4,7 @@ import 'package:keyboard_shortcuts/keyboard_shortcuts.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 
 /// The pen of the app bar. Opens the menu of new
@@ -12,13 +13,11 @@ import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 class ChatListNewChatButton extends StatelessWidget {
   final ChatListController controller;
   final bool isSingleColumn;
-  final Color? color;
 
   const ChatListNewChatButton({
     super.key,
     required this.controller,
     required this.isSingleColumn,
-    this.color,
   });
 
   @override
@@ -28,7 +27,6 @@ class ChatListNewChatButton extends StatelessWidget {
       key: const Key('new_chat_pen'),
       tooltip: l10n.newChat,
       iconSize: ChatListViewStyle.editIconSize,
-      color: color,
       icon: const Icon(Icons.mode_edit_outline_outlined),
       onPressed: onPressed,
     );
@@ -39,7 +37,12 @@ class ChatListNewChatButton extends StatelessWidget {
       onKeysPressed: () => controller.goToNewPrivateChat(),
       helpLabel: l10n.newChat,
       child: isSingleColumn
-          ? pen(controller.goToNewPrivateChat)
+          ? TwakeAppBarAction(
+              key: const Key('new_chat_pen'),
+              icon: Icons.mode_edit_outline_outlined,
+              tooltip: l10n.newChat,
+              onPressed: controller.goToNewPrivateChat,
+            )
           : MenuAnchor(
               menuChildren: [
                 MenuItemButton(

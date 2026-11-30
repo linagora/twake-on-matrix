@@ -798,3 +798,33 @@ On iOS the banner already shows at the first start, behind the system dialog
 that asks for the permission. Its text: « Notifications are turned off »,
 « Turn them on so you don't miss any message. », with « Not now » and
 « Turn on ».
+
+## D42. Every page has the same header (decided by Johann, 2026-11-30; extends D27)
+
+The phone screens did not share a header: Chats was white with the pen in a
+capsule, Contacts a tinted strip with a bare blue icon, Activity a large title
+with a text button, the settings a tinted bar with a line under it. On a phone
+(one column, narrower than 905 px), every page now has one header, the one D27
+gave the chat list:
+
+- **Background**: white, the same white as the list under it. A page with a
+  grey body (a profile, the QR code) keeps a white header.
+- **Height**: 56 pt, the height of the bar of the chat list in selection.
+- **Title**: centred, 17 pt semi-bold, on the tabs too: no large title.
+  A count may follow it (Activity).
+- **No divider** under the header, at rest or scrolled.
+- **Icon actions**: each in the small floating capsule of the new chat pen
+  (D27), 16 pt from the edge, whatever the icon: the pen of Chats, adding a
+  contact, marking all of Activity as read (a double check icon, its name read
+  by screen readers), and any search or menu icon left in a header.
+- **Text actions** of a page opened from another (« Edit », « Save ») stay
+  text buttons.
+- **Search**: under the title on Contacts and Activity, in the bottom bar on
+  Chats (D37). The pickers (new chat, members, forward, share) keep their
+  search icon, now in a capsule: a tap still turns the title into the field.
+
+Wide layouts keep their headers.
+
+Choices made without the design team: the Figma files could not be read when
+this was decided; the rules follow D27 and the web client (Twake Space Chat),
+except its large title on the left, which Johann declined on 2026-11-24.

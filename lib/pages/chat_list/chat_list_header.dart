@@ -11,7 +11,6 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
-import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -52,13 +51,14 @@ class ChatListHeader extends StatelessWidget {
         if (!isMobile)
           ChatListNewChatButton(controller: controller, isSingleColumn: false),
       ],
+      capsuleActions: [
+        if (isMobile)
+          ChatListNewChatButton(controller: controller, isSingleColumn: true),
+      ],
     );
     final header = Column(
       children: [
-        if (isMobile)
-          _PhoneAppBar(controller: controller, appBar: appBar)
-        else
-          appBar,
+        appBar,
         // On a phone the search lives in the bottom bar.
         if (!isMobile)
           Container(
@@ -201,70 +201,6 @@ class _CollapsingSearchField extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The app bar with the new chat capsule over it, outside it so the app bar
-/// does not clip the capsule's shadow.
-class _PhoneAppBar extends StatelessWidget {
-  const _PhoneAppBar({required this.controller, required this.appBar});
-
-  final ChatListController controller;
-  final Widget appBar;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            appBar,
-            PositionedDirectional(
-              end: ChatListHeaderStyle.newChatCapsuleEnd,
-              bottom: ChatListHeaderStyle.newChatCapsuleBottom,
-              child: _NewChatCapsule(controller: controller),
-            ),
-          ],
-        ),
-        // The select mode app bar is taller by this gap.
-        ValueListenableBuilder<SelectMode>(
-          valueListenable: controller.selectModeNotifier,
-          builder: (context, selectMode, _) => SizedBox(
-            height: selectMode.isSelectMode
-                ? 0
-                : ChatListHeaderStyle.newChatCapsuleGap,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _NewChatCapsule extends StatelessWidget {
-  const _NewChatCapsule({required this.controller});
-
-  final ChatListController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<SelectMode>(
-      valueListenable: controller.selectModeNotifier,
-      builder: (context, selectMode, _) {
-        if (selectMode.isSelectMode) return const SizedBox.shrink();
-        return SizedBox.square(
-          dimension: ChatListHeaderStyle.newChatCapsuleSize,
-          child: FloatingCapsule(
-            child: ChatListNewChatButton(
-              controller: controller,
-              isSingleColumn: true,
-              color: LinagoraSysColors.material().onSurface,
-            ),
-          ),
-        );
-      },
     );
   }
 }

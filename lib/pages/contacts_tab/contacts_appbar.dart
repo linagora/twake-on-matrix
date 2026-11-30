@@ -57,9 +57,7 @@ class ContactsAppBar extends StatelessWidget {
           builder: (context, isSearchMode, child) {
             return Container(
               decoration: BoxDecoration(
-                color: responsiveUtils.isMobile(context)
-                    ? LinagoraSysColors.material().background
-                    : LinagoraSysColors.material().onPrimary,
+                color: LinagoraSysColors.material().onPrimary,
               ),
               height: ContactsAppbarStyle.textFieldHeight,
               padding: ContactsAppbarStyle.searchFieldPadding,
@@ -71,7 +69,7 @@ class ContactsAppBar extends StatelessWidget {
             );
           },
         ),
-        if (responsiveUtils.isMobile(context))
+        if (!responsiveUtils.isMobile(context))
           Divider(
             height: ContactsAppbarStyle.dividerHeight,
             thickness: ContactsAppbarStyle.dividerThickness,

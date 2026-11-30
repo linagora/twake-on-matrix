@@ -75,6 +75,7 @@ void main() {
       // Pump NewGroupChatInfoView directly with mock controller
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
@@ -160,6 +161,9 @@ void main() {
             addableSpacesProvider.overrideWithValue(spaces),
           ],
           child: MaterialApp(
+            theme: ThemeData(
+              extensions: [LinagoraTextThemeExtension.material()],
+            ),
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,

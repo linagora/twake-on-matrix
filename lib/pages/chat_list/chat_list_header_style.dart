@@ -51,9 +51,4 @@ class ChatListHeaderStyle {
   static const double collapsingSearchFieldHeight = 40;
   static double get collapsingSearchExtent =>
       collapsingSearchFieldHeight + searchInputPadding.vertical;
-
-  static const double newChatCapsuleSize = 40;
-  static const double newChatCapsuleEnd = 16;
-  static const double newChatCapsuleBottom = 4;
-  static const double newChatCapsuleGap = 8;
 }

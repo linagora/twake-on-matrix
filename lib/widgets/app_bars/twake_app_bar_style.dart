@@ -1,7 +1,7 @@
+import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 
 class TwakeAppBarStyle {
@@ -9,10 +9,12 @@ class TwakeAppBarStyle {
 
   bool isMobile(BuildContext context) => responsiveUtils.isMobile(context);
 
-  static Color appBarBackgroundColor(BuildContext context) =>
+  static const double phoneToolbarHeight = 56;
+
+  static double toolbarHeight(BuildContext context) =>
       responsiveUtils.isMobile(context)
-      ? LinagoraSysColors.material().background
-      : LinagoraSysColors.material().onPrimary;
+      ? phoneToolbarHeight
+      : AppConfig.toolbarHeight(context);
 
   static TextStyle? titleTextStyle(
     BuildContext context, {
@@ -33,6 +35,14 @@ class TwakeAppBarStyle {
           color: Theme.of(context).colorScheme.onSurface,
           height: 28 / 22,
         );
+
+  static const double titleTrailingSpacing = 8;
+
+  static const double capsuleSize = 40;
+  static const double capsuleIconSize = 18;
+  static const double capsuleEnd = 16;
+  static const double capsuleSpacing = 8;
+  static const double capsuleBottom = (phoneToolbarHeight - capsuleSize) / 2;
 
   static const double dividerHeight = 1.0;
   static const double dividerthickness = 1.0;
