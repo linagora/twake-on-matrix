@@ -1368,7 +1368,7 @@ class ChatController extends ConsumerState<Chat>
     ).run(
       title: l10n.report,
       description: l10n.reportDesc,
-      confirm: false,
+      isConfirmRequired: false,
       submit: (reason) => _reportEvents(albumEvents ?? [event], reason),
     );
   }

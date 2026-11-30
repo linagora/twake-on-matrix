@@ -224,23 +224,39 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openReportFromTheMessageMenu(WidgetTester tester) async {
-    await openChat(tester);
+  ChatController chat(WidgetTester tester) =>
+      tester.state<ChatController>(find.byType(Chat));
+
+  Future<void> reportFromTheMessageMenu(WidgetTester tester) async {
     await tester.longPress(find.text('Hello'));
     await tester.pumpAndSettle();
     await tapText(tester, 'Report');
   }
 
+  Future<void> openReportFromTheMessageMenu(WidgetTester tester) async {
+    await openChat(tester);
+    await reportFromTheMessageMenu(tester);
+  }
+
+  Future<void> openReportWithAMessageSelected(WidgetTester tester) async {
+    await openChat(tester);
+    chat(tester).onSelectMessage(client.room.messages.first);
+    await tester.pumpAndSettle();
+    expect(chat(tester).selectedEvents, isNotEmpty);
+    await reportFromTheMessageMenu(tester);
+  }
+
   testWidgets('report_fromTheMessageMenu_sendsThePickedReasonWithoutConfirm', (
     tester,
   ) async {
-    await openReportFromTheMessageMenu(tester);
+    await openReportWithAMessageSelected(tester);
 
     await tapText(tester, 'Spam');
 
     expect(client.reports, [(eventId: r'$first', reason: 'Spam')]);
     expect(find.text('Send this report?'), findsNothing);
     expect(find.text(_reported), findsOneWidget);
+    expect(chat(tester).selectedEvents, isEmpty);
   });
 
   testWidgets('report_fromTheMessageMenu_withOther_sendsTheComment', (
@@ -278,7 +294,7 @@ void main() {
     'report_fromTheMessageMenu_whenTheServerFails_showsTheErrorOnce',
     (tester) async {
       client.reportError = Exception('server error');
-      await openReportFromTheMessageMenu(tester);
+      await openReportWithAMessageSelected(tester);
 
       await tapText(tester, 'Spam');
 
@@ -286,15 +302,14 @@ void main() {
       expect(find.text('Oops, something went wrong…'), findsOneWidget);
       expect(find.text('Send this report?'), findsNothing);
       expect(find.text(_reported), findsNothing);
+      expect(chat(tester).selectedEvents, isEmpty);
     },
   );
 
   testWidgets('report_ofAnAlbum_sendsOneReportPerMessage', (tester) async {
     await openChat(tester);
     final album = client.room.messages.reversed.toList();
-    tester
-        .state<ChatController>(find.byType(Chat))
-        .reportEventAction(album.first, albumEvents: album);
+    chat(tester).reportEventAction(album.first, albumEvents: album);
     await tester.pumpAndSettle();
 
     await tapText(tester, 'Spam');

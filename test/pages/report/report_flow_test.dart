@@ -82,11 +82,13 @@ class _RecordingSubmit {
 Future<void> _run(
   ReportFlowDialogs dialogs,
   Future<void> Function(String) submit, {
-  bool confirm = true,
-}) => ReportFlow(
-  dialogs: dialogs,
-  l10n: lookupL10n(const Locale('en')),
-).run(title: 'Report', description: 'Why?', submit: submit, confirm: confirm);
+  bool isConfirmRequired = true,
+}) => ReportFlow(dialogs: dialogs, l10n: lookupL10n(const Locale('en'))).run(
+  title: 'Report',
+  description: 'Why?',
+  submit: submit,
+  isConfirmRequired: isConfirmRequired,
+);
 
 Future<({_ScriptedDialogs dialogs, _RecordingSubmit submit})> _report({
   required List<MessageReportReason?> reasons,
@@ -116,7 +118,7 @@ _reportWithoutConfirm({
     confirms: const [],
   );
   final recording = submit ?? _RecordingSubmit();
-  await _run(dialogs, recording.call, confirm: false);
+  await _run(dialogs, recording.call, isConfirmRequired: false);
   return (dialogs: dialogs, submit: recording);
 }
 

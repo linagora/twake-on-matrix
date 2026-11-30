@@ -16,11 +16,11 @@ class ReportFlow {
     required String title,
     required String description,
     required Future<void> Function(String reason) submit,
-    bool confirm = true,
+    bool isConfirmRequired = true,
   }) async {
     final draft = await _pickDraft(title: title, description: description);
     if (draft == null) return;
-    if (confirm) {
+    if (isConfirmRequired) {
       await _confirmAndSubmit(draft, submit);
     } else {
       await _submit(reasonText(draft), submit);
