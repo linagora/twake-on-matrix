@@ -49,7 +49,6 @@ void main() {
 
   late MockRoom room;
   late _Server server;
-  late List<Event> relations;
 
   DateTime at(int minute) => DateTime.utc(2026, 11, 6, 10, minute);
 
@@ -153,11 +152,8 @@ void main() {
         room: room,
       );
 
-  ThreadEvents create() => ThreadEvents(
-    rootEventId: rootId,
-    fetchPage: server.fetchPage,
-    onRelation: relations.add,
-  );
+  ThreadEvents create() =>
+      ThreadEvents(rootEventId: rootId, fetchPage: server.fetchPage);
 
   /// A thread screen whose first page arrived.
   Future<ThreadEvents> opened(
@@ -181,7 +177,6 @@ void main() {
     room = MockRoom();
     when(room.id).thenReturn('!room:example.com');
     server = _Server();
-    relations = [];
   });
 
   group('content of the thread', () {
@@ -407,23 +402,25 @@ void main() {
     });
 
     test('are handed over, each one once', () async {
-      await opened([
+      final thread = await opened([
         reaction(r'$like', to: r'$r1', minute: 3),
         edit(r'$fix', of: r'$r1', minute: 2),
         reply(r'$r1', 1),
       ]);
 
       expect(
-        relations.map((e) => e.eventId),
+        thread.relations.map((e) => e.eventId),
         unorderedEquals([r'$like', r'$fix']),
       );
     });
 
     test('of a reply on an older page are handed over too', () async {
       // The edit is newer than every reply of the first page.
-      await opened([edit(r'$fix', of: r'$r0', minute: 9)], nextBatch: 'b1');
+      final thread = await opened([
+        edit(r'$fix', of: r'$r0', minute: 9),
+      ], nextBatch: 'b1');
 
-      expect(relations.map((e) => e.eventId), [r'$fix']);
+      expect(thread.relations.map((e) => e.eventId), [r'$fix']);
     });
   });
 

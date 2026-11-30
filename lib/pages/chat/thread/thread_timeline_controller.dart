@@ -1,102 +1,72 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:twake_chat/data/thread/sources/thread_room_source.dart';
+import 'package:twake_chat/data/thread/datasources_impl/thread_room_source.provider.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
+import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
+import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
+import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_events.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 part 'thread_timeline_controller.g.dart';
 
 @riverpod
 class ThreadTimelineController extends _$ThreadTimelineController {
-  final List<StreamSubscription<Object?>> _subscriptions = [];
+  final Completer<void> _ready = Completer<void>();
   ThreadEvents? _events;
-  void Function()? _syncLive;
   var _opening = 0;
 
+  Future<void> get ready => _ready.future;
+
   @override
-  ThreadEventsView build(ThreadRef thread) {
+  ThreadTimelineState build(ThreadRef thread) {
+    final client = ref.watch(matrixClientProvider);
+    final source = ref.watch(threadRoomSourceProvider(thread));
+    final getReplies = ref.watch(getThreadRepliesUseCaseProvider(client));
+    final counters = client.threadUnread;
     ref.onDispose(_close);
-    return ThreadEvents.none;
-  }
-
-  Future<void> open(
-    ThreadRoomSource source, {
-    required ThreadPageFetcher fetchPage,
-    required ThreadLiveEvents liveEvents,
-    required ThreadEventHandler addToTimeline,
-  }) async {
     final opening = ++_opening;
-    final root = await source.loadRoot();
-    if (!ref.mounted || opening != _opening) return;
-    _close();
-    final rootId = thread.rootEventId;
-    final events = ThreadEvents(
-      rootEventId: rootId,
-      fetchPage: fetchPage,
-      onRelation: addToTimeline,
-      onChanged: _publish,
-    );
-    _events = events;
-    _syncLive = () {
-      final live = liveEvents();
-      events.updateLive(
-        live,
-        root: live.firstWhereOrNull((e) => e.eventId == rootId) ?? root,
-      );
-    };
-    syncLive();
-    _subscriptions.addAll([
-      source.redactions.listen((redaction) {
-        events.applyRedaction(redaction);
-        _publish();
-      }),
-      source.sessionKeys.listen(
-        (sessionId) =>
-            unawaited(_decryptPageReplies(source, sessionId, addToTimeline)),
-      ),
-    ]);
-    await events.ready;
-  }
 
-  void syncLive() {
-    _syncLive?.call();
-    _publish();
+    Future<void> open() async {
+      final root = await source.loadRoot();
+      if (!ref.mounted || opening != _opening) return;
+      final events = ThreadEvents(
+        rootEventId: thread.rootEventId,
+        loadedRoot: root,
+        fetchPage: (from) async {
+          final page = await getReplies.execute(
+            roomId: thread.roomId,
+            request: ThreadRepliesRequest(
+              rootEventId: thread.rootEventId,
+              from: from,
+            ),
+          );
+          return (events: page.replies, nextBatch: page.nextBatch);
+        },
+        onPageReply: (reply) => counters?.rememberThreadReply(reply),
+        onChanged: _publish,
+      )..listenTo(source);
+      _events = events;
+      _publish();
+      await events.ready;
+      if (!_ready.isCompleted) _ready.complete();
+    }
+
+    unawaited(open());
+    return ThreadEvents.none;
   }
 
   Future<void> loadMore() => _events?.loadMore() ?? Future.value();
 
-  Future<void> _decryptPageReplies(
-    ThreadRoomSource source,
-    String sessionId,
-    ThreadEventHandler addToTimeline,
-  ) async {
-    final events = _events;
-    if (events == null) return;
-    for (final reply in events.undecryptedPageReplies.toList()) {
-      if (reply.content['session_id'] != sessionId) continue;
-      final decrypted = await source.decrypt(reply);
-      if (!ref.mounted) return;
-      if (decrypted == null) continue;
-      events.replaceEvent(decrypted);
-      addToTimeline(decrypted);
-    }
-    _publish();
-  }
-
   void _publish() {
     final events = _events;
-    if (events == null) return;
-    state = events.view;
+    if (events != null) state = events.view;
   }
 
   void _close() {
-    for (final subscription in _subscriptions) {
-      unawaited(subscription.cancel());
-    }
-    _subscriptions.clear();
+    _events?.close();
     _events = null;
-    _syncLive = null;
+    if (!_ready.isCompleted) _ready.complete();
   }
 }

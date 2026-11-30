@@ -6,8 +6,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_ex
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
-import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
-import 'package:twake_chat/data/thread/sources/thread_room_source.dart';
 import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
@@ -56,7 +54,6 @@ import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:twake_chat/pages/chat/jump_cache_extent.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
-import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
 import 'package:twake_chat/pages/chat/providers/message_link_providers.dart';
 import 'package:twake_chat/pages/report/material_report_flow_dialogs.dart';
 import 'package:twake_chat/pages/report/report_flow.dart';
@@ -558,14 +555,11 @@ class ChatController extends ConsumerState<Chat>
 
   bool get isThread => threadRootId != null;
 
-  ProviderSubscription<ThreadEventsView>? _threadTimelineSubscription;
+  ProviderSubscription<ThreadTimelineState>? _threadTimelineSubscription;
 
-  ThreadEventsView? get _threadView => _threadTimelineSubscription?.read();
+  ThreadTimelineState? get _threadView => _threadTimelineSubscription?.read();
 
   ThreadRef get _threadRef => ThreadRef(widget.roomId, threadRootId!);
-
-  ThreadTimelineController get _threadTimeline =>
-      ref.read(threadTimelineControllerProvider(_threadRef).notifier);
 
   final Completer<void> _threadReady = Completer<void>();
 
@@ -667,9 +661,14 @@ class ChatController extends ConsumerState<Chat>
       : null;
 
   Future<void> _loadThread() async {
-    final room = this.room;
     if (room == null) return;
-    await _openThreadTimeline(room);
+    final threadTimeline = threadTimelineControllerProvider(_threadRef);
+    _threadTimelineSubscription = ref.listenManual(
+      threadTimeline,
+      _onThreadTimelineChanged,
+      fireImmediately: true,
+    );
+    await ref.read(threadTimeline.notifier).ready;
     if (!mounted) return;
     final error = _threadView?.lastError;
     if (error != null) {
@@ -680,39 +679,22 @@ class ChatController extends ConsumerState<Chat>
     if (widget.startThread) _requestInputFocus();
   }
 
-  Future<void> _openThreadTimeline(Room room) {
-    // Captured now: the closures below outlive the widget context.
-    final rootId = threadRootId!;
-    final roomClient = room.client;
-    final getReplies = ref.read(getThreadRepliesUseCaseProvider(roomClient));
-    final roomId = room.id;
-    return _threadTimeline.open(
-      ThreadRoomSource(room, rootId),
-      fetchPage: (from) async {
-        final page = await getReplies.execute(
-          roomId: roomId,
-          request: ThreadRepliesRequest(rootEventId: rootId, from: from),
-        );
-        if (!mounted) return (events: page.replies, nextBatch: page.nextBatch);
-        // A reply seen here and deleted later loses its relation: the room
-        // timeline must still know it was in a thread.
-        final store = ref.read(threadUnreadStoreProvider(roomClient));
-        for (final event in page.replies) {
-          if (event.threadRootId == rootId) {
-            store?.rememberThreadReply(event);
-          }
-        }
-        return (events: page.replies, nextBatch: page.nextBatch);
-      },
-      liveEvents: () => timeline?.events ?? const <Event>[],
-      addToTimeline: (event) {
-        if (mounted) timeline?.addAggregatedEvent(event);
-      },
-    );
+  void _onThreadTimelineChanged(
+    ThreadTimelineState? previous,
+    ThreadTimelineState next,
+  ) {
+    final timeline = this.timeline;
+    if (timeline != null && !identical(previous?.relations, next.relations)) {
+      next.relations.forEach(timeline.addAggregatedEvent);
+    }
+    updateView();
   }
 
-  void _syncThreadEvents() {
-    if (isThread) _threadTimeline.syncLive();
+  Future<void> _loadMoreThreadReplies() {
+    if (_threadTimelineSubscription == null) return Future.value();
+    return ref
+        .read(threadTimelineControllerProvider(_threadRef).notifier)
+        .loadMore();
   }
 
   /// A thread is read only while its screen shows its last reply.
@@ -731,7 +713,7 @@ class ChatController extends ConsumerState<Chat>
   Future<void> requestHistory({int? historyCount, StateFilter? filter}) async {
     if (isThread) {
       try {
-        return await _threadTimeline.loadMore();
+        return await _loadMoreThreadReplies();
       } catch (err) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -987,7 +969,6 @@ class ChatController extends ConsumerState<Chat>
 
   void updateView() {
     if (!mounted) return;
-    _syncThreadEvents();
     refreshThreadGrouping();
     setState(() {});
 
@@ -3511,12 +3492,6 @@ class ChatController extends ConsumerState<Chat>
         .listen(_keyboardListener);
     scrollController.addListener(_updateScrollController);
     _loadDraft();
-    if (isThread) {
-      _threadTimelineSubscription = ref.listenManual(
-        threadTimelineControllerProvider(_threadRef),
-        (_, _) => updateView(),
-      );
-    }
     _tryLoadTimeline();
     sendController.addListener(updateInputTextNotifier);
     initAutoMarkAsReadMixin();
@@ -3686,7 +3661,7 @@ class ChatController extends ConsumerState<Chat>
       while (mounted &&
           !eventsToDisplay.any((e) => e.eventId == eventId) &&
           canRequestHistory) {
-        await _threadTimeline.loadMore();
+        await _loadMoreThreadReplies();
       }
     } catch (e, s) {
       // A failed page must not be retried forever: stop, the reply stays unknown.

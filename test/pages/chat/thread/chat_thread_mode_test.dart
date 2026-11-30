@@ -43,6 +43,7 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../fake_client.dart';
+import '../../../providers/fake_active_account.dart';
 
 const _roomId = '!room:example.org';
 const _rootId = r'$root:example.org';
@@ -326,6 +327,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...activeAccountOverrides(client),
           getThreadRepliesUseCaseProvider(
             client,
           ).overrideWithValue(GetThreadRepliesUseCase<Event>(threads)),
