@@ -8,7 +8,8 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart'
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'dart:async';
 
 import 'package:twake_chat/data/drive/datasources_impl/drive_upload_limit_source.provider.dart';
@@ -587,7 +588,8 @@ class ChatController extends ConsumerState<Chat>
   Set<String> get liveThreadRootIds => _threadEventsByRoot.keys.toSet();
 
   /// The thread counters of the account; widgets listen to it themselves.
-  ThreadUnreadStore? get threadUnreadStore => client.threadUnread;
+  ThreadUnreadAccess? get threadUnreadStore =>
+      ref.read(threadUnreadStoreProvider(client));
 
   int threadUnreadCount(String rootId) =>
       threadUnreadStore?.unreadCount(ThreadRef(roomId!, rootId)) ?? 0;
@@ -705,9 +707,10 @@ class ChatController extends ConsumerState<Chat>
         if (!mounted) return (events: page.replies, nextBatch: page.nextBatch);
         // A reply seen here and deleted later loses its relation: the room
         // timeline must still know it was in a thread.
+        final store = ref.read(threadUnreadStoreProvider(roomClient));
         for (final event in page.replies) {
           if (event.threadRootId == rootId) {
-            roomClient.threadUnread?.rememberThreadReply(event);
+            store?.rememberThreadReply(event);
           }
         }
         return (events: page.replies, nextBatch: page.nextBatch);

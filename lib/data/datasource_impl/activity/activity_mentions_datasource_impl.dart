@@ -4,7 +4,7 @@ import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 /// Reads the mentions from `/notifications`, which also covers the history
 /// the client has not loaded. A mention is a notification the server
@@ -12,12 +12,12 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
   const ActivityMentionsDatasourceImpl(
     this._client, {
-    required ThreadUnreadStore? threadUnread,
+    required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
 
   final Client? _client;
 
-  final ThreadUnreadStore? _threadUnread;
+  final ThreadUnreadAccess? _threadUnread;
 
   static const _limit = 50;
 

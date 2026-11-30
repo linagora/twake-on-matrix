@@ -3,17 +3,17 @@ import 'package:twake_chat/data/voice_message/datasources/voice_message_datasour
 import 'package:twake_chat/domain/matrix_events/event_visibility_resolver.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/voice_message_extension.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 class VoiceMessageDatasourceImpl implements VoiceMessageDatasource {
   const VoiceMessageDatasourceImpl(
     this._client, {
-    required ThreadUnreadStore? threadUnread,
+    required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
 
   final Client _client;
 
-  final ThreadUnreadStore? _threadUnread;
+  final ThreadUnreadAccess? _threadUnread;
 
   static const _firstPageSize = 50;
   static const _maxEvents = 3200;

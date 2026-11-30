@@ -10,12 +10,12 @@ import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/space_models.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extension.dart';
 import 'package:twake_chat/utils/stream_extension.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 class SpaceDatasourceImpl implements SpaceDatasource {
   const SpaceDatasourceImpl(
     this._activeClient, {
-    required ThreadUnreadStore? threadUnread,
+    required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
 
   /// One page: the home shows the first channels, as the React client.
@@ -37,7 +37,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
 
   final Client? _activeClient;
 
-  final ThreadUnreadStore? _threadUnread;
+  final ThreadUnreadAccess? _threadUnread;
 
   Client get _client =>
       _activeClient ?? (throw StateError('No active Matrix client'));

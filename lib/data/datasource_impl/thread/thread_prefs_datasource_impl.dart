@@ -10,7 +10,7 @@ import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_status.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 /// The save failed and the rule needs no restore: it follows the server.
 class _RuleSettled implements Exception {
@@ -20,12 +20,12 @@ class _RuleSettled implements Exception {
 class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
   const ThreadPrefsDatasourceImpl(
     this._client, {
-    required ThreadUnreadStore? threadUnread,
+    required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
 
   final Client? _client;
 
-  final ThreadUnreadStore? _threadUnread;
+  final ThreadUnreadAccess? _threadUnread;
 
   /// Push rule of the web that silences one thread.
   static String _ruleId(ThreadRef thread) =>

@@ -13,20 +13,21 @@ import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/utils/stream_extension.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 /// Reads the Activity tab from the sync data the client holds in memory.
 class ActivityDatasourceImpl implements ActivityDatasource {
   ActivityDatasourceImpl(
     this._client, {
-    required ThreadUnreadStore? threadUnread,
+    required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
 
   static const Duration _changesRate = Duration(seconds: 1);
 
   final Client? _client;
 
-  final ThreadUnreadStore? _threadUnread;
+  final ThreadUnreadAccess? _threadUnread;
 
   /// The root of each followed thread, once read. A root that could not be
   /// read is not kept: it is asked again at the next change.

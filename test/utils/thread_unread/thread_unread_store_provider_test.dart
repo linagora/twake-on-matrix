@@ -55,8 +55,8 @@ void _bridgeTests() {
     final account = _account('account-a');
     final container = _container();
 
-    final store = container.read(threadUnreadStoreProvider(account))!;
-    store
+    final store = container.read(threadUnreadStoreProvider(account));
+    account.threadUnread
       ..markFollowed(_thread)
       ..apply(
         const SyncThreadUpdate(
@@ -76,11 +76,11 @@ void _bridgeTests() {
     final second = _account('account-b');
     final container = _container();
 
-    container.read(threadUnreadStoreProvider(first))!.markFollowed(_thread);
+    first.threadUnread.markFollowed(_thread);
 
     final secondStore = container.read(threadUnreadStoreProvider(second))!;
     expect(secondStore, isNot(same(first.threadUnread)));
-    expect(secondStore.isFollowed(_thread), isFalse);
+    expect(secondStore.followOf(_thread).isFollowing, isFalse);
   });
 
   test('gives none to a client that keeps no thread counters, nor to no '
