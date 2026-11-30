@@ -92,8 +92,28 @@ abstract class ClientManager {
         await Store().getItem(clientNamespace) ??
         await Store().getItem(_legacyClientNamespace);
     if (raw == null) return null;
-    for (final name in (jsonDecode(raw) as List).cast<String>()) {
-      final session = await _storedSession(name);
+    return sessionApiAmong(
+      (jsonDecode(raw) as List).cast<String>(),
+      userId,
+      readSession: _storedSession,
+    );
+  }
+
+  /// One account whose session cannot be read must not stop the others.
+  @visibleForTesting
+  static Future<MatrixApi?> sessionApiAmong(
+    Iterable<String> names,
+    String userId, {
+    required Future<Map<String, dynamic>?> Function(String name) readSession,
+  }) async {
+    for (final name in names) {
+      final Map<String, dynamic>? session;
+      try {
+        session = await readSession(name);
+      } catch (e, s) {
+        Logs().w('Unable to read the session of $name', e, s);
+        continue;
+      }
       if (session?['user_id'] != userId) continue;
       final homeserver = session?['homeserver_url'];
       final token = session?['token'];
@@ -103,21 +123,15 @@ abstract class ClientManager {
     return null;
   }
 
-  /// One account whose database cannot be opened must not stop the others.
   static Future<Map<String, dynamic>?> _storedSession(String name) async {
+    final database = await MatrixSdkDatabase.init(
+      name,
+      database: await openSqfliteDb(name: name),
+    );
     try {
-      final database = await MatrixSdkDatabase.init(
-        name,
-        database: await openSqfliteDb(name: name),
-      );
-      try {
-        return await database.getClient(name);
-      } finally {
-        await database.close();
-      }
-    } catch (e, s) {
-      Logs().w('Unable to read the session of $name', e, s);
-      return null;
+      return await database.getClient(name);
+    } finally {
+      await database.close();
     }
   }
 

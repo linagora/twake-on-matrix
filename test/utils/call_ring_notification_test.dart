@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -216,6 +217,82 @@ void main() {
       // Assert
       final android = shown.single['platformSpecifics']! as Map;
       expect(android['timeoutAfter'], inInclusiveRange(29000, 30000));
+    });
+  });
+
+  group('ringsFromPush', () {
+    test('aPushOfAClosedApp_rings', () {
+      // Act + Assert
+      expect(
+        CallRingNotification.ringsFromPush(
+          isBackgroundMessage: true,
+          lifecycle: AppLifecycleState.resumed,
+        ),
+        isTrue,
+      );
+    });
+
+    for (final (lifecycle, rings) in [
+      (null, true),
+      (AppLifecycleState.detached, true),
+      (AppLifecycleState.paused, true),
+      (AppLifecycleState.hidden, true),
+      (AppLifecycleState.inactive, false),
+      (AppLifecycleState.resumed, false),
+    ]) {
+      test('anAppThatIs_${lifecycle?.name ?? 'notStarted'}_rings_$rings', () {
+        // Act + Assert
+        expect(
+          CallRingNotification.ringsFromPush(
+            isBackgroundMessage: false,
+            lifecycle: lifecycle,
+          ),
+          rings,
+        );
+      });
+    }
+  });
+
+  group('full-screen prompt', () {
+    Future<SharedPreferences> prefs(Map<String, Object> values) {
+      SharedPreferences.setMockInitialValues(values);
+      return SharedPreferences.getInstance();
+    }
+
+    Future<bool> shouldAsk(
+      SharedPreferences store, {
+      bool canUseFullScreen = false,
+    }) => CallRingNotification.shouldAskForFullScreen(
+      store,
+      canUseFullScreen: () async => canUseFullScreen,
+    );
+
+    test('noRingFromAPushYet_doesNotAsk', () async {
+      // Act + Assert
+      expect(await shouldAsk(await prefs({})), isFalse);
+    });
+
+    test('aRingFromAPush_withoutTheFullScreen_asksOnce', () async {
+      // Arrange
+      final store = await prefs({});
+      await CallRingNotification.markNotified(store);
+
+      // Act
+      final first = await shouldAsk(store);
+      final second = await shouldAsk(store);
+
+      // Assert
+      expect(first, isTrue);
+      expect(second, isFalse);
+    });
+
+    test('aRingFromAPush_withTheFullScreenAllowed_doesNotAsk', () async {
+      // Arrange
+      final store = await prefs({});
+      await CallRingNotification.markNotified(store);
+
+      // Act + Assert
+      expect(await shouldAsk(store, canUseFullScreen: true), isFalse);
     });
   });
 }

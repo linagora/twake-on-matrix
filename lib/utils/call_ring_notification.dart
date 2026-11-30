@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart' show Logs;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_datasource_impl.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
@@ -30,6 +32,33 @@ abstract final class CallRingNotification {
   /// starts a closed app runs before it has any lifecycle state.
   static bool isOffScreen(AppLifecycleState? state) =>
       state != AppLifecycleState.resumed && state != AppLifecycleState.inactive;
+
+  /// A closed app started by a push rings it; an app on screen rings it
+  /// itself.
+  static bool ringsFromPush({
+    required bool isBackgroundMessage,
+    required AppLifecycleState? lifecycle,
+  }) => isBackgroundMessage || isOffScreen(lifecycle);
+
+  /// A call rang this device from a push: Android 14 may have shown it
+  /// without the full screen.
+  static Future<void> markNotified(SharedPreferences store) =>
+      store.setBool(SettingKeys.callRingNotified, true);
+
+  /// Once, after a call rang from a push, while Android does not allow the
+  /// full screen. Asking counts as asked.
+  static Future<bool> shouldAskForFullScreen(
+    SharedPreferences store, {
+    required Future<bool> Function() canUseFullScreen,
+  }) async {
+    if (store.getBool(SettingKeys.callRingNotified) != true ||
+        store.getBool(SettingKeys.callFullScreenAsked) == true ||
+        await canUseFullScreen()) {
+      return false;
+    }
+    await store.setBool(SettingKeys.callFullScreenAsked, true);
+    return true;
+  }
 
   /// Stable from one isolate to another, unlike [String.hashCode].
   static int idOf(String ringId) {

@@ -192,12 +192,11 @@ Future<void> _tryPushHelper(
   }
 
   if (CallEventTypes.isCallEvent(event.type)) {
-    final isOffScreen =
-        isBackgroundMessage ||
-        CallRingNotification.isOffScreen(
-          WidgetsBinding.instance.lifecycleState,
-        );
-    final ring = isOffScreen ? CallRingTracker.ringFor(event, client) : null;
+    final rings = CallRingNotification.ringsFromPush(
+      isBackgroundMessage: isBackgroundMessage,
+      lifecycle: WidgetsBinding.instance.lifecycleState,
+    );
+    final ring = rings ? CallRingTracker.ringFor(event, client) : null;
     if (!PlatformInfos.isAndroid || ring == null) {
       Logs().v('Push message is a call event. Do not display.');
       return;
@@ -210,8 +209,9 @@ Future<void> _tryPushHelper(
       receiverId: client.userID!,
       l10n: l10n,
     );
-    final store = await SharedPreferences.getInstance();
-    await store.setBool(SettingKeys.callRingNotified, true);
+    await CallRingNotification.markNotified(
+      await SharedPreferences.getInstance(),
+    );
     return;
   }
 

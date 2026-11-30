@@ -39,25 +39,16 @@ class IncomingCallScreen extends ConsumerStatefulWidget {
     ),
   );
 
-  /// Answers [ringId] when its screen is open: its notification still offers
-  /// to answer. False when no screen shows it.
-  static bool answerIfOpen(String ringId) {
-    final screen = _IncomingCallScreenState._open[ringId];
-    if (screen == null) return false;
-    unawaited(screen._answer());
-    return true;
-  }
-
   @override
   ConsumerState<IncomingCallScreen> createState() => _IncomingCallScreenState();
 }
 
 class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   static const _avatarSize = 96.0;
-  static final _open = <String, _IncomingCallScreenState>{};
 
   Timer? _lapse;
   late final ProviderSubscription<AsyncValue<List<CallRing>>> _rings;
+  late final ProviderSubscription<String?> _answers;
   var _hasSynced = false;
   var _isClosing = false;
 
@@ -69,7 +60,6 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     if (PlatformInfos.isAndroid) {
       unawaited(AndroidCallScreen.showWhenLocked(isShown: true));
     }
-    _open[_ring.eventId] = this;
     _lapse = Timer(_ring.expiresAt.difference(DateTime.now()), _close);
     _hasSynced = _isRinging(ref.read(callRingsProvider)) ?? false;
     _rings = ref.listenManual(callRingsProvider, (_, rings) {
@@ -77,6 +67,10 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
       if (isRinging == true) _hasSynced = true;
       // Answered elsewhere, declined on another device, or the caller left.
       if (isRinging == false && _hasSynced) _close();
+    });
+    // Its notification still offers to answer.
+    _answers = ref.listenManual(ringAnswerControllerProvider, (_, ringId) {
+      if (ringId == _ring.eventId) unawaited(_answer());
     });
     // This screen owns the ring while it shows; not while the tree builds.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -91,9 +85,9 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
 
   @override
   void dispose() {
-    if (identical(_open[_ring.eventId], this)) _open.remove(_ring.eventId);
     _lapse?.cancel();
     _rings.close();
+    _answers.close();
     unawaited(CallRingNotification.cancel(_ring.eventId));
     if (PlatformInfos.isAndroid) {
       unawaited(AndroidCallScreen.showWhenLocked(isShown: false));

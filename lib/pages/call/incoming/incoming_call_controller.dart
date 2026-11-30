@@ -108,3 +108,13 @@ class IncomingCallController extends _$IncomingCallController {
     }
   }
 }
+
+/// The ring a notification answered while its full-screen screen shows: the
+/// screen answers it, unlocking first.
+@Riverpod(keepAlive: true)
+class RingAnswerController extends _$RingAnswerController {
+  @override
+  String? build() => null;
+
+  void answer(String ringId) => state = ringId;
+}

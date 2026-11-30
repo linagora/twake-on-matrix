@@ -6,7 +6,6 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -15,6 +14,7 @@ import 'package:twake_chat/pages/call/incoming/incoming_call_banner.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
 import 'package:twake_chat/utils/android_call_screen.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 
@@ -75,16 +75,13 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   /// Android 14 shows the calls of an app the user has not allowed as a
   /// notification only: asked once, after a call rang from a push.
   Future<void> _askForFullScreen() async {
-    final store = await SharedPreferences.getInstance();
-    if (store.getBool(SettingKeys.callRingNotified) != true ||
-        store.getBool(SettingKeys.callFullScreenAsked) == true ||
-        await AndroidCallScreen.canUseFullScreenIntent()) {
-      return;
-    }
     final context = widget.navigatorKey.currentContext;
-    if (!mounted || context == null || !context.mounted) return;
-    await store.setBool(SettingKeys.callFullScreenAsked, true);
-    if (!context.mounted) return;
+    if (context == null) return;
+    final shouldAsk = await CallRingNotification.shouldAskForFullScreen(
+      await SharedPreferences.getInstance(),
+      canUseFullScreen: AndroidCallScreen.canUseFullScreenIntent,
+    );
+    if (!shouldAsk || !mounted || !context.mounted) return;
     final l10n = L10n.of(context)!;
     final answer = await showConfirmAlertDialog(
       context: context,
@@ -110,6 +107,10 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _onState(IncomingCallState state) {
+    // The app rings it now: the push notification of that ring stops.
+    if (state case IncomingCallRinging(:final ring)) {
+      unawaited(CallRingNotification.cancel(ring.eventId));
+    }
     final rings = state is IncomingCallRinging && !state.isInCall;
     if (rings) {
       unawaited(_startRing());

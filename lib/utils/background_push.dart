@@ -42,7 +42,9 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -831,10 +833,12 @@ class BackgroundPush {
     if (call != null && call.expiresAt.isAfter(DateTime.now())) {
       final isAnswered =
           response?.actionId == CallRingNotification.answerAction;
-      if (isAnswered && IncomingCallScreen.answerIfOpen(call.eventId)) return;
       // A closed app gets the full-screen intent twice: as it opens, then
       // from its launch details.
-      if (_openedRingId == call.eventId) return;
+      if (_openedRingId == call.eventId) {
+        if (isAnswered) _answerShownRing(call.eventId);
+        return;
+      }
       _openedRingId = call.eventId;
       final navigator = await _navigatorOnceBuilt();
       if (navigator == null) {
@@ -857,6 +861,16 @@ class BackgroundPush {
   }
 
   String? _openedRingId;
+
+  /// Its full-screen screen shows it: the screen answers.
+  void _answerShownRing(String ringId) {
+    final context = TwakeApp.routerKey.currentContext;
+    if (context == null) return;
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(ringAnswerControllerProvider.notifier).answer(ringId);
+  }
 
   /// A closed app opened by a call gets its response before its first screen.
   static Future<NavigatorState?> _navigatorOnceBuilt() async {

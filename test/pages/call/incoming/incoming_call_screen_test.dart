@@ -88,13 +88,18 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+void _answerFromNotification(WidgetTester tester, String ringId) =>
+    ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(ringAnswerControllerProvider.notifier).answer(ringId);
+
 final _screen = find.byKey(const Key('incoming-call-screen'));
 
 void main() {
   group('opening', _openingTests);
   group('answer and decline', _answerAndDeclineTests);
   group('closing', _closingTests);
-  group('answerIfOpen', _answerIfOpenTests);
+  group('answer from the notification', _answerFromNotificationTests);
 }
 
 void _openingTests() {
@@ -261,33 +266,33 @@ void _closingTests() {
   });
 }
 
-void _answerIfOpenTests() {
-  testWidgets('answerIfOpen_answersTheRingOnScreen', (tester) async {
+void _answerFromNotificationTests() {
+  testWidgets('answerFromNotification_answersTheRingOnScreen', (tester) async {
     // Arrange
     final app = await _pumpApp(tester);
     await _open(tester, app, _ring());
 
     // Act
-    final answered = IncomingCallScreen.answerIfOpen(r'$ring');
+    _answerFromNotification(tester, r'$ring');
     await tester.pumpAndSettle();
 
     // Assert
-    expect(answered, isTrue);
     expect(app.repository.calls, contains('join !dm:hs.test video=false'));
     expect(find.byType(CallScreen), findsOneWidget);
   });
 
-  testWidgets('answerIfOpen_withAnotherRing_doesNothing', (tester) async {
+  testWidgets('answerFromNotification_ofAnotherRing_doesNothing', (
+    tester,
+  ) async {
     // Arrange
     final app = await _pumpApp(tester);
     await _open(tester, app, _ring());
 
     // Act
-    final answered = IncomingCallScreen.answerIfOpen(r'$other');
+    _answerFromNotification(tester, r'$other');
     await tester.pumpAndSettle();
 
     // Assert
-    expect(answered, isFalse);
     expect(_screen, findsOneWidget);
   });
 }
