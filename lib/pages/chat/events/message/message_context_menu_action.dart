@@ -13,6 +13,7 @@ enum MessageContextMenuAction {
   copyLink,
   report,
   edit,
+  editHistory,
   delete,
   select,
 
@@ -61,6 +62,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.edit:
         Navigator.of(context).pop('edit');
         break;
+      case MessageContextMenuAction.editHistory:
+        Navigator.of(context).pop('editHistory');
+        break;
       case MessageContextMenuAction.delete:
         Navigator.of(context).pop('delete');
         break;
@@ -96,6 +100,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.saveToGallery;
       case MessageContextMenuAction.edit:
         return L10n.of(context)!.edit;
+      case MessageContextMenuAction.editHistory:
+        return L10n.of(context)!.editHistory;
       case MessageContextMenuAction.delete:
         return L10n.of(context)!.delete;
       case MessageContextMenuAction.trySendAgain:
@@ -136,6 +142,8 @@ enum MessageContextMenuAction {
         return Icons.save_outlined;
       case MessageContextMenuAction.edit:
         return Icons.edit_outlined;
+      case MessageContextMenuAction.editHistory:
+        return Icons.history;
       case MessageContextMenuAction.delete:
         return Icons.delete_outlined;
       case MessageContextMenuAction.trySendAgain:
@@ -153,6 +161,7 @@ enum MessageContextMenuAction {
         return Assets.images.icThread.path;
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
+      case MessageContextMenuAction.editHistory:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
       case MessageContextMenuAction.report:
