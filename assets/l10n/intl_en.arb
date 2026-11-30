@@ -3994,5 +3994,15 @@
   "@undecryptableHelpNoKey": {
     "type": "text",
     "placeholders": {}
+  },
+  "editHistory": "Edit history",
+  "@editHistory": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistoryCurrentVersion": "current",
+  "@editHistoryCurrentVersion": {
+    "type": "text",
+    "placeholders": {}
   }
 }

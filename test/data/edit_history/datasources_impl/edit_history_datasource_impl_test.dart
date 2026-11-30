@@ -23,15 +23,7 @@ class _FakeEncryption extends Fake implements Encryption {
     EventUpdateType updateType = EventUpdateType.timeline,
   }) async => Event(
     type: EventTypes.Message,
-    content: {
-      'msgtype': 'm.text',
-      'body': '* $_decryptedBody',
-      'm.new_content': {'msgtype': 'm.text', 'body': _decryptedBody},
-      'm.relates_to': {
-        'rel_type': RelationshipTypes.edit,
-        'event_id': _eventId,
-      },
-    },
+    content: _editContent(_decryptedBody),
     eventId: event.eventId,
     senderId: event.senderId,
     originServerTs: event.originServerTs,
@@ -39,29 +31,44 @@ class _FakeEncryption extends Fake implements Encryption {
   );
 }
 
-MatrixEvent _edit(String eventId, String body, int minute) => MatrixEvent(
-  type: EventTypes.Message,
-  content: {
-    'msgtype': 'm.text',
-    'body': '* $body',
-    'm.new_content': {'msgtype': 'm.text', 'body': body},
-    'm.relates_to': {'rel_type': RelationshipTypes.edit, 'event_id': _eventId},
-  },
-  eventId: eventId,
+const _editRelation = {
+  'rel_type': RelationshipTypes.edit,
+  'event_id': _eventId,
+};
+
+Map<String, Object?> _editContent(String body) => {
+  'msgtype': 'm.text',
+  'body': '* $body',
+  'm.new_content': {'msgtype': 'm.text', 'body': body},
+  'm.relates_to': _editRelation,
+};
+
+MatrixEvent _aliceEvent(
+  String type,
+  Map<String, Object?> content,
+  ({String eventId, int minute}) at,
+) => MatrixEvent(
+  type: type,
+  content: content,
+  eventId: at.eventId,
   senderId: '@alice:example.com',
-  originServerTs: DateTime.utc(2026, 11, 27, 10, minute),
+  originServerTs: DateTime.utc(2026, 11, 27, 10, at.minute),
 );
 
-MatrixEvent _encryptedEdit(String eventId, int minute) => MatrixEvent(
-  type: EventTypes.Encrypted,
-  content: {
+MatrixEvent _edit(String eventId, String body, int minute) => _aliceEvent(
+  EventTypes.Message,
+  _editContent(body),
+  (eventId: eventId, minute: minute),
+);
+
+MatrixEvent _encryptedEdit(String eventId, int minute) => _aliceEvent(
+  EventTypes.Encrypted,
+  {
     'algorithm': 'm.megolm.v1.aes-sha2',
     'ciphertext': 'AwgA',
-    'm.relates_to': {'rel_type': RelationshipTypes.edit, 'event_id': _eventId},
+    'm.relates_to': _editRelation,
   },
-  eventId: eventId,
-  senderId: '@alice:example.com',
-  originServerTs: DateTime.utc(2026, 11, 27, 10, minute),
+  (eventId: eventId, minute: minute),
 );
 
 void main() {
@@ -152,6 +159,19 @@ void main() {
 
     await expectLater(
       datasource.getEdits(_roomId, _eventId),
+      throwsA(
+        isA<EditHistoryRoomNotFoundException>().having(
+          (e) => e.roomId,
+          'roomId',
+          _roomId,
+        ),
+      ),
+    );
+  });
+
+  test('with no active account the room is not found', () async {
+    await expectLater(
+      const EditHistoryDatasourceImpl(null).getEdits(_roomId, _eventId),
       throwsA(
         isA<EditHistoryRoomNotFoundException>().having(
           (e) => e.roomId,

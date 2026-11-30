@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
@@ -5,7 +7,10 @@ import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/reply_content_widget.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/media_album_scope.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_extension.dart';
+import 'package:twake_chat/domain/edit_history/entities/message_version.dart';
+import 'package:twake_chat/domain/edit_history/usecases/get_edit_history_usecase.provider.dart';
 import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
+import 'package:twake_chat/pages/chat/events/message/edit_history/edit_history_sheet.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
@@ -197,6 +202,10 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     ];
   }
 
+  static bool offersEditHistory(Event event, Timeline timeline) =>
+      !event.redacted &&
+      event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
+
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
       _MessageContentWithTimestampBuilderState();
@@ -253,6 +262,11 @@ class _MessageContentWithTimestampBuilderState
     if (event.canEditEvents(widget.matrixState)) ...[
       MessageContextMenuAction.edit,
     ],
+    if (MessageContentWithTimestampBuilder.offersEditHistory(
+      event,
+      widget.timeline,
+    ))
+      MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
     if (PlatformInfos.isAndroid) ...[
@@ -522,6 +536,23 @@ class _MessageContentWithTimestampBuilderState
         });
   }
 
+  Future<void> _showEditHistory(BuildContext context, Event event) {
+    final getEditHistory = ref.read(getEditHistoryUseCaseProvider);
+    final original = MessageVersion(
+      body: event.calcUnlocalizedBody(hideReply: true, plaintextBody: true),
+      sentAt: event.originServerTs,
+      senderId: event.senderId,
+    );
+    return EditHistorySheet.show(
+      context,
+      loadVersions: () => getEditHistory.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        original: original,
+      ),
+    );
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -573,6 +604,9 @@ class _MessageContentWithTimestampBuilderState
         case 'edit':
           widget.onEdit?.call(event);
           break;
+        case 'editHistory':
+          unawaited(_showEditHistory(context, event));
+          break;
         case 'delete':
           widget.onDelete?.call(context, event);
           break;
@@ -623,6 +657,7 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.startThread:
         widget.onStartThread?.call(targets.single);
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;

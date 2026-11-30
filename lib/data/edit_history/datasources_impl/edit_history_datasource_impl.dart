@@ -8,14 +8,17 @@ class EditHistoryDatasourceImpl implements EditHistoryDatasource {
 
   static const int pageSize = 50;
 
-  final Client _client;
+  final Client? _client;
 
   @override
   Future<List<MessageVersion>> getEdits(String roomId, String eventId) async {
-    final room = _client.getRoomById(roomId);
-    if (room == null) throw EditHistoryRoomNotFoundException(roomId);
+    final client = _client;
+    final room = client?.getRoomById(roomId);
+    if (client == null || room == null) {
+      throw EditHistoryRoomNotFoundException(roomId);
+    }
     try {
-      final response = await _client.getRelatingEventsWithRelType(
+      final response = await client.getRelatingEventsWithRelType(
         roomId,
         eventId,
         RelationshipTypes.edit,
@@ -24,7 +27,10 @@ class EditHistoryDatasourceImpl implements EditHistoryDatasource {
       );
       final versions = <MessageVersion>[];
       for (final matrixEvent in response.chunk) {
-        final event = await _readable(Event.fromMatrixEvent(matrixEvent, room));
+        final event = await _readable(
+          client,
+          Event.fromMatrixEvent(matrixEvent, room),
+        );
         final version = _versionOf(event);
         if (version != null) versions.add(version);
       }
@@ -35,16 +41,16 @@ class EditHistoryDatasourceImpl implements EditHistoryDatasource {
     }
   }
 
-  Future<Event> _readable(Event event) async {
-    final encryption = _client.encryption;
-    if (event.type != EventTypes.Encrypted ||
-        !event.room.encrypted ||
-        !_client.encryptionEnabled ||
-        encryption == null) {
-      return event;
-    }
+  Future<Event> _readable(Client client, Event event) async {
+    final encryption = client.encryption;
+    if (encryption == null || !_canDecrypt(client, event)) return event;
     return encryption.decryptRoomEvent(event);
   }
+
+  bool _canDecrypt(Client client, Event event) =>
+      event.type == EventTypes.Encrypted &&
+      event.room.encrypted &&
+      client.encryptionEnabled;
 
   MessageVersion? _versionOf(Event event) {
     final body = event.content
