@@ -111,7 +111,7 @@ class StorageDirectoryManager {
       // Error codes only: a path holds the file name.
       Logs().w(
         'StorageDirectoryManager::deleteFilesCachedBefore: '
-        '${failures.length} cached files kept, errors $failures',
+        '${failures.length} cached files kept, error codes ${failures.toSet()}',
       );
     }
   }
