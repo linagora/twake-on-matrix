@@ -109,6 +109,9 @@ class _TwakeHeaderState extends ConsumerState<TwakeHeader>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(activeUserIdProvider, (previous, next) {
+      if (next != null && next != previous) unawaited(getCurrentProfile());
+    });
     return ValueListenableBuilder(
       valueListenable: widget.selectModeNotifier,
       builder: (context, selectMode, _) {

@@ -133,6 +133,7 @@ void main() {
     _lookAndActionTests();
     _stateTests();
     _accountSwitchTests();
+    _lateAccountTests();
   });
 }
 
@@ -260,6 +261,51 @@ void _accountSwitchTests() {
 
     expect(
       find.descendant(of: _avatar, matching: find.text('BS')),
+      findsOneWidget,
+    );
+  });
+}
+
+void _lateAccountTests() {
+  testWidgets('loads the profile once the active account is known', (
+    tester,
+  ) async {
+    String? activeUserId;
+    final client = _FakeClient();
+    final selectMode = ValueNotifier(SelectMode.normal);
+    final selection = ValueNotifier<List<ConversationSelectionPresentation>>(
+      const [],
+    );
+    addTearDown(selectMode.dispose);
+    addTearDown(selection.dispose);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        matrixClientProvider.overrideWithValue(client),
+        activeUserIdProvider.overrideWith((ref) => activeUserId),
+        matrixUserProfileProvider(_me).overrideWith(
+          (ref) async => const MatrixUserProfile(
+            matrixId: _me,
+            displayName: 'Alice Martin',
+          ),
+        ),
+        personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
+      ],
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: _app(client, _header(client, selectMode, selection, () {})),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    activeUserId = _me;
+    container.invalidate(activeUserIdProvider);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(of: _avatar, matching: find.text('AM')),
       findsOneWidget,
     );
   });
