@@ -5,21 +5,23 @@ import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/utils/user_extension.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/app_state/room/unban_user_state.dart';
+import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
-import 'package:twake_chat/domain/usecase/room/unban_user_interactor.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view_style.dart';
 import 'package:twake_chat/pages/chat_details/removed/removed_search_state.dart';
+import 'package:twake_chat/pages/chat_details/room_members_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_members_state.dart';
 import 'package:twake_chat/pages/chat_details/removed/removed_view.dart';
 import 'package:twake_chat/pages/search/search_debouncer_mixin.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
-class Removed extends StatefulWidget {
+class Removed extends ConsumerStatefulWidget {
   final Room room;
 
   const Removed({super.key, required this.room});
@@ -28,12 +30,11 @@ class Removed extends StatefulWidget {
   RemovedController createState() => RemovedController();
 }
 
-class RemovedController extends State<Removed> with SearchDebouncerMixin {
+class RemovedController extends ConsumerState<Removed>
+    with SearchDebouncerMixin {
   final responsive = getIt.get<ResponsiveUtils>();
 
-  final _unbanUserInteractor = getIt.get<UnbanUserInteractor>();
-
-  StreamSubscription? _unbanUserSubscription;
+  ProviderSubscription<RoomMembersState>? _roomMembersSubscription;
 
   final textEditingController = TextEditingController();
 
@@ -85,43 +86,37 @@ class RemovedController extends State<Removed> with SearchDebouncerMixin {
     );
   }
 
-  void handleOnTapUnbanUser(User user) async {
-    Logs().d("RemovedController::handleOnTapUnbanUser");
-    _unbanUserSubscription = _unbanUserInteractor
-        .execute(user: user)
-        .listen((result) => handleUnbanState(result));
+  void handleOnTapUnbanUser(User user) {
+    unawaited(
+      ref
+          .read(roomMembersControllerProvider(widget.room.id).notifier)
+          .unban(user.id),
+    );
   }
 
-  void handleUnbanState(Either<Failure, Success> state) {
-    state.fold(
-      (failure) {
-        if (failure is UnbanUserFailure) {
-          TwakeDialog.hideLoadingDialog(context);
-          TwakeSnackBar.show(context, failure.exception.toString());
-          return;
-        }
-
-        if (failure is NoPermissionForUnbanFailure) {
-          TwakeDialog.hideLoadingDialog(context);
-          TwakeSnackBar.show(
+  void _onRoomMembersStateChanged(
+    RoomMembersState? previous,
+    RoomMembersState next,
+  ) {
+    switch (next) {
+      case RoomMembersBusy(action: RoomMembersAction.unban):
+        TwakeDialog.showLoadingDialog(context);
+      case RoomMembersDone(action: RoomMembersAction.unban):
+        refreshRemoved();
+      case RoomMembersFailed(action: RoomMembersAction.unban, :final error):
+        TwakeDialog.hideLoadingDialog(context);
+        TwakeSnackBar.show(context, switch (error) {
+          RoomMembersFailedException(:final message) => message,
+          RoomMembersPermissionDeniedException() => L10n.of(
             context,
-            L10n.of(context)!.permissionErrorUnbanUser,
-          );
-          return;
-        }
-      },
-      (success) {
-        if (success is UnbanUserLoading) {
-          TwakeDialog.showLoadingDialog(context);
-          return;
-        }
-
-        if (success is UnbanUserSuccess) {
-          refreshRemoved();
-          return;
-        }
-      },
-    );
+          )!.permissionErrorUnbanUser,
+        });
+      case RoomMembersIdle()
+          when previous == const RoomMembersState.busy(RoomMembersAction.unban):
+        TwakeDialog.hideLoadingDialog(context);
+      default:
+        break;
+    }
   }
 
   void refreshRemoved() {
@@ -139,6 +134,10 @@ class RemovedController extends State<Removed> with SearchDebouncerMixin {
   @override
   void initState() {
     initialRemoved();
+    _roomMembersSubscription = ref.listenManual(
+      roomMembersControllerProvider(widget.room.id),
+      _onRoomMembersStateChanged,
+    );
     textEditingController.addListener(
       () => setDebouncerValue(textEditingController.text),
     );
@@ -151,7 +150,7 @@ class RemovedController extends State<Removed> with SearchDebouncerMixin {
 
   @override
   void dispose() {
-    _unbanUserSubscription?.cancel();
+    _roomMembersSubscription?.close();
     textEditingController.dispose();
     inputFocus.dispose();
     searchUserResults.dispose();

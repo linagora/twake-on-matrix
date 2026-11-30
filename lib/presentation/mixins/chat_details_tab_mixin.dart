@@ -2,15 +2,12 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:twake_chat/app_state/failure.dart';
-import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/default_power_level_member.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/room/ban_user_state.dart';
-import 'package:twake_chat/domain/app_state/room/set_permission_level_state.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/set_permission_level_interactor.dart';
+import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_member_picker/selected_user_notifier.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_role_picker/assign_roles_role_picker.dart';
@@ -20,6 +17,8 @@ import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_detail
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_page.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/links/chat_details_links_page.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/media/chat_details_media_page.dart';
+import 'package:twake_chat/pages/chat_details/room_members_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_members_state.dart';
 import 'package:twake_chat/pages/invitation_selection/invitation_selection.dart';
 import 'package:twake_chat/pages/invitation_selection/invitation_selection_web.dart';
 import 'package:twake_chat/presentation/enum/chat/chat_details_screen_enum.dart';
@@ -66,7 +65,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   );
 
   StreamSubscription? _powerLevelsSubscription;
-  StreamSubscription? _setPermissionLevelSubscription;
+  ProviderSubscription<RoomMembersState>? _roomMembersSubscription;
 
   late final List<ChatDetailsPage> tabList;
 
@@ -436,51 +435,62 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   }
 
   void _setPermission(User user, DefaultPowerLevelMember role) {
-    _setPermissionLevelSubscription?.cancel();
-    _setPermissionLevelSubscription = getIt
-        .get<SetPermissionLevelInteractor>()
-        .execute(room: room!, userPermissionLevels: {user: role.powerLevel})
-        .listen(
-          (either) async => await either.fold(
-            (failure) async => _handleSetPermissionFailure(failure),
-            (success) async => await _handleSetPermissionSuccess(success),
-          ),
-          onError: (error) {
-            Logs().e('SetPermissionLevel error', error);
-            TwakeDialog.hideLoadingDialog(context);
-            TwakeSnackBar.show(context, error.toString());
-          },
-          onDone: () => _setPermissionLevelSubscription?.cancel(),
-        );
+    unawaited(
+      ref
+          .read(roomMembersControllerProvider(room!.id).notifier)
+          .changeRole(userId: user.id, powerLevel: role.powerLevel),
+    );
   }
 
-  void _handleSetPermissionFailure(Failure failure) {
-    TwakeDialog.hideLoadingDialog(context);
-
-    if (failure is SetPermissionLevelFailure) {
-      TwakeSnackBar.show(context, failure.exception.toString());
-      return;
-    }
-
-    if (failure is NoPermissionFailure) {
-      TwakeSnackBar.show(context, L10n.of(context)!.permissionErrorChangeRole);
-      return;
-    }
+  void removeSelectedMembers() {
+    if (room == null) return;
+    final userIds = removeUsersChangeNotifier.usersList
+        .map((user) => user.id)
+        .toList();
+    unawaited(
+      ref
+          .read(roomMembersControllerProvider(room!.id).notifier)
+          .removeMembers(userIds),
+    );
   }
 
-  Future<void> _handleSetPermissionSuccess(Success success) async {
-    if (success is SetPermissionLevelLoading) {
+  void _onRoomMembersStateChanged(
+    RoomMembersState? previous,
+    RoomMembersState next,
+  ) {
+    if (next case RoomMembersBusy(
+      :final action,
+    ) when action != RoomMembersAction.unban) {
       TwakeDialog.showLoadingDialog(context);
       return;
     }
-
-    try {
-      await onUpdateMembers();
-    } catch (e) {
-      Logs().e('_handleSetPermissionSuccess() - error: $e');
-    } finally {
+    if (previous case RoomMembersBusy(
+      :final action,
+    ) when action != RoomMembersAction.unban) {
       TwakeDialog.hideLoadingDialog(context);
+      if (next case RoomMembersFailed(:final error)) {
+        _showRoomMembersError(action, error);
+      }
+      if (action == RoomMembersAction.remove) {
+        removeUsersChangeNotifier.unselectAllUsers();
+      }
+      unawaited(onUpdateMembers());
     }
+  }
+
+  void _showRoomMembersError(
+    RoomMembersAction action,
+    RoomMembersException error,
+  ) {
+    final l10n = L10n.of(context)!;
+    final message = switch (error) {
+      RoomMembersFailedException(:final message) => message,
+      RoomMembersPermissionDeniedException()
+          when action == RoomMembersAction.remove =>
+        l10n.permissionErrorBanUser,
+      RoomMembersPermissionDeniedException() => l10n.permissionErrorChangeRole,
+    };
+    TwakeSnackBar.show(context, message);
   }
 
   /// Opens assign roles role picker page for web platform
@@ -557,6 +567,12 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
       refreshDataInTabViewInit();
     });
     _listenForRoomMembersChanged();
+    if (chatType == ChatDetailsScreenEnum.group && room != null) {
+      _roomMembersSubscription = ref.listenManual(
+        roomMembersControllerProvider(room!.id),
+        _onRoomMembersStateChanged,
+      );
+    }
   }
 
   @override
@@ -570,7 +586,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
     _powerLevelsSubscription?.cancel();
     removeUsersChangeNotifier.dispose();
     _banUserSubscription?.cancel();
-    _setPermissionLevelSubscription?.cancel();
+    _roomMembersSubscription?.close();
     super.dispose();
   }
 }
