@@ -6,4 +6,4 @@ part 'notification_permission_datasource_impl.provider.g.dart';
 
 @riverpod
 NotificationPermissionDatasource notificationPermissionDatasource(Ref ref) =>
-    const NotificationPermissionDatasourceImpl();
+    NotificationPermissionDatasourceImpl();
