@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports — TimelineChunk is not yet exported publicly
 import 'package:matrix/src/models/timeline_chunk.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -23,6 +25,7 @@ void main() {
   });
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     getIt.registerSingleton<ResponsiveUtils>(ResponsiveUtils());
   });
@@ -48,24 +51,26 @@ void main() {
     Event? nextEvent,
     String? markedUnreadLocation,
   }) => tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-      locale: const Locale('en'),
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: Message(
-          event,
-          nextEvent: nextEvent,
-          markedUnreadLocation: markedUnreadLocation,
-          timeline: Timeline(
-            room: room,
-            chunk: TimelineChunk(events: [event]),
+    ProviderScope(
+      child: MaterialApp(
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: Message(
+            event,
+            nextEvent: nextEvent,
+            markedUnreadLocation: markedUnreadLocation,
+            timeline: Timeline(
+              room: room,
+              chunk: TimelineChunk(events: [event]),
+            ),
+            isHoverNotifier: ValueNotifier(null),
+            listHorizontalActionMenu: const [],
+            listAction: const [],
+            maxWidth: 400,
           ),
-          isHoverNotifier: ValueNotifier(null),
-          listHorizontalActionMenu: const [],
-          listAction: const [],
-          maxWidth: 400,
         ),
       ),
     ),

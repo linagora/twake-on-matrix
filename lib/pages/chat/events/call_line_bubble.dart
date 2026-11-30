@@ -7,10 +7,16 @@ import 'package:twake_chat/presentation/extensions/call_line_extension.dart';
 
 /// A call as one bubble of the chat, with nothing to act on (DECISION.md D31).
 class CallLineBubble extends StatelessWidget {
-  const CallLineBubble({super.key, required this.line, required this.sentAt});
+  const CallLineBubble({
+    super.key,
+    required this.line,
+    required this.sentAt,
+    this.isAlignedToEnd = false,
+  });
 
   final CallLine line;
   final DateTime sentAt;
+  final bool isAlignedToEnd;
 
   @override
   Widget build(BuildContext context) {
@@ -23,9 +29,9 @@ class CallLineBubble extends StatelessWidget {
     final statusColor = line.outcome == CallLineOutcome.answered
         ? sysColors.success
         : sysColors.error;
-    final bubble = MessageBubble(
+    return MessageBubble(
       isOwnMessage: line.isOutgoing,
-      isAlignedToEnd: line.isOutgoing,
+      isAlignedToEnd: isAlignedToEnd,
       padding: const EdgeInsets.all(LinagoraSpacing.base * 1.5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -68,18 +74,6 @@ class CallLineBubble extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: LinagoraSpacing.base * 2,
-        vertical: LinagoraSpacing.base * 0.5,
-      ),
-      child: Align(
-        alignment: line.isOutgoing
-            ? AlignmentDirectional.centerEnd
-            : AlignmentDirectional.centerStart,
-        child: bubble,
       ),
     );
   }
