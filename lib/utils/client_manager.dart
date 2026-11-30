@@ -84,6 +84,34 @@ abstract class ClientManager {
     return clients;
   }
 
+  /// The session of [userId], read from its database, for one request from an
+  /// isolate that must not run a second client on that database: its
+  /// encryption would write the device keys the app writes too.
+  static Future<MatrixApi?> sessionApiOf(String userId) async {
+    final raw =
+        await Store().getItem(clientNamespace) ??
+        await Store().getItem(_legacyClientNamespace);
+    if (raw == null) return null;
+    for (final name in (jsonDecode(raw) as List).cast<String>()) {
+      final database = await MatrixSdkDatabase.init(
+        name,
+        database: await openSqfliteDb(name: name),
+      );
+      final Map<String, dynamic>? session;
+      try {
+        session = await database.getClient(name);
+      } finally {
+        await database.close();
+      }
+      if (session?['user_id'] != userId) continue;
+      final homeserver = session?['homeserver_url'];
+      final token = session?['token'];
+      if (homeserver is! String || token is! String) return null;
+      return MatrixApi(homeserver: Uri.parse(homeserver), accessToken: token);
+    }
+    return null;
+  }
+
   /// Initialises [client] and syncs its session to the keychain. A failure is
   /// logged, not thrown.
   static Future<void> initClient(Client client) => client

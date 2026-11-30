@@ -22,8 +22,9 @@ Stream<List<CallRing>> callRings(Ref ref) =>
 /// answered or declined here or elsewhere, or its ring lapses.
 @Riverpod(keepAlive: true)
 class IncomingCallController extends _$IncomingCallController {
-  // Answered or declined here: quiet before the server says so.
-  final _handled = <String>{};
+  // Answered, declined or shown full screen here, until it lapses: quiet
+  // before the server says so, or before it syncs at all.
+  final _handled = <String, DateTime>{};
 
   @override
   IncomingCallState build() {
@@ -31,7 +32,8 @@ class IncomingCallController extends _$IncomingCallController {
     final rings =
         ref.watch(callRingsProvider).unwrapPrevious().value ?? const [];
     final call = ref.watch(callControllerProvider);
-    _handled.retainWhere((id) => rings.any((ring) => ring.eventId == id));
+    final now = DateTime.now();
+    _handled.removeWhere((_, expiresAt) => !expiresAt.isAfter(now));
     return _pick(rings, call);
   }
 
@@ -41,7 +43,7 @@ class IncomingCallController extends _$IncomingCallController {
       _ => null,
     };
     for (final ring in rings) {
-      if (_handled.contains(ring.eventId) || ring.room.id == roomInCall) {
+      if (_handled.containsKey(ring.eventId) || ring.room.id == roomInCall) {
         continue;
       }
       return IncomingCallState.ringing(
@@ -52,35 +54,46 @@ class IncomingCallController extends _$IncomingCallController {
     return const IncomingCallState.quiet();
   }
 
-  CallRing? _take() {
-    final current = state;
-    if (current is! IncomingCallRinging) return null;
-    _handled.add(current.ring.eventId);
+  /// [ring] shows elsewhere than in the banner: the banner leaves it.
+  void take(CallRing ring) {
+    _handled[ring.eventId] = ring.expiresAt;
     state = _pick(
       ref.read(callRingsProvider).value ?? const [],
       ref.read(callControllerProvider),
     );
-    return current.ring;
   }
+
+  CallRing? get _ringing => switch (state) {
+    IncomingCallRinging(:final ring) => ring,
+    _ => null,
+  };
 
   /// Joins the call, audio only (DECISION.md D15), leaving the call this
   /// device is in. Gives the ring answered, null when nothing rings.
   CallRing? answer() {
-    final ring = _take();
-    if (ring == null) return null;
+    final ring = _ringing;
+    if (ring != null) answerRing(ring);
+    return ring;
+  }
+
+  void answerRing(CallRing ring) {
+    take(ring);
     unawaited(
       ref
           .read(callControllerProvider.notifier)
           .switchTo(ring.room.id, isVideo: false),
     );
-    return ring;
+  }
+
+  Future<void> decline() async {
+    final ring = _ringing;
+    if (ring != null) await declineRing(ring);
   }
 
   /// The ring stops here at once, sent or not: the caller is told when it
   /// can be, as in Twake Space Chat.
-  Future<void> decline() async {
-    final ring = _take();
-    if (ring == null) return;
+  Future<void> declineRing(CallRing ring) async {
+    take(ring);
     try {
       await ref.read(declineCallRingUseCaseProvider).execute(ring);
     } on CallException catch (error, stackTrace) {

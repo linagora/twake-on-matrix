@@ -6,12 +6,15 @@ import 'dart:ui';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/extensions/push/push_notification_extension.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -49,7 +52,7 @@ Future<void> pushHelper(
         iOS: DarwinInitializationSettings(),
       ),
       onDidReceiveNotificationResponse: onSelectNotification,
-      onDidReceiveBackgroundNotificationResponse: onSelectNotification,
+      onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
     );
 
     l10n ??= lookupL10n(const Locale('en'));
@@ -101,6 +104,7 @@ Future<void> _tryPushHelper(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
+    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
   );
 
   if (client == null) {
@@ -188,7 +192,26 @@ Future<void> _tryPushHelper(
   }
 
   if (CallEventTypes.isCallEvent(event.type)) {
-    Logs().v('Push message is a call event. Do not display.');
+    final isOffScreen =
+        isBackgroundMessage ||
+        CallRingNotification.isOffScreen(
+          WidgetsBinding.instance.lifecycleState,
+        );
+    final ring = isOffScreen ? CallRingTracker.ringFor(event, client) : null;
+    if (!PlatformInfos.isAndroid || ring == null) {
+      Logs().v('Push message is a call event. Do not display.');
+      return;
+    }
+    // ignore: deprecated_member_use
+    l10n ??= await L10n.delegate.load(window.locale);
+    await CallRingNotification.show(
+      flutterLocalNotificationsPlugin,
+      ring,
+      receiverId: client.userID!,
+      l10n: l10n,
+    );
+    final store = await SharedPreferences.getInstance();
+    await store.setBool(SettingKeys.callRingNotified, true);
     return;
   }
 

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports, the SDK does not export the type of its streams.
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_datasource_impl.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
@@ -1073,6 +1074,48 @@ void main() {
 
         expect(everRung(), isEmpty);
       });
+    });
+  });
+
+  group('CallRingTracker.ringFor, read from a push', () {
+    CallRing? ringFor(_Ring ring) =>
+        CallRingTracker.ringFor(ring.incoming.toEvent(client.room), client);
+
+    test('a ring of someone else rings until its lifetime', () {
+      final at = DateTime.now();
+
+      final ring = ringFor(_Ring()..at = at);
+
+      expect(ring?.eventId, r'$ring');
+      expect(ring?.senderId, _alice.user);
+      expect(ring?.expiresAt, at.add(const Duration(seconds: 60)));
+    });
+
+    test('a ring of this account does not ring', () {
+      expect(ringFor(_Ring()..sender = _bobHere.user), isNull);
+    });
+
+    test('a ring that lapsed before the push came does not ring', () {
+      final lapsed = DateTime.now().subtract(const Duration(minutes: 2));
+
+      expect(ringFor(_Ring()..at = lapsed), isNull);
+    });
+
+    test('a ring that names other people only does not ring', () {
+      final ring = _Ring()
+        ..extra = {
+          'm.mentions': {
+            'user_ids': ['@carol:hs.test'],
+          },
+        };
+
+      expect(ringFor(ring), isNull);
+    });
+
+    test('a notification that does not ring does not ring', () {
+      final ring = _Ring()..extra = {'notification_type': 'notification'};
+
+      expect(ringFor(ring), isNull);
     });
   });
 

@@ -1,0 +1,243 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/domain/model/call/call_ring.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
+import 'package:twake_chat/presentation/extensions/call_ring_extension.dart';
+import 'package:twake_chat/utils/android_call_screen.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/widgets/avatar/avatar.dart';
+
+/// A call that rang from a notification, full screen and over the lock screen
+/// on Android, until it is answered, declined or stops ringing (DECISION.md
+/// D41).
+class IncomingCallScreen extends ConsumerStatefulWidget {
+  const IncomingCallScreen({
+    required this.ring,
+    this.isAnswered = false,
+    super.key,
+  });
+
+  final CallRing ring;
+
+  /// Answered from the notification: joins at once.
+  final bool isAnswered;
+
+  static Future<void> open(
+    NavigatorState navigator,
+    CallRing ring, {
+    bool isAnswered = false,
+  }) => navigator.push(
+    MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => IncomingCallScreen(ring: ring, isAnswered: isAnswered),
+    ),
+  );
+
+  @override
+  ConsumerState<IncomingCallScreen> createState() => _IncomingCallScreenState();
+}
+
+class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
+  static const _avatarSize = 96.0;
+
+  Timer? _lapse;
+  late final ProviderSubscription<AsyncValue<List<CallRing>>> _rings;
+  var _hasSynced = false;
+  var _isClosing = false;
+
+  CallRing get _ring => widget.ring;
+
+  @override
+  void initState() {
+    super.initState();
+    if (PlatformInfos.isAndroid) {
+      unawaited(AndroidCallScreen.showWhenLocked(isShown: true));
+    }
+    _lapse = Timer(_ring.expiresAt.difference(DateTime.now()), _close);
+    _rings = ref.listenManual(callRingsProvider, (_, rings) {
+      final isRinging = rings.value?.any((r) => r.eventId == _ring.eventId);
+      if (isRinging == true) _hasSynced = true;
+      // Answered elsewhere, declined on another device, or the caller left.
+      if (isRinging == false && _hasSynced) _close();
+    });
+    // This screen owns the ring while it shows; not while the tree builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(incomingCallControllerProvider.notifier).take(_ring);
+      if (widget.isAnswered) unawaited(_answer());
+    });
+  }
+
+  @override
+  void dispose() {
+    _lapse?.cancel();
+    _rings.close();
+    unawaited(CallRingNotification.cancel(_ring.eventId));
+    if (PlatformInfos.isAndroid) {
+      unawaited(AndroidCallScreen.showWhenLocked(isShown: false));
+    }
+    super.dispose();
+  }
+
+  void _close() {
+    if (_isClosing || !mounted) return;
+    _isClosing = true;
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _answer() async {
+    // The call leaves the lock screen: under it are the chats.
+    if (PlatformInfos.isAndroid && !await AndroidCallScreen.unlock()) return;
+    if (_isClosing || !mounted) return;
+    _isClosing = true;
+    ref.read(incomingCallControllerProvider.notifier).answerRing(_ring);
+    unawaited(
+      Navigator.of(context).pushReplacement(
+        CallScreen.route(
+          roomId: _ring.room.id,
+          title: _ring.roomName ?? _ring.room.id,
+        ),
+      ),
+    );
+  }
+
+  void _decline() {
+    unawaited(
+      ref.read(incomingCallControllerProvider.notifier).declineRing(_ring),
+    );
+    _close();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    final colors = LinagoraSysColors.material();
+    final textStyle = LinagoraTextStyle.material();
+    final name = _ring.callerLabel;
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        key: const Key('incoming-call-screen'),
+        backgroundColor: LinagoraRefColors.material().neutral[10],
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(LinagoraSpacing.base * 3),
+            child: Column(
+              children: [
+                const Spacer(),
+                Avatar(
+                  mxContent: _ring.avatarUrl,
+                  name: name,
+                  size: _avatarSize,
+                ),
+                const SizedBox(height: LinagoraSpacing.base * 2),
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: textStyle.headlineSmall.copyWith(
+                    color: colors.onPrimary,
+                  ),
+                ),
+                const SizedBox(height: LinagoraSpacing.base),
+                Text(
+                  _ring.ringText(l10n),
+                  textAlign: TextAlign.center,
+                  style: textStyle.bodyLarge.copyWith(color: colors.onPrimary),
+                ),
+                const Spacer(flex: 2),
+                _RingActions(
+                  onDecline: _decline,
+                  onAnswer: () => unawaited(_answer()),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RingActions extends StatelessWidget {
+  const _RingActions({required this.onDecline, required this.onAnswer});
+
+  final VoidCallback onDecline;
+  final VoidCallback onAnswer;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    final colors = LinagoraSysColors.material();
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        _RingAction(
+          key: const Key('decline-call'),
+          label: l10n.callDecline,
+          icon: Icons.call_end,
+          color: colors.error,
+          onPressed: onDecline,
+        ),
+        _RingAction(
+          key: const Key('answer-call'),
+          label: l10n.callAnswer,
+          icon: Icons.call,
+          color: colors.success,
+          onPressed: onAnswer,
+        ),
+      ],
+    );
+  }
+}
+
+class _RingAction extends StatelessWidget {
+  const _RingAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+    super.key,
+  });
+
+  static const _size = 72.0;
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final onColor = LinagoraSysColors.material().onPrimary;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox.square(
+          dimension: _size,
+          child: IconButton.filled(
+            tooltip: label,
+            onPressed: onPressed,
+            icon: Icon(icon),
+            style: IconButton.styleFrom(
+              backgroundColor: color,
+              foregroundColor: onColor,
+            ),
+          ),
+        ),
+        const SizedBox(height: LinagoraSpacing.base),
+        Text(
+          label,
+          style: LinagoraTextStyle.material().bodyMedium.copyWith(
+            color: onColor,
+          ),
+        ),
+      ],
+    );
+  }
+}

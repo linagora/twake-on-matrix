@@ -425,13 +425,20 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
 
   @override
   Future<void> declineRing(CallRing ring) async {
-    await _send(ring.room, CallEventTypes.callDecline, {
-      'm.relates_to': {'rel_type': 'm.reference', 'event_id': ring.eventId},
-    });
+    await _send(
+      ring.room,
+      CallEventTypes.callDecline,
+      declineContentOf(ring.eventId),
+    );
     for (final tracker in _trackers) {
       tracker.dismiss(ring.eventId);
     }
   }
+
+  /// The decline (MSC4310) of the ring [ringId].
+  static Map<String, Object?> declineContentOf(String ringId) => {
+    'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
+  };
 
   /// In the clear, as `Room.sendEvent` would encrypt it: the push gateway and
   /// the other devices read a ring without the keys of the room.

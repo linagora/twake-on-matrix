@@ -296,4 +296,75 @@ void main() {
     // Assert
     expect(state(), const IncomingCallState.quiet());
   });
+
+  group('a ring shown full screen from its notification', () {
+    test('take_beforeTheRingIsSynced_keepsTheBannerQuiet', () async {
+      // Act
+      controller().take(_ring(r'$ring'));
+      await ring([_ring(r'$ring')]);
+
+      // Assert
+      expect(state(), const IncomingCallState.quiet());
+    });
+
+    test('take_staysQuietWhenTheRingComesBack', () async {
+      // Arrange
+      await ring([_ring(r'$ring')]);
+      controller().take(_ring(r'$ring'));
+
+      // Act: a sync without the ring, then one with it again.
+      await ring([]);
+      await ring([_ring(r'$ring')]);
+
+      // Assert
+      expect(state(), const IncomingCallState.quiet());
+    });
+
+    test('take_leavesTheOtherRingsToTheBanner', () async {
+      // Act
+      controller().take(_ring(r'$one'));
+      await ring([_ring(r'$one'), _ring(r'$two', roomId: '!other')]);
+
+      // Assert
+      expect(
+        state(),
+        IncomingCallState.ringing(
+          ring: _ring(r'$two', roomId: '!other'),
+          isInCall: false,
+        ),
+      );
+    });
+
+    test('answerRing_joinsTheCallAudioOnly', () async {
+      // Act
+      controller().answerRing(_ring(r'$ring'));
+      await pumpEventQueue();
+      await ring([_ring(r'$ring')]);
+
+      // Assert
+      expect(repository.calls, contains('join !dm video=false'));
+      expect(state(), const IncomingCallState.quiet());
+    });
+
+    test('declineRing_sendsTheDecline', () async {
+      // Act
+      await controller().declineRing(_ring(r'$ring'));
+      await ring([_ring(r'$ring')]);
+
+      // Assert
+      expect(repository.calls, contains(r'decline $ring'));
+      expect(state(), const IncomingCallState.quiet());
+    });
+
+    test('declineRing_whenItCannotBeSent_doesNotThrow', () async {
+      // Arrange
+      repository.declineError = const CallMembershipFailedException();
+
+      // Act
+      await controller().declineRing(_ring(r'$ring'));
+
+      // Assert
+      expect(repository.calls, contains(r'decline $ring'));
+    });
+  });
 }
