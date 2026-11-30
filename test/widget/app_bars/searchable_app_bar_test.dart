@@ -135,7 +135,7 @@ void main() {
 
       expect(find.text("Title"), findsOneWidget);
       expect(find.text("Hint"), findsNothing);
-      expect(find.byIcon(Icons.search_outlined), findsNothing);
+      expect(find.byType(LinagoraSearchBar), findsNothing);
       expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
       expect(find.byIcon(Icons.close), findsNothing);
     });
@@ -151,7 +151,7 @@ void main() {
         expect(find.text("Title"), findsNothing);
         expect(find.text("Hint"), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
-        expect(find.byIcon(Icons.search_outlined), findsNothing);
+        expect(find.byType(LinagoraSearchBar), findsOneWidget);
         expect(find.byIcon(Icons.close), findsNothing);
       },
     );
@@ -168,7 +168,8 @@ void main() {
         expect(find.text("Title"), findsNothing);
         expect(find.text("Hint"), findsOneWidget);
         expect(find.byType(TextField), findsOneWidget);
-        expect(find.byIcon(Icons.search_outlined), findsNothing);
+        expect(find.byType(LinagoraSearchBar), findsOneWidget);
+        expect(find.byTooltip('Close'), findsOneWidget);
         expect(find.byIcon(Icons.close), findsOneWidget);
       },
     );
@@ -187,7 +188,7 @@ void main() {
 
         expect(find.text("Title"), findsOneWidget);
         expect(find.text("Hint"), findsNothing);
-        expect(find.byIcon(Icons.search_outlined), findsNothing);
+        expect(find.byType(LinagoraSearchBar), findsNothing);
         expect(find.byIcon(Icons.close), findsNothing);
         expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
       },
@@ -200,7 +201,7 @@ void main() {
 
       expect(find.text("Title"), findsOneWidget);
       expect(find.text("Hint"), findsNothing);
-      expect(find.byIcon(Icons.search_outlined), findsNothing);
+      expect(find.byType(LinagoraSearchBar), findsNothing);
       expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);
       expect(find.byIcon(Icons.close), findsNothing);
     });

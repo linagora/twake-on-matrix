@@ -37,6 +37,7 @@ class SearchableAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return AppBar(
       automaticallyImplyLeading: false,
       toolbarHeight: toolbarHeight,
@@ -75,7 +76,7 @@ class SearchableAppBar extends StatelessWidget {
                         }
                       }
                     },
-                    tooltip: L10n.of(context)!.back,
+                    tooltip: l10n.back,
                     paddingAll: 8.0,
                     margin: const EdgeInsets.symmetric(horizontal: 8.0),
                   ),
@@ -87,7 +88,11 @@ class SearchableAppBar extends StatelessWidget {
                     valueListenable: searchModeNotifier,
                     builder: (context, searchModeNotifier, child) {
                       if (searchModeNotifier) {
-                        return _searchBar(context, onClear: closeSearchBar);
+                        return _searchBar(
+                          context,
+                          onClear: closeSearchBar,
+                          clearTooltip: l10n.close,
+                        );
                       }
                       return GestureDetector(
                         onTap: isFullScreen ? openSearchBar : null,
@@ -110,7 +115,7 @@ class SearchableAppBar extends StatelessWidget {
                       return TwakeIconButton(
                         icon: Icons.search,
                         onTap: openSearchBar,
-                        tooltip: L10n.of(context)!.search,
+                        tooltip: l10n.search,
                         paddingAll: 10.0,
                         margin: const EdgeInsets.symmetric(vertical: 10.0),
                       );
@@ -120,7 +125,7 @@ class SearchableAppBar extends StatelessWidget {
                   if (displayBackButton)
                     TwakeIconButton(
                       onTap: () => Navigator.of(context).pop(),
-                      tooltip: L10n.of(context)!.close,
+                      tooltip: l10n.close,
                       icon: Icons.close,
                       paddingAll: SearchableAppBarStyle.closeButtonPaddingAll,
                       margin: SearchableAppBarStyle.closeButtonMargin,
@@ -156,14 +161,18 @@ class SearchableAppBar extends StatelessWidget {
     );
   }
 
-  Widget _searchBar(BuildContext context, {VoidCallback? onClear}) {
+  Widget _searchBar(
+    BuildContext context, {
+    VoidCallback? onClear,
+    String? clearTooltip,
+  }) {
     final l10n = L10n.of(context)!;
     return LinagoraSearchBar(
       controller: textEditingController,
       focusNode: focusNode,
       autofocus: true,
       hintText: hintText ?? l10n.search,
-      clearTooltip: l10n.clear,
+      clearTooltip: clearTooltip ?? l10n.clear,
       onClear: onClear,
       contextMenuBuilder: mobileTwakeContextMenuBuilder,
       onTapOutside: (_) => dismissKeyboard(context),
