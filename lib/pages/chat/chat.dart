@@ -25,7 +25,6 @@ import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/domain/media_album/policy/media_batch_stamp.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/room/report_content_state.dart';
-import 'package:twake_chat/domain/model/chat/message_report_reason.dart';
 import 'package:twake_chat/domain/model/file_info/pending_file_info.dart';
 import 'package:twake_chat/domain/drive/entities/drive_download_outcome.dart'
     show DriveDownloadedFile;
@@ -47,7 +46,6 @@ import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_context_menu_actions.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
-import 'package:twake_chat/pages/chat/chat_report_message_additional_reason_dialog.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
 import 'package:twake_chat/pages/chat/context_item_chat_action.dart';
 import 'package:twake_chat/pages/chat/dialog_reject_invite_widget.dart';
@@ -57,6 +55,8 @@ import 'package:twake_chat/pages/chat/jump_cache_extent.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
 import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
 import 'package:twake_chat/pages/chat/providers/message_link_providers.dart';
+import 'package:twake_chat/pages/report/material_report_flow_dialogs.dart';
+import 'package:twake_chat/pages/report/report_flow.dart';
 import 'package:twake_chat/pages/scribe/scribe_controller.dart';
 import 'package:twake_chat/presentation/enum/chat/right_column_type_enum.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
@@ -135,7 +135,6 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/dialog/options_dialog.dart';
 import 'package:linagora_design_flutter/images_picker/asset_counter.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
     hide ImagePicker;
@@ -1370,84 +1369,37 @@ class ChatController extends ConsumerState<Chat>
       return;
     }
     final l10n = L10n.of(context)!;
-    final options = MessageReportReason.values.map((reportReason) {
-      return LinagoraDialogOption(
-        name: reportReason.getReason(l10n),
-        value: reportReason,
-        trailingIcon: reportReason.getTrailingIcon(),
-      );
-    }).toList();
-    final selectedOption =
-        await showDialog<LinagoraDialogOption<MessageReportReason>>(
-          context: context,
-          builder: (context) {
-            return OptionsDialog(
-              title: l10n.report,
-              description: l10n.reportDesc,
-              isBottomSheet: MediaQuery.sizeOf(context).width < 600,
-              availableOptions: options,
-              onSelected: (selected) => Navigator.pop(context, selected),
-            );
-          },
-        );
-    if (selectedOption == null) return;
-    String additionalReason = '';
-    if (selectedOption.value == MessageReportReason.other) {
-      bool isBacked = false;
-      final comment = await showDialog<String>(
-        context: context,
-        builder: (context) {
-          return ChatReportMessageAdditionalReasonDialog(
-            l10n: l10n,
-            isMobile: responsive.isMobile(context),
-            onCommentReport: (comment) => Navigator.pop(context, comment),
-            onBack: () {
-              isBacked = true;
-              Navigator.pop(context);
-            },
-          );
-        },
-      );
-      if (isBacked) {
-        reportEventAction(event, albumEvents: albumEvents);
-        return;
-      }
-      if (comment == null) return;
-      additionalReason = comment;
-    }
-    final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        final reason = selectedOption.value == MessageReportReason.other
-            ? '${selectedOption.value.getReason(l10n)}: $additionalReason'
-            : selectedOption.value.getReason(l10n);
-        Object? result;
-        for (final reported in albumEvents ?? [event]) {
-          final state = await getIt
-              .get<ReportContentInteractor>()
-              .execute(
-                client: client,
-                roomId: reported.roomId!,
-                eventId: reported.eventId,
-                reason: reason,
-              )
-              .last;
-          result = state.fold((failure) {
-            if (failure is ReportContentFailure) {
-              throw failure.exception;
-            }
-            return failure;
-          }, (success) => success);
-        }
-        return result;
-      },
+    await ReportFlow(
+      dialogs: MaterialReportFlowDialogs(context),
+      l10n: l10n,
+    ).run(
+      title: l10n.report,
+      description: l10n.reportDesc,
+      isConfirmRequired: false,
+      submit: (reason) => _reportEvents(albumEvents ?? [event], reason),
     );
-    showEmojiPickerNotifier.value = false;
-    _clearSelectEvent();
-    if (result.error != null) {
-      TwakeSnackBar.show(context, result.error.toLocalizedString(context));
-      return;
+  }
+
+  Future<void> _reportEvents(List<Event> events, String reason) async {
+    try {
+      for (final reported in events) {
+        final state = await getIt
+            .get<ReportContentInteractor>()
+            .execute(
+              client: client,
+              roomId: reported.roomId!,
+              eventId: reported.eventId,
+              reason: reason,
+            )
+            .last;
+        state.fold((failure) {
+          if (failure is ReportContentFailure) throw failure.exception;
+        }, (_) {});
+      }
+    } finally {
+      showEmojiPickerNotifier.value = false;
+      _clearSelectEvent();
     }
-    TwakeSnackBar.show(context, l10n.contentHasBeenReported);
   }
 
   void deleteSelectedEventsAction() => deleteEventsAction(

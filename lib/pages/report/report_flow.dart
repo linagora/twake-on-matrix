@@ -16,10 +16,15 @@ class ReportFlow {
     required String title,
     required String description,
     required Future<void> Function(String reason) submit,
+    bool isConfirmRequired = true,
   }) async {
     final draft = await _pickDraft(title: title, description: description);
     if (draft == null) return;
-    await _confirmAndSubmit(draft, submit);
+    if (isConfirmRequired) {
+      await _confirmAndSubmit(draft, submit);
+    } else {
+      await _submit(reasonText(draft), submit);
+    }
   }
 
   String reasonText(ReportDraft draft) {
@@ -59,13 +64,21 @@ class ReportFlow {
   ) async {
     final reason = reasonText(draft);
     while (await _dialogs.confirm(reason)) {
-      final error = await _dialogs.runWithLoading(() => submit(reason));
-      if (error == null) {
-        _dialogs.showReported();
-        return;
-      }
-      _dialogs.showFailed(error);
-      if (error is ReportNotSupportedException) return;
+      final error = await _submit(reason, submit);
+      if (error == null || error is ReportNotSupportedException) return;
     }
+  }
+
+  Future<Object?> _submit(
+    String reason,
+    Future<void> Function(String reason) submit,
+  ) async {
+    final error = await _dialogs.runWithLoading(() => submit(reason));
+    if (error == null) {
+      _dialogs.showReported();
+    } else {
+      _dialogs.showFailed(error);
+    }
+    return error;
   }
 }
