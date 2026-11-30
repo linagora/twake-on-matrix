@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_style.dart';
+import 'package:twake_chat/widgets/avatar/avatar_style.dart';
+import 'package:twake_chat/widgets/twake_components/twake_skeleton/twake_skeleton.dart';
+
+/// The chat list while the first sync runs, drawn as its rows.
+class ChatListSkeleton extends StatelessWidget {
+  const ChatListSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return TwakeSkeleton(
+      semanticsLabel: L10n.of(context)!.loading,
+      child: ListView.builder(
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: ChatListSkeletonizerStyle.itemCount,
+        itemBuilder: (context, index) => _ChatListSkeletonRow(index: index),
+      ),
+    );
+  }
+}
+
+class _ChatListSkeletonRow extends StatelessWidget {
+  final int index;
+
+  const _ChatListSkeletonRow({required this.index});
+
+  @override
+  Widget build(BuildContext context) {
+    const widths = ChatListSkeletonizerStyle.titleWidthFactors;
+    return Container(
+      height: ChatListItemStyle.chatItemHeight,
+      padding: ChatListItemStyle.paddingBody,
+      child: Row(
+        children: [
+          const Padding(
+            padding: ChatListItemStyle.paddingAvatar,
+            child: TwakeSkeletonBone.circle(size: AvatarStyle.defaultSize),
+          ),
+          Expanded(
+            child: Padding(
+              padding: ChatListItemStyle.padding,
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        TwakeSkeletonBone.line(
+                          width:
+                              constraints.maxWidth *
+                              widths[index % widths.length],
+                          height: ChatListSkeletonizerStyle.titleHeight,
+                        ),
+                        const Spacer(),
+                        const TwakeSkeletonBone.line(
+                          width: ChatListSkeletonizerStyle.timeWidth,
+                          height: ChatListSkeletonizerStyle.timeHeight,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: ChatListSkeletonizerStyle.lineGap),
+                    TwakeSkeletonBone.line(
+                      width:
+                          constraints.maxWidth *
+                          (widths[(index + 3) % widths.length] +
+                              ChatListSkeletonizerStyle.previewExtraFactor),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast_style.dart';
+
+const _message = "Couldn't leave the chat";
+
+Future<void> _pump(WidgetTester tester, Widget toast) {
+  return tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: Padding(padding: const EdgeInsets.all(12), child: toast),
+        ),
+      ),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('lays out icon, message, action and close', (tester) async {
+    await _pump(
+      tester,
+      TwakeToast(
+        message: _message,
+        kind: TwakeToastKind.error,
+        action: TwakeToastAction(label: 'Retry', onPressed: () {}),
+        onClose: () {},
+      ),
+    );
+
+    final toast = tester.getRect(find.byType(TwakeToast));
+    final icon = tester.getRect(find.byIcon(Icons.error));
+    final message = tester.getRect(find.text(_message));
+    final action = tester.getRect(find.byKey(TwakeToast.actionKey));
+    final close = tester.getRect(find.byKey(TwakeToast.closeKey));
+    expect(toast.height, greaterThanOrEqualTo(48));
+    expect(icon.left, toast.left + 16);
+    expect(message.left, icon.right + 12);
+    expect(action.left, greaterThanOrEqualTo(message.right));
+    expect(close.left, greaterThanOrEqualTo(action.right));
+    expect(close.right, toast.right - 4);
+  });
+
+  testWidgets('picks the icon and colour of each kind', (tester) async {
+    for (final (kind, icon, color) in [
+      (TwakeToastKind.info, Icons.info, TwakeToastStyle.infoIconColor),
+      (
+        TwakeToastKind.success,
+        Icons.check_circle,
+        TwakeToastStyle.successIconColor,
+      ),
+      (TwakeToastKind.error, Icons.error, TwakeToastStyle.errorIconColor),
+    ]) {
+      await _pump(tester, TwakeToast(message: _message, kind: kind));
+      expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
+    }
+  });
+
+  testWidgets('shows no icon without a kind', (tester) async {
+    await _pump(tester, const TwakeToast(message: _message));
+
+    expect(find.byType(Icon), findsNothing);
+    expect(
+      tester.getRect(find.text(_message)).left,
+      tester.getRect(find.byType(TwakeToast)).left + 16,
+    );
+  });
+
+  testWidgets('runs the action and the close callbacks', (tester) async {
+    var retried = 0;
+    var closed = 0;
+    await _pump(
+      tester,
+      TwakeToast(
+        message: _message,
+        action: TwakeToastAction(label: 'Retry', onPressed: () => retried++),
+        onClose: () => closed++,
+        closeTooltip: 'Close',
+      ),
+    );
+
+    await tester.tap(find.text('Retry'));
+    await tester.tap(find.byTooltip('Close'));
+    expect(retried, 1);
+    expect(closed, 1);
+  });
+
+  testWidgets('caps the message at two lines', (tester) async {
+    await _pump(
+      tester,
+      TwakeToast(message: 'A long notice that keeps going. ' * 10),
+    );
+
+    final text = tester.widget<Text>(find.byType(Text));
+    expect(text.maxLines, 2);
+    expect(text.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('is a live region', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, const TwakeToast(message: _message));
+
+    expect(
+      tester.getSemantics(find.byType(TwakeToast)),
+      containsSemantics(isLiveRegion: true),
+    );
+    handle.dispose();
+  });
+
+  test('an error with an action stays until closed', () {
+    final retry = TwakeToastAction(label: 'Retry', onPressed: () {});
+    final persistent = TwakeToast(
+      message: _message,
+      kind: TwakeToastKind.error,
+      action: retry,
+    );
+    expect(persistent.isPersistent, isTrue);
+    expect(persistent.autoCloseDuration, isNull);
+
+    for (final toast in [
+      const TwakeToast(message: _message),
+      const TwakeToast(message: _message, kind: TwakeToastKind.error),
+      TwakeToast(message: _message, action: retry),
+    ]) {
+      expect(toast.isPersistent, isFalse);
+      expect(toast.autoCloseDuration, const Duration(seconds: 6));
+    }
+  });
+}

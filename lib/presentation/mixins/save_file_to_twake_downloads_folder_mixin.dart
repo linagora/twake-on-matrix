@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 mixin SaveFileToTwakeAndroidDownloadsFolderMixin {
   void saveSelectedEventToDownloadAndroid(
@@ -191,7 +192,11 @@ mixin SaveFileToTwakeAndroidDownloadsFolderMixin {
         }
         if (!context.mounted) return;
         Navigator.of(context, rootNavigator: true).pop();
-        TwakeSnackBar.show(context, L10n.of(context)!.fileDownloadFailed);
+        TwakeSnackBar.show(
+          context,
+          L10n.of(context)!.fileDownloadFailed,
+          kind: TwakeToastKind.error,
+        );
       },
       (right) async {
         if (right is DownloadingFileState) {
