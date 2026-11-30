@@ -3,6 +3,7 @@ import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_body_view_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_widget.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_builder.dart';
+import 'package:twake_chat/pages/chat_list/notification_reminder/notification_reminder_banner.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extension.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/stream_extension.dart';
@@ -78,6 +79,7 @@ class ChatListBodyView extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        const NotificationReminderBanner(),
                         Padding(
                           padding: ChatListBodyViewStyle.paddingIconSkeletons,
                           child: Row(
@@ -161,6 +163,9 @@ class ChatListBodyView extends StatelessWidget {
                           ),
                         ),
                       ),
+                    const SliverToBoxAdapter(
+                      child: NotificationReminderBanner(),
+                    ),
                     ChatListViewBuilder(controller: controller, rooms: rooms),
                     // The floating bottom bar covers the end of the list.
                     SliverToBoxAdapter(
