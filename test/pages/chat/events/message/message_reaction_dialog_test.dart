@@ -142,6 +142,7 @@ void main() {
   const morePageActions = [
     MessageContextMenuAction.copyLink,
     MessageContextMenuAction.report,
+    MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
     MessageContextMenuAction.saveToGallery,
@@ -155,6 +156,7 @@ void main() {
     MessageContextMenuAction.copyLink,
     MessageContextMenuAction.report,
     MessageContextMenuAction.edit,
+    MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
     MessageContextMenuAction.saveToGallery,

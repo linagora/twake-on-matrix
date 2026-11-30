@@ -43,6 +43,7 @@ enum MessageContextMenuAction {
 
   bool get isOnMorePage => switch (this) {
     MessageContextMenuAction.copyLink ||
+    MessageContextMenuAction.editHistory ||
     MessageContextMenuAction.pin ||
     MessageContextMenuAction.select ||
     MessageContextMenuAction.selectAll ||
