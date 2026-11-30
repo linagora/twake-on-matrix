@@ -49,7 +49,7 @@ _Measured on 2026-10-21 by `scripts/migration_status.sh --write`._
 | new_group | Use cases + native providers + controller; avatar upload still on GetIt (shared) | #3541 |
 | capabilities | Use case + native providers, GetIt removed | #3539 |
 | preview_url | Use case + native providers, GetIt registrations removed; `MediaAPI` still reads the home `DioClient` from GetIt (shared with upload and download) | #3537 |
-| settings_chat | Consumer widgets, GetIt removed | #3551 |
+| settings_chat | Consumer widgets, GetIt removed; the switches read and write through `SettingsFlagController`, on `Store` directly (no repository); values still mirrored into the static `AppConfig` (#3897) | #3551, #3863 |
 | spaces, folders | New code on use cases and controllers, no GetIt in its `lib` code; the chat list around it stays legacy | #3558 |
 | draft_chat | Create direct chat and blocked state on use cases + native providers; `UploadManager` bridged, unblock mixin and the style classes (`ResponsiveUtils`) still on GetIt; the screen is still a `ConsumerState` with `Matrix.of` reads, no Notifier or `@freezed` state yet | #3574 |
 | new_private_chat | Opening a contact on a use case + controller (reuses the draft_chat direct chat providers); the contacts list, the search and the permission banner stay on the shared `ContactsViewControllerMixin`, which reads the `Client` from `matrixClientProvider`; `ResponsiveUtils` still on GetIt in `expansion_list.dart` | #3646 |
