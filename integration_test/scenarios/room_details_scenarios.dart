@@ -88,7 +88,7 @@ class RoomDetailsMuteScenario extends BaseTestScenario {
       await groupInfo.toggleMute(muted: false);
       await waitForSync(
         this,
-        () => room.pushRuleState != PushRuleState.notify,
+        () => room.pushRuleState == PushRuleState.mentionsOnly,
         'the mute push rule',
       );
 
