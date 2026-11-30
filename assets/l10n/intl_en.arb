@@ -4014,5 +4014,15 @@
   "@seeOlderMessages": {
     "type": "text",
     "placeholders": {}
+  },
+  "saveMessage": "Save",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Remove from saved",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
   }
 }
