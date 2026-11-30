@@ -16,6 +16,8 @@ class SavedMessagesSession {
 
   StreamSubscription<void>? _syncs;
 
+  bool _isServerUnread = false;
+
   final StreamController<void> _changes = StreamController.broadcast(
     sync: true,
   );
@@ -23,6 +25,10 @@ class SavedMessagesSession {
   Stream<void> get changes => _changes.stream;
 
   List<SavedMessageRef>? get held => _held;
+
+  bool get isServerUnread => _isServerUnread;
+
+  void markServerUnread() => _isServerUnread = true;
 
   Future<T> serialize<T>(Future<T> Function() task) {
     final run = _last.then((_) => task());
@@ -36,12 +42,14 @@ class SavedMessagesSession {
     required void Function() onSync,
   }) {
     _held = refs;
+    _isServerUnread = false;
     _syncs ??= syncs.listen((_) => onSync());
     _changes.add(null);
   }
 
   void release() {
     _held = null;
+    _isServerUnread = false;
     unawaited(_syncs?.cancel());
     _syncs = null;
     _changes.add(null);

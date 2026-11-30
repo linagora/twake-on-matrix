@@ -10,17 +10,13 @@ class WatchSavedActivityUseCase {
   final SavedMessageItemsRepository _items;
 
   Stream<List<ActivityItem>> execute() {
-    final loaded = <SavedMessageRef, ActivityItem>{};
-    return _savedMessages.watchSavedMessages().asyncMap((refs) async {
-      final items = <ActivityItem>[];
-      for (final ref in refs) {
-        final item = loaded[ref] ?? await _items.activityItemOf(ref);
-        if (item.isInLoadedHistory) loaded[ref] = item;
-        items.add(item);
-      }
+    final resolved = <SavedMessageRef, Future<ActivityItem>>{};
+    return _savedMessages.watchSavedMessages().asyncMap((refs) {
       final kept = refs.toSet();
-      loaded.removeWhere((ref, _) => !kept.contains(ref));
-      return items;
+      resolved.removeWhere((ref, _) => !kept.contains(ref));
+      return Future.wait([
+        for (final ref in refs) resolved[ref] ??= _items.activityItemOf(ref),
+      ]);
     });
   }
 }

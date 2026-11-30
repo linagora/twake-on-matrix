@@ -26,12 +26,19 @@ class SavedMessagesDatasourceImpl implements SavedMessagesDatasource {
       return;
     }
     await client.accountDataLoading?.then((_) {}, onError: _logUnreadable);
-    yield _current(client);
-    yield* StreamGroup.merge([
-      client.onSync.stream.where(_touches),
-      _sessions.of(client).changes,
-    ]).map((_) => _current(client)).distinct(const ListEquality().equals);
+    yield* _follow(client).distinct(const ListEquality().equals);
   }
+
+  Stream<List<SavedMessageRef>> _follow(Client client) =>
+      Stream.multi((controller) {
+        final changes = StreamGroup.merge([
+          client.onSync.stream.where(_touches),
+          _sessions.of(client).changes,
+        ]).listen((_) => controller.add(_current(client)));
+        controller
+          ..onCancel = changes.cancel
+          ..add(_current(client));
+      });
 
   @override
   List<SavedMessageRef> readSavedMessages() {
@@ -49,6 +56,7 @@ class SavedMessagesDatasourceImpl implements SavedMessagesDatasource {
   Future<void> _update(Client client, SavedMessagesChange change) async {
     final userId = client.userID;
     if (userId == null) throw const SavedMessagesNoAccountException();
+    final before = _synced(client);
     try {
       final latest = await _readServerContent(client, userId);
       final refs = change(_parse(latest));
@@ -58,6 +66,7 @@ class SavedMessagesDatasourceImpl implements SavedMessagesDatasource {
         SavedMessagesContent.toAccountData(latest, refs),
       );
       _holdUntilSynced(client, refs);
+      if (!_isSynced(client, before)) unawaited(_reconcile(client));
     } on Exception catch (exception, stackTrace) {
       Logs().e(
         'SavedMessagesDatasourceImpl::updateSavedMessages',
@@ -85,7 +94,9 @@ class SavedMessagesDatasourceImpl implements SavedMessagesDatasource {
     if (_isSynced(client, refs)) return session.release();
     session.hold(
       refs,
-      syncs: client.onSync.stream.where(_touches),
+      syncs: client.onSync.stream.where(
+        (update) => session.isServerUnread || _touches(update),
+      ),
       onSync: () => unawaited(_reconcile(client)),
     );
   }
@@ -102,6 +113,7 @@ class SavedMessagesDatasourceImpl implements SavedMessagesDatasource {
           final server = await _readServerContent(client, userId);
           _holdUntilSynced(client, _parse(server));
         } on Exception catch (exception, stackTrace) {
+          _sessions.of(client).markServerUnread();
           Logs().w(
             'SavedMessagesDatasourceImpl: saved messages not reconciled',
             exception,

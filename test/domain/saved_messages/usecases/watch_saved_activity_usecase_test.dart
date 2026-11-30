@@ -25,9 +25,12 @@ class _FakeItems implements SavedMessageItemsRepository {
 
   final Set<String> loaded = {};
 
+  Completer<void>? gate;
+
   @override
   Future<ActivityItem> activityItemOf(SavedMessageRef ref) async {
     asked.add(ref.eventId);
+    await gate?.future;
     return ActivityItem(
       kind: ActivityKind.saved,
       roomId: ref.roomId,
@@ -48,8 +51,8 @@ void main() {
     savedAt: DateTime.utc(2026, 11, 27),
   );
 
-  test('lists the saved messages in the saved order, looking up only the '
-      'ones not loaded yet', () async {
+  test('lists the saved messages in the saved order, looking up each one '
+      'once, loaded or not', () async {
     final saved = _FakeSavedMessages();
     final items = _FakeItems()..loaded.add('a');
     final seen = <List<String?>>[];
@@ -67,6 +70,54 @@ void main() {
       ['a', 'b'],
       ['c', 'a', 'b'],
     ]);
-    expect(items.asked, ['a', 'b', 'c', 'b']);
+    expect(items.asked, ['a', 'b', 'c']);
   });
+
+  test(
+    'looks up the saved messages together, not one after the other',
+    () async {
+      final saved = _FakeSavedMessages();
+      final items = _FakeItems()..gate = Completer<void>();
+      final seen = <List<String?>>[];
+      final subscription = WatchSavedActivityUseCase(saved, items)
+          .execute()
+          .listen((list) => seen.add([for (final item in list) item.eventId]));
+      addTearDown(subscription.cancel);
+
+      saved.changes.add([ref('a'), ref('b'), ref('c')]);
+      await pumpEventQueue();
+
+      expect(items.asked, ['a', 'b', 'c']);
+      expect(seen, isEmpty);
+
+      items.gate!.complete();
+      await pumpEventQueue();
+
+      expect(seen, [
+        ['a', 'b', 'c'],
+      ]);
+    },
+  );
+
+  test(
+    'forgets an unsaved message, so saving it again looks it up again',
+    () async {
+      final saved = _FakeSavedMessages();
+      final items = _FakeItems();
+      final subscription = WatchSavedActivityUseCase(
+        saved,
+        items,
+      ).execute().listen((_) {});
+      addTearDown(subscription.cancel);
+
+      saved.changes.add([ref('a')]);
+      await pumpEventQueue();
+      saved.changes.add([]);
+      await pumpEventQueue();
+      saved.changes.add([ref('a')]);
+      await pumpEventQueue();
+
+      expect(items.asked, ['a', 'a']);
+    },
+  );
 }

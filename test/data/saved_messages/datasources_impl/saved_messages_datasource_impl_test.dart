@@ -32,6 +32,8 @@ class _ServerClient extends Client {
 
   Exception? readError;
 
+  void Function()? afterWrite;
+
   @override
   String? get userID => _userId;
 
@@ -67,6 +69,7 @@ class _ServerClient extends Client {
       throw error;
     }
     server = _copy(body);
+    afterWrite?.call();
   }
 
   void syncAccountData(Map<String, Object?> content) {
@@ -74,6 +77,8 @@ class _ServerClient extends Client {
     accountData[_type] = event;
     onSync.add(SyncUpdate(nextBatch: 'next', accountData: [event]));
   }
+
+  void syncWithoutSavedMessages() => onSync.add(SyncUpdate(nextBatch: 'next'));
 
   List<String> get serverEventIds => [
     for (final entry in (server?['messages'] as List? ?? const []))
@@ -313,6 +318,113 @@ void main() {
     await pumpEventQueue();
 
     expect(shown(client), ['b']);
+  });
+
+  test('after a failed read, the next sync settles the save even without '
+      'saved messages in it', () async {
+    final client = _ServerClient('retry', '@me:example.org')
+      ..syncAccountData({'messages': <Object?>[]})
+      ..server = {'messages': <Object?>[]};
+
+    await save(client, 'a');
+    client
+      ..readError = Exception('network')
+      ..syncAccountData({'messages': <Object?>[]});
+    await pumpEventQueue();
+    client
+      ..readError = null
+      ..server = {
+        'messages': [_entry('b', 2)],
+      }
+      ..syncWithoutSavedMessages();
+    await pumpEventQueue();
+
+    expect(shown(client), ['b']);
+
+    client.syncWithoutSavedMessages();
+    await pumpEventQueue();
+
+    expect(client.calls, ['read', 'write', 'read', 'read']);
+  });
+
+  test('a sync without saved messages does not ask the server while a save '
+      'waits for its echo', () async {
+    final client = _ServerClient('quiet', '@me:example.org')
+      ..syncAccountData({'messages': <Object?>[]})
+      ..server = {'messages': <Object?>[]};
+
+    await save(client, 'a');
+    client.syncWithoutSavedMessages();
+    await pumpEventQueue();
+
+    expect(client.calls, ['read', 'write']);
+    expect(shown(client), ['a']);
+  });
+
+  test(
+    'a save from the web synced while the write is in flight is shown',
+    () async {
+      final client = _ServerClient('in_flight', '@me:example.org')
+        ..syncAccountData({'messages': <Object?>[]})
+        ..server = {'messages': <Object?>[]};
+      final write = Completer<void>();
+      client.writeGates.add(write);
+
+      final saving = save(client, 'mine');
+      await pumpEventQueue();
+      final both = {
+        'messages': [
+          _entry('web', 2),
+          _entry('mine', now.millisecondsSinceEpoch),
+        ],
+      };
+      client.afterWrite = () => client.server = both;
+      client.syncAccountData(both);
+      write.complete();
+      await saving;
+      await pumpEventQueue();
+
+      expect(shown(client), ['web', 'mine']);
+    },
+  );
+
+  test(
+    'a save with no sync during its write asks the server nothing more',
+    () async {
+      final client = _ServerClient('no_sync', '@me:example.org')
+        ..syncAccountData({'messages': <Object?>[]})
+        ..server = {'messages': <Object?>[]};
+
+      await save(client, 'mine');
+      await pumpEventQueue();
+
+      expect(client.calls, ['read', 'write']);
+    },
+  );
+
+  test('a change while the watcher is paused is not lost', () async {
+    final client = _ServerClient('paused', '@me:example.org')
+      ..syncAccountData({'messages': <Object?>[]});
+    final seen = <List<String>>[];
+    late StreamSubscription<List<SavedMessageRef>> subscription;
+    subscription = datasourceOf(client).watchSavedMessages().listen((refs) {
+      seen.add([for (final ref in refs) ref.eventId]);
+      if (seen.length == 1) subscription.pause();
+    });
+    addTearDown(subscription.cancel);
+    await pumpEventQueue();
+
+    client.syncAccountData({
+      'messages': [_entry('web', 2)],
+    });
+    await pumpEventQueue();
+    subscription.resume();
+    await pumpEventQueue();
+
+    expect(seen, [
+      <String>[],
+      ['web'],
+    ]);
   });
 
   test('the watched list follows the server once a sync disagrees with a '
