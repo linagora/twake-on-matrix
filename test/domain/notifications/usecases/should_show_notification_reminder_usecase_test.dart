@@ -10,12 +10,14 @@ void main() {
   Future<bool> shouldShow({
     required NotificationPermission permission,
     DateTime? dismissedAt,
+    Duration interval = ShouldShowNotificationReminderUseCase.defaultInterval,
   }) => ShouldShowNotificationReminderUseCase(
     FakeNotificationReminderRepository(
       currentPermission: permission,
       storedDismissedAt: dismissedAt,
     ),
     clock: () => now,
+    interval: interval,
   ).execute();
 
   test('execute_whenGranted_hidesTheReminder', () async {
@@ -48,10 +50,34 @@ void main() {
       await shouldShow(
         permission: NotificationPermission.denied,
         dismissedAt: now.subtract(
-          ShouldShowNotificationReminderUseCase.reminderInterval,
+          ShouldShowNotificationReminderUseCase.defaultInterval,
         ),
       ),
       isTrue,
     );
   });
+
+  test(
+    'execute_withAnotherInterval_showsTheReminderFromThatInterval',
+    () async {
+      const interval = Duration(days: 2);
+
+      expect(
+        await shouldShow(
+          permission: NotificationPermission.denied,
+          dismissedAt: now.subtract(interval - const Duration(seconds: 1)),
+          interval: interval,
+        ),
+        isFalse,
+      );
+      expect(
+        await shouldShow(
+          permission: NotificationPermission.denied,
+          dismissedAt: now.subtract(interval),
+          interval: interval,
+        ),
+        isTrue,
+      );
+    },
+  );
 }
