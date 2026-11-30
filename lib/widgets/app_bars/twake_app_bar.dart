@@ -15,17 +15,14 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool? centerTitle;
   final List<Widget>? actions;
 
-  /// `TwakeAppBarAction`s. On a phone they float over the end of the bar,
-  /// outside it, so the bar does not clip their shadow.
+  /// `TwakeAppBarAction`s, on a phone only: they float over the end of the
+  /// bar, outside it, so the bar does not clip their shadow.
   final List<Widget> capsuleActions;
   final Color? backgroundColor;
   final double? leadingWidth;
   final bool enableLeftTitle;
   final bool isDialog;
   final Widget? connectionStatusHeaderWidget;
-
-  /// After the title, such as a count.
-  final Widget? titleTrailing;
 
   const TwakeAppBar({
     super.key,
@@ -41,7 +38,6 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.enableLeftTitle = false,
     this.isDialog = false,
     this.connectionStatusHeaderWidget,
-    this.titleTrailing,
   });
 
   @override
@@ -63,8 +59,9 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   padding: centerTitle == true
                       ? EdgeInsets.zero
                       : ContactsAppbarStyle.titlePadding(context),
-                  child: _title(
-                    TwakeAppBarStyle.titleTextStyle(
+                  child: Text(
+                    title,
+                    style: TwakeAppBarStyle.titleTextStyle(
                       context,
                       isDialog: isDialog && !isMobile,
                     ),
@@ -83,8 +80,9 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _title(
-                        TwakeAppBarStyle.titleTextStyle(
+                      Text(
+                        title,
+                        style: TwakeAppBarStyle.titleTextStyle(
                           context,
                           isDialog: isDialog,
                         ),
@@ -96,7 +94,7 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               ],
             ),
-      actions: [...?actions, if (!isMobile) ...capsuleActions],
+      actions: actions,
       bottom: withDivider && !isMobile
           ? PreferredSize(
               preferredSize: const Size.fromHeight(1),
@@ -122,19 +120,6 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
             children: capsuleActions,
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _title(TextStyle? style) {
-    final text = Text(title, overflow: TextOverflow.ellipsis, style: style);
-    if (titleTrailing == null) return text;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: TwakeAppBarStyle.titleTrailingSpacing,
-      children: [
-        Flexible(child: text),
-        titleTrailing!,
       ],
     );
   }

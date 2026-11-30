@@ -18,14 +18,12 @@ class _Bar {
     this.isDialog = false,
     this.backgroundColor,
     this.capsuleActions = const [],
-    this.titleTrailing,
   });
 
   final bool withDivider;
   final bool isDialog;
   final Color? backgroundColor;
   final List<Widget> capsuleActions;
-  final Widget? titleTrailing;
 }
 
 Future<void> _pump(
@@ -50,7 +48,6 @@ Future<void> _pump(
                 isDialog: bar.isDialog,
                 backgroundColor: bar.backgroundColor,
                 capsuleActions: bar.capsuleActions,
-                titleTrailing: bar.titleTrailing,
               ),
             ),
           ),
@@ -107,15 +104,6 @@ void _phoneBarTests() {
       expect(style.fontWeight, FontWeight.w600);
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isTrue);
     });
-
-    testWidgets('shows what follows the title next to it', (tester) async {
-      await _pump(tester, _phone, const _Bar(titleTrailing: Text('3')));
-
-      final title = tester.getRect(find.text('Settings'));
-      final count = tester.getRect(find.text('3'));
-      expect(count.left, title.right + 8);
-      expect(count.center.dy, closeTo(title.center.dy, 1));
-    });
   });
 }
 
@@ -165,7 +153,7 @@ void _phoneCapsuleTests() {
 
 void _wideBarTests() {
   group('TwakeAppBar on a wide screen', () {
-    testWidgets('keeps its divider and puts its capsule actions in the bar', (
+    testWidgets('keeps its divider and draws no capsule action', (
       tester,
     ) async {
       await _pump(
@@ -175,35 +163,20 @@ void _wideBarTests() {
       );
 
       expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNotNull);
-      expect(
-        find.ancestor(
-          of: find.byKey(const Key('action')),
-          matching: find.byType(AppBar),
-        ),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('action')), findsNothing);
     });
   });
 }
 
 void _actionTests() {
   group('TwakeAppBarAction', () {
-    testWidgets('on a phone is a floating capsule with a dark 18 pt icon', (
-      tester,
-    ) async {
+    testWidgets('is a floating capsule with a dark 18 pt icon', (tester) async {
       await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       expect(find.byType(FloatingCapsule), findsOneWidget);
       final icon = tester.widget<IconButton>(find.byType(IconButton));
       expect(icon.iconSize, 18);
       expect(icon.color, LinagoraSysColors.material().onSurface);
-    });
-
-    testWidgets('on a wide screen is a bare icon', (tester) async {
-      await _pump(tester, _wide, _Bar(capsuleActions: [_action()]));
-
-      expect(find.byType(FloatingCapsule), findsNothing);
-      expect(find.byIcon(Icons.done_all), findsOneWidget);
     });
 
     testWidgets('names its action for screen readers', (tester) async {
@@ -225,12 +198,16 @@ void _actionTests() {
       expect(taps, 1);
     });
 
-    testWidgets('without an action is disabled', (tester) async {
+    testWidgets('without an action is disabled and greyed out', (tester) async {
       await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
+      final button = tester.widget<IconButton>(find.byType(IconButton));
+      expect(button.onPressed, isNull);
       expect(
-        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
-        isNull,
+        button.disabledColor,
+        LinagoraSysColors.material().onSurface.withValues(
+          alpha: LinagoraStateLayer.disabledContentOpacity,
+        ),
       );
     });
   });

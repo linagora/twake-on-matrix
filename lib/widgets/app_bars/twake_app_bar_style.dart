@@ -36,8 +36,6 @@ class TwakeAppBarStyle {
           height: 28 / 22,
         );
 
-  static const double titleTrailingSpacing = 8;
-
   static const double capsuleSize = 40;
   static const double capsuleIconSize = 18;
   static const double capsuleEnd = 16;
