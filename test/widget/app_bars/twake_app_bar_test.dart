@@ -11,15 +11,28 @@ import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 const _phone = Size(400, 800);
 const _wide = Size(1400, 900);
 
+/// What a test asks of the bar, beside the size of the screen.
+class _Bar {
+  const _Bar({
+    this.withDivider = false,
+    this.isDialog = false,
+    this.backgroundColor,
+    this.capsuleActions = const [],
+    this.titleTrailing,
+  });
+
+  final bool withDivider;
+  final bool isDialog;
+  final Color? backgroundColor;
+  final List<Widget> capsuleActions;
+  final Widget? titleTrailing;
+}
+
 Future<void> _pump(
-  WidgetTester tester, {
-  required Size size,
-  bool withDivider = false,
-  bool isDialog = false,
-  Color? backgroundColor,
-  List<Widget> capsuleActions = const [],
-  Widget? titleTrailing,
-}) async {
+  WidgetTester tester,
+  Size size, [
+  _Bar bar = const _Bar(),
+]) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -33,11 +46,11 @@ Future<void> _pump(
               appBar: TwakeAppBar(
                 title: 'Settings',
                 context: context,
-                withDivider: withDivider,
-                isDialog: isDialog,
-                backgroundColor: backgroundColor,
-                capsuleActions: capsuleActions,
-                titleTrailing: titleTrailing,
+                withDivider: bar.withDivider,
+                isDialog: bar.isDialog,
+                backgroundColor: bar.backgroundColor,
+                capsuleActions: bar.capsuleActions,
+                titleTrailing: bar.titleTrailing,
               ),
             ),
           ),
@@ -60,12 +73,18 @@ void main() {
       getIt.registerSingleton(ResponsiveUtils());
     }
   });
+  _phoneBarTests();
+  _phoneCapsuleTests();
+  _wideBarTests();
+  _actionTests();
+}
 
+void _phoneBarTests() {
   group('TwakeAppBar on a phone', () {
     testWidgets('is white and 56 pt high, whatever colour it is given', (
       tester,
     ) async {
-      await _pump(tester, size: _phone, backgroundColor: Colors.red);
+      await _pump(tester, _phone, const _Bar(backgroundColor: Colors.red));
 
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, LinagoraSysColors.material().onPrimary);
@@ -73,7 +92,7 @@ void main() {
     });
 
     testWidgets('draws no divider, even when asked for one', (tester) async {
-      await _pump(tester, size: _phone, withDivider: true);
+      await _pump(tester, _phone, const _Bar(withDivider: true));
 
       expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
     });
@@ -81,7 +100,7 @@ void main() {
     testWidgets('centres a 17 pt semi-bold title, also in dialog mode', (
       tester,
     ) async {
-      await _pump(tester, size: _phone, isDialog: true);
+      await _pump(tester, _phone, const _Bar(isDialog: true));
 
       final style = tester.widget<Text>(find.text('Settings')).style!;
       expect(style.fontSize, 17);
@@ -90,17 +109,21 @@ void main() {
     });
 
     testWidgets('shows what follows the title next to it', (tester) async {
-      await _pump(tester, size: _phone, titleTrailing: const Text('3'));
+      await _pump(tester, _phone, const _Bar(titleTrailing: Text('3')));
 
       final title = tester.getRect(find.text('Settings'));
       final count = tester.getRect(find.text('3'));
       expect(count.left, title.right + 8);
       expect(count.center.dy, closeTo(title.center.dy, 1));
     });
+  });
+}
 
-    testWidgets('floats its capsule actions outside the bar, centred on it, '
+void _phoneCapsuleTests() {
+  group('TwakeAppBar capsule actions on a phone', () {
+    testWidgets('float outside the bar, centred on it, '
         '16 pt from the edge', (tester) async {
-      await _pump(tester, size: _phone, capsuleActions: [_action()]);
+      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       final capsule = find.byKey(const Key('action'));
       expect(
@@ -114,19 +137,21 @@ void main() {
       expect(rect.center.dy, bar.center.dy);
     });
 
-    testWidgets('keeps 8 pt between two capsule actions', (tester) async {
+    testWidgets('keep 8 pt between them', (tester) async {
       await _pump(
         tester,
-        size: _phone,
-        capsuleActions: [
-          _action(),
-          TwakeAppBarAction(
-            key: const Key('second'),
-            icon: Icons.search,
-            tooltip: 'Search',
-            onPressed: () {},
-          ),
-        ],
+        _phone,
+        _Bar(
+          capsuleActions: [
+            _action(),
+            TwakeAppBarAction(
+              key: const Key('second'),
+              icon: Icons.search,
+              tooltip: 'Search',
+              onPressed: () {},
+            ),
+          ],
+        ),
       );
 
       expect(
@@ -136,16 +161,17 @@ void main() {
       );
     });
   });
+}
 
+void _wideBarTests() {
   group('TwakeAppBar on a wide screen', () {
     testWidgets('keeps its divider and puts its capsule actions in the bar', (
       tester,
     ) async {
       await _pump(
         tester,
-        size: _wide,
-        withDivider: true,
-        capsuleActions: [_action()],
+        _wide,
+        _Bar(withDivider: true, capsuleActions: [_action()]),
       );
 
       expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNotNull);
@@ -158,12 +184,14 @@ void main() {
       );
     });
   });
+}
 
+void _actionTests() {
   group('TwakeAppBarAction', () {
     testWidgets('on a phone is a floating capsule with a dark 18 pt icon', (
       tester,
     ) async {
-      await _pump(tester, size: _phone, capsuleActions: [_action()]);
+      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       expect(find.byType(FloatingCapsule), findsOneWidget);
       final icon = tester.widget<IconButton>(find.byType(IconButton));
@@ -172,14 +200,14 @@ void main() {
     });
 
     testWidgets('on a wide screen is a bare icon', (tester) async {
-      await _pump(tester, size: _wide, capsuleActions: [_action()]);
+      await _pump(tester, _wide, _Bar(capsuleActions: [_action()]));
 
       expect(find.byType(FloatingCapsule), findsNothing);
       expect(find.byIcon(Icons.done_all), findsOneWidget);
     });
 
     testWidgets('names its action for screen readers', (tester) async {
-      await _pump(tester, size: _phone, capsuleActions: [_action()]);
+      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       expect(find.byTooltip('Mark all read'), findsOneWidget);
     });
@@ -188,8 +216,8 @@ void main() {
       var taps = 0;
       await _pump(
         tester,
-        size: _phone,
-        capsuleActions: [_action(onPressed: () => taps++)],
+        _phone,
+        _Bar(capsuleActions: [_action(onPressed: () => taps++)]),
       );
 
       await tester.tap(find.byKey(const Key('action')));
@@ -198,7 +226,7 @@ void main() {
     });
 
     testWidgets('without an action is disabled', (tester) async {
-      await _pump(tester, size: _phone, capsuleActions: [_action()]);
+      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       expect(
         tester.widget<IconButton>(find.byType(IconButton)).onPressed,
