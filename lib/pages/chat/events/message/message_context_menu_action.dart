@@ -22,6 +22,7 @@ enum MessageContextMenuAction {
   pin,
   save,
   unsave,
+  seenBy,
   saveToDownload,
   saveToGallery,
   trySendAgain;
@@ -50,6 +51,7 @@ enum MessageContextMenuAction {
   bool get isOnMorePage => switch (this) {
     MessageContextMenuAction.copyLink ||
     MessageContextMenuAction.editHistory ||
+    MessageContextMenuAction.seenBy ||
     MessageContextMenuAction.save ||
     MessageContextMenuAction.unsave ||
     MessageContextMenuAction.pin ||
@@ -104,6 +106,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.unsave:
         Navigator.of(context).pop('unsave');
         break;
+      case MessageContextMenuAction.seenBy:
+        Navigator.of(context).pop('seenBy');
+        break;
       case MessageContextMenuAction.saveToDownload:
         Navigator.of(context).pop('saveToDownload');
         break;
@@ -149,6 +154,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.saveMessage;
       case MessageContextMenuAction.unsave:
         return L10n.of(context)!.unsaveMessage;
+      case MessageContextMenuAction.seenBy:
+        return L10n.of(context)!.seenBy;
       case MessageContextMenuAction.saveToDownload:
         return L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
@@ -195,6 +202,8 @@ enum MessageContextMenuAction {
         return Icons.bookmark_border;
       case MessageContextMenuAction.unsave:
         return Icons.bookmark;
+      case MessageContextMenuAction.seenBy:
+        return Icons.done_all;
       case MessageContextMenuAction.saveToDownload:
         return Icons.download_outlined;
       case MessageContextMenuAction.saveToGallery:
@@ -221,6 +230,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
       case MessageContextMenuAction.editHistory:
+      case MessageContextMenuAction.seenBy:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
       case MessageContextMenuAction.report:

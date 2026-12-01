@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
+import 'package:twake_chat/domain/seen_by/usecases/get_message_readers_usecase.provider.dart';
+import 'package:twake_chat/domain/seen_by/entities/seen_by_message.dart';
+import 'package:twake_chat/pages/chat/events/message/seen_by/seen_by_sheet.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
 import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
@@ -199,6 +203,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       MessageContextMenuAction.select,
       MessageContextMenuAction.selectAll,
       MessageContextMenuAction.pin,
+      if (offersSeenBy(members.last)) MessageContextMenuAction.seenBy,
       if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
       if (members.every((member) => member.canDelete))
         MessageContextMenuAction.delete,
@@ -208,6 +213,14 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   static bool offersEditHistory(Event event, Timeline timeline) =>
       !event.redacted &&
       event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
+
+  static bool offersSeenBy(Event event) =>
+      !event.room.isDirectChat && event.status.isSent;
+
+  static List<String> newestLoadedEventIdsOf(Timeline timeline) =>
+      timeline.allowNewEvent
+      ? [for (final event in timeline.events) event.eventId]
+      : const [];
 
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
@@ -274,6 +287,8 @@ class _MessageContentWithTimestampBuilderState
       _isSaved(event)
           ? MessageContextMenuAction.unsave
           : MessageContextMenuAction.save,
+    if (MessageContentWithTimestampBuilder.offersSeenBy(event))
+      MessageContextMenuAction.seenBy,
     if (PlatformInfos.isAndroid) ...[
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
@@ -579,6 +594,26 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
+  Future<void> _showSeenBy(BuildContext context, Event event) {
+    final getMessageReaders = ref.read(getMessageReadersUseCaseProvider);
+    final message = SeenByMessage(
+      roomId: event.room.id,
+      eventId: event.eventId,
+      senderId: event.senderId,
+      threadRootId: event.threadRootId,
+    );
+    return SeenBySheet.show(
+      context,
+      loadReaders: () => getMessageReaders.execute(
+        message,
+        loadedEventIdsNewestFirst:
+            MessageContentWithTimestampBuilder.newestLoadedEventIdsOf(
+              widget.timeline,
+            ),
+      ),
+    );
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -639,6 +674,9 @@ class _MessageContentWithTimestampBuilderState
         case 'editHistory':
           unawaited(_showEditHistory(context, event));
           break;
+        case 'seenBy':
+          unawaited(_showSeenBy(context, event));
+          break;
         case 'delete':
           widget.onDelete?.call(context, event);
           break;
@@ -688,6 +726,8 @@ class _MessageContentWithTimestampBuilderState
         widget.onDeleteAlbum?.call(context, targets);
       case MessageContextMenuAction.startThread:
         widget.onStartThread?.call(targets.single);
+      case MessageContextMenuAction.seenBy:
+        unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||

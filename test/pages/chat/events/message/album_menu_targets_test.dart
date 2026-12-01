@@ -25,6 +25,10 @@ void main() {
     expect(of(MessageContextMenuAction.startThread), ['caption']);
   });
 
+  test('seenBy targets the last image', () {
+    expect(of(MessageContextMenuAction.seenBy), ['caption']);
+  });
+
   test('select goes to the pressed image', () {
     expect(of(MessageContextMenuAction.select), ['middle']);
   });

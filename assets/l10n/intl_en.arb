@@ -1545,6 +1545,17 @@
       "username2": {}
     }
   },
+  "seenBy": "Seen by",
+  "nobodyHasSeenThisMessage": "Nobody has seen this message yet",
+  "seenByLastSeen": "Last seen {time}",
+  "@seenByLastSeen": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "send": "Send",
   "@send": {
     "type": "text",
