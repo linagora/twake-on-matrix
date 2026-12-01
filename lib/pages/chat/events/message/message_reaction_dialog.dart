@@ -102,13 +102,21 @@ class MessageReactionDialog extends ConsumerWidget {
                       reactionWidget: !reactionsShown
                           ? const SizedBox.shrink()
                           : display
-                          ? emojiPickerBuilder(
-                              emojiData: ref
-                                  .read(emojiDataProvider)
-                                  .requireValue,
-                              myReaction: myReaction,
-                              event: event,
-                              relatesTo: relatesTo,
+                          ? ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: max(
+                                  0,
+                                  safeArea.maxHeight - _reactionBarGap,
+                                ),
+                              ),
+                              child: emojiPickerBuilder(
+                                emojiData: ref
+                                    .read(emojiDataProvider)
+                                    .requireValue,
+                                myReaction: myReaction,
+                                event: event,
+                                relatesTo: relatesTo,
+                              ),
                             )
                           : null,
                       isOwnMessage: event.isOwnMessage,

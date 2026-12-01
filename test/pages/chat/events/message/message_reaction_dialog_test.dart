@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -11,6 +13,7 @@ import 'package:pull_down_button/pull_down_button.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
+import 'package:twake_chat/providers/emoji_data_provider.dart';
 
 import 'message_reaction_dialog_test.mocks.dart';
 
@@ -26,9 +29,12 @@ void main() {
   late MockEvent event;
   late MockEvent myReaction;
   late MockTimeline timeline;
+  late ValueNotifier<bool> emojiPicker;
+  const pickerKey = ValueKey('EmojiPicker');
 
   setUp(() {
     calls = [];
+    emojiPicker = ValueNotifier(false);
     final client = MockClient();
     final room = MockRoom();
     event = MockEvent();
@@ -65,16 +71,23 @@ void main() {
     Widget messageWidget = const SizedBox(),
   }) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        locale: Locale('en'),
-        localizationsDelegates: [
-          L10n.delegate,
-          GlobalMaterialLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
+      ProviderScope(
+        overrides: [
+          emojiDataProvider.overrideWith(
+            (ref) => const EmojiData(categories: [], emojis: {}),
+          ),
         ],
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(),
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: [
+            L10n.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(),
+        ),
       ),
     );
     final dialogRoute = PageRouteBuilder<void>(
@@ -83,7 +96,7 @@ void main() {
         body: MessageReactionDialog(
           event: event,
           timeline: timeline,
-          displayEmojiPicker: ValueNotifier(false),
+          displayEmojiPicker: emojiPicker,
           messageWidget: messageWidget,
           emojiPickerBuilder:
               ({
@@ -91,7 +104,7 @@ void main() {
                 required myReaction,
                 required event,
                 required relatesTo,
-              }) => const SizedBox(),
+              }) => const SizedBox(key: pickerKey, width: 326, height: 360),
           messageContextMenu: (_) => actions,
           themeContextMenu: (_) => const PullDownMenuItemTheme(),
           iconContextMenu: (_, _) => null,
@@ -184,9 +197,9 @@ void main() {
   void expectInsideSafeArea(WidgetTester tester, Finder finder) {
     final view = tester.view;
     final safeArea = Rect.fromLTRB(
-      0,
+      view.padding.left,
       view.padding.top,
-      view.physicalSize.width,
+      view.physicalSize.width - view.padding.right,
       view.physicalSize.height - view.padding.bottom,
     );
     final rect = tester.getRect(finder);
@@ -308,11 +321,32 @@ void main() {
     expect(tester.takeException(), isNull);
     expectInsideSafeArea(tester, find.byType(PullDownMenu));
 
+    await tester.ensureVisible(moreItem);
+    await tester.pumpAndSettle();
     await tester.tap(moreItem);
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expectMenuShows(
+      tester,
+      shown: [...morePageActions, MessageContextMenuAction.delete],
+      hidden: firstPageActions,
+    );
     expectInsideSafeArea(tester, find.byType(PullDownMenu));
+  });
+
+  testWidgets('the emoji picker fits a short safe area', (tester) async {
+    await pumpTallMessageOnPhone(
+      tester,
+      size: const Size(390, 320),
+      padding: FakeViewPadding.zero,
+    );
+
+    emojiPicker.value = true;
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byKey(pickerKey));
   });
 
   testWidgets('a tall message lays out while the keyboard is open', (
