@@ -135,4 +135,18 @@ void main() {
       MessageContextMenuAction.delete,
     ]);
   });
+
+  test('Translate sits on the first page of the menu', () {
+    final pages = MessageContextMenuAction.pagesOf(const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.forward,
+      MessageContextMenuAction.copy,
+      MessageContextMenuAction.copyLink,
+      MessageContextMenuAction.translate,
+      MessageContextMenuAction.delete,
+    ]);
+
+    expect(pages.first, contains(MessageContextMenuAction.translate));
+    expect(pages.last, isNot(contains(MessageContextMenuAction.translate)));
+  });
 }

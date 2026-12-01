@@ -63,6 +63,7 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.startThread ||
     MessageContextMenuAction.forward ||
     MessageContextMenuAction.copy ||
+    MessageContextMenuAction.translate ||
     MessageContextMenuAction.edit ||
     MessageContextMenuAction.trySendAgain ||
     MessageContextMenuAction.delete => false,
