@@ -11,6 +11,7 @@ enum MessageContextMenuAction {
   forward,
   copy,
   copyLink,
+  translate,
   report,
   edit,
   editHistory,
@@ -88,6 +89,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.copyLink:
         Navigator.of(context).pop('copyLink');
         break;
+      case MessageContextMenuAction.translate:
+        Navigator.of(context).pop('translate');
+        break;
       case MessageContextMenuAction.report:
         Navigator.of(context).pop('report');
         break;
@@ -142,6 +146,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.copy;
       case MessageContextMenuAction.copyLink:
         return L10n.of(context)!.copyLink;
+      case MessageContextMenuAction.translate:
+        return L10n.of(context)!.translateMessage;
       case MessageContextMenuAction.report:
         return L10n.of(context)!.report;
       case MessageContextMenuAction.select:
@@ -190,6 +196,8 @@ enum MessageContextMenuAction {
         return Icons.content_copy;
       case MessageContextMenuAction.copyLink:
         return Icons.link;
+      case MessageContextMenuAction.translate:
+        return Icons.translate;
       case MessageContextMenuAction.report:
         return Icons.flag_outlined;
       case MessageContextMenuAction.select:
@@ -233,6 +241,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.seenBy:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
+      case MessageContextMenuAction.translate:
       case MessageContextMenuAction.report:
       case MessageContextMenuAction.select:
       case MessageContextMenuAction.selectAll:

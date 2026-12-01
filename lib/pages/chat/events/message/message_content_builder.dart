@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/pages/chat/events/message_content.dart';
+import 'package:twake_chat/pages/translation/widgets/message_translation_frame.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
 import 'package:matrix/matrix.dart' hide Visibility;
 import 'message.dart';
 
@@ -72,6 +74,30 @@ class MessageContentBuilder extends ConsumerWidget
             (summary) => summary?.videoCallBaseUrl,
           ),
         );
+        final timestamp = Padding(
+          padding: MessageStyle.paddingTimestamp,
+          child: MessageTime(
+            timelineOverlayMessage: timelineOverlay,
+            event: event,
+            showSeenIcon: event.isOwnMessage,
+            timeline: timeline,
+            room: event.room,
+            onRetryTextMessage: onRetryTextMessage,
+          ),
+        );
+        final content = MessageContent(
+          displayEvent,
+          inThread: inThread,
+          videoCallBaseUrl: videoCallBaseUrl,
+          textColor: textColor,
+          textWidth: stepWidth,
+          endOfBubbleWidget: timestamp,
+          onTapSelectMode: () => selectMode ? onSelect!(event) : null,
+          onTapPreview: !selectMode ? () {} : null,
+          ownMessage: event.isOwnMessage,
+          timeline: timeline,
+        );
+        final translatable = displayEvent.translatableMessage;
 
         return OptionalPadding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -91,29 +117,15 @@ class MessageContentBuilder extends ConsumerWidget
                 OptionalStack(
                   isEnabled: timelineOverlay,
                   children: [
-                    MessageContent(
-                      displayEvent,
-                      inThread: inThread,
-                      videoCallBaseUrl: videoCallBaseUrl,
-                      textColor: textColor,
-                      textWidth: stepWidth,
-                      endOfBubbleWidget: Padding(
-                        padding: MessageStyle.paddingTimestamp,
-                        child: MessageTime(
-                          timelineOverlayMessage: timelineOverlay,
-                          event: event,
-                          showSeenIcon: event.isOwnMessage,
-                          timeline: timeline,
-                          room: event.room,
-                          onRetryTextMessage: onRetryTextMessage,
-                        ),
-                      ),
-                      onTapSelectMode: () =>
-                          selectMode ? onSelect!(event) : null,
-                      onTapPreview: !selectMode ? () {} : null,
-                      ownMessage: event.isOwnMessage,
-                      timeline: timeline,
-                    ),
+                    if (translatable.isTranslatable)
+                      MessageTranslationFrame(
+                        roomId: event.room.id,
+                        message: translatable,
+                        original: content,
+                        timestamp: timestamp,
+                      )
+                    else
+                      content,
                     PositionedDirectional(
                       end: 8,
                       bottom: 4.0,
