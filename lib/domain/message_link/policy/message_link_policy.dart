@@ -5,6 +5,8 @@ class MessageLinkPolicy {
 
   static const String _matrixToPrefix = 'https://matrix.to/#/';
 
+  static const String _bridgeAliasPrefix = '#twake-space-';
+
   /// Returns the matrix.to permalink of [eventId] in [roomId], as described
   /// in https://spec.matrix.org/v1.16/appendices/#matrixto-navigation, with
   /// the server of [userId] (the only one sure to be in the room), then the
@@ -18,6 +20,16 @@ class MessageLinkPolicy {
     final room = Uri.encodeComponent(roomId);
     final event = Uri.encodeComponent(eventId);
     return '$_matrixToPrefix$room/$event${_viaQuery(roomId, userId)}';
+  }
+
+  String buildForRoom({required String roomId, String? alias, String? userId}) {
+    if (alias != null &&
+        alias.isNotEmpty &&
+        !alias.startsWith(_bridgeAliasPrefix)) {
+      return '$_matrixToPrefix${Uri.encodeComponent(alias)}';
+    }
+    return '$_matrixToPrefix${Uri.encodeComponent(roomId)}'
+        '${_viaQuery(roomId, userId)}';
   }
 
   /// The user's server, then the room id's: a room v12 id names none.
