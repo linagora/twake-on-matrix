@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:twake_chat/config/app_config.dart';
@@ -55,6 +56,15 @@ class MessageReactionDialog extends ConsumerWidget {
     this.showReactions = true,
   });
 
+  static const double _reactionBarHeight = 56;
+  static const double _reactionBarGap = 8;
+  static const double _menuGap = 16;
+
+  double _menuMaxHeight(double safeHeight, {required bool reactionsShown}) {
+    final reactionBar = reactionsShown ? _reactionBarHeight : 0;
+    return max(0, safeHeight - reactionBar - _reactionBarGap - _menuGap);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final myReaction = (albumEvents ?? [event])
@@ -76,48 +86,65 @@ class MessageReactionDialog extends ConsumerWidget {
           ),
           SafeArea(
             key: dialogSafeAreaKey,
-            child: Center(
-              child: ValueListenableBuilder(
-                valueListenable: displayEmojiPicker,
-                builder: (context, display, child) {
-                  return ReactionsDialogWidget(
-                    messageWidget: _ScrollablePreview(child: messageWidget),
-                    reactionWidget:
-                        !showReactions || !event.room.canSendReactions
-                        ? const SizedBox.shrink()
-                        : display
-                        ? emojiPickerBuilder(
-                            emojiData: ref.read(emojiDataProvider).requireValue,
-                            myReaction: myReaction,
-                            event: event,
-                            relatesTo: relatesTo,
-                          )
-                        : null,
-                    isOwnMessage: event.isOwnMessage,
-                    emojis: AppConfig.emojisDefault,
-                    enableMoreEmojiWidget: true,
-                    onPickEmojiReactionAction: () {
-                      displayEmojiPicker.value = true;
-                    },
-                    myEmojiReacted: relatesTo?['key'] ?? '',
-                    onClickEmojiReactionAction: (emoji) =>
-                        onToggleEmojiReaction?.call(emoji, event),
-                    contextMenuWidget: display
-                        ? const SizedBox()
-                        : Padding(
-                            padding: const .only(top: 16),
-                            child: _PagedContextMenu(
+            child: LayoutBuilder(
+              builder: (context, safeArea) => Center(
+                child: ValueListenableBuilder(
+                  valueListenable: displayEmojiPicker,
+                  builder: (context, display, child) {
+                    final reactionsShown =
+                        showReactions && event.room.canSendReactions;
+                    return ReactionsDialogWidget(
+                      height: _reactionBarHeight,
+                      paddingReactionWidget: const .only(
+                        bottom: _reactionBarGap,
+                      ),
+                      messageWidget: _ScrollablePreview(child: messageWidget),
+                      reactionWidget: !reactionsShown
+                          ? const SizedBox.shrink()
+                          : display
+                          ? emojiPickerBuilder(
+                              emojiData: ref
+                                  .read(emojiDataProvider)
+                                  .requireValue,
+                              myReaction: myReaction,
                               event: event,
-                              actions: messageContextMenu(event),
-                              themeContextMenu: themeContextMenu,
-                              iconContextMenu: iconContextMenu,
+                              relatesTo: relatesTo,
+                            )
+                          : null,
+                      isOwnMessage: event.isOwnMessage,
+                      emojis: AppConfig.emojisDefault,
+                      enableMoreEmojiWidget: true,
+                      onPickEmojiReactionAction: () {
+                        displayEmojiPicker.value = true;
+                      },
+                      myEmojiReacted: relatesTo?['key'] ?? '',
+                      onClickEmojiReactionAction: (emoji) =>
+                          onToggleEmojiReaction?.call(emoji, event),
+                      contextMenuWidget: display
+                          ? const SizedBox()
+                          : Padding(
+                              padding: const .only(top: _menuGap),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: _menuMaxHeight(
+                                    safeArea.maxHeight,
+                                    reactionsShown: reactionsShown,
+                                  ),
+                                ),
+                                child: _PagedContextMenu(
+                                  event: event,
+                                  actions: messageContextMenu(event),
+                                  themeContextMenu: themeContextMenu,
+                                  iconContextMenu: iconContextMenu,
+                                ),
+                              ),
                             ),
-                          ),
-                    widgetAlignment: event.isOwnMessage
-                        ? Alignment.centerRight
-                        : Alignment.centerLeft,
-                  );
-                },
+                      widgetAlignment: event.isOwnMessage
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                    );
+                  },
+                ),
               ),
             ),
           ),

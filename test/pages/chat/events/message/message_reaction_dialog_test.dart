@@ -163,10 +163,14 @@ void main() {
     MessageContextMenuAction.delete,
   ];
 
-  Future<void> pumpTallMessageOnPhone(WidgetTester tester) async {
+  Future<void> pumpTallMessageOnPhone(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    FakeViewPadding padding = const FakeViewPadding(top: 47, bottom: 34),
+  }) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+    tester.view.physicalSize = size;
+    tester.view.padding = padding;
     addTearDown(tester.view.reset);
     await pumpDialog(
       tester,
@@ -290,6 +294,25 @@ void main() {
       menuItem(tester, MessageContextMenuAction.delete),
     );
     expectInsideSafeArea(tester, moreItem);
+  });
+
+  testWidgets('a short screen keeps both menu pages inside the safe area', (
+    tester,
+  ) async {
+    await pumpTallMessageOnPhone(
+      tester,
+      size: const Size(844, 390),
+      padding: const FakeViewPadding(left: 47, right: 47, bottom: 21),
+    );
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byType(PullDownMenu));
+
+    await tester.tap(moreItem);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byType(PullDownMenu));
   });
 
   testWidgets('a tall message lays out while the keyboard is open', (
