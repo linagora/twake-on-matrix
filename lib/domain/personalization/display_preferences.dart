@@ -23,6 +23,8 @@ enum ComposerStyle { compact, classic }
 /// Where the bubbles go: own messages on the right, or every one on the left.
 enum BubbleAlign { ownRight, left }
 
+enum TextSize { small, medium, large }
+
 /// The display choices of this device, kept on it. Each default keeps the
 /// look the app had before these choices.
 @freezed
@@ -34,5 +36,6 @@ abstract class DisplayPreferencesState with _$DisplayPreferencesState {
     @Default(SeenStyle.ticks) SeenStyle seenStyle,
     @Default(ComposerStyle.classic) ComposerStyle composerStyle,
     @Default(BubbleAlign.ownRight) BubbleAlign bubbleAlign,
+    @Default(TextSize.medium) TextSize textSize,
   }) = _DisplayPreferencesState;
 }

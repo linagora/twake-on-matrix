@@ -129,19 +129,18 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
             final displayName = room.getLocalizedDisplayname(
               MatrixLocals(L10n.of(context)!),
             );
+            final rowMinHeight = space != null && (isChild || compact)
+                ? null
+                : compact
+                ? ChatListItemStyle.compactChatItemHeight
+                : ChatListItemStyle.chatItemHeight;
             return Container(
               height: space != null && isChild
                   ? ChatListItemStyle.spaceItemHeight
-                  : compact
-                  ? null
-                  : ChatListItemStyle.chatItemHeight,
-              // A compact group row shows three lines: it grows past the
-              // minimum instead of overflowing.
-              constraints: space == null && compact
-                  ? const BoxConstraints(
-                      minHeight: ChatListItemStyle.compactChatItemHeight,
-                    )
                   : null,
+              constraints: rowMinHeight == null
+                  ? null
+                  : BoxConstraints(minHeight: rowMinHeight),
               padding: bodyPadding.add(
                 EdgeInsetsDirectional.only(
                   start: depth * ChatListItemStyle.depthIndent,
@@ -169,10 +168,9 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                       bottomInset: bodyPadding.bottom,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          minHeight: space == null && compact
-                              ? ChatListItemStyle.compactChatItemHeight -
-                                    bodyPadding.vertical
-                              : 0,
+                          minHeight: rowMinHeight == null
+                              ? 0
+                              : rowMinHeight - bodyPadding.vertical,
                         ),
                         child: switch (space) {
                           final SpaceRowData space => SpaceRowBody(

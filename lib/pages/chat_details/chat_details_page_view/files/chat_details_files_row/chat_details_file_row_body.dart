@@ -17,7 +17,9 @@ class ChatDetailsFileRowBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: ChatDetailsFileTileStyle.bodyPadding,
-      height: ChatDetailsFileTileStyle.tileHeight,
+      constraints: BoxConstraints(
+        minHeight: ChatDetailsFileTileStyle.tileHeight,
+      ),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(

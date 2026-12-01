@@ -157,6 +157,7 @@ class FileNameText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RichText(
+      textScaler: MediaQuery.textScalerOf(context),
       maxLines: 2,
       text: TextSpan(
         children: filename.buildHighlightTextSpans(

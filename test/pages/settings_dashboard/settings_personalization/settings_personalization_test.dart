@@ -100,6 +100,13 @@ const _allSections = [
     storeKey: SettingKeys.bubbleAlign,
     sideBySide: false,
   ),
+  _Section(
+    'text-size',
+    ['small', 'medium', 'large'],
+    storeKey: SettingKeys.textSize,
+    sideBySide: false,
+    byDefault: 'medium',
+  ),
 ];
 
 /// The options of a wide screen: no search bar, its search stays in the
@@ -179,6 +186,7 @@ String _current(ProviderContainer container, String id) {
     'composer' => preferences.composerStyle.name,
     'align' => preferences.bubbleAlign.name,
     'search-bar' => preferences.searchStyle.name,
+    'text-size' => preferences.textSize.name,
     _ => throw ArgumentError(id),
   };
 }

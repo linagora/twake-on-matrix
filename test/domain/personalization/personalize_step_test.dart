@@ -8,6 +8,7 @@ const _allIds = [
   'seen-style',
   'composer',
   'align',
+  'text-size',
 ];
 
 /// The ids the release before the search bar step wrote once its flow was
@@ -70,17 +71,43 @@ void main() {
     test('the composer alone is asked on wide screens only', () {
       final phone = pendingSteps(const [], isWide: false);
 
-      expect(PersonalizeStep.values.where((step) => !phone.contains(step)), [
-        PersonalizeStep.composer,
-      ]);
+      expect(
+        PersonalizeStep.values.where(
+          (step) => step.isAskedAtLaunch && !phone.contains(step),
+        ),
+        [PersonalizeStep.composer],
+      );
     });
 
     test('the search bar alone is asked on phones only', () {
       final wide = pendingSteps(const [], isWide: true);
 
-      expect(PersonalizeStep.values.where((step) => !wide.contains(step)), [
-        PersonalizeStep.searchBar,
-      ]);
+      expect(
+        PersonalizeStep.values.where(
+          (step) => step.isAskedAtLaunch && !wide.contains(step),
+        ),
+        [PersonalizeStep.searchBar],
+      );
+    });
+
+    test('the text size step is stored as « text-size »', () {
+      expect(PersonalizeStep.textSize.id, 'text-size');
+    });
+
+    test('the text size is never asked at launch', () {
+      expect(
+        pendingSteps(const [], isWide: false),
+        isNot(contains(PersonalizeStep.textSize)),
+      );
+      expect(
+        pendingSteps(const [], isWide: true),
+        isNot(contains(PersonalizeStep.textSize)),
+      );
+    });
+
+    test('the text size is offered in the settings on every width', () {
+      expect(PersonalizeStep.textSize.isAskedOn(isWide: false), isTrue);
+      expect(PersonalizeStep.textSize.isAskedOn(isWide: true), isTrue);
     });
   });
 

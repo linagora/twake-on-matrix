@@ -793,6 +793,11 @@ With the compact density, only the tiles of the Settings root menu (the left
 column on a wide screen) become compact. Security and every other Settings
 sub-page keep the comfortable tiles. Decided by Clément, 2026-12-02.
 
+Text size is an option of Settings › Personalization on every screen: Small,
+Medium (the default) or Large, 0.9, 1 and 1.15 times the text of the whole app,
+on top of the system text size, as Twake Space Chat does (its D261). It is kept
+on the device and not asked at launch.
+
 Out of scope: dark mode (a later step, id `theme` kept).
 
 ## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
