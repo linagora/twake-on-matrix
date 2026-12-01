@@ -3814,6 +3814,41 @@
     "type": "text",
     "placeholders": {}
   },
+  "translateMessage": "Translate",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Translate into",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Translating…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Translated by Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Show original",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Couldn't translate this message. Try again.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "No connection. The message wasn't translated.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callLineIncoming": "Incoming call",
   "@callLineIncoming": {
     "type": "text",
