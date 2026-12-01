@@ -19,6 +19,8 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/cached_files/repositories/cached_files_repository.provider.dart';
+import 'package:twake_chat/domain/cached_files/repositories/cached_files_repository.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
@@ -678,6 +680,20 @@ class _NoopPhonebookResolver extends Fake implements PhonebookResolver {
   Future<void> cancel() async {}
 }
 
+// The launch sweep runs in an isolate, which a widget test never lets finish.
+class _RecordingCachedFiles implements CachedFilesRepository {
+  _RecordingCachedFiles({this.error});
+
+  final Object? error;
+  int calls = 0;
+
+  @override
+  Future<void> deleteFilesCachedBefore(DateTime cutoff) async {
+    calls++;
+    if (error case final error?) throw error;
+  }
+}
+
 /// Mounts `Matrix` over a container that `main` would have built: the boot
 /// clients and the persisted state are overridden.
 class _Harness {
@@ -688,6 +704,7 @@ class _Harness {
     List<Override> overrides = const [],
     bool disposeContainer = true,
     bool tomFromGetIt = true,
+    CachedFilesRepository? cachedFiles,
   }) : container = ProviderContainer(
          retry: (_, _) => null,
          overrides: [
@@ -697,6 +714,9 @@ class _Harness {
            ),
            bootClientsProvider.overrideWithValue(clients),
            bootAccountSnapshotProvider.overrideWithValue(snapshot),
+           cachedFilesRepositoryProvider.overrideWithValue(
+             cachedFiles ?? _RecordingCachedFiles(),
+           ),
            ...overrides,
          ],
        ) {
@@ -1242,6 +1262,50 @@ void main() {
 
     // The boot went on to the account after the broken one.
     expect(healthy.onLoginStateChanged.listened, isTrue);
+  });
+
+  testWidgets('the launch starts the cache sweep once', (tester) async {
+    final cachedFiles = _RecordingCachedFiles();
+    final harness = _Harness(tester, [
+      _BootClient('a', userID: '@a:s'),
+    ], cachedFiles: cachedFiles);
+
+    await harness.run(() async {
+      await harness.mount();
+      await harness.settle();
+    });
+
+    expect(cachedFiles.calls, 1);
+  });
+
+  testWidgets('a cache sweep that fails is reported and the boot goes on', (
+    tester,
+  ) async {
+    final reports = <String>[];
+    final client = _BootClient('a', userID: '@a:s');
+    final harness = _Harness(
+      tester,
+      [client],
+      cachedFiles: _RecordingCachedFiles(
+        error: const FileSystemException('sweep failed'),
+      ),
+      overrides: [
+        reportFailureProvider.overrideWithValue(
+          (error, stackTrace, what) => reports.add(what),
+        ),
+      ],
+    );
+
+    await harness.run(() async {
+      await harness.mount();
+      await harness.settle();
+    });
+
+    expect(
+      reports,
+      contains('MatrixState: deletion of the expired cached files'),
+    );
+    expect(client.onLoginStateChanged.listened, isTrue);
   });
 
   testWidgets('registering the subscriptions listens to the login state '
