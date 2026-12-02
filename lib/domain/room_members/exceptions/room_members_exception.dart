@@ -14,3 +14,9 @@ final class RoomMembersFailedException extends RoomMembersException {
   @override
   String toString() => message;
 }
+
+final class RoomMembersNotBannedException extends RoomMembersException {
+  const RoomMembersNotBannedException(this.userIds);
+
+  final List<String> userIds;
+}

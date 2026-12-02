@@ -489,8 +489,20 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
           when action == RoomMembersAction.remove =>
         l10n.permissionErrorBanUser,
       RoomMembersPermissionDeniedException() => l10n.permissionErrorChangeRole,
+      RoomMembersNotBannedException(:final userIds) => l10n.membersNotRemoved(
+        _selectedMemberNames(userIds),
+      ),
     };
     TwakeSnackBar.show(context, message);
+  }
+
+  String _selectedMemberNames(List<String> userIds) {
+    final selected = {
+      for (final user in removeUsersChangeNotifier.usersList) user.id: user,
+    };
+    return userIds
+        .map((id) => selected[id]?.calcDisplayname() ?? id)
+        .join(', ');
   }
 
   /// Opens assign roles role picker page for web platform

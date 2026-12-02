@@ -121,16 +121,34 @@ void main() {
       verifyNever(room.setPower(any, any));
     });
 
-    test('banMembers_whenForbidden_throwsPermissionDenied', () async {
+    test('banMembers_whenOneFails_bansTheOthersAndReportsIt', () async {
       // Arrange
-      when(room.ban(bob)).thenThrow(
+      when(room.ban(alice)).thenThrow(
         MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
       );
 
       // Act & Assert
       await expectLater(
         datasource.banMembers(roomId: roomId, userIds: [alice, bob]),
-        throwsA(isA<RoomMembersPermissionDeniedException>()),
+        throwsA(
+          isA<RoomMembersNotBannedException>().having(
+            (e) => e.userIds,
+            'userIds',
+            [alice],
+          ),
+        ),
+      );
+      verify(room.ban(bob)).called(1);
+    });
+
+    test('banMembers_whenProgrammingError_letsItThrough', () async {
+      // Arrange
+      when(room.ban(alice)).thenThrow(StateError('bug'));
+
+      // Act & Assert
+      await expectLater(
+        datasource.banMembers(roomId: roomId, userIds: [alice, bob]),
+        throwsA(isA<StateError>()),
       );
     });
   });

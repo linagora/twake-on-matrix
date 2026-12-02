@@ -18,10 +18,18 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
   Future<void> banMembers({
     required String roomId,
     required List<String> userIds,
-  }) => _guard(() async {
+  }) async {
     final room = _room(roomId);
-    await Future.wait(userIds.map(room.ban));
-  });
+    final notBanned = <String>[];
+    for (final userId in userIds) {
+      try {
+        await _guard(() => room.ban(userId));
+      } on RoomMembersException {
+        notBanned.add(userId);
+      }
+    }
+    if (notBanned.isNotEmpty) throw RoomMembersNotBannedException(notBanned);
+  }
 
   @override
   bool canBan({required String roomId, required String userId}) =>

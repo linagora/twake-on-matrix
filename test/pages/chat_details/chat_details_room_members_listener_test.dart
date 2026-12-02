@@ -209,6 +209,30 @@ void main() {
     );
   });
 
+  testWidgets('a partial removal names the members not removed', (
+    tester,
+  ) async {
+    final controller = await _pumpDetails(tester, repository);
+
+    final remove = controller.removeMembers([_alice, '@bob:example.com']);
+    await _settleDialog(tester);
+    repository.pending.completeError(
+      const RoomMembersNotBannedException([_alice]),
+    );
+    await remove;
+    await _settleDialog(tester);
+
+    expect(find.byType(ProgressDialog), findsNothing);
+    expect(
+      find.text(
+        L10n.of(
+          tester.element(find.byType(ChatDetails)),
+        )!.membersNotRemoved(_alice),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('an unban is left to the Removed page', (tester) async {
     final controller = await _pumpDetails(tester, repository);
 

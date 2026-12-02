@@ -107,7 +107,8 @@ class RemovedController extends ConsumerState<Removed>
         TwakeDialog.hideLoadingDialog(context);
         final l10n = L10n.of(context)!;
         TwakeSnackBar.show(context, switch (error) {
-          RoomMembersFailedException() => l10n.oopsSomethingWentWrong,
+          RoomMembersFailedException() ||
+          RoomMembersNotBannedException() => l10n.oopsSomethingWentWrong,
           RoomMembersPermissionDeniedException() =>
             l10n.permissionErrorUnbanUser,
         });
