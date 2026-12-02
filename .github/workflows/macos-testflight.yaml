@@ -1,5 +1,10 @@
 name: Release macOS to TestFlight
 
+# The seed step writes the signing secrets with MACOS_SIGNING_SECRETS_TOKEN,
+# not with the GitHub token of the run.
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
