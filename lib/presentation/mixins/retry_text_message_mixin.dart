@@ -53,6 +53,8 @@ mixin RetryTextMessageMixin {
         txid: event.transactionId,
         inReplyTo: replyEvent,
         editEventId: editEventId,
+        // The first send already parsed it: a "/" is now part of the text.
+        parseCommands: false,
         threadRootEventId:
             threadRootId ??
             (replyEvent == null ? null : ThreadRules.threadRootOf(replyEvent)),

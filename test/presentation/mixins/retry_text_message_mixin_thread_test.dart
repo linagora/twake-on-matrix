@@ -26,6 +26,7 @@ class _Case {
         txid: anyNamed('txid'),
         inReplyTo: anyNamed('inReplyTo'),
         editEventId: anyNamed('editEventId'),
+        parseCommands: anyNamed('parseCommands'),
         threadRootEventId: anyNamed('threadRootEventId'),
         threadLastEventId: anyNamed('threadLastEventId'),
       ),
@@ -69,6 +70,7 @@ class _Case {
         txid: _txid,
         inReplyTo: inReplyTo,
         editEventId: null,
+        parseCommands: false,
         threadRootEventId: threadRootEventId,
         threadLastEventId: threadLastEventId,
       ),
@@ -121,6 +123,48 @@ void _defineFallbackTests(_Case c) {
       await c.retrier.retryTextMessage(event);
 
       await c.verifySentOnce(inReplyTo: quoted);
+    });
+  });
+}
+
+/// The stored text was parsed when it was first sent: a retry sends it as
+/// text, even when it starts with a slash.
+void _defineSlashTextTests(_Case c) {
+  group('a failed text that starts with a slash', () {
+    const path = '/etc/hosts';
+
+    test('is resent as text, not run as a command', () async {
+      await c.retrier.retryTextMessage(c.failed(null, body: path));
+
+      await c.verifySentOnce(text: path);
+    });
+
+    test('is resent as text when it quotes a message in a thread', () async {
+      final quoted = c.quotedMessage();
+      final event = c.failed(
+        c.threadReply(quote: true),
+        body: '$_fallback$path',
+      );
+
+      await c.retrier.retryTextMessage(event);
+
+      await c.verifySentOnce(
+        text: path,
+        inReplyTo: quoted,
+        threadRootEventId: _rootId,
+        threadLastEventId: _quotedId,
+      );
+    });
+
+    test('is resent as text when it quotes a message in the room', () async {
+      final quoted = c.quotedMessage();
+      final event = c.failed({
+        'm.in_reply_to': {'event_id': _quotedId},
+      }, body: '$_fallback$path');
+
+      await c.retrier.retryTextMessage(event);
+
+      await c.verifySentOnce(text: path, inReplyTo: quoted);
     });
   });
 }
@@ -197,6 +241,7 @@ void main() {
         txid: _txid,
         inReplyTo: quoted,
         editEventId: null,
+        parseCommands: false,
         threadRootEventId: _rootId,
         threadLastEventId: anyNamed('threadLastEventId'),
       ),
@@ -212,4 +257,5 @@ void main() {
 
   _defineFallbackTests(c);
   _defineOwnQuoteLineTests(c);
+  _defineSlashTextTests(c);
 }
