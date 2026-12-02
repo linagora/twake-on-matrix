@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:twake_chat/pages/chat/chat_view.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_view.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_bottom_navigator.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_subtitle.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/search/search_view.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/pages/chat_list/slidable_chat_list_item.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/list_item/twake_list_item.dart';
 import 'package:patrol/patrol.dart';
 import 'abstract/abstract_chat_list_robot.dart';
@@ -213,6 +215,31 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
     final item = getChatGroupByTitle(title);
     await scrollUntilVisible($, item.root);
     return _isPinned(item);
+  }
+
+  PatrolFinder selectionAction(String label) =>
+      $(ChatListBottomNavigator).$(InkWell).containing($(label));
+
+  /// Selects [title], taps the [label] action of the selection bar and waits
+  /// for selection mode to close.
+  Future<void> applySelectionAction(String title, String label) async {
+    final item = getChatGroupByTitle(title);
+    await scrollUntilVisible($, item.root);
+    await _enterSelectionMode(item);
+    await selectionAction(label).tap();
+    await waitUntilAbsent($, $(ChatListBottomNavigator));
+  }
+
+  bool isChatMuted(String title) => getChatGroupByTitle(
+    title,
+  ).root.$(ChatListItemTitle).$(find.byIcon(Icons.volume_off_outlined)).exists;
+
+  /// The badge without a number a chat marked unread shows.
+  bool hasUnreadBadge(String title) {
+    final badge = getChatGroupByTitle(
+      title,
+    ).root.$(ChatListItemSubtitle).$(AnimatedContainer).last;
+    return badge.exists && $.tester.getSize(badge).height > 0;
   }
 
   @override

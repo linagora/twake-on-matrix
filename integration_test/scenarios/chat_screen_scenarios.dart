@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/list_item/twake_list_item.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/pages/chat/events/message/message.dart';
+import 'package:twake_chat/pages/chat/events/reply_content.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_list.dart';
 import 'package:twake_chat/pages/chat/input_bar/input_bar.dart';
 import 'package:twake_chat/pages/chat/input_bar/input_bar_style.dart';
@@ -12,7 +14,9 @@ import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading
 
 import '../base/base_test_scenario.dart';
 import '../base/mobile_group_fixture.dart';
+import '../base/throwaway_room.dart';
 import '../robots/chat_group_detail_robot.dart';
+import '../robots/chat_list_robot.dart';
 
 int _uid() => DateTime.now().microsecondsSinceEpoch;
 
@@ -194,4 +198,85 @@ class SearchAllRelatedMessagesScenario extends BaseTestScenario {
       findsNothing,
     );
   }
+}
+
+/// A draft typed in the composer is still there after leaving the chat and
+/// opening it again.
+class DraftKeptScenario extends BaseTestScenario {
+  DraftKeptScenario(super.$, super.robots);
+
+  @override
+  Future<void> runTestLogic() => runInThrowawayRoom(
+    this,
+    titlePrefix: 'Draft',
+    body: (room) async {
+      final list = ChatListRobot($);
+      final chat = ChatGroupDetailRobot($);
+      final draft = 'draft ${_uid()}';
+
+      await list.openChatByTitle(room.name);
+      await chat.inputMessage(draft);
+      // The composer stores the draft 500 ms after the last keystroke.
+      await $.pump(const Duration(seconds: 1));
+      await chat.clickOnBackIcon();
+
+      await list.openChatByTitle(room.name);
+      final field = await chat.getInputTextField();
+      await $.waitUntilVisible(field);
+      final deadline = DateTime.now().add(const Duration(seconds: 10));
+      String text() => $.tester.widget<TextField>(field).controller!.text;
+      while (text() != draft && DateTime.now().isBefore(deadline)) {
+        await $.pump(const Duration(milliseconds: 300));
+      }
+      expect(text(), draft, reason: 'The draft was not restored');
+    },
+  );
+}
+
+/// Tapping the quote of a reply jumps to the quoted message, far up a
+/// timeline the chat did not load yet.
+class JumpToRepliedMessageScenario extends BaseTestScenario {
+  JumpToRepliedMessageScenario(super.$, super.robots);
+
+  static const _fillers = 60;
+
+  @override
+  Future<void> runTestLogic() => runInThrowawayRoom(
+    this,
+    titlePrefix: 'Jump',
+    body: (room) async {
+      final chat = ChatGroupDetailRobot($);
+      final original = 'jump original ${_uid()}';
+      final reply = 'jump reply ${_uid()}';
+
+      final originalId = (await room.sendTextEvent(original))!;
+      for (var i = 0; i < _fillers; i++) {
+        await room.sendTextEvent('filler $i');
+      }
+      final quoted = await room.getEventById(originalId);
+      await room.sendTextEvent(reply, inReplyTo: quoted);
+
+      await ChatListRobot($).openChatByTitle(room.name);
+      await chat.expectReplyTo(reply: reply, original: original);
+      final originalBubble = $(
+        find.byWidgetPredicate(
+          (widget) => widget is Message && widget.event.eventId == originalId,
+        ),
+      );
+      expect(
+        originalBubble.visible,
+        isFalse,
+        reason: 'The quoted message must start off screen',
+      );
+
+      await $(Message)
+          .containing(find.textContaining(reply, findRichText: true))
+          .$(ReplyContent)
+          .tap();
+      await $.waitUntilVisible(
+        originalBubble,
+        timeout: const Duration(seconds: 30),
+      );
+    },
+  );
 }
