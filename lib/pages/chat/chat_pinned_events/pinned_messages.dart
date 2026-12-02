@@ -105,7 +105,7 @@ class PinnedMessagesController extends State<PinnedMessages>
         .listen((event) {
           event.fold(
             (failure) {
-              _showErrorSnackbar(failure);
+              _showErrorSnackbar(failure, onRetry: () => unpin(eventId));
             },
             (success) {
               if (success is UpdatePinnedEventsSuccess) {
@@ -138,7 +138,7 @@ class PinnedMessagesController extends State<PinnedMessages>
         .listen((event) {
           event.fold(
             (failure) {
-              _showErrorSnackbar(failure);
+              _showErrorSnackbar(failure, onRetry: unpinAll);
             },
             (success) {
               if (success is UpdatePinnedEventsSuccess) {
@@ -156,7 +156,7 @@ class PinnedMessagesController extends State<PinnedMessages>
         .listen((event) {
           event.fold(
             (failure) {
-              _showErrorSnackbar(failure);
+              _showErrorSnackbar(failure, onRetry: unpinSelectedEvents);
             },
             (success) {
               if (success is UpdatePinnedEventsSuccess) {
@@ -178,11 +178,20 @@ class PinnedMessagesController extends State<PinnedMessages>
         });
   }
 
-  void _showErrorSnackbar(Failure failure) {
+  void _showErrorSnackbar(Failure failure, {required VoidCallback onRetry}) {
+    if (!mounted) return;
     if (failure is UnpinEventsFailure) {
-      TwakeSnackBar.show(context, L10n.of(context)!.failedToUnpin);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.failedToUnpin,
+        onRetry: onRetry,
+      );
     } else if (failure is UpdatePinnedEventsFailure) {
-      TwakeSnackBar.show(context, failure.exception.toLocalizedString(context));
+      TwakeSnackBar.showError(
+        context,
+        failure.exception.toLocalizedString(context),
+        onRetry: onRetry,
+      );
     }
   }
 
