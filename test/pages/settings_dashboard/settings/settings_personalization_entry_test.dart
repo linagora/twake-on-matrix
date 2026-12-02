@@ -13,6 +13,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_personalization/settings_personalization.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -95,6 +96,10 @@ Future<void> _pumpSettings(WidgetTester tester) async {
     ProviderScope(
       overrides: [
         activeMatrixClientProvider.overrideWith((ref) => client),
+        activeUserIdProvider.overrideWith(
+          (ref) =>
+              ref.watch(activeMatrixClientProvider) == null ? null : '@a:x',
+        ),
         twakeSupportedProvider.overrideWithValue(false),
       ],
       child: Provider<MatrixState>.value(

@@ -4,6 +4,7 @@ import 'package:twake_chat/config/app_config.dart';
 
 import 'package:twake_chat/domain/model/extensions/common_settings/common_settings_extensions.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/event/twake_inapp_event_types.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
 import 'package:twake_chat/presentation/mixins/connect_page_mixin.dart';
@@ -17,8 +18,9 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/settings_state_providers.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/push_removals_controller.dart';
 import 'package:twake_chat/providers/report_failure_provider.dart';
@@ -44,15 +46,12 @@ class Settings extends ConsumerStatefulWidget {
 }
 
 class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
-  // Null until the profile is loaded: the view then falls back to the
-  // localpart of the active account instead of an empty name.
-  final ValueNotifier<Uri?> avatarUriNotifier = ValueNotifier(null);
-  final ValueNotifier<String?> displayNameNotifier = ValueNotifier(null);
-
   static String generateEmailSubject(String? matrixId) =>
       'Request for Deletion of Twake Chat Account${matrixId != null ? ' - $matrixId' : ''}';
 
-  StreamSubscription? onAccountDataSubscription;
+  /// One per account seen while the screen is mounted: an upload that ends
+  /// after a switch still reaches the account it belongs to.
+  final _uploadSubscriptions = <Client, StreamSubscription>{};
 
   final List<SettingEnum> getListSettingItem = [
     SettingEnum.chatSettings,
@@ -71,15 +70,9 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
 
   final ValueNotifier<SettingEnum?> optionsSelectNotifier = ValueNotifier(null);
 
-  final ValueNotifier<bool?> showChatBackupSwitch = ValueNotifier(null);
-
-  // True while [checkBootstrap] runs. The check can end without a result
-  // (encryption disabled, an error): the view then shows the switch again.
-  final ValueNotifier<bool> backupStateLoading = ValueNotifier(true);
-
-  /// How long the backup row waits for [checkBootstrap] before it shows the
-  /// switch again.
-  static const backupCheckTimeout = Duration(seconds: 10);
+  /// How long the backup row waits for the check before it shows the switch
+  /// again.
+  static const backupCheckTimeout = ChatBackupStateController.checkTimeout;
 
   MatrixState get matrix => Matrix.of(context);
 
@@ -169,83 +162,18 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
 
   Client get client => ref.read(matrixClientProvider);
 
-  void _getCurrentProfile(Client client) async {
-    // The client has no user once the last account is logged out.
-    final userId = client.userID;
-    if (userId == null) return;
-    final profile = await ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(matrixUserProfileProvider(userId).future);
-    if (!mounted) return;
-    Logs().d('Settings::_getCurrentProfile() - currentProfile: $profile');
-    avatarUriNotifier.value = profile?.avatarUrl == null
-        ? null
-        : Uri.tryParse(profile!.avatarUrl!);
-    displayNameNotifier.value = profile?.displayName;
-  }
-
-  void checkBootstrap() async {
+  void checkBootstrap() {
     // Also called after the bootstrap dialog, when the screen may be gone.
     if (!mounted) return;
-    backupStateLoading.value = true;
-    final check = _loadBackupState();
-    try {
-      await check.timeout(backupCheckTimeout);
-    } on TimeoutException {
-      // Offline or a first sync that does not end: the switch is shown again.
-      // A result that arrives later still updates it; a late error is logged,
-      // because the timeout no longer forwards it.
-      Logs().w('SettingsController::checkBootstrap() - timed out');
-      unawaited(
-        check.onError<Object>(
-          (error, stackTrace) => Logs().e(
-            'SettingsController::checkBootstrap() - failed after the timeout',
-            error,
-            stackTrace,
-          ),
-        ),
-      );
-    } finally {
-      if (mounted) backupStateLoading.value = false;
-    }
-  }
-
-  Future<void> _loadBackupState() async {
-    // Read once: the screen can close while the check runs, and `context` is
-    // gone by then.
-    final client = ref.read(activeMatrixClientProvider);
-    if (client == null || !client.encryptionEnabled) return;
-    await client.accountDataLoading;
-    await client.userDeviceKeysLoading;
-    if (client.prevBatch == null) {
-      await client.onSync.stream.first;
-    }
-    final crossSigning =
-        await client.encryption?.crossSigning.isCached() ?? false;
-    Logs().d(
-      "SettingsController::checkBootstrap() - crossSigning: $crossSigning",
-    );
-    final needsBootstrap =
-        await client.encryption?.keyManager.isCached() == false ||
-        client.encryption?.crossSigning.enabled == false ||
-        crossSigning == false;
-    Logs().d(
-      "SettingsController::checkBootstrap() - needsBootstrap: $needsBootstrap",
-    );
-    final isUnknownSession = client.isUnknownSession;
-    Logs().d(
-      "SettingsController::checkBootstrap() - isUnknownSession: $isUnknownSession",
-    );
-    if (!mounted) return;
-    showChatBackupSwitch.value = needsBootstrap || isUnknownSession;
-    Logs().d(
-      "SettingsController::checkBootstrap() - showChatBackupSwitch: ${showChatBackupSwitch.value}",
-    );
+    final userId = ref.read(activeUserIdProvider);
+    if (userId == null) return;
+    ref.read(chatBackupStateControllerProvider(userId).notifier).refresh();
   }
 
   void firstRunBootstrapAction([_]) async {
-    if (showChatBackupSwitch.value != true) {
+    final userId = ref.read(activeUserIdProvider);
+    if (userId == null ||
+        ref.read(chatBackupStateControllerProvider(userId)).value != true) {
       showOkAlertDialog(
         context: context,
         title: L10n.of(context)!.chatBackup,
@@ -367,45 +295,59 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
   }
 
-  void _handleOnAccountDataSubscription() {
-    onAccountDataSubscription = client.onAccountData.stream.listen((event) {
-      if (event.type == TwakeInappEventTypes.uploadAvatarEvent) {
-        final newProfile = Profile.fromJson(event.content);
-        if (newProfile.avatarUrl != avatarUriNotifier.value) {
-          avatarUriNotifier.value = newProfile.avatarUrl;
+  void _listenToUploads(Client? source) {
+    if (source == null) return;
+    _uploadSubscriptions.putIfAbsent(
+      source,
+      () => source.onAccountData.stream.listen((event) {
+        final userId = source.userID;
+        if (userId == null ||
+            event.type != TwakeInappEventTypes.uploadAvatarEvent) {
+          return;
         }
-        if (newProfile.displayName != displayNameNotifier.value) {
-          displayNameNotifier.value = newProfile.displayName;
-        }
-      }
-    });
+        final profile = Profile.fromJson(event.content);
+        ref
+            .read(ownProfileControllerProvider(userId).notifier)
+            .setUploaded(
+              AccountProfile(
+                userId: userId,
+                displayName: profile.displayName,
+                avatarUrl: profile.avatarUrl,
+              ),
+            );
+      }),
+    );
   }
 
   @override
   void initState() {
-    _getCurrentProfile(client);
-    _handleOnAccountDataSubscription();
+    ref.listenManual(
+      activeMatrixClientProvider,
+      (_, client) => _listenToUploads(client),
+      fireImmediately: true,
+    );
+    // Back on the tab: the kept state shows at once, a refresh follows. The
+    // first visit loads by itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      checkBootstrap();
+      if (!mounted) return;
+      final userId = ref.read(activeUserIdProvider);
+      if (userId != null &&
+          ref.read(ownProfileControllerProvider(userId)).hasValue) {
+        ref.read(ownProfileControllerProvider(userId).notifier).refresh();
+      }
+      if (userId != null &&
+          ref.read(chatBackupStateControllerProvider(userId)).hasValue) {
+        checkBootstrap();
+      }
     });
     super.initState();
   }
 
   @override
-  void didUpdateWidget(Settings oldWidget) {
-    final client = ref.read(activeMatrixClientProvider);
-    if (oldWidget != widget && client != null) {
-      _getCurrentProfile(client);
-    }
-    super.didUpdateWidget(oldWidget);
-  }
-
-  @override
   void dispose() {
-    onAccountDataSubscription?.cancel();
-    avatarUriNotifier.dispose();
-    displayNameNotifier.dispose();
-    backupStateLoading.dispose();
+    for (final subscription in _uploadSubscriptions.values) {
+      subscription.cancel();
+    }
     super.dispose();
   }
 

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
+import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/domain/profile/usecases/fetch_own_profile_usecase.dart';
+import 'package:twake_chat/domain/profile/usecases/fetch_own_profile_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_item_builder.dart';
@@ -19,21 +21,16 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../fake_client.dart';
 import '../../../providers/fake_active_account.dart';
+import 'settings_fakes.dart';
 
 // Product decision (Clement, 2026-12-02): with the compact density only the
 // tiles of the Settings root menu become compact (56 high, 80 otherwise). The
 // Security page uses the same SettingsItemBuilder and keeps the comfortable
 // height whatever the density. Both are measured on the real pages.
 
+const _userId = '@alice:example.org';
+
 class _FakeSettings extends Fake implements SettingsController {
-  @override
-  final avatarUriNotifier = ValueNotifier<Uri?>(null);
-  @override
-  final displayNameNotifier = ValueNotifier<String?>(null);
-  @override
-  final showChatBackupSwitch = ValueNotifier<bool?>(null);
-  @override
-  final backupStateLoading = ValueNotifier<bool>(false);
   @override
   final optionsSelectNotifier = ValueNotifier<SettingEnum?>(null);
   @override
@@ -58,8 +55,9 @@ class _FakeSecurity extends Fake implements SettingsSecurityController {
 Future<void> _pump(
   WidgetTester tester,
   Widget page,
-  ChatListDensity density,
-) async {
+  ChatListDensity density, {
+  Client? account,
+}) async {
   tester.view.physicalSize = const Size(900, 1600);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -71,7 +69,12 @@ Future<void> _pump(
         ),
         twakeSupportedProvider.overrideWithValue(false),
         ...activeAccountOverrides(
-          Client('c', database: EventIdListDatabase(const [])),
+          account ?? Client('c', database: EventIdListDatabase(const [])),
+        ),
+        // What the root reads besides the account: its own profile, a lookup
+        // that never ends. Its backup state is on, from the account.
+        fetchOwnProfileUseCaseProvider.overrideWithValue(
+          FetchOwnProfileUseCase(FakeOwnProfiles({}).through(null)),
         ),
       ],
       child: MaterialApp(
@@ -86,11 +89,8 @@ Future<void> _pump(
   expect(tester.takeException(), isNull);
 }
 
-Widget _root() => SettingsView(
-  _FakeSettings(),
-  mxid: '@alice:example.org',
-  fallbackDisplayName: 'alice',
-);
+Widget _root() =>
+    SettingsView(_FakeSettings(), mxid: _userId, fallbackDisplayName: 'alice');
 
 double _height(WidgetTester tester, Key tile) =>
     tester.getSize(find.byKey(tile)).height;
@@ -98,12 +98,22 @@ double _height(WidgetTester tester, Key tile) =>
 void _rootMenu() {
   group('Settings root menu', () {
     testWidgets('a comfortable tile is 80 high', (tester) async {
-      await _pump(tester, _root(), ChatListDensity.comfortable);
+      await _pump(
+        tester,
+        _root(),
+        ChatListDensity.comfortable,
+        account: FakeSettingsClient(_userId),
+      );
       expect(_height(tester, Key(SettingEnum.chatSettings.name)), 80);
     });
 
     testWidgets('a compact tile is 56 high', (tester) async {
-      await _pump(tester, _root(), ChatListDensity.compact);
+      await _pump(
+        tester,
+        _root(),
+        ChatListDensity.compact,
+        account: FakeSettingsClient(_userId),
+      );
       expect(_height(tester, Key(SettingEnum.chatSettings.name)), 56);
     });
   });
