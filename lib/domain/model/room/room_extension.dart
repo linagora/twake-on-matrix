@@ -456,7 +456,7 @@ extension RoomExtension on Room {
     final event = <String, dynamic>{'msgtype': msgtype, 'body': message};
     if (parseMarkdown) {
       var html = markdown(
-        event['body'],
+        lineByLineMarkdown(message),
         getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
         getMention: getMention,
       );

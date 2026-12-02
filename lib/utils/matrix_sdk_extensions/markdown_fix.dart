@@ -52,6 +52,35 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
   });
 }
 
+final _fenceLine = RegExp(r'^ {0,3}(```|~~~)');
+final _quoteLine = RegExp(r'^ {0,3}>');
+final _setextUnderline = RegExp(r'^( {0,3})(=+|-+)[ \t]*$');
+
+/// Setext headings and lazy quote lines off, as the web client reads them.
+String lineByLineMarkdown(String text) {
+  final result = <String>[];
+  var inFence = false;
+  var previous = '';
+  for (final line in text.split('\n')) {
+    var output = line;
+    if (_fenceLine.hasMatch(line)) {
+      inFence = !inFence;
+    } else if (!inFence && previous.trim().isNotEmpty) {
+      final underline = _setextUnderline.firstMatch(line);
+      if (_quoteLine.hasMatch(previous)) {
+        if (line.trim().isNotEmpty && !_quoteLine.hasMatch(line)) {
+          result.add('');
+        }
+      } else if (underline != null) {
+        output = '${underline[1]}\\${line.substring(underline[1]!.length)}';
+      }
+    }
+    result.add(output);
+    previous = _fenceLine.hasMatch(line) ? '' : line;
+  }
+  return result.join('\n');
+}
+
 /// Fixes double-encoded HTML entities inside `<code>` elements.
 ///
 /// The markdown pipeline escapes `<` → `&lt;`, then the code-block renderer
