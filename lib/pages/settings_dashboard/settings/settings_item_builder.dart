@@ -1,11 +1,8 @@
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view_style.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/domain/personalization/display_preferences.dart';
-import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
-class SettingsItemBuilder extends ConsumerWidget {
+class SettingsItemBuilder extends StatelessWidget {
   final String title;
   final Color? titleColor;
   final Color? leadingIconColor;
@@ -19,6 +16,7 @@ class SettingsItemBuilder extends ConsumerWidget {
   final Color? subtitleColor;
   final Widget? trailingWidget;
   final double? height;
+  final bool compact;
 
   const SettingsItemBuilder({
     super.key,
@@ -35,15 +33,11 @@ class SettingsItemBuilder extends ConsumerWidget {
     this.subtitleColor,
     this.trailingWidget,
     this.height,
+    this.compact = false,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final compact = ref.watch(
-      displayPreferencesProvider.select(
-        (preferences) => preferences.density == ChatListDensity.compact,
-      ),
-    );
+  Widget build(BuildContext context) {
     return TwakeInkWell(
       isSelected: isSelected,
       onTap: onTap,

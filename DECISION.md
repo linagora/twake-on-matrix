@@ -727,4 +727,8 @@ or the thin field at the top of the list, which scrolls away and leaves the
 button in the bar (`ChatListSearchStyle.collapsing`, D37). A wide screen keeps
 its header search and is not asked.
 
+With the compact density, only the tiles of the Settings root menu (the left
+column on a wide screen) become compact. Security and every other Settings
+sub-page keep the comfortable tiles. Decided by Clément, 2026-12-02.
+
 Out of scope: dark mode (a later step, id `theme` kept).
