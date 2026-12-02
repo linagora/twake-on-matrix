@@ -3,7 +3,7 @@ import 'package:twake_chat/domain/room_members/exceptions/room_members_exception
 
 part 'room_members_state.freezed.dart';
 
-enum RoomMembersAction { changeRole, remove, unban }
+enum RoomMembersAction { changeRole, removeMember, remove, unban }
 
 @freezed
 sealed class RoomMembersState with _$RoomMembersState {

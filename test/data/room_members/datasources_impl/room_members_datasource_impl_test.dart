@@ -153,6 +153,87 @@ void main() {
     });
   });
 
+  group('removeMember', () {
+    void stubPowerLevel(String id, int level, {bool hasState = true}) {
+      when(room.getPowerLevelByUserId(id)).thenReturn(PowerLevel(level));
+      when(room.getState(EventTypes.RoomPowerLevels)).thenReturn(
+        hasState
+            ? StrippedStateEvent(
+                type: EventTypes.RoomPowerLevels,
+                content: {
+                  'users': {id: level},
+                },
+                senderId: bob,
+                stateKey: '',
+              )
+            : null,
+      );
+    }
+
+    test('removeMember_whenAdmin_demotesToMemberThenBans', () async {
+      // Arrange
+      stubPowerLevel(alice, 80);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyInOrder([room.setPower(alice, 10), room.ban(alice)]);
+    });
+
+    test('removeMember_whenMember_bansWithoutDemoting', () async {
+      // Arrange
+      stubPowerLevel(alice, 10);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyNever(room.setPower(any, any));
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenNoPowerLevelsState_bansWithoutDemoting', () async {
+      // Arrange
+      stubPowerLevel(alice, 80, hasState: false);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyNever(room.setPower(any, any));
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenDemotionFails_stillBans', () async {
+      // Arrange
+      stubPowerLevel(alice, 80);
+      when(room.setPower(any, any)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenBanForbidden_throwsPermissionDenied', () async {
+      // Arrange
+      stubPowerLevel(alice, 10);
+      when(room.ban(alice)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.removeMember(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersPermissionDeniedException>()),
+      );
+    });
+  });
+
   group('canBan', () {
     test('canBan_always_readsTheMemberPermission', () {
       // Arrange

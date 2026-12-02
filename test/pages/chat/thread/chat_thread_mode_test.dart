@@ -25,7 +25,6 @@ import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
 import 'package:twake_chat/domain/thread/repositories/thread_repository.dart';
 import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.dart';
 import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
-import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
@@ -311,7 +310,6 @@ void main() {
       ..registerFactory(PinnedEventsController.new)
       ..registerSingleton(UnblockUserInteractor())
       ..registerSingleton(DeleteEventInteractor())
-      ..registerSingleton(BanUserInteractor())
       ..registerSingleton(const SearchEngine())
       ..registerSingleton<UploadManager>(_NoUploads());
   });

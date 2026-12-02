@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/config/default_power_level_member.dart';
 import 'package:twake_chat/data/room_members/datasources/room_members_datasource.dart';
 import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 
@@ -29,6 +30,30 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
       }
     }
     if (notBanned.isNotEmpty) throw RoomMembersNotBannedException(notBanned);
+  }
+
+  @override
+  Future<void> removeMember({required String roomId, required String userId}) =>
+      _guard(() async {
+        final room = _room(roomId);
+        await _demoteToMember(room, userId);
+        await room.ban(userId);
+      });
+
+  static Future<void> _demoteToMember(Room room, String userId) async {
+    final memberLevel = DefaultPowerLevelMember.member.powerLevel;
+    if (room.getPowerLevelByUserId(userId).level <= memberLevel) return;
+    // Without the power levels state, setPower would overwrite it with a bare map.
+    if (room.getState(EventTypes.RoomPowerLevels) == null) return;
+    try {
+      await room.setPower(userId, memberLevel);
+    } on Exception catch (e, s) {
+      Logs().w(
+        'RoomMembersDatasourceImpl: demoting $userId failed, banning anyway',
+        e,
+        s,
+      );
+    }
   }
 
   @override
