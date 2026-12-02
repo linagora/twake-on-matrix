@@ -1,4 +1,6 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/presentation/mixins/comparable_presentation_contact_mixin.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_tab_view.dart';
@@ -17,7 +19,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
 class ContactsTab extends ConsumerStatefulWidget {
@@ -85,24 +86,28 @@ class ContactsTabController extends ConsumerState<ContactsTab>
     });
   }
 
-  void onContactTap({
+  Future<void> onContactTap({
     required BuildContext context,
     required String path,
     required PresentationContact contact,
   }) async {
-    if (contact.matrixId == null || contact.matrixId?.isEmpty == true) {
+    final matrixId = contact.matrixId;
+    if (matrixId == null || matrixId.isEmpty) {
       Logs().e('ContactsTabController::onContactTap: no MatrixId');
       return;
     }
 
-    if (contact.matrixId?.isCurrentMatrixId(context) == true) {
+    if (matrixId.isCurrentMatrixId(context)) {
       goToSettingsProfile();
       return;
     }
-    final roomId = await ref
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: contact.matrixId!);
-    if (!mounted) return;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => ref
+          .read(findDirectChatUseCaseProvider)
+          .execute(contactMxId: matrixId),
+    );
+    if (!context.mounted) return;
+    final roomId = found.result;
     if (roomId == null) {
       goToDraftChat(context: context, path: path, contact: contact);
     } else {

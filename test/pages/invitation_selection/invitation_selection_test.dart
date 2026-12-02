@@ -12,6 +12,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
@@ -83,6 +84,7 @@ void main() {
       overrides: [
         matrixClientProvider.overrideWithValue(client),
         activeUserIdProvider.overrideWithValue('@me:server'),
+        activeMatrixClientProvider.overrideWithValue(null),
       ],
     );
     await tester.pumpWidget(

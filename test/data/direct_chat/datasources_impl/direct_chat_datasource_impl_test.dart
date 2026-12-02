@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/direct_chat/datasources_impl/direct_chat_datasource_impl.dart';
 import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exception.dart';
@@ -142,6 +144,35 @@ class _FakeClient extends Fake implements Client {
     final error = calls.contains('createRoom') ? syncError : null;
     if (error != null) throw error;
     return SyncUpdate(nextBatch: '');
+  }
+
+  Object? inviteError;
+  Object? rawProfileError;
+  final requested = <String>[];
+
+  @override
+  Future<Map<String, Object?>> request(
+    RequestType type,
+    String action, {
+    dynamic data = '',
+    String contentType = 'application/json',
+    Map<String, Object?>? query,
+  }) async {
+    requested.add('${type.name} $action');
+    final error = rawProfileError;
+    if (error != null) throw error;
+    return {'displayname': 'Alice'};
+  }
+
+  @override
+  Future<void> inviteUser(
+    String roomId,
+    String userId, {
+    String? reason,
+  }) async {
+    calls.add('inviteUser $roomId $userId');
+    final error = inviteError;
+    if (error != null) throw error;
   }
 
   @override
@@ -401,6 +432,126 @@ void main() {
       );
 
       expect(find(), isNull);
+    });
+  });
+
+  group('a direct chat the person left', () {
+    void knowRooms(Map<String, _FakeRoom> rooms) {
+      client.knownRooms.addAll(rooms);
+      client.directChatsMap[contact] = rooms.keys.toList();
+    }
+
+    test('findDirectChat_whenTheSdkPicksTheLeftOne_returnsTheLiveOne', () {
+      client.directRoomId = '!gone:server';
+      knowRooms({
+        '!gone:server': _FakeRoom(id: '!gone:server', abandoned: true),
+        '!live:server': _FakeRoom(id: '!live:server'),
+      });
+
+      expect(datasource.findDirectChat(contactMxId: contact), '!live:server');
+    });
+
+    test('findGoneDirectChat_returnsTheJoinedLeftChat', () {
+      knowRooms({
+        '!gone:server': _FakeRoom(id: '!gone:server', abandoned: true),
+      });
+
+      expect(
+        datasource.findGoneDirectChat(contactMxId: contact),
+        '!gone:server',
+      );
+    });
+
+    test('inviteBack_whenTheServerRefuses_isFalse', () async {
+      client.inviteError = MatrixException.fromJson({
+        'errcode': 'M_FORBIDDEN',
+        'error': 'refused',
+      });
+
+      expect(
+        await datasource.inviteBack(
+          roomId: '!gone:server',
+          contactMxId: contact,
+        ),
+        isFalse,
+      );
+    });
+
+    test('inviteBack_whenTheServerAccepts_isTrue', () async {
+      expect(
+        await datasource.inviteBack(
+          roomId: '!gone:server',
+          contactMxId: contact,
+        ),
+        isTrue,
+      );
+      expect(client.calls, ['inviteUser !gone:server $contact']);
+    });
+
+    MatrixException answered(int status, String errcode) => MatrixException(
+      http.Response(jsonEncode({'errcode': errcode, 'error': 'x'}), status),
+    );
+
+    test('isUnknownUser_onlyA404ProfileIsProof', () async {
+      // What Synapse answers for a deactivated, erased account.
+      client.rawProfileError = answered(404, 'M_UNKNOWN');
+      expect(await datasource.isUnknownUser(contactMxId: contact), isTrue);
+
+      client.rawProfileError = answered(403, 'M_FORBIDDEN');
+      expect(await datasource.isUnknownUser(contactMxId: contact), isFalse);
+
+      client.rawProfileError = answered(502, 'M_UNKNOWN');
+      expect(await datasource.isUnknownUser(contactMxId: contact), isFalse);
+
+      client.rawProfileError = const SocketException('offline');
+      expect(await datasource.isUnknownUser(contactMxId: contact), isFalse);
+
+      client.rawProfileError = null;
+      expect(await datasource.isUnknownUser(contactMxId: contact), isFalse);
+    });
+
+    test('isUnknownUser_asksTheServerNotTheCache', () async {
+      await datasource.isUnknownUser(contactMxId: contact);
+
+      expect(client.requested, [
+        'GET /client/v3/profile/${Uri.encodeComponent(contact)}',
+      ]);
+      expect(client.calls, isNot(contains('getUserProfile')));
+    });
+
+    test('goneDirectChats_listsThePersonAndTheLeftChat', () {
+      knowRooms({
+        '!gone:server': _FakeRoom(id: '!gone:server', abandoned: true),
+      });
+
+      final gone = datasource.goneDirectChats();
+      expect(gone.peerIds, {contact});
+      expect(gone.roomIds, {'!gone:server'});
+    });
+
+    test('goneDirectChats_whenALiveChatAlsoExists_keepsThePerson', () {
+      knowRooms({
+        '!gone:server': _FakeRoom(id: '!gone:server', abandoned: true),
+        '!live:server': _FakeRoom(id: '!live:server'),
+      });
+
+      final gone = datasource.goneDirectChats();
+      expect(gone.peerIds, isEmpty);
+      expect(gone.roomIds, {'!gone:server'});
+    });
+
+    test('goneDirectChats_whenTheMemberIsNotLoaded_keepsThePerson', () {
+      // The SDK does not call a chat abandoned until the member is loaded.
+      knowRooms({'!dm:server': _FakeRoom(id: '!dm:server')});
+
+      expect(datasource.goneDirectChats().peerIds, isEmpty);
+    });
+
+    test('goneDirectChats_withoutAnActiveClient_isEmpty', () {
+      expect(
+        const DirectChatDatasourceImpl(null).goneDirectChats().peerIds,
+        isEmpty,
+      );
     });
   });
 
