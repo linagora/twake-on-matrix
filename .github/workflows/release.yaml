@@ -9,6 +9,11 @@ env:
 
 name: Release
 
+# The store and TestFlight jobs never use the GitHub token for a write.
+# release_github keeps its own contents: write to publish the release.
+permissions:
+  contents: read
+
 jobs:
   release_mobile:
     name: Release on mobile

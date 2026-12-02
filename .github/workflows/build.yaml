@@ -5,6 +5,9 @@ on:
 
 name: Build
 
+permissions:
+  contents: read
+
 env:
   FLUTTER_VERSION: 3.47.8
   XCODE_VERSION: 27.2
