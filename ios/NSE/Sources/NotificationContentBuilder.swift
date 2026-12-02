@@ -45,6 +45,9 @@ struct NotificationContentBuilder {
         if item.isInvite {
             return try await processInvited(notificationItem: item, mediaProvider: mediaProvider)
         }
+        if item.callRing != nil {
+            return try await processCallRing(notificationItem: item, mediaProvider: mediaProvider)
+        }
         guard let body = item.body else {
             return processEmpty(notificationItem: item, body: encryptedBody)
         }
@@ -82,6 +85,23 @@ struct NotificationContentBuilder {
             return processEmpty(notificationItem: notificationItem)
         }
         return try await processRoomMessage(notificationItem: notificationItem, messageType: messageType, mediaProvider: mediaProvider)
+    }
+
+    /// « Pierre is calling you », or « Clément · is calling you in General » for a group (DECISION.md D21).
+    private func processCallRing(notificationItem: NotificationItemProxyProtocol, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
+        var notification = baseMutableContent(for: notificationItem)
+        let callerName = notificationItem.senderDisplayName ?? notificationItem.senderID
+        notification = try await notification.addSenderIcon(using: mediaProvider,
+                                                            senderID: notificationItem.senderID,
+                                                            senderName: callerName,
+                                                            icon: icon(for: notificationItem))
+        notification.title = callerName
+        notification.categoryIdentifier = NotificationConstants.Category.call
+        notification.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: NotificationConstants.Sound.callRing))
+        notification.body = notificationItem.isDM
+            ? L10n.tr("Localizable", "callIsCallingYou")
+            : L10n.tr("Localizable", "callIsCallingYouIn", notificationItem.roomDisplayName)
+        return notification
     }
 
     private func processEmpty(notificationItem: NotificationItemProxyProtocol, body: String = L10n.notification) -> UNMutableNotificationContent {

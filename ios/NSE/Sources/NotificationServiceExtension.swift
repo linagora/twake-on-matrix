@@ -144,7 +144,15 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         MXLog.info("\(tag) runHTTP start")
 
         let session = NSEHTTPSession(credentials: credentials)
-        guard let item = await session.notificationItem(roomID: roomId, eventID: eventId) else {
+        let item: HTTPNotificationItem
+        switch await session.notification(roomID: roomId, eventID: eventId) {
+        case .item(let found):
+            item = found
+        case .hidden:
+            MXLog.info("\(tag) ring no longer rings")
+            hide()
+            return true
+        case nil:
             MXLog.info("\(tag) no HTTP notification for the event")
             return false
         }
@@ -176,6 +184,12 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         }
 
         handler?(modifiedContent)
+        cleanUp()
+    }
+
+    /// Empty content: iOS shows nothing.
+    private func hide() {
+        handler?(UNMutableNotificationContent())
         cleanUp()
     }
 
