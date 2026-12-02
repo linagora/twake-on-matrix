@@ -51,6 +51,14 @@ class RoomMembersController extends _$RoomMembersController {
     } on RoomMembersException catch (error) {
       if (!ref.mounted) return;
       state = RoomMembersState.failed(action, error);
+    } catch (error) {
+      if (ref.mounted) {
+        state = RoomMembersState.failed(
+          action,
+          RoomMembersFailedException(error.toString()),
+        );
+      }
+      rethrow;
     } finally {
       if (ref.mounted && state is RoomMembersBusy) {
         state = const RoomMembersState.idle();

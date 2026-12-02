@@ -256,7 +256,7 @@ void main() {
     verifyNever(mockRepository.unbanMember(roomId: roomId, userId: bob));
   });
 
-  test('unban_whenUnexpectedError_goesBackToIdle', () async {
+  test('unban_whenUnexpectedError_emitsFailedAndRethrows', () async {
     // Arrange
     when(
       mockRepository.unbanMember(
@@ -269,6 +269,11 @@ void main() {
     await expectLater(controller().unban(alice), throwsStateError);
 
     // Assert
-    expect(state(), const RoomMembersState.idle());
+    expect(
+      state(),
+      isA<RoomMembersFailed>()
+          .having((s) => s.action, 'action', RoomMembersAction.unban)
+          .having((s) => s.error, 'error', isA<RoomMembersFailedException>()),
+    );
   });
 }
