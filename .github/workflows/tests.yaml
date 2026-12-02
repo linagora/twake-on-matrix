@@ -3,6 +3,10 @@ on:
 
 name: Tests
 
+# Default for widget_test. code_analyze keeps the scopes it declares.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
