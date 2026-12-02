@@ -13,7 +13,7 @@ jobs:
     if: github.head_ref == 'ci/macos-seed-testflight'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v7.1.0
         with:
           script: |
             await github.rest.pulls.createReview({
