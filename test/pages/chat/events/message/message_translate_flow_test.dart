@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/pages/chat/events/message_time.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:twake_chat/config/themes.dart';
@@ -210,6 +211,7 @@ void main() {
     final translated = tester.widget<Text>(find.text(_translation));
     expect(translated.style?.fontStyle, FontStyle.italic);
     expect(find.text('Translated by Scribe'), findsOneWidget);
+    expect(find.byType(MessageTime).hitTestable(), findsOneWidget);
 
     await tester.tap(find.text('Show original'));
     await tester.pumpAndSettle();

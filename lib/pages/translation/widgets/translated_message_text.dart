@@ -51,7 +51,13 @@ class TranslatedMessageText extends StatelessWidget {
             ),
           ],
         ),
-        timestamp,
+        Visibility(
+          visible: false,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: timestamp,
+        ),
       ],
     );
   }
