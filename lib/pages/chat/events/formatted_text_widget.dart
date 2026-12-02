@@ -52,7 +52,9 @@ class FormattedTextWidget extends StatelessWidget {
   }
 }
 
-final _htmlTag = RegExp(r'<(/?)(\w{0,10})[^>]{0,500}>');
+final _htmlTag = RegExp(
+  r'''<(/?)(\w{0,10})(?:[^>"']|"[^"]{0,500}"|'[^']{0,500}'){0,500}>''',
+);
 
 // Only in text, never inside a tag or a code block.
 String _highlightRoomMentions(String html, Color color) {

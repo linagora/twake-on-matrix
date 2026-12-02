@@ -230,6 +230,33 @@ void main() {
       expect(platform.launches, [url]);
     });
 
+    testWidgets('leaves a > inside a link address alone', (tester) async {
+      final platform = _FakeUrlLauncherPlatform();
+      UrlLauncherPlatform.instance = platform;
+      const url = 'https://example.org/?q=>@room';
+      await _pump(
+        tester,
+        _event(
+          room,
+          sender: _admin,
+          content: {
+            ...roomMention,
+            'format': 'org.matrix.custom.html',
+            'formatted_body': '@room <a href="$url">open</a>',
+          },
+        ),
+      );
+
+      final rect = tester.getRect(
+        find.textContaining('open', findRichText: true).first,
+      );
+      await tester.tapAt(rect.centerRight - const Offset(10, 0));
+      await tester.pumpAndSettle();
+
+      expect(platform.launches, [Uri.parse(url).toString()]);
+      expect(_colorOf(tester, '@room'), _primary);
+    });
+
     testWidgets('stays plain text when the sender may not notify the room', (
       tester,
     ) async {
