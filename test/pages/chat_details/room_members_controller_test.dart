@@ -62,6 +62,21 @@ void main() {
     ),
   );
 
+  void expectNotBanned(List<String> userIds) => expect(
+    state(),
+    isA<RoomMembersFailed>()
+        .having((s) => s.action, 'action', RoomMembersAction.remove)
+        .having(
+          (s) => s.error,
+          'error',
+          isA<RoomMembersNotBannedException>().having(
+            (e) => e.userIds,
+            'userIds',
+            userIds,
+          ),
+        ),
+  );
+
   test('build_always_startsIdle', () {
     // Act
     final initial = state();
@@ -141,8 +156,9 @@ void main() {
     );
   });
 
-  test('removeMembers_whenOneNotAllowed_bansNobody', () async {
+  test('removeMembers_whenNoneAllowed_bansNobody', () async {
     // Arrange
+    denyBan(alice);
     denyBan(bob);
 
     // Act
@@ -156,6 +172,33 @@ void main() {
         userIds: anyNamed('userIds'),
       ),
     );
+  });
+
+  test('removeMembers_whenOneNotAllowed_bansTheOthers', () async {
+    // Arrange
+    denyBan(bob);
+
+    // Act
+    await controller().removeMembers([alice, bob]);
+
+    // Assert
+    verify(mockRepository.banMembers(roomId: roomId, userIds: [alice]));
+    expectNotBanned([bob]);
+  });
+
+  test('removeMembers_whenSomeFail_reportsThemWithTheNotAllowed', () async {
+    // Arrange
+    const carol = '@carol:example.com';
+    denyBan(bob);
+    when(
+      mockRepository.banMembers(roomId: roomId, userIds: [alice, carol]),
+    ).thenThrow(const RoomMembersNotBannedException([carol]));
+
+    // Act
+    await controller().removeMembers([alice, bob, carol]);
+
+    // Assert
+    expectNotBanned([bob, carol]);
   });
 
   test('unban_whenFailed_emitsFailedWithTheMessage', () async {
