@@ -14,7 +14,7 @@ class _MiniTabBar extends StatefulWidget {
   static const double _gap = 8;
 
   /// The tabs of the real bar, at its minimum item width.
-  static final List<AdaptiveDestinationEnum> _destinations =
+  static List<AdaptiveDestinationEnum> get _destinations =>
       AdaptiveDestinationEnum.visibleTabs;
   static double get _tabsWidth =>
       FloatingNavigationBar.minItemWidth * _destinations.length +
