@@ -955,7 +955,7 @@ packages:
     description:
       path: "."
       ref: master
-      resolved-ref: "333eb572c1b7c4a9116f30ccf1c70432798ab777"
+      resolved-ref: "379b8cd4dac0543e4c2d454ffcfeaa3ecf113d46"
       url: "https://github.com/linagora/emoji_mart.git"
     source: git
     version: "1.0.2"
