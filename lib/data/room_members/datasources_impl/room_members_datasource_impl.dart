@@ -56,7 +56,7 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
       }
       Logs().e('RoomMembersDatasourceImpl: Matrix error', e, s);
       Error.throwWithStackTrace(RoomMembersFailedException(e.toString()), s);
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().e('RoomMembersDatasourceImpl: failed', e, s);
       Error.throwWithStackTrace(RoomMembersFailedException(e.toString()), s);
     }

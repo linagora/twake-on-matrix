@@ -86,6 +86,17 @@ void main() {
       },
     );
 
+    test('setPowerLevel_whenProgrammingError_letsItThrough', () async {
+      // Arrange
+      when(room.setPower(any, any)).thenThrow(StateError('bug'));
+
+      // Act & Assert
+      await expectLater(
+        datasource.setPowerLevel(roomId: roomId, userId: alice, powerLevel: 80),
+        throwsA(isA<StateError>()),
+      );
+    });
+
     test('setPowerLevel_whenRoomUnknown_throwsFailed', () async {
       // Act & Assert
       await expectLater(
