@@ -100,11 +100,18 @@ class RoomDetailsMuteScenario extends BaseTestScenario {
           'the unmute',
         );
       } finally {
-        // The room push rule lives on the account: leaving the group keeps it.
-        if (room.pushRuleState != PushRuleState.notify) {
-          await room.setPushRuleState(PushRuleState.notify);
-        }
+        await _deleteRoomPushRule(room);
       }
     },
   );
+}
+
+/// The rule Mute writes lives on the account: leaving the group keeps it.
+Future<void> _deleteRoomPushRule(Room room) async {
+  try {
+    await room.client.deletePushRule(PushRuleKind.room, room.id);
+  } catch (e, s) {
+    if (e is MatrixException && e.error == MatrixError.M_NOT_FOUND) return;
+    Logs().w('Could not delete the push rule of ${room.id}', e, s);
+  }
 }
