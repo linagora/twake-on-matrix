@@ -201,8 +201,7 @@ Future<void> _tryPushHelper(
       Logs().v('Push message is a call event. Do not display.');
       return;
     }
-    // ignore: deprecated_member_use
-    l10n ??= await L10n.delegate.load(window.locale);
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
     await CallRingNotification.show(
       flutterLocalNotificationsPlugin,
       ring,
@@ -215,8 +214,7 @@ Future<void> _tryPushHelper(
     return;
   }
 
-  // ignore: deprecated_member_use
-  l10n ??= await L10n.delegate.load(window.locale);
+  l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
   await _showNotification(
     flutterLocalNotificationsPlugin,
