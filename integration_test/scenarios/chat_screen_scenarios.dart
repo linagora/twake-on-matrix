@@ -36,8 +36,8 @@ class SwipeToReplyScenario extends BaseTestScenario {
   }
 }
 
-/// Typing `@` lists every other member of the room; a prefix narrows the
-/// list and picking a member inserts the mention.
+/// Typing `@` lists every other member of the room, then `@room`; a prefix
+/// narrows the list and picking a member inserts the mention.
 class MentionSuggestionsScenario extends BaseTestScenario {
   MentionSuggestionsScenario(super.$, super.robots);
 
@@ -65,11 +65,24 @@ class MentionSuggestionsScenario extends BaseTestScenario {
     final list = $(FocusSuggestionList);
     await $.waitUntilVisible(list, timeout: const Duration(seconds: 15));
 
+    final suggestions = $.tester
+        .widget<InputBar>(find.byType(InputBar))
+        .focusSuggestionController
+        .suggestions;
     expect(
       $.tester.widget<FocusSuggestionList>(list).items.length,
-      others.length,
+      suggestions.length,
+    );
+    expect(
+      suggestions.where((s) => s['type'] == 'user').map((s) => s['mxid']),
+      unorderedEquals(others.map((m) => m.id)),
       reason: 'The suggestion list must hold every other member.',
     );
+    // We created the group, so we may notify everyone in it (D33).
+    expect(suggestions.map((s) => s['type']), [
+      ...others.map((_) => 'user'),
+      'room_mention',
+    ], reason: '@room must follow the members.');
     final scrollable = find
         .descendant(of: list, matching: find.byType(Scrollable))
         .first;
