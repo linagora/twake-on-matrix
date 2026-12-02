@@ -45,24 +45,47 @@ void main() {
     }
   });
 
-  group('canAskAtRuntime', () {
-    Future<bool> canAskOn(int? sdkInt) => NotificationPermissionDatasourceImpl(
-      androidSdkInt: () async => sdkInt,
-    ).canAskAtRuntime();
+  group('systemCanAsk', () {
+    Future<NotificationPermission> deniedOn(
+      int? sdkInt, {
+      bool rationale = true,
+    }) async => toNotificationPermission(
+      PermissionStatus.denied,
+      systemCanAsk: await NotificationPermissionDatasourceImpl(
+        androidSdkInt: () async => sdkInt,
+        shouldShowRationale: () async => rationale,
+      ).systemCanAsk(),
+    );
 
-    test('canAskAtRuntime_onAndroid12L_isFalse', () async {
-      expect(await canAskOn(32), isFalse);
+    test('systemCanAsk_onAndroid12L_opensTheSettings', () async {
+      expect(await deniedOn(32), NotificationPermission.permanentlyDenied);
     });
 
-    test('canAskAtRuntime_onAndroid13_isTrue', () async {
-      expect(await canAskOn(33), isTrue);
+    test('systemCanAsk_onAndroid13WithARationale_asksAgain', () async {
+      expect(
+        await deniedOn(33, rationale: true),
+        NotificationPermission.denied,
+      );
     });
 
-    test('canAskAtRuntime_outsideAndroid_isTrue', () async {
-      expect(await canAskOn(null), isTrue);
+    test(
+      'systemCanAsk_onAndroid13WithoutARationale_opensTheSettings',
+      () async {
+        expect(
+          await deniedOn(33, rationale: false),
+          NotificationPermission.permanentlyDenied,
+        );
+      },
+    );
+
+    test('systemCanAsk_outsideAndroid_asksAgain', () async {
+      expect(
+        await deniedOn(null, rationale: false),
+        NotificationPermission.denied,
+      );
     });
 
-    test('canAskAtRuntime_afterAFailedLookup_looksUpAgain', () async {
+    test('systemCanAsk_afterAFailedLookup_looksUpAgain', () async {
       var calls = 0;
       final datasource = NotificationPermissionDatasourceImpl(
         androidSdkInt: () async {
@@ -70,11 +93,12 @@ void main() {
           if (calls == 1) throw Exception('device info unavailable');
           return 32;
         },
+        shouldShowRationale: () async => true,
       );
 
-      await expectLater(datasource.canAskAtRuntime(), throwsException);
-      expect(await datasource.canAskAtRuntime(), isFalse);
-      expect(await datasource.canAskAtRuntime(), isFalse);
+      await expectLater(datasource.systemCanAsk(), throwsException);
+      expect(await datasource.systemCanAsk(), isFalse);
+      expect(await datasource.systemCanAsk(), isFalse);
       expect(calls, 2);
     });
   });

@@ -12,16 +12,22 @@ Future<int?> _platformAndroidSdkInt() async => PlatformInfos.isAndroid
     ? (await DeviceInfoPlugin().androidInfo).version.sdkInt
     : null;
 
+Future<bool> _platformShouldShowRationale() =>
+    Permission.notification.shouldShowRequestRationale;
+
 class NotificationPermissionDatasourceImpl
     implements NotificationPermissionDatasource {
   /// [androidSdkInt] gives null outside Android.
   NotificationPermissionDatasourceImpl({
     Future<int?> Function() androidSdkInt = _platformAndroidSdkInt,
-  }) : _androidSdkInt = androidSdkInt;
+    Future<bool> Function() shouldShowRationale = _platformShouldShowRationale,
+  }) : _androidSdkInt = androidSdkInt,
+       _shouldShowRationale = shouldShowRationale;
 
   final Future<int?> Function() _androidSdkInt;
+  final Future<bool> Function() _shouldShowRationale;
 
-  bool? _canAskAtRuntime;
+  ({int? sdkInt})? _androidVersion;
 
   @override
   Future<NotificationPermission> status() async {
@@ -40,32 +46,30 @@ class NotificationPermissionDatasourceImpl
     PermissionStatus status,
   ) async => toNotificationPermission(
     status,
-    systemCanAsk: status.isDenied ? await _systemCanAsk() : true,
+    systemCanAsk: status.isDenied ? await systemCanAsk() : true,
   );
 
-  // The app first asks through flutter_local_notifications, so
-  // permission_handler can report a plain denial after « Don't allow » twice;
-  // only the rationale tells that Android will show no dialog any more.
-  Future<bool> _systemCanAsk() async {
-    if (!await canAskAtRuntime()) return false;
-    if (!PlatformInfos.isAndroid) return true;
-    return Permission.notification.shouldShowRequestRationale;
+  /// Before Android 13 there is no dialog. From Android 13 the app first asks
+  /// through flutter_local_notifications, so permission_handler can report a
+  /// plain denial after « Don't allow » twice: only the rationale tells that
+  /// Android will show no dialog any more.
+  @visibleForTesting
+  Future<bool> systemCanAsk() async {
+    final sdkInt = await _androidSdkIntOnce();
+    if (sdkInt == null) return true;
+    if (sdkInt < _firstSdkWithRuntimeNotificationPermission) return false;
+    return _shouldShowRationale();
   }
+
+  // A failed lookup is not kept: the next call looks up again.
+  Future<int?> _androidSdkIntOnce() async =>
+      (_androidVersion ??= (sdkInt: await _androidSdkInt())).sdkInt;
 
   @override
   Future<void> openSystemSettings() async {
     if (!await openAppSettings()) {
       Logs().w('NotificationPermissionDatasource: the settings did not open');
     }
-  }
-
-  // Before Android 13 there is no dialog. A failed lookup is not kept.
-  @visibleForTesting
-  Future<bool> canAskAtRuntime() async {
-    if (_canAskAtRuntime case final cached?) return cached;
-    final sdkInt = await _androidSdkInt();
-    return _canAskAtRuntime =
-        sdkInt == null || sdkInt >= _firstSdkWithRuntimeNotificationPermission;
   }
 }
 
