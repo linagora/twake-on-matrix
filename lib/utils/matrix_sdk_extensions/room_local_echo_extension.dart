@@ -1,0 +1,144 @@
+import 'dart:convert';
+
+import 'package:matrix/matrix.dart';
+
+const String _markedUnreadType = 'm.marked_unread';
+const String _tagType = 'm.tag';
+
+/// Shows a change before the server sends it back, as `Room.markUnread` does.
+extension RoomLocalEcho on Room {
+  Future<void> echoFavourite(bool favourite) {
+    final tags = Map<String, Object?>.from(
+      roomAccountData[_tagType]?.content.tryGetMap<String, Object?>('tags') ??
+          const {},
+    );
+    if (favourite) {
+      tags[TagType.favourite] = <String, Object?>{};
+    } else {
+      tags.remove(TagType.favourite);
+    }
+    return _echo(
+      JoinedRoomUpdate(
+        accountData: [
+          BasicEvent(type: _tagType, content: {'tags': tags}),
+        ],
+      ),
+    );
+  }
+
+  Future<void> echoMarkedUnread(bool unread) => _echo(
+    JoinedRoomUpdate(
+      accountData: [
+        BasicEvent(type: _markedUnreadType, content: {'unread': unread}),
+      ],
+    ),
+  );
+
+  Future<void> echoNotificationCounts({
+    required int notificationCount,
+    required int highlightCount,
+  }) => _echo(
+    JoinedRoomUpdate(
+      unreadNotifications: UnreadNotificationCounts(
+        notificationCount: notificationCount,
+        highlightCount: highlightCount,
+      ),
+    ),
+  );
+
+  Future<void> echoPushRuleState(PushRuleState state) async {
+    final rules =
+        jsonDecode(
+              jsonEncode(
+                client.accountData[EventTypes.PushRules]?.content ?? const {},
+              ),
+            )
+            as Map<String, dynamic>;
+    final global = (rules['global'] as Map<String, dynamic>?) ?? {};
+    bool isThisRoom(Object? rule) => rule is Map && rule['rule_id'] == id;
+    final override = List<Object?>.from(global['override'] as List? ?? [])
+      ..removeWhere(isThisRoom);
+    final room = List<Object?>.from(global['room'] as List? ?? [])
+      ..removeWhere(isThisRoom);
+    final rule = {
+      'rule_id': id,
+      'actions': <Object?>[],
+      'default': false,
+      'enabled': true,
+    };
+    switch (state) {
+      case PushRuleState.notify:
+        break;
+      case PushRuleState.mentionsOnly:
+        room.add(rule);
+      case PushRuleState.dontNotify:
+        override.add({
+          ...rule,
+          'conditions': [_roomCondition.toJson()],
+        });
+    }
+    rules['global'] = global
+      ..['override'] = override
+      ..['room'] = room;
+    await client.database.transaction(
+      () => client.handleSync(
+        SyncUpdate(
+          nextBatch: '',
+          accountData: [BasicEvent(type: EventTypes.PushRules, content: rules)],
+        ),
+      ),
+    );
+  }
+
+  Future<void> sendMarkedUnread(bool unread) => client.setAccountDataPerRoom(
+    client.userID!,
+    id,
+    _markedUnreadType,
+    {'unread': unread},
+  );
+
+  Future<void> sendPushRuleState(
+    PushRuleState state, {
+    required PushRuleState from,
+  }) async {
+    if (state == from) return;
+    if (from == PushRuleState.dontNotify) {
+      await client.deletePushRule(PushRuleKind.override, id);
+    }
+    if (from == PushRuleState.mentionsOnly) {
+      await client.deletePushRule(PushRuleKind.room, id);
+    }
+    switch (state) {
+      case PushRuleState.notify:
+        break;
+      case PushRuleState.mentionsOnly:
+        await client.setPushRule(PushRuleKind.room, id, []);
+      case PushRuleState.dontNotify:
+        await client.setPushRule(
+          PushRuleKind.override,
+          id,
+          [],
+          conditions: [_roomCondition],
+        );
+    }
+  }
+
+  PushCondition get _roomCondition => PushCondition(
+    kind: PushRuleConditions.eventMatch.name,
+    key: 'room_id',
+    pattern: id,
+  );
+
+  // A joined-room update would turn an invite into a joined room.
+  Future<void> _echo(JoinedRoomUpdate update) async {
+    if (membership != Membership.join) return;
+    await client.database.transaction(
+      () => client.handleSync(
+        SyncUpdate(
+          nextBatch: '',
+          rooms: RoomsUpdate(join: {id: update}),
+        ),
+      ),
+    );
+  }
+}
