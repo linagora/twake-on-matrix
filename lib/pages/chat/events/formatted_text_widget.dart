@@ -51,11 +51,13 @@ class FormattedTextWidget extends StatelessWidget {
   }
 }
 
+final _htmlTag = RegExp(r'<[^>]{0,500}>');
+
 // Only in text, never inside a tag.
 String _highlightRoomMentions(String html, Color color) {
   final hex = (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
   return html.splitMapJoin(
-    RegExp(r'<[^>]*>'),
+    _htmlTag,
     onMatch: (tag) => tag[0]!,
     onNonMatch: (text) => text.replaceAll(
       roomMentionPattern,
