@@ -19,4 +19,16 @@ void main() {
     description: 'Searching in a chat lists every related message',
     scenarioBuilder: ($, robots) => SearchAllRelatedMessagesScenario($, robots),
   );
+
+  TestBase().runPatrolTest(
+    tags: ['chat_screen_mobile_test04'],
+    description: 'A draft is kept after leaving the chat',
+    scenarioBuilder: ($, robots) => DraftKeptScenario($, robots),
+  );
+
+  TestBase().runPatrolTest(
+    tags: ['chat_screen_mobile_test05'],
+    description: 'Tapping the quote of a reply jumps to the quoted message',
+    scenarioBuilder: ($, robots) => JumpToRepliedMessageScenario($, robots),
+  );
 }
