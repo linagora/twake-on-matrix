@@ -20,6 +20,8 @@ enum MessageContextMenuAction {
   /// Select mode with every image of an album.
   selectAll,
   pin,
+  save,
+  unsave,
   saveToDownload,
   saveToGallery,
   trySendAgain;
@@ -52,6 +54,12 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.pin:
         Navigator.of(context).pop('pin');
+        break;
+      case MessageContextMenuAction.save:
+        Navigator.of(context).pop('save');
+        break;
+      case MessageContextMenuAction.unsave:
+        Navigator.of(context).pop('unsave');
         break;
       case MessageContextMenuAction.saveToDownload:
         Navigator.of(context).pop('saveToDownload');
@@ -94,6 +102,10 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.selectAllImages;
       case MessageContextMenuAction.pin:
         return event.isPinned ? L10n.of(context)!.unpin : L10n.of(context)!.pin;
+      case MessageContextMenuAction.save:
+        return L10n.of(context)!.saveMessage;
+      case MessageContextMenuAction.unsave:
+        return L10n.of(context)!.unsaveMessage;
       case MessageContextMenuAction.saveToDownload:
         return L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
@@ -136,6 +148,10 @@ enum MessageContextMenuAction {
         return Icons.library_add_check_outlined;
       case MessageContextMenuAction.pin:
         return event.isPinned ? null : Icons.push_pin_outlined;
+      case MessageContextMenuAction.save:
+        return Icons.bookmark_border;
+      case MessageContextMenuAction.unsave:
+        return Icons.bookmark;
       case MessageContextMenuAction.saveToDownload:
         return Icons.download_outlined;
       case MessageContextMenuAction.saveToGallery:
@@ -167,6 +183,8 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.report:
       case MessageContextMenuAction.select:
       case MessageContextMenuAction.selectAll:
+      case MessageContextMenuAction.save:
+      case MessageContextMenuAction.unsave:
       case MessageContextMenuAction.saveToDownload:
       case MessageContextMenuAction.saveToGallery:
       case MessageContextMenuAction.delete:

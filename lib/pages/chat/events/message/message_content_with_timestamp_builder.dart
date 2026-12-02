@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
+import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/reply_content_widget.dart';
@@ -269,6 +272,10 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      _isSaved(event)
+          ? MessageContextMenuAction.unsave
+          : MessageContextMenuAction.save,
     if (PlatformInfos.isAndroid) ...[
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
@@ -277,6 +284,32 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  bool _isSaved(Event event) => ref
+      .read(savedMessagesRepositoryProvider)
+      .readSavedMessages()
+      .any(
+        (saved) =>
+            saved.isMessage(roomId: event.room.id, eventId: event.eventId),
+      );
+
+  Future<void> _setSaved(
+    BuildContext context,
+    Event event, {
+    required bool isSaved,
+  }) async {
+    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    try {
+      await setMessageSaved.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        isSaved: isSaved,
+      );
+    } on SavedMessagesException {
+      if (!context.mounted) return;
+      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+    }
+  }
 
   // TODO: [transitional]
   final UploadManager _uploadManager = getIt.get<UploadManager>();
@@ -595,6 +628,12 @@ class _MessageContentWithTimestampBuilderState
         case 'pin':
           widget.onPin?.call(event);
           break;
+        case 'save':
+          unawaited(_setSaved(context, event, isSaved: true));
+          break;
+        case 'unsave':
+          unawaited(_setSaved(context, event, isSaved: false));
+          break;
         case 'saveToDownload':
           widget.saveToDownload?.call(event);
           break;
@@ -658,6 +697,8 @@ class _MessageContentWithTimestampBuilderState
         widget.onStartThread?.call(targets.single);
       case MessageContextMenuAction.copyLink ||
           MessageContextMenuAction.editHistory ||
+          MessageContextMenuAction.save ||
+          MessageContextMenuAction.unsave ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;

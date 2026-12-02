@@ -4014,5 +4014,35 @@
   "@seeOlderMessages": {
     "type": "text",
     "placeholders": {}
+  },
+  "saveMessage": "Save",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Remove from saved",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Saved",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "saved",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Message not in the history loaded here.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Nothing saved yet.",
+  "@activityNothingSaved": {
+    "type": "text",
+    "placeholders": {}
   }
 }
