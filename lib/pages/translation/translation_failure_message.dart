@@ -16,6 +16,7 @@ class TranslationFailureMessage {
   String _ofTranslation(L10n l10n, TranslationException error) =>
       switch (error) {
         TranslationNotAllowed() => l10n.scribeNotOffered,
+        AutoTranslateSaveFailed() => l10n.autoTranslateSaveFailed,
       };
 
   String _ofScribe(L10n l10n, ScribeException error) => switch (error) {
