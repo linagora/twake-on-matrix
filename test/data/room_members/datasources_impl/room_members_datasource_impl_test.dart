@@ -110,10 +110,10 @@ void main() {
     });
   });
 
-  group('removeMembers', () {
-    test('removeMembers_always_bansEveryUser', () async {
+  group('banMembers', () {
+    test('banMembers_always_bansEveryUser', () async {
       // Act
-      await datasource.removeMembers(roomId: roomId, userIds: [alice, bob]);
+      await datasource.banMembers(roomId: roomId, userIds: [alice, bob]);
 
       // Assert
       verify(room.ban(alice)).called(1);
@@ -121,7 +121,7 @@ void main() {
       verifyNever(room.setPower(any, any));
     });
 
-    test('removeMembers_whenForbidden_throwsPermissionDenied', () async {
+    test('banMembers_whenForbidden_throwsPermissionDenied', () async {
       // Arrange
       when(room.ban(bob)).thenThrow(
         MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
@@ -129,7 +129,7 @@ void main() {
 
       // Act & Assert
       await expectLater(
-        datasource.removeMembers(roomId: roomId, userIds: [alice, bob]),
+        datasource.banMembers(roomId: roomId, userIds: [alice, bob]),
         throwsA(isA<RoomMembersPermissionDeniedException>()),
       );
     });

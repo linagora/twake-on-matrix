@@ -110,7 +110,7 @@ void main() {
 
     // Assert
     verify(
-      mockRepository.removeMembers(roomId: roomId, userIds: [alice, bob]),
+      mockRepository.banMembers(roomId: roomId, userIds: [alice, bob]),
     ).called(1);
     expect(state(), const RoomMembersState.done(RoomMembersAction.remove));
   });
@@ -122,7 +122,30 @@ void main() {
     // Assert
     expect(state(), const RoomMembersState.idle());
     verifyNever(
-      mockRepository.removeMembers(
+      mockRepository.banMembers(
+        roomId: anyNamed('roomId'),
+        userIds: anyNamed('userIds'),
+      ),
+    );
+  });
+
+  test('removeMembers_whenOneNotAllowed_bansNobody', () async {
+    // Arrange
+    when(mockRepository.canBan(roomId: roomId, userId: bob)).thenReturn(false);
+
+    // Act
+    await controller().removeMembers([alice, bob]);
+
+    // Assert
+    expect(
+      state(),
+      const RoomMembersState.failed(
+        RoomMembersAction.remove,
+        RoomMembersPermissionDeniedException(),
+      ),
+    );
+    verifyNever(
+      mockRepository.banMembers(
         roomId: anyNamed('roomId'),
         userIds: anyNamed('userIds'),
       ),

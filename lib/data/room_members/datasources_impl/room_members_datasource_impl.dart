@@ -15,7 +15,7 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
   }) => _guard(() => _room(roomId).setPower(userId, powerLevel));
 
   @override
-  Future<void> removeMembers({
+  Future<void> banMembers({
     required String roomId,
     required List<String> userIds,
   }) => _guard(() async {

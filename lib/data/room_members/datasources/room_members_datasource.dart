@@ -5,7 +5,7 @@ abstract class RoomMembersDatasource {
     required int powerLevel,
   });
 
-  Future<void> removeMembers({
+  Future<void> banMembers({
     required String roomId,
     required List<String> userIds,
   });

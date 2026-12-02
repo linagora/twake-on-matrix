@@ -14,7 +14,7 @@ class FakeRoomMembersRepository implements RoomMembersRepository {
   }) => pending.future;
 
   @override
-  Future<void> removeMembers({
+  Future<void> banMembers({
     required String roomId,
     required List<String> userIds,
   }) => pending.future;

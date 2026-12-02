@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
-import 'package:twake_chat/domain/room_members/usecases/remove_members_usecase.provider.dart';
+import 'package:twake_chat/domain/room_members/usecases/ban_members_usecase.provider.dart';
 import 'package:twake_chat/domain/room_members/usecases/set_member_power_level_usecase.provider.dart';
 import 'package:twake_chat/domain/room_members/usecases/unban_member_usecase.provider.dart';
 import 'package:twake_chat/pages/chat_details/room_members_state.dart';
@@ -26,7 +26,7 @@ class RoomMembersController extends _$RoomMembersController {
     return _run(
       RoomMembersAction.remove,
       () => ref
-          .read(removeMembersUseCaseProvider)
+          .read(banMembersUseCaseProvider)
           .execute(roomId: roomId, userIds: userIds),
     );
   }
