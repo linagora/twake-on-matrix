@@ -40,8 +40,8 @@ class FloatingNavigationBar extends StatelessWidget {
   final Widget? searchSuffix;
 
   static const double height = 56;
-  static const double _innerPadding = 4;
-  static const double _minItemWidth = 82;
+  static const double innerPadding = 4;
+  static const double minItemWidth = 82;
   static const double _labelSpacing = 16;
   static const double _sideMargin = 16;
   static const double _topMargin = 8;
@@ -67,7 +67,7 @@ class FloatingNavigationBar extends StatelessWidget {
 
   double _itemWidth(BuildContext context, Iterable<String> labels) {
     final style = DefaultTextStyle.of(context).style.merge(_labelStyle);
-    return labels.fold(_minItemWidth, (widest, label) {
+    return labels.fold(minItemWidth, (widest, label) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
         textDirection: Directionality.of(context),
@@ -154,11 +154,11 @@ class FloatingNavigationBar extends StatelessWidget {
             final searchButtonRoom = hasSearch ? height + _searchGap : 0;
             final itemWidth = math.min(
               _itemWidth(context, labels),
-              (constraints.maxWidth - 2 * _innerPadding - searchButtonRoom) /
+              (constraints.maxWidth - 2 * innerPadding - searchButtonRoom) /
                   destinations.length,
             );
             final tabsCapsule = FloatingCapsule(
-              padding: const EdgeInsets.all(_innerPadding),
+              padding: const EdgeInsets.all(innerPadding),
               child: _Items(
                 destinations: destinations,
                 labels: labels,
@@ -171,7 +171,7 @@ class FloatingNavigationBar extends StatelessWidget {
               return Center(heightFactor: 1, child: tabsCapsule);
             }
             final tabsWidth =
-                itemWidth * destinations.length + 2 * _innerPadding;
+                itemWidth * destinations.length + 2 * innerPadding;
             final fieldWidth = constraints.maxWidth - _searchGap - height;
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -386,8 +386,7 @@ class _Items extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height:
-          FloatingNavigationBar.height -
-          2 * FloatingNavigationBar._innerPadding,
+          FloatingNavigationBar.height - 2 * FloatingNavigationBar.innerPadding,
       width: itemWidth * destinations.length,
       child: Stack(
         children: [

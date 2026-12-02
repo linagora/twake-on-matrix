@@ -434,10 +434,12 @@ mixin class ContactsViewControllerMixin {
   /// Renders the store snapshot already loaded, so a reopened tab shows its
   /// contacts on the first frame instead of waiting for the listener.
   void seedContactsFromStore(BuildContext context) {
-    if (!_syncUnifiedContacts(context)) return;
+    final storeReady = _syncUnifiedContacts(context);
     final keyword = _debouncer.value.trim();
-    _refreshContacts(keyword);
-    _refreshPhoneBookContacts(keyword);
+    if (storeReady) {
+      _refreshContacts(keyword);
+      _refreshPhoneBookContacts(keyword);
+    }
   }
 
   /// Copies the store snapshot. False while the store has not emitted yet:
@@ -455,10 +457,12 @@ mixin class ContactsViewControllerMixin {
     required Client client,
     required MatrixLocalizations matrixLocalizations,
   }) {
-    if (!_syncUnifiedContacts(context)) return;
+    final storeReady = _syncUnifiedContacts(context);
     final keyword = _debouncer.value.trim();
-    _refreshContacts(keyword);
-    _refreshPhoneBookContacts(keyword);
+    if (storeReady) {
+      _refreshContacts(keyword);
+      _refreshPhoneBookContacts(keyword);
+    }
     if (enableRecentContacts) {
       _refreshRecentContacts(
         context: context,

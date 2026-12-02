@@ -11,10 +11,15 @@ class _MiniTabBar extends StatefulWidget {
   final bool animated;
 
   static const double _height = FloatingNavigationBar.height;
-  static const double _tabWidth = 72;
   static const double _gap = 8;
-  static const double _tabsWidth = _tabWidth * 4 + 8;
-  static const double _width = _tabsWidth + _gap + _height;
+
+  /// The tabs of the real bar, at its minimum item width.
+  static final List<AdaptiveDestinationEnum> _destinations =
+      AdaptiveDestinationEnum.visibleTabs;
+  static double get _tabsWidth =>
+      FloatingNavigationBar.minItemWidth * _destinations.length +
+      2 * FloatingNavigationBar.innerPadding;
+  static double get _width => _tabsWidth + _gap + _height;
 
   /// Closed, opening, open, closing: the loop of the demo.
   static final Animatable<double> _progress = TweenSequence<double>([
@@ -76,57 +81,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
-    final labelStyle = LinagoraTextStyle.material().labelMedium;
-    const icons = {
-      AdaptiveDestinationEnum.contacts: Icons.people,
-      AdaptiveDestinationEnum.rooms: Icons.chat_bubble,
-      AdaptiveDestinationEnum.activity: Icons.notifications,
-      AdaptiveDestinationEnum.settings: Icons.settings,
-    };
-    final tabs = FloatingCapsule(
-      padding: const EdgeInsets.all(4),
-      child: SizedBox(
-        width: _MiniTabBar._tabWidth * icons.length,
-        height: _MiniTabBar._height - 8,
-        child: Row(
-          children: [
-            for (final MapEntry(key: destination, value: icon) in icons.entries)
-              Container(
-                width: _MiniTabBar._tabWidth,
-                decoration: destination == AdaptiveDestinationEnum.rooms
-                    ? ShapeDecoration(
-                        color: colors.surface,
-                        shape: const StadiumBorder(),
-                      )
-                    : null,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    TwakeNavigationIcon(
-                      icon: icon,
-                      isSelected: destination == AdaptiveDestinationEnum.rooms,
-                      color: colors.onSurface,
-                    ),
-                    Text(
-                      destination.label(l10n),
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.clip,
-                      style: labelStyle.copyWith(
-                        color: destination == AdaptiveDestinationEnum.rooms
-                            ? colors.primary
-                            : colors.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
+    final tabs = _tabs(context);
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -148,80 +103,152 @@ class _MiniTabBarState extends State<_MiniTabBar>
     );
   }
 
+  Widget _tabs(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    final colors = LinagoraSysColors.material();
+    final labelStyle = LinagoraTextStyle.material().labelMedium;
+    return FloatingCapsule(
+      padding: const EdgeInsets.all(FloatingNavigationBar.innerPadding),
+      child: SizedBox(
+        width:
+            FloatingNavigationBar.minItemWidth *
+            _MiniTabBar._destinations.length,
+        height: _MiniTabBar._height - 2 * FloatingNavigationBar.innerPadding,
+        child: Row(
+          children: [
+            for (final destination in _MiniTabBar._destinations)
+              _tab(destination, destination.label(l10n), colors, labelStyle),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _tab(
+    AdaptiveDestinationEnum destination,
+    String label,
+    LinagoraSysColors colors,
+    TextStyle labelStyle,
+  ) {
+    final selected = destination == AdaptiveDestinationEnum.rooms;
+    return Container(
+      width: FloatingNavigationBar.minItemWidth,
+      decoration: selected
+          ? ShapeDecoration(color: colors.surface, shape: const StadiumBorder())
+          : null,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          TwakeNavigationIcon(
+            icon: _icons[destination]!,
+            isSelected: selected,
+            color: colors.onSurface,
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.clip,
+            style: labelStyle.copyWith(
+              color: selected ? colors.primary : colors.onSurface,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const _icons = {
+    AdaptiveDestinationEnum.contacts: Icons.people,
+    AdaptiveDestinationEnum.rooms: Icons.chat_bubble,
+    AdaptiveDestinationEnum.activity: Icons.notifications,
+    AdaptiveDestinationEnum.settings: Icons.settings,
+  };
+
   Widget _withSearch(BuildContext context, Widget tabs, double progress) {
     const height = _MiniTabBar._height;
     const gap = _MiniTabBar._gap;
-    const tabsWidth = _MiniTabBar._tabsWidth;
-    const fieldWidth = _MiniTabBar._width - gap - height;
-    final colors = LinagoraSysColors.material();
-    final open = progress > 0.5;
-    Widget reveal(double width, double fullWidth, double opacity, Widget c) =>
-        SizedBox(
-          width: width,
-          height: height,
-          child: ClipRect(
-            clipBehavior: width < fullWidth ? Clip.hardEdge : Clip.none,
-            child: OverflowBox(
-              alignment: AlignmentDirectional.centerStart,
-              minWidth: fullWidth,
-              maxWidth: fullWidth,
-              child: Opacity(opacity: opacity.clamp(0, 1), child: c),
-            ),
-          ),
-        );
+    final tabsWidth = _MiniTabBar._tabsWidth;
+    final fieldWidth = _MiniTabBar._width - gap - height;
     return Row(
       children: [
         if (progress < 1) ...[
-          reveal(tabsWidth * (1 - progress), tabsWidth, 1 - progress, tabs),
+          _reveal(tabsWidth * (1 - progress), tabsWidth, 1 - progress, tabs),
           SizedBox(width: gap * (1 - progress)),
         ],
         SizedBox(
           width: lerpDouble(height, fieldWidth, progress),
           height: height,
           child: FloatingCapsule(
-            child: open
-                ? OverflowBox(
-                    alignment: AlignmentDirectional.centerStart,
-                    minWidth: fieldWidth,
-                    maxWidth: fieldWidth,
-                    child: Row(
-                      key: const ValueKey(
-                        'personalize-mini-search-field-bottom',
-                      ),
-                      spacing: 8,
-                      children: [
-                        const SizedBox(width: 8),
-                        Icon(Icons.search, color: colors.onSurface),
-                        Text(
-                          L10n.of(context)!.search,
-                          style: LinagoraTextStyle.material().bodyLarge
-                              .copyWith(color: colors.onSurfaceVariant),
-                        ),
-                      ],
-                    ),
-                  )
+            child: progress > 0.5
+                ? _searchField(context, fieldWidth)
                 : Icon(
                     Icons.search,
                     key: const ValueKey('personalize-mini-search-button'),
-                    color: colors.onSurface,
+                    color: LinagoraSysColors.material().onSurface,
                   ),
           ),
         ),
         if (progress > 0) ...[
           SizedBox(width: gap * progress),
-          reveal(
+          _reveal(
             height * progress,
             height,
             progress,
             FloatingCapsule(
               child: SizedBox.square(
                 dimension: height,
-                child: Icon(Icons.close, color: colors.onSurface),
+                child: Icon(
+                  Icons.close,
+                  color: LinagoraSysColors.material().onSurface,
+                ),
               ),
             ),
           ),
         ],
       ],
+    );
+  }
+
+  Widget _reveal(
+    double width,
+    double fullWidth,
+    double opacity,
+    Widget child,
+  ) => SizedBox(
+    width: width,
+    height: _MiniTabBar._height,
+    child: ClipRect(
+      clipBehavior: width < fullWidth ? Clip.hardEdge : Clip.none,
+      child: OverflowBox(
+        alignment: AlignmentDirectional.centerStart,
+        minWidth: fullWidth,
+        maxWidth: fullWidth,
+        child: Opacity(opacity: opacity.clamp(0, 1), child: child),
+      ),
+    ),
+  );
+
+  Widget _searchField(BuildContext context, double fieldWidth) {
+    final colors = LinagoraSysColors.material();
+    return OverflowBox(
+      alignment: AlignmentDirectional.centerStart,
+      minWidth: fieldWidth,
+      maxWidth: fieldWidth,
+      child: Row(
+        key: const ValueKey('personalize-mini-search-field-bottom'),
+        spacing: 8,
+        children: [
+          const SizedBox(width: 8),
+          Icon(Icons.search, color: colors.onSurface),
+          Text(
+            L10n.of(context)!.search,
+            style: LinagoraTextStyle.material().bodyLarge.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
