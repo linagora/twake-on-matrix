@@ -15,7 +15,12 @@ mixin RetryTextMessageMixin {
     }
 
     final room = event.room;
-    final messageBody = event.body;
+    final quotedEventId = event.inReplyToEventId(includingFallback: false);
+    // The stored body of a reply holds the quote as text: the send adds it
+    // again.
+    final messageBody = event.calcUnlocalizedBody(
+      hideReply: quotedEventId != null,
+    );
 
     if (messageBody.isEmpty) {
       Logs().w('RetryTextMessageMixin: Message body is empty');
@@ -35,7 +40,6 @@ mixin RetryTextMessageMixin {
               ?.tryGetMap<String, Object?>('m.in_reply_to')
               ?.tryGet<String>('event_id');
 
-    final quotedEventId = event.inReplyToEventId(includingFallback: false);
     if (quotedEventId != null) {
       replyEvent = await room.getEventById(quotedEventId);
     } else if (event.relationshipType == RelationshipTypes.edit &&
