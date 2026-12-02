@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_drawings.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 
 // The drawing of the « search bar » step must look like the real phone chat
 // list (FloatingNavigationBar): a floating capsule of tabs and, for the
@@ -90,13 +92,7 @@ Future<void> _leave(WidgetTester tester) async {
 
 const _body = PersonalizeStepBody(step: PersonalizeStep.searchBar);
 
-void main() {
-  setUpAll(() {
-    if (!getIt.isRegistered<ResponsiveUtils>()) {
-      getIt.registerSingleton(ResponsiveUtils());
-    }
-  });
-
+void _startFlowTests() {
   group('start flow, search bar step', () {
     testWidgets('the bottom bar draws the tab capsule and a round search '
         'button, no field at the top', (tester) async {
@@ -160,7 +156,9 @@ void main() {
       await _leave(tester);
     });
   });
+}
 
+void _cardsTests() {
   group('settings, search bar cards', () {
     const cards = PersonalizeStepCards(step: PersonalizeStep.searchBar);
 
@@ -197,4 +195,59 @@ void main() {
       await _leave(tester);
     });
   });
+}
+
+void _destinationsTests() {
+  final l10n = lookupL10n(const Locale('en'));
+  final activity = find.descendant(
+    of: find.byKey(_tabs),
+    matching: find.text(AdaptiveDestinationEnum.activity.label(l10n)),
+  );
+  final saved = AppConfig.threadsEnabled;
+  tearDown(() => AppConfig.threadsEnabled = saved);
+
+  group('drawn tabs show the destinations of the real bar', () {
+    testWidgets('threads on: the Activity tab is drawn', (tester) async {
+      AppConfig.threadsEnabled = true;
+      await _pump(tester, _body, style: 'bottomBar');
+
+      expect(activity, findsOneWidget);
+      await _leave(tester);
+    });
+
+    testWidgets('threads off: no Activity tab, as in the real bar', (
+      tester,
+    ) async {
+      AppConfig.threadsEnabled = false;
+      await _pump(tester, _body, style: 'bottomBar');
+
+      expect(activity, findsNothing);
+      for (final tab in [
+        AdaptiveDestinationEnum.contacts,
+        AdaptiveDestinationEnum.rooms,
+        AdaptiveDestinationEnum.settings,
+      ]) {
+        expect(
+          find.descendant(
+            of: find.byKey(_tabs),
+            matching: find.text(tab.label(l10n)),
+          ),
+          findsOneWidget,
+        );
+      }
+      await _leave(tester);
+    });
+  });
+}
+
+void main() {
+  setUpAll(() {
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
+  });
+
+  _startFlowTests();
+  _cardsTests();
+  _destinationsTests();
 }
