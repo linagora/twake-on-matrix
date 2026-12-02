@@ -16,6 +16,7 @@ class ChatDetailsAppBar extends StatefulWidget {
     required this.muteNotifier,
     this.onSearch,
     this.onMessage,
+    this.onShare,
     required this.tabList,
     required this.tabController,
     required this.innerBoxIsScrolled,
@@ -28,6 +29,7 @@ class ChatDetailsAppBar extends StatefulWidget {
   /// `null` where there is nothing to search: a space.
   final VoidCallback? onSearch;
   final VoidCallback? onMessage;
+  final VoidCallback? onShare;
   final bool innerBoxIsScrolled;
   final List<ChatDetailsPage> tabList;
   final TabController? tabController;
@@ -118,6 +120,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                         maxGroupInfoHeight: maxGroupInfoHeight,
                         onMessage: widget.onMessage,
                         onSearch: widget.onSearch,
+                        onShare: widget.onShare,
                         onToggleNotification: widget.onToggleNotification,
                         muteNotifier: widget.muteNotifier,
                         onGroupInfoTap: _handleGroupInfoTap,

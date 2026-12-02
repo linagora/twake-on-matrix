@@ -6,6 +6,7 @@ import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.da
 import 'package:twake_chat/data/datasource_impl/spaces/space_relations.dart';
 import 'package:twake_chat/domain/exception/spaces/space_exception.dart';
 import 'package:twake_chat/domain/spaces/new_space.dart';
+import 'package:twake_chat/domain/spaces/policy/managed_space_alias_policy.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/space_models.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extension.dart';
@@ -22,8 +23,8 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   /// Spec: [`/hierarchy`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv1roomsroomidhierarchy).
   static const int _hierarchyLimit = 100;
 
-  /// The rooms of a Twake Space space, whose members are managed over there.
-  static const String _managedAliasPrefix = '#twake-space-';
+  static const ManagedSpaceAliasPolicy _managedSpaceAlias =
+      ManagedSpaceAliasPolicy();
 
   static const Duration _changesRate = Duration(seconds: 1);
 
@@ -113,7 +114,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
     memberCount: room.summary.mJoinedMemberCount ?? 0,
     isPublic: room.joinRules == JoinRules.public,
     canInvite:
-        room.canInvite && !room.canonicalAlias.startsWith(_managedAliasPrefix),
+        room.canInvite && !_managedSpaceAlias.isManaged(room.canonicalAlias),
     canAddChildren: room.canChangeStateEvent(EventTypes.SpaceChild),
     avatar: room.avatar,
     topic: room.topic,

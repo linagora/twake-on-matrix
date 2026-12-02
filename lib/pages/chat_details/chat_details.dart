@@ -5,14 +5,17 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
+import 'package:twake_chat/pages/chat_details/providers/room_link_provider.dart';
+import 'package:twake_chat/presentation/extensions/chat/copy_message_link_extension.dart';
 import 'package:twake_chat/presentation/enum/chat/chat_details_screen_enum.dart';
 import 'package:twake_chat/presentation/mixins/chat_details_tab_mixin.dart';
 import 'package:twake_chat/presentation/mixins/handle_video_download_mixin.dart';
 import 'package:twake_chat/presentation/mixins/leave_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/play_video_action_mixin.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
-import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/extension/share_position_origin_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
@@ -21,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
+import 'package:share_plus/share_plus.dart';
 
 enum AliasActions { copy, delete, setCanonical }
 
@@ -151,9 +155,22 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
     );
   }
 
-  void onTapInviteLink(BuildContext context, String inviteLink) async {
-    await TwakeClipboard.instance.copyText(inviteLink);
-    TwakeSnackBar.show(context, L10n.of(context)!.copiedToClipboard);
+  Future<void> onTapShareLink() async {
+    final link = ref.read(
+      roomLinkProvider(roomId: roomId, alias: room?.canonicalAlias),
+    );
+    if (!PlatformInfos.isMobile) {
+      await context.copyMessageLink(link);
+      return;
+    }
+    final origin = context.sharePositionOrigin;
+    try {
+      await Share.share(link, sharePositionOrigin: origin);
+    } on Exception catch (e) {
+      Logs().w('ChatDetailsController.onTapShareLink', e);
+      if (!mounted) return;
+      await context.copyMessageLink(link);
+    }
   }
 
   @override
