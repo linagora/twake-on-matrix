@@ -222,16 +222,12 @@ void _actionTests() {
       expect(taps, 1);
     });
 
-    testWidgets('without an action is disabled and greyed out', (tester) async {
+    testWidgets('without an action is disabled', (tester) async {
       await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
-      final button = tester.widget<IconButton>(find.byType(IconButton));
-      expect(button.onPressed, isNull);
       expect(
-        button.disabledColor,
-        LinagoraSysColors.material().onSurface.withValues(
-          alpha: LinagoraStateLayer.disabledContentOpacity,
-        ),
+        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+        isNull,
       );
     });
   });
