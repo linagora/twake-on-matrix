@@ -53,15 +53,18 @@ Future<void> _pump(WidgetTester tester, Event event) => tester.pumpWidget(
   ),
 );
 
-Color? _colorOf(WidgetTester tester, String text) {
-  Color? color;
+Color? _colorOf(WidgetTester tester, String text) =>
+    _colorsOf(tester, text).nonNulls.firstOrNull;
+
+List<Color?> _colorsOf(WidgetTester tester, String text) {
+  final colors = <Color?>[];
   for (final richText in tester.widgetList<RichText>(find.byType(RichText))) {
     richText.text.visitChildren((span) {
-      if (span is TextSpan && span.text == text) color = span.style?.color;
-      return color == null;
+      if (span is TextSpan && span.text == text) colors.add(span.style?.color);
+      return true;
     });
   }
-  return color;
+  return colors;
 }
 
 void main() {
@@ -147,6 +150,29 @@ void main() {
       );
 
       expect(_colorOf(tester, '@room'), _primary);
+    });
+
+    testWidgets('stays as typed inside code', (tester) async {
+      await _pump(
+        tester,
+        _event(
+          room,
+          sender: _admin,
+          content: {
+            ...roomMention,
+            'format': 'org.matrix.custom.html',
+            'formatted_body':
+                '@room see <code>@room</code> and '
+                '<pre><code class="language-dart">@room</code></pre>',
+          },
+        ),
+      );
+
+      expect(_colorsOf(tester, '@room'), [
+        _primary,
+        isNot(_primary),
+        isNot(_primary),
+      ]);
     });
 
     testWidgets('stays plain text when the sender may not notify the room', (

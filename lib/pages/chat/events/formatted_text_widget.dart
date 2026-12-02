@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:twake_chat/pages/chat/events/html_message.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -51,17 +52,26 @@ class FormattedTextWidget extends StatelessWidget {
   }
 }
 
-final _htmlTag = RegExp(r'<[^>]{0,500}>');
+final _htmlTag = RegExp(r'<(/?)(\w{0,10})[^>]{0,500}>');
 
-// Only in text, never inside a tag.
+// Only in text, never inside a tag or a code block.
 String _highlightRoomMentions(String html, Color color) {
   final hex = (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
+  var codeDepth = 0;
   return html.splitMapJoin(
     _htmlTag,
-    onMatch: (tag) => tag[0]!,
-    onNonMatch: (text) => text.replaceAll(
-      roomMentionPattern,
-      '<span data-mx-color="#$hex">@room</span>',
-    ),
+    onMatch: (tag) {
+      final name = tag[2]!.toLowerCase();
+      if (name == 'code' || name == 'pre') {
+        codeDepth = max(0, codeDepth + (tag[1]!.isEmpty ? 1 : -1));
+      }
+      return tag[0]!;
+    },
+    onNonMatch: (text) => codeDepth > 0
+        ? text
+        : text.replaceAll(
+            roomMentionPattern,
+            '<span data-mx-color="#$hex">@room</span>',
+          ),
   );
 }
