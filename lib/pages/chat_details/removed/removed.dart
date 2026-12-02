@@ -105,11 +105,11 @@ class RemovedController extends ConsumerState<Removed>
         refreshRemoved();
       case RoomMembersFailed(action: RoomMembersAction.unban, :final error):
         TwakeDialog.hideLoadingDialog(context);
+        final l10n = L10n.of(context)!;
         TwakeSnackBar.show(context, switch (error) {
-          RoomMembersFailedException(:final message) => message,
-          RoomMembersPermissionDeniedException() => L10n.of(
-            context,
-          )!.permissionErrorUnbanUser,
+          RoomMembersFailedException() => l10n.oopsSomethingWentWrong,
+          RoomMembersPermissionDeniedException() =>
+            l10n.permissionErrorUnbanUser,
         });
       case RoomMembersIdle()
           when previous == const RoomMembersState.busy(RoomMembersAction.unban):

@@ -159,6 +159,30 @@ void main() {
     );
   });
 
+  testWidgets('a server error shows a generic message, not its text', (
+    tester,
+  ) async {
+    final controller = await _pumpDetails(tester, repository);
+
+    final change = controller.changeRole(userId: _alice, powerLevel: 80);
+    await _settleDialog(tester);
+    repository.pending.completeError(
+      const RoomMembersFailedException('M_UNKNOWN: boom'),
+    );
+    await change;
+    await _settleDialog(tester);
+
+    expect(find.textContaining('boom'), findsNothing);
+    expect(
+      find.text(
+        L10n.of(
+          tester.element(find.byType(ChatDetails)),
+        )!.oopsSomethingWentWrong,
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a forbidden removal shows the ban permission error', (
     tester,
   ) async {

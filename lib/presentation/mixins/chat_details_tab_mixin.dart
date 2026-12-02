@@ -484,7 +484,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   ) {
     final l10n = L10n.of(context)!;
     final message = switch (error) {
-      RoomMembersFailedException(:final message) => message,
+      RoomMembersFailedException() => l10n.oopsSomethingWentWrong,
       RoomMembersPermissionDeniedException()
           when action == RoomMembersAction.remove =>
         l10n.permissionErrorBanUser,
