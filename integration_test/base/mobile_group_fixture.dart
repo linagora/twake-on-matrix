@@ -180,6 +180,16 @@ Future<void> prepareMobileReceiverMessages(
   }
 }
 
+/// The full Matrix ID of the configured receiver, on the server of
+/// [currentUserId] when the define gives a bare localpart.
+String receiverMatrixId(String? currentUserId) {
+  const receiver = String.fromEnvironment('Receiver');
+  if (receiver.isEmpty) {
+    throw StateError('Missing required --dart-define=Receiver');
+  }
+  return _qualifiedMatrixId(receiver, currentUserId);
+}
+
 String _qualifiedMatrixId(String receiver, String? currentUserId) {
   if (receiver.startsWith('@') && receiver.contains(':')) return receiver;
 

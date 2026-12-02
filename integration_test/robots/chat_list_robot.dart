@@ -5,6 +5,7 @@ import 'package:twake_chat/pages/chat_draft/draft_chat_view.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_bottom_navigator.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_subtitle.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
+import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 import 'package:twake_chat/pages/search/search_view.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/pages/chat_list/slidable_chat_list_item.dart';
@@ -228,6 +229,12 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
     await _enterSelectionMode(item);
     await selectionAction(label).tap();
     await waitUntilAbsent($, $(ChatListBottomNavigator));
+  }
+
+  /// Selects the pill [label] above the list.
+  Future<void> selectFilter(String label) async {
+    await $(RoomListFilterPills).$(label).tap();
+    await $.pump(const Duration(milliseconds: 500));
   }
 
   bool isChatMuted(String title) => getChatGroupByTitle(

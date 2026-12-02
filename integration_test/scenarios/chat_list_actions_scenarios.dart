@@ -64,6 +64,46 @@ class MarkChatUnreadFromListScenario extends BaseTestScenario {
   );
 }
 
+/// The Unread pill of the chat list keeps a chat only while it is unread;
+/// All shows it again.
+class UnreadFilterScenario extends BaseTestScenario {
+  UnreadFilterScenario(super.$, super.robots);
+
+  @override
+  Future<void> runTestLogic() => runInThrowawayRoom(
+    this,
+    titlePrefix: 'Filter unread',
+    body: (room) async {
+      final list = ChatListRobot($);
+      final row = list.getChatGroupByTitle(room.name).root;
+      await room.markUnread(true);
+      await waitForSync(this, () => room.markedUnread, 'the unread mark');
+
+      await _withFilter(list, 'Unread', () async {
+        await $.waitUntilVisible(row, timeout: _timeout);
+        await room.markUnread(false);
+        await waitForSync(this, () => !room.markedUnread, 'no unread mark');
+        await list.waitUntilAbsent($, row, timeout: _timeout);
+      });
+      await $.waitUntilExists(row, timeout: _timeout);
+    },
+  );
+
+  /// Runs [body] with the chip [label] selected, then goes back to All.
+  Future<void> _withFilter(
+    ChatListRobot list,
+    String label,
+    Future<void> Function() body,
+  ) async {
+    await list.selectFilter(label);
+    try {
+      await body();
+    } finally {
+      await list.selectFilter('All');
+    }
+  }
+}
+
 Future<void> _pollRow(
   BaseTestScenario scenario,
   bool Function() done,

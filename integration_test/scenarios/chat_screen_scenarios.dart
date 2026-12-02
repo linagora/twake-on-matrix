@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/list_item/twake_list_item.dart';
 import 'package:matrix/matrix.dart';
+import 'package:patrol/patrol.dart';
+import 'package:pull_down_button/pull_down_button.dart';
+import 'package:twake_chat/pages/chat/chat_report_message_additional_reason_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/reply_content.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_list.dart';
@@ -13,7 +16,9 @@ import 'package:twake_chat/widgets/matrix.dart' as twake;
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 
 import '../base/base_test_scenario.dart';
+import '../base/api_login_helper.dart';
 import '../base/mobile_group_fixture.dart';
+import '../base/throwaway_group.dart';
 import '../base/throwaway_room.dart';
 import '../robots/chat_group_detail_robot.dart';
 import '../robots/chat_list_robot.dart';
@@ -275,6 +280,85 @@ class JumpToRepliedMessageScenario extends BaseTestScenario {
           .tap();
       await $.waitUntilVisible(
         originalBubble,
+        timeout: const Duration(seconds: 30),
+      );
+    },
+  );
+}
+
+/// Open a chat with more unread messages than fit on screen: it opens on the
+/// first one, and the scroll-down button brings the latest into view.
+class OpenOnFirstUnreadScenario extends BaseTestScenario {
+  OpenOnFirstUnreadScenario(super.$, super.robots);
+
+  static const _unread = 30;
+
+  @override
+  Future<void> runTestLogic() => runInThrowawayRoom(
+    this,
+    titlePrefix: 'First unread',
+    withReceiver: true,
+    body: (room) async {
+      final run = _uid();
+      final readId = (await room.sendTextEvent('read up to here $run'))!;
+      await room.setReadMarker(readId, mRead: readId);
+      await waitForSync(this, () => room.fullyRead == readId, 'the marker');
+      final unread = [for (var i = 1; i <= _unread; i++) 'unread $i of $run'];
+      await sendMessagesAsReceiver(messages: unread, roomId: room.id);
+      await waitForSync(
+        this,
+        () => room.lastEvent?.body == unread.last,
+        'the last unread message',
+      );
+
+      await ChatListRobot($).openChatByTitle(room.name);
+      final first = _bubble(unread.first);
+      final latest = _bubble(unread.last);
+      await $.waitUntilVisible(first, timeout: const Duration(seconds: 30));
+      expect(
+        latest.visible,
+        isFalse,
+        reason: 'The chat must open on the first unread message',
+      );
+
+      await $(FloatingActionButton).tap();
+      await $.waitUntilVisible(latest, timeout: const Duration(seconds: 30));
+    },
+  );
+
+  PatrolFinder _bubble(String text) =>
+      $(Message).containing(find.textContaining(text, findRichText: true));
+}
+
+/// Report a message of someone else with the reason "Other" and a comment.
+class ReportMessageScenario extends BaseTestScenario {
+  ReportMessageScenario(super.$, super.robots);
+
+  @override
+  Future<void> runTestLogic() => runInThrowawayRoom(
+    this,
+    titlePrefix: 'Report',
+    withReceiver: true,
+    body: (room) async {
+      final chat = ChatGroupDetailRobot($);
+      final message = 'report me ${_uid()}';
+      await sendMessageAsReceiver(message: message, roomId: room.id);
+      await waitForSync(
+        this,
+        () => room.lastEvent?.body == message,
+        'the message to report',
+      );
+
+      await ChatListRobot($).openChatByTitle(room.name);
+      await chat.openPullDownMenu(message);
+      await $(PullDownMenuItem).containing(find.text('Report')).tap();
+      await $('Other').tap();
+      await $(
+        ChatReportMessageAdditionalReasonDialog,
+      ).$(TextField).enterText('Patrol report');
+      await $('Send Report').tap();
+      await $.waitUntilVisible(
+        $('The content has been reported to the server admins'),
         timeout: const Duration(seconds: 30),
       );
     },
