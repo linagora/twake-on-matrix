@@ -15,6 +15,7 @@ import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -299,6 +300,7 @@ class _ChatListAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (room.isAbandonedDMRoom) return GhostAvatar(size: size, onTap: onTap);
     final badge = _badge;
     if (badge == null) {
       final avatar = Avatar(

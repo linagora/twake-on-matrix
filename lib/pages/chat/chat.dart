@@ -616,30 +616,6 @@ class ChatController extends ConsumerState<Chat>
     return eventId;
   }
 
-  void recreateChat() async {
-    final room = this.room;
-    final userId = room?.directChatMatrixID;
-    if (room == null || userId == null) {
-      throw Exception(
-        'Try to recreate a room with is not a DM room. This should not be possible from the UI!',
-      );
-    }
-    final success = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        final client = room.client;
-        final waitForSync = client.onSync.stream.firstWhere(
-          (s) => s.rooms?.leave?.containsKey(room.id) ?? false,
-        );
-        await room.leave();
-        await waitForSync;
-        return await client.startDirectChat(userId, enableEncryption: true);
-      },
-    );
-    final roomId = success.result;
-    if (roomId == null) return;
-    RoomRoute(roomid: roomId).go(context);
-  }
-
   @override
   String? get threadRootId => widget.threadRootId;
 
@@ -2029,9 +2005,10 @@ class ChatController extends ConsumerState<Chat>
   bool get isArchived =>
       {Membership.leave, Membership.ban}.contains(room?.membership);
 
+  bool get isPeerGone => room?.isAbandonedDMRoom == true;
+
   bool get canSendMessages =>
-      room?.canSendDefaultMessages == true &&
-      room?.membership == Membership.join;
+      room?.canPostMessages == true && room?.membership == Membership.join;
 
   bool canStartVideoCall(String? videoCallBaseUrl) =>
       canSendMessages && videoCallBaseUrl != null;

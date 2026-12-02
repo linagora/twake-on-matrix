@@ -462,7 +462,7 @@ extension LocalizedBody on Event {
       return false;
     }
 
-    if (!room.canSendDefaultMessages) {
+    if (!room.canPostMessages) {
       return false;
     }
 
