@@ -86,10 +86,7 @@ class ChatEventListItem extends StatelessWidget {
       onStartThread: canStartThread
           ? (root) => _openThread(context, start: true, root: root)
           : null,
-      // No reply to quote in a thread: replyAction does nothing there.
-      onSwipe: controller.isThread
-          ? null
-          : (direction) => controller.replyAction(replyTo: event),
+      onSwipe: (direction) => controller.replyAction(replyTo: event),
       onAvatarTap: (Event event) => controller.onContactTap(
         contactPresentationSearch: event.senderFromMemoryOrFallback
             .toContactPresentationSearch(),
