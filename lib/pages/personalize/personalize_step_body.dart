@@ -144,6 +144,7 @@ class _ListScreen extends StatelessWidget {
         Expanded(
           child: _WithSearch(
             style: search,
+            animated: true,
             child: ClipRect(
               child: OverflowBox(
                 alignment: Alignment.topCenter,

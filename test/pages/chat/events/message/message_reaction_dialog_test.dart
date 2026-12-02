@@ -5,6 +5,8 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:pull_down_button/pull_down_button.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
 
 import 'message_reaction_dialog_test.mocks.dart';
@@ -118,5 +120,98 @@ void main() {
       find.byType(ReactionsDialogWidget),
     );
     expect(row.myEmojiReacted, '👍');
+  });
+
+  group('on an iPhone with a home indicator', () {
+    const screen = Size(393, 852);
+    const topInset = 47.0;
+    const bottomInset = 34.0;
+    const dialogKey = Key('dialog-safe-area');
+
+    Future<void> pumpLongMenu(WidgetTester tester) async {
+      final view = tester.view;
+      view.physicalSize = screen * 3;
+      view.devicePixelRatio = 3;
+      view.padding = const FakeViewPadding(
+        top: topInset * 3,
+        bottom: bottomInset * 3,
+      );
+      view.viewPadding = const FakeViewPadding(
+        top: topInset * 3,
+        bottom: bottomInset * 3,
+      );
+      addTearDown(view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: MessageReactionDialog(
+              event: event,
+              timeline: timeline,
+              displayEmojiPicker: ValueNotifier(false),
+              messageWidget: const SizedBox(height: 300),
+              emojiPickerBuilder:
+                  ({
+                    required emojiData,
+                    required myReaction,
+                    required event,
+                    required relatesTo,
+                  }) => const SizedBox(),
+              // Message + reactions + this menu are taller than the screen.
+              messageContextMenu: (_) => const [
+                MessageContextMenuAction.reply,
+                MessageContextMenuAction.startThread,
+                MessageContextMenuAction.forward,
+                MessageContextMenuAction.copy,
+                MessageContextMenuAction.copyLink,
+                MessageContextMenuAction.report,
+                MessageContextMenuAction.edit,
+                MessageContextMenuAction.select,
+                MessageContextMenuAction.saveToDownload,
+                MessageContextMenuAction.saveToGallery,
+                MessageContextMenuAction.trySendAgain,
+                MessageContextMenuAction.delete,
+              ],
+              themeContextMenu: (_) => const PullDownMenuItemTheme(),
+              iconContextMenu: (_, _) => null,
+              dialogSafeAreaKey: dialogKey,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    // The scroll view holding the whole dialog (message, reactions, menu).
+    Finder dialogScrollable() => find
+        .ancestor(
+          of: find.byType(ReactionsDialogWidget),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    testWidgets('the menu scrolls down to the bottom edge of the screen', (
+      tester,
+    ) async {
+      await pumpLongMenu(tester);
+
+      expect(find.byKey(dialogKey), findsOneWidget);
+      expect(tester.getRect(dialogScrollable()).bottom, screen.height);
+    });
+
+    testWidgets('the last menu item is reachable above the home indicator', (
+      tester,
+    ) async {
+      await pumpLongMenu(tester);
+
+      await tester.drag(dialogScrollable(), const Offset(0, -3000));
+      await tester.pumpAndSettle();
+
+      final lastItem = tester.getRect(find.text('Delete'));
+      expect(lastItem.top, greaterThanOrEqualTo(topInset));
+      expect(lastItem.bottom, lessThanOrEqualTo(screen.height - bottomInset));
+    });
   });
 }

@@ -10,6 +10,8 @@ import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/default_touch_slop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -39,6 +41,11 @@ class SettingsView extends ConsumerWidget {
     final theme = Theme.of(context);
     final appbarTheme = theme.appBarTheme;
     final textTheme = theme.textTheme;
+    final compact = ref.watch(
+      displayPreferencesProvider.select(
+        (preferences) => preferences.density == ChatListDensity.compact,
+      ),
+    );
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
@@ -211,6 +218,7 @@ class SettingsView extends ConsumerWidget {
                           isHideTrailingIcon: item.isHideTrailingIcon,
                           leadingIconColor: item.iconColor(context),
                           isSelected: controller.optionSelected(item),
+                          compact: compact,
                         ),
                       ),
                       item.index == SettingEnum.deleteAccount.index

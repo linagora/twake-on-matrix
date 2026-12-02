@@ -16,6 +16,7 @@ class SettingsItemBuilder extends StatelessWidget {
   final Color? subtitleColor;
   final Widget? trailingWidget;
   final double? height;
+  final bool compact;
 
   const SettingsItemBuilder({
     super.key,
@@ -32,6 +33,7 @@ class SettingsItemBuilder extends StatelessWidget {
     this.subtitleColor,
     this.trailingWidget,
     this.height,
+    this.compact = false,
   });
 
   @override
@@ -39,11 +41,16 @@ class SettingsItemBuilder extends StatelessWidget {
     return TwakeInkWell(
       isSelected: isSelected,
       onTap: onTap,
-      key: key,
       child: SizedBox(
-        height: height ?? SettingsViewStyle.settingsItemHeight,
+        height:
+            height ??
+            (compact
+                ? SettingsViewStyle.settingsItemHeightCompact
+                : SettingsViewStyle.settingsItemHeight),
         child: Padding(
-          padding: SettingsViewStyle.itemBuilderPadding,
+          padding: compact
+              ? SettingsViewStyle.itemBuilderPaddingCompact
+              : SettingsViewStyle.itemBuilderPadding,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
