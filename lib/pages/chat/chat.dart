@@ -2080,12 +2080,13 @@ class ChatController extends ConsumerState<Chat>
     }
   }
 
-  /// The room and the reply are fixed here, when the user taps: a pick that
-  /// ends later can only send to this room.
+  /// The room, the reply and the thread are fixed here, when the user taps: a
+  /// pick that ends later can only send there.
   void _addFromDrive(BuildContext context) {
     final room = this.room;
     if (room == null) return;
     final inReplyTo = replyEventNotifier.value;
+    final thread = threadSendTarget;
     final sendText = ref.read(sendTextMessageInteractorProvider);
     final uploadLimitSource = ref.read(
       driveUploadLimitSourceProvider(room.client),
@@ -2096,16 +2097,24 @@ class ChatController extends ConsumerState<Chat>
         context,
         ref: ref,
         actions: DriveImportActions(
-          sendLinks: (text) =>
-              sendText.execute(room: room, text: text, inReplyTo: inReplyTo),
+          sendLinks: (text) => sendText.execute(
+            room: room,
+            text: text,
+            inReplyTo: inReplyTo,
+            thread: thread,
+          ),
           onLinksSent: () => _onDriveSent(inReplyTo),
           onFailure: _logDriveFailure,
           whileSigningIn: _whileSigningInToDrive,
           maxAttachmentBytes: uploadLimitSource.read,
           // As the Documents entry does: the files go straight to the upload
           // queue, with no preview dialog.
-          sendFiles: (files) =>
-              _queueDriveFiles(room: room, files: files, inReplyTo: inReplyTo),
+          sendFiles: (files) => _queueDriveFiles(
+            room: room,
+            files: files,
+            inReplyTo: inReplyTo,
+            thread: thread,
+          ),
         ),
       ),
     );
@@ -2143,6 +2152,7 @@ class ChatController extends ConsumerState<Chat>
     required Room room,
     required List<DrivePendingFile> files,
     Event? inReplyTo,
+    ThreadSendTarget? thread,
   }) async {
     await ref
         .read(uploadManagerProvider)
@@ -2159,6 +2169,7 @@ class ChatController extends ConsumerState<Chat>
               ),
           ],
           inReplyTo: inReplyTo,
+          thread: thread,
         );
     // The chat may be gone once the queue answers: nothing to scroll then.
     if (mounted) _onDriveSent(inReplyTo);

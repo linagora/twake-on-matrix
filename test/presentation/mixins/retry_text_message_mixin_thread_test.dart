@@ -111,6 +111,38 @@ void main() {
     },
   );
 
+  test('a failed thread reply that quotes a message is resent with its quote '
+      'and its thread root', () async {
+    final quoted = Event(
+      type: EventTypes.Message,
+      content: {'msgtype': MessageTypes.Text, 'body': 'original'},
+      eventId: quotedId,
+      senderId: '@bob:example.org',
+      originServerTs: DateTime.utc(2026, 11, 15),
+      room: room,
+    );
+    when(room.getEventById(quotedId)).thenAnswer((_) async => quoted);
+    final event = failed({
+      'rel_type': RelationshipTypes.thread,
+      'event_id': rootId,
+      'is_falling_back': false,
+      'm.in_reply_to': {'event_id': quotedId},
+    });
+
+    await retrier.retryTextMessage(event);
+
+    verify(
+      room.sendTextEvent(
+        'hello',
+        txid: txid,
+        inReplyTo: quoted,
+        editEventId: null,
+        threadRootEventId: rootId,
+        threadLastEventId: anyNamed('threadLastEventId'),
+      ),
+    ).called(1);
+  });
+
   test('a failed plain message is resent without any relation', () async {
     await retrier.retryTextMessage(failed(null));
 
