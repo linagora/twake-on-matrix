@@ -49,6 +49,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Require Sentry DSN
         # An empty DSN disables Sentry silently: fail the release instead.
@@ -181,6 +183,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Require Sentry DSN
         # An empty DSN disables Sentry silently: fail the release instead.

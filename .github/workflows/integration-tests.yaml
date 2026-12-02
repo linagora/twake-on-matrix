@@ -49,6 +49,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # Patrol builds a universal APK and compiles the Rust FFI targets. The
       # standard runner only has ~14 GB, so remove toolchains this job never
@@ -294,6 +296,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # Patrol builds a universal APK and compiles the Rust FFI targets. The
       # standard runner only has ~14 GB, so remove toolchains this job never
@@ -463,6 +467,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Free up disk space
         run: |
@@ -692,6 +698,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Download physical run logcats
         uses: actions/download-artifact@v4
