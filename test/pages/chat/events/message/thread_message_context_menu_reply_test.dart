@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/saved_messages/entities/saved_message_ref.dart';
+import 'package:twake_chat/domain/saved_messages/repositories/saved_messages_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_with_timestamp_builder.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
@@ -34,6 +37,18 @@ class _FakeClient extends Client {
 
   @override
   String? get userID => _me;
+}
+
+/// The bubble offers to save a message: it only needs a repository to read.
+class _NoSavedMessages implements SavedMessagesRepository {
+  @override
+  Stream<List<SavedMessageRef>> watchSavedMessages() => Stream.value(const []);
+
+  @override
+  List<SavedMessageRef> readSavedMessages() => const [];
+
+  @override
+  Future<void> updateSavedMessages(SavedMessagesChange change) async {}
 }
 
 /// Clément, 2026-11-26: on the thread screen of the mobile app, the
@@ -104,6 +119,9 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          savedMessagesRepositoryProvider.overrideWithValue(_NoSavedMessages()),
+        ],
         child: ThemeBuilder(
           builder: (context, themeMode, primaryColor) => MaterialApp(
             locale: const Locale('en'),
