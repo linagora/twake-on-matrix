@@ -13,6 +13,7 @@ import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -39,7 +40,6 @@ import 'package:twake_chat/pages/chat/events/reply_content.dart';
 import 'package:twake_chat/pages/chat/reply_display.dart';
 import 'package:twake_chat/utils/background_push.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
@@ -305,7 +305,6 @@ void main() {
     threads = _ThreadRepository();
     getIt
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(NetworkConnectionService(Connectivity()))
       ..registerSingleton(ChatGetPinnedEventsInteractor())
       ..registerFactory(PinnedEventsController.new)
       ..registerSingleton(UnblockUserInteractor())
@@ -343,6 +342,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          connectivityProvider.overrideWithValue(_OnlineConnectivity()),
           ...activeAccountOverrides(client),
           getThreadRepliesUseCaseProvider(
             client,
@@ -819,4 +819,15 @@ void main() {
       await leaveTheApp(tester);
     });
   });
+}
+
+class _OnlineConnectivity extends Fake implements Connectivity {
+  @override
+  Stream<List<ConnectivityResult>> get onConnectivityChanged =>
+      const Stream.empty();
+
+  @override
+  Future<List<ConnectivityResult>> checkConnectivity() async => const [
+    ConnectivityResult.wifi,
+  ];
 }

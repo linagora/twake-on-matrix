@@ -9,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
@@ -22,7 +23,6 @@ import 'package:twake_chat/pages/chat/chat_report_message_additional_reason_dial
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -173,7 +173,6 @@ void main() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     getIt
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(NetworkConnectionService(_OnlineConnectivity()))
       ..registerFactory(ChatGetPinnedEventsInteractor.new)
       ..registerFactory(PinnedEventsController.new)
       ..registerFactory(DeleteEventInteractor.new)
@@ -201,7 +200,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [activeMatrixClientProvider.overrideWithValue(client)],
+        overrides: [
+          connectivityProvider.overrideWithValue(_OnlineConnectivity()),
+          activeMatrixClientProvider.overrideWithValue(client),
+        ],
         child: Provider<MatrixState>.value(
           value: _FakeMatrix(client),
           child: Builder(

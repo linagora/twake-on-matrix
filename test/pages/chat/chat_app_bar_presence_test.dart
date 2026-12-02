@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -58,16 +57,11 @@ void main() {
 
     Future<void> pumpStatus(
       WidgetTester tester,
-      Stream<PersonPresence?> presence, {
-      ConnectivityResult connectivity = ConnectivityResult.wifi,
-    }) async {
+      Stream<PersonPresence?> presence,
+    ) async {
       await tester.pumpWidget(
         host(
-          DirectChatAppBarStatusContent(
-            connectivityResultStream: Stream.value(connectivity),
-            room: room,
-            peerId: _peer,
-          ),
+          DirectChatAppBarStatusContent(room: room, peerId: _peer),
           presence,
         ),
       );
@@ -112,19 +106,6 @@ void main() {
       );
 
       expect(find.text('Offline'), findsOneWidget);
-    });
-
-    testWidgets('says there is no connection before the presence', (
-      tester,
-    ) async {
-      await pumpStatus(
-        tester,
-        Stream.value(const PersonPresence(status: PresenceStatus.online)),
-        connectivity: ConnectivityResult.none,
-      );
-
-      expect(find.text('No connection'), findsOneWidget);
-      expect(find.text('Online'), findsNothing);
     });
   });
 
