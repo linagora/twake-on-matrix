@@ -30,9 +30,13 @@ extension ClientExtension on Client {
       .toList();
 
   /// The rooms a message can go to, most recent first: spaces hold no
-  /// conversation and an invitation is not accepted yet.
+  /// conversation, an invitation is not accepted yet and a direct chat the
+  /// other person left has nobody to read it.
   List<Room> get acceptedRooms => listedRooms
-      .where((room) => !room.isSpace && !room.isInvitation)
+      .where(
+        (room) =>
+            !room.isSpace && !room.isInvitation && !room.isAbandonedDMRoom,
+      )
       .sorted(chatListItemComparator)
       .toList();
 
