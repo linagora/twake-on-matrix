@@ -30,31 +30,41 @@ Future<void> runInThrowawayRoom(
     await body(await _waitForRoom(scenario, client, roomId));
     passed = true;
   } finally {
-    final cleanupErrors = <(Object, StackTrace)>[];
-    Future<void> attempt(Future<void> Function() step) async {
-      try {
-        await step();
-      } catch (error, stackTrace) {
-        cleanupErrors.add((error, stackTrace));
-      }
-    }
+    _report(roomId, await _cleanUp(client, roomId), passed: passed);
+  }
+}
 
-    final room = client.getRoomById(roomId);
-    if (room != null) {
-      if (room.pushRuleState != PushRuleState.notify) {
-        await attempt(() => room.setPushRuleState(PushRuleState.notify));
-      }
-      if (room.markedUnread) await attempt(() => room.markUnread(false));
-    }
-    await attempt(() => client.leaveRoom(roomId));
-    await attempt(() => client.forgetRoom(roomId));
-    if (cleanupErrors.isNotEmpty) {
-      final (error, stackTrace) = cleanupErrors.first;
-      // A failed test keeps its own error: a cleanup one would hide it.
-      if (passed) Error.throwWithStackTrace(error, stackTrace);
-      Logs().w('Cleanup of $roomId failed', error, stackTrace);
+typedef _Failure = (Object, StackTrace);
+
+Future<List<_Failure>> _cleanUp(Client client, String roomId) async {
+  final failures = <_Failure>[];
+  for (final step in _cleanupSteps(client, roomId)) {
+    try {
+      await step();
+    } catch (error, stackTrace) {
+      failures.add((error, stackTrace));
     }
   }
+  return failures;
+}
+
+List<Future<void> Function()> _cleanupSteps(Client client, String roomId) {
+  final room = client.getRoomById(roomId);
+  return [
+    if (room != null && room.pushRuleState != PushRuleState.notify)
+      () => room.setPushRuleState(PushRuleState.notify),
+    if (room != null && room.markedUnread) () => room.markUnread(false),
+    () => client.leaveRoom(roomId),
+    () => client.forgetRoom(roomId),
+  ];
+}
+
+void _report(String roomId, List<_Failure> failures, {required bool passed}) {
+  if (failures.isEmpty) return;
+  final (error, stackTrace) = failures.first;
+  // A failed test keeps its own error: a cleanup one would hide it.
+  if (passed) Error.throwWithStackTrace(error, stackTrace);
+  Logs().w('Cleanup of $roomId failed', error, stackTrace);
 }
 
 Future<Room> _waitForRoom(
