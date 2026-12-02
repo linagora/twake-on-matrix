@@ -27,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Test the scripts
         run: python3 -m unittest discover -s scripts/tests -v
@@ -52,6 +54,8 @@ jobs:
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup flutter
         uses: subosito/flutter-action@v2
