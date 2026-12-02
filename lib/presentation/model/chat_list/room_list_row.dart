@@ -184,7 +184,8 @@ List<RoomListRow> _spaceRows(
       .where((subspace) => !held.contains(subspace.roomId))
       .toList();
   final canFold = node.children.isNotEmpty || joinable.isNotEmpty;
-  final isOpen = !foldedSpaceIds.contains(node.entry.id);
+  // With nothing to fold there is no chevron to open it again.
+  final isOpen = !canFold || !foldedSpaceIds.contains(node.entry.id);
   // A pinned channel has its own badge on top: it is not counted twice.
   final counted = isOpen
       ? [node.entry]

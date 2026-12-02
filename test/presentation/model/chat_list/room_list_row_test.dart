@@ -62,10 +62,50 @@ void main() {
   _buildRoomListRowsPinnedTests();
   _buildRoomListRowsJoinableTests();
   _buildRoomListRowsAddRowTests();
+  _buildRoomListRowsEmptyFoldedSpaceTests();
   _buildRoomListRowsRoomCountTests();
   _buildSectionedRoomListRowsTests();
   _buildSectionedRoomListRowsSpacesTests();
   _buildSectionedRoomListRowsDirectsTests();
+}
+
+// A space with nothing to fold counts as open, even when its id is in the
+// folded set: no chevron to open it, so the add line must stay reachable.
+void _buildRoomListRowsEmptyFoldedSpaceTests() {
+  group('buildRoomListRows, a space with nothing to fold', () {
+    test('whenItsIdIsFoldedAndTheUserMayAdd_offersTheAddRow', () {
+      final rows = buildRoomListRows(
+        [_space('!s', canAdd: true)],
+        foldedSpaceIds: const {'!s'},
+      );
+
+      expect(_shape(rows), '0:!s 1:add !s');
+      expect(_spaceRow(rows, '!s').fold, SpaceFold.none);
+    });
+
+    test('whenItsIdIsFoldedAndTheUserMayNotAdd_hasNoAddRow', () {
+      final rows = buildRoomListRows(
+        [_space('!s')],
+        foldedSpaceIds: const {'!s'},
+      );
+
+      expect(_shape(rows), '0:!s');
+      expect(_spaceRow(rows, '!s').fold, SpaceFold.none);
+    });
+
+    test('whenItStillHasAChild_staysFoldedWithoutAddRow', () {
+      final rows = buildRoomListRows(
+        [
+          _space('!s', canAdd: true),
+          _room('!c', parents: ['!s']),
+        ],
+        foldedSpaceIds: const {'!s'},
+      );
+
+      expect(_shape(rows), '0:!s');
+      expect(_spaceRow(rows, '!s').fold, SpaceFold.folded);
+    });
+  });
 }
 
 void _buildRoomListRowsAddRowTests() {
