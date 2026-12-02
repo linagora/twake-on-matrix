@@ -197,7 +197,7 @@ class _PagedContextMenuState extends State<_PagedContextMenu> {
         ...page.map(_buildActionItem),
         if (hasMorePage) ...[
           const PullDownMenuDivider.large(),
-          _buildMoreItem(pages.last.first),
+          _buildMoreItem(),
         ],
       ],
     );
@@ -214,10 +214,10 @@ class _PagedContextMenuState extends State<_PagedContextMenu> {
     );
   }
 
-  PullDownMenuItem _buildMoreItem(MessageContextMenuAction themeSource) {
+  PullDownMenuItem _buildMoreItem() {
     return PullDownMenuItem(
       title: L10n.of(context)!.more,
-      itemTheme: widget.themeContextMenu(themeSource),
+      itemTheme: widget.themeContextMenu(MessageContextMenuAction.copyLink),
       icon: Icons.more_horiz,
       tapHandler: PullDownMenuItem.noPopTapHandler,
       onTap: () => setState(() => _showsMorePage = !_showsMorePage),
