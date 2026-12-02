@@ -15,6 +15,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/call_line_bubble.dart';
+import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
@@ -219,19 +220,22 @@ void main() {
   });
 
   testWidgets('in a group, a call line takes the avatar of its sender as a '
-      'message would', (tester) async {
-    Future<List<bool>> avatars(List<Event> events) async {
+      'message would, and the message after it keeps the name', (tester) async {
+    Future<({List<bool> avatars, List<bool> names})> shown(
+      List<Event> events,
+    ) async {
       await pumpEvents(tester, events);
-      return [
+      List<bool> has(Type type) => [
         for (final event in events)
           find
               .descendant(
                 of: find.byKey(ValueKey(event.eventId)),
-                matching: find.byType(Avatar),
+                matching: find.byType(type),
               )
               .evaluate()
               .isNotEmpty,
       ];
+      return (avatars: has(Avatar), names: has(DisplayNameWidget));
     }
 
     List<Event> timeline(Event middle) => [
@@ -242,15 +246,17 @@ void main() {
       text(groupRoom, '@charlie:example.org', id: '0'),
     ];
 
-    final withMessage = await avatars(
+    final withMessage = await shown(
       timeline(text(groupRoom, '@bob:example.org', id: '2')),
     );
-    final withCallLine = await avatars(
+    final withCallLine = await shown(
       timeline(callLine(groupRoom, '@bob:example.org', id: '2')),
     );
 
-    expect(withMessage, [true, true, false, false, true]);
-    expect(withCallLine, withMessage);
+    expect(withMessage.avatars, [true, true, false, false, true]);
+    expect(withCallLine.avatars, withMessage.avatars);
+    expect(withMessage.names, [true, false, false, true, true]);
+    expect(withCallLine.names, [true, true, false, true, true]);
   });
 
   group('a call line has nothing to act on', () {
