@@ -27,14 +27,15 @@ Every pull request is written by an agent, reviewed by the `zeus` and
 
 ## Step 0 — Rules and guardrails
 
-- [ ] ADR 0037 accepted
-- [ ] `scripts/migration_status.sh` and the `Riverpod migration` workflow
-- [ ] `MIGRATION_STATUS.md`
-- [ ] `migration-reviewer` agent and `migrate-module` skill in `.claude/`
-- [ ] Riverpod 3.4 and `riverpod_lint` 3.1, which checks the rules of
-      [Riverpod's DO/DON'T][do-dont], in their own pull request
-- [ ] Fix its findings on existing code (on Riverpod 3.0: public notifier
+- [x] ADR 0037 accepted
+- [x] `scripts/migration_status.sh` and the `Riverpod migration` workflow
+- [x] `MIGRATION_STATUS.md`
+- [x] `migration-reviewer` agent and `migrate-module` skill in `.claude/`
+- [x] Riverpod 3.4 and `riverpod_lint` 3.1, which checks the rules of
+      [Riverpod's DO/DON'T][do-dont], in their own pull request (#3490)
+- [x] Fix its findings on existing code (on Riverpod 3.0: public notifier
       getters, a scoped override without dependencies), then run it in CI
+      (#3493)
 
 ## Step 1 — The Matrix client in Riverpod
 

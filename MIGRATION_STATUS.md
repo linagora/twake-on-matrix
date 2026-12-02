@@ -12,26 +12,36 @@ The tables below are a snapshot, refreshed with
 updates only the Modules table.
 
 <!-- metrics:begin -->
-_Measured on 2026-10-21 by `scripts/migration_status.sh --write`._
+_Measured on 2026-11-30 by `scripts/migration_status.sh --write`._
 
 | Metric | Count |
 |---|---:|
-| `Matrix.of` / `Matrix.read` calls | 288 |
-| `getIt` uses, bridges included | 347 |
-| `getIt.register*` calls | 145 |
-| `Stream<Either<…>>` | 56 |
-| Files importing `dartz` | 121 |
-| Files in `lib/domain/app_state/` | 70 |
-| UI files importing `package:matrix` | 327 |
+| `Matrix.of` / `Matrix.read` calls | 63 |
+| `getIt` uses, bridges included | 249 |
+| `getIt.register*` calls | 115 |
+| `Stream<Either<…>>` | 44 |
+| Files importing `dartz` | 101 |
+| Files in `lib/domain/app_state/` | 54 |
+| UI files importing `package:matrix` | 293 |
 
 | Progress | Count |
 |---|---:|
-| `getIt` uses in `*.provider.dart` bridges | 0 |
-| `@riverpod` providers | 26 |
-| Notifier classes | 7 |
-| Consumer widgets | 19 |
-| `StatefulWidget`s | 152 |
+| `getIt` uses in `*.provider.dart` bridges | 7 |
+| `@riverpod` providers | 292 |
+| Notifier classes | 41 |
+| Consumer widgets | 137 |
+| `StatefulWidget`s | 89 |
 <!-- metrics:end -->
+
+## History
+
+One row per `--write`, so the trend stays visible.
+
+| Date | `Matrix.of` | `getIt` uses | `getIt.register*` | `Stream<Either>` | `dartz` files | `app_state` files | UI `package:matrix` | `@riverpod` providers |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2026-10-21 | 288 | 347 | 145 | 56 | 121 | 70 | 327 | 26 |
+| 2026-11-30 | 63 | 249 | 115 | 44 | 101 | 54 | 293 | 292 |
+<!-- history:end -->
 
 ## Modules
 
