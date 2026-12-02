@@ -35,14 +35,17 @@ void main() {
     expect(text.style?.fontStyle, FontStyle.italic);
   });
 
-  testWidgets('says the Scribe translated it and shows the timestamp', (
-    tester,
-  ) async {
-    await pumpText(tester);
+  testWidgets(
+    'says the Scribe translated it and keeps room for the time the bubble draws',
+    (tester) async {
+      await pumpText(tester);
 
-    expect(find.text('Translated by Scribe'), findsOneWidget);
-    expect(find.text('10:42'), findsOneWidget);
-  });
+      expect(find.text('Translated by Scribe'), findsOneWidget);
+      expect(find.text('10:42'), findsOneWidget);
+      expect(find.text('10:42').hitTestable(), findsNothing);
+      expect(tester.getSize(find.text('10:42')).height, greaterThan(0));
+    },
+  );
 
   testWidgets('show original calls back once', (tester) async {
     await pumpText(tester);
