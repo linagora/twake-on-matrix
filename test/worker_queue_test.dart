@@ -1,461 +1,294 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/utils/manager/download_manager/downloading_worker_queue.dart';
 import 'package:twake_chat/utils/task_queue/task.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix/matrix.dart';
 
-void main() {
-  // Helper function to generate tasks
-  Task generateTask(
-    String taskId,
-    Future Function() runnable, {
-    void Function()? onTaskCompleted,
-  }) {
-    return Task(
-      id: taskId,
-      runnable: runnable,
-      onTaskCompleted: onTaskCompleted,
-    );
-  }
+const _taskDuration = Duration(seconds: 2);
+const _almostTaskDuration = Duration(milliseconds: 1999);
+const _pastTaskDuration = Duration(milliseconds: 2001);
 
-  // Testing group for worker queue
-  group("worker queue test", () {
-    // Test case for adding tasks without cancelation or error
-    test(
-      """
+/// What the tasks of one test did: [ran] when the work finished,
+/// [completed] when `onTaskCompleted` finished.
+class _Log {
+  final ran = <int>[];
+  final completed = <int>[];
+}
+
+/// Task number [number] works for 2 s, then logs itself. A [completionDelay]
+/// makes `onTaskCompleted` asynchronous.
+Task _task(
+  _Log log,
+  int number, {
+  String? id,
+  Duration completionDelay = Duration.zero,
+}) {
+  return Task(
+    id: id ?? '$number',
+    runnable: () async => Future.delayed(_taskDuration, () {
+      log.ran.add(number);
+      return number;
+    }),
+    onTaskCompleted: () async {
+      if (completionDelay > Duration.zero) {
+        await Future.delayed(completionDelay);
+      }
+      log.completed.add(number);
+    },
+  );
+}
+
+/// [count] tasks numbered from 1, with [idOf] giving the id of each number.
+List<Task> _tasks(
+  _Log log,
+  int count, {
+  String Function(int number)? idOf,
+  Duration completionDelay = Duration.zero,
+}) => [
+  for (var n = 1; n <= count; n++)
+    _task(log, n, id: idOf?.call(n), completionDelay: completionDelay),
+];
+
+void _addAll(DownloadWorkerQueue queue, List<Task> tasks) =>
+    unawaited(Future.wait(tasks.map(queue.addTask)));
+
+/// Runs [body] in fake time: no real wait, the queue and the tasks are
+/// created inside the zone, and every expect runs synchronously.
+void _queueTest(
+  String description,
+  void Function(FakeAsync time, DownloadWorkerQueue queue, _Log log) body,
+) {
+  test(description, () {
+    fakeAsync((time) => body(time, DownloadWorkerQueue(), _Log()));
+  });
+}
+
+/// Lets every pending timer fire, then checks both lists.
+void _expectFinal(FakeAsync time, _Log log, List<int> expected) {
+  time.flushTimers();
+  expect(log.ran, expected);
+  expect(log.completed, expected);
+}
+
+/// Task 1 lasts 2 s: the queue still holds 3 tasks at 1 s and 1999 ms, and
+/// only 2 at 2001 ms, so no check sits on the boundary.
+void _expectFirstTaskEndsAtTwoSeconds(FakeAsync time, DownloadWorkerQueue q) {
+  time.elapse(const Duration(seconds: 1));
+  expect(q.queue.length, 3);
+  time.elapse(_almostTaskDuration - const Duration(seconds: 1));
+  expect(q.queue.length, 3);
+  time.elapse(_pastTaskDuration - _almostTaskDuration);
+  expect(q.queue.length, 2);
+}
+
+void _orderSpecs() {
+  _queueTest(
+    '''
       WHEN add 4 tasks without any cancel or error in worker queue,
       SHOULD completed tasks should be order and in time
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '${index + 1}',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+    ''',
+    (time, queue, log) {
+      _tasks(log, 4).forEach(queue.addTask);
 
-        final workerQueue = DownloadWorkerQueue();
-        tasks.forEach(workerQueue.addTask);
+      _expectFirstTaskEndsAtTwoSeconds(time, queue);
 
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 3);
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 2);
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(completedTasks, [1, 2, 3, 4]);
-        expect(alreadyRunTasks, [1, 2, 3, 4]);
-      },
-    );
+      _expectFinal(time, log, [1, 2, 3, 4]);
+    },
+  );
 
-    test(
-      """
+  _queueTest(
+    '''
       WHEN add 4 tasks consecutively,
       THEN there is an error task while the other task is running
       SHOULD completed tasks should be order
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
-        final errorTasks = <String>[];
+    ''',
+    (time, queue, log) {
+      final errors = <String>[];
+      final tasks = _tasks(log, 4);
+      tasks[1] = Task(
+        id: '2',
+        runnable: () async {
+          await Future.delayed(const Duration(seconds: 1));
+          errors.add('task2 error');
+          throw Exception('task2 error');
+        },
+        onTaskCompleted: () => log.completed.add(2),
+      );
 
-        final tasks = [
-          generateTask(
-            '1',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(1);
-              return 1;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task1 completed');
-              completedTasks.add(1);
-            },
-          ),
-          generateTask(
-            '2',
-            () async {
-              await Future.delayed(const Duration(seconds: 1));
-              errorTasks.add('task2 error');
-              throw Exception('task2 error');
-            },
-            onTaskCompleted: () {
-              Logs().i('task2 completed');
-              completedTasks.add(2);
-            },
-          ),
-          generateTask(
-            '3',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(3);
-              return 3;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task3 completed');
-              completedTasks.add(3);
-            },
-          ),
-          generateTask(
-            '4',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(4);
-              return 4;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task4 completed');
-              completedTasks.add(4);
-            },
-          ),
-        ];
+      tasks.forEach(queue.addTask);
+      time.flushTimers();
 
-        final workerQueue = DownloadWorkerQueue();
-        try {
-          for (final task in tasks) {
-            workerQueue.addTask(task);
-          }
-        } catch (e) {
-          Logs().e('workerQueue.addTask(): $e');
-        }
+      // Task 2 failed, so it is not in `ran`, but its onTaskCompleted still
+      // runs after the error.
+      expect(log.ran, [1, 3, 4]);
+      expect(log.completed, [1, 2, 3, 4]);
+      expect(errors, ['task2 error']);
+    },
+  );
 
-        await Future.delayed(const Duration(seconds: 10));
-        // Verify that completedTasks includes tasks 1, 3, and 4 but not the errored task 2
-        expect(completedTasks, containsAllInOrder([1, 3, 4]));
-        expect(alreadyRunTasks, containsAllInOrder([1, 3, 4]));
-        expect(errorTasks, [
-          'task2 error',
-        ]); // Verify that task 2's error is recorded
-      },
-    );
-
-    test(
-      """
+  _queueTest(
+    '''
       WHEN a task is processing in queue with 4 tasks
       THEN add a new task to the queue
       SHOULD the new task should be added to the end of the queue
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '${index + 1}',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+    ''',
+    (time, queue, log) {
+      _tasks(log, 4).forEach(queue.addTask);
 
-        final workerQueue = DownloadWorkerQueue();
-        tasks.forEach(workerQueue.addTask);
+      time.elapse(const Duration(seconds: 1));
+      expect(queue.queue.length, 3);
 
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 3);
+      queue.addTask(_task(log, 5));
+      expect(queue.queue.length, 4);
+      expect(queue.queue.last.id, '5');
 
-        workerQueue.addTask(
-          Task(
-            id: '5',
-            runnable: () async =>
-                await Future.delayed(const Duration(seconds: 2), () {
-                  alreadyRunTasks.add(5);
-                  return 5;
-                }),
-            onTaskCompleted: () {
-              Logs().i('task5 completed');
-              completedTasks.add(5);
-            },
-          ),
-        );
+      _expectFinal(time, log, [1, 2, 3, 4, 5]);
+    },
+  );
+}
 
-        expect(workerQueue.queue.length, 4);
-        await Future.delayed(const Duration(seconds: 10));
-        // Verify that all tasks completed in the expected order
-        expect(completedTasks, containsAllInOrder([1, 2, 3, 4]));
-        expect(alreadyRunTasks, containsAllInOrder([1, 2, 3, 4]));
-      },
-    );
-
-    test(
-      """
+void _duplicateIdSpecs() {
+  _queueTest(
+    '''
       WHEN add 4 tasks with the same task id to the worker queue,
       SHOULD the queue executes task in order and consider the duplicate task id as normal task
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '1',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+    ''',
+    (time, queue, log) {
+      _tasks(log, 4, idOf: (_) => '1').forEach(queue.addTask);
 
-        final workerQueue = DownloadWorkerQueue();
-        tasks.forEach(workerQueue.addTask);
+      _expectFirstTaskEndsAtTwoSeconds(time, queue);
+      expect(queue.queue.first.id, '1');
 
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 3);
-        expect(workerQueue.queue.first.id, '1');
+      _expectFinal(time, log, [1, 2, 3, 4]);
+    },
+  );
 
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 2);
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(completedTasks, containsAllInOrder([1, 2, 3, 4]));
-        expect(alreadyRunTasks, containsAllInOrder([1, 2, 3, 4]));
-      },
-    );
-
-    test(
-      """
+  _queueTest(
+    '''
       WHEN add 4 tasks with the same task id to the worker queue,
       THEN in task complete, there is async task
       SHOULD async task do not block any task in the queue
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '1',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              await Future.delayed(const Duration(seconds: 1));
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+    ''',
+    (time, queue, log) {
+      _tasks(
+        log,
+        4,
+        idOf: (_) => '1',
+        completionDelay: const Duration(seconds: 1),
+      ).forEach(queue.addTask);
 
-        final workerQueue = DownloadWorkerQueue();
-        tasks.forEach(workerQueue.addTask);
+      // The last task ends at 8 s, its async completion only at 9 s.
+      time.elapse(const Duration(milliseconds: 8500));
+      expect(log.ran, [1, 2, 3, 4]);
+      expect(log.completed, [1, 2, 3]);
 
-        await Future.delayed(const Duration(seconds: 9));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1, 2, 3, 4]));
-        await Future.delayed(const Duration(seconds: 4));
-        expect(completedTasks, containsAllInOrder([1, 2, 3, 4]));
-      },
-    );
+      _expectFinal(time, log, [1, 2, 3, 4]);
+    },
+  );
 
-    test(
-      """
+  _queueTest(
+    '''
       WHEN add 4 tasks at once to the queue using Future.wait
       SHOULD the tasks are executed in order and the queue is empty after all tasks are completed
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
+    ''',
+    (time, queue, log) {
+      _addAll(queue, _tasks(log, 4, idOf: (_) => '1'));
 
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '1',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+      time.elapse(const Duration(seconds: 1));
+      expect(queue.queue.length, 3);
+      expect(queue.queue.first.id, '1');
 
-        final workerQueue = DownloadWorkerQueue();
-        Future.wait(tasks.map((task) => workerQueue.addTask(task)));
-        await Future.delayed(const Duration(seconds: 1));
-        expect(workerQueue.queue.length, 3);
-        expect(workerQueue.queue.first.id, '1');
+      _expectFinal(time, log, [1, 2, 3, 4]);
+      expect(queue.queue, isEmpty);
+    },
+  );
+}
 
-        await Future.delayed(const Duration(seconds: 9));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1, 2, 3, 4]));
-        expect(completedTasks, containsAllInOrder([1, 2, 3, 4]));
-      },
+/// Task 1 is processing at 1 s, the tasks with the [removedIds] are removed
+/// from the queue and only the [expected] tasks run. Task n has id n - 1.
+void _removeTest(
+  String description,
+  int count,
+  List<String> removedIds,
+  List<int> expected,
+) {
+  _queueTest(description, (time, queue, log) {
+    _addAll(queue, _tasks(log, count, idOf: (n) => '${n - 1}'));
+    time.elapse(const Duration(seconds: 1));
+
+    removedIds.forEach(queue.clearTaskInQueue);
+    expect(queue.queue.length, expected.length - 1);
+    expect(
+      queue.queue.firstOrNull?.id,
+      expected.length > 1 ? '${expected[1] - 1}' : null,
     );
 
-    test(
-      """
+    _expectFinal(time, log, expected);
+  });
+}
+
+void _removeSpecs() {
+  _queueTest(
+    '''
       WHEN add 4 tasks to the worker queue
       THEN task 1 is processing
       THEN remove the last task from the queue
       SHOULD the queue executes task except the removed task
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
+    ''',
+    (time, queue, log) {
+      _addAll(queue, _tasks(log, 4, idOf: (_) => '1'));
+      time.elapse(const Duration(seconds: 1));
 
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            '1',
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
+      queue.queue.removeLast();
+      expect(queue.queue.length, 2);
+      expect(queue.queue.first.id, '1');
 
-        final workerQueue = DownloadWorkerQueue();
-        Future.wait(tasks.map((task) => workerQueue.addTask(task)));
-        await Future.delayed(const Duration(seconds: 1));
+      _expectFinal(time, log, [1, 2, 3]);
+    },
+  );
 
-        workerQueue.queue.removeLast();
-        // Verify that the worker queue has 2 remaining tasks and the first task is being processed
-        expect(workerQueue.queue.length, 2);
-        expect(workerQueue.queue.first.id, '1');
-
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1, 2, 3]));
-        expect(completedTasks, containsAllInOrder([1, 2, 3]));
-      },
-    );
-
-    test(
-      """
+  _removeTest(
+    '''
       WHEN add 2 tasks to the worker queue
       THEN task 1 is processing
       THEN remove the task 2 from the queue
       SHOULD the queue executes task except the removed task
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
+    ''',
+    2,
+    ['1'],
+    [1],
+  );
 
-        final tasks = List.generate(2, (index) {
-          return generateTask(
-            index.toString(),
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
-
-        final workerQueue = DownloadWorkerQueue();
-        Future.wait(tasks.map((task) => workerQueue.addTask(task)));
-        await Future.delayed(const Duration(seconds: 1));
-
-        workerQueue.clearTaskInQueue('2');
-        expect(workerQueue.queue.length, 1);
-        expect(workerQueue.queue.first.id, '1');
-
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1]));
-        expect(completedTasks, containsAllInOrder([1]));
-      },
-    );
-
-    test(
-      """
+  _removeTest(
+    '''
       WHEN add 4 tasks to the worker queue
       THEN task 1 is processing
       THEN remove the task 2 and task 3 from the queue
       SHOULD the queue executes task except the removed task
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
+    ''',
+    4,
+    ['1', '2'],
+    [1, 4],
+  );
 
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            index.toString(),
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
-
-        final workerQueue = DownloadWorkerQueue();
-        Future.wait(tasks.map((task) => workerQueue.addTask(task)));
-        await Future.delayed(const Duration(seconds: 1));
-
-        workerQueue.clearTaskInQueue('1');
-        workerQueue.clearTaskInQueue('2');
-        expect(workerQueue.queue.length, 1);
-        expect(workerQueue.queue.first.id, '3');
-
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1, 4]));
-        expect(completedTasks, containsAllInOrder([1, 4]));
-      },
-    );
-
-    test(
-      """
+  _removeTest(
+    '''
       WHEN add 4 tasks to the worker queue
       THEN task 1 is processing
       THEN remove remaining tasks from the queue
       SHOULD the queue executes task except the removed task
-    """,
-      () async {
-        final completedTasks = <int>[];
-        final alreadyRunTasks = <int>[];
+    ''',
+    4,
+    ['1', '2', '3'],
+    [1],
+  );
+}
 
-        final tasks = List.generate(4, (index) {
-          return generateTask(
-            index.toString(),
-            () async => await Future.delayed(const Duration(seconds: 2), () {
-              alreadyRunTasks.add(index + 1);
-              return index + 1;
-            }),
-            onTaskCompleted: () async {
-              Logs().i('task${index + 1} completed');
-              completedTasks.add(index + 1);
-            },
-          );
-        });
-
-        final workerQueue = DownloadWorkerQueue();
-        Future.wait(tasks.map((task) => workerQueue.addTask(task)));
-        await Future.delayed(const Duration(seconds: 1));
-
-        workerQueue.clearTaskInQueue('1');
-        workerQueue.clearTaskInQueue('2');
-        workerQueue.clearTaskInQueue('3');
-        expect(workerQueue.queue.length, 0);
-
-        await Future.delayed(const Duration(seconds: 7));
-        // Verify that all tasks completed in the expected order
-        expect(alreadyRunTasks, containsAllInOrder([1]));
-        expect(completedTasks, containsAllInOrder([1]));
-      },
-    );
+void main() {
+  group('worker queue test', () {
+    _orderSpecs();
+    _duplicateIdSpecs();
+    _removeSpecs();
   });
 }
