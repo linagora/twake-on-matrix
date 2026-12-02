@@ -49,7 +49,7 @@ class IncomingCallHost extends ConsumerStatefulWidget {
 class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   AudioPlayer? _player;
   late final ProviderSubscription<EnsureCallRingPushRuleUseCase> _pushRules;
-  AppLifecycleListener? _lifecycle;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -65,11 +65,23 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => unawaited(_askForFullScreen()),
       );
-      // A call may ring from a push while the app is in the background.
-      _lifecycle = AppLifecycleListener(
-        onResume: () => unawaited(_askForFullScreen()),
-      );
     }
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+  }
+
+  void _onResume() {
+    _stopPushRing(ref.read(incomingCallControllerProvider));
+    // A call may ring from a push while the app is in the background.
+    if (PlatformInfos.isAndroid) unawaited(_askForFullScreen());
+  }
+
+  /// On screen the app rings it: the push notification of that ring stops.
+  /// Off screen that notification is the ring, over the lock screen too.
+  void _stopPushRing(IncomingCallState state) {
+    if (state is! IncomingCallRinging) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (CallRingNotification.isOffScreen(lifecycle)) return;
+    unawaited(CallRingNotification.cancel(state.ring.eventId));
   }
 
   /// Android 14 shows the calls of an app the user has not allowed as a
@@ -101,16 +113,13 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   @override
   void dispose() {
     _pushRules.close();
-    _lifecycle?.dispose();
+    _lifecycle.dispose();
     _stopRing();
     super.dispose();
   }
 
   void _onState(IncomingCallState state) {
-    // The app rings it now: the push notification of that ring stops.
-    if (state case IncomingCallRinging(:final ring)) {
-      unawaited(CallRingNotification.cancel(ring.eventId));
-    }
+    _stopPushRing(state);
     final rings = state is IncomingCallRinging && !state.isInCall;
     if (rings) {
       unawaited(_startRing());
