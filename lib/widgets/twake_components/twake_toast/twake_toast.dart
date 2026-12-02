@@ -16,7 +16,8 @@ class TwakeToastAction {
 /// coloured by [kind], an optional action and close button.
 ///
 /// An error that offers an action stays until it is closed; every other toast
-/// closes after [TwakeToastStyle.autoCloseDuration].
+/// closes after [TwakeToastStyle.autoCloseDuration]. An error shows its whole
+/// message; other toasts cut it at [TwakeToastStyle.messageMaxLines].
 class TwakeToast extends StatelessWidget {
   static const Key actionKey = ValueKey('twake_toast_action');
   static const Key closeKey = ValueKey('twake_toast_close');
@@ -42,15 +43,12 @@ class TwakeToast extends StatelessWidget {
 
   bool get isPersistent => kind == TwakeToastKind.error && action != null;
 
-  /// Null when [isPersistent].
-  Duration? get autoCloseDuration =>
-      isPersistent ? null : TwakeToastStyle.autoCloseDuration;
-
   @override
   Widget build(BuildContext context) {
     final kind = this.kind;
     final action = this.action;
     final onClose = this.onClose;
+    final cutsMessage = kind != TwakeToastKind.error;
 
     return Semantics(
       liveRegion: true,
@@ -80,8 +78,10 @@ class TwakeToast extends StatelessWidget {
                 padding: TwakeToastStyle.messagePadding,
                 child: Text(
                   message,
-                  maxLines: TwakeToastStyle.messageMaxLines,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: cutsMessage
+                      ? TwakeToastStyle.messageMaxLines
+                      : null,
+                  overflow: cutsMessage ? TextOverflow.ellipsis : null,
                   style: TwakeToastStyle.messageTextStyle(context),
                 ),
               ),

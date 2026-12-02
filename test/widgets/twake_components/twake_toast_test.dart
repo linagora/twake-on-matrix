@@ -149,6 +149,26 @@ void main() {
     expect(text.overflow, TextOverflow.ellipsis);
   });
 
+  testWidgets('shows the whole message of an error', (tester) async {
+    final message = 'The server refused the request. ' * 10;
+    await _pump(tester, TwakeToast(message: message));
+    final cappedHeight = tester.getSize(find.text(message)).height;
+
+    await _pump(
+      tester,
+      TwakeToast(message: message, kind: TwakeToastKind.error),
+    );
+
+    final text = tester.widget<Text>(find.text(message));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    expect(
+      tester.getSize(find.text(message)).height,
+      greaterThan(cappedHeight),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('is a live region', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, const TwakeToast(message: _message));
@@ -168,7 +188,6 @@ void main() {
       action: retry,
     );
     expect(persistent.isPersistent, isTrue);
-    expect(persistent.autoCloseDuration, isNull);
 
     for (final toast in [
       const TwakeToast(message: _message),
@@ -176,7 +195,6 @@ void main() {
       TwakeToast(message: _message, action: retry),
     ]) {
       expect(toast.isPersistent, isFalse);
-      expect(toast.autoCloseDuration, const Duration(seconds: 6));
     }
   });
 }
