@@ -28,105 +28,116 @@ void _announce(FakeSettingsClient client, String name) =>
       ),
     );
 
+/// Settings opened on account A, with the lookups of A and B answered.
+class _SessionOnA {
+  late FakeSettingsClient clientA;
+  late SettingsTab tab;
+
+  // Built here, inside the fake-async zone of the test: its futures are
+  // flushed by pump(), unlike those of a client built in setUp.
+  Future<void> open(WidgetTester tester) async {
+    clientA = FakeSettingsClient(_alice);
+    tab = SettingsTab(
+      tester,
+      FakeOwnProfiles({
+        _alice: [loaded(_profile(_alice, 'Alice Liddell'))],
+        _bob: [loaded(_profile(_bob, 'Bob Builder'))],
+      }),
+      client: clientA,
+    );
+    await tab.open();
+    await tab.settle();
+  }
+}
+
 void main() {
   setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
 
   tearDown(() => GetIt.instance.reset());
 
-  group('Settings, the account switches A, B, A', () {
-    late FakeSettingsClient clientA;
-    late SettingsTab tab;
+  final session = _SessionOnA();
+  group('Settings, the account switches A, B, A', () => _switchSpecs(session));
+  group('Settings, an upload after an account switch', () {
+    _uploadSpecs(session);
+  });
+}
 
-    // Built here, inside the fake-async zone of the test: its futures are
-    // flushed by pump(), unlike those of a client built in setUp.
-    Future<void> openOnA(WidgetTester tester) async {
-      clientA = FakeSettingsClient(_alice);
-      tab = SettingsTab(
-        tester,
-        FakeOwnProfiles({
-          _alice: [loaded(_profile(_alice, 'Alice Liddell'))],
-          _bob: [loaded(_profile(_bob, 'Bob Builder'))],
-        }),
-        client: clientA,
-      );
-      await tab.open();
-      await tab.settle();
-    }
+void _switchSpecs(_SessionOnA s) {
+  testWidgets('the new account shows its own name', (tester) async {
+    await s.open(tester);
+    expect(find.text('Alice Liddell'), findsOneWidget);
 
-    testWidgets('the new account shows its own name', (tester) async {
-      await openOnA(tester);
-      expect(find.text('Alice Liddell'), findsOneWidget);
+    await s.tab.switchTo(FakeSettingsClient(_bob));
+    await s.tab.settle();
 
-      await tab.switchTo(FakeSettingsClient(_bob));
-      await tab.settle();
+    expect(find.text('Bob Builder'), findsOneWidget);
+    expect(find.text('Alice Liddell'), findsNothing);
+  });
 
-      expect(find.text('Bob Builder'), findsOneWidget);
-      expect(find.text('Alice Liddell'), findsNothing);
-    });
+  testWidgets('back on A, the first frame shows the loaded name', (
+    tester,
+  ) async {
+    await s.open(tester);
+    await s.tab.switchTo(FakeSettingsClient(_bob));
+    await s.tab.settle();
 
-    testWidgets('back on A, the first frame shows the loaded name', (
-      tester,
-    ) async {
-      await openOnA(tester);
-      await tab.switchTo(FakeSettingsClient(_bob));
-      await tab.settle();
+    await s.tab.switchTo(s.clientA);
 
-      await tab.switchTo(clientA);
+    expect(find.text('Alice Liddell'), findsOneWidget);
+    expect(
+      find.text('alice'),
+      findsNothing,
+      reason: 'the fallback name is the default state the need forbids',
+    );
+    await tester.pump(SettingsController.backupCheckTimeout);
+  });
 
-      expect(find.text('Alice Liddell'), findsOneWidget);
-      expect(
-        find.text('alice'),
-        findsNothing,
-        reason: 'the fallback name is the default state the need forbids',
-      );
-      await tester.pump(SettingsController.backupCheckTimeout);
-    });
+  testWidgets('no lookup goes through the client of another account', (
+    tester,
+  ) async {
+    await s.open(tester);
+    await s.tab.switchTo(FakeSettingsClient(_bob));
+    await s.tab.settle();
+    await s.tab.switchTo(s.clientA);
+    await s.tab.settle();
 
-    testWidgets('no lookup goes through the client of another account', (
-      tester,
-    ) async {
-      await openOnA(tester);
-      await tab.switchTo(FakeSettingsClient(_bob));
-      await tab.settle();
-      await tab.switchTo(clientA);
-      await tab.settle();
+    expect(s.tab.profiles.callsFor(_bob), greaterThan(0));
+    expect(s.tab.profiles.crossed, isEmpty);
+    await tester.pump(SettingsController.backupCheckTimeout);
+  });
+}
 
-      expect(tab.profiles.callsFor(_bob), greaterThan(0));
-      expect(tab.profiles.crossed, isEmpty);
-      await tester.pump(SettingsController.backupCheckTimeout);
-    });
+// The need (CodeRabbit, PR #3861): the subscription follows the active
+// client; an event goes to the account whose client emitted it.
+void _uploadSpecs(_SessionOnA s) {
+  testWidgets('an upload of A after the switch does not change B', (
+    tester,
+  ) async {
+    await s.open(tester);
+    await s.tab.switchTo(FakeSettingsClient(_bob));
+    await s.tab.settle();
+    expect(find.text('Bob Builder'), findsOneWidget);
 
-    // The need (CodeRabbit, PR #3861): the subscription follows the active
-    // client; an event goes to the account whose client emitted it.
-    testWidgets('an upload of A after the switch does not change B', (
-      tester,
-    ) async {
-      await openOnA(tester);
-      await tab.switchTo(FakeSettingsClient(_bob));
-      await tab.settle();
-      expect(find.text('Bob Builder'), findsOneWidget);
+    _announce(s.clientA, 'Alice Renamed');
+    await s.tab.settle();
 
-      _announce(clientA, 'Alice Renamed');
-      await tab.settle();
+    expect(find.text('Bob Builder'), findsOneWidget);
+    expect(find.text('Alice Renamed'), findsNothing);
+    await s.tab.switchTo(s.clientA);
+    expect(find.text('Alice Renamed'), findsOneWidget, reason: 'A\'s entry');
+    await tester.pump(SettingsController.backupCheckTimeout);
+  });
 
-      expect(find.text('Bob Builder'), findsOneWidget);
-      expect(find.text('Alice Renamed'), findsNothing);
-      await tab.switchTo(clientA);
-      expect(find.text('Alice Renamed'), findsOneWidget, reason: 'A\'s entry');
-      await tester.pump(SettingsController.backupCheckTimeout);
-    });
+  testWidgets('after the switch, an upload of B reaches B', (tester) async {
+    await s.open(tester);
+    final clientB = FakeSettingsClient(_bob);
+    await s.tab.switchTo(clientB);
+    await s.tab.settle();
 
-    testWidgets('after the switch, an upload of B reaches B', (tester) async {
-      await openOnA(tester);
-      final clientB = FakeSettingsClient(_bob);
-      await tab.switchTo(clientB);
-      await tab.settle();
+    _announce(clientB, 'Bob Renamed');
+    await s.tab.settle();
 
-      _announce(clientB, 'Bob Renamed');
-      await tab.settle();
-
-      expect(find.text('Bob Renamed'), findsOneWidget);
-      expect(find.text('Bob Builder'), findsNothing);
-    });
+    expect(find.text('Bob Renamed'), findsOneWidget);
+    expect(find.text('Bob Builder'), findsNothing);
   });
 }
