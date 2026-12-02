@@ -2,7 +2,6 @@ import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'dart:async';
 
-import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/first_column_inner_routes.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
@@ -21,7 +20,8 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extensio
 import 'package:twake_chat/presentation/mixins/go_to_group_chat_mixin.dart';
 import 'package:twake_chat/presentation/model/chat_list/chat_selection_actions.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_optimistic_changes_extension.dart';
+import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -218,106 +218,36 @@ class ChatListController extends ConsumerState<ChatList>
     toggleSelectMode();
   }
 
-  Future<void> toggleUnreadSelections() async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        final markUnreadAction = anySelectedRoomNotMarkedUnread;
-        for (final conversation in conversationSelectionNotifier.value) {
-          final room = activeClient.getRoomById(conversation.roomId)!;
-          if (!markUnreadAction) {
-            await _markAsRead(room);
-          }
-
-          await room.markUnread(markUnreadAction);
-        }
-      },
-    );
+  Future<void> toggleUnreadSelections() {
+    final markUnread = anySelectedRoomNotMarkedUnread;
+    return runOptimistic(context, [
+      for (final room in _selectedRooms)
+        markUnread ? room.unreadChange() : room.readChange(),
+    ]);
   }
 
-  Future<void> _markAsRead(Room room) async {
-    if (room.isUnreadWithThreads || room.hasNewMessagesWithThreads) {
-      await room.markRoomAndAllThreadsRead();
-    }
+  Future<void> toggleFavouriteRoom() {
+    final makeFavourite = anySelectedRoomNotFavorite;
+    return runOptimistic(context, [
+      for (final room in _selectedRooms)
+        if (room.isFavourite != makeFavourite)
+          room.favouriteChange(makeFavourite),
+    ]);
   }
 
-  Future<void> toggleFavouriteRoom() async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        final makeFavorite = anySelectedRoomNotFavorite;
-        for (final conversation in conversationSelectionNotifier.value) {
-          final room = activeClient.getRoomById(conversation.roomId)!;
-          if (room.isFavourite == makeFavorite) continue;
-          await activeClient
-              .getRoomById(conversation.roomId)!
-              .setFavourite(makeFavorite);
-        }
-      },
-    );
+  Future<void> toggleMutedSelections() {
+    final newRuleState = pushRuleState;
+    return runOptimistic(context, [
+      for (final room in _selectedRooms)
+        if (room.pushRuleState != newRuleState)
+          room.pushRuleChange(newRuleState),
+    ]);
   }
 
-  Future<void> toggleMutedSelections() async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        final newRuleState = pushRuleState;
-        for (final conversation in conversationSelectionNotifier.value) {
-          final room = activeClient.getRoomById(conversation.roomId)!;
-          if (room.pushRuleState == newRuleState) continue;
-          await activeClient
-              .getRoomById(conversation.roomId)!
-              .setPushRuleState(newRuleState);
-        }
-      },
-    );
-  }
-
-  Future<void> archiveAction() async {
-    final confirmed =
-        await showOkCancelAlertDialog(
-          useRootNavigator: false,
-          context: context,
-          title: L10n.of(context)!.areYouSure,
-          okLabel: L10n.of(context)!.yes,
-          cancelLabel: L10n.of(context)!.cancel,
-        ) ==
-        OkCancelResult.ok;
-    if (!confirmed) return;
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => _archiveSelectedRooms(),
-    );
-    setState(() {});
-  }
-
-  void setStatus() async {
-    final input = await showTextInputDialog(
-      useRootNavigator: false,
-      context: context,
-      title: L10n.of(context)!.setStatus,
-      okLabel: L10n.of(context)!.ok,
-      cancelLabel: L10n.of(context)!.cancel,
-      textFields: [
-        DialogTextField(hintText: L10n.of(context)!.statusExampleMessage),
-      ],
-    );
-    if (input == null) return;
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => activeClient.setPresence(
-        activeClient.userID!,
-        PresenceType.online,
-        statusMsg: input.single,
-      ),
-    );
-  }
-
-  Future<void> _archiveSelectedRooms() async {
-    while (conversationSelectionNotifier.value.isNotEmpty) {
-      final conversation = conversationSelectionNotifier.value.first;
-      try {
-        await activeClient.getRoomById(conversation.roomId)!.leave();
-      } finally {
-        toggleSelection(conversation.roomId);
-      }
-    }
-  }
+  List<Room> get _selectedRooms => conversationSelectionNotifier.value
+      .map((conversation) => activeClient.getRoomById(conversation.roomId))
+      .nonNulls
+      .toList();
 
   Future<void> setupAdditionalDioCacheOption(String userId) async {
     Logs().d('ChatList::setupAdditionalDioCacheOption: $userId');
@@ -473,38 +403,18 @@ class ChatListController extends ConsumerState<ChatList>
     }
   }
 
-  Future<void> toggleRead(Room room) async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        if (room.isUnreadWithThreads) {
-          await _markAsRead(room);
-          await room.markUnread(false);
-        } else {
-          await room.markUnread(true);
-        }
-      },
-    );
-  }
+  Future<void> toggleRead(Room room) => runOptimistic(context, [
+    room.isUnreadWithThreads ? room.readChange() : room.unreadChange(),
+  ]);
 
-  Future<void> togglePin(Room room) async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        await room.setFavourite(!room.isFavourite);
-      },
-    );
-  }
+  Future<void> togglePin(Room room) =>
+      runOptimistic(context, [room.favouriteChange(!room.isFavourite)]);
 
-  Future<void> toggleMuteRoom(Room room) async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        if (room.isMuted) {
-          await room.unmute();
-        } else {
-          await room.mute();
-        }
-      },
-    );
-  }
+  Future<void> toggleMuteRoom(Room room) => runOptimistic(context, [
+    room.pushRuleChange(
+      room.isMuted ? PushRuleState.notify : PushRuleState.mentionsOnly,
+    ),
+  ]);
 
   List<ChatListSelectionActions> _getNavigationDestinations() {
     return [

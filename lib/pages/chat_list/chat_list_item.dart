@@ -1,4 +1,3 @@
-import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
@@ -9,7 +8,6 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_subtitle.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/space_row_body.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
-import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -79,29 +77,6 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
         RoomRoute(roomid: room.id).go(context);
       default:
         return;
-    }
-  }
-
-  Future<void> archiveAction(BuildContext context) async {
-    {
-      if ([Membership.leave, Membership.ban].contains(room.membership)) {
-        await TwakeDialog.showFutureLoadingDialogFullScreen(
-          future: () => room.forget(),
-        );
-        return;
-      }
-      final confirmed = await showOkCancelAlertDialog(
-        useRootNavigator: false,
-        context: context,
-        title: L10n.of(context)!.areYouSure,
-        okLabel: L10n.of(context)!.yes,
-        cancelLabel: L10n.of(context)!.no,
-      );
-      if (confirmed == OkCancelResult.cancel) return;
-      await TwakeDialog.showFutureLoadingDialogFullScreen(
-        future: () => room.leave(),
-      );
-      return;
     }
   }
 
