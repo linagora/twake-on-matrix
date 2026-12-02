@@ -41,6 +41,7 @@ jobs:
           ref: ${{ inputs.tag }}
           # last_git_tag and the Sentry release version need the tags.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require Sentry DSN
         run: test -n "$SENTRY_DSN" || { echo "::error::SENTRY_DSN is empty"; exit 1; }
