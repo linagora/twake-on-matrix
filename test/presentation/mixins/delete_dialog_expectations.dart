@@ -55,6 +55,35 @@ void expectCancelBelowDeleteFullWidth(WidgetTester tester) {
   );
 }
 
+/// The painted outline of the [label] button is a pill, whatever shape class
+/// draws it: each corner follows a circle of half the button height.
+void _expectPill(WidgetTester tester, String label) {
+  final surface = find
+      .descendant(of: _button(label), matching: find.byType(Material))
+      .first;
+  final shape = tester.widget<Material>(surface).shape;
+  final rect = Offset.zero & tester.getSize(surface);
+  final outline = shape!.getOuterPath(rect, textDirection: TextDirection.ltr);
+  final radius = rect.height / 2;
+  for (final (dx, dy) in const [(-1, -1), (1, -1), (-1, 1), (1, 1)]) {
+    final centre = Offset(
+      dx < 0 ? rect.left + radius : rect.right - radius,
+      rect.center.dy,
+    );
+    final diagonal = Offset.fromDirection(Offset(1.0 * dx, 1.0 * dy).direction);
+    expect(
+      outline.contains(centre + diagonal * (radius + 2)),
+      isFalse,
+      reason: '$label is not a pill: a corner is too square ($shape)',
+    );
+    expect(
+      outline.contains(centre + diagonal * (radius - 2)),
+      isTrue,
+      reason: '$label is not a pill: a corner is cut too deep ($shape)',
+    );
+  }
+}
+
 /// Every painted line of [text] is centred in the dialog: the box of a
 /// start-aligned text can be centred while its lines are not.
 void _expectLinesCentred(WidgetTester tester, String text) {
@@ -106,6 +135,16 @@ void testDeleteConfirmation(
 
       expectCancelBelowDeleteFullWidth(tester);
     });
+
+    // [open] uses the app's theme, whose text buttons are small rounded
+    // rectangles by default.
+    for (final label in ['Delete', 'Cancel']) {
+      testWidgets('$label is a pill with the app theme', (tester) async {
+        await open(tester);
+
+        _expectPill(tester, label);
+      });
+    }
 
     testWidgets('the consequence is close to the title', (tester) async {
       await open(tester);

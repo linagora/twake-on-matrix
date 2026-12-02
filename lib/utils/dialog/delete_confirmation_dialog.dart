@@ -74,6 +74,7 @@ class DeleteConfirmationDialog extends StatelessWidget {
                   TextButton(
                     style: TextButton.styleFrom(
                       minimumSize: _buttonSize,
+                      shape: const StadiumBorder(),
                       backgroundColor: colors.error,
                     ),
                     onPressed: () =>
@@ -87,7 +88,10 @@ class DeleteConfirmationDialog extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   TextButton(
-                    style: TextButton.styleFrom(minimumSize: _buttonSize),
+                    style: TextButton.styleFrom(
+                      minimumSize: _buttonSize,
+                      shape: const StadiumBorder(),
+                    ),
                     onPressed: () =>
                         Navigator.of(context).pop(ConfirmResult.cancel),
                     child: Text(
