@@ -116,8 +116,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extensi
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_member_count_reconciliation_extension.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/album_timeline_index.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -223,14 +221,6 @@ class ChatController extends ConsumerState<Chat>
         ChatTimelineJumpMixin {
   emoji_mart.EmojiData get emojiData =>
       ref.read(emojiDataProvider).requireValue;
-
-  final NetworkConnectionService networkConnectionService = getIt
-      .get<NetworkConnectionService>();
-
-  late final Stream<ConnectivityResult> connectivityResultStream =
-      networkConnectionService.connectivity.onConnectivityChanged.map(
-        (results) => results.primary,
-      );
 
   /// Flag to prevent auto-loading history/future during programmatic scrolling
   bool _isProgrammaticScrolling = false;
