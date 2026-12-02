@@ -3839,6 +3839,26 @@
     "type": "text",
     "placeholders": {}
   },
+  "autoTranslateTitle": "Translate received messages automatically",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "The text of the messages you receive goes to Scribe, the AI of your workplace. Never in encrypted conversations. The first manual « Translate » signs you in.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Translate into",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Couldn't change automatic translation. Try again.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
   "translateMessageFailed": "Couldn't translate this message. Try again.",
   "@translateMessageFailed": {
     "type": "text",
