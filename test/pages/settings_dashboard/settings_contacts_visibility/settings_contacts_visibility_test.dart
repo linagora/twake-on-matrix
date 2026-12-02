@@ -219,6 +219,22 @@ void main() {
     expect(loadingDialog, findsNothing);
   });
 
+  testWidgets('Retry on a failed update sends the same update again', (
+    tester,
+  ) async {
+    final controller = _FakeController(failUpdate: true);
+    await pumpScreen(tester, withController(controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('visible_field_option_phone')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(controller.toggled, [VisibleEnum.phone, VisibleEnum.phone]);
+    expect(find.text('Failed to change contacts visibility'), findsOneWidget);
+  });
+
   testWidgets('selecting an option with the real controller sends the update', (
     tester,
   ) async {

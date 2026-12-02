@@ -1756,7 +1756,16 @@ class ChatController extends ConsumerState<Chat>
     } catch (e, s) {
       Logs().e('Failed to toggle reaction $emoji', e, s);
       if (!mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => toggleReactionAction(
+          emoji: emoji,
+          emojiId: emojiId,
+          event: event,
+          albumEvents: albumEvents,
+        ),
+      );
     }
   }
 

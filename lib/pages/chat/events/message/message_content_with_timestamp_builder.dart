@@ -320,7 +320,11 @@ class _MessageContentWithTimestampBuilderState
       );
     } on SavedMessagesException {
       if (!context.mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => _setSaved(context, event, isSaved: isSaved),
+      );
     }
   }
 

@@ -86,9 +86,10 @@ class _SettingsContactsVisibilityScreenState
       );
     } on UpdateUserInfoVisibilityException {
       if (!mounted) return;
-      TwakeSnackBar.show(
+      TwakeSnackBar.showError(
         context,
         L10n.of(context)!.failedToChangeContactsVisibility,
+        onRetry: () => _update(update),
       );
     } finally {
       if (mounted) _hideLoadingDialog();

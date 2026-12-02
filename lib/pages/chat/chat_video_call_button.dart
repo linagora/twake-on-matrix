@@ -40,7 +40,12 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
             startedTitle: l10n.videoCallStartedTitle,
           );
     } on VideoCallException {
-      if (mounted) TwakeSnackBar.show(context, l10n.failedToStartVideoCall);
+      if (!mounted) return;
+      TwakeSnackBar.showError(
+        context,
+        l10n.failedToStartVideoCall,
+        onRetry: () => _start(baseUrl),
+      );
     }
   }
 

@@ -4123,5 +4123,10 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "retry": "Retry",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
   }
 }
