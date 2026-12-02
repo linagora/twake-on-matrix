@@ -122,3 +122,12 @@ Open a pull request on this file and on [`.github/labels.yml`](.github/labels.ym
 
 - A pull request must not contain merge commits. If one slipped in, rebase the branch on `main` to drop it.
 - Commit subjects follow `type(TW-XXXX): Subject`, for example `fix(TW-3435): Keep bottom actions above Android nav bar`.
+
+## Workflow actions
+
+The actions used in `.github/workflows/` are locked in [`actions.lock`](.github/workflows/actions.lock), GitHub's [workflow dependency lockfile](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles). After adding or changing a `uses:` line, regenerate the file and commit it with your change, or the job that uses the action fails:
+
+```bash
+gh extension install github/gh-actions-lock   # once
+gh actions-lock
+```
