@@ -15,6 +15,7 @@ import 'package:twake_chat/presentation/mixins/play_video_action_mixin.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/extension/share_position_origin_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
@@ -158,6 +159,10 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
     final link = ref.read(
       roomLinkProvider(roomId: roomId, alias: room?.canonicalAlias),
     );
+    if (!PlatformInfos.isMobile) {
+      await context.copyMessageLink(link);
+      return;
+    }
     final origin = context.sharePositionOrigin;
     try {
       await Share.share(link, sharePositionOrigin: origin);

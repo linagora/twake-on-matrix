@@ -9,6 +9,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
@@ -141,6 +142,7 @@ void main() {
   late List<Object?> shared;
 
   setUp(() {
+    PlatformInfos.isTestingForIOS = true;
     _registerServices();
     shared = [];
     _messenger.setMockMethodCallHandler(_shareChannel, (call) async {
@@ -153,6 +155,7 @@ void main() {
     _messenger.setMockMethodCallHandler(_shareChannel, null);
     _messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     GetIt.instance.reset();
+    PlatformInfos.isTestingForIOS = false;
   });
 
   testWidgets('shares the alias link of a group', (tester) async {
@@ -176,6 +179,38 @@ void main() {
     },
   );
 
+  _tileVisibilityTests();
+
+  testWidgets('copies the link when the share sheet fails', (tester) async {
+    _messenger.setMockMethodCallHandler(
+      _shareChannel,
+      (_) async => throw PlatformException(code: 'x'),
+    );
+    final copied = _recordClipboard();
+    await _pumpDetails(tester, _groupWithAlias('#team:example.com'));
+
+    await _tapShare(tester);
+
+    expect(find.text('Link copied'), findsOneWidget);
+    expect(copied, [_aliasLink]);
+  });
+
+  testWidgets('copies the link on desktop without the share sheet', (
+    tester,
+  ) async {
+    PlatformInfos.isTestingForIOS = false;
+    final copied = _recordClipboard();
+    await _pumpDetails(tester, _groupWithAlias('#team:example.com'));
+
+    await _tapShare(tester);
+
+    expect(shared, isEmpty);
+    expect(find.text('Link copied'), findsOneWidget);
+    expect(copied, [_aliasLink]);
+  });
+}
+
+void _tileVisibilityTests() {
   testWidgets('shows the Share tile to an editor', (tester) async {
     final room = _groupWithAlias('#team:example.com');
     when(room.ownPowerLevel).thenReturn(PowerLevel(100));
@@ -191,19 +226,5 @@ void main() {
     await _pumpDetails(tester, room);
 
     expect(find.text('Share'), findsOneWidget);
-  });
-
-  testWidgets('copies the link when the share sheet fails', (tester) async {
-    _messenger.setMockMethodCallHandler(
-      _shareChannel,
-      (_) async => throw PlatformException(code: 'x'),
-    );
-    final copied = _recordClipboard();
-    await _pumpDetails(tester, _groupWithAlias('#team:example.com'));
-
-    await _tapShare(tester);
-
-    expect(find.text('Link copied'), findsOneWidget);
-    expect(copied, [_aliasLink]);
   });
 }

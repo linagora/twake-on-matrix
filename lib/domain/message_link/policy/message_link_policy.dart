@@ -1,3 +1,5 @@
+import 'package:twake_chat/domain/spaces/policy/managed_space_alias_policy.dart';
+
 /// Builds the link the user copies to point at one message, and reads the
 /// message links of the Twake Chat web app.
 class MessageLinkPolicy {
@@ -5,7 +7,8 @@ class MessageLinkPolicy {
 
   static const String _matrixToPrefix = 'https://matrix.to/#/';
 
-  static const String _bridgeAliasPrefix = '#twake-space-';
+  static const ManagedSpaceAliasPolicy _managedSpaceAlias =
+      ManagedSpaceAliasPolicy();
 
   /// Returns the matrix.to permalink of [eventId] in [roomId], as described
   /// in https://spec.matrix.org/v1.16/appendices/#matrixto-navigation, with
@@ -25,7 +28,7 @@ class MessageLinkPolicy {
   String buildForRoom({required String roomId, String? alias, String? userId}) {
     if (alias != null &&
         alias.isNotEmpty &&
-        !alias.startsWith(_bridgeAliasPrefix)) {
+        !_managedSpaceAlias.isManaged(alias)) {
       return '$_matrixToPrefix${Uri.encodeComponent(alias)}';
     }
     return '$_matrixToPrefix${Uri.encodeComponent(roomId)}'
