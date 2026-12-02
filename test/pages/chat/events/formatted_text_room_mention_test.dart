@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
@@ -7,6 +8,9 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/formatted_text_widget.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/twake_preview_link/twake_link_preview.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../../../fake_client.dart';
 
@@ -38,20 +42,38 @@ Event _event(
   room: room,
 );
 
-Future<void> _pump(WidgetTester tester, Event event) => tester.pumpWidget(
-  MaterialApp(
-    theme: ThemeData(
-      colorScheme: const ColorScheme.light(primary: _primary),
-      extensions: [LinagoraTextThemeExtension.material()],
-    ),
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: Provider<MatrixState>.value(
-      value: _FakeMatrixState(event.room.client),
-      child: Scaffold(body: FormattedTextWidget(event: event, fontSize: 15)),
-    ),
-  ),
-);
+Future<void> _pump(WidgetTester tester, Event event, {Widget? body}) =>
+    tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          theme: ThemeData(
+            colorScheme: const ColorScheme.light(primary: _primary),
+            extensions: [LinagoraTextThemeExtension.material()],
+          ),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Provider<MatrixState>.value(
+            value: _FakeMatrixState(event.room.client),
+            child: Scaffold(
+              body: body ?? FormattedTextWidget(event: event, fontSize: 15),
+            ),
+          ),
+        ),
+      ),
+    );
+
+class _FakeUrlLauncherPlatform extends UrlLauncherPlatform {
+  final launches = <String>[];
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launches.add(url);
+    return true;
+  }
+}
 
 Color? _colorOf(WidgetTester tester, String text) =>
     _colorsOf(tester, text).nonNulls.firstOrNull;
@@ -173,6 +195,39 @@ void main() {
         isNot(_primary),
         isNot(_primary),
       ]);
+    });
+
+    testWidgets('keeps a bare link tappable in a plain message', (
+      tester,
+    ) async {
+      final platform = _FakeUrlLauncherPlatform();
+      UrlLauncherPlatform.instance = platform;
+      const url = 'https://example.org';
+      const body = '@room $url';
+      final event = _event(
+        room,
+        sender: _admin,
+        content: {...roomMention, 'body': body},
+      );
+      await _pump(
+        tester,
+        event,
+        body: TwakeLinkPreview(
+          event: event,
+          localizedBody: body,
+          ownMessage: false,
+          fontSize: 15,
+        ),
+      );
+
+      final rect = tester.getRect(
+        find.textContaining(url, findRichText: true).first,
+      );
+      await tester.tapAt(rect.centerRight - const Offset(20, 0));
+      await tester.pumpAndSettle();
+
+      expect(_colorOf(tester, '@room'), _primary);
+      expect(platform.launches, [url]);
     });
 
     testWidgets('stays plain text when the sender may not notify the room', (
