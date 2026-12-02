@@ -121,7 +121,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: feat/search-bar
+      ref: v0.4.4
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -308,11 +308,11 @@ dependency_overrides:
       # HTTPS so CI runners work without an SSH key (public repo)
       url: https://github.com/zhouzhuo810/keyboard_shortcuts.git
       ref: master
-  # TODO: Remove once linagora-design-flutter v0.4.4 is tagged and flutter_emoji_mart moves to it
+  # TODO: Remove once flutter_emoji_mart moves to linagora-design-flutter v0.4.4
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: feat/search-bar
+      ref: v0.4.4
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:
