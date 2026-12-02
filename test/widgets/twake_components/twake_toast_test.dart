@@ -86,6 +86,58 @@ void main() {
     expect(closed, 1);
   });
 
+  testWidgets('keeps a short action at its natural width', (tester) async {
+    await _pump(
+      tester,
+      TwakeToast(
+        message: _message,
+        action: TwakeToastAction(label: 'Retry', onPressed: () {}),
+      ),
+    );
+
+    final label = tester.widget<Text>(find.text('Retry'));
+    expect(label.maxLines, 1);
+    expect(
+      tester.getSize(find.byKey(TwakeToast.actionKey)).width,
+      lessThan(TwakeToastStyle.actionMaxWidth),
+    );
+  });
+
+  testWidgets('fits a long action at text scale 2 in a 334 wide toast', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 334,
+                child: TwakeToast(
+                  message: _message,
+                  kind: TwakeToastKind.error,
+                  action: TwakeToastAction(
+                    label: 'Open the folder in Twake Drive',
+                    onPressed: () {},
+                  ),
+                  onClose: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.byKey(TwakeToast.actionKey)).width,
+      lessThanOrEqualTo(TwakeToastStyle.actionMaxWidth),
+    );
+    expect(tester.getSize(find.text(_message)).width, greaterThan(334 / 4));
+  });
+
   testWidgets('caps the message at two lines', (tester) async {
     await _pump(
       tester,

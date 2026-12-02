@@ -87,15 +87,24 @@ class TwakeToast extends StatelessWidget {
               ),
             ),
             if (action != null)
-              TextButton(
-                key: actionKey,
-                onPressed: action.onPressed,
-                style: TextButton.styleFrom(
-                  foregroundColor: TwakeToastStyle.actionColor,
-                  textStyle: TwakeToastStyle.actionTextStyle(context),
-                  minimumSize: const Size.square(48),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: TwakeToastStyle.actionMaxWidth,
                 ),
-                child: Text(action.label),
+                child: TextButton(
+                  key: actionKey,
+                  onPressed: action.onPressed,
+                  style: TextButton.styleFrom(
+                    foregroundColor: TwakeToastStyle.actionColor,
+                    textStyle: TwakeToastStyle.actionTextStyle(context),
+                    minimumSize: const Size.square(48),
+                  ),
+                  child: Text(
+                    action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             if (onClose != null)
               IconButton(

@@ -34,6 +34,9 @@ class TwakeToastStyle {
 
   static const double closeIconSize = 20;
 
+  // Leaves the message at least half of a 334 wide toast.
+  static const double actionMaxWidth = 120;
+
   static const double endGapWithoutClose = 12;
 
   static const int messageMaxLines = 2;
