@@ -122,7 +122,11 @@ extension RoomExtension on Room {
         ownPowerLevel.level;
   }
 
+  /// Nobody to talk to in a direct chat the other person left.
+  bool get canPostMessages => !isAbandonedDMRoom && canSendDefaultMessages;
+
   bool get canSendReactions {
+    if (isAbandonedDMRoom) return false;
     final currentPowerLevelsMap = getState(EventTypes.RoomPowerLevels)?.content;
     if (currentPowerLevelsMap == null) return PowerLevel(0) <= ownPowerLevel;
     return (currentPowerLevelsMap

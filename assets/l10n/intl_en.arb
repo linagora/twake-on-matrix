@@ -2078,19 +2078,11 @@
   },
   "hideUnimportantStateEvents": "Hide unimportant events",
   "doNotShowAgain": "Do not show again",
-  "wasDirectChatDisplayName": "Empty chat (was {oldDisplayName})",
-  "@wasDirectChatDisplayName": {
-    "type": "text",
-    "placeholders": {
-      "oldDisplayName": {}
-    }
-  },
   "encryptThisChat": "Encrypt this chat",
   "endToEndEncryption": "End to end encryption",
   "disableEncryptionWarning": "For security reasons you can not disable encryption in a chat, where it has been enabled before.",
   "sorryThatsNotPossible": "Sorry... that is not possible",
   "deviceKeys": "Device keys:",
-  "reopenChat": "Reopen chat",
   "noOtherDevicesFound": "No other devices found",
   "fileIsTooBigForServer": "The server reports that the file is too large to be sent.",
   "onlineStatus": "online",
@@ -4196,6 +4188,18 @@
   },
   "callFullScreenBody": "Allow Twake Chat to show incoming calls in full screen, even when your phone is locked.",
   "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Discussion with {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "This user is no longer available. Messaging and interactions are disabled.",
+  "@peerNoLongerAvailable": {
     "type": "text",
     "placeholders": {}
   }
