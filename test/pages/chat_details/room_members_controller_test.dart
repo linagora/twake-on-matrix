@@ -54,14 +54,6 @@ void main() {
     mockRepository.canBan(roomId: roomId, userId: userId),
   ).thenReturn(false);
 
-  void expectPermissionDenied(RoomMembersAction action) => expect(
-    state(),
-    RoomMembersState.failed(
-      action,
-      const RoomMembersPermissionDeniedException(),
-    ),
-  );
-
   void expectNotBanned(List<String> userIds) => expect(
     state(),
     isA<RoomMembersFailed>()
@@ -142,37 +134,57 @@ void main() {
     expect(state(), const RoomMembersState.done(RoomMembersAction.remove));
   });
 
-  test('removeMembers_whenNoUser_staysIdle', () async {
-    // Act
-    await controller().removeMembers([]);
-
-    // Assert
-    expect(state(), const RoomMembersState.idle());
-    verifyNever(
-      mockRepository.banMembers(
-        roomId: anyNamed('roomId'),
-        userIds: anyNamed('userIds'),
+  final withoutServerCall = [
+    (
+      name: 'removeMembers_whenNoUser_staysIdle',
+      denied: <String>[],
+      act: (RoomMembersController c) => c.removeMembers([]),
+      expected: const RoomMembersState.idle(),
+    ),
+    (
+      name: 'removeMembers_whenNoneAllowed_bansNobody',
+      denied: [alice, bob],
+      act: (RoomMembersController c) => c.removeMembers([alice, bob]),
+      expected: const RoomMembersState.failed(
+        RoomMembersAction.remove,
+        RoomMembersPermissionDeniedException(),
       ),
-    );
-  });
-
-  test('removeMembers_whenNoneAllowed_bansNobody', () async {
-    // Arrange
-    denyBan(alice);
-    denyBan(bob);
-
-    // Act
-    await controller().removeMembers([alice, bob]);
-
-    // Assert
-    expectPermissionDenied(RoomMembersAction.remove);
-    verifyNever(
-      mockRepository.banMembers(
-        roomId: anyNamed('roomId'),
-        userIds: anyNamed('userIds'),
+    ),
+    (
+      name: 'unban_whenNotAllowed_emitsFailedWithoutCallingTheServer',
+      denied: [alice],
+      act: (RoomMembersController c) => c.unban(alice),
+      expected: const RoomMembersState.failed(
+        RoomMembersAction.unban,
+        RoomMembersPermissionDeniedException(),
       ),
-    );
-  });
+    ),
+  ];
+
+  for (final scenario in withoutServerCall) {
+    test(scenario.name, () async {
+      // Arrange
+      scenario.denied.forEach(denyBan);
+
+      // Act
+      await scenario.act(controller());
+
+      // Assert
+      expect(state(), scenario.expected);
+      verifyNever(
+        mockRepository.banMembers(
+          roomId: anyNamed('roomId'),
+          userIds: anyNamed('userIds'),
+        ),
+      );
+      verifyNever(
+        mockRepository.unbanMember(
+          roomId: anyNamed('roomId'),
+          userId: anyNamed('userId'),
+        ),
+      );
+    });
+  }
 
   test('removeMembers_whenOneNotAllowed_bansTheOthers', () async {
     // Arrange
@@ -215,23 +227,6 @@ void main() {
     expect(
       state(),
       const RoomMembersState.failed(RoomMembersAction.unban, error),
-    );
-  });
-
-  test('unban_whenNotAllowed_emitsFailedWithoutCallingTheServer', () async {
-    // Arrange
-    denyBan(alice);
-
-    // Act
-    await controller().unban(alice);
-
-    // Assert
-    expectPermissionDenied(RoomMembersAction.unban);
-    verifyNever(
-      mockRepository.unbanMember(
-        roomId: anyNamed('roomId'),
-        userId: anyNamed('userId'),
-      ),
     );
   });
 
