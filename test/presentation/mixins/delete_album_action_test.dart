@@ -338,16 +338,6 @@ void main() {
 
       expectDeleteButtonIsRed(tester);
     });
-
-    testWidgets('the selection Delete sits below Cancel, both full width', (
-      tester,
-    ) async {
-      _useInteractor(_FakeDeleteEventInteractor());
-
-      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
-
-      expectDeleteBelowCancelFullWidth(tester);
-    });
   });
 
   testWidgets('the album dialog says the images go for everyone, for good', (
@@ -368,13 +358,25 @@ void main() {
     expectDeleteButtonIsRed(tester);
   });
 
-  testWidgets('the album Delete sits below Cancel, both full width', (
-    tester,
-  ) async {
-    _useInteractor(_FakeDeleteEventInteractor());
+  late _FakeDeleteEventInteractor interactor;
 
-    await _pumpAndTapDelete(tester, _album(3));
+  testDeleteConfirmation(
+    'album',
+    title: 'Delete these 3 images?',
+    open: (tester) async {
+      _useInteractor(interactor = _FakeDeleteEventInteractor());
+      await _pumpAndTapDelete(tester, _album(3));
+    },
+    deletedIds: () => interactor.deletedIds,
+  );
 
-    expectDeleteBelowCancelFullWidth(tester);
-  });
+  testDeleteConfirmation(
+    'selection',
+    title: 'Delete these 3 messages?',
+    open: (tester) async {
+      _useInteractor(interactor = _FakeDeleteEventInteractor());
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+    },
+    deletedIds: () => interactor.deletedIds,
+  );
 }

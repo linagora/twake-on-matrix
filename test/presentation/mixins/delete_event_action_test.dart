@@ -134,11 +134,12 @@ void main() {
     expectDeleteButtonIsRed(tester);
   });
 
-  testWidgets('Delete sits below Cancel, both full width', (tester) async {
-    await _openDialog(tester);
-
-    expectDeleteBelowCancelFullWidth(tester);
-  });
+  testDeleteConfirmation(
+    'message',
+    title: 'Delete this message?',
+    open: _openDialog,
+    deletedIds: () => _interactor.deletedIds,
+  );
 
   testWidgets('tapping Delete deletes the message', (tester) async {
     await _openDialog(tester);
