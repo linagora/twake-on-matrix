@@ -8,20 +8,25 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 const deleteConsequenceEn =
     "This can't be undone, and it applies to everyone in the chat.";
 
+Finder get _dialog => find.byKey(TwakeDialog.showConfirmAlertDialogKey);
+
+Finder get _consequence => find.text(deleteConsequenceEn);
+
 Finder _button(String label) => find.ancestor(
   of: find.text(label),
   matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
 );
 
 /// The Delete button of the open dialog is painted red with white text.
-void expectDeleteButtonIsRed(WidgetTester tester, {String label = 'Delete'}) {
+void expectDeleteButtonIsRed(WidgetTester tester) {
   final colors = LinagoraSysColors.material();
+  final button = _button('Delete');
   final painted = tester.widget<Material>(
-    find.descendant(of: _button(label), matching: find.byType(Material)).first,
+    find.descendant(of: button, matching: find.byType(Material)).first,
   );
   expect(painted.color, colors.error, reason: 'Delete is not red');
   final text = tester.widget<Text>(
-    find.descendant(of: _button(label), matching: find.text(label)),
+    find.descendant(of: button, matching: find.text('Delete')),
   );
   expect(text.style?.color, colors.onError, reason: 'Delete text not white');
 }
@@ -52,11 +57,11 @@ void expectCancelBelowDeleteFullWidth(WidgetTester tester) {
   );
 }
 
-/// The painted outline of the [label] button is a pill, whatever shape class
-/// draws it: each corner follows a circle of half the button height.
-void _expectPill(WidgetTester tester, String label) {
+/// The painted outline of [button] is a pill, whatever shape class draws it:
+/// each corner follows a circle of half the button height.
+void _expectPill(WidgetTester tester, Finder button) {
   final surface = find
-      .descendant(of: _button(label), matching: find.byType(Material))
+      .descendant(of: button, matching: find.byType(Material))
       .first;
   final shape = tester.widget<Material>(surface).shape;
   final rect = Offset.zero & tester.getSize(surface);
@@ -71,186 +76,222 @@ void _expectPill(WidgetTester tester, String label) {
     expect(
       outline.contains(centre + diagonal * (radius + 2)),
       isFalse,
-      reason: '$label is not a pill: a corner is too square ($shape)',
+      reason: 'not a pill: a corner is too square ($shape)',
     );
     expect(
       outline.contains(centre + diagonal * (radius - 2)),
       isTrue,
-      reason: '$label is not a pill: a corner is cut too deep ($shape)',
+      reason: 'not a pill: a corner is cut too deep ($shape)',
     );
   }
+}
+
+/// The rectangle of each painted line, spaces left out.
+Iterable<Rect> _paintedLines(RenderParagraph paragraph) {
+  final text = paragraph.text.toPlainText();
+  final boxes = [
+    for (var i = 0; i < text.length; i++)
+      if (text[i] != ' ')
+        ...paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: i, extentOffset: i + 1),
+        ),
+  ];
+  final lines = <double, Rect>{};
+  for (final box in boxes) {
+    final rect = box.toRect();
+    lines[rect.top] = lines[rect.top]?.expandToInclude(rect) ?? rect;
+  }
+  return lines.values;
 }
 
 /// Every painted line of [text] is centred in the dialog: the box of a
 /// start-aligned text can be centred while its lines are not.
-void _expectLinesCentred(WidgetTester tester, String text) {
+void _expectLinesCentred(WidgetTester tester, Finder text) {
   final paragraph = tester.renderObject<RenderParagraph>(
-    find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    find.descendant(of: text, matching: find.byType(RichText)),
   );
-  final lines = <double, Rect>{};
-  for (var i = 0; i < text.length; i++) {
-    if (text[i] == ' ') continue;
-    final boxes = paragraph.getBoxesForSelection(
-      TextSelection(baseOffset: i, extentOffset: i + 1),
-    );
-    for (final box in boxes) {
-      final rect = box.toRect();
-      lines[rect.top] = lines[rect.top]?.expandToInclude(rect) ?? rect;
-    }
-  }
+  final lines = _paintedLines(paragraph);
   expect(lines, isNotEmpty);
-  final dialogCentre = tester
-      .getCenter(find.byKey(TwakeDialog.showConfirmAlertDialogKey))
-      .dx;
-  for (final line in lines.values) {
+  final dialogCentre = tester.getCenter(_dialog).dx;
+  for (final line in lines) {
     expect(
       paragraph.localToGlobal(line.center).dx,
       moreOrLessEquals(dialogCentre, epsilon: 1),
-      reason: 'a line of "$text" is not centred',
+      reason: 'a line of "${paragraph.text.toPlainText()}" is not centred',
     );
   }
+}
+
+/// [below] starts under [above], at most [max] pixels lower.
+void _expectCloseBelow(
+  WidgetTester tester, {
+  required Finder above,
+  required Finder below,
+  required double max,
+}) {
+  final gap = tester.getRect(below).top - tester.getRect(above).bottom;
+  expect(gap, greaterThan(0));
+  expect(gap, lessThanOrEqualTo(max));
+}
+
+/// A delete confirmation under test: [open] shows the dialog titled [title].
+class DeleteConfirmation {
+  const DeleteConfirmation({
+    required this.name,
+    required this.title,
+    required this.open,
+  });
+
+  final String name;
+  final String title;
+  final Future<void> Function(WidgetTester tester) open;
+
+  Finder get titleText => find.text(title);
 }
 
 /// A confirmation for events that never reached the server: they only go from
 /// this device, so nothing is said about the other members.
-void testUnsentDeleteConfirmation(
-  String name, {
-  required String title,
-  required Future<void> Function(WidgetTester tester) open,
-}) {
-  group('$name confirmation, nothing was sent', () {
+void testUnsentDeleteConfirmation(DeleteConfirmation confirmation) {
+  group('${confirmation.name} confirmation, nothing was sent', () {
     testWidgets('it does not say it applies to everyone', (tester) async {
-      await open(tester);
+      await confirmation.open(tester);
 
-      expect(find.text(title), findsOneWidget);
+      expect(confirmation.titleText, findsOneWidget);
       expect(_button('Delete'), findsOneWidget);
       expect(_button('Cancel'), findsOneWidget);
-      expect(find.text(deleteConsequenceEn), findsNothing);
+      expect(_consequence, findsNothing);
     });
 
     testWidgets('Delete is close to the title', (tester) async {
-      await open(tester);
+      await confirmation.open(tester);
 
-      final gap =
-          tester.getRect(_button('Delete')).top -
-          tester.getRect(find.text(title)).bottom;
-      expect(gap, greaterThan(0));
-      expect(gap, lessThanOrEqualTo(24));
+      _expectCloseBelow(
+        tester,
+        above: confirmation.titleText,
+        below: _button('Delete'),
+        max: 24,
+      );
     });
   });
 }
 
-/// The layout and ways out shared by every delete confirmation. [open] shows
-/// the dialog titled [title]; [deletedIds] is what was deleted since.
+/// The layout and ways out shared by every delete confirmation. [deletedIds]
+/// is what was deleted since the dialog opened.
 void testDeleteConfirmation(
-  String name, {
-  required String title,
-  required Future<void> Function(WidgetTester tester) open,
+  DeleteConfirmation confirmation, {
   required List<String> Function() deletedIds,
 }) {
-  final dialog = find.byKey(TwakeDialog.showConfirmAlertDialogKey);
+  group('${confirmation.name} confirmation', () {
+    _testButtons(confirmation);
+    _testTexts(confirmation);
+    _testDismissal(confirmation, () {
+      expect(
+        confirmation.titleText,
+        findsNothing,
+        reason: 'the dialog is still open',
+      );
+      expect(deletedIds(), isEmpty);
+    });
+  });
+}
 
-  void expectCancelled() {
-    expect(find.text(title), findsNothing, reason: 'the dialog is still open');
-    expect(deletedIds(), isEmpty);
+void _testButtons(DeleteConfirmation confirmation) {
+  testWidgets('Cancel sits below Delete, both full width', (tester) async {
+    await confirmation.open(tester);
+
+    expectCancelBelowDeleteFullWidth(tester);
+  });
+
+  // The dialog opens with the app's theme, whose text buttons are small
+  // rounded rectangles by default.
+  for (final label in ['Delete', 'Cancel']) {
+    testWidgets('$label is a pill with the app theme', (tester) async {
+      await confirmation.open(tester);
+
+      _expectPill(tester, _button(label));
+    });
+  }
+}
+
+void _testTexts(DeleteConfirmation confirmation) {
+  final title = confirmation.titleText;
+
+  for (final (name, above, below, max) in [
+    ('the consequence is close to the title', title, _consequence, 12.0),
+    (
+      'Delete is close to the consequence',
+      _consequence,
+      _button('Delete'),
+      24.0,
+    ),
+  ]) {
+    testWidgets(name, (tester) async {
+      await confirmation.open(tester);
+
+      _expectCloseBelow(tester, above: above, below: below, max: max);
+    });
   }
 
-  group('$name confirmation', () {
-    testWidgets('Cancel sits below Delete, both full width', (tester) async {
-      await open(tester);
+  for (final (name, text) in [
+    ('the title is centred', title),
+    ('the consequence is centred', _consequence),
+  ]) {
+    testWidgets(name, (tester) async {
+      await confirmation.open(tester);
 
-      expectCancelBelowDeleteFullWidth(tester);
+      _expectLinesCentred(tester, text);
     });
+  }
 
-    // [open] uses the app's theme, whose text buttons are small rounded
-    // rectangles by default.
-    for (final label in ['Delete', 'Cancel']) {
-      testWidgets('$label is a pill with the app theme', (tester) async {
-        await open(tester);
+  testWidgets('it is found by the confirm dialog key', (tester) async {
+    await confirmation.open(tester);
 
-        _expectPill(tester, label);
-      });
-    }
+    expect(find.descendant(of: _dialog, matching: title), findsOneWidget);
+  });
+}
 
-    testWidgets('the consequence is close to the title', (tester) async {
-      await open(tester);
+/// Each way out closes the dialog and deletes nothing ([expectCancelled]).
+void _testDismissal(
+  DeleteConfirmation confirmation,
+  VoidCallback expectCancelled,
+) {
+  testWidgets('tapping outside deletes nothing', (tester) async {
+    await confirmation.open(tester);
 
-      final gap =
-          tester.getRect(find.text(deleteConsequenceEn)).top -
-          tester.getRect(find.text(title)).bottom;
-      expect(gap, greaterThan(0));
-      expect(gap, lessThanOrEqualTo(12));
-    });
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
-    testWidgets('Delete is close to the consequence', (tester) async {
-      await open(tester);
+    expectCancelled();
+  });
 
-      final gap =
-          tester.getRect(_button('Delete')).top -
-          tester.getRect(find.text(deleteConsequenceEn)).bottom;
-      expect(gap, greaterThan(0));
-      expect(gap, lessThanOrEqualTo(24));
-    });
+  // Tests always run on a desktop host.
+  testWidgets('on desktop, the close icon deletes nothing', (tester) async {
+    await confirmation.open(tester);
 
-    testWidgets('the title is centred', (tester) async {
-      await open(tester);
+    await tester.tap(
+      find.descendant(of: _dialog, matching: find.byType(IconButton)),
+    );
+    await tester.pumpAndSettle();
 
-      _expectLinesCentred(tester, title);
-    });
+    expectCancelled();
+  });
 
-    testWidgets('the consequence is centred', (tester) async {
-      await open(tester);
+  testWidgets('with very large text on a small phone, nothing overflows and '
+      'Cancel can be reached', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await confirmation.open(tester);
+    expect(tester.takeException(), isNull);
 
-      _expectLinesCentred(tester, deleteConsequenceEn);
-    });
+    await tester.ensureVisible(_button('Cancel'));
+    await tester.pumpAndSettle();
+    expect(_button('Cancel').hitTestable(), findsOneWidget);
+    await tester.tap(_button('Cancel'));
+    await tester.pumpAndSettle();
 
-    testWidgets('it is found by the confirm dialog key', (tester) async {
-      await open(tester);
-
-      expect(
-        find.descendant(of: dialog, matching: find.text(title)),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('tapping outside deletes nothing', (tester) async {
-      await open(tester);
-
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-
-      expectCancelled();
-    });
-
-    // Tests always run on a desktop host.
-    testWidgets('on desktop, the close icon deletes nothing', (tester) async {
-      await open(tester);
-
-      await tester.tap(
-        find.descendant(of: dialog, matching: find.byType(IconButton)),
-      );
-      await tester.pumpAndSettle();
-
-      expectCancelled();
-    });
-
-    testWidgets('with very large text on a small phone, nothing overflows and '
-        'Cancel can be reached', (tester) async {
-      tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(320, 568);
-      tester.platformDispatcher.textScaleFactorTestValue = 3;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await open(tester);
-      expect(tester.takeException(), isNull);
-
-      await tester.ensureVisible(_button('Cancel'));
-      await tester.pumpAndSettle();
-      expect(_button('Cancel').hitTestable(), findsOneWidget);
-      await tester.tap(_button('Cancel'));
-      await tester.pumpAndSettle();
-
-      expectCancelled();
-    });
+    expectCancelled();
   });
 }

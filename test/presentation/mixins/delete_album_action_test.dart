@@ -370,46 +370,58 @@ void main() {
   });
 
   testUnsentDeleteConfirmation(
-    'album',
-    title: 'Delete these 3 images?',
-    open: (tester) async {
-      _useInteractor(_FakeDeleteEventInteractor());
-      await _pumpAndTapDelete(tester, _album(3, unsent: {0, 1, 2}));
-    },
+    DeleteConfirmation(
+      name: 'album',
+      title: 'Delete these 3 images?',
+      open: (tester) async {
+        _useInteractor(_FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(tester, _album(3, unsent: {0, 1, 2}));
+      },
+    ),
   );
 
   testUnsentDeleteConfirmation(
-    'selection',
-    title: 'Delete these 3 messages?',
-    open: (tester) async {
-      _useInteractor(_FakeDeleteEventInteractor());
-      await _pumpAndTapDelete(
-        tester,
-        _messages(3, unsent: {0, 1, 2}),
-        button: 'delete-selection',
-      );
-    },
+    DeleteConfirmation(
+      name: 'selection',
+      title: 'Delete these 3 messages?',
+      open: (tester) async {
+        _useInteractor(_FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(
+          tester,
+          _messages(3, unsent: {0, 1, 2}),
+          button: 'delete-selection',
+        );
+      },
+    ),
   );
 
   late _FakeDeleteEventInteractor interactor;
 
   testDeleteConfirmation(
-    'album',
-    title: 'Delete these 3 images?',
-    open: (tester) async {
-      _useInteractor(interactor = _FakeDeleteEventInteractor());
-      await _pumpAndTapDelete(tester, _album(3));
-    },
+    DeleteConfirmation(
+      name: 'album',
+      title: 'Delete these 3 images?',
+      open: (tester) async {
+        _useInteractor(interactor = _FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(tester, _album(3));
+      },
+    ),
     deletedIds: () => interactor.deletedIds,
   );
 
   testDeleteConfirmation(
-    'selection',
-    title: 'Delete these 3 messages?',
-    open: (tester) async {
-      _useInteractor(interactor = _FakeDeleteEventInteractor());
-      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
-    },
+    DeleteConfirmation(
+      name: 'selection',
+      title: 'Delete these 3 messages?',
+      open: (tester) async {
+        _useInteractor(interactor = _FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(
+          tester,
+          _messages(3),
+          button: 'delete-selection',
+        );
+      },
+    ),
     deletedIds: () => interactor.deletedIds,
   );
 }

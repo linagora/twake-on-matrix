@@ -121,9 +121,11 @@ void main() {
   });
 
   testUnsentDeleteConfirmation(
-    'message',
-    title: 'Delete this message?',
-    open: (tester) => _openDialog(tester, status: EventStatus.error),
+    DeleteConfirmation(
+      name: 'message',
+      title: 'Delete this message?',
+      open: (tester) => _openDialog(tester, status: EventStatus.error),
+    ),
   );
 
   testWidgets('the Delete button is red with white text', (tester) async {
@@ -133,9 +135,11 @@ void main() {
   });
 
   testDeleteConfirmation(
-    'message',
-    title: 'Delete this message?',
-    open: _openDialog,
+    const DeleteConfirmation(
+      name: 'message',
+      title: 'Delete this message?',
+      open: _openDialog,
+    ),
     deletedIds: () => _interactor.deletedIds,
   );
 
