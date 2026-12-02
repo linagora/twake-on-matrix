@@ -12,10 +12,14 @@ import 'package:twake_chat/pages/chat/events/state_message.dart';
 import 'package:twake_chat/pages/chat/events/verification_request_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
+import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
+import 'package:twake_chat/pages/translation/auto_translations_controller.dart';
 import 'package:twake_chat/presentation/mixins/message_avatar_mixin.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
@@ -245,7 +249,24 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
     // The debouncer in AutoMarkAsReadMixin handles deduplication
     if (currentFraction >= 0.5) {
       widget.onEventVisible?.call(widget.event);
+      _autoTranslate();
     }
+  }
+
+  void _autoTranslate() {
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      return;
+    }
+    final message = widget.event
+        .getDisplayEventWithoutEditEvent(widget.timeline)
+        .translatableMessage;
+    if (!message.isTranslatable) return;
+    if (!ref.read(driveConfigProvider).isEnabled) return;
+    final room = ref.read(scribeRoomProvider(widget.event.room.id)).value;
+    if (room == null) return;
+    ref
+        .read(autoTranslationsControllerProvider.notifier)
+        .onVisible(room: room, message: message);
   }
 
   @override
