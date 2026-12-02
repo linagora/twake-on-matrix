@@ -107,7 +107,18 @@ jobs:
           key: android-sdk-${{ runner.os }}-${{ runner.arch }}-platforms-31-33-cmake-3.22.1
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        # rustup is preinstalled on the GitHub runner images, no installer script to fetch.
+        run: |
+          # Up to four retries: one rustup download error should not fail the job.
+          for attempt in 1 2 3 4 5
+          do
+            rustup toolchain install stable --profile minimal --no-self-update && break
+            [ "$attempt" -lt 5 ] || exit 1
+            echo "rustup toolchain install failed, retrying in 30 seconds" >&2
+            sleep 30
+          done
+          rustup default stable
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
 
       - name: Install Rust targets for Android
         run: |
@@ -348,7 +359,18 @@ jobs:
           key: android-sdk-${{ runner.os }}-${{ runner.arch }}-platforms-31-33-cmake-3.22.1
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        # rustup is preinstalled on the GitHub runner images, no installer script to fetch.
+        run: |
+          # Up to four retries: one rustup download error should not fail the job.
+          for attempt in 1 2 3 4 5
+          do
+            rustup toolchain install stable --profile minimal --no-self-update && break
+            [ "$attempt" -lt 5 ] || exit 1
+            echo "rustup toolchain install failed, retrying in 30 seconds" >&2
+            sleep 30
+          done
+          rustup default stable
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
 
       - name: Install Rust targets for Android
         run: |
@@ -511,7 +533,18 @@ jobs:
           key: android-sdk-${{ runner.os }}-${{ runner.arch }}-platforms-31-33-cmake-3.22.1
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        # rustup is preinstalled on the GitHub runner images, no installer script to fetch.
+        run: |
+          # Up to four retries: one rustup download error should not fail the job.
+          for attempt in 1 2 3 4 5
+          do
+            rustup toolchain install stable --profile minimal --no-self-update && break
+            [ "$attempt" -lt 5 ] || exit 1
+            echo "rustup toolchain install failed, retrying in 30 seconds" >&2
+            sleep 30
+          done
+          rustup default stable
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
 
       - name: Install Rust targets for Android
         run: |
