@@ -40,6 +40,8 @@ import 'matrix_file_extension.dart';
 const _searchEngine = SearchEngine();
 const _searchOptions = SearchOptions(diacriticSensitive: false);
 
+final roomMentionPattern = RegExp(r'(?<![\w@])@room\b');
+
 extension LocalizedBody on Event {
   Future<LoadingDialogResult<MatrixFile?>> getFile(
     BuildContext context,
@@ -406,6 +408,15 @@ extension LocalizedBody on Event {
           color: Theme.of(context).colorScheme.onSurface,
         );
     }
+  }
+
+  // Same test as the server's room-mention push rules.
+  bool get isRoomMention {
+    final mentions = content.tryGetMap<String, Object?>('m.mentions');
+    final claimsRoom = mentions != null
+        ? mentions.tryGet<bool>('room') ?? false
+        : body.contains(roomMentionPattern);
+    return claimsRoom && room.canSendNotification(senderId);
   }
 
   TextStyle? getMessageTextStyle(BuildContext context, [Timeline? timeline]) {

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:twake_chat/pages/chat/events/html_message.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/markdown_fix.dart';
@@ -18,10 +20,20 @@ class FormattedTextWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var html = fixDoubleEncodedAutolinks(
-      fixDoubleEncodedCodeBlocks(event.formattedText),
-      source: event.body,
-    );
+    var html = event.formattedText.isNotEmpty
+        ? fixDoubleEncodedAutolinks(
+            fixDoubleEncodedCodeBlocks(event.formattedText),
+            source: event.body,
+          )
+        : const HtmlEscape(HtmlEscapeMode.element)
+              .convert(event.calcUnlocalizedBody(hideReply: true))
+              .replaceAll('\n', '<br/>');
+    if (event.isRoomMention) {
+      html = _highlightRoomMentions(
+        html,
+        Theme.of(context).colorScheme.primary,
+      );
+    }
 
     if (event.messageType == MessageTypes.Emote) {
       html = '* $html';
@@ -37,4 +49,17 @@ class FormattedTextWidget extends StatelessWidget {
       emoteSize: bigEmotes ? fontSize * 3 : fontSize * 1.5,
     );
   }
+}
+
+// Only in text, never inside a tag.
+String _highlightRoomMentions(String html, Color color) {
+  final hex = (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
+  return html.splitMapJoin(
+    RegExp(r'<[^>]*>'),
+    onMatch: (tag) => tag[0]!,
+    onNonMatch: (text) => text.replaceAll(
+      roomMentionPattern,
+      '<span data-mx-color="#$hex">@room</span>',
+    ),
+  );
 }
