@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_state_providers.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -41,6 +43,11 @@ class SettingsView extends ConsumerWidget {
     final theme = Theme.of(context);
     final appbarTheme = theme.appBarTheme;
     final textTheme = theme.textTheme;
+    final compact = ref.watch(
+      displayPreferencesProvider.select(
+        (preferences) => preferences.density == ChatListDensity.compact,
+      ),
+    );
     final colorScheme = theme.colorScheme;
     final userId = ref.watch(activeUserIdProvider);
     final profile = userId == null
@@ -48,7 +55,9 @@ class SettingsView extends ConsumerWidget {
         : ref.watch(ownProfileControllerProvider(userId)).value;
     final displayName = profile?.displayName ?? fallbackDisplayName;
     final avatarUrl = profile?.avatarUrl;
-    final backupState = ref.watch(chatBackupStateControllerProvider);
+    final backupState = userId == null
+        ? const AsyncLoading<bool?>()
+        : ref.watch(chatBackupStateControllerProvider(userId));
 
     return Scaffold(
       extendBody: true,
@@ -153,7 +162,7 @@ class SettingsView extends ConsumerWidget {
               ),
               if (!ref.watch(twakeSupportedProvider))
                 // Still checking: show the loading tile, not an off switch.
-                if (!backupState.hasValue)
+                if (backupState.value == null && backupState.isLoading)
                   ListTile(
                     leading: const Icon(Icons.backup_outlined),
                     title: Text(l10n.chatBackup),
@@ -187,6 +196,7 @@ class SettingsView extends ConsumerWidget {
                           isHideTrailingIcon: item.isHideTrailingIcon,
                           leadingIconColor: item.iconColor(context),
                           isSelected: controller.optionSelected(item),
+                          compact: compact,
                         ),
                       ),
                       item.index == SettingEnum.deleteAccount.index

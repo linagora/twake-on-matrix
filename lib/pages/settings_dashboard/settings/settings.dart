@@ -163,11 +163,15 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
   void checkBootstrap() {
     // Also called after the bootstrap dialog, when the screen may be gone.
     if (!mounted) return;
-    ref.read(chatBackupStateControllerProvider.notifier).refresh();
+    final userId = ref.read(activeUserIdProvider);
+    if (userId == null) return;
+    ref.read(chatBackupStateControllerProvider(userId).notifier).refresh();
   }
 
   void firstRunBootstrapAction([_]) async {
-    if (ref.read(chatBackupStateControllerProvider).value != true) {
+    final userId = ref.read(activeUserIdProvider);
+    if (userId == null ||
+        ref.read(chatBackupStateControllerProvider(userId)).value != true) {
       showOkAlertDialog(
         context: context,
         title: L10n.of(context)!.chatBackup,
@@ -320,7 +324,8 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
           ref.read(ownProfileControllerProvider(userId)).hasValue) {
         ref.read(ownProfileControllerProvider(userId).notifier).refresh();
       }
-      if (ref.read(chatBackupStateControllerProvider).hasValue) {
+      if (userId != null &&
+          ref.read(chatBackupStateControllerProvider(userId)).hasValue) {
         checkBootstrap();
       }
     });

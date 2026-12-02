@@ -16,7 +16,13 @@ class SliverLoadingContacts extends StatelessWidget {
         controller.presentationRecentContactNotifier,
       ]),
       builder: (context, _) {
-        if (controller.isLoadingContacts && !controller.hasVisibleContacts) {
+        // Before the first result, an empty search box waits instead of
+        // showing the empty state.
+        final waiting =
+            controller.isLoadingContacts ||
+            (controller.isWaitingContacts &&
+                controller.textEditingController.text.isEmpty);
+        if (waiting && !controller.hasVisibleContacts) {
           return const SliverToBoxAdapter(child: LoadingContactWidget());
         }
         return const SliverToBoxAdapter();

@@ -21,7 +21,8 @@ class _BrokenCheckClient extends FakeSettingsClient {
 }
 
 /// The backup state of a session, started on [first] (needs a backup: the
-/// session is unknown), watched from its first state.
+/// session is unknown), watched from its first state. The state is keyed by
+/// the user id: [switchTo] watches the entry of the new active account.
 class _Backup {
   _Backup(this.tester, Client first) {
     container = ProviderContainer.test(
@@ -32,17 +33,27 @@ class _Backup {
       ],
     );
     container.read(fakeActiveAccountProvider.notifier).set(first);
-    container.listen(chatBackupStateControllerProvider, (_, next) {
-      seen.add(next);
-    }, fireImmediately: true);
+    _watch(first.userID!);
   }
 
   final WidgetTester tester;
   late final ProviderContainer container;
+  late String _userId;
+  ProviderSubscription<AsyncValue<bool?>>? _subscription;
   final seen = <AsyncValue<bool?>>[];
 
+  void _watch(String userId) {
+    _subscription?.close();
+    _userId = userId;
+    _subscription = container.listen(
+      chatBackupStateControllerProvider(userId),
+      (_, next) => seen.add(next),
+      fireImmediately: true,
+    );
+  }
+
   AsyncValue<bool?> get state =>
-      container.read(chatBackupStateControllerProvider);
+      container.read(chatBackupStateControllerProvider(_userId));
 
   /// Riverpod rebuilds a provider on a zero-duration timer when no widget
   /// tree drives it, so the fake clock must advance, not only draw a frame.
@@ -60,11 +71,14 @@ class _Backup {
 
   Future<void> switchTo(Client next) async {
     container.read(fakeActiveAccountProvider.notifier).set(next);
+    _watch(next.userID!);
     await settle();
   }
 
   Future<void> refresh() async {
-    container.read(chatBackupStateControllerProvider.notifier).refresh();
+    container
+        .read(chatBackupStateControllerProvider(_userId).notifier)
+        .refresh();
     await settle();
   }
 }
@@ -104,6 +118,22 @@ void main() {
         expect(backup.state.value, isNull, reason: 'unknown');
       });
     }
+
+    testWidgets('back on A, its own value is there on the first frame', (
+      tester,
+    ) async {
+      final a = _needsBackup('@a:x');
+      final backup = _Backup(tester, a);
+      await backup.settle();
+      await backup.switchTo(_backupOn('@b:x'));
+      expect(backup.state.value, isFalse, reason: 'B has its own value');
+
+      backup.seen.clear();
+      await backup.switchTo(a);
+
+      expect(backup.seen.first.value, isTrue, reason: 'A, with no new check');
+      expect(backup.state.value, isTrue);
+    });
 
     testWidgets('a refresh on the same account keeps its previous value', (
       tester,

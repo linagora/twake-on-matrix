@@ -6,9 +6,12 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/pages/chat/events/message_time_style.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_row_divider.dart';
 import 'package:twake_chat/presentation/model/chat_list/room_list_row.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
+import 'package:twake_chat/utils/date_time_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
@@ -16,6 +19,7 @@ import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
+import 'package:twake_chat/widgets/twake_components/unread_count_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_localized_locales/flutter_localized_locales.dart';
@@ -23,7 +27,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show LinagoraRefColors, TwakeListItem;
+    show LinagoraRefColors, LinagoraSysColors, ListItemStyle;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -82,6 +86,59 @@ Widget _themed(Widget child) {
     ),
   );
 }
+
+/// The style [text] is painted with, alone or inside a longer text.
+TextStyle? _paintedStyleOf(WidgetTester tester, String text) {
+  TextStyle? found;
+  for (final rich in tester.widgetList<RichText>(find.byType(RichText))) {
+    found = _styleIn(rich.text, null, text) ?? found;
+  }
+  return found;
+}
+
+/// The style of the last span of [span] whose text holds [text].
+TextStyle? _styleIn(InlineSpan span, TextStyle? inherited, String text) {
+  if (span is! TextSpan) return null;
+  final style = inherited?.merge(span.style) ?? span.style;
+  final own = (span.text?.contains(text) ?? false) ? style : null;
+  final children = span.children ?? const <InlineSpan>[];
+  return children
+          .map((child) => _styleIn(child, style, text))
+          .lastWhere((found) => found != null, orElse: () => null) ??
+      own;
+}
+
+const _downChevrons = [
+  Icons.expand_more,
+  Icons.expand_more_rounded,
+  Icons.expand_more_outlined,
+  Icons.keyboard_arrow_down,
+  Icons.keyboard_arrow_down_rounded,
+  Icons.keyboard_arrow_down_outlined,
+];
+const _upChevrons = [
+  Icons.expand_less,
+  Icons.expand_less_rounded,
+  Icons.expand_less_outlined,
+  Icons.keyboard_arrow_up,
+  Icons.keyboard_arrow_up_rounded,
+  Icons.keyboard_arrow_up_outlined,
+];
+const _sideChevrons = [
+  Icons.chevron_right,
+  Icons.chevron_left,
+  Icons.arrow_drop_down,
+  Icons.arrow_drop_up,
+  Icons.arrow_right,
+];
+const _chevrons = [..._downChevrons, ..._upChevrons, ..._sideChevrons];
+
+/// Every chevron on screen.
+List<IconData?> _chevronsShown(WidgetTester tester) => tester
+    .widgetList<Icon>(find.byType(Icon))
+    .map((icon) => icon.icon)
+    .where(_chevrons.contains)
+    .toList();
 
 @GenerateNiceMocks([MockSpec<Room>(), MockSpec<Client>()])
 void main() {
@@ -187,11 +244,16 @@ void main() {
     verify(room.loadHeroUsers()).called(2);
   });
 
-  SpaceRowData spaceData({int mentionCount = 0}) => SpaceRowData(
-    fold: SpaceFold.none,
-    unreadCount: 0,
-    mentionCount: mentionCount,
-    onToggleFold: () {},
+  SpaceRowData spaceData({
+    SpaceFold fold = SpaceFold.none,
+    int roomCount = 0,
+    int unreadCount = 0,
+    VoidCallback? onToggleFold,
+  }) => SpaceRowData(
+    fold: fold,
+    roomCount: roomCount,
+    unreadCount: unreadCount,
+    onToggleFold: onToggleFold ?? () {},
   );
 
   testWidgets('says an invited space is an invitation', (tester) async {
@@ -211,26 +273,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('Invited'), findsNothing);
-  });
-
-  testWidgets('names the mention badge of a space for a screen reader', (
-    tester,
-  ) async {
-    final room = buildRoom(name: 'Team');
-
-    await tester.pumpWidget(
-      wrap(ChatListItem(room, space: spaceData(mentionCount: 1))),
-    );
-    await tester.pump();
-
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is Semantics &&
-            widget.properties.label == 'You were mentioned',
-      ),
-      findsOneWidget,
-    );
   });
 
   testWidgets('shows the seen status computed with the preview', (
@@ -263,6 +305,257 @@ void main() {
       find.descendant(of: find.byType(SeenByRow), matching: find.byType(Icon)),
     );
     expect(icon.color, MessageTimeStyle.seenByRowIconPrimaryColor(false));
+  });
+
+  group('space row', () {
+    MockRoom buildSpace({String name = 'Team'}) {
+      final room = buildRoom(name: name, id: '!space:server.tld');
+      when(room.isDirectChat).thenReturn(false);
+      when(room.isSpace).thenReturn(true);
+      return room;
+    }
+
+    Future<void> pumpSpace(
+      WidgetTester tester,
+      SpaceRowData space, {
+      MockRoom? room,
+    }) async {
+      await tester.pumpWidget(
+        wrap(ChatListItem(room ?? buildSpace(), space: space)),
+      );
+      await tester.pump();
+    }
+
+    Finder says(String text) => find.textContaining(text, findRichText: true);
+
+    testWidgets('a space with nothing unread says how many rooms it holds', (
+      tester,
+    ) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      expect(says('4 rooms'), findsOneWidget);
+      expect(says('unread'), findsNothing);
+      expect(says('·'), findsNothing);
+    });
+
+    testWidgets('a space with one room says « 1 room »', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 1));
+
+      expect(says('1 room'), findsOneWidget);
+      expect(says('1 rooms'), findsNothing);
+    });
+
+    testWidgets('a space with unread messages says « 4 rooms · 2 unread »', (
+      tester,
+    ) async {
+      await pumpSpace(
+        tester,
+        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
+      );
+
+      expect(says('4 rooms'), findsOneWidget);
+      expect(says('·'), findsOneWidget);
+      expect(says('2 unread'), findsOneWidget);
+    });
+
+    testWidgets('only the unread part is in the primary colour, same weight', (
+      tester,
+    ) async {
+      await pumpSpace(
+        tester,
+        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
+      );
+
+      final primary = LinagoraSysColors.material().primary;
+      final unread = _paintedStyleOf(tester, '2 unread');
+      final rooms = _paintedStyleOf(tester, '4 rooms');
+      expect(rooms, isNotNull);
+      expect(unread?.color, primary);
+      expect(rooms?.color, isNot(primary));
+      expect(unread?.fontWeight, rooms?.fontWeight);
+    });
+
+    testWidgets('the summary is grey like the subtitle of the other rows', (
+      tester,
+    ) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      final subtitle = ListItemStyle.subtitleTextStyle();
+      final rooms = _paintedStyleOf(tester, '4 rooms');
+      expect(rooms?.color, subtitle.color);
+      expect(rooms?.fontWeight, subtitle.fontWeight);
+      expect(rooms?.fontSize, subtitle.fontSize);
+    });
+
+    testWidgets('the name of a space is drawn like the title of the other '
+        'rows', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      final title = ListItemStyle.titleTextStyle();
+      final name = _paintedStyleOf(tester, 'Team');
+      expect(name?.color, title.color);
+      expect(name?.fontWeight, title.fontWeight);
+      expect(name?.fontSize, title.fontSize);
+    });
+
+    testWidgets('a pinned space shows its pin just after its name, with the '
+        'gap of the read icon', (tester) async {
+      final room = buildSpace();
+      when(room.isFavourite).thenReturn(true);
+
+      await pumpSpace(tester, spaceData(roomCount: 4), room: room);
+
+      final pin = find.byIcon(Icons.push_pin_outlined);
+      expect(pin, findsOneWidget);
+      expect(
+        tester.getTopLeft(pin).dx - tester.getTopRight(find.text('Team')).dx,
+        ChatListItemStyle.readIconGap,
+      );
+    });
+
+    testWidgets('a sub-space row is lower than a top space row', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          Column(
+            children: [
+              ChatListItem(buildSpace(), space: spaceData()),
+              ChatListItem(
+                buildSpace(name: 'Sub'),
+                space: spaceData(),
+                depth: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final rows = find.byType(ChatListItem);
+      final top = tester.getSize(rows.at(0)).height;
+      final sub = tester.getSize(rows.at(1)).height;
+      expect(sub, lessThan(top));
+    });
+
+    testWidgets('the summary sits under the name', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      expect(says('4 rooms'), findsOneWidget);
+      expect(
+        tester.getTopLeft(says('4 rooms')).dy,
+        greaterThan(tester.getTopLeft(find.text('Team')).dy),
+      );
+    });
+
+    testWidgets('a space shows no date', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+
+      final date = DateTime(
+        2020,
+        1,
+        1,
+      ).localizedTimeShort(tester.element(find.byType(ChatListItem)));
+      expect(date, isNotEmpty);
+      expect(says(date), findsNothing);
+    });
+
+    testWidgets('a muted space shows no mute icon', (tester) async {
+      final room = buildSpace();
+      when(room.pushRuleState).thenReturn(PushRuleState.dontNotify);
+
+      await pumpSpace(
+        tester,
+        spaceData(fold: SpaceFold.folded, roomCount: 4),
+        room: room,
+      );
+
+      expect(find.byIcon(Icons.volume_off_outlined), findsNothing);
+      expect(find.byIcon(Icons.volume_off), findsNothing);
+      expect(find.byIcon(Icons.notifications_off_outlined), findsNothing);
+    });
+
+    testWidgets('a space with unread messages shows no badge', (tester) async {
+      await pumpSpace(
+        tester,
+        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 28),
+      );
+
+      expect(find.byType(UnreadCountBadge), findsNothing);
+      expect(find.text('28'), findsNothing);
+      expect(find.text('@'), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label == 'You were mentioned',
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a space row holds no « + » button', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.open, roomCount: 4));
+
+      expect(find.byIcon(Icons.add), findsNothing);
+      expect(find.byTooltip('Add subspace to Team'), findsNothing);
+    });
+
+    testWidgets('a closed space ends with one chevron down that shows its '
+        'rooms', (tester) async {
+      await pumpSpace(
+        tester,
+        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
+      );
+
+      expect(find.byTooltip('Show the rooms of Team'), findsOneWidget);
+      final chevrons = _chevronsShown(tester);
+      expect(chevrons, hasLength(1));
+      expect(_downChevrons, contains(chevrons.single));
+      expect(
+        tester.getCenter(find.byTooltip('Show the rooms of Team')).dx,
+        greaterThan(tester.getTopRight(says('4 rooms')).dx),
+      );
+    });
+
+    testWidgets('an open space ends with one chevron up that hides its '
+        'rooms', (tester) async {
+      await pumpSpace(tester, spaceData(fold: SpaceFold.open, roomCount: 4));
+
+      expect(find.byTooltip('Hide the rooms of Team'), findsOneWidget);
+      final chevrons = _chevronsShown(tester);
+      expect(chevrons, hasLength(1));
+      expect(_upChevrons, contains(chevrons.single));
+    });
+
+    for (final (fold, tooltip) in [
+      (SpaceFold.folded, 'Show the rooms of Team'),
+      (SpaceFold.open, 'Hide the rooms of Team'),
+    ]) {
+      testWidgets('a tap on the chevron of a ${fold.name} space toggles the '
+          'fold', (tester) async {
+        var toggled = 0;
+        await pumpSpace(
+          tester,
+          spaceData(fold: fold, roomCount: 4, onToggleFold: () => toggled++),
+        );
+
+        await tester.tap(find.byTooltip(tooltip));
+
+        expect(toggled, 1);
+      });
+    }
+
+    testWidgets('the avatar of a space carries the space kind badge', (
+      tester,
+    ) async {
+      await pumpSpace(tester, spaceData(roomCount: 4));
+
+      final avatar = tester.widget<AvatarWithKindBadge>(
+        find.byType(AvatarWithKindBadge),
+      );
+      expect(avatar.badge, AvatarKindBadge.space);
+    });
   });
 
   group('mention badge', () {
@@ -387,14 +680,19 @@ void main() {
       await tester.pump();
 
       // Assert
-      final row = tester.getRect(find.byType(TwakeListItem));
+      final line = tester.getRect(
+        find.descendant(
+          of: find.byType(ChatListRowDivider),
+          matching: find.byType(ColoredBox),
+        ),
+      );
       final badge = tester.getRect(
         find.descendant(
           of: find.byType(AvatarWithKindBadge),
           matching: find.byType(Icon),
         ),
       );
-      expect(badge.bottom, lessThanOrEqualTo(row.bottom - 1));
+      expect(badge.bottom, lessThanOrEqualTo(line.top));
     });
 
     testWidgets('build_whenSpace_matchesTheRoomAvatarAndRowSize', (
@@ -422,7 +720,7 @@ void main() {
 
       // Assert
       final avatars = find.byType(AvatarWithKindBadge);
-      final rows = find.byType(TwakeListItem);
+      final rows = find.byType(ChatListItem);
       expect(tester.getSize(avatars.at(0)), tester.getSize(avatars.at(1)));
       expect(
         tester.getSize(rows.at(0)).height,

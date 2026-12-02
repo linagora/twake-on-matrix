@@ -236,10 +236,10 @@ void _unreadFolderTests() {
 }
 
 void _spaceCountTests() {
-  test('counts a thread mention of a room it holds', () async {
+  test('counts a thread mention of a room it holds as unread', () async {
     await _notFollowedThread((unread: 1, mentions: 1));
 
-    expect(_foldedSpaceRow().mentionCount, 1);
+    expect(_foldedSpaceRow().unreadCount, 1);
   });
 
   test('counts the followed thread replies of a room it holds', () {
@@ -331,7 +331,6 @@ void _mutedTests() {
     final row = _foldedSpaceRow();
 
     expect(row.unreadCount, 0);
-    expect(row.mentionCount, 0);
   });
 }
 

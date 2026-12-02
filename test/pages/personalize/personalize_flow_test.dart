@@ -526,8 +526,16 @@ void _searchBarPreviewTests() {
       final flow = _Flow(tester);
       await flow.open(const [PersonalizeStep.searchBar]);
 
-      expect(find.text(_en.chats), findsOneWidget);
+      // « Chats » is also the label of a tab of the drawn bar: the title is
+      // the one above the rooms.
+      final chats = find.text(_en.chats);
+      expect(chats, findsWidgets);
       expect(find.text('Alice'), findsWidgets);
+      final titleTop = [
+        for (final element in chats.evaluate())
+          tester.getRect(find.byWidget(element.widget)).top,
+      ].reduce((a, b) => a < b ? a : b);
+      expect(titleTop, lessThan(firstRoom(tester).top));
     });
 
     testWidgets('« bottomBar »: one search, below the rooms', (tester) async {

@@ -6,6 +6,7 @@ import 'package:twake_chat/widgets/unread_rooms_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:twake_chat/config/app_config.dart';
 import 'package:matrix/matrix.dart';
 
 enum AdaptiveDestinationEnum {
@@ -13,6 +14,20 @@ enum AdaptiveDestinationEnum {
   rooms,
   activity,
   settings;
+
+  /// The tabs of the app, in order: Activity only with the threads.
+  static List<AdaptiveDestinationEnum> get visibleTabs => [
+    contacts,
+    rooms,
+    if (AppConfig.threadsEnabled) activity,
+    settings,
+  ];
+
+  /// The phone bar: Settings opens from the account avatar of Chats.
+  static List<AdaptiveDestinationEnum> get barTabs => [
+    for (final destination in visibleTabs)
+      if (destination != settings) destination,
+  ];
 
   NavigationDestination getNavigationDestination(
     BuildContext context,
