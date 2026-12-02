@@ -776,3 +776,25 @@ button in the bar (`ChatListSearchStyle.collapsing`, D37). A wide screen keeps
 its header search and is not asked.
 
 Out of scope: dark mode (a later step, id `theme` kept).
+
+## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
+
+The mobile app asks for the notification permission once, at the first start.
+After a refusal nothing told the user that messages would no longer reach
+them (#2081). The chat list now shows a banner at the top of the list, under
+the header:
+
+- it shows while the system permission of the app is not granted, on iOS and
+  Android only. The permission is read again each time the app comes back to
+  the front, so the banner goes as soon as notifications are allowed in the
+  system settings;
+- « Turn on » asks for the permission when the system can still show its
+  dialog; when it can no longer (iOS after a first refusal, Android after
+  « Don't allow » twice), it opens the settings of the app;
+- « Not now » hides it for 7 days on this device, for every account. It comes
+  back after that while the permission is still off.
+
+On iOS the banner already shows at the first start, behind the system dialog
+that asks for the permission. Its text: « Notifications are turned off »,
+« Turn them on so you don't miss any message. », with « Not now » and
+« Turn on ».

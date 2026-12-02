@@ -4044,5 +4044,20 @@
   "@activityNothingSaved": {
     "type": "text",
     "placeholders": {}
+  },
+  "notificationsAreOff": "Notifications are turned off",
+  "@notificationsAreOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOnNotificationsToNotMissMessages": "Turn them on so you don't miss any message.",
+  "@turnOnNotificationsToNotMissMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOn": "Turn on",
+  "@turnOn": {
+    "type": "text",
+    "placeholders": {}
   }
 }
