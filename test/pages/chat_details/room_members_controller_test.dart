@@ -50,6 +50,18 @@ void main() {
   RoomMembersState state() =>
       container.read(roomMembersControllerProvider(roomId));
 
+  void denyBan(String userId) => when(
+    mockRepository.canBan(roomId: roomId, userId: userId),
+  ).thenReturn(false);
+
+  void expectPermissionDenied(RoomMembersAction action) => expect(
+    state(),
+    RoomMembersState.failed(
+      action,
+      const RoomMembersPermissionDeniedException(),
+    ),
+  );
+
   test('build_always_startsIdle', () {
     // Act
     final initial = state();
@@ -131,19 +143,13 @@ void main() {
 
   test('removeMembers_whenOneNotAllowed_bansNobody', () async {
     // Arrange
-    when(mockRepository.canBan(roomId: roomId, userId: bob)).thenReturn(false);
+    denyBan(bob);
 
     // Act
     await controller().removeMembers([alice, bob]);
 
     // Assert
-    expect(
-      state(),
-      const RoomMembersState.failed(
-        RoomMembersAction.remove,
-        RoomMembersPermissionDeniedException(),
-      ),
-    );
+    expectPermissionDenied(RoomMembersAction.remove);
     verifyNever(
       mockRepository.banMembers(
         roomId: anyNamed('roomId'),
@@ -171,21 +177,13 @@ void main() {
 
   test('unban_whenNotAllowed_emitsFailedWithoutCallingTheServer', () async {
     // Arrange
-    when(
-      mockRepository.canBan(roomId: roomId, userId: alice),
-    ).thenReturn(false);
+    denyBan(alice);
 
     // Act
     await controller().unban(alice);
 
     // Assert
-    expect(
-      state(),
-      const RoomMembersState.failed(
-        RoomMembersAction.unban,
-        RoomMembersPermissionDeniedException(),
-      ),
-    );
+    expectPermissionDenied(RoomMembersAction.unban);
     verifyNever(
       mockRepository.unbanMember(
         roomId: anyNamed('roomId'),
