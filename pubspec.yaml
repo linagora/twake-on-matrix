@@ -170,11 +170,6 @@ dependencies:
   shared_preferences: ^2.5.3
   sim_country_code_plus: ^0.1.4
   skeletonizer: ^2.1.0+1
-  skeletons:
-    # TODO: Remove when https://github.com/badjio/skeletons/pull/9 is merged
-    git:
-      url: https://github.com/alirezat66/skeletons.git
-      ref: master
   social_media_recorder:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
