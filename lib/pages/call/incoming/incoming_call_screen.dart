@@ -32,12 +32,18 @@ class IncomingCallScreen extends ConsumerStatefulWidget {
     NavigatorState navigator,
     CallRing ring, {
     bool isAnswered = false,
-  }) => navigator.push(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => IncomingCallScreen(ring: ring, isAnswered: isAnswered),
-    ),
-  );
+  }) async {
+    // Behind the lock screen no frame is drawn, so it cannot build first.
+    if (PlatformInfos.isAndroid) {
+      await AndroidCallScreen.showWhenLocked(isShown: true);
+    }
+    await navigator.push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => IncomingCallScreen(ring: ring, isAnswered: isAnswered),
+      ),
+    );
+  }
 
   @override
   ConsumerState<IncomingCallScreen> createState() => _IncomingCallScreenState();

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
@@ -12,9 +13,14 @@ import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
+import 'package:twake_chat/utils/navigator_built_observer.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/lock_screen.dart';
+import 'package:twake_chat/widgets/twake_app_lock.dart';
 
 import '../../../domain/call/fake_call_repository.dart';
 import '../call_controller_test.dart' show summaryWithFoci;
@@ -86,6 +92,8 @@ Future<_Host> _pumpHost(WidgetTester tester) async {
         supportedLocales: L10n.supportedLocales,
         builder: (context, child) => IncomingCallHost(
           navigatorKey: navigatorKey,
+          callNavigatorKey: GlobalKey<NavigatorState>(),
+          backButtonDispatcher: RootBackButtonDispatcher(),
           createPlayer: ({androidApplyAudioAttributes = true}) =>
               (host.players..add(
                     _FakePlayer(
@@ -107,6 +115,7 @@ void main() {
   group('banner', _bannerTests);
   group('ringtone', _ringtoneTests);
   group('notification', _notificationTests);
+  group('app lock', _appLockTests);
 }
 
 /// The app on screen, as when a user sees it.
@@ -305,5 +314,170 @@ void _ringtoneTests() {
     // Assert
     expect(find.byKey(const Key('incoming-call')), findsOneWidget);
     expect(host.players, isEmpty);
+  });
+}
+
+class _LockedApp {
+  final repository = FakeCallRepository();
+  final appKey = GlobalKey<NavigatorState>();
+  final callsKey = GlobalKey<NavigatorState>();
+  final back = RootBackButtonDispatcher();
+  final callsBuilt = NavigatorBuiltObserver();
+  final appBacks = <Object>[];
+  var taps = 0;
+}
+
+Future<_LockedApp> _pumpLockableApp(
+  WidgetTester tester, {
+  required bool isLocked,
+}) async {
+  final app = _LockedApp();
+  // As the router of the app does.
+  app.back.addCallback(() async {
+    app.appBacks.add('back');
+    return true;
+  });
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        callRepositoryProvider.overrideWithValue(app.repository),
+        activeMatrixClientProvider.overrideWithValue(null),
+      ],
+      child: MaterialApp(
+        navigatorKey: app.appKey,
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        builder: (context, child) => IncomingCallHost(
+          navigatorKey: app.appKey,
+          callNavigatorKey: app.callsKey,
+          callObservers: [app.callsBuilt],
+          backButtonDispatcher: app.back,
+          createPlayer: ({androidApplyAudioAttributes = true}) =>
+              _FakePlayer(appliesSessionAttributes: false),
+          child: TwakeAppLock(
+            dispatcher: app.back,
+            initiallyEnabled: isLocked,
+            child: child!,
+          ),
+        ),
+        home: Scaffold(
+          body: TextButton(
+            onPressed: () => app.taps++,
+            child: const Text('chats'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return app;
+}
+
+Future<void> _openRingScreen(WidgetTester tester, _LockedApp app) async {
+  IncomingCallScreen.open(app.callsKey.currentState!, _ring).ignore();
+  await tester.pumpAndSettle();
+}
+
+final _ringScreen = find.byKey(const Key('incoming-call-screen'));
+
+void _appLockTests() {
+  setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
+  tearDown(GetIt.instance.reset);
+
+  testWidgets('theCallNavigator_isBuiltWhileTheAppIsLocked', (tester) async {
+    // Act
+    final app = await _pumpLockableApp(tester, isLocked: true);
+
+    // Assert
+    expect(await app.callsBuilt.built, same(app.callsKey.currentState));
+    expect(find.byType(LockScreen), findsOneWidget);
+  });
+
+  testWidgets('aRingScreen_showsAboveTheLockedApp', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    expect(find.byType(LockScreen), findsOneWidget);
+
+    // Act
+    await _openRingScreen(tester, app);
+
+    // Assert
+    expect(_ringScreen.hitTestable(), findsOneWidget);
+    expect(find.byType(LockScreen), findsOneWidget);
+  });
+
+  testWidgets('declineAboveTheLock_sendsItAndLeavesTheLockScreen', (
+    tester,
+  ) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    await _openRingScreen(tester, app);
+
+    // Act
+    await tester.tap(find.byKey(const Key('decline-call')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(_ringScreen, findsNothing);
+    expect(find.byType(LockScreen).hitTestable(), findsOneWidget);
+    expect(app.repository.calls, contains(r'decline $ring'));
+  });
+
+  testWidgets('aRingScreen_takesTheFocusFromTheLockScreen', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    final pin = FocusManager.instance.primaryFocus;
+    expect(
+      pin?.context?.findAncestorWidgetOfExactType<LockScreen>(),
+      isNotNull,
+    );
+
+    // Act
+    await _openRingScreen(tester, app);
+
+    // Assert
+    expect(FocusManager.instance.primaryFocus, isNot(pin));
+  });
+
+  testWidgets('aRingThatEnds_givesTheFocusBackToTheLockScreen', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    final pin = FocusManager.instance.primaryFocus;
+    await _openRingScreen(tester, app);
+
+    // Act
+    await tester.tap(find.byKey(const Key('decline-call')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(FocusManager.instance.primaryFocus, pin);
+  });
+
+  testWidgets('noCall_letsTouchesReachTheApp', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: false);
+
+    // Act
+    await tester.tap(find.text('chats'));
+
+    // Assert
+    expect(app.taps, 1);
+  });
+
+  testWidgets('backWhileARingShows_staysOnTheRing', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: false);
+    await _openRingScreen(tester, app);
+
+    // Act
+    final isHandled = await app.back.invokeCallback(Future.value(false));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(isHandled, isTrue);
+    expect(_ringScreen, findsOneWidget);
+    expect(app.appBacks, isEmpty);
   });
 }

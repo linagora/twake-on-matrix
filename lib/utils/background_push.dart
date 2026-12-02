@@ -864,7 +864,7 @@ class BackgroundPush {
 
   /// Its full-screen screen shows it: the screen answers.
   void _answerShownRing(String ringId) {
-    final context = TwakeApp.routerKey.currentContext;
+    final context = TwakeApp.callNavigatorKey.currentContext;
     if (context == null) return;
     ProviderScope.containerOf(
       context,
@@ -875,7 +875,7 @@ class BackgroundPush {
   /// A closed app opened by a call gets its response before its first screen.
   static Future<NavigatorState?> _navigatorOnceBuilt() async {
     try {
-      return await TwakeApp.routerBuilt.built.timeout(
+      return await TwakeApp.callNavigatorBuilt.built.timeout(
         const Duration(seconds: 10),
       );
     } on TimeoutException {
