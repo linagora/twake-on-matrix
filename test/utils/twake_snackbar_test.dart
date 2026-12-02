@@ -46,6 +46,7 @@ void main() {
 
     final snackBar = tester.widget<SnackBar>(find.byType(SnackBar));
     expect(snackBar.duration, const Duration(seconds: 6));
+    expect(snackBar.persist, isFalse);
     expect(snackBar.backgroundColor, Colors.transparent);
     expect(find.widgetWithText(TwakeToast, 'Link copied'), findsOneWidget);
   });
@@ -79,10 +80,10 @@ void main() {
       ),
     );
 
-    expect(
-      tester.widget<SnackBar>(find.byType(SnackBar)).duration,
-      greaterThan(const Duration(hours: 1)),
-    );
+    expect(tester.widget<SnackBar>(find.byType(SnackBar)).persist, isTrue);
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(find.byType(TwakeToast), findsOneWidget);
   });
 
   testWidgets('hides the toast when its action runs', (tester) async {

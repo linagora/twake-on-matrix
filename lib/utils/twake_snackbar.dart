@@ -3,11 +3,10 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast_style.dart';
 
 class TwakeSnackBarStyle {
   static ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
-
-  static const Duration persistentDuration = Duration(days: 1);
 
   static double? widthSnackBar(BuildContext context) {
     if (responsiveUtils.isDesktopPlatformWide(context)) {
@@ -50,11 +49,8 @@ class TwakeSnackBar {
         padding: EdgeInsets.zero,
         backgroundColor: Colors.transparent,
         elevation: 0,
-        // A SnackBar always has a timer; a persistent toast outlives any use.
-        duration:
-            duration ??
-            toast.autoCloseDuration ??
-            TwakeSnackBarStyle.persistentDuration,
+        duration: duration ?? TwakeToastStyle.autoCloseDuration,
+        persist: duration == null && toast.isPersistent,
         content: toast,
       ),
     );
