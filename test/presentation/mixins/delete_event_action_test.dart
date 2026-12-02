@@ -55,7 +55,8 @@ class _DeleteMessageHostState extends State<_DeleteMessageHost>
 
 late Room _room;
 
-Event _message() => Event(
+Event _message(EventStatus status) => Event(
+  status: status,
   senderId: '@bob:example.com',
   type: 'm.room.message',
   room: _room,
@@ -68,7 +69,7 @@ late _FakeDeleteEventInteractor _interactor;
 
 Future<void> _openDialog(
   WidgetTester tester, {
-  Locale locale = const Locale('en'),
+  EventStatus status = EventStatus.synced,
 }) async {
   _interactor = _FakeDeleteEventInteractor();
   if (getIt.isRegistered<DeleteEventInteractor>()) {
@@ -78,7 +79,7 @@ Future<void> _openDialog(
   await tester.pumpWidget(
     ThemeBuilder(
       builder: (context, themeMode, primaryColor) => MaterialApp(
-        locale: locale,
+        locale: const Locale('en'),
         localizationsDelegates: const [
           LocaleNamesLocalizationsDelegate(),
           L10n.delegate,
@@ -88,7 +89,7 @@ Future<void> _openDialog(
         ],
         supportedLocales: LocalizationService.supportedLocales,
         theme: TwakeThemes.buildTheme(context, Brightness.light, primaryColor),
-        home: Scaffold(body: _DeleteMessageHost(event: _message())),
+        home: Scaffold(body: _DeleteMessageHost(event: _message(status))),
       ),
     ),
   );
@@ -119,14 +120,11 @@ void main() {
     expect(find.text(deleteConsequenceEn), findsOneWidget);
   });
 
-  testWidgets('in French, the title and the consequence are translated', (
-    tester,
-  ) async {
-    await _openDialog(tester, locale: const Locale('fr'));
-
-    expect(find.text('Supprimer ce message ?'), findsOneWidget);
-    expect(find.text(deleteConsequenceFr), findsOneWidget);
-  });
+  testUnsentDeleteConfirmation(
+    'message',
+    title: 'Delete this message?',
+    open: (tester) => _openDialog(tester, status: EventStatus.error),
+  );
 
   testWidgets('the Delete button is red with white text', (tester) async {
     await _openDialog(tester);

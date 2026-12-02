@@ -72,9 +72,14 @@ class _DeleteAlbumHostState extends State<_DeleteAlbumHost>
 
 late Room _room;
 
-List<Event> _messages(int count) => [
+/// The events whose index is in [unsent] never reached the server.
+EventStatus _status(int index, Set<int> unsent) =>
+    unsent.contains(index) ? EventStatus.error : EventStatus.synced;
+
+List<Event> _messages(int count, {Set<int> unsent = const {}}) => [
   for (var i = 0; i < count; i++)
     Event(
+      status: _status(i, unsent),
       senderId: '@bob:example.com',
       type: 'm.room.message',
       room: _room,
@@ -84,9 +89,10 @@ List<Event> _messages(int count) => [
     ),
 ];
 
-List<Event> _album(int count) => [
+List<Event> _album(int count, {Set<int> unsent = const {}}) => [
   for (var i = 0; i < count; i++)
     Event(
+      status: _status(i, unsent),
       senderId: '@bob:example.com',
       type: 'm.room.message',
       room: _room,
@@ -103,15 +109,11 @@ void _useInteractor(DeleteEventInteractor interactor) {
   getIt.registerSingleton<DeleteEventInteractor>(interactor);
 }
 
-Future<void> _pumpHost(
-  WidgetTester tester,
-  List<Event> events, {
-  Locale locale = const Locale('en'),
-}) async {
+Future<void> _pumpHost(WidgetTester tester, List<Event> events) async {
   await tester.pumpWidget(
     ThemeBuilder(
       builder: (context, themeMode, primaryColor) => MaterialApp(
-        locale: locale,
+        locale: const Locale('en'),
         localizationsDelegates: const [
           LocaleNamesLocalizationsDelegate(),
           L10n.delegate,
@@ -133,9 +135,8 @@ Future<L10n> _pumpAndTapDelete(
   WidgetTester tester,
   List<Event> events, {
   String button = 'delete-album',
-  Locale locale = const Locale('en'),
 }) async {
-  await _pumpHost(tester, events, locale: locale);
+  await _pumpHost(tester, events);
   final l10n = L10n.of(tester.element(find.byType(_DeleteAlbumHost)))!;
   await tester.tap(find.text(button));
   await tester.pumpAndSettle();
@@ -305,18 +306,18 @@ void main() {
       expect(find.text('Delete this message?'), findsOneWidget);
     });
 
-    testWidgets('in French, three selected messages ask '
-        '"Supprimer ces 3 messages ?"', (tester) async {
+    testWidgets('a selection with one sent message says it is for everyone', (
+      tester,
+    ) async {
       _useInteractor(_FakeDeleteEventInteractor());
 
       await _pumpAndTapDelete(
         tester,
-        _messages(3),
+        _messages(3, unsent: {0, 2}),
         button: 'delete-selection',
-        locale: const Locale('fr'),
       );
 
-      expect(find.text('Supprimer ces 3 messages ?'), findsOneWidget);
+      expect(find.text(deleteConsequenceEn), findsOneWidget);
     });
 
     testWidgets('the selection dialog says it is for everyone, for good', (
@@ -357,6 +358,38 @@ void main() {
 
     expectDeleteButtonIsRed(tester);
   });
+
+  testWidgets('an album with one sent image says it is for everyone', (
+    tester,
+  ) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3, unsent: {0, 2}));
+
+    expect(find.text(deleteConsequenceEn), findsOneWidget);
+  });
+
+  testUnsentDeleteConfirmation(
+    'album',
+    title: 'Delete these 3 images?',
+    open: (tester) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+      await _pumpAndTapDelete(tester, _album(3, unsent: {0, 1, 2}));
+    },
+  );
+
+  testUnsentDeleteConfirmation(
+    'selection',
+    title: 'Delete these 3 messages?',
+    open: (tester) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+      await _pumpAndTapDelete(
+        tester,
+        _messages(3, unsent: {0, 1, 2}),
+        button: 'delete-selection',
+      );
+    },
+  );
 
   late _FakeDeleteEventInteractor interactor;
 

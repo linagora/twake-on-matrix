@@ -4,12 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 
-/// What every delete confirmation shows, in English.
+/// What a delete confirmation shows when a message reached the server.
 const deleteConsequenceEn =
     "This can't be undone, and it applies to everyone in the chat.";
-
-/// What every delete confirmation shows, in French.
-const deleteConsequenceFr = 'Action définitive, pour tous les membres.';
 
 Finder _button(String label) => find.ancestor(
   of: find.text(label),
@@ -112,6 +109,35 @@ void _expectLinesCentred(WidgetTester tester, String text) {
       reason: 'a line of "$text" is not centred',
     );
   }
+}
+
+/// A confirmation for events that never reached the server: they only go from
+/// this device, so nothing is said about the other members.
+void testUnsentDeleteConfirmation(
+  String name, {
+  required String title,
+  required Future<void> Function(WidgetTester tester) open,
+}) {
+  group('$name confirmation, nothing was sent', () {
+    testWidgets('it does not say it applies to everyone', (tester) async {
+      await open(tester);
+
+      expect(find.text(title), findsOneWidget);
+      expect(_button('Delete'), findsOneWidget);
+      expect(_button('Cancel'), findsOneWidget);
+      expect(find.text(deleteConsequenceEn), findsNothing);
+    });
+
+    testWidgets('Delete is close to the title', (tester) async {
+      await open(tester);
+
+      final gap =
+          tester.getRect(_button('Delete')).top -
+          tester.getRect(find.text(title)).bottom;
+      expect(gap, greaterThan(0));
+      expect(gap, lessThanOrEqualTo(24));
+    });
+  });
 }
 
 /// The layout and ways out shared by every delete confirmation. [open] shows

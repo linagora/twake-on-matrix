@@ -15,21 +15,20 @@ mixin DeleteEventMixin {
   StreamSubscription? _streamSubscription;
 
   Future<void> deleteEventAction(BuildContext context, Event event) async {
+    final l10n = L10n.of(context)!;
     final confirmResult = await showDeleteConfirmationDialog(
       context: context,
-      title: L10n.of(context)!.deleteMessageConfirmationTitle,
+      title: l10n.deleteMessageConfirmationTitle,
+      events: [event],
     );
     if (confirmResult == ConfirmResult.cancel) return;
     _streamSubscription = deleteEventInteractor.execute(event).listen((state) {
       state.fold((failure) {
         if (failure is NoPermissionToDeleteEvent) {
-          TwakeSnackBar.show(
-            context,
-            L10n.of(context)!.noDeletePermissionMessage,
-          );
+          TwakeSnackBar.show(context, l10n.noDeletePermissionMessage);
           return;
         }
-        TwakeSnackBar.show(context, L10n.of(context)!.failedToDeleteMessage);
+        TwakeSnackBar.show(context, l10n.failedToDeleteMessage);
       }, (success) {});
     });
   }
@@ -77,6 +76,7 @@ mixin DeleteEventMixin {
     final confirmResult = await showDeleteConfirmationDialog(
       context: context,
       title: title,
+      events: events,
     );
     if (confirmResult == ConfirmResult.cancel) return;
     onConfirmed?.call();

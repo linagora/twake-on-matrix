@@ -1,6 +1,7 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -10,12 +11,15 @@ import 'package:twake_chat/utils/platform_infos.dart';
 Future<ConfirmResult> showDeleteConfirmationDialog({
   required BuildContext context,
   required String title,
+  required List<Event> events,
 }) async {
   final result = await showModal<ConfirmResult>(
     context: context,
     builder: (_) => DeleteConfirmationDialog(
       key: TwakeDialog.showConfirmAlertDialogKey,
       title: title,
+      // An event that failed to send is only removed from this device.
+      appliesToEveryone: !events.every((event) => event.status.isError),
     ),
   );
   return result ?? ConfirmResult.cancel;
@@ -23,8 +27,13 @@ Future<ConfirmResult> showDeleteConfirmationDialog({
 
 class DeleteConfirmationDialog extends StatelessWidget {
   final String title;
+  final bool appliesToEveryone;
 
-  const DeleteConfirmationDialog({super.key, required this.title});
+  const DeleteConfirmationDialog({
+    super.key,
+    required this.title,
+    required this.appliesToEveryone,
+  });
 
   static const double _maxWidth = 421;
   static const double _closeButtonSpace = 24;
@@ -62,14 +71,16 @@ class DeleteConfirmationDialog extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.deleteMessageConfirmationBody,
-                    textAlign: TextAlign.center,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
+                  if (appliesToEveryone) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.deleteMessageConfirmationBody,
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                   const SizedBox(height: 20),
                   TextButton(
                     style: TextButton.styleFrom(
