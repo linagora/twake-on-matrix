@@ -874,12 +874,13 @@ class BackgroundPush {
 
   /// A closed app opened by a call gets its response before its first screen.
   static Future<NavigatorState?> _navigatorOnceBuilt() async {
-    for (var wait = 0; wait < 100; wait++) {
-      final navigator = TwakeApp.routerKey.currentState;
-      if (navigator != null) return navigator;
-      await Future.delayed(const Duration(milliseconds: 100));
+    try {
+      return await TwakeApp.routerBuilt.built.timeout(
+        const Duration(seconds: 10),
+      );
+    } on TimeoutException {
+      return null;
     }
-    return null;
   }
 
   Future<void> goToRoom(
