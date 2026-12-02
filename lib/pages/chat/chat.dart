@@ -6,7 +6,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_ex
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
-import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
+import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
@@ -54,7 +54,6 @@ import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:twake_chat/pages/chat/jump_cache_extent.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
-import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
 import 'package:twake_chat/pages/chat/providers/message_link_providers.dart';
 import 'package:twake_chat/pages/report/material_report_flow_dialogs.dart';
 import 'package:twake_chat/pages/report/report_flow.dart';
@@ -557,17 +556,15 @@ class ChatController extends ConsumerState<Chat>
 
   bool get isThread => threadRootId != null;
 
-  Event? _threadRootEvent;
+  ProviderSubscription<ThreadTimelineState>? _threadTimelineSubscription;
 
-  /// The events of the thread screen, created once the room timeline is up.
-  ThreadEvents? _threadEvents;
+  ThreadTimelineState? get _threadView => _threadTimelineSubscription?.read();
 
-  StreamSubscription<Event>? _threadRedactionSub;
+  ThreadRef get _threadRef => ThreadRef(widget.roomId, threadRootId!);
 
-  StreamSubscription<String>? _threadSessionKeySub;
-
-  /// Completes once [_threadEvents] exists (or the timeline failed to load).
   final Completer<void> _threadReady = Completer<void>();
+
+  final Completer<void> _threadOpened = Completer<void>();
 
   late final ThreadReadMarker _threadReadMarker = ThreadReadMarker(
     (reply) =>
@@ -578,7 +575,7 @@ class ChatController extends ConsumerState<Chat>
   /// the thread (loaded by pages, completed by the live timeline), newest
   /// first.
   List<Event> get eventsToDisplay => isThread
-      ? _threadEvents?.events ?? const <Event>[]
+      ? _threadView?.events ?? const <Event>[]
       : timeline?.events ?? const <Event>[];
 
   Map<String, List<Event>> _threadEventsByRoot = const {};
@@ -645,11 +642,11 @@ class ChatController extends ConsumerState<Chat>
       : event.isVisibleInGui;
 
   bool get isRequestingHistory => isThread
-      ? _threadEvents?.isLoading == true
+      ? _threadView?.isLoading == true
       : timeline?.isRequestingHistory == true;
 
   bool get canRequestHistory => isThread
-      ? _threadEvents?.canLoadMore == true
+      ? _threadView?.canLoadMore == true
       : timeline?.canRequestHistory == true;
 
   /// Last synced event of the thread (its root while it has no reply): the
@@ -667,23 +664,16 @@ class ChatController extends ConsumerState<Chat>
       : null;
 
   Future<void> _loadThread() async {
-    final room = this.room;
     if (room == null) return;
-    try {
-      // Bounded: a root that never arrives must not hold the replies back.
-      _threadRootEvent = await room
-          .getEventById(threadRootId!)
-          .timeout(const Duration(seconds: 10));
-    } catch (e, s) {
-      Logs().w('Unable to load the root of the thread', e, s);
-    }
-    // Closed while the root loaded: no subscription must outlive the screen.
+    final threadTimeline = threadTimelineControllerProvider(_threadRef);
+    _threadTimelineSubscription = ref.listenManual(
+      threadTimeline,
+      _onThreadTimelineChanged,
+      fireImmediately: true,
+    );
+    await _threadOpened.future;
     if (!mounted) return;
-    _createThreadEvents(room);
-    final threadEvents = _threadEvents!;
-    await threadEvents.ready;
-    if (!mounted) return;
-    final error = threadEvents.lastError;
+    final error = _threadView?.lastError;
     if (error != null) {
       ScaffoldMessenger.of(
         context,
@@ -692,69 +682,23 @@ class ChatController extends ConsumerState<Chat>
     if (widget.startThread) _requestInputFocus();
   }
 
-  void _createThreadEvents(Room room) {
-    // Captured now: the closures below outlive the widget context.
-    final rootId = threadRootId!;
-    final roomClient = room.client;
-    final getReplies = ref.read(getThreadRepliesUseCaseProvider(roomClient));
-    final roomId = room.id;
-    final threadEvents = ThreadEvents(
-      rootEventId: rootId,
-      fetchPage: (from) async {
-        final page = await getReplies.execute(
-          roomId: roomId,
-          request: ThreadRepliesRequest(rootEventId: rootId, from: from),
-        );
-        if (!mounted) return (events: page.replies, nextBatch: page.nextBatch);
-        // A reply seen here and deleted later loses its relation: the room
-        // timeline must still know it was in a thread.
-        final store = ref.read(threadUnreadStoreProvider(roomClient));
-        for (final event in page.replies) {
-          if (event.threadRootId == rootId) {
-            store?.rememberThreadReply(event);
-          }
-        }
-        return (events: page.replies, nextBatch: page.nextBatch);
-      },
-      // Edits and reactions of old replies show on them through the timeline.
-      onRelation: (event) {
-        if (mounted) timeline?.addAggregatedEvent(event);
-      },
-      onChanged: () {
-        if (mounted) updateView();
-      },
-    );
-    _threadEvents = threadEvents;
-    _syncThreadEvents();
-    // A reply known only from a page is deleted live, or decrypted late.
-    _threadRedactionSub = roomClient.onTimelineEvent.stream
-        .where((e) => e.roomId == room.id && e.type == EventTypes.Redaction)
-        .listen(threadEvents.applyRedaction);
-    _threadSessionKeySub = room.onSessionKeyReceived.stream.listen(
-      (sessionId) => unawaited(_decryptThreadPageReplies(sessionId)),
-    );
-  }
-
-  void _syncThreadEvents() => _threadEvents?.updateLive(
-    timeline?.events ?? const <Event>[],
-    root:
-        timeline?.events.firstWhereOrNull((e) => e.eventId == threadRootId) ??
-        _threadRootEvent,
-  );
-
-  Future<void> _decryptThreadPageReplies(String sessionId) async {
-    final threadEvents = _threadEvents;
-    final encryption = room?.client.encryption;
-    if (threadEvents == null || encryption == null) return;
-    for (final event in threadEvents.undecryptedPageReplies.toList()) {
-      if (event.content['session_id'] != sessionId) continue;
-      final decrypted = await encryption.decryptRoomEvent(event);
-      if (!mounted) return;
-      if (decrypted.type == EventTypes.Encrypted) continue;
-      threadEvents.replaceEvent(decrypted);
-      timeline?.addAggregatedEvent(decrypted);
+  void _onThreadTimelineChanged(
+    ThreadTimelineState? previous,
+    ThreadTimelineState next,
+  ) {
+    if (next.isOpened && !_threadOpened.isCompleted) _threadOpened.complete();
+    final timeline = this.timeline;
+    if (timeline != null && !identical(previous?.relations, next.relations)) {
+      next.relations.forEach(timeline.addAggregatedEvent);
     }
     updateView();
+  }
+
+  Future<void> _loadMoreThreadReplies() {
+    if (_threadTimelineSubscription == null) return Future.value();
+    return ref
+        .read(threadTimelineControllerProvider(_threadRef).notifier)
+        .loadMore();
   }
 
   /// A thread is read only while its screen shows its last reply.
@@ -773,7 +717,7 @@ class ChatController extends ConsumerState<Chat>
   Future<void> requestHistory({int? historyCount, StateFilter? filter}) async {
     if (isThread) {
       try {
-        return await _threadEvents?.loadMore();
+        return await _loadMoreThreadReplies();
       } catch (err) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1029,7 +973,6 @@ class ChatController extends ConsumerState<Chat>
 
   void updateView() {
     if (!mounted) return;
-    _syncThreadEvents();
     refreshThreadGrouping();
     setState(() {});
 
@@ -3744,11 +3687,10 @@ class ChatController extends ConsumerState<Chat>
     await _threadReady.future;
     if (!mounted) return;
     try {
-      await _threadEvents?.ready;
       while (mounted &&
           !eventsToDisplay.any((e) => e.eventId == eventId) &&
           canRequestHistory) {
-        await _threadEvents?.loadMore();
+        await _loadMoreThreadReplies();
       }
     } catch (e, s) {
       // A failed page must not be retried forever: stop, the reply stays unknown.
@@ -3791,11 +3733,9 @@ class ChatController extends ConsumerState<Chat>
     _scrollGeneration++;
     unregisterPasteShortcutListeners();
     disposeAutoMarkAsReadMixin();
-    unawaited(_threadRedactionSub?.cancel());
-    unawaited(_threadSessionKeySub?.cancel());
-    _threadRedactionSub = null;
-    _threadSessionKeySub = null;
-    _threadEvents = null;
+    _threadTimelineSubscription?.close();
+    _threadTimelineSubscription = null;
+    if (!_threadOpened.isCompleted) _threadOpened.complete();
     if (!_threadReady.isCompleted) _threadReady.complete();
     _lifecycleListener?.dispose();
     _voiceAutoplaySubscription?.close();
