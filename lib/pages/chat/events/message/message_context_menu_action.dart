@@ -29,7 +29,13 @@ enum MessageContextMenuAction {
   static List<List<MessageContextMenuAction>> pagesOf(
     List<MessageContextMenuAction> actions,
   ) {
-    final morePage = actions.where((action) => action.isOnMorePage).toList();
+    final morePage = [
+      ...actions.where(
+        (action) =>
+            action.isOnMorePage && action != MessageContextMenuAction.report,
+      ),
+      ...actions.where((action) => action == MessageContextMenuAction.report),
+    ];
     if (morePage.isEmpty) return [actions];
     final everyPage = actions.where((action) => action.isOnEveryPage);
     final firstPage = actions.where(
