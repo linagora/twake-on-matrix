@@ -48,10 +48,8 @@ class AutoTranslateSettingSourceImpl implements AutoTranslateSettingSource {
         AutoTranslateContent.type,
         _content.write(setting),
       );
-    } on Exception catch (exception) {
-      Logs().w(
-        'AutoTranslateSettingSourceImpl::save failed: ${exception.runtimeType}',
-      );
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('AutoTranslateSettingSourceImpl::save', exception, stackTrace);
       throw const AutoTranslateSaveFailed();
     }
   }
