@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/device_settings/exceptions/device_settings_exception.dart';
 
 part 'device_settings_state.freezed.dart';
 
@@ -12,8 +13,9 @@ sealed class DevicesSettingsState with _$DevicesSettingsState {
   const factory DevicesSettingsState.initial() = DevicesSettingsInitial;
 
   /// Devices failed to load.
-  const factory DevicesSettingsState.error({dynamic exception}) =
-      DevicesSettingsError;
+  const factory DevicesSettingsState.error({
+    required DeviceSettingsException exception,
+  }) = DevicesSettingsError;
 
   /// Devices loaded and idle.
   const factory DevicesSettingsState.loaded({

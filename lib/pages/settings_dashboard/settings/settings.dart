@@ -4,6 +4,7 @@ import 'package:twake_chat/config/app_config.dart';
 
 import 'package:twake_chat/domain/model/extensions/common_settings/common_settings_extensions.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/event/twake_inapp_event_types.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
 import 'package:twake_chat/presentation/mixins/connect_page_mixin.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_state_providers.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/push_removals_controller.dart';
 import 'package:twake_chat/providers/report_failure_provider.dart';
@@ -289,12 +291,19 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
 
   void _handleOnAccountDataSubscription() {
     onAccountDataSubscription = client.onAccountData.stream.listen((event) {
-      final userId = client.userID;
+      final userId = ref.read(activeUserIdProvider);
       if (userId != null &&
           event.type == TwakeInappEventTypes.uploadAvatarEvent) {
+        final profile = Profile.fromJson(event.content);
         ref
             .read(ownProfileControllerProvider(userId).notifier)
-            .setUploaded(Profile.fromJson(event.content));
+            .setUploaded(
+              AccountProfile(
+                userId: userId,
+                displayName: profile.displayName,
+                avatarUrl: profile.avatarUrl,
+              ),
+            );
       }
     });
   }
@@ -305,7 +314,8 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     // Back on the tab: the kept state shows at once, a refresh follows. The
     // first visit loads by itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final userId = client.userID;
+      if (!mounted) return;
+      final userId = ref.read(activeUserIdProvider);
       if (userId != null &&
           ref.read(ownProfileControllerProvider(userId)).hasValue) {
         ref.read(ownProfileControllerProvider(userId).notifier).refresh();

@@ -17,6 +17,7 @@ import 'package:twake_chat/data/repository/activity/activity_reactions_repositor
 import 'package:twake_chat/data/repository/activity/activity_repository.provider.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/repository/activity/activity_repository.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/watch_saved_activity_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/activity/activity_page.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
@@ -238,6 +239,7 @@ class ActivityPageSetup {
     required this.repository,
     this.mentions,
     this.reactions,
+    this.saved,
     this.overrides = const [],
     this.settle = true,
     this.wide = false,
@@ -249,6 +251,7 @@ class ActivityPageSetup {
   final FakeActivityRepository? repository;
   final FakeActivityMentionsRepository? mentions;
   final FakeActivityReactionsRepository? reactions;
+  final Stream<List<ActivityItem>>? saved;
   final List<Override> overrides;
   final bool settle;
   final bool wide;
@@ -265,6 +268,9 @@ class ActivityPageSetup {
       ),
       activityReactionsRepositoryProvider.overrideWithValue(
         reactions ?? _emptyReactions(),
+      ),
+      activitySavedProvider.overrideWith(
+        (_) => saved ?? Stream.value(const <ActivityItem>[]),
       ),
     ],
   ];
@@ -384,7 +390,11 @@ Future<void> _revealFilter(WidgetTester tester, String label) async {
   );
   await tester.drag(row, const Offset(2000, 0));
   await tester.pump(const Duration(milliseconds: 500));
-  await tester.ensureVisible(find.text(label).first);
+  await tester.scrollUntilVisible(
+    find.descendant(of: find.byType(FilterPills), matching: find.text(label)),
+    100,
+    scrollable: row.first,
+  );
   await tester.pump(const Duration(milliseconds: 500));
 }
 

@@ -1,4 +1,5 @@
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/undecryptable_help_extension.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
@@ -60,7 +61,7 @@ mixin EncryptedMixin {
                 trailing: const Icon(Icons.lock_outlined),
               ),
               const Divider(),
-              Text(event.calcLocalizedBodyFallback(MatrixLocals(l10n))),
+              Text(event.undecryptableHelp(l10n)),
             ],
           ),
         ),

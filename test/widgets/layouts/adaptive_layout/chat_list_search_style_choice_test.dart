@@ -68,6 +68,7 @@ Future<ProviderContainer> _pumpTabs(
           onDestinationSelected: (_) {},
           onClientSelected: (_, _) {},
           destinations: AppAdaptiveScaffoldBodyController().destinations,
+          barDestinations: AppAdaptiveScaffoldBodyController().barDestinations,
           onPopInvoked: (_) {},
           onOpenSettings: () {},
           currentProfile: profile,

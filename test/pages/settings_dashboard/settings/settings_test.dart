@@ -15,6 +15,7 @@ import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/report_failure_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -92,6 +93,10 @@ class _SettingsScreen {
       ProviderScope(
         overrides: [
           activeMatrixClientProvider.overrideWith((ref) => _active),
+          activeUserIdProvider.overrideWith(
+            (ref) =>
+                ref.watch(activeMatrixClientProvider) == null ? null : '@a:x',
+          ),
           twakeSupportedProvider.overrideWithValue(false),
           reportFailureProvider.overrideWithValue(
             (error, _, _) => _failures.add(error),
@@ -155,14 +160,14 @@ class _SettingsScreen {
     return reported();
   }
 
-  /// What the check reported, whichever way: the zone that started it, the
-  /// Flutter error report (where provider errors go), or the app's failure
-  /// report. A failure must be reported once, not lost.
-  List<Object> reported([List<Object> zoneErrors = const []]) => [
-    ...zoneErrors,
-    ?tester.takeException(),
-    ..._failures,
-  ];
+  /// What the check reported: the backup check reports a failure to the app's
+  /// failure report, once. Nothing reaches the zone that started it nor the
+  /// Flutter error report.
+  List<Object> reported([List<Object> zoneErrors = const []]) {
+    expect(zoneErrors, isEmpty, reason: 'no error escapes to the zone');
+    expect(tester.takeException(), isNull, reason: 'no Flutter error');
+    return [..._failures];
+  }
 
   /// Starts a check on a screen that is already closed. Returns what it threw.
   Future<List<Object>> checkAfterClose() async {
@@ -268,6 +273,10 @@ class _LogoutFlow {
       ProviderScope(
         overrides: [
           activeMatrixClientProvider.overrideWith((ref) => client),
+          activeUserIdProvider.overrideWith(
+            (ref) =>
+                ref.watch(activeMatrixClientProvider) == null ? null : '@a:x',
+          ),
           twakeSupportedProvider.overrideWithValue(false),
           reportFailureProvider.overrideWithValue(
             (error, _, _) => failures.add(error),

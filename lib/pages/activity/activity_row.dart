@@ -14,14 +14,13 @@ class ActivityRow extends StatelessWidget {
     super.key,
     required this.item,
     required this.onTap,
-    required this.onMarkRead,
+    required this.onAction,
   });
 
   final ActivityItem item;
   final VoidCallback onTap;
 
-  /// Reads the room of an unread room item.
-  final VoidCallback onMarkRead;
+  final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +29,9 @@ class ActivityRow extends StatelessWidget {
     final textStyle = LinagoraTextStyle.material();
     final secondary = textStyle.bodySmall.copyWith(color: colors.secondary);
     final title = item.threadTitle;
-    final quote = item.quote;
+    final quote = item.isInLoadedHistory
+        ? item.quote
+        : l10n.activitySavedNotLoaded;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -54,13 +55,15 @@ class ActivityRow extends StatelessWidget {
                         child: Text.rich(
                           TextSpan(
                             children: [
-                              TextSpan(
-                                text: item.authorName,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                              if (item.isInLoadedHistory) ...[
+                                TextSpan(
+                                  text: item.authorName,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                              TextSpan(text: ' ${_verb(l10n)}'),
+                                TextSpan(text: ' ${_verb(l10n)}'),
+                              ],
                             ],
                           ),
                           style: textStyle.bodyMedium,
@@ -102,12 +105,12 @@ class ActivityRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                  if (item.kind == ActivityKind.unreadRoom)
+                  if (_action(l10n) case final action?)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
-                        onPressed: onMarkRead,
-                        child: Text(l10n.markAsRead),
+                        onPressed: onAction,
+                        child: Text(action),
                       ),
                     ),
                 ],
@@ -123,11 +126,18 @@ class ActivityRow extends StatelessWidget {
     );
   }
 
+  String? _action(L10n l10n) => switch (item.kind) {
+    ActivityKind.unreadRoom => l10n.markAsRead,
+    ActivityKind.saved => l10n.unsaveMessage,
+    ActivityKind.mention || ActivityKind.reply || ActivityKind.reaction => null,
+  };
+
   String _verb(L10n l10n) => switch (item.kind) {
     ActivityKind.unreadRoom => l10n.activitySentMessage,
     ActivityKind.mention => l10n.activityMentionedYou,
     ActivityKind.reply => l10n.activityRepliedInThread,
     ActivityKind.reaction => l10n.activityReacted(item.emoji ?? ''),
+    ActivityKind.saved => l10n.activitySavedVerb,
   };
 }
 

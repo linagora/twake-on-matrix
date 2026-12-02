@@ -48,6 +48,7 @@ void main() {
       'muted', () async {
     await ThreadPrefsDatasourceImpl(
       _account,
+      threadUnread: _account.threadUnread,
     ).saveThreadPref(lunchThread, ThreadPref.mute);
 
     expect(_store.followOf(lunchThread), _muted);

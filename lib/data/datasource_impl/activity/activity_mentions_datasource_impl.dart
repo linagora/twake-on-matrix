@@ -4,15 +4,20 @@ import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 /// Reads the mentions from `/notifications`, which also covers the history
 /// the client has not loaded. A mention is a notification the server
 /// highlighted; an encrypted room the server cannot highlight has none.
 class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
-  const ActivityMentionsDatasourceImpl(this._client);
+  const ActivityMentionsDatasourceImpl(
+    this._client, {
+    required ThreadUnreadAccess? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   final Client? _client;
+
+  final ThreadUnreadAccess? _threadUnread;
 
   static const _limit = 50;
 
@@ -57,7 +62,7 @@ class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
 
   Future<String?> _rootText(Client client, ThreadRef thread) async {
     try {
-      final root = await client.threadUnread?.threadRoot(thread);
+      final root = await _threadUnread?.threadRoot(thread);
       return (await root?.decryptedBy(client))?.activityText;
     } on Exception catch (e, s) {
       Logs().w('Unable to read the root of a thread with a mention', e, s);

@@ -46,7 +46,7 @@ void main() {
         mReadPrivate: anyNamed('mReadPrivate'),
       ),
     ).thenThrow(offline);
-    datasource = ActivityDatasourceImpl(client);
+    datasource = ActivityDatasourceImpl(client, threadUnread: null);
     Logs().outputEvents.clear();
   });
 

@@ -5,6 +5,6 @@ import 'package:twake_chat/data/profile/datasources_impl/account_profiles_dataso
 
 part 'account_profiles_datasource_impl.provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 AccountProfilesDatasource accountProfilesDatasource(Ref ref) =>
     AccountProfilesDatasourceImpl(ref.watch(accountClientRegistryProvider));

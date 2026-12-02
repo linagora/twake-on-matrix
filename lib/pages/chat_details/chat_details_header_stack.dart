@@ -17,6 +17,7 @@ class ChatDetailsHeaderStack extends StatelessWidget {
     required this.maxGroupInfoHeight,
     this.onMessage,
     this.onSearch,
+    this.onShare,
     required this.onToggleNotification,
     required this.muteNotifier,
     required this.onGroupInfoTap,
@@ -28,6 +29,7 @@ class ChatDetailsHeaderStack extends StatelessWidget {
   final double maxGroupInfoHeight;
   final VoidCallback? onMessage;
   final VoidCallback? onSearch;
+  final VoidCallback? onShare;
   final VoidCallback onToggleNotification;
   final ValueNotifier<PushRuleState> muteNotifier;
   final VoidCallback onGroupInfoTap;
@@ -67,6 +69,7 @@ class ChatDetailsHeaderStack extends StatelessWidget {
             ChatDetailsGroupActionsView(
               onMessage: onMessage,
               onSearch: onSearch,
+              onShare: onShare,
               onToggleNotification: onToggleNotification,
               muteNotifier: muteNotifier,
               animationController: animationController,

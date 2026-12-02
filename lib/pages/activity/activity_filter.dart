@@ -1,19 +1,19 @@
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
-/// The filters of the Activity tab; no « Saved »: the mobile has no saved
-/// messages.
 enum ActivityFilter {
   all,
   unread,
   mentions,
-  replies;
+  replies,
+  saved;
 
   bool includes(ActivityKind kind) => switch (this) {
-    all => true,
+    all => kind != ActivityKind.saved,
     unread => kind == ActivityKind.unreadRoom,
     mentions => kind == ActivityKind.mention,
     replies => kind == ActivityKind.reply,
+    saved => kind == ActivityKind.saved,
   };
 
   String label(L10n l10n) => switch (this) {
@@ -21,5 +21,6 @@ enum ActivityFilter {
     unread => l10n.activityUnread,
     mentions => l10n.activityMentions,
     replies => l10n.activityReplies,
+    saved => l10n.activitySaved,
   };
 }

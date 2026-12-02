@@ -5,16 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/domain/profile/usecases/fetch_own_profile_usecase.dart';
+import 'package:twake_chat/domain/profile/usecases/fetch_own_profile_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
+import 'package:twake_chat/widgets/default_touch_slop.dart';
 
 import 'settings_fakes.dart';
 
@@ -42,11 +46,13 @@ class _FakeController extends Fake implements SettingsController {
 /// it shows. The backup state comes from the account, the profile from the
 /// profile port.
 class _SettingsViewScreen {
-  _SettingsViewScreen(this.tester, {List<Future<MatrixUserProfile?>>? profiles})
-    : profiles = FakeProfiles(profiles ?? const []);
+  _SettingsViewScreen(this.tester, {AccountProfile? profile})
+    : profiles = FakeOwnProfiles({
+        _userId: [if (profile != null) loaded(profile)],
+      });
 
   final WidgetTester tester;
-  final FakeProfiles profiles;
+  final FakeOwnProfiles profiles;
   final client = FakeSettingsClient(_userId);
 
   Future<void> pump({bool twakeSupported = false}) async {
@@ -55,7 +61,10 @@ class _SettingsViewScreen {
         overrides: [
           twakeSupportedProvider.overrideWithValue(twakeSupported),
           activeMatrixClientProvider.overrideWith((ref) => client),
-          matrixProfileDatasourceProvider.overrideWithValue(profiles),
+          activeUserIdProvider.overrideWith((ref) => _userId),
+          fetchOwnProfileUseCaseProvider.overrideWithValue(
+            FetchOwnProfileUseCase(profiles.through(client)),
+          ),
         ],
         child: MaterialApp(
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
@@ -153,14 +162,10 @@ void main() {
   ) async {
     final screen = _SettingsViewScreen(
       tester,
-      profiles: [
-        Future.value(
-          const MatrixUserProfile(
-            matrixId: _userId,
-            displayName: 'Alice Martin',
-          ),
-        ),
-      ],
+      profile: const AccountProfile(
+        userId: _userId,
+        displayName: 'Alice Martin',
+      ),
     );
     await screen.pump();
     await screen.settle();
@@ -174,5 +179,17 @@ void main() {
 
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('the list uses the Settings touch slop', (tester) async {
+    await _SettingsViewScreen(tester).pump();
+
+    expect(
+      find.ancestor(
+        of: find.byKey(SettingsKeys.listViewContent.key),
+        matching: find.byType(DefaultTouchSlop),
+      ),
+      findsOneWidget,
+    );
   });
 }

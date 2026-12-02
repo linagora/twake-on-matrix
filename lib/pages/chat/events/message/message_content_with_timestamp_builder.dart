@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
+import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/reply_content_widget.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/media_album_scope.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_extension.dart';
+import 'package:twake_chat/domain/edit_history/entities/message_version.dart';
+import 'package:twake_chat/domain/edit_history/usecases/get_edit_history_usecase.provider.dart';
 import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
+import 'package:twake_chat/pages/chat/events/message/edit_history/edit_history_sheet.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
@@ -197,6 +205,10 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     ];
   }
 
+  static bool offersEditHistory(Event event, Timeline timeline) =>
+      !event.redacted &&
+      event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
+
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
       _MessageContentWithTimestampBuilderState();
@@ -253,8 +265,17 @@ class _MessageContentWithTimestampBuilderState
     if (event.canEditEvents(widget.matrixState)) ...[
       MessageContextMenuAction.edit,
     ],
+    if (MessageContentWithTimestampBuilder.offersEditHistory(
+      event,
+      widget.timeline,
+    ))
+      MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      _isSaved(event)
+          ? MessageContextMenuAction.unsave
+          : MessageContextMenuAction.save,
     if (PlatformInfos.isAndroid) ...[
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
@@ -263,6 +284,32 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  bool _isSaved(Event event) => ref
+      .read(savedMessagesRepositoryProvider)
+      .readSavedMessages()
+      .any(
+        (saved) =>
+            saved.isMessage(roomId: event.room.id, eventId: event.eventId),
+      );
+
+  Future<void> _setSaved(
+    BuildContext context,
+    Event event, {
+    required bool isSaved,
+  }) async {
+    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    try {
+      await setMessageSaved.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        isSaved: isSaved,
+      );
+    } on SavedMessagesException {
+      if (!context.mounted) return;
+      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+    }
+  }
 
   // TODO: [transitional]
   final UploadManager _uploadManager = getIt.get<UploadManager>();
@@ -522,6 +569,23 @@ class _MessageContentWithTimestampBuilderState
         });
   }
 
+  Future<void> _showEditHistory(BuildContext context, Event event) {
+    final getEditHistory = ref.read(getEditHistoryUseCaseProvider);
+    final original = MessageVersion(
+      body: event.calcUnlocalizedBody(hideReply: true, plaintextBody: true),
+      sentAt: event.originServerTs,
+      senderId: event.senderId,
+    );
+    return EditHistorySheet.show(
+      context,
+      loadVersions: () => getEditHistory.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        original: original,
+      ),
+    );
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -564,6 +628,12 @@ class _MessageContentWithTimestampBuilderState
         case 'pin':
           widget.onPin?.call(event);
           break;
+        case 'save':
+          unawaited(_setSaved(context, event, isSaved: true));
+          break;
+        case 'unsave':
+          unawaited(_setSaved(context, event, isSaved: false));
+          break;
         case 'saveToDownload':
           widget.saveToDownload?.call(event);
           break;
@@ -572,6 +642,9 @@ class _MessageContentWithTimestampBuilderState
           break;
         case 'edit':
           widget.onEdit?.call(event);
+          break;
+        case 'editHistory':
+          unawaited(_showEditHistory(context, event));
           break;
         case 'delete':
           widget.onDelete?.call(context, event);
@@ -623,6 +696,9 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.startThread:
         widget.onStartThread?.call(targets.single);
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.editHistory ||
+          MessageContextMenuAction.save ||
+          MessageContextMenuAction.unsave ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;

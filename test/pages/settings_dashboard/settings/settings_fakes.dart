@@ -5,25 +5,51 @@ import 'package:matrix/encryption.dart';
 import 'package:matrix/encryption/cross_signing.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
-import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/domain/profile/repositories/profile_repository.dart';
 
-/// The profile port. Each lookup takes the next answer; once they run out,
-/// the lookup never ends, as on a slow network.
-class FakeProfiles implements MatrixProfileDatasource {
-  FakeProfiles(this.answers);
+typedef ProfileAnswer = Future<AccountProfile?> Function();
 
-  final List<Future<MatrixUserProfile?>> answers;
-  int calls = 0;
+ProfileAnswer loaded(AccountProfile? profile) =>
+    () => Future.value(profile);
+
+ProfileAnswer failing() =>
+    () => Future.error(Exception('offline'));
+
+/// The own-profile lookups of a test, answered per user: each lookup of a
+/// user takes that user's next answer; once they run out, the lookup never
+/// ends, as on a slow network. [through] is the repository as a given client
+/// sees it, so [crossed] lists every lookup that went through the client of
+/// another account.
+class FakeOwnProfiles {
+  FakeOwnProfiles(this.answers);
+
+  final Map<String, List<ProfileAnswer>> answers;
+  final _taken = <String, int>{};
+  final calls = <({String? clientUser, String user})>[];
+
+  int callsFor(String user) => calls.where((c) => c.user == user).length;
+
+  List<({String? clientUser, String user})> get crossed =>
+      calls.where((c) => c.clientUser != c.user).toList();
+
+  ProfileRepository through(Client? client) => _Repository(this, client);
+}
+
+class _Repository extends Fake implements ProfileRepository {
+  _Repository(this._profiles, this._client);
+
+  final FakeOwnProfiles _profiles;
+  final Client? _client;
 
   @override
-  Future<MatrixUserProfile?> fetchProfile(
-    String matrixId, {
-    bool fresh = false,
-  }) {
-    final i = calls++;
-    return i < answers.length
-        ? answers[i]
-        : Completer<MatrixUserProfile?>().future;
+  Future<AccountProfile?> fetchProfile(String userId, {bool fresh = false}) {
+    _profiles.calls.add((clientUser: _client?.userID, user: userId));
+    final i = _profiles._taken[userId] = (_profiles._taken[userId] ?? 0) + 1;
+    final queue = _profiles.answers[userId] ?? const [];
+    return i <= queue.length
+        ? queue[i - 1]()
+        : Completer<AccountProfile?>().future;
   }
 }
 
@@ -78,7 +104,7 @@ class FakeSettingsClient extends Fake implements Client {
   final Encryption encryption = _BackupOnEncryption();
 
   @override
-  bool get isUnknownSession => false;
+  bool isUnknownSession = false;
 
   @override
   final CachedStreamController<BasicEvent> onAccountData =
