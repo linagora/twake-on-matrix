@@ -12,6 +12,7 @@ import 'package:twake_chat/data/thread/models/thread_unread_snapshot_json.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
@@ -29,7 +30,7 @@ class _LookupEpoch {}
 /// room. Filled from the raw sync response, and saved per account so a cold
 /// start (or a web reload) shows them before the next sync carries them.
 // TODO: [transitional] #3599
-class ThreadUnreadStore extends ChangeNotifier {
+class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   ThreadUnreadStore({required Client client, ThreadPrefsLocalWrites? writes})
     : _client = client,
       localWrites = writes ?? ThreadPrefsLocalWrites() {
@@ -40,6 +41,7 @@ class ThreadUnreadStore extends ChangeNotifier {
   final Client _client;
 
   /// The choices this client wrote, until the sync echoes them.
+  @override
   final ThreadPrefsLocalWrites localWrites;
 
   final Map<String, Map<String, ThreadCounts>> _counts = {};
@@ -140,6 +142,7 @@ class ThreadUnreadStore extends ChangeNotifier {
 
   /// The one rule: an explicit choice wins over taking part; a muted thread
   /// stays followed.
+  @override
   ThreadFollow followOf(ThreadRef thread) => ThreadFollow.resolve(
     participated: _followed.contains(thread),
     pref: prefOf(thread),
@@ -150,6 +153,7 @@ class ThreadUnreadStore extends ChangeNotifier {
   bool isMuted(ThreadRef thread) => followOf(thread).isMuted;
 
   /// The explicit choice of the user about the thread, if any.
+  @override
   ThreadPref? prefOf(ThreadRef thread) => _prefs.of(thread);
 
   /// What the user chose here and the sync did not echo yet, else the
@@ -189,6 +193,7 @@ class ThreadUnreadStore extends ChangeNotifier {
 
   /// Told when the resolved state of a thread changed: only the cards redraw,
   /// no badge depends on it.
+  @override
   Listenable get resolvedChanges => _resolvedChanges;
 
   void refreshResolved() => _resolvedChanges.notify();
@@ -197,6 +202,7 @@ class ThreadUnreadStore extends ChangeNotifier {
   /// when the account holds more than [_maxThreadReplyIds].
   /// A reply the user sent (synced, live or from a page of the thread) makes
   /// the thread followed.
+  @override
   void rememberThreadReply(Event reply) {
     _followIfOwnReply(reply);
     _rememberLatestReply(reply);
@@ -219,9 +225,11 @@ class ThreadUnreadStore extends ChangeNotifier {
   }
 
   /// The newest reply of the thread seen live, if any.
+  @override
   Event? latestReplyOf(ThreadRef thread) => _latestReplies[thread];
 
   /// The threads the user follows and did not mute.
+  @override
   Iterable<ThreadRef> get followedThreads => {
     ..._followed,
     ..._prefs.threads,
@@ -253,6 +261,7 @@ class ThreadUnreadStore extends ChangeNotifier {
 
   int? newestMainMessageTs(Room room) => _newestMainTs[room.id];
 
+  @override
   Set<String> knownThreadReplyIds(Room room) =>
       _threadReplyIds[room.id] ?? const {};
 
@@ -377,10 +386,12 @@ class ThreadUnreadStore extends ChangeNotifier {
   int badgeOf(Room room) => _badges[room.id] ?? 0;
 
   /// Like the web: a muted thread has none.
+  @override
   int unreadCount(ThreadRef thread) => isMuted(thread)
       ? 0
       : _counts[thread.roomId]?[thread.rootEventId]?.notificationCount ?? 0;
 
+  @override
   List<ThreadUnread> threadsOf(Room room) => _threadsIn(RoomId(room.id));
 
   List<ThreadUnread> _threadsIn(RoomId room) => [
@@ -428,6 +439,7 @@ class ThreadUnreadStore extends ChangeNotifier {
   /// Whether the user follows the thread, once it is known: at once when it
   /// is, else after the lookup (started when none runs). Null when the
   /// lookup could not tell; nothing is thrown.
+  @override
   Future<bool?> followOnceKnown(ThreadRef thread) async {
     await _resolveFollowed(thread);
     if (_followed.contains(thread)) return true;
@@ -483,6 +495,7 @@ class ThreadUnreadStore extends ChangeNotifier {
   /// be old) the server first, the local database when it cannot be reached.
   /// Asks the server like the follow lookups do, at most
   /// [_maxLookupsInFlight] at a time. Null when the room is unknown.
+  @override
   Future<Event?> threadRoot(
     ThreadRef thread, {
     bool serverFirst = false,

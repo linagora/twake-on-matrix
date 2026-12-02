@@ -27,14 +27,15 @@ Every pull request is written by an agent, reviewed by the `zeus` and
 
 ## Step 0 — Rules and guardrails
 
-- [ ] ADR 0037 accepted
-- [ ] `scripts/migration_status.sh` and the `Riverpod migration` workflow
-- [ ] `MIGRATION_STATUS.md`
-- [ ] `migration-reviewer` agent and `migrate-module` skill in `.claude/`
-- [ ] Riverpod 3.4 and `riverpod_lint` 3.1, which checks the rules of
-      [Riverpod's DO/DON'T][do-dont], in their own pull request
-- [ ] Fix its findings on existing code (on Riverpod 3.0: public notifier
+- [x] ADR 0037 accepted
+- [x] `scripts/migration_status.sh` and the `Riverpod migration` workflow
+- [x] `MIGRATION_STATUS.md`
+- [x] `migration-reviewer` agent and `migrate-module` skill in `.claude/`
+- [x] Riverpod 3.4 and `riverpod_lint` 3.1, which checks the rules of
+      [Riverpod's DO/DON'T][do-dont], in their own pull request (#3490)
+- [x] Fix its findings on existing code (on Riverpod 3.0: public notifier
       getters, a scoped override without dependencies), then run it in CI
+      (#3493)
 
 ## Step 1 — The Matrix client in Riverpod
 
@@ -69,9 +70,8 @@ with their module in Step 3. `getIt` is not swept: it goes module by module
 
 - `Matrix.of(context).client` → `ref.watch(matrixClientProvider)` in
   `build()`, `ref.read(matrixClientProvider)` in callbacks and `initState`
-- Every other `MatrixState` member read by the UI (`shareContent`,
-  `showToMBootstrap`, `loginType`…) → its own
-  provider, one small pull request each
+- A `MatrixState` member that one screen sets and reads → local to that
+  screen
 - Rename the existing `ViewModel`s to `Controller`s
 
 Measured on 2026-10-20 with `scripts/migration_status.sh`'s patterns; the
@@ -88,6 +88,10 @@ For each module:
    only for a singleton whose state legacy code shares (ADR 0037 §3).
 4. Controller + `@freezed` state; the screen becomes a Consumer widget.
 5. Delete its `app_state/` files, mixins and GetIt registrations.
+6. The `MatrixState` members it produces (`authUrl` and `loginType` with
+   login, `showToMBootstrap` with bootstrap, `shareContent` with share…) move
+   with it: its controller computes them, or a provider derives them. No
+   new push from `MatrixState` into a provider (ADR 0037 §3).
 
 | Wave | Modules |
 |---|---|

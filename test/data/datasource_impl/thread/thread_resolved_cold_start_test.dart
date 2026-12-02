@@ -72,4 +72,4 @@ void main() {
 late ThreadAccount _account;
 
 ThreadPrefsDatasourceImpl get _datasource =>
-    ThreadPrefsDatasourceImpl(_account);
+    ThreadPrefsDatasourceImpl(_account, threadUnread: _account.threadUnread);

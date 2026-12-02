@@ -22,6 +22,7 @@ import 'package:twake_chat/pages/chat/disabled_chat_input_row.dart';
 import 'package:twake_chat/pages/chat/events/edit_display.dart';
 import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_view.dart';
+import 'package:twake_chat/pages/chat/chat_pinned_events/while_pinned_bar_shows.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
 import 'package:twake_chat/pages/chat/tombstone_display.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
@@ -84,9 +85,9 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    _withPinnedBar(
-                      controller,
-                      const SizedBox(
+                    WhilePinnedBarShows(
+                      controller: controller,
+                      child: const SizedBox(
                         height: ChatViewStyle.pinnedMessageHintHeight,
                       ),
                     ),
@@ -248,9 +249,9 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                             ?.requestKeys(onlineKeyBackupOnly: false),
                       ),
                     PinnedEventsView(controller),
-                    _withPinnedBar(
-                      controller,
-                      Divider(
+                    WhilePinnedBarShows(
+                      controller: controller,
+                      child: Divider(
                         height: ChatViewBodyStyle.dividerSize,
                         thickness: ChatViewBodyStyle.dividerSize,
                         color: Theme.of(context).dividerColor,
@@ -376,23 +377,6 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
           ],
         ),
       ),
-    );
-  }
-
-  /// [child] only while the pinned bar of this screen shows: the room's pins
-  /// in the room, the thread's own in a thread.
-  Widget _withPinnedBar(ChatController controller, Widget child) {
-    if (!controller.isThread) {
-      return controller.room!.pinnedEventIds.isNotEmpty
-          ? child
-          : const SizedBox.shrink();
-    }
-    return ValueListenableBuilder(
-      valueListenable:
-          controller.pinnedEventsController.getPinnedMessageNotifier,
-      builder: (_, _, _) => controller.pinnedEventsController.hasPins
-          ? child
-          : const SizedBox.shrink(),
     );
   }
 

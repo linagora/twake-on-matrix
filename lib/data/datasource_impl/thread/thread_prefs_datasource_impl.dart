@@ -10,7 +10,7 @@ import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_status.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 
 /// The save failed and the rule needs no restore: it follows the server.
 class _RuleSettled implements Exception {
@@ -18,9 +18,14 @@ class _RuleSettled implements Exception {
 }
 
 class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
-  const ThreadPrefsDatasourceImpl(this._client);
+  const ThreadPrefsDatasourceImpl(
+    this._client, {
+    required ThreadUnreadAccess? threadUnread,
+  }) : _threadUnread = threadUnread;
 
   final Client? _client;
+
+  final ThreadUnreadAccess? _threadUnread;
 
   /// Push rule of the web that silences one thread.
   static String _ruleId(ThreadRef thread) =>
@@ -36,7 +41,7 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
     yield _statusOf(client, thread);
     // Whether the user took part is asked of the server once, when unknown
     // (never when the user chose: the choice decides).
-    final store = client.threadUnread;
+    final store = _threadUnread;
     final lookup = store?.followOnceKnown(thread);
     yield* StreamGroup.merge([
       client.onSync.stream.where((update) => _touches(update, thread)),
@@ -59,7 +64,7 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
     final room = client.getRoomById(thread.roomId);
     return ThreadStatus(
       follow:
-          client.threadUnread?.followOf(thread) ??
+          _threadUnread?.followOf(thread) ??
           ThreadFollow.resolve(participated: false),
       isResolved: room?.isThreadResolved(thread.rootEventId) ?? false,
       canResolve: room?.canResolveThreads ?? false,
@@ -70,7 +75,7 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
   Future<void> saveThreadPref(ThreadRef thread, ThreadPref pref) {
     final client = _client;
     if (client == null) throw const ThreadChangeFailedException();
-    final writes = client.threadUnread?.localWrites ?? ThreadPrefsLocalWrites();
+    final writes = _threadUnread?.localWrites ?? ThreadPrefsLocalWrites();
     return writes.serialize((ticket) => _save(client, thread, pref, ticket));
   }
 
@@ -84,7 +89,7 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
     ThreadPref pref,
     ThreadSaveTicket ticket,
   ) async {
-    final known = client.threadUnread?.prefOf(thread);
+    final known = _threadUnread?.prefOf(thread);
     try {
       await _setRule(client, thread, muted: pref == ThreadPref.mute);
       final before = await _orRestoreRule(client, thread, known, () {

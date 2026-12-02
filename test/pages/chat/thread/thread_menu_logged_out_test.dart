@@ -27,6 +27,7 @@ void main() {
     final save = _whileLoggingOut(
       () => ThreadPrefsDatasourceImpl(
         _account,
+        threadUnread: _account.threadUnread,
       ).saveThreadPref(lunchThread, ThreadPref.mute),
     );
 

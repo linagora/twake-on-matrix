@@ -12,7 +12,10 @@ void openActivityItem(BuildContext context, ActivityItem item) {
   final GoRouteData route = switch (item.kind) {
     ActivityKind.unreadRoom => RoomRoute(roomid: item.roomId),
     ActivityKind.reply => ThreadRoute(roomid: item.roomId, rootid: rootId!),
-    ActivityKind.mention || ActivityKind.reaction =>
+    ActivityKind.saved when !item.isInLoadedHistory => RoomRoute(
+      roomid: item.roomId,
+    ),
+    ActivityKind.mention || ActivityKind.reaction || ActivityKind.saved =>
       rootId == null
           ? RoomRoute(roomid: item.roomId, event: item.eventId)
           : ThreadRoute(

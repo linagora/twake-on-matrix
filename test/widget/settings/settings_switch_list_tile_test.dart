@@ -19,6 +19,12 @@ class _GatedStore extends Store {
   }
 }
 
+class _FailingStore extends Store {
+  @override
+  Future<void> setItemBool(String key, bool value) async =>
+      throw Exception('disk full');
+}
+
 void main() {
   const key = 'chat.test.setting';
 
@@ -67,6 +73,34 @@ void main() {
     expect(changes, [true]);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool(key), isTrue);
+  });
+
+  testWidgets('toggled twice, keeps the last value', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final changes = await pumpTile(tester);
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(switchValue(tester), isFalse);
+    expect(changes, [true, false]);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(key), isFalse);
+  });
+
+  testWidgets('when the write fails, notifies onChanged with the kept value', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final changes = await pumpTile(tester, store: _FailingStore());
+
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pumpAndSettle();
+
+    expect(switchValue(tester), isFalse);
+    expect(changes, [false]);
   });
 
   testWidgets('does not touch its state when removed during the write', (

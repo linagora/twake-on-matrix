@@ -18,7 +18,10 @@ void main() {
     _server = RecordingHomeserver();
     _account = ThreadAccount(_server);
     await _account.start();
-    _datasource = ThreadPrefsDatasourceImpl(_account);
+    _datasource = ThreadPrefsDatasourceImpl(
+      _account,
+      threadUnread: _account.threadUnread,
+    );
   });
 
   group('muting a thread', _muteTests);
