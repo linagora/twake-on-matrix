@@ -14,18 +14,26 @@ part 'settings_state_providers.g.dart';
 /// previous value.
 @Riverpod(keepAlive: true)
 class OwnProfileController extends _$OwnProfileController {
+  /// Set while the lookup of the current build runs: newer than its answer.
+  AccountProfile? _uploaded;
+
   @override
   Future<AccountProfile?> build(String userId) async {
+    _uploaded = null;
     // Before any await: the screen may be gone when the lookup ends.
     // Read, not watched: the use case follows the active client, and an entry
     // of another account must not look itself up again through it.
     final useCase = ref.read(fetchOwnProfileUseCaseProvider);
-    return useCase.execute(userId);
+    final profile = await useCase.execute(userId);
+    return _uploaded ?? profile;
   }
 
   void refresh() => ref.invalidateSelf();
 
-  void setUploaded(AccountProfile profile) => state = AsyncData(profile);
+  void setUploaded(AccountProfile profile) {
+    _uploaded = profile;
+    state = AsyncData(profile);
+  }
 }
 
 /// Whether the chat backup of an account needs to be set up: `true` to show

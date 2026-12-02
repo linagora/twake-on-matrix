@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/event/twake_inapp_event_types.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
@@ -16,6 +18,15 @@ const _bob = '@bob:example.org';
 
 AccountProfile _profile(String userId, String name) =>
     AccountProfile(userId: userId, displayName: name);
+
+/// The profile page of [client]'s account announces a new name.
+void _announce(FakeSettingsClient client, String name) =>
+    client.onAccountData.add(
+      BasicEvent(
+        type: TwakeInappEventTypes.uploadAvatarEvent,
+        content: Profile(userId: client.userID, displayName: name).toJson(),
+      ),
+    );
 
 void main() {
   setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
@@ -83,6 +94,39 @@ void main() {
       expect(tab.profiles.callsFor(_bob), greaterThan(0));
       expect(tab.profiles.crossed, isEmpty);
       await tester.pump(SettingsController.backupCheckTimeout);
+    });
+
+    // The need (CodeRabbit, PR #3861): the subscription follows the active
+    // client; an event goes to the account whose client emitted it.
+    testWidgets('an upload of A after the switch does not change B', (
+      tester,
+    ) async {
+      await openOnA(tester);
+      await tab.switchTo(FakeSettingsClient(_bob));
+      await tab.settle();
+      expect(find.text('Bob Builder'), findsOneWidget);
+
+      _announce(clientA, 'Alice Renamed');
+      await tab.settle();
+
+      expect(find.text('Bob Builder'), findsOneWidget);
+      expect(find.text('Alice Renamed'), findsNothing);
+      await tab.switchTo(clientA);
+      expect(find.text('Alice Renamed'), findsOneWidget, reason: 'A\'s entry');
+      await tester.pump(SettingsController.backupCheckTimeout);
+    });
+
+    testWidgets('after the switch, an upload of B reaches B', (tester) async {
+      await openOnA(tester);
+      final clientB = FakeSettingsClient(_bob);
+      await tab.switchTo(clientB);
+      await tab.settle();
+
+      _announce(clientB, 'Bob Renamed');
+      await tab.settle();
+
+      expect(find.text('Bob Renamed'), findsOneWidget);
+      expect(find.text('Bob Builder'), findsNothing);
     });
   });
 }

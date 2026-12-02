@@ -49,7 +49,9 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
   static String generateEmailSubject(String? matrixId) =>
       'Request for Deletion of Twake Chat Account${matrixId != null ? ' - $matrixId' : ''}';
 
-  StreamSubscription? onAccountDataSubscription;
+  /// One per account seen while the screen is mounted: an upload that ends
+  /// after a switch still reaches the account it belongs to.
+  final _uploadSubscriptions = <Client, StreamSubscription>{};
 
   final List<SettingEnum> getListSettingItem = [
     SettingEnum.chatSettings,
@@ -293,11 +295,16 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
   }
 
-  void _handleOnAccountDataSubscription() {
-    onAccountDataSubscription = client.onAccountData.stream.listen((event) {
-      final userId = ref.read(activeUserIdProvider);
-      if (userId != null &&
-          event.type == TwakeInappEventTypes.uploadAvatarEvent) {
+  void _listenToUploads(Client? source) {
+    if (source == null) return;
+    _uploadSubscriptions.putIfAbsent(
+      source,
+      () => source.onAccountData.stream.listen((event) {
+        final userId = source.userID;
+        if (userId == null ||
+            event.type != TwakeInappEventTypes.uploadAvatarEvent) {
+          return;
+        }
         final profile = Profile.fromJson(event.content);
         ref
             .read(ownProfileControllerProvider(userId).notifier)
@@ -308,13 +315,17 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
                 avatarUrl: profile.avatarUrl,
               ),
             );
-      }
-    });
+      }),
+    );
   }
 
   @override
   void initState() {
-    _handleOnAccountDataSubscription();
+    ref.listenManual(
+      activeMatrixClientProvider,
+      (_, client) => _listenToUploads(client),
+      fireImmediately: true,
+    );
     // Back on the tab: the kept state shows at once, a refresh follows. The
     // first visit loads by itself.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -334,7 +345,9 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
 
   @override
   void dispose() {
-    onAccountDataSubscription?.cancel();
+    for (final subscription in _uploadSubscriptions.values) {
+      subscription.cancel();
+    }
     super.dispose();
   }
 

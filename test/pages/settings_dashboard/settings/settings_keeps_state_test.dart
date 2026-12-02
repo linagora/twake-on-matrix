@@ -50,6 +50,7 @@ void main() {
   group('Settings tab, back from another tab: profile', _profileBackSpecs);
   group('Settings tab, back from another tab: backup', _backupBackSpecs);
   group('Settings, a profile uploaded from the profile page', _uploadSpecs);
+  group('Settings, an upload while a lookup runs', _uploadDuringLookupSpecs);
 }
 
 void _profileBackSpecs() {
@@ -216,5 +217,77 @@ void _uploadSpecs() {
     expect(find.text('Alice L.'), findsOneWidget);
     expect(find.text(_displayName), findsNothing);
     expect(tab.shownAvatar, newAvatar);
+  });
+}
+
+void _announce(FakeSettingsClient client, String name, Uri avatar) =>
+    client.onAccountData.add(
+      BasicEvent(
+        type: TwakeInappEventTypes.uploadAvatarEvent,
+        content: Profile(
+          userId: _userId,
+          displayName: name,
+          avatarUrl: avatar,
+        ).toJson(),
+      ),
+    );
+
+// The need (CodeRabbit, PR #3861): a lookup that was already running when the
+// profile page uploaded a new profile ends later with the old one; it must not
+// replace what the user just saved.
+void _uploadDuringLookupSpecs() {
+  final newAvatar = Uri.parse('mxc://example.org/alice-new');
+
+  void expectUploadedStays(SettingsTab tab) {
+    expect(find.text('Alice L.'), findsOneWidget);
+    expect(find.text('Old Name'), findsNothing);
+    expect(find.text(_displayName), findsNothing);
+    expect(tab.shownAvatar, newAvatar);
+  }
+
+  testWidgets('the first load that ends late does not replace it', (
+    tester,
+  ) async {
+    final slow = Completer<AccountProfile?>();
+    final tab = SettingsTab(
+      tester,
+      FakeOwnProfiles({
+        _userId: [() => slow.future],
+      }),
+      client: FakeSettingsClient(_userId),
+    );
+    await tab.open();
+    await tab.settle();
+
+    _announce(tab.client, 'Alice L.', newAvatar);
+    await tab.settle();
+    slow.complete(_alice(name: 'Old Name'));
+    await tab.settle();
+
+    expectUploadedStays(tab);
+  });
+
+  testWidgets('a refresh that ends late does not replace it', (tester) async {
+    final slow = Completer<AccountProfile?>();
+    final tab = SettingsTab(
+      tester,
+      FakeOwnProfiles({
+        _userId: [loaded(_alice()), () => slow.future],
+      }),
+      client: FakeSettingsClient(_userId),
+    );
+    await tab.open();
+    await tab.settle();
+    await tab.leave();
+    await tab.comeBack();
+    await tab.settle();
+    expect(tab.profiles.callsFor(_userId), 2, reason: 'the refresh runs');
+
+    _announce(tab.client, 'Alice L.', newAvatar);
+    await tab.settle();
+    slow.complete(_alice(name: 'Old Name'));
+    await tab.settle();
+
+    expectUploadedStays(tab);
   });
 }
