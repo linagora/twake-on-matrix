@@ -78,7 +78,7 @@ class MentionSuggestionsScenario extends BaseTestScenario {
       unorderedEquals(others.map((m) => m.id)),
       reason: 'The suggestion list must hold every other member.',
     );
-    // We created the group, so we may notify everyone in it (D33).
+    // We created the group, so we may notify everyone and @room is offered.
     expect(suggestions.map((s) => s['type']), [
       ...others.map((_) => 'user'),
       'room_mention',
