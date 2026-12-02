@@ -15,14 +15,20 @@ class ChatListSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return TwakeSkeleton(
       semanticsLabel: L10n.of(context)!.loading,
-      child: ListView.builder(
-        padding: EdgeInsets.zero,
-        physics: const NeverScrollableScrollPhysics(),
-        itemCount: ChatListSkeletonizerStyle.itemCount,
-        itemBuilder: (context, index) => _ChatListSkeletonRow(index: index),
+      child: LayoutBuilder(
+        builder: (context, constraints) => ListView.builder(
+          padding: EdgeInsets.zero,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: _rowCount(constraints.maxHeight),
+          itemBuilder: (context, index) => _ChatListSkeletonRow(index: index),
+        ),
       ),
     );
   }
+
+  static int _rowCount(double height) => height.isFinite
+      ? (height / ChatListItemStyle.chatItemHeight).ceil()
+      : ChatListSkeletonizerStyle.itemCount;
 }
 
 class _ChatListSkeletonRow extends StatelessWidget {

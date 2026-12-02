@@ -6,8 +6,8 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_skeleton.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 
-Future<void> _pump(WidgetTester tester) {
-  tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+Future<void> _pump(WidgetTester tester, {Size size = const Size(390, 844)}) {
+  tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   return tester.pumpWidget(
@@ -37,6 +37,23 @@ void main() {
       ChatListItemStyle.chatItemHeight,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('fills a tablet in portrait down to its bottom edge', (
+    tester,
+  ) async {
+    const screen = Size(768, 1024);
+    await _pump(tester, size: screen);
+
+    final bones = find.byWidgetPredicate((widget) => widget is Bone);
+    final lowest = [
+      for (var i = 0; i < bones.evaluate().length; i++)
+        tester.getRect(bones.at(i)).bottom,
+    ].reduce((a, b) => a > b ? a : b);
+    expect(
+      lowest,
+      greaterThan(screen.height - ChatListItemStyle.chatItemHeight),
+    );
   });
 
   testWidgets('reads as loading to screen readers', (tester) async {
