@@ -102,7 +102,9 @@ class ChatListHeader extends StatelessWidget {
 
   Widget _normalModeWidgetWeb(BuildContext context) {
     return _OpeningSearchBar(
-      onTap: onOpenSearchPageInMultipleColumns,
+      onTap:
+          onOpenSearchPageInMultipleColumns ??
+          () => _navigateWithSlideAnimation(context),
       browsePublicGroups: false,
     );
   }
@@ -114,7 +116,7 @@ class _OpeningSearchBar extends StatelessWidget {
     this.browsePublicGroups = true,
   });
 
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
   final bool browsePublicGroups;
 
   @override
@@ -123,7 +125,7 @@ class _OpeningSearchBar extends StatelessWidget {
     return LinagoraSearchBar(
       hintText: l10n.search,
       clearTooltip: l10n.clear,
-      onTap: onTap ?? () {},
+      onTap: onTap,
       trailing: browsePublicGroups ? const BrowsePublicGroupsButton() : null,
     );
   }
