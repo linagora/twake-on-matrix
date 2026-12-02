@@ -1,12 +1,23 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/thread/datasources/thread_room_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 
 /// A page of `/relations/<root>?recurse=true&dir=b`: newest first.
 typedef ThreadPage = ({List<Event> events, String? nextBatch});
 
 typedef ThreadPageFetcher = Future<ThreadPage> Function(String? from);
+
+typedef ThreadTimelineState = ({
+  List<Event> events,
+  bool isOpened,
+  bool isLoading,
+  bool canLoadMore,
+  Object? lastError,
+  List<Event> relations,
+});
 
 /// The events of the thread screen. The SDK has no thread timeline: the
 /// replies come from pages going up (`/relations`) completed by the live room
@@ -15,29 +26,33 @@ final class ThreadEvents {
   ThreadEvents({
     required this.rootEventId,
     required this.fetchPage,
-    required this.onRelation,
+    this.loadedRoot,
+    this.onPageReply,
     this.onChanged,
   }) {
-    ready = _load().then((_) {}, onError: (_) {});
+    _root = loadedRoot;
+    _rebuild();
+    _load().ignore();
   }
 
   final String rootEventId;
 
   final ThreadPageFetcher fetchPage;
 
-  /// Gets each edit or reaction found in a page, once.
-  final void Function(Event event) onRelation;
+  final Event? loadedRoot;
 
-  /// Called when a page was fetched, or failed.
+  final void Function(Event reply)? onPageReply;
+
   final void Function()? onChanged;
-
-  /// Completes once the first page arrived or failed.
-  late final Future<void> ready;
 
   final Map<String, Event> _pageReplies = {};
   final Map<String, Event> _live = {};
   final Set<String> _liveReplyIds = {};
   final Set<String> _handedRelations = {};
+  final List<StreamSubscription<Object?>> _subscriptions = [];
+  List<Event> _relations = const [];
+  var _closed = false;
+  var _isOpened = false;
   Event? _root;
   String? _nextBatch;
   bool _canLoadMore = true;
@@ -55,6 +70,26 @@ final class ThreadEvents {
   /// Newest first, the root last.
   List<Event> get events => _events;
 
+  List<Event> get relations => _relations;
+
+  ThreadTimelineState get view => (
+    events: _events,
+    isOpened: _isOpened,
+    isLoading: isLoading,
+    canLoadMore: _canLoadMore,
+    lastError: _lastError,
+    relations: _relations,
+  );
+
+  static const ThreadTimelineState none = (
+    events: <Event>[],
+    isOpened: false,
+    isLoading: false,
+    canLoadMore: false,
+    lastError: null,
+    relations: <Event>[],
+  );
+
   /// Fetches the next page; a call during a fetch shares it. Throws when the
   /// page fails: the next call fetches the same page again.
   Future<void> loadMore() {
@@ -71,14 +106,17 @@ final class ThreadEvents {
   Future<void> _fetch() async {
     try {
       final page = await fetchPage(_nextBatch);
+      final relations = <Event>[];
       for (final event in page.events) {
         if (event.threadRootId == rootEventId) {
           _pageReplies[event.eventId] = event;
+          if (!_closed) onPageReply?.call(event);
         } else if (event.relationshipEventId != null &&
             _handedRelations.add(event.eventId)) {
-          onRelation(event);
+          relations.add(event);
         }
       }
+      if (relations.isNotEmpty) _relations = [..._relations, ...relations];
       _nextBatch = page.nextBatch;
       _canLoadMore = page.nextBatch != null;
       _lastError = null;
@@ -87,9 +125,60 @@ final class ThreadEvents {
       rethrow;
     } finally {
       _loading = null;
+      _isOpened = true;
       _rebuild();
       onChanged?.call();
     }
+  }
+
+  void listenTo(ThreadRoomSource source) {
+    _subscriptions.addAll([
+      source.liveEvents.listen(_showLive),
+      source.redactions.listen((redaction) {
+        applyRedaction(redaction);
+        onChanged?.call();
+      }),
+      source.sessionKeys.listen(
+        (sessionId) => unawaited(_decryptPageReplies(source, sessionId)),
+      ),
+    ]);
+  }
+
+  void close() {
+    _closed = true;
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    _subscriptions.clear();
+  }
+
+  void _showLive(List<Event> live) {
+    updateLive(
+      live,
+      root:
+          live.firstWhereOrNull((e) => e.eventId == rootEventId) ?? loadedRoot,
+    );
+    onChanged?.call();
+  }
+
+  Future<void> _decryptPageReplies(
+    ThreadRoomSource source,
+    String sessionId,
+  ) async {
+    final ofSession = undecryptedPageReplies
+        .where((reply) => reply.content['session_id'] == sessionId)
+        .toList();
+    final decrypted = <Event>[];
+    for (final reply in ofSession) {
+      final event = await source.decrypt(reply);
+      if (_closed) return;
+      if (event == null) continue;
+      replaceEvent(event);
+      decrypted.add(event);
+    }
+    if (decrypted.isEmpty) return;
+    _relations = [..._relations, ...decrypted];
+    onChanged?.call();
   }
 
   /// Takes the room timeline (any order) and the root event when known.

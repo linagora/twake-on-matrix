@@ -29,7 +29,10 @@ void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
     _account = ThreadAccount(RecordingHomeserver());
-    _datasource = ThreadPrefsDatasourceImpl(_account);
+    _datasource = ThreadPrefsDatasourceImpl(
+      _account,
+      threadUnread: _account.threadUnread,
+    );
     await _account.receiveRoomState([_memberLevels]);
   });
 
@@ -48,7 +51,7 @@ void main() {
 
   /// Else the menu stays disabled without a word: it tells the failure.
   test('no account: watching fails, so the menu can say so', () async {
-    const datasource = ThreadPrefsDatasourceImpl(null);
+    const datasource = ThreadPrefsDatasourceImpl(null, threadUnread: null);
     final failures = <Object>[];
 
     await datasource

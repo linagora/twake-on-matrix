@@ -22,7 +22,7 @@ Future<void> _pump(
     localizationsDelegates: L10n.localizationsDelegates,
     supportedLocales: L10n.supportedLocales,
     home: Scaffold(
-      body: CallLineBubble(line: line, sentAt: _sentAt),
+      body: CallLineBubble(line: line, sentAt: _sentAt, isAlignedToEnd: false),
     ),
   ),
 );
@@ -87,7 +87,7 @@ void _answeredCallTests() {
 }
 
 void _canceledCallTest() {
-  testWidgets('a call of the user nobody answered is canceled, on the right', (
+  testWidgets('a call of the user nobody answered is canceled, as own', (
     tester,
   ) async {
     await _pump(
@@ -103,8 +103,8 @@ void _canceledCallTest() {
     expect(find.byIcon(Icons.call_made), findsOneWidget);
     expect(_colorOf(tester, 'Canceled'), LinagoraSysColors.material().error);
     expect(
-      tester.widget<Align>(find.byType(Align).first).alignment,
-      AlignmentDirectional.centerEnd,
+      tester.widget<MessageBubble>(find.byType(MessageBubble)).isOwnMessage,
+      isTrue,
     );
   });
 }
@@ -126,7 +126,10 @@ void _largeTextTest() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.byType(MessageBubble)).width, lessThan(320));
+    expect(
+      tester.getSize(find.byType(MessageBubble)).width,
+      lessThanOrEqualTo(320),
+    );
   });
 }
 

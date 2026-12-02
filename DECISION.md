@@ -469,7 +469,7 @@ Opening the chat only marks as read the messages shown on the screen. The
 unread count drops to the messages below, and the room is read once the user
 reaches the bottom, as before.
 
-## D25. A presence dot on people, and their presence under their name (decided by Johann, 2026-11-20, following Twake Space Chat D466 and D54)
+## D25. A presence dot on people, and their presence under their name (decided by Johann, 2026-11-20, following Twake Space Chat D466, D468 and D54)
 
 A person's avatar carries a dot at its bottom right: green when online
 (Matrix presence `online`, or `currently_active`), amber when away (presence
@@ -496,7 +496,13 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row. The avatars of messages get the dot in a next change.
+server for each row.
+
+In a group, the avatar beside a message carries the dot of its author, from
+the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
+whose header already says it: its messages have no avatar. Never on one's own
+messages either, where a wide screen draws an avatar that Twake Space Chat
+does not.
 
 ## D26. Calls start audio-only; the camera and the speaker are buttons (decided by Johann, 2026-11-23)
 
@@ -639,6 +645,38 @@ Deviations from Twake Space Chat, to keep this first version small:
 
 Completes D12, which showed a call only while it went on.
 
+## D32. Settings opens from the account avatar of Chats (proposed by Johann, 2026-11-26)
+
+Status: proposed.
+
+On a phone and a tablet, Settings leaves the floating bar, which keeps three
+tabs: Contacts, Chats, Activity (Contacts, Chats without the threads). The
+avatar of the active account, 36 pt with its presence dot, sits at the top left
+of the Chats header, left of the centred title; the new chat capsule stays at
+the top right. A tap opens Settings. Screen readers read it as « Settings ».
+
+Settings keeps the bar, with no tab selected. The avatar is on Chats only:
+from Contacts or Activity, Settings is one tap away through Chats. Desktop
+keeps Settings in the side rail and shows no avatar in the header.
+
+Updates D37: the capsule of the Chats bar holds these three tabs, plus the
+search button.
+
+## D33. « @room » notifies the whole group (proposed by Johann, 2026-11-27)
+
+Typing « @ » in a group offers « @room », next to the members, as Twake Space
+Chat does (#995): a group icon, « @room », and « Notify everyone in the
+conversation ». Picking it writes « @room », which the message sends as a room
+mention (`m.mentions.room`).
+
+- It is offered only to whoever the power levels let notify the room
+  (`notifications.room`, 50 by default), and never in a direct chat.
+- It is offered after a bare « @ » when at least one member is listed too, or
+  while the text after « @ » is the start of « room », « all » or « everyone »
+  (« @r », « @al »).
+- It always comes after the members that match, so that Enter never notifies
+  everyone by mistake: typing « @a » then Enter for Alice mentions Alice.
+
 ## D34. A reply shows its quote above the message bubble (decided by Clément, 2026-11-27)
 
 The quoted message moves out of the message bubble. From top to bottom, a reply
@@ -654,6 +692,16 @@ cannot be found, the caption is "Reply", with no name.
 
 The gap shows what is behind the message: the chat background, or the colour of
 a selected or highlighted row.
+
+## D35. Cached files are deleted after 7 days (decided by Johann, 2026-11-27)
+
+At each launch, the app deletes the downloaded and decrypted files it cached
+more than 7 days ago (#885). The age is the file's date on the device: the time
+it was downloaded, decrypted or kept as the sender's copy, not the last time it
+was opened. A file older than 7 days goes at the next launch, not while the app
+stays open. Files saved on purpose (Downloads/Twake, gallery) are never
+touched; the logout cleanup (#3746) and Settings → Data and storage → Clear
+cache stay as they are.
 
 ## D36. Every store build gets a release note, and a built tag never moves (decided by Clément, 2026-11-25)
 
@@ -728,3 +776,25 @@ button in the bar (`ChatListSearchStyle.collapsing`, D37). A wide screen keeps
 its header search and is not asked.
 
 Out of scope: dark mode (a later step, id `theme` kept).
+
+## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
+
+The mobile app asks for the notification permission once, at the first start.
+After a refusal nothing told the user that messages would no longer reach
+them (#2081). The chat list now shows a banner at the top of the list, under
+the header:
+
+- it shows while the system permission of the app is not granted, on iOS and
+  Android only. The permission is read again each time the app comes back to
+  the front, so the banner goes as soon as notifications are allowed in the
+  system settings;
+- « Turn on » asks for the permission when the system can still show its
+  dialog; when it can no longer (iOS after a first refusal, Android after
+  « Don't allow » twice), it opens the settings of the app;
+- « Not now » hides it for 7 days on this device, for every account. It comes
+  back after that while the permission is still off.
+
+On iOS the banner already shows at the first start, behind the system dialog
+that asks for the permission. Its text: « Notifications are turned off »,
+« Turn them on so you don't miss any message. », with « Not now » and
+« Turn on ».

@@ -81,11 +81,14 @@ class _RecordingSubmit {
 
 Future<void> _run(
   ReportFlowDialogs dialogs,
-  Future<void> Function(String) submit,
-) => ReportFlow(
-  dialogs: dialogs,
-  l10n: lookupL10n(const Locale('en')),
-).run(title: 'Report', description: 'Why?', submit: submit);
+  Future<void> Function(String) submit, {
+  bool isConfirmRequired = true,
+}) => ReportFlow(dialogs: dialogs, l10n: lookupL10n(const Locale('en'))).run(
+  title: 'Report',
+  description: 'Why?',
+  submit: submit,
+  isConfirmRequired: isConfirmRequired,
+);
 
 Future<({_ScriptedDialogs dialogs, _RecordingSubmit submit})> _report({
   required List<MessageReportReason?> reasons,
@@ -100,6 +103,22 @@ Future<({_ScriptedDialogs dialogs, _RecordingSubmit submit})> _report({
   );
   final recording = submit ?? _RecordingSubmit();
   await _run(dialogs, recording.call);
+  return (dialogs: dialogs, submit: recording);
+}
+
+Future<({_ScriptedDialogs dialogs, _RecordingSubmit submit})>
+_reportWithoutConfirm({
+  required List<MessageReportReason?> reasons,
+  List<ReportCommentAnswer> comments = const [],
+  _RecordingSubmit? submit,
+}) async {
+  final dialogs = _ScriptedDialogs(
+    reasons: reasons,
+    comments: comments,
+    confirms: const [],
+  );
+  final recording = submit ?? _RecordingSubmit();
+  await _run(dialogs, recording.call, isConfirmRequired: false);
   return (dialogs: dialogs, submit: recording);
 }
 
@@ -220,4 +239,52 @@ void main() {
     await flow;
     expect(dialogs.events, ['pick', 'confirm', 'reported']);
   });
+
+  test('run_withoutConfirm_sendsTheReasonThenShowsReported', () async {
+    final (:dialogs, :submit) = await _reportWithoutConfirm(
+      reasons: [MessageReportReason.spam],
+    );
+
+    expect(submit.reasons, ['Spam']);
+    expect(dialogs.events, ['pick', 'reported']);
+  });
+
+  test(
+    'run_withoutConfirm_whenOtherIsChosen_sendsTheReasonWithTheComment',
+    () async {
+      final (:dialogs, :submit) = await _reportWithoutConfirm(
+        reasons: [MessageReportReason.other],
+        comments: [const ReportCommentSubmitted('rude')],
+      );
+
+      expect(submit.reasons, ['Other: rude']);
+      expect(dialogs.events, ['pick', 'comment', 'reported']);
+    },
+  );
+
+  test(
+    'run_withoutConfirm_whenTheCommentGoesBack_showsThePickerAgain',
+    () async {
+      final (:dialogs, :submit) = await _reportWithoutConfirm(
+        reasons: [MessageReportReason.other, MessageReportReason.violence],
+        comments: [const ReportCommentBack()],
+      );
+
+      expect(dialogs.events, ['pick', 'comment', 'pick', 'reported']);
+      expect(submit.reasons, ['Violence']);
+    },
+  );
+
+  test(
+    'run_withoutConfirm_whenTheServerFails_showsTheErrorWithoutRetry',
+    () async {
+      final (:dialogs, :submit) = await _reportWithoutConfirm(
+        reasons: [MessageReportReason.spam],
+        submit: _RecordingSubmit(failures: 1),
+      );
+
+      expect(dialogs.events, ['pick', 'failed']);
+      expect(submit.reasons, ['Spam']);
+    },
+  );
 }

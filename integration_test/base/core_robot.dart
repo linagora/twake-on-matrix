@@ -65,7 +65,7 @@ class CoreRobot {
       }
       // The tap can be lost while the keyboard is hiding: check and retry.
       try {
-        await $.native.grantPermissionWhenInUse();
+        await grantVisiblePermission();
       } catch (_) {}
       await Future<void>.delayed(const Duration(seconds: 1));
       waitForDialog = const Duration(seconds: 1);
@@ -93,7 +93,26 @@ class CoreRobot {
     if (await $.native.isPermissionDialogVisible(
       timeout: const Duration(seconds: 15),
     )) {
+      await grantVisiblePermission();
+    }
+  }
+
+  /// Grants the system permission alert on screen. iOS 18+ asks for the
+  /// contacts with Don't Allow / Continue, a button Patrol does not know.
+  Future<void> grantVisiblePermission() async {
+    try {
       await $.native.grantPermissionWhenInUse();
+    } on PatrolActionException {
+      if (defaultTargetPlatform != TargetPlatform.iOS) rethrow;
+      await $.native.tap(
+        Selector(text: 'Continue'),
+        appId: 'com.apple.springboard',
+      );
+      if (await $.native.isPermissionDialogVisible(
+        timeout: const Duration(seconds: 3),
+      )) {
+        await $.native.grantPermissionOnlyThisTime();
+      }
     }
   }
 

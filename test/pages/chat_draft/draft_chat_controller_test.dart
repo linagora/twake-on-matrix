@@ -18,6 +18,7 @@ import 'package:twake_chat/domain/model/file_info/image_file_info.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/pages/chat/send_media_native_dialog/send_media_native_dialog.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat.dart';
+import 'package:twake_chat/pages/chat_draft/draft_chat_controller.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -190,13 +191,15 @@ class _TestDraft extends DraftChat {
   const _TestDraft({required super.contact});
 
   @override
-  DraftChatController createState() => _TestController();
+  DraftChatScreenState createState() => _TestScreenState();
 }
 
-class _TestController extends DraftChatController {
+class _TestScreenState extends DraftChatScreenState {
   @override
-  Widget build(BuildContext context) =>
-      Focus(focusNode: inputFocus, child: const Scaffold());
+  Widget build(BuildContext context) {
+    ref.watch(draftChatControllerProvider(contactMxId));
+    return Focus(focusNode: inputFocus, child: const Scaffold());
+  }
 }
 
 class _Harness {
@@ -219,7 +222,7 @@ class _Harness {
   final upload = _FakeUpload();
   final visited = <String>[];
   late final ProviderContainer container;
-  late final DraftChatController controller;
+  late final DraftChatScreenState controller;
 
   Future<void> pump(Client client) async {
     getIt.registerSingleton<UnblockUserInteractor>(_FakeUnblock());
@@ -252,7 +255,7 @@ class _Harness {
         ),
       ),
     );
-    controller = _tester.state<DraftChatController>(find.byType(_TestDraft));
+    controller = _tester.state<DraftChatScreenState>(find.byType(_TestDraft));
   }
 
   /// Starts a send; the repository is then waiting on `repository.calls.last`.
@@ -266,6 +269,9 @@ class _Harness {
   Future<void> unmount() => _tester.pumpWidget(const SizedBox());
 
   Completer<String> get lastCall => repository.calls.last;
+
+  bool get isSending =>
+      container.read(draftChatControllerProvider('@bob:s')).isSending;
 }
 
 Future<_Harness> _start(
@@ -289,14 +295,14 @@ void main() {
         final harness = await _start(tester);
         var failed = false;
         await harness.send(onFailed: () => failed = true);
-        harness.controller.isSendingNotifier.value = true;
+        expect(harness.isSending, isTrue);
 
         harness.lastCall.completeError(failure);
         await harness.settle();
 
         expect(tester.takeException(), isNull);
         expect(failed, isTrue);
-        expect(harness.controller.isSendingNotifier.value, isFalse);
+        expect(harness.isSending, isFalse);
         expect(harness.visited, isEmpty);
       });
     }
@@ -344,14 +350,15 @@ void main() {
     ) async {
       final harness = await _start(tester, rooms: {'!r:s': _FakeRoom('!r:s')});
       await harness.send();
-      harness.controller.isSendingNotifier.value = true;
+      expect(harness.isSending, isTrue);
 
       harness.container.read(_activeClient.notifier).set(_FakeClient({}));
       harness.lastCall.complete('!r:s');
       await harness.settle();
 
       expect(harness.visited, isEmpty);
-      expect(harness.controller.isSendingNotifier.value, isFalse);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(harness.isSending, isFalse);
     });
   });
 
@@ -379,14 +386,14 @@ void main() {
     var failed = false;
     harness.controller.sendController.text = 'hello';
     await harness.send(onFailed: () => failed = true);
-    harness.controller.isSendingNotifier.value = true;
+    expect(harness.isSending, isTrue);
 
     harness.lastCall.complete('!r:s');
     await tester.pump();
     await tester.pump();
 
     expect(find.byType(SnackBar), findsOneWidget);
-    expect(harness.controller.isSendingNotifier.value, isFalse);
+    expect(harness.isSending, isFalse);
     expect(failed, isFalse);
     expect(harness.visited, isEmpty);
     expect(room.sentTexts, isEmpty);
@@ -396,14 +403,32 @@ void main() {
     final harness = await _start(tester);
     var failed = false;
     await harness.send(onFailed: () => failed = true);
-    harness.controller.isSendingNotifier.value = true;
+    expect(harness.isSending, isTrue);
 
     harness.lastCall.complete('!gone:s');
     await tester.pump();
     await tester.pump();
 
     expect(find.byType(SnackBar), findsOneWidget);
-    expect(harness.controller.isSendingNotifier.value, isFalse);
+    expect(harness.isSending, isFalse);
+    expect(failed, isFalse);
+    expect(harness.visited, isEmpty);
+  });
+
+  testWidgets('a room created with no active account is refused', (
+    tester,
+  ) async {
+    final harness = await _start(tester, rooms: {'!r:s': _FakeRoom('!r:s')});
+    harness.container.read(_activeClient.notifier).set(null);
+    var failed = false;
+    await harness.send(onFailed: () => failed = true);
+
+    harness.lastCall.complete('!r:s');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(harness.isSending, isFalse);
     expect(failed, isFalse);
     expect(harness.visited, isEmpty);
   });
@@ -416,12 +441,12 @@ void main() {
     unawaited(harness.controller.sendVoiceMessageWeb());
     await tester.pump();
 
-    expect(harness.controller.isSendingNotifier.value, isTrue);
+    expect(harness.isSending, isTrue);
 
     harness.lastCall.completeError(const CreateDirectChatForbiddenException());
     await harness.settle();
 
-    expect(harness.controller.isSendingNotifier.value, isFalse);
+    expect(harness.isSending, isFalse);
   });
 
   group('an image pasted into the draft', () {
@@ -533,7 +558,7 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
       expect(harness.controller.sendController.text, 'look');
       expect(harness.controller.inputText.value, 'look');
-      expect(harness.controller.isSendingNotifier.value, isFalse);
+      expect(harness.isSending, isFalse);
       expect(harness.upload.uploads, isEmpty);
       expect(harness.visited, isEmpty);
     });
@@ -598,6 +623,16 @@ void main() {
     harness.controller.sendController.text = 'pasted';
 
     expect(harness.controller.inputText.value, 'pasted');
+  });
+
+  testWidgets('the emoji button opens the picker outside mobile', (
+    tester,
+  ) async {
+    final harness = await _start(tester);
+
+    harness.controller.onEmojiAction(TapDownDetails());
+
+    expect(harness.controller.showEmojiPickerComposerNotifier.value, isTrue);
   });
 
   group('the paste from the iOS menu', () {

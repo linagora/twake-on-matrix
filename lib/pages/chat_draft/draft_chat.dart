@@ -4,8 +4,6 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exception.dart';
-import 'package:twake_chat/domain/direct_chat/usecases/create_direct_chat_usecase.provider.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/extensions/contact/unified_contact_extension.dart';
@@ -18,7 +16,9 @@ import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
+import 'package:twake_chat/pages/chat_draft/draft_chat_controller.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_view.dart';
+import 'package:twake_chat/pages/chat_draft/states/draft_chat_room_result.dart';
 import 'package:twake_chat/presentation/enum/chat/right_column_type_enum.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/presentation/enum/chat/send_media_with_caption_status_enum.dart';
@@ -80,10 +80,10 @@ class DraftChat extends ConsumerStatefulWidget {
   });
 
   @override
-  DraftChatController createState() => DraftChatController();
+  DraftChatScreenState createState() => DraftChatScreenState();
 }
 
-class DraftChatController extends ConsumerState<DraftChat>
+class DraftChatScreenState extends ConsumerState<DraftChat>
     with
         CommonMediaPickerMixin,
         MediaPickerMixin,
@@ -105,8 +105,6 @@ class DraftChatController extends ConsumerState<DraftChat>
   final FocusSuggestionController focusSuggestionController =
       FocusSuggestionController();
 
-  int _createRoomRequestId = 0;
-
   final ValueKey<String> draftChatComposerTypeAheadKey =
       ChatKeys.draftComposerTypeAhead.valueKey;
 
@@ -126,11 +124,11 @@ class DraftChatController extends ConsumerState<DraftChat>
 
   EmojiPickerType emojiPickerType = EmojiPickerType.keyboard;
 
-  final isSendingNotifier = ValueNotifier(false);
-
   final TextEditingController _captionsController = TextEditingController();
 
   late PresentationContact presentationContact;
+
+  String get contactMxId => presentationContact.matrixId ?? '';
 
   final KeyboardVisibilityController keyboardVisibilityController =
       KeyboardVisibilityController();
@@ -302,7 +300,6 @@ class DraftChatController extends ConsumerState<DraftChat>
     inputText.dispose();
     showEmojiPickerComposerNotifier.dispose();
     _userProfile.dispose();
-    isSendingNotifier.dispose();
     inputFocus.dispose();
     keyboardFocus.dispose();
     disposeUnblockUserSubscription();
@@ -456,51 +453,39 @@ class DraftChatController extends ConsumerState<DraftChat>
     OnRoomCreatedSuccess onRoomCreatedSuccess,
     OnRoomCreatedFailed onRoomCreatedFailed,
   }) async {
-    // Every sender (text, media, voice) blocks the screen until it ends.
-    isSendingNotifier.value = true;
-    // Only the latest request reports back, as the cancelled stream did.
-    final requestId = ++_createRoomRequestId;
-    final intendedMxId = presentationContact.matrixId!;
-    // One client for the whole request: the use case captures it on read.
-    final client = ref.read(activeMatrixClientProvider);
-    String? roomId;
-    CreateDirectChatException? failure;
-    try {
-      roomId = await ref
-          .read(createDirectChatUseCaseProvider)
-          .execute(contactMxId: intendedMxId);
-    } on CreateDirectChatException catch (e) {
-      failure = e;
-    } catch (e, s) {
-      // Not a typed failure (an Error or a missing client): the screen must not
-      // stay blocked, and the cause is reported instead of hidden.
-      Logs().e('_createRoom: unexpected failure', e, s);
-      failure = CreateDirectChatFailedException(e);
+    final result = await ref
+        .read(draftChatControllerProvider(contactMxId).notifier)
+        .createRoom();
+    if (!mounted) return;
+    switch (result) {
+      case DraftChatRoomCreated(:final roomId):
+        _onRoomCreated(roomId, onRoomCreatedSuccess);
+      case DraftChatRoomFailed():
+        onRoomCreatedFailed?.call();
+      case DraftChatRoomUnusable():
+        _showRoomCreationFailed();
+      case DraftChatRoomStale():
+        break;
     }
-    if (!mounted || requestId != _createRoomRequestId) return;
+  }
 
-    if (!identical(ref.read(activeMatrixClientProvider), client)) {
-      // The account changed during the request: its room is not ours to open.
-      isSendingNotifier.value = false;
-      return;
-    }
-    if (failure is CreateDirectChatRoomMismatchException) {
-      _refuseRoom();
-      return;
-    }
-    if (failure != null) {
-      onRoomCreatedFailed?.call();
-      Logs().d('_createRoom: $failure');
-      isSendingNotifier.value = false;
-      return;
-    }
-    // Only the legacy success callback needs the Room itself.
-    final room = client?.getRoomById(roomId!);
+  void _onRoomCreated(
+    String roomId,
+    OnRoomCreatedSuccess onRoomCreatedSuccess,
+  ) {
+    final room = ref.read(activeMatrixClientProvider)?.getRoomById(roomId);
     if (room == null) {
-      _refuseRoom();
+      _showRoomCreationFailed();
       return;
     }
     onRoomCreatedSuccess?.call(room);
+    _openRoom(room);
+  }
+
+  void _showRoomCreationFailed() =>
+      TwakeSnackBar.show(context, L10n.of(context)!.roomCreationFailed);
+
+  void _openRoom(Room room) {
     RoomRoute(
       roomid: room.id,
       $extra: ChatRouterInputArgument(
@@ -511,11 +496,6 @@ class DraftChatController extends ConsumerState<DraftChat>
             room.name,
       ),
     ).go(context);
-  }
-
-  void _refuseRoom() {
-    isSendingNotifier.value = false;
-    TwakeSnackBar.show(context, L10n.of(context)!.roomCreationFailed);
   }
 
   void onEmojiAction(TapDownDetails details) {

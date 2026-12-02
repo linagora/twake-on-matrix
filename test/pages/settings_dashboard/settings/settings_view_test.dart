@@ -7,9 +7,11 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
+import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
+import 'package:twake_chat/widgets/default_touch_slop.dart';
 
 /// The notifiers start as the real controller seeds them: nothing loaded.
 class _FakeController extends Fake implements SettingsController {
@@ -154,5 +156,17 @@ void main() {
 
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('the list uses the Settings touch slop', (tester) async {
+    await _SettingsViewScreen(tester, controller).pump();
+
+    expect(
+      find.ancestor(
+        of: find.byKey(SettingsKeys.listViewContent.key),
+        matching: find.byType(DefaultTouchSlop),
+      ),
+      findsOneWidget,
+    );
   });
 }

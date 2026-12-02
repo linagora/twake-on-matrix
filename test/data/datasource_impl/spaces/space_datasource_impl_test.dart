@@ -32,7 +32,7 @@ void main() {
 
   setUp(() {
     client = MockClient();
-    datasource = SpaceDatasourceImpl(client);
+    datasource = SpaceDatasourceImpl(client, threadUnread: null);
     when(client.userID).thenReturn('@me:own.org');
     final newRoom = MockRoom();
     when(client.getRoomById(newRoomId)).thenReturn(newRoom);
@@ -330,7 +330,7 @@ void main() {
     });
 
     test('whenNoClient_returnsNothing', () {
-      const none = SpaceDatasourceImpl(null);
+      const none = SpaceDatasourceImpl(null, threadUnread: null);
 
       expect(none.getSpace('!s'), isNull);
       expect(none.getRoomListEntries(), isEmpty);
