@@ -2522,7 +2522,12 @@
   "searchGroupMembers": "Search group members",
   "permissionErrorChangeRole": "You don’t have the rights to change roles. Please reach out to your admin for help",
   "demoteAdminsModerators": "Demote Admins/Moderators",
-  "deleteMessageConfirmationTitle": "Are you sure you want to delete this message?",
+  "deleteMessageConfirmationTitle": "Delete this message?",
+  "deleteMessageConfirmationBody": "This can't be undone, and it applies to everyone in the chat.",
+  "@deleteMessageConfirmationBody": {
+    "type": "text",
+    "placeholders": {}
+  },
   "permissionErrorBanUser": "You don’t have the rights to ban users. Please reach out to your admin for help",
   "removeMember": "Remove member",
   "removeMemberSelectionError": "You cannot delete a member with a role equal to or greater than yours.",
@@ -3592,7 +3597,7 @@
       }
     }
   },
-  "deleteMessagesConfirmationTitle": "{count, plural, other{Are you sure you want to delete these {count} messages?}}",
+  "deleteMessagesConfirmationTitle": "{count, plural, other{Delete these {count} messages?}}",
   "@deleteMessagesConfirmationTitle": {
     "type": "text",
     "placeholders": {

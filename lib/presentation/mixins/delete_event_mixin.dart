@@ -7,6 +7,7 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -15,12 +16,9 @@ mixin DeleteEventMixin {
   StreamSubscription? _streamSubscription;
 
   Future<void> deleteEventAction(BuildContext context, Event event) async {
-    final confirmResult = await showConfirmAlertDialog(
-      context: context,
-      title: L10n.of(context)!.deleteMessageConfirmationTitle,
-      okLabel: L10n.of(context)!.delete,
-      cancelLabel: L10n.of(context)!.cancel,
-      showCloseButton: PlatformInfos.isDesktop,
+    final confirmResult = await _confirmDelete(
+      context,
+      L10n.of(context)!.deleteMessageConfirmationTitle,
     );
     if (confirmResult == ConfirmResult.cancel) return;
     _streamSubscription = deleteEventInteractor.execute(event).listen((state) {
@@ -77,13 +75,7 @@ mixin DeleteEventMixin {
     VoidCallback? onConfirmed,
   }) async {
     final l10n = L10n.of(context)!;
-    final confirmResult = await showConfirmAlertDialog(
-      context: context,
-      title: title,
-      okLabel: l10n.delete,
-      cancelLabel: l10n.cancel,
-      showCloseButton: PlatformInfos.isDesktop,
-    );
+    final confirmResult = await _confirmDelete(context, title);
     if (confirmResult == ConfirmResult.cancel) return;
     onConfirmed?.call();
     var failureShown = false;
@@ -100,6 +92,22 @@ mixin DeleteEventMixin {
         );
       }, (success) {});
     }
+  }
+
+  /// Asks before deleting: the one dialog of a message, an album, a selection.
+  Future<ConfirmResult> _confirmDelete(BuildContext context, String title) {
+    final l10n = L10n.of(context)!;
+    return showConfirmAlertDialog(
+      context: context,
+      title: title,
+      message: l10n.deleteMessageConfirmationBody,
+      okLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
+      okLabelButtonColor: LinagoraSysColors.material().error,
+      okTextColor: LinagoraSysColors.material().onError,
+      isArrangeActionButtonsVertical: true,
+      showCloseButton: PlatformInfos.isDesktop,
+    );
   }
 
   void disposeDeleteEventMixin() {

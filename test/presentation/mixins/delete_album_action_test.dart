@@ -17,6 +17,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../lenient_database.dart';
+import 'delete_dialog_expectations.dart';
 
 /// Records which events it was asked to delete; fails those in [failing]
 /// and refuses those in [forbidden].
@@ -102,11 +103,15 @@ void _useInteractor(DeleteEventInteractor interactor) {
   getIt.registerSingleton<DeleteEventInteractor>(interactor);
 }
 
-Future<void> _pumpHost(WidgetTester tester, List<Event> events) async {
+Future<void> _pumpHost(
+  WidgetTester tester,
+  List<Event> events, {
+  Locale locale = const Locale('en'),
+}) async {
   await tester.pumpWidget(
     ThemeBuilder(
       builder: (context, themeMode, primaryColor) => MaterialApp(
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: const [
           LocaleNamesLocalizationsDelegate(),
           L10n.delegate,
@@ -128,8 +133,9 @@ Future<L10n> _pumpAndTapDelete(
   WidgetTester tester,
   List<Event> events, {
   String button = 'delete-album',
+  Locale locale = const Locale('en'),
 }) async {
-  await _pumpHost(tester, events);
+  await _pumpHost(tester, events, locale: locale);
   final l10n = L10n.of(tester.element(find.byType(_DeleteAlbumHost)))!;
   await tester.tap(find.text(button));
   await tester.pumpAndSettle();
@@ -278,5 +284,97 @@ void main() {
       expect(interactor.deletedIds, ['message-0', 'message-1', 'message-2']);
       expect(find.text(l10n.noDeletePermissionMessage), findsOneWidget);
     });
+
+    testWidgets('three selected messages ask "Delete these 3 messages?"', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expect(find.text('Delete these 3 messages?'), findsOneWidget);
+    });
+
+    testWidgets('one selected message asks "Delete this message?"', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(1), button: 'delete-selection');
+
+      expect(find.text('Delete this message?'), findsOneWidget);
+    });
+
+    testWidgets('in French, three selected messages ask '
+        '"Supprimer ces 3 messages ?"', (tester) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(
+        tester,
+        _messages(3),
+        button: 'delete-selection',
+        locale: const Locale('fr'),
+      );
+
+      expect(find.text('Supprimer ces 3 messages ?'), findsOneWidget);
+    });
+
+    testWidgets('the selection dialog says it is for everyone, for good', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expect(find.text(deleteConsequenceEn), findsOneWidget);
+    });
+
+    testWidgets('the selection Delete button is red with white text', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expectDeleteButtonIsRed(tester);
+    });
+
+    testWidgets('the selection Delete sits below Cancel, both full width', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expectDeleteBelowCancelFullWidth(tester);
+    });
+  });
+
+  testWidgets('the album dialog says the images go for everyone, for good', (
+    tester,
+  ) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3));
+
+    expect(find.text(deleteConsequenceEn), findsOneWidget);
+  });
+
+  testWidgets('the album Delete button is red with white text', (tester) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3));
+
+    expectDeleteButtonIsRed(tester);
+  });
+
+  testWidgets('the album Delete sits below Cancel, both full width', (
+    tester,
+  ) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3));
+
+    expectDeleteBelowCancelFullWidth(tester);
   });
 }

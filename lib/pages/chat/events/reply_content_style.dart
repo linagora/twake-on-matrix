@@ -72,10 +72,10 @@ class ReplyContentStyle {
   );
 
   static BoxDecoration get quoteBubbleDecoration => BoxDecoration(
-    // Opaque, or the wallpaper shows through behind the quoted text
-    color: Color.alphaBlend(
-      LinagoraSysColors.material().onSurface.withValues(alpha: 0.06),
-      LinagoraSysColors.material().surface,
+    // Like the web: the bubble colour with a thin outline
+    color: LinagoraSysColors.material().surface,
+    border: Border.all(
+      color: LinagoraSysColors.material().onSurface.withValues(alpha: 0.09),
     ),
     borderRadius: BorderRadius.circular(16),
   );
