@@ -2,6 +2,7 @@ import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_gro
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_message_action.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_mute_action.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_search_action.dart';
+import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_share_action.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
@@ -11,6 +12,7 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
     super.key,
     this.onMessage,
     this.onSearch,
+    this.onShare,
     this.onToggleNotification,
     this.muteNotifier,
     required this.animationController,
@@ -19,6 +21,7 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
   /// `null` where there is no conversation: a space.
   final VoidCallback? onMessage;
   final VoidCallback? onSearch;
+  final VoidCallback? onShare;
   final VoidCallback? onToggleNotification;
   final ValueNotifier<PushRuleState>? muteNotifier;
   final AnimationController animationController;
@@ -34,6 +37,7 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
       return _buildActions(context, sysColor, textTheme, [
         ?_messageAction,
         ?_searchAction,
+        ?_shareAction,
       ]);
     }
 
@@ -47,6 +51,7 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
             isMute: value != PushRuleState.notify,
           ),
           ?_searchAction,
+          ?_shareAction,
         ];
 
         return _buildActions(context, sysColor, textTheme, actions);
@@ -59,6 +64,11 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
     return onSearch == null
         ? null
         : ChatDetailsSearchAction(onSearch: onSearch);
+  }
+
+  ChatDetailsGroupAction? get _shareAction {
+    final onShare = this.onShare;
+    return onShare == null ? null : ChatDetailsShareAction(onShare: onShare);
   }
 
   ChatDetailsGroupAction? get _messageAction {

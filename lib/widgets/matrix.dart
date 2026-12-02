@@ -10,6 +10,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/data/model/federation_server/federation_configuration.dart';
 import 'package:twake_chat/data/model/federation_server/federation_server_information.dart';
+import 'package:twake_chat/domain/cached_files/usecases/delete_expired_cached_files_use_case.provider.dart';
 import 'package:twake_chat/domain/app_state/room/create_support_chat_state.dart';
 import 'package:twake_chat/domain/exception/federation_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
@@ -156,7 +157,6 @@ class MatrixState extends ConsumerState<Matrix>
       ref.read(loginHomeserverSummaryProvider.notifier).set(summary);
   String? _authUrl;
   XFile? loginAvatar;
-  String? loginUsername;
   String? loginType;
 
   bool waitForFirstSync = false;
@@ -211,8 +211,6 @@ class MatrixState extends ConsumerState<Matrix>
   int getClientIndexByMatrixId(String matrixId) =>
       accountClients.indexWhere((client) => client.userID == matrixId);
 
-  late String currentClientSecret;
-  RequestTokenResponse? currentThreepidCreds;
   String? supportChatRoomId;
 
   /// True when [target] is the active account and no switch away from it is
@@ -396,7 +394,7 @@ class MatrixState extends ConsumerState<Matrix>
   }
 
   /// Owned by the keep-alive providers in `account_services_providers.dart`.
-  /// Those providers free them; this state only reads them.
+  /// Those providers free them; this state only cancels its subscriptions.
   late final ClientSubscriptions _subscriptions;
   late final QuietLogouts _quietLogouts;
   late final LogoutRemovals _logoutRemovals;
@@ -547,7 +545,6 @@ class MatrixState extends ConsumerState<Matrix>
       accountsProvider,
       (_, _) => _httpClientOwner = _currentHttpClientOwner(),
     );
-    _preloadMessageAlignmentSetting();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (mounted) {
         _switchEffects.set(this);
@@ -1109,6 +1106,8 @@ class MatrixState extends ConsumerState<Matrix>
             });
       });
     }
+
+    unawaited(_deleteExpiredCachedFiles());
 
     _initWithStore();
 
@@ -1716,6 +1715,14 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
+  Future<void> _deleteExpiredCachedFiles() async {
+    try {
+      await ref.read(deleteExpiredCachedFilesUseCaseProvider).execute();
+    } catch (e, s) {
+      _report(e, s, 'deletion of the expired cached files');
+    }
+  }
+
   Future<void> _deleteAllTomConfigurations() async {
     final hiveCollectionToMDatabase = getIt.get<HiveCollectionToMDatabase>();
     await hiveCollectionToMDatabase.clear();
@@ -1904,28 +1911,6 @@ class MatrixState extends ConsumerState<Matrix>
     backgroundPush?.clearAllNotifications();
   }
 
-  void _preloadMessageAlignmentSetting() {
-    store
-        .getItemBool(
-          SettingKeys.enableRightAndLeftMessageAlignmentOnWeb,
-          AppConfig.enableRightAndLeftMessageAlignmentOnWeb,
-        )
-        .then((value) {
-          if (!mounted ||
-              AppConfig.enableRightAndLeftMessageAlignmentOnWeb == value) {
-            return;
-          }
-          // The flag is a plain static that nothing listens to, so a rebuild
-          // has to be requested explicitly for already-mounted descendants.
-          setState(() {
-            AppConfig.enableRightAndLeftMessageAlignmentOnWeb = value;
-          });
-        })
-        .catchError((Object e, StackTrace s) {
-          Logs().w('MatrixState::_preloadMessageAlignmentSetting: error', e, s);
-        });
-  }
-
   Future<void> initSettings() async {
     try {
       await Future.wait([
@@ -1995,9 +1980,13 @@ class MatrixState extends ConsumerState<Matrix>
     _loginSessions.release(_loginHost);
     intentFileStreamSubscription?.cancel();
     intentUriStreamSubscription?.cancel();
-    // The keep-alive providers free the subscriptions and the removals when
-    // the container goes away. Disposing them here would kill the shared
-    // instances for a later MatrixState on the same container.
+    // The listeners use this state; the instance stays usable for a later one.
+    unawaited(
+      _subscriptions.cancelAll().catchError(
+        (Object e, StackTrace s) => _report(e, s, 'subscriptions at dispose'),
+      ),
+    );
+    // The keep-alive providers free the removals when the container goes away.
     onClientLoginStateChanged.close();
     // A provider cannot be written while the tree is being finalized.
     final switchEffects = _switchEffects;

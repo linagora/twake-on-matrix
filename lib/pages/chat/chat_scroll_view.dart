@@ -3,8 +3,10 @@ import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/album_timeline_index.dart';
 import 'package:twake_chat/pages/chat/chat_event_list_item.dart';
+import 'package:twake_chat/pages/chat/older_chat_link/older_chat_link.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_list_extension.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:inview_notifier_list/inview_notifier_list.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -16,11 +18,16 @@ class ChatScrollView extends StatefulWidget {
     required this.events,
     required this.controller,
     required this.constraints,
+    this.readersByEvent = const {},
   });
 
   final List<Event> events;
   final ChatController controller;
   final BoxConstraints constraints;
+
+  /// Who stopped reading at each own message, computed once per update of the
+  /// chat: a bubble looks its readers up.
+  final Map<String, List<User>> readersByEvent;
 
   @override
   State<ChatScrollView> createState() => _ChatScrollViewState();
@@ -36,6 +43,7 @@ class _ChatScrollViewState extends State<ChatScrollView> {
   List<Event> _visibleEvents = const [];
   AlbumTimelineIndex _albums = AlbumTimelineIndex(const []);
   String? _albumBreak;
+  Set<String> _albumThreadRoots = const {};
   // Reused while the items are unchanged, so a height-only relayout (the
   // keyboard opening) does not rebuild every visible message on each frame.
   SliverChildBuilderDelegate? _bottomDelegate, _topDelegate;
@@ -61,7 +69,8 @@ class _ChatScrollViewState extends State<ChatScrollView> {
 
     if (widget.events == oldWidget.events) {
       // The first unread can be found after the events: regroup at it.
-      if (_albumBreak != controller.unreadReceivedMessageLocation) {
+      if (_albumBreak != controller.unreadReceivedMessageLocation ||
+          !setEquals(_albumThreadRoots, controller.liveThreadRootIds)) {
         _indexEvents();
         _dropItemDelegates();
       } else if (widget.constraints.maxWidth !=
@@ -152,7 +161,12 @@ class _ChatScrollViewState extends State<ChatScrollView> {
         if (controller.isEventVisible(event)) event,
     ];
     _albumBreak = controller.unreadReceivedMessageLocation;
-    _albums = AlbumTimelineIndex(_visibleEvents, breakBefore: _albumBreak);
+    _albumThreadRoots = controller.liveThreadRootIds;
+    _albums = AlbumTimelineIndex(
+      _visibleEvents,
+      breakBefore: _albumBreak,
+      threadRootIds: _albumThreadRoots,
+    );
   }
 
   @override
@@ -194,6 +208,13 @@ class _ChatScrollViewState extends State<ChatScrollView> {
                     ),
                   );
                 }
+                final olderChatRoomId = controller.olderChatRoomId;
+                if (olderChatRoomId != null) {
+                  return OlderChatLink(
+                    onOpen: () =>
+                        controller.openOlderChatAction(olderChatRoomId),
+                  );
+                }
                 return const SizedBox.shrink();
               }
               final currentEvent = _bottom[index];
@@ -216,6 +237,8 @@ class _ChatScrollViewState extends State<ChatScrollView> {
                 nextEvent: nextEvent,
                 albumMembers: _albums.albumLedBy(currentEvent.eventId),
                 hiddenAlbumMember: _albums.isHiddenMember(currentEvent.eventId),
+                readers:
+                    widget.readersByEvent[currentEvent.eventId] ?? const [],
               );
             }, childCount: _bottom.length + 1),
           ),
@@ -262,6 +285,8 @@ class _ChatScrollViewState extends State<ChatScrollView> {
                 nextEvent: nextEvent,
                 albumMembers: _albums.albumLedBy(currentEvent.eventId),
                 hiddenAlbumMember: _albums.isHiddenMember(currentEvent.eventId),
+                readers:
+                    widget.readersByEvent[currentEvent.eventId] ?? const [],
               );
             }, childCount: _top.length + 1),
           ),

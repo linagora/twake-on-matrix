@@ -1,11 +1,19 @@
+import 'dart:async';
+
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
+import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/reply_content_widget.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/media_album_scope.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_extension.dart';
+import 'package:twake_chat/domain/edit_history/entities/message_version.dart';
+import 'package:twake_chat/domain/edit_history/usecases/get_edit_history_usecase.provider.dart';
 import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
+import 'package:twake_chat/pages/chat/events/message/edit_history/edit_history_sheet.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
@@ -35,6 +43,10 @@ import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/pages/chat/seen_readers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -44,7 +56,7 @@ import 'package:pull_down_button/pull_down_button.dart';
 
 typedef ContextMenuBuilder = List<Widget> Function(BuildContext context);
 
-class MessageContentWithTimestampBuilder extends StatefulWidget {
+class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   final Event event;
   final MatrixState? matrixState;
   final Event? nextEvent;
@@ -56,6 +68,9 @@ class MessageContentWithTimestampBuilder extends StatefulWidget {
   final ValueNotifier<String?> isHoverNotifier;
   final bool selected;
   final Timeline timeline;
+
+  /// Who stopped reading at this own message, from the list of the chat.
+  final List<User> readers;
   final List<ContextMenuItemAction> listHorizontalActionMenu;
   final OnMenuAction? onMenuAction;
   final bool selectMode;
@@ -117,6 +132,7 @@ class MessageContentWithTimestampBuilder extends StatefulWidget {
     this.selected = false,
     this.selectMode = true,
     required this.timeline,
+    this.readers = const [],
     required this.isHoverNotifier,
     required this.listHorizontalActionMenu,
     required this.maxWidth,
@@ -170,10 +186,12 @@ class MessageContentWithTimestampBuilder extends StatefulWidget {
     required bool canReply,
     required bool canReport,
     required bool canEditCaption,
+    bool canStartThread = false,
   }) {
     final hasCaption = members.last.isCaptionModeOrReply();
     return [
       if (canReply) MessageContextMenuAction.reply,
+      if (canStartThread) MessageContextMenuAction.startThread,
       MessageContextMenuAction.forward,
       if (hasCaption) MessageContextMenuAction.copy,
       if (canReport) MessageContextMenuAction.report,
@@ -187,13 +205,17 @@ class MessageContentWithTimestampBuilder extends StatefulWidget {
     ];
   }
 
+  static bool offersEditHistory(Event event, Timeline timeline) =>
+      !event.redacted &&
+      event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
+
   @override
-  State<MessageContentWithTimestampBuilder> createState() =>
+  ConsumerState<MessageContentWithTimestampBuilder> createState() =>
       _MessageContentWithTimestampBuilderState();
 }
 
 class _MessageContentWithTimestampBuilderState
-    extends State<MessageContentWithTimestampBuilder>
+    extends ConsumerState<MessageContentWithTimestampBuilder>
     with TwakeContextMenuMixin {
   final ValueNotifier<bool> _displayEmojiPicker = ValueNotifier(false);
   final ResponsiveUtils _responsiveUtils = getIt.get<ResponsiveUtils>();
@@ -226,6 +248,7 @@ class _MessageContentWithTimestampBuilderState
       canReply: ThreadRules.canQuoteReply(event),
       canReport: event.room.canReportContent,
       canEditCaption: album.last.canEditEvents(widget.matrixState),
+      canStartThread: widget.onStartThread != null,
     );
   }
 
@@ -240,8 +263,17 @@ class _MessageContentWithTimestampBuilderState
     if (event.canEditEvents(widget.matrixState)) ...[
       MessageContextMenuAction.edit,
     ],
+    if (MessageContentWithTimestampBuilder.offersEditHistory(
+      event,
+      widget.timeline,
+    ))
+      MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      _isSaved(event)
+          ? MessageContextMenuAction.unsave
+          : MessageContextMenuAction.save,
     if (PlatformInfos.isAndroid) ...[
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
@@ -250,6 +282,32 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  bool _isSaved(Event event) => ref
+      .read(savedMessagesRepositoryProvider)
+      .readSavedMessages()
+      .any(
+        (saved) =>
+            saved.isMessage(roomId: event.room.id, eventId: event.eventId),
+      );
+
+  Future<void> _setSaved(
+    BuildContext context,
+    Event event, {
+    required bool isSaved,
+  }) async {
+    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    try {
+      await setMessageSaved.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        isSaved: isSaved,
+      );
+    } on SavedMessagesException {
+      if (!context.mounted) return;
+      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+    }
+  }
 
   // TODO: [transitional]
   final UploadManager _uploadManager = getIt.get<UploadManager>();
@@ -276,6 +334,11 @@ class _MessageContentWithTimestampBuilderState
 
   @override
   Widget build(BuildContext context) {
+    // The helpers read these: some also build the preview of a dialog.
+    ref.watch(alignOwnMessagesRightProvider);
+    ref.watch(
+      displayPreferencesProvider.select((preferences) => preferences.seenStyle),
+    );
     final displayTime =
         widget.event.type == EventTypes.RoomCreate ||
         widget.nextEvent == null ||
@@ -314,7 +377,7 @@ class _MessageContentWithTimestampBuilderState
         child: Align(
           alignment: MessageStyle.messageAlignmentGeometry(
             widget.event,
-            context,
+            ref.read(alignOwnMessagesRightProvider),
           ),
           child: _messageContentWithTimestampBuilder(
             context: context,
@@ -331,12 +394,16 @@ class _MessageContentWithTimestampBuilderState
     required bool displayTime,
     required bool timelineText,
   }) {
+    final alignOwnRight = ref.read(alignOwnMessagesRightProvider);
     return Row(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment: MessageStyle.messageAlignment(widget.event, context),
+      mainAxisAlignment: MessageStyle.messageAlignment(
+        widget.event,
+        alignOwnRight,
+      ),
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        if (widget.event.shouldDisplayContextMenuInLeftBubble &&
+        if (widget.event.shouldDisplayContextMenuInLeftBubble(alignOwnRight) &&
             !_responsiveUtils.isMobile(context) &&
             !widget.event.redacted)
           _menuActionsRowBuilder(context, isReversed: true),
@@ -346,9 +413,10 @@ class _MessageContentWithTimestampBuilderState
               : null,
           listActions: widget.listActions,
           child: Container(
-            alignment: widget.event.isOwnMessage
-                ? Alignment.topRight
-                : Alignment.topLeft,
+            alignment: MessageStyle.messageAlignmentGeometry(
+              widget.event,
+              alignOwnRight,
+            ),
             padding: MessageStyle.paddingMessageContainer(
               displayTime,
               context,
@@ -362,7 +430,7 @@ class _MessageContentWithTimestampBuilderState
             ),
           ),
         ),
-        if (widget.event.shouldDisplayContextMenuInRightBubble &&
+        if (widget.event.shouldDisplayContextMenuInRightBubble(alignOwnRight) &&
             !_responsiveUtils.isMobile(context) &&
             !widget.event.redacted)
           _menuActionsRowBuilder(context),
@@ -499,6 +567,23 @@ class _MessageContentWithTimestampBuilderState
         });
   }
 
+  Future<void> _showEditHistory(BuildContext context, Event event) {
+    final getEditHistory = ref.read(getEditHistoryUseCaseProvider);
+    final original = MessageVersion(
+      body: event.calcUnlocalizedBody(hideReply: true, plaintextBody: true),
+      sentAt: event.originServerTs,
+      senderId: event.senderId,
+    );
+    return EditHistorySheet.show(
+      context,
+      loadVersions: () => getEditHistory.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        original: original,
+      ),
+    );
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -541,6 +626,12 @@ class _MessageContentWithTimestampBuilderState
         case 'pin':
           widget.onPin?.call(event);
           break;
+        case 'save':
+          unawaited(_setSaved(context, event, isSaved: true));
+          break;
+        case 'unsave':
+          unawaited(_setSaved(context, event, isSaved: false));
+          break;
         case 'saveToDownload':
           widget.saveToDownload?.call(event);
           break;
@@ -549,6 +640,9 @@ class _MessageContentWithTimestampBuilderState
           break;
         case 'edit':
           widget.onEdit?.call(event);
+          break;
+        case 'editHistory':
+          unawaited(_showEditHistory(context, event));
           break;
         case 'delete':
           widget.onDelete?.call(context, event);
@@ -597,8 +691,12 @@ class _MessageContentWithTimestampBuilderState
         widget.onSaveAlbumToGallery?.call(targets);
       case MessageContextMenuAction.delete:
         widget.onDeleteAlbum?.call(context, targets);
+      case MessageContextMenuAction.startThread:
+        widget.onStartThread?.call(targets.single);
       case MessageContextMenuAction.copyLink ||
-          MessageContextMenuAction.startThread ||
+          MessageContextMenuAction.editHistory ||
+          MessageContextMenuAction.save ||
+          MessageContextMenuAction.unsave ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;
@@ -674,9 +772,10 @@ class _MessageContentWithTimestampBuilderState
       widget.previousEvent,
     );
     final showTail = !isDisplayOnlyEmoji && !hasSameSenderBelow;
-    final alignOwnMessageRight =
-        widget.event.isOwnMessage &&
-        _responsiveUtils.enableRightAndLeftMessageAlignment(context);
+    final alignOwnMessageRight = widget.event
+        .shouldAlignOwnMessageInDifferentSide(
+          ref.read(alignOwnMessagesRightProvider),
+        );
     final tailDirection = showTail
         ? (alignOwnMessageRight
               ? BubbleTailDirection.right
@@ -789,24 +888,30 @@ class _MessageContentWithTimestampBuilderState
         : null;
 
     if (isDisplayOnlyEmoji) {
-      return MessageBubble.plain(
+      return _withReaders(
+        MessageBubble.plain(
+          key: key,
+          constraints: bubbleConstraints,
+          isAlignedToEnd: alignOwnMessageRight,
+          reactions: reactions,
+          child: bubbleContent,
+        ),
+        alignEnd: alignOwnMessageRight,
+      );
+    }
+    final bubble = _withReaders(
+      MessageBubble(
         key: key,
+        isOwnMessage: widget.event.isOwnMessage,
+        tailDirection: tailDirection,
+        contentType: bubbleContentType,
+        padding: card != null ? EdgeInsets.zero : null,
         constraints: bubbleConstraints,
         isAlignedToEnd: alignOwnMessageRight,
         reactions: reactions,
         child: bubbleContent,
-      );
-    }
-    final bubble = MessageBubble(
-      key: key,
-      isOwnMessage: widget.event.isOwnMessage,
-      tailDirection: tailDirection,
-      contentType: bubbleContentType,
-      padding: card != null ? EdgeInsets.zero : null,
-      constraints: bubbleConstraints,
-      isAlignedToEnd: alignOwnMessageRight,
-      reactions: reactions,
-      child: bubbleContent,
+      ),
+      alignEnd: alignOwnMessageRight,
     );
     if (!widget.event.isReplyEvent()) return bubble;
 
@@ -830,6 +935,36 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
+  /// [bubble], with under it who stopped reading at this own message, in the
+  /// seen style chosen (the ticks are in the time of the bubble).
+  Widget _withReaders(Widget bubble, {required bool alignEnd}) {
+    final style = ref.read(
+      displayPreferencesProvider.select((preferences) => preferences.seenStyle),
+    );
+    if (style == SeenStyle.ticks || !widget.event.isOwnMessage) return bubble;
+    final readers = widget.readers;
+    if (readers.isEmpty) return bubble;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        bubble,
+        Padding(
+          padding: MessageStyle.paddingSeenReaders,
+          child: SeenReaders(
+            style: style,
+            readers: [
+              for (final user in readers)
+                (name: user.calcDisplayname(), avatar: user.avatarUrl),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   /// The events of this bubble that have reactions: every image of an album,
   /// so that a reaction on any of them is drawn.
   List<Event> _eventsWithReactions(BuildContext context) => [
@@ -848,7 +983,8 @@ class _MessageContentWithTimestampBuilderState
   bool _hideDisplayName(BuildContext context) {
     return widget.event.hideDisplayName(
       widget.nextEvent,
-      _responsiveUtils.isMobile(context),
+      isMobile: _responsiveUtils.isMobile(context),
+      alignOwnRight: ref.read(alignOwnMessagesRightProvider),
     );
   }
 

@@ -110,6 +110,7 @@ class ChatDetailsView extends StatelessWidget {
                   innerBoxIsScrolled: innerBoxIsScrolled,
                   onSearch: room.isSpace ? null : controller.onTapSearch,
                   onMessage: room.isSpace ? null : controller.onTapMessage,
+                  onShare: controller.onTapShareLink,
                 ),
               ];
             },

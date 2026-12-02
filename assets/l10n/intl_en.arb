@@ -6,16 +6,7 @@
   "webPushPermissionDeniedHint": "Notifications are blocked. Allow them for this site in your browser settings, then toggle this on.",
   "deviceIdentityRenewTitle": "Please sign in again",
   "deviceIdentityRenewMessage": "To keep your messages secure, this session must be renewed. Sign in again to continue.",
-  "passwordsDoNotMatch": "Passwords do not match!",
-  "pleaseEnterValidEmail": "Please enter a valid email address.",
   "repeatPassword": "Repeat password",
-  "pleaseChooseAtLeastChars": "Please choose at least {min} characters.",
-  "@pleaseChooseAtLeastChars": {
-    "type": "text",
-    "placeholders": {
-      "min": {}
-    }
-  },
   "about": "About",
   "@about": {
     "type": "text",
@@ -1663,16 +1654,6 @@
     "type": "text",
     "placeholders": {}
   },
-  "showPassword": "Show password",
-  "@showPassword": {
-    "type": "text",
-    "placeholders": {}
-  },
-  "signUp": "Sign up",
-  "@signUp": {
-    "type": "text",
-    "placeholders": {}
-  },
   "singlesignon": "Single Sign on",
   "@singlesignon": {
     "type": "text",
@@ -2064,7 +2045,6 @@
       "user": {}
     }
   },
-  "noEmailWarning": "Please enter a valid email address. Otherwise you won't be able to reset your password. If you don't want to, tap again on the button to continue.",
   "stories": "Stories",
   "users": "Users",
   "storeInSecureStorageDescription": "Store the recovery key in the secure storage of this device.",
@@ -3612,6 +3592,15 @@
       }
     }
   },
+  "deleteMessagesConfirmationTitle": "{count, plural, other{Are you sure you want to delete these {count} messages?}}",
+  "@deleteMessagesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cannotJoinRoomEveryoneLeft": "This chat can no longer be joined because everyone in it has left. The invitation was removed.",
   "@cannotJoinRoomEveryoneLeft": {
     "type": "text",
@@ -3851,6 +3840,208 @@
   },
   "callLineMissedVideoCall": "Missed video call",
   "@callLineMissedVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalization": "Personalization",
+  "@personalization": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeMoreOptions": "More options",
+  "@personalizeMoreOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeHelp": "You can change these at any time in Settings › Personalization.",
+  "@personalizeHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeStepCounter": "{current} of {total}",
+  "@personalizeStepCounter": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personalizeDensityQuestion": "How should the chat list look?",
+  "@personalizeDensityQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeOrderQuestion": "In what order should chats be listed?",
+  "@personalizeOrderQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSeenStyleQuestion": "What should show under a read message?",
+  "@personalizeSeenStyleQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSearchBarQuestion": "Where should the search sit?",
+  "@personalizeSearchBarQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarBottom": "In the bottom bar",
+  "@searchBarBottom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarCollapsing": "At the top of the list",
+  "@searchBarCollapsing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeComposerQuestion": "Which message field?",
+  "@personalizeComposerQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeAlignQuestion": "Where should your messages go?",
+  "@personalizeAlignQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityComfortable": "Comfortable",
+  "@densityComfortable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityCompact": "Compact",
+  "@densityCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderRecent": "Most recent",
+  "@roomOrderRecent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderSections": "By type",
+  "@roomOrderSections": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleTicks": "Ticks",
+  "@seenStyleTicks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleAvatars": "Avatars",
+  "@seenStyleAvatars": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleNames": "Names",
+  "@seenStyleNames": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerCompact": "Compact",
+  "@composerCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerClassic": "Classic",
+  "@composerClassic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignOwnRight": "Mine on the right",
+  "@bubbleAlignOwnRight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignLeft": "All on the left",
+  "@bubbleAlignLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomSectionSpaces": "Spaces",
+  "@roomSectionSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeCompareHint": "Tap one choice, then another, to compare.",
+  "@personalizeCompareHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mentionRoomHint": "Notify everyone in the conversation",
+  "@mentionRoomHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelp": "Verify this device with your recovery key to read it.",
+  "@undecryptableHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpBeforeJoined": "This message was sent before you joined this chat, so no key exists for it.",
+  "@undecryptableHelpBeforeJoined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpNoKey": "No key for this message has reached this device. It was probably sent before this device could receive it.",
+  "@undecryptableHelpNoKey": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistory": "Edit history",
+  "@editHistory": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistoryCurrentVersion": "current",
+  "@editHistoryCurrentVersion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thisChatContinuesAnOlderChat": "This chat continues an older one.",
+  "@thisChatContinuesAnOlderChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seeOlderMessages": "See older messages",
+  "@seeOlderMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "saveMessage": "Save",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Remove from saved",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Saved",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "saved",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Message not in the history loaded here.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Nothing saved yet.",
+  "@activityNothingSaved": {
     "type": "text",
     "placeholders": {}
   }

@@ -469,7 +469,7 @@ Opening the chat only marks as read the messages shown on the screen. The
 unread count drops to the messages below, and the room is read once the user
 reaches the bottom, as before.
 
-## D25. A presence dot on people, and their presence under their name (decided by Johann, 2026-11-20, following Twake Space Chat D466 and D54)
+## D25. A presence dot on people, and their presence under their name (decided by Johann, 2026-11-20, following Twake Space Chat D466, D468 and D54)
 
 A person's avatar carries a dot at its bottom right: green when online
 (Matrix presence `online`, or `currently_active`), amber when away (presence
@@ -496,7 +496,13 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row. The avatars of messages get the dot in a next change.
+server for each row.
+
+In a group, the avatar beside a message carries the dot of its author, from
+the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
+whose header already says it: its messages have no avatar. Never on one's own
+messages either, where a wide screen draws an avatar that Twake Space Chat
+does not.
 
 ## D26. Calls start audio-only; the camera and the speaker are buttons (decided by Johann, 2026-11-23)
 
@@ -639,6 +645,38 @@ Deviations from Twake Space Chat, to keep this first version small:
 
 Completes D12, which showed a call only while it went on.
 
+## D32. Settings opens from the account avatar of Chats (proposed by Johann, 2026-11-26)
+
+Status: proposed.
+
+On a phone and a tablet, Settings leaves the floating bar, which keeps three
+tabs: Contacts, Chats, Activity (Contacts, Chats without the threads). The
+avatar of the active account, 36 pt with its presence dot, sits at the top left
+of the Chats header, left of the centred title; the new chat capsule stays at
+the top right. A tap opens Settings. Screen readers read it as « Settings ».
+
+Settings keeps the bar, with no tab selected. The avatar is on Chats only:
+from Contacts or Activity, Settings is one tap away through Chats. Desktop
+keeps Settings in the side rail and shows no avatar in the header.
+
+Updates D37: the capsule of the Chats bar holds these three tabs, plus the
+search button.
+
+## D33. « @room » notifies the whole group (proposed by Johann, 2026-11-27)
+
+Typing « @ » in a group offers « @room », next to the members, as Twake Space
+Chat does (#995): a group icon, « @room », and « Notify everyone in the
+conversation ». Picking it writes « @room », which the message sends as a room
+mention (`m.mentions.room`).
+
+- It is offered only to whoever the power levels let notify the room
+  (`notifications.room`, 50 by default), and never in a direct chat.
+- It is offered after a bare « @ » when at least one member is listed too, or
+  while the text after « @ » is the start of « room », « all » or « everyone »
+  (« @r », « @al »).
+- It always comes after the members that match, so that Enter never notifies
+  everyone by mistake: typing « @a » then Enter for Alice mentions Alice.
+
 ## D34. A reply shows its quote above the message bubble (decided by Clément, 2026-11-27)
 
 The quoted message moves out of the message bubble. From top to bottom, a reply
@@ -654,6 +692,29 @@ cannot be found, the caption is "Reply", with no name.
 
 The gap shows what is behind the message: the chat background, or the colour of
 a selected or highlighted row.
+
+## D35. Cached files are deleted after 7 days (decided by Johann, 2026-11-27)
+
+At each launch, the app deletes the downloaded and decrypted files it cached
+more than 7 days ago (#885). The age is the file's date on the device: the time
+it was downloaded, decrypted or kept as the sender's copy, not the last time it
+was opened. A file older than 7 days goes at the next launch, not while the app
+stays open. Files saved on purpose (Downloads/Twake, gallery) are never
+touched; the logout cleanup (#3746) and Settings → Data and storage → Clear
+cache stay as they are.
+
+## D36. Every store build gets a release note, and a built tag never moves (decided by Clément, 2026-11-25)
+
+Every build that reaches a store (TestFlight for iOS or macOS, Play Store
+internal) is announced in `#twake-chat-mobile-release-notes:linagora.com`,
+including a macOS build started by hand from `macos-testflight.yaml` and a
+rebuild. The rule lives in `AGENTS.md`, so that every agent reads it, not only
+the one asked for a release note.
+
+A release tag that already built is never moved: the next build is a new
+version. On 2026-11-24 and 25, `v2.28.0` was moved six times while the macOS
+TestFlight lane was being set up; five builds reached TestFlight under 2.28.0
+with code its note did not cover, and none was announced.
 
 ## D37. Phone: the chat list is searched from the bottom bar (decided by Clément, 2026-11-26)
 
@@ -690,3 +751,42 @@ message still follows the last event of the thread.
 Twake Space Chat does the same since its D801 (2026-11-25). Replaces the
 earlier rule « a thread has no quote reply » (THR-M-04, written in the tests
 of #3606); no earlier entry of this file said it.
+
+## D39. Personalization: display options in Settings, kept on the device (proposed by Clément, 2026-11-27)
+
+Settings › Personalization holds the display options of Twake Space Chat: chat
+list density and room order. The choices are stored on this device only, not in
+the account. The defaults do not change: until the user picks another, density
+and order stay as they are today.
+
+The bubble side is a choice on every screen, phones included. Its default is
+own messages on the right, on wide screens too, where main put every message
+on the left. The old wide-screen switch is dropped without migration. On a
+phone, « all on the left » shows the name and the avatar of the user's own
+messages, like the others'.
+
+The read receipts style is a third option: ticks (the default), avatars or
+names under the last message a reader has read, one line if useful.
+
+On wide screens only (905 px and more), the message field is a fourth option:
+tools under the text, or around it as before (the default). A phone keeps its
+own message field.
+
+At launch, once the first sync is done, the app opens a full-screen flow with
+every option this device has not seen yet, one step at a time. The user picks a
+choice or closes the flow: closing it at any step marks every step of that flow
+as seen, including the steps not reached, and they do not come back. A step
+added later shows up once, at the next launch. When the feature ships, every
+user goes through every step once. Seen steps are stored on the device only.
+
+The flow never opens over a chat. On a phone, after a start from a notification
+or a share, it waits until the chat list is the top route, then opens once. On
+a wide screen the list stays visible beside the chat, so it opens at once.
+
+On a phone only, the search of the chat list is one more option, asked after the
+room order: the round button in the bottom bar (the default, today's search, D37)
+or the thin field at the top of the list, which scrolls away and leaves the
+button in the bar (`ChatListSearchStyle.collapsing`, D37). A wide screen keeps
+its header search and is not asked.
+
+Out of scope: dark mode (a later step, id `theme` kept).

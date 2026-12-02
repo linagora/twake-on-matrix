@@ -13,12 +13,15 @@ enum MessageContextMenuAction {
   copyLink,
   report,
   edit,
+  editHistory,
   delete,
   select,
 
   /// Select mode with every image of an album.
   selectAll,
   pin,
+  save,
+  unsave,
   saveToDownload,
   saveToGallery,
   trySendAgain;
@@ -52,6 +55,12 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.pin:
         Navigator.of(context).pop('pin');
         break;
+      case MessageContextMenuAction.save:
+        Navigator.of(context).pop('save');
+        break;
+      case MessageContextMenuAction.unsave:
+        Navigator.of(context).pop('unsave');
+        break;
       case MessageContextMenuAction.saveToDownload:
         Navigator.of(context).pop('saveToDownload');
         break;
@@ -60,6 +69,9 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.edit:
         Navigator.of(context).pop('edit');
+        break;
+      case MessageContextMenuAction.editHistory:
+        Navigator.of(context).pop('editHistory');
         break;
       case MessageContextMenuAction.delete:
         Navigator.of(context).pop('delete');
@@ -90,12 +102,18 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.selectAllImages;
       case MessageContextMenuAction.pin:
         return event.isPinned ? L10n.of(context)!.unpin : L10n.of(context)!.pin;
+      case MessageContextMenuAction.save:
+        return L10n.of(context)!.saveMessage;
+      case MessageContextMenuAction.unsave:
+        return L10n.of(context)!.unsaveMessage;
       case MessageContextMenuAction.saveToDownload:
         return L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
         return L10n.of(context)!.saveToGallery;
       case MessageContextMenuAction.edit:
         return L10n.of(context)!.edit;
+      case MessageContextMenuAction.editHistory:
+        return L10n.of(context)!.editHistory;
       case MessageContextMenuAction.delete:
         return L10n.of(context)!.delete;
       case MessageContextMenuAction.trySendAgain:
@@ -115,7 +133,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.reply:
         return null;
       case MessageContextMenuAction.startThread:
-        return Icons.forum_outlined;
+        return null;
       case MessageContextMenuAction.forward:
         return Icons.shortcut;
       case MessageContextMenuAction.copy:
@@ -130,12 +148,18 @@ enum MessageContextMenuAction {
         return Icons.library_add_check_outlined;
       case MessageContextMenuAction.pin:
         return event.isPinned ? null : Icons.push_pin_outlined;
+      case MessageContextMenuAction.save:
+        return Icons.bookmark_border;
+      case MessageContextMenuAction.unsave:
+        return Icons.bookmark;
       case MessageContextMenuAction.saveToDownload:
         return Icons.download_outlined;
       case MessageContextMenuAction.saveToGallery:
         return Icons.save_outlined;
       case MessageContextMenuAction.edit:
         return Icons.edit_outlined;
+      case MessageContextMenuAction.editHistory:
+        return Icons.history;
       case MessageContextMenuAction.delete:
         return Icons.delete_outlined;
       case MessageContextMenuAction.trySendAgain:
@@ -150,13 +174,17 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.reply:
         return Assets.images.icReply.path;
       case MessageContextMenuAction.startThread:
+        return Assets.images.icThread.path;
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
+      case MessageContextMenuAction.editHistory:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
       case MessageContextMenuAction.report:
       case MessageContextMenuAction.select:
       case MessageContextMenuAction.selectAll:
+      case MessageContextMenuAction.save:
+      case MessageContextMenuAction.unsave:
       case MessageContextMenuAction.saveToDownload:
       case MessageContextMenuAction.saveToGallery:
       case MessageContextMenuAction.delete:

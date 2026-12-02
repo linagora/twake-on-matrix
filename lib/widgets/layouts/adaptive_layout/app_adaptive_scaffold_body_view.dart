@@ -14,6 +14,8 @@ import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_b
 import 'package:twake_chat/widgets/layouts/agruments/app_adaptive_scaffold_body_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
     hide WidgetBuilder;
@@ -21,6 +23,7 @@ import 'package:matrix/matrix.dart';
 
 class AppAdaptiveScaffoldBodyView extends StatelessWidget {
   final List<AdaptiveDestinationEnum> destinations;
+  final List<AdaptiveDestinationEnum> barDestinations;
   final ValueNotifier<AdaptiveDestinationEnum> activeNavigationBarNotifier;
   final OnDestinationSelected onDestinationSelected;
   final OnClientSelectedSetting onClientSelected;
@@ -41,6 +44,7 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
     required this.onDestinationSelected,
     required this.onClientSelected,
     required this.destinations,
+    required this.barDestinations,
     required this.onPopInvoked,
     required this.onOpenSettings,
     this.searchOpen,
@@ -124,6 +128,7 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
                                   onDestinationSelected: onDestinationSelected,
                                   onClientSelected: onClientSelected,
                                   destinations: destinations,
+                                  barDestinations: barDestinations,
                                   onOpenSettings: onOpenSettings,
                                   searchOpen: searchOpen,
                                   searchQuery: searchQuery,
@@ -151,6 +156,7 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
                       onDestinationSelected: onDestinationSelected,
                       onClientSelected: onClientSelected,
                       destinations: destinations,
+                      barDestinations: barDestinations,
                       onOpenSettings: onOpenSettings,
                       searchOpen: searchOpen,
                       searchQuery: searchQuery,
@@ -173,8 +179,9 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
   }
 }
 
-class _ColumnPageView extends StatelessWidget {
+class _ColumnPageView extends ConsumerWidget {
   final List<AdaptiveDestinationEnum> destinations;
+  final List<AdaptiveDestinationEnum> barDestinations;
   final ValueNotifier<AdaptiveDestinationEnum> activeNavigationBarNotifier;
   final PageController pageController;
   final OnDestinationSelected onDestinationSelected;
@@ -192,6 +199,7 @@ class _ColumnPageView extends StatelessWidget {
     required this.onDestinationSelected,
     required this.onClientSelected,
     required this.destinations,
+    required this.barDestinations,
     required this.onOpenSettings,
     required this.searchOpen,
     required this.searchQuery,
@@ -199,7 +207,7 @@ class _ColumnPageView extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return PageView(
       controller: pageController,
       physics: const NeverScrollableScrollPhysics(),
@@ -222,6 +230,9 @@ class _ColumnPageView extends StatelessWidget {
           onOpenSettings: onOpenSettings,
           adaptiveScaffoldBodyArgs: adaptiveScaffoldBodyArgs,
           searchOpen: searchOpen,
+          searchStyle: ref.watch(
+            displayPreferencesProvider.select((p) => p.searchStyle),
+          ),
           searchResults: Search(
             embedded: true,
             textEditingController: searchQuery,
@@ -275,9 +286,11 @@ class _ColumnPageView extends StatelessWidget {
             // its field.
             final search = withSearch && ResponsiveUtils().isMobile(context);
             return FloatingNavigationBar(
-              destinations: destinations,
+              destinations: barDestinations,
               selected: activeNavigationBarNotifier.value,
-              onDestinationSelected: onDestinationSelected,
+              onDestinationSelected: (index) => onDestinationSelected(
+                destinations.indexOf(barDestinations[index]),
+              ),
               searchOpen: search ? searchOpen : null,
               searchQuery: search ? searchQuery : null,
               searchSuffix: search ? const BrowsePublicGroupsButton() : null,

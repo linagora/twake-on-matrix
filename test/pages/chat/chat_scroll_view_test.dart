@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_event_list_item.dart';
 import 'package:twake_chat/pages/chat/chat_scroll_view.dart';
@@ -44,6 +45,9 @@ class _FakeChatController extends Fake implements ChatController {
   String? unreadReceivedMessageLocation;
 
   @override
+  Set<String> get liveThreadRootIds => const {};
+
+  @override
   bool isInViewPortCondition(
     double deltaTopReversed,
     double deltaBottomReversed,
@@ -59,6 +63,14 @@ class _FakeChatController extends Fake implements ChatController {
 
   @override
   bool get canRequestHistory => timeline.canRequestHistory;
+
+  @override
+  String? olderChatRoomId;
+
+  final List<String> openedOlderRoomIds = [];
+
+  @override
+  void openOlderChatAction(String roomId) => openedOlderRoomIds.add(roomId);
 
   @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
@@ -95,6 +107,8 @@ Future<void> _pumpScrollView(
   Size size,
 ) => tester.pumpWidget(
   MaterialApp(
+    localizationsDelegates: L10n.localizationsDelegates,
+    supportedLocales: L10n.supportedLocales,
     home: Scaffold(
       body: Align(
         alignment: Alignment.topLeft,
@@ -186,4 +200,27 @@ void main() {
 
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
   });
+
+  testWidgets('At the start of history the list shows no older chat link', (
+    tester,
+  ) async {
+    final controller = _FakeChatController(_FakeTimeline());
+    await _pumpScrollView(tester, controller, [hiddenEvent], _initialSize);
+
+    expect(find.text('See older messages'), findsNothing);
+  });
+
+  testWidgets(
+    'At the start of an upgraded chat tapping See older messages opens that chat',
+    (tester) async {
+      final controller = _FakeChatController(_FakeTimeline())
+        ..olderChatRoomId = '!old:example.org';
+      await _pumpScrollView(tester, controller, [hiddenEvent], _initialSize);
+
+      await tester.tap(find.text('See older messages'));
+      await tester.pump();
+
+      expect(controller.openedOlderRoomIds, ['!old:example.org']);
+    },
+  );
 }

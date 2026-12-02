@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 
 class UnreadRoomsBadge extends ConsumerWidget {
   final bool Function(Room) filter;
@@ -23,12 +24,13 @@ class UnreadRoomsBadge extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(activeMatrixClientProvider);
     if (client == null) return const SizedBox.shrink();
+    final threadUnread = ref.watch(threadUnreadStoreProvider(client));
     return StreamBuilder(
       stream: client.onSync.stream.where(
         (syncUpdate) => syncUpdate.hasRoomUpdate,
       ),
       builder: (context, _) => ListenableBuilder(
-        listenable: Listenable.merge([?client.threadUnread]),
+        listenable: Listenable.merge([?threadUnread]),
         builder: (context, _) => TwakeNavigationIcon(
           icon: Icons.chat_bubble,
           notificationCount: countNotifications(client, filter),

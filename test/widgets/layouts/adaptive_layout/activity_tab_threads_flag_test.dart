@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:matrix/matrix.dart';
@@ -22,6 +23,10 @@ void main() {
   List<AdaptiveDestinationEnum> barTabs() =>
       AppAdaptiveScaffoldBodyController().destinations;
 
+  /// The tabs of the phone bar: Settings opens from the account avatar.
+  List<AdaptiveDestinationEnum> phoneBarTabs() =>
+      AppAdaptiveScaffoldBodyController().barDestinations;
+
   /// The number of pages the tabs of a phone switch between. No page is
   /// built: the page shown is Contacts, while Chats is the tab selected.
   Future<int?> pageCount(WidgetTester tester) async {
@@ -41,18 +46,22 @@ void main() {
       profile.dispose();
       room.dispose();
     });
+    // The tabs read the display choices (the search style of the chat list).
     await tester.pumpWidget(
-      MaterialApp(
-        home: AppAdaptiveScaffoldBodyView(
-          activeRoomIdNotifier: room,
-          pageController: pages,
-          activeNavigationBarNotifier: selected,
-          onDestinationSelected: (_) {},
-          onClientSelected: (_, _) {},
-          destinations: barTabs(),
-          onPopInvoked: (_) {},
-          onOpenSettings: () {},
-          currentProfile: profile,
+      ProviderScope(
+        child: MaterialApp(
+          home: AppAdaptiveScaffoldBodyView(
+            activeRoomIdNotifier: room,
+            pageController: pages,
+            activeNavigationBarNotifier: selected,
+            onDestinationSelected: (_) {},
+            onClientSelected: (_, _) {},
+            destinations: barTabs(),
+            barDestinations: phoneBarTabs(),
+            onPopInvoked: (_) {},
+            onOpenSettings: () {},
+            currentProfile: profile,
+          ),
         ),
       ),
     );
@@ -73,6 +82,13 @@ void main() {
       ]);
     });
 
+    test('the phone bar goes Contacts, Chats', () {
+      expect(phoneBarTabs(), [
+        AdaptiveDestinationEnum.contacts,
+        AdaptiveDestinationEnum.rooms,
+      ]);
+    });
+
     testWidgets('there is no Activity page: one page per tab', (tester) async {
       expect(await pageCount(tester), 3);
     });
@@ -87,6 +103,14 @@ void main() {
         AdaptiveDestinationEnum.rooms,
         AdaptiveDestinationEnum.activity,
         AdaptiveDestinationEnum.settings,
+      ]);
+    });
+
+    test('the phone bar goes Contacts, Chats, Activity', () {
+      expect(phoneBarTabs(), [
+        AdaptiveDestinationEnum.contacts,
+        AdaptiveDestinationEnum.rooms,
+        AdaptiveDestinationEnum.activity,
       ]);
     });
 

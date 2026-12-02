@@ -1,4 +1,4 @@
-import 'package:twake_chat/presentation/enum/chat_list/chat_list_search_style.dart';
+import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'dart:async';
 
@@ -33,6 +33,7 @@ import 'package:twake_chat/widgets/mixins/popup_context_menu_action_mixin.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_mixin.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/pages/personalize/personalize_launch.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
@@ -357,6 +358,7 @@ class ChatListController extends ConsumerState<ChatList>
 
       // Process cached sharing intents after first sync
       await matrixState.processCachedSharingIntents();
+      await _askPersonalization();
     });
   }
 
@@ -374,6 +376,12 @@ class ChatListController extends ConsumerState<ChatList>
 
     // Process cached sharing intents after first sync
     await matrixState.processCachedSharingIntents();
+    await _askPersonalization();
+  }
+
+  Future<void> _askPersonalization() async {
+    if (!mounted) return;
+    await PersonalizeLaunch.afterFirstSync(context);
   }
 
   void _onTapBottomNavigation(
@@ -594,9 +602,7 @@ class ChatListController extends ConsumerState<ChatList>
     }
   }
 
-  void onClickAvatar() {
-    const ProfileRoute().push(context);
-  }
+  void onClickAvatar() => widget.onOpenSettings?.call();
 
   void _handleRecovery() {
     if (widget.adaptiveScaffoldBodyArgs is LoggedInOtherAccountBodyArgs) {

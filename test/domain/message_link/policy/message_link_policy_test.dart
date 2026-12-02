@@ -211,4 +211,63 @@ void main() {
       }
     });
   });
+
+  group('MessageLinkPolicy.buildForRoom', () {
+    test('links the alias when the room has one', () {
+      expect(
+        policy.buildForRoom(
+          roomId: '!abc:example.org',
+          alias: '#team:example.org',
+          userId: '@me:other.org',
+        ),
+        'https://matrix.to/#/%23team%3Aexample.org',
+      );
+    });
+
+    test(
+      'links the room id with the user server, then the room server, as via',
+      () {
+        expect(
+          policy.buildForRoom(
+            roomId: '!abc:example.org',
+            userId: '@me:other.org',
+          ),
+          'https://matrix.to/#/!abc%3Aexample.org?via=other.org&via=example.org',
+        );
+      },
+    );
+
+    test('treats an empty alias as none', () {
+      expect(
+        policy.buildForRoom(
+          roomId: '!abc:example.org',
+          alias: '',
+          userId: '@me:example.org',
+        ),
+        'https://matrix.to/#/!abc%3Aexample.org?via=example.org',
+      );
+    });
+
+    test('uses the room id for a Twake Space bridge alias', () {
+      expect(
+        policy.buildForRoom(
+          roomId: '!abc:example.org',
+          alias: '#twake-space-42:example.org',
+          userId: '@me:example.org',
+        ),
+        'https://matrix.to/#/!abc%3Aexample.org?via=example.org',
+      );
+    });
+
+    test('names the room server alone without a user', () {
+      expect(
+        policy.buildForRoom(roomId: '!abc:example.org'),
+        'https://matrix.to/#/!abc%3Aexample.org?via=example.org',
+      );
+    });
+
+    test('gives no via for a room id without a server and no user', () {
+      expect(policy.buildForRoom(roomId: '!abc'), 'https://matrix.to/#/!abc');
+    });
+  });
 }

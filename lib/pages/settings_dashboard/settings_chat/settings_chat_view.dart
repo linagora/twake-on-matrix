@@ -40,7 +40,7 @@ class SettingsChatView extends StatelessWidget {
         iconColor: Theme.of(context).textTheme.bodyLarge!.color,
         child: MaxWidthBody(
           withScrolling: true,
-          // TODO: [transitional] #3576 The switches still mirror their value
+          // TODO: [transitional] #3897 The switches still mirror their value
           // into the static AppConfig, which the chat reads.
           child: Column(
             children: [
@@ -68,15 +68,6 @@ class SettingsChatView extends StatelessWidget {
                   onChanged: (b) => AppConfig.autoplayImages = b,
                   storeKey: SettingKeys.autoplayImages,
                   defaultValue: AppConfig.autoplayImages,
-                ),
-              if (!responsive.isMobile(context))
-                SettingsSwitchListTile.adaptive(
-                  title: L10n.of(context)!.enableRightAndLeftMessageAlignment,
-                  onChanged: (value) =>
-                      AppConfig.enableRightAndLeftMessageAlignmentOnWeb = value,
-                  storeKey: SettingKeys.enableRightAndLeftMessageAlignmentOnWeb,
-                  defaultValue:
-                      AppConfig.enableRightAndLeftMessageAlignmentOnWeb,
                 ),
               SettingsSwitchListTile.adaptive(
                 title: L10n.of(context)!.gifAutoplay,
