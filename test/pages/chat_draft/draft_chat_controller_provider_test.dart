@@ -29,7 +29,7 @@ class _ActiveClient extends Notifier<Client?> {
   void set(Client? client) => state = client;
 }
 
-class _GatedRepository implements DirectChatRepository {
+class _GatedRepository extends Fake implements DirectChatRepository {
   final calls = <Completer<String>>[];
   final requestedFor = <String>[];
   var usable = true;

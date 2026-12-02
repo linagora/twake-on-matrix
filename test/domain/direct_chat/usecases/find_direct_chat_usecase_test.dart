@@ -2,28 +2,124 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.dart';
 
+const _contact = '@alice:server';
+
 class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
+  _FakeDirectChatRepository({
+    this.liveRoomId,
+    this.goneRoomId,
+    this.invites = false,
+    this.unknown = false,
+  });
+
+  final String? liveRoomId;
+  final String? goneRoomId;
+  final bool invites;
+  final bool unknown;
+  final invitedBack = <String>[];
+  var profileAsked = false;
+
   @override
-  String? findDirectChat({required String contactMxId}) =>
-      contactMxId == '@alice:server' ? '!dm:server' : null;
+  String? findDirectChat({required String contactMxId}) => liveRoomId;
+
+  @override
+  String? findGoneDirectChat({required String contactMxId}) => goneRoomId;
+
+  @override
+  Future<bool> inviteBack({
+    required String roomId,
+    required String contactMxId,
+  }) async {
+    invitedBack.add(roomId);
+    return invites;
+  }
+
+  @override
+  Future<bool> isUnknownUser({required String contactMxId}) async {
+    profileAsked = true;
+    return unknown;
+  }
 }
 
 void main() {
-  final useCase = FindDirectChatUseCase(_FakeDirectChatRepository());
+  test('execute_withLiveDirectChat_returnsItWithoutInviting', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(
+      liveRoomId: '!live:server',
+      goneRoomId: '!gone:server',
+    );
 
-  test('execute_withExistingDirectChat_returnsItsRoomId', () async {
     // Act
-    final roomId = await useCase.execute(contactMxId: '@alice:server');
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
 
     // Assert
-    expect(roomId, '!dm:server');
+    expect(roomId, '!live:server');
+    expect(repository.invitedBack, isEmpty);
   });
 
-  test('execute_withoutDirectChat_returnsNull', () async {
+  test('execute_withoutDirectChat_startsADraft', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository();
+
     // Act
-    final roomId = await useCase.execute(contactMxId: '@bob:server');
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
 
     // Assert
     expect(roomId, isNull);
+    expect(repository.invitedBack, isEmpty);
+  });
+
+  test('execute_whenTheyAcceptTheInviteBack_reopensTheGoneChat', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(
+      goneRoomId: '!gone:server',
+      invites: true,
+    );
+
+    // Act
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
+
+    // Assert
+    expect(roomId, '!gone:server');
+    expect(repository.invitedBack, ['!gone:server']);
+  });
+
+  test('execute_whenTheProfileIs404_opensTheGoneChatWithoutInviting', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(
+      goneRoomId: '!gone:server',
+      invites: true,
+      unknown: true,
+    );
+
+    // Act
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
+
+    // Assert
+    expect(roomId, '!gone:server');
+    expect(repository.invitedBack, isEmpty);
+  });
+
+  test('execute_whenProfileAnswersAndInviteFails_startsADraft', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(goneRoomId: '!gone:server');
+
+    // Act
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
+
+    // Assert
+    expect(roomId, isNull);
+    expect(repository.profileAsked, isTrue);
+    expect(repository.invitedBack, ['!gone:server']);
   });
 }

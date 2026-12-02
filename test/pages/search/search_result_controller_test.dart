@@ -23,6 +23,9 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
     if (failure != null) throw failure;
     return rooms[contactMxId];
   }
+
+  @override
+  String? findGoneDirectChat({required String contactMxId}) => null;
 }
 
 class _PendingFindDirectChatUseCase extends Fake

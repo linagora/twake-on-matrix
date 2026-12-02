@@ -1,3 +1,5 @@
+import 'package:twake_chat/domain/direct_chat/entities/gone_direct_chats.dart';
+
 abstract class DirectChatDatasource {
   /// Returns the id of the joined direct chat with [contactMxId], reusing an
   /// existing one or creating it.
@@ -17,4 +19,21 @@ abstract class DirectChatDatasource {
   /// Returns the id of the existing direct chat with [contactMxId], or null
   /// when there is none or it is abandoned or no longer usable with them.
   String? findDirectChat({required String contactMxId});
+
+  /// Returns the id of a joined direct chat with [contactMxId] that they
+  /// left, or null when there is none.
+  String? findGoneDirectChat({required String contactMxId});
+
+  /// Invites [contactMxId] back into [roomId]; false when the server refuses.
+  Future<bool> inviteBack({
+    required String roomId,
+    required String contactMxId,
+  });
+
+  /// Whether the profile of [contactMxId] answers 404: the account is gone.
+  /// Any other answer or failure is not taken as proof.
+  Future<bool> isUnknownUser({required String contactMxId});
+
+  /// The direct chats the other person left.
+  GoneDirectChats goneDirectChats();
 }
