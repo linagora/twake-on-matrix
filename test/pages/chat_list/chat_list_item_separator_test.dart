@@ -10,6 +10,7 @@ import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_row_divider.dart';
+import 'package:twake_chat/pages/chat_list/room_list_filter/add_to_space_row.dart';
 import 'package:twake_chat/presentation/model/chat_list/room_list_row.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -85,6 +86,9 @@ void main() {
     _looksLikeTheDesignSystemDivider();
     _keepsTheSpaceBadgeAbove();
   });
+
+  group('separator of a space row', _spaceRowSeparator);
+  group('separator of the add-a-room line of a space', _addRowSeparator);
 }
 
 void _startsAtTheTitle() {
@@ -180,8 +184,8 @@ void _keepsTheSpaceBadgeAbove() {
     when(space.isSpace).thenReturn(true);
     final row = SpaceRowData(
       fold: SpaceFold.none,
+      roomCount: 0,
       unreadCount: 0,
-      mentionCount: 0,
       onToggleFold: () {},
     );
 
@@ -195,5 +199,74 @@ void _keepsTheSpaceBadgeAbove() {
       ),
     );
     expect(badge.bottom, lessThanOrEqualTo(line.top));
+  });
+}
+
+/// A chat row, then a space row: both lines on screen, top to bottom.
+Future<List<Rect>> _pumpChatThenSpace(WidgetTester tester) async {
+  final space = _chat('Team', id: '!space:server.tld');
+  when(space.isDirectChat).thenReturn(false);
+  when(space.isSpace).thenReturn(true);
+
+  await _pumpRows(tester, [
+    ChatListItem(_chat('Project Apollo')),
+    ChatListItem(
+      space,
+      space: SpaceRowData(
+        fold: SpaceFold.none,
+        roomCount: 3,
+        unreadCount: 1,
+        onToggleFold: () {},
+      ),
+    ),
+  ]);
+  return _separators(tester);
+}
+
+void _spaceRowSeparator() {
+  testWidgets('starts at the left edge of the space name, after the '
+      'avatar', (tester) async {
+    final lines = await _pumpChatThenSpace(tester);
+
+    expect(lines, hasLength(2));
+    expect(lines.last.left, _titleLeft(tester, 'Team'));
+  });
+
+  testWidgets('stops at the same place as the line of a chat row', (
+    tester,
+  ) async {
+    final lines = await _pumpChatThenSpace(tester);
+
+    expect(lines, hasLength(2));
+    expect(lines.last.right, lines.first.right);
+  });
+
+  testWidgets('draws exactly one line, under the row', (tester) async {
+    final lines = await _pumpChatThenSpace(tester);
+
+    expect(lines, hasLength(2));
+    expect(
+      lines.last.bottom,
+      tester.getRect(find.byType(ChatListItem).last).bottom,
+    );
+  });
+}
+
+void _addRowSeparator() {
+  testWidgets('starts at the left edge of « Add a room » and stops where '
+      'the line of the room above stops', (tester) async {
+    await _pumpRows(tester, [
+      ChatListItem(_chat('General'), depth: 1),
+      AddToSpaceRow(depth: 1, onAddRoom: () {}, onAddSubspace: () {}),
+    ]);
+
+    // One line under the room, exactly one under the add line.
+    final lines = _separators(tester);
+    expect(lines, hasLength(2));
+    final room = lines.first;
+    final add = lines.last;
+    expect(add.left, _titleLeft(tester, 'Add a room'));
+    expect(add.right, room.right);
+    expect(add.bottom, tester.getRect(find.byType(AddToSpaceRow)).bottom);
   });
 }
