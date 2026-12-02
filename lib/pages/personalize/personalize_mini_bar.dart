@@ -13,9 +13,9 @@ class _MiniTabBar extends StatefulWidget {
   static const double _height = FloatingNavigationBar.height;
   static const double _gap = 8;
 
-  /// The tabs of the real bar, at its minimum item width.
+  /// The tabs of the real phone bar, at its minimum item width.
   static List<AdaptiveDestinationEnum> get _destinations =>
-      AdaptiveDestinationEnum.visibleTabs;
+      AdaptiveDestinationEnum.barTabs;
   static double get _tabsWidth =>
       FloatingNavigationBar.minItemWidth * _destinations.length +
       2 * FloatingNavigationBar.innerPadding;
@@ -140,7 +140,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           TwakeNavigationIcon(
-            icon: _icons[destination]!,
+            icon: _icon(destination),
             isSelected: selected,
             color: colors.onSurface,
           ),
@@ -158,12 +158,13 @@ class _MiniTabBarState extends State<_MiniTabBar>
     );
   }
 
-  static const _icons = {
-    AdaptiveDestinationEnum.contacts: Icons.people,
-    AdaptiveDestinationEnum.rooms: Icons.chat_bubble,
-    AdaptiveDestinationEnum.activity: Icons.notifications,
-    AdaptiveDestinationEnum.settings: Icons.settings,
-  };
+  static IconData _icon(AdaptiveDestinationEnum destination) =>
+      switch (destination) {
+        AdaptiveDestinationEnum.contacts => Icons.people,
+        AdaptiveDestinationEnum.rooms => Icons.chat_bubble,
+        AdaptiveDestinationEnum.activity => Icons.notifications,
+        AdaptiveDestinationEnum.settings => Icons.settings,
+      };
 
   Widget _withSearch(BuildContext context, Widget tabs, double progress) {
     const height = _MiniTabBar._height;

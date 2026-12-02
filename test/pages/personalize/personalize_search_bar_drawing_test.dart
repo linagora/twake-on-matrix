@@ -206,7 +206,12 @@ void _destinationsTests() {
   final saved = AppConfig.threadsEnabled;
   tearDown(() => AppConfig.threadsEnabled = saved);
 
-  group('drawn tabs show the destinations of the real bar', () {
+  Finder tab(AdaptiveDestinationEnum d) => find.descendant(
+    of: find.byKey(_tabs),
+    matching: find.text(d.label(l10n)),
+  );
+
+  group('drawn tabs show the destinations of the real phone bar', () {
     testWidgets('threads on: the Activity tab is drawn', (tester) async {
       AppConfig.threadsEnabled = true;
       await _pump(tester, _body, style: 'bottomBar');
@@ -222,20 +227,21 @@ void _destinationsTests() {
       await _pump(tester, _body, style: 'bottomBar');
 
       expect(activity, findsNothing);
-      for (final tab in [
-        AdaptiveDestinationEnum.contacts,
-        AdaptiveDestinationEnum.rooms,
-        AdaptiveDestinationEnum.settings,
-      ]) {
-        expect(
-          find.descendant(
-            of: find.byKey(_tabs),
-            matching: find.text(tab.label(l10n)),
-          ),
-          findsOneWidget,
-        );
-      }
+      expect(tab(AdaptiveDestinationEnum.contacts), findsOneWidget);
+      expect(tab(AdaptiveDestinationEnum.rooms), findsOneWidget);
       await _leave(tester);
+    });
+
+    testWidgets('no Settings tab: Settings opens from the account avatar', (
+      tester,
+    ) async {
+      for (final threads in [true, false]) {
+        AppConfig.threadsEnabled = threads;
+        await _pump(tester, _body, style: 'bottomBar');
+
+        expect(tab(AdaptiveDestinationEnum.settings), findsNothing);
+        await _leave(tester);
+      }
     });
   });
 }

@@ -62,11 +62,8 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
   List<AdaptiveDestinationEnum> get destinations =>
       AdaptiveDestinationEnum.visibleTabs;
 
-  /// The phone bar: Settings opens from the account avatar of Chats.
-  List<AdaptiveDestinationEnum> get barDestinations => [
-    for (final destination in destinations)
-      if (destination != AdaptiveDestinationEnum.settings) destination,
-  ];
+  List<AdaptiveDestinationEnum> get barDestinations =>
+      AdaptiveDestinationEnum.barTabs;
 
   void onDestinationSelected(int index) {
     final destinationType = destinations[index];

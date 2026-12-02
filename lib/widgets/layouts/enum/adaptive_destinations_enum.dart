@@ -23,6 +23,12 @@ enum AdaptiveDestinationEnum {
     settings,
   ];
 
+  /// The phone bar: Settings opens from the account avatar of Chats.
+  static List<AdaptiveDestinationEnum> get barTabs => [
+    for (final destination in visibleTabs)
+      if (destination != settings) destination,
+  ];
+
   NavigationDestination getNavigationDestination(
     BuildContext context,
     ValueNotifier<Profile?> profile,

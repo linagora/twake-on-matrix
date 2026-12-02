@@ -57,7 +57,7 @@ class _StoreStream extends ContactsController {
 
 class _Harness {
   final recents = _RecentSearchCounter();
-  final screen = _Screen();
+  late final _Screen screen;
 
   /// The mixin refreshes everything once, with the store as [stream] says.
   Future<void> refresh(
@@ -67,6 +67,7 @@ class _Harness {
     late BuildContext context;
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           contactsControllerProvider.overrideWith(() => _StoreStream(stream)),
         ],
@@ -81,6 +82,8 @@ class _Harness {
     ProviderScope.containerOf(
       context,
     ).listen(contactsControllerProvider, (_, _) {});
+    // One frame lets the stream deliver its first event (value or error).
+    await tester.pump();
     await tester.pump();
     screen.refreshAllContacts(
       context: context,
@@ -97,6 +100,7 @@ void main() {
   setUp(() {
     harness = _Harness();
     getIt.registerSingleton<SearchRecentChatInteractor>(harness.recents);
+    harness.screen = _Screen();
   });
 
   tearDown(() async {
