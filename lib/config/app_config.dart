@@ -147,6 +147,8 @@ abstract class AppConfig {
   );
 
   static String supportEmail = _supportEmailEnv;
+
+  static const String twakeProxyUrl = String.fromEnvironment('TWAKE_PROXY_URL');
   static const String pushNotificationsPusherFormat = 'event_id_only';
   static const String emojiFontName = 'Noto Emoji';
   static const String emojiFontUrl =

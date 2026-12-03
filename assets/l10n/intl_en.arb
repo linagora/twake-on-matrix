@@ -4198,5 +4198,25 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "gif": "GIF",
+  "@gif": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchUnavailable": "GIFs are not available right now.",
+  "@gifSearchUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchRetry": "Try again",
+  "@gifSearchRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifUntitled": "Untitled GIF",
+  "@gifUntitled": {
+    "type": "text",
+    "placeholders": {}
   }
 }
