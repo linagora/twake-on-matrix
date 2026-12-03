@@ -100,6 +100,7 @@ class PinnedMessagesController extends State<PinnedMessages>
   StreamSubscription<EventUpdate>? onEventStreamSubscription;
 
   void unpin(String eventId) {
+    if (!mounted) return;
     unpinMessagesStreamSubcription = updatePinnedMessagesInteractor
         .execute(room: room!, eventIds: [eventId])
         .listen((event) {
@@ -124,6 +125,7 @@ class PinnedMessagesController extends State<PinnedMessages>
   }
 
   void unpinAll() {
+    if (!mounted) return;
     unpinAllStreamSubcription = updatePinnedMessagesInteractor
         .execute(
           room: room!,
@@ -151,6 +153,7 @@ class PinnedMessagesController extends State<PinnedMessages>
   }
 
   void unpinSelectedEvents() {
+    if (!mounted) return;
     unpinSelectedEventsStreamSubcription = updatePinnedMessagesInteractor
         .execute(room: room!, eventIds: selectedPinnedEventsIds)
         .listen((event) {

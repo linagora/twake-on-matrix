@@ -29,29 +29,44 @@ class ConnectionDatasourceImpl implements ConnectionDatasource {
     final client = _client;
     if (client == null) return Stream.value(true);
     return Rx.defer(() {
-      var reachable = reachableAfter(client.onSyncStatus.value, true);
+      var reachable = syncAnswer(client.onSyncStatus.value) ?? true;
+      var misses = 0;
       return client.onSyncStatus.stream
-          .map((update) => reachable = reachableAfter(update, reachable))
+          .map((update) {
+            final answer = syncAnswer(update);
+            if (answer == true) {
+              misses = 0;
+              reachable = true;
+            } else if (answer == false &&
+                ++misses >= _missesBeforeUnreachable) {
+              reachable = false;
+            }
+            return reachable;
+          })
           .startWith(reachable);
     });
   }
 
+  // One timeout or 5xx on a flaky network should not make the banner blink.
+  static const _missesBeforeUnreachable = 2;
+
   static bool _hasNetwork(List<ConnectivityResult> results) =>
       results.any((result) => result != ConnectivityResult.none);
 
-  /// Only a sync that came back, or one that could not reach the server,
-  /// changes the last answer. The SDK sends `processing` before it knows.
-  static bool reachableAfter(SyncStatusUpdate? update, bool previous) {
-    if (update == null) return previous;
-    switch (update.status) {
+  /// `true` when the sync came back, `false` when it could not reach the
+  /// server, `null` when it does not tell yet: the SDK sends `processing`
+  /// before it knows.
+  static bool? syncAnswer(SyncStatusUpdate? update) {
+    switch (update?.status) {
+      case null:
       case SyncStatus.waitingForResponse:
       case SyncStatus.processing:
-        return previous;
+        return null;
       case SyncStatus.cleaningUp:
       case SyncStatus.finished:
         return true;
       case SyncStatus.error:
-        return _isUnreachable(update.error?.exception) ? false : previous;
+        return _isUnreachable(update!.error?.exception) ? false : null;
     }
   }
 

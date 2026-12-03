@@ -38,33 +38,35 @@ SyncStatusUpdate _error(Exception exception) =>
 
 @GenerateNiceMocks([MockSpec<Client>()])
 void main() {
-  group('reachableAfter', () {
-    const finished = SyncStatusUpdate(SyncStatus.finished);
-    const waiting = SyncStatusUpdate(SyncStatus.waitingForResponse);
-
-    test('keeps the last answer while a sync waits', () {
-      expect(ConnectionDatasourceImpl.reachableAfter(waiting, false), isFalse);
-      expect(ConnectionDatasourceImpl.reachableAfter(waiting, true), isTrue);
-    });
-
-    test('keeps the last answer while a response is checked', () {
-      const processing = SyncStatusUpdate(SyncStatus.processing);
+  group('syncAnswer', () {
+    test('tells nothing while a sync waits or is checked', () {
       expect(
-        ConnectionDatasourceImpl.reachableAfter(processing, false),
-        isFalse,
+        ConnectionDatasourceImpl.syncAnswer(
+          const SyncStatusUpdate(SyncStatus.waitingForResponse),
+        ),
+        isNull,
       );
-      expect(ConnectionDatasourceImpl.reachableAfter(processing, true), isTrue);
+      expect(
+        ConnectionDatasourceImpl.syncAnswer(
+          const SyncStatusUpdate(SyncStatus.processing),
+        ),
+        isNull,
+      );
     });
 
     test('a sync that came back reaches the server', () {
-      expect(ConnectionDatasourceImpl.reachableAfter(finished, false), isTrue);
+      expect(
+        ConnectionDatasourceImpl.syncAnswer(
+          const SyncStatusUpdate(SyncStatus.finished),
+        ),
+        isTrue,
+      );
     });
 
     test('a connection error does not reach it', () {
       expect(
-        ConnectionDatasourceImpl.reachableAfter(
+        ConnectionDatasourceImpl.syncAnswer(
           _error(SyncConnectionException(Exception('refused'))),
-          true,
         ),
         isFalse,
       );
@@ -72,38 +74,30 @@ void main() {
 
     test('a timeout does not reach it', () {
       expect(
-        ConnectionDatasourceImpl.reachableAfter(
-          _error(TimeoutException('sync')),
-          true,
-        ),
+        ConnectionDatasourceImpl.syncAnswer(_error(TimeoutException('sync'))),
         isFalse,
       );
     });
 
-    test('a 502 does not reach it, a 403 did', () {
+    test('a 502 does not reach it, a 403 tells nothing', () {
       expect(
-        ConnectionDatasourceImpl.reachableAfter(
+        ConnectionDatasourceImpl.syncAnswer(
           _error(MatrixException(http.Response('{}', 502))),
-          true,
         ),
         isFalse,
       );
       expect(
-        ConnectionDatasourceImpl.reachableAfter(
+        ConnectionDatasourceImpl.syncAnswer(
           _error(MatrixException(http.Response('{}', 403))),
-          true,
         ),
-        isTrue,
+        isNull,
       );
     });
 
-    test('an error while handling the sync keeps the last answer', () {
+    test('an error while handling the sync tells nothing', () {
       expect(
-        ConnectionDatasourceImpl.reachableAfter(
-          _error(Exception('bad event')),
-          true,
-        ),
-        isTrue,
+        ConnectionDatasourceImpl.syncAnswer(_error(Exception('bad event'))),
+        isNull,
       );
     });
   });
@@ -118,7 +112,7 @@ void main() {
       expect(await datasource.watchServerReachable().toList(), [true]);
     });
 
-    test('follows the sync of the client', () async {
+    test('follows the sync, after a second failure in a row', () async {
       final client = MockClient();
       final status = CachedStreamController<SyncStatusUpdate>();
       when(client.onSyncStatus).thenReturn(status);
@@ -140,7 +134,29 @@ void main() {
       await pumpEventQueue();
       await sub.cancel();
 
-      expect(values, [true, false, false, false, false, false, false, true]);
+      expect(values, [true, true, true, true, false, false, false, true]);
+    });
+
+    test('one failed sync followed by a good one stays reachable', () async {
+      final client = MockClient();
+      final status = CachedStreamController<SyncStatusUpdate>();
+      when(client.onSyncStatus).thenReturn(status);
+      final datasource = ConnectionDatasourceImpl(
+        client,
+        _FakeConnectivity([ConnectivityResult.wifi]),
+      );
+
+      final values = <bool>[];
+      final sub = datasource.watchServerReachable().listen(values.add);
+      await pumpEventQueue();
+      status.add(_error(TimeoutException('sync')));
+      status.add(const SyncStatusUpdate(SyncStatus.waitingForResponse));
+      status.add(const SyncStatusUpdate(SyncStatus.finished));
+      status.add(_error(MatrixException(http.Response('{}', 502))));
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(values, everyElement(isTrue));
     });
   });
 
