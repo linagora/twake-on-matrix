@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 
 import '../../../fake_client.dart';
+import '../../usecase/room/send_text_message_interactor_test.mocks.dart';
 
 void main() {
   late Room room;
@@ -109,16 +111,31 @@ void main() {
     });
   });
   group('sendMarkdownTextEvent', () {
-    late _SendingRoom sending;
+    late MockRoom sending;
 
-    setUp(() async {
-      sending = _SendingRoom(await getClient());
+    setUp(() {
+      sending = MockRoom();
+      when(sending.client).thenReturn(MockClient());
+      when(
+        sending.sendEvent(
+          any,
+          txid: anyNamed('txid'),
+          inReplyTo: anyNamed('inReplyTo'),
+          editEventId: anyNamed('editEventId'),
+          threadRootEventId: anyNamed('threadRootEventId'),
+          threadLastEventId: anyNamed('threadLastEventId'),
+        ),
+      ).thenAnswer((_) async => r'$sent');
     });
+
+    Map<String, dynamic> sentContent() =>
+        verify(sending.sendEvent(captureAny)).captured.single
+            as Map<String, dynamic>;
 
     test('sends the line by line markdown of a text', () async {
       await sending.sendMarkdownTextEvent('bonjour\n---\nhello');
 
-      expect(sending.sent.single, {
+      expect(sentContent(), {
         'msgtype': MessageTypes.Text,
         'body': 'bonjour\n---\nhello',
         'format': 'org.matrix.custom.html',
@@ -129,35 +146,9 @@ void main() {
     test('lists the mentioned users', () async {
       await sending.sendMarkdownTextEvent('hi @alice:example.org');
 
-      expect(sending.sent.single['m.mentions'], {
+      expect(sentContent()['m.mentions'], {
         'user_ids': ['@alice:example.org'],
       });
     });
   });
-}
-
-class _SendingRoom extends Room {
-  _SendingRoom(Client client)
-    : super(
-        client: client,
-        id: '!send:example.com',
-        membership: Membership.join,
-      );
-
-  final sent = <Map<String, dynamic>>[];
-
-  @override
-  Future<String?> sendEvent(
-    Map<String, dynamic> content, {
-    String type = EventTypes.Message,
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    bool displayPendingEvent = true,
-  }) async {
-    sent.add(content);
-    return r'$sent';
-  }
 }
