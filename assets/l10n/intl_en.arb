@@ -4208,5 +4208,15 @@
   "@findPhoneContacts": {
     "type": "text",
     "placeholders": {}
+  },
+  "existingChat": "Existing chat",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "On this server",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
   }
 }
