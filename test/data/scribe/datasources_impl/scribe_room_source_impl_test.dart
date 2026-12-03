@@ -55,15 +55,19 @@ void main() {
   late _Syncs syncs;
   late ScribeRoomSourceImpl source;
 
-  Event scribeState({required bool enabled}) => Event(
-    content: {'enabled': enabled},
-    type: ScribeRoomSourceImpl.scribeStateType,
-    eventId: r'$scribe',
-    senderId: '@owner:example.com',
-    originServerTs: DateTime.utc(2026),
-    stateKey: '',
-    room: room,
-  );
+  const ownerId = '@owner:example.com';
+  const moderatorId = '@moderator:example.com';
+
+  Event scribeState({required bool enabled, String senderId = ownerId}) =>
+      Event(
+        content: {'enabled': enabled},
+        type: ScribeRoomSourceImpl.scribeStateType,
+        eventId: r'$scribe',
+        senderId: senderId,
+        originServerTs: DateTime.utc(2026),
+        stateKey: '',
+        room: room,
+      );
 
   setUp(() {
     client = MockClient();
@@ -78,6 +82,10 @@ void main() {
     when(room.isSpace).thenReturn(false);
     when(room.canInvite).thenReturn(true);
     when(room.ownPowerLevel).thenReturn(PowerLevel.admin);
+    when(room.getPowerLevelByUserId(ownerId)).thenReturn(PowerLevel.admin);
+    when(
+      room.getPowerLevelByUserId(moderatorId),
+    ).thenReturn(PowerLevel.moderator);
     source = ScribeRoomSourceImpl(client);
   });
 
@@ -102,6 +110,26 @@ void main() {
     });
 
     test('a room without the switch has the Scribe off', () async {
+      final scribeRoom = await source.watchRoom(roomId).first;
+
+      expect(scribeRoom.scribeEnabled, isFalse);
+    });
+
+    test('honours the switch an admin set', () async {
+      when(
+        room.getState(ScribeRoomSourceImpl.scribeStateType),
+      ).thenReturn(scribeState(enabled: true));
+
+      final scribeRoom = await source.watchRoom(roomId).first;
+
+      expect(scribeRoom.scribeEnabled, isTrue);
+    });
+
+    test('ignores the switch a moderator set', () async {
+      when(
+        room.getState(ScribeRoomSourceImpl.scribeStateType),
+      ).thenReturn(scribeState(enabled: true, senderId: moderatorId));
+
       final scribeRoom = await source.watchRoom(roomId).first;
 
       expect(scribeRoom.scribeEnabled, isFalse);
