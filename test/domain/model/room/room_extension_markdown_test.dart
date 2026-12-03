@@ -67,6 +67,13 @@ void main() {
       );
     });
 
+    test('after a line of inline code stays text, not a heading', () {
+      expect(
+        htmlOf('```code```\nbonjour\n---'),
+        '<code>code</code><br/>bonjour<br/>---',
+      );
+    });
+
     test('under a # heading is still a divider', () {
       expect(htmlOf('# title\n---'), '<h1>title</h1><hr />');
     });
