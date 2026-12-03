@@ -4198,5 +4198,35 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "moveToThread": "Move to thread",
+  "@moveToThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "move": "Move",
+  "@move": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationTitle": "Move this message to the thread?",
+  "@moveToThreadConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationMessage": "A copy goes into the thread of the message it replies to, then this message is deleted. Its reactions are not kept.",
+  "@moveToThreadConfirmationMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadFailed": "The message could not be moved.",
+  "@moveToThreadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadOriginalKept": "Moved to the thread, but the original could not be deleted.",
+  "@moveToThreadOriginalKept": {
+    "type": "text",
+    "placeholders": {}
   }
 }

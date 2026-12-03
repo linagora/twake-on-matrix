@@ -43,6 +43,24 @@ void main() {
     ]);
   });
 
+  test('Move to thread sits on the second page', () {
+    final pages = MessageContextMenuAction.pagesOf(const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.startThread,
+      MessageContextMenuAction.moveToThread,
+      MessageContextMenuAction.delete,
+    ]);
+
+    expect(pages, const [
+      [
+        MessageContextMenuAction.reply,
+        MessageContextMenuAction.startThread,
+        MessageContextMenuAction.delete,
+      ],
+      [MessageContextMenuAction.moveToThread, MessageContextMenuAction.delete],
+    ]);
+  });
+
   test('a menu without Report keeps the second page order', () {
     final pages = MessageContextMenuAction.pagesOf(const [
       MessageContextMenuAction.reply,
