@@ -180,10 +180,13 @@ class AddContactDialogController extends ConsumerState<AddContactDialog> {
   }
 
   void chatWithUser(String matrixId, {PresentationContact? contact}) async {
-    final existedRoomId = await ref
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: matrixId);
-    if (!mounted) return;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => ref
+          .read(findDirectChatUseCaseProvider)
+          .execute(contactMxId: matrixId),
+    );
+    if (!mounted || found.error != null) return;
+    final existedRoomId = found.result;
 
     Navigator.pop(context);
 

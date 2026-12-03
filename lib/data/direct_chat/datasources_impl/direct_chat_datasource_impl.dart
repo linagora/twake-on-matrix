@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/direct_chat/datasources/direct_chat_datasource.dart';
@@ -118,9 +119,12 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
     try {
       await _requireClient.inviteUser(roomId, contactMxId);
       return true;
-    } on Exception catch (e) {
+    } on MatrixException catch (e) {
       Logs().w('DirectChatDatasourceImpl: invite back refused', e);
       return false;
+    } on Exception catch (e, s) {
+      Logs().e('DirectChatDatasourceImpl: invite back failed', e, s);
+      throw InviteBackFailedException(e);
     }
   }
 

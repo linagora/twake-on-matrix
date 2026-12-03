@@ -47,7 +47,7 @@ mixin GoToDraftChatMixin {
     final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () => findDirectChat.execute(contactMxId: matrixId),
     );
-    if (!context.mounted) return;
+    if (!context.mounted || found.error != null) return;
     final roomId = found.result;
     if (roomId == null) {
       goToDraftChat(

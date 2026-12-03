@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/domain/direct_chat/entities/gone_direct_chats.dart';
 
 abstract class DirectChatRepository {
@@ -24,7 +25,8 @@ abstract class DirectChatRepository {
   /// left, or null when there is none.
   String? findGoneDirectChat({required String contactMxId});
 
-  /// Invites [contactMxId] back into [roomId]; false when the server refuses.
+  /// Invites [contactMxId] back into [roomId]; false when the server refuses,
+  /// [InviteBackFailedException] when it could not be reached.
   Future<bool> inviteBack({
     required String roomId,
     required String contactMxId,
