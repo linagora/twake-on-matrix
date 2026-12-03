@@ -3,10 +3,11 @@ import 'dart:async';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/room/delete_event_state.dart';
 import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
-import 'package:twake_chat/utils/dialog/delete_confirmation_dialog.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -14,9 +15,32 @@ mixin DeleteEventMixin {
   final deleteEventInteractor = getIt.get<DeleteEventInteractor>();
   StreamSubscription? _streamSubscription;
 
+  Future<ConfirmResult> _confirmDelete({
+    required BuildContext context,
+    required String title,
+    required List<Event> events,
+  }) {
+    final l10n = L10n.of(context)!;
+    final colors = LinagoraSysColors.material();
+    // An event that failed to send is only removed from this device.
+    final appliesToEveryone = !events.every((event) => event.status.isError);
+    return showConfirmAlertDialog(
+      context: context,
+      title: title,
+      message: appliesToEveryone ? l10n.deleteMessageConfirmationBody : null,
+      okLabel: l10n.delete,
+      cancelLabel: l10n.cancel,
+      okLabelButtonColor: colors.error,
+      okTextColor: colors.onError,
+      cancelTextColor: colors.onSurface,
+      showCloseButton: PlatformInfos.isDesktop,
+      isArrangeActionButtonsVertical: true,
+    );
+  }
+
   Future<void> deleteEventAction(BuildContext context, Event event) async {
     final l10n = L10n.of(context)!;
-    final confirmResult = await showDeleteConfirmationDialog(
+    final confirmResult = await _confirmDelete(
       context: context,
       title: l10n.deleteMessageConfirmationTitle,
       events: [event],
@@ -73,7 +97,7 @@ mixin DeleteEventMixin {
     VoidCallback? onConfirmed,
   }) async {
     final l10n = L10n.of(context)!;
-    final confirmResult = await showDeleteConfirmationDialog(
+    final confirmResult = await _confirmDelete(
       context: context,
       title: title,
       events: events,
