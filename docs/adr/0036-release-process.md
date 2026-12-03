@@ -104,7 +104,10 @@ Release, no macOS. The version name is `X.Y.(Z+1)`.
 
 - Exclude nightly tags from `git describe`: `--exclude '*-nightly*'`.
 - If the dispatched release fails, re-run its failed jobs: the next nightly
-  skips a commit that is already tagged.
+  skips a commit that is already tagged. If it never started, run
+  `gh workflow run release.yaml --ref <nightly tag>`.
+- `release.yaml` runs one release at a time: a release pushed during a nightly
+  starts after it.
 - Check the build before promoting from the internal track: it may be a nightly.
 - A nightly that reached a store gets a release note like any other build (D36).
   Nobody starts a nightly by hand: a mobile maintainer posts its note.

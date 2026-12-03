@@ -5,6 +5,12 @@ on:
   # nightly.yaml dispatches this workflow on a nightly tag.
   workflow_dispatch:
 
+# The build numbers are read from the stores long before the upload: two
+# releases at once would take the same one. Every release waits its turn.
+concurrency:
+  group: store-release
+  queue: max
+
 env:
   FLUTTER_VERSION: 3.47.8
   XCODE_VERSION: 27.2
@@ -105,8 +111,11 @@ jobs:
 
       - name: Compute Sentry release version
         id: sentry_version
-        # Strip the leading 'v' from the git tag (e.g. v2.19.7 → 2.19.7)
-        run: echo "release=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        # Same version name as the Fastfiles, which the app reports at runtime:
+        # v2.19.7 and v2.19.7-nightly.<stamp> → 2.19.7
+        run: |
+          release=${GITHUB_REF_NAME#v}
+          echo "release=${release%%-*}" >> "$GITHUB_OUTPUT"
 
       - name: Release on Play Store internal track
         if: matrix.os == 'android'
