@@ -21,27 +21,39 @@ void main() {
   late SendTextMessageInteractor interactor;
   late MockRoom room;
 
-  PostExpectation<Future<String?>> whenSendTextEvent() => when(
-    room.sendTextEvent(
+  PostExpectation<Future<String?>> whenSend() => when(
+    room.sendEvent(
       any,
+      txid: anyNamed('txid'),
       inReplyTo: anyNamed('inReplyTo'),
       editEventId: anyNamed('editEventId'),
-      parseCommands: anyNamed('parseCommands'),
       threadRootEventId: anyNamed('threadRootEventId'),
       threadLastEventId: anyNamed('threadLastEventId'),
     ),
   );
 
-  void verifyNoOtherSend() => verifyNever(
-    room.sendTextEvent(
-      any,
-      inReplyTo: anyNamed('inReplyTo'),
-      editEventId: anyNamed('editEventId'),
-      parseCommands: anyNamed('parseCommands'),
-      threadRootEventId: anyNamed('threadRootEventId'),
-      threadLastEventId: anyNamed('threadLastEventId'),
-    ),
-  );
+  void verifyNoOtherSend() {
+    verifyNever(
+      room.sendTextEvent(
+        any,
+        inReplyTo: anyNamed('inReplyTo'),
+        editEventId: anyNamed('editEventId'),
+        parseCommands: anyNamed('parseCommands'),
+        threadRootEventId: anyNamed('threadRootEventId'),
+        threadLastEventId: anyNamed('threadLastEventId'),
+      ),
+    );
+    verifyNever(
+      room.sendEvent(
+        any,
+        txid: anyNamed('txid'),
+        inReplyTo: anyNamed('inReplyTo'),
+        editEventId: anyNamed('editEventId'),
+        threadRootEventId: anyNamed('threadRootEventId'),
+        threadLastEventId: anyNamed('threadLastEventId'),
+      ),
+    );
+  }
 
   setUp(() {
     interactor = SendTextMessageInteractor(
@@ -53,7 +65,17 @@ void main() {
     final MockClient client = MockClient();
     when(room.client).thenReturn(client);
     when(client.commands).thenReturn({'me': (_, _) => null});
-    whenSendTextEvent().thenAnswer((_) async => r'$sent');
+    when(
+      room.sendTextEvent(
+        any,
+        inReplyTo: anyNamed('inReplyTo'),
+        editEventId: anyNamed('editEventId'),
+        parseCommands: anyNamed('parseCommands'),
+        threadRootEventId: anyNamed('threadRootEventId'),
+        threadLastEventId: anyNamed('threadLastEventId'),
+      ),
+    ).thenAnswer((_) async => r'$sent');
+    whenSend().thenAnswer((_) async => r'$sent');
   });
 
   test('a text sent in a thread carries the root and the last event', () async {
@@ -65,9 +87,8 @@ void main() {
 
     // Omitted named arguments must be null: no inReplyTo.
     verify(
-      room.sendTextEvent(
-        'hello',
-        parseCommands: false,
+      room.sendEvent(
+        argThat(containsPair('body', 'hello')),
         threadRootEventId: rootId,
         threadLastEventId: lastId,
       ),
@@ -89,9 +110,8 @@ void main() {
     );
 
     verify(
-      room.sendTextEvent(
-        text,
-        parseCommands: false,
+      room.sendEvent(
+        argThat(containsPair('body', text)),
         threadRootEventId: rootId,
         threadLastEventId: lastId,
       ),
@@ -114,11 +134,10 @@ void main() {
       );
 
       verify(
-        room.sendTextEvent(
-          'hello',
+        room.sendEvent(
+          argThat(containsPair('body', 'hello')),
           inReplyTo: quoted,
           editEventId: anyNamed('editEventId'),
-          parseCommands: false,
           threadRootEventId: rootId,
           threadLastEventId: anyNamed('threadLastEventId'),
         ),
@@ -157,7 +176,7 @@ void main() {
       'the previous part', () async {
     // Twelve characters, three parts of five.
     var sent = 0;
-    whenSendTextEvent().thenAnswer((_) async => '\$part${++sent}');
+    whenSend().thenAnswer((_) async => '\$part${++sent}');
 
     await interactor.execute(
       room: room,
@@ -166,21 +185,18 @@ void main() {
     );
 
     verifyInOrder([
-      room.sendTextEvent(
-        'abcde',
-        parseCommands: false,
+      room.sendEvent(
+        argThat(containsPair('body', 'abcde')),
         threadRootEventId: rootId,
         threadLastEventId: lastId,
       ),
-      room.sendTextEvent(
-        'fghij',
-        parseCommands: false,
+      room.sendEvent(
+        argThat(containsPair('body', 'fghij')),
         threadRootEventId: rootId,
         threadLastEventId: r'$part1',
       ),
-      room.sendTextEvent(
-        'kl',
-        parseCommands: false,
+      room.sendEvent(
+        argThat(containsPair('body', 'kl')),
         threadRootEventId: rootId,
         threadLastEventId: r'$part2',
       ),
@@ -215,10 +231,9 @@ void main() {
 
       // Omitted named arguments must be null: no thread ids.
       verify(
-        room.sendTextEvent(
-          'fixed root',
+        room.sendEvent(
+          argThat(containsPair('body', 'fixed root')),
           editEventId: rootId,
-          parseCommands: false,
         ),
       ).called(1);
       verifyNoOtherSend();
@@ -236,10 +251,9 @@ void main() {
       );
 
       verify(
-        room.sendTextEvent(
-          'fixed reply',
+        room.sendEvent(
+          argThat(containsPair('body', 'fixed reply')),
           editEventId: r'$reply',
-          parseCommands: false,
         ),
       ).called(1);
       verifyNoOtherSend();
@@ -249,7 +263,7 @@ void main() {
   test('a text sent outside a thread carries no thread relation', () async {
     await interactor.execute(room: room, text: 'hello');
 
-    verify(room.sendTextEvent('hello', parseCommands: false)).called(1);
+    verify(room.sendEvent(argThat(containsPair('body', 'hello')))).called(1);
     verifyNoOtherSend();
   });
 }

@@ -80,19 +80,17 @@ void main() {
   for (final withReply in [false, true]) {
     for (final text in _texts) {
       test('with extra keys, "$text"${withReply ? ' as a reply' : ''} is sent '
-          'as the SDK sends it, plus the keys', () async {
+          'as it is without them, plus the keys', () async {
         final inReplyTo = withReply ? replied() : null;
-        await room.sendTextEvent(
+        await room.sendMarkdownTextEvent(
           text,
           inReplyTo: inReplyTo,
-          parseCommands: false,
           threadRootEventId: r'$root',
           threadLastEventId: r'$last',
         );
-        await room.sendTextEventWithContent(
+        await room.sendMarkdownTextEvent(
           text,
           extraContent: const {'app.twake.chat.silent': true},
-          parseCommands: false,
           inReplyTo: inReplyTo,
           threadRootEventId: r'$root',
           threadLastEventId: r'$last',
@@ -111,11 +109,7 @@ void main() {
   }
 
   test('the display name of a member is mentioned by its user id', () async {
-    await room.sendTextEventWithContent(
-      'hi @[Carol Doe]',
-      extraContent: const {'app.twake.chat.silent': true},
-      parseCommands: false,
-    );
+    await room.sendMarkdownTextEvent('hi @[Carol Doe]');
 
     expect(
       room.sent.single['content'],
