@@ -53,6 +53,9 @@ MockRoom _room(
   when(room.isSpace).thenReturn(isSpace);
   when(room.membership).thenReturn(Membership.join);
   when(room.tags).thenReturn({});
+  when(
+    room.unsafeGetUserFromMemoryOrFallback(any),
+  ).thenAnswer((i) => User(i.positionalArguments.first as String, room: room));
   when(room.spaceChildren).thenReturn([
     for (final child in children)
       SpaceChild.fromState(_relation(EventTypes.SpaceChild, child)),
@@ -277,6 +280,7 @@ void _unnamedDirectChatTests() {
 
         expect(entry.name, 'Alice');
         expect(entry.name, room.getLocalizedDisplayname());
+        expect(entry.isPeerGone, isFalse);
       });
 
       test('whenNoHeroes_isThePartner', () {
@@ -290,7 +294,7 @@ void _unnamedDirectChatTests() {
         expect(entry.name, room.getLocalizedDisplayname());
       });
 
-      test('whenPartnerLeft_isTheNameTheSdkGives', () {
+      test('whenPartnerLeft_isTheirNameAndMarksThemGone', () {
         final room = _direct(
           summary: {
             'm.heroes': ['@alice:b.org'],
@@ -304,8 +308,8 @@ void _unnamedDirectChatTests() {
           room,
         ], directChats: _client.directChats).single;
 
-        expect(entry.name, isNot('Alice'));
-        expect(entry.name, room.getLocalizedDisplayname());
+        expect(entry.name, 'Alice');
+        expect(entry.isPeerGone, isTrue);
       });
     });
   });
