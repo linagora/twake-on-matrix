@@ -4218,5 +4218,14 @@
   "@onThisServer": {
     "type": "text",
     "placeholders": {}
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
