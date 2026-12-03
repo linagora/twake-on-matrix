@@ -132,6 +132,7 @@ void main() {
       MessageContextMenuAction.report,
       MessageContextMenuAction.select,
       MessageContextMenuAction.pin,
+      MessageContextMenuAction.save,
       MessageContextMenuAction.delete,
     ]);
   });
