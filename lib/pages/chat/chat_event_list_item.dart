@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/thread/movable_message_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
@@ -61,6 +62,22 @@ class ChatEventListItem extends StatelessWidget {
     );
   }
 
+  @visibleForTesting
+  void Function(Event)? moveToThread({required bool startsThread}) {
+    final timeline = controller.timeline;
+    if (timeline == null || albumMembers != null) return null;
+    final message = event.toMovableMessage(
+      timeline: timeline,
+      startsThread: startsThread,
+      inThreadScreen: controller.isThread,
+    );
+    if (!controller.canMoveToThread(message)) return null;
+    return (_) => controller.moveToThreadAction(
+      message,
+      content: () => event.threadCopyContent(timeline),
+    );
+  }
+
   Widget _buildMessage(BuildContext context) {
     final threadSummary = controller.threadSummaryOf(event);
     final canStartThread = ThreadRules.canStartThread(
@@ -86,6 +103,7 @@ class ChatEventListItem extends StatelessWidget {
       onStartThread: canStartThread
           ? (root) => _openThread(context, start: true, root: root)
           : null,
+      onMoveToThread: moveToThread(startsThread: threadSummary != null),
       onSwipe: (direction) => controller.replyAction(replyTo: event),
       onAvatarTap: (Event event) => controller.onContactTap(
         contactPresentationSearch: event.senderFromMemoryOrFallback

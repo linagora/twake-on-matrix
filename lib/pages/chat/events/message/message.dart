@@ -91,6 +91,7 @@ class Message extends ConsumerStatefulWidget {
   final OnPickEmojiReactionAction? onPickEmojiReaction;
   final void Function(Event)? onReply;
   final void Function(Event)? onStartThread;
+  final void Function(Event)? onMoveToThread;
   final bool inThread;
 
   /// Card of the thread under this message, when it is a thread root.
@@ -153,6 +154,7 @@ class Message extends ConsumerStatefulWidget {
     this.onPickEmojiReaction,
     this.onReply,
     this.onStartThread,
+    this.onMoveToThread,
     this.inThread = false,
     this.threadCard,
     this.onEdit,
@@ -390,6 +392,7 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
                 onPickEmojiReaction: widget.onPickEmojiReaction,
                 onReply: widget.onReply,
                 onStartThread: widget.onStartThread,
+                onMoveToThread: widget.onMoveToThread,
                 inThread: widget.inThread,
                 onEdit: widget.onEdit,
                 onDelete: widget.onDelete,

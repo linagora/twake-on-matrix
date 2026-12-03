@@ -976,3 +976,24 @@ again. A refusal never opens the settings without a tap.
 - The group needs a name: « Create » stays disabled, and a line under the field
   says why.
 - End-to-end encryption is off by default, as before.
+
+## D58. A reply moves to the thread of the message it quotes (proposed by Huy, 2026-12-05)
+
+The author of a reply sent in the main chat can move it to the thread of the
+message it quotes (#3928): long-press → More → Move to thread, after a
+confirmation. Matrix has no way to move an event, so the move is a copy and a
+deletion:
+
+1. a copy of the text or media is sent into the thread, without the reply
+   quote and without mentions;
+2. the original is redacted, with the reason "Moved to a thread".
+
+What is lost with the original: its reactions, read receipts, pin and save,
+and edit history (the copy is the last version, unedited). Anyone who quoted
+the original now sees a deleted message. The confirmation says the message is
+deleted and its reactions are not kept.
+
+Only the author's own sent reply qualifies; not a reply inside a thread, not a
+message that starts a thread, not a reply to a deleted message, not a notice,
+and nothing when threads are off. If the copy fails, the original stays. If
+the deletion fails, the copy stays and the user is told the original was kept.
