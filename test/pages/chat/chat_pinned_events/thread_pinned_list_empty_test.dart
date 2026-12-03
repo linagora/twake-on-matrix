@@ -278,4 +278,29 @@ void main() {
       expect(find.text('room screen'), findsOneWidget);
     });
   });
+
+  testWidgets('a Retry tapped after the list is closed does nothing', (
+    tester,
+  ) async {
+    fixture.room.pinned = [pinsRoomMessageId, pinsReplyId];
+    final router = await pumpPinnedList(
+      tester,
+      inThread: false,
+      listed: [pinsReplyId, pinsRoomMessageId],
+    );
+    final list = tester.state<PinnedMessagesController>(
+      find.byType(PinnedMessages),
+    );
+    router.go(roomLocation);
+    await tester.pumpAndSettle();
+
+    list
+      ..unpin(pinsReplyId)
+      ..unpinAll()
+      ..unpinSelectedEvents();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(fixture.room.pinned, [pinsRoomMessageId, pinsReplyId]);
+  });
 }
