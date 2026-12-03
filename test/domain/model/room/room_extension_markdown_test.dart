@@ -44,6 +44,20 @@ void main() {
         '<pre><code>bonjour\n---\n</code></pre>',
       );
     });
+
+    test('inside a longer fence is kept as written', () {
+      expect(
+        htmlOf('````\n```\nalpha\n---\n````'),
+        '<pre><code>```\nalpha\n---\n</code></pre>',
+      );
+    });
+
+    test('inside a quote stays text, not a heading', () {
+      expect(
+        htmlOf('> bonjour\n> ---'),
+        '<blockquote><p>bonjour<br/>---</p></blockquote>',
+      );
+    });
   });
 
   group('a line under a quote', () {

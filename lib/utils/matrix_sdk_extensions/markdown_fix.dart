@@ -52,24 +52,38 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
   });
 }
 
-final _fenceLine = RegExp(r'^ {0,3}(```|~~~)');
+final _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
 final _quoteLine = RegExp(r'^ {0,3}>');
+final _quotePrefix = RegExp(r'^(?: {0,3}> ?)*');
 final _setextUnderline = RegExp(r'^( {0,3})(=+|-+)[ \t]*$');
 
 /// Setext headings and lazy quote lines off, as the web client reads them.
 String lineByLineMarkdown(String text) {
   final result = <String>[];
-  var inFence = false;
+  String? fence;
   var previous = '';
   for (final line in text.split('\n')) {
-    final isFence = _fenceLine.hasMatch(line);
-    if (isFence) inFence = !inFence;
-    final follows = !isFence && !inFence && previous.trim().isNotEmpty;
+    final nextFence = _fenceAfter(fence, line);
+    final inCode = fence != null || nextFence != null;
+    final follows = !inCode && previous.trim().isNotEmpty;
     if (follows && _endsQuote(previous, line)) result.add('');
     result.add(follows ? _escapeSetextUnderline(previous, line) : line);
-    previous = isFence ? '' : line;
+    previous = inCode ? '' : line;
+    fence = nextFence;
   }
   return result.join('\n');
+}
+
+// Only a fence of the same character, at least as long, closes a code block.
+String? _fenceAfter(String? open, String line) {
+  final marker = _fenceLine.firstMatch(line)?[1];
+  if (open == null) return marker;
+  final closes =
+      marker != null &&
+      marker[0] == open[0] &&
+      marker.length >= open.length &&
+      line.trim() == marker;
+  return closes ? null : open;
 }
 
 bool _endsQuote(String previous, String line) =>
@@ -78,10 +92,17 @@ bool _endsQuote(String previous, String line) =>
     !_quoteLine.hasMatch(line);
 
 String _escapeSetextUnderline(String previous, String line) {
-  final underline = _setextUnderline.firstMatch(line);
-  if (underline == null || _quoteLine.hasMatch(previous)) return line;
-  final indent = underline[1]!;
-  return '$indent\\${line.substring(indent.length)}';
+  final prefix = _quotePrefix.stringMatch(line)!;
+  final underline = _setextUnderline.firstMatch(line.substring(prefix.length));
+  if (underline == null || !_sameParagraph(previous, prefix)) return line;
+  final start = prefix.length + underline[1]!.length;
+  return '${line.substring(0, start)}\\${line.substring(start)}';
+}
+
+bool _sameParagraph(String previous, String prefix) {
+  final previousPrefix = _quotePrefix.stringMatch(previous)!;
+  return previousPrefix.isEmpty == prefix.isEmpty &&
+      previous.substring(previousPrefix.length).trim().isNotEmpty;
 }
 
 /// Fixes double-encoded HTML entities inside `<code>` elements.
