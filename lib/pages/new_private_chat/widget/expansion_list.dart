@@ -58,7 +58,14 @@ class ExpansionList extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverMainAxisGroup(
       slivers: [
-        SliverList.list(children: _buildResponsiveButtons(context)),
+        ValueListenableBuilder(
+          valueListenable: textEditingController,
+          builder: (context, value, _) => SliverList.list(
+            children: value.text.trim().isEmpty
+                ? _buildResponsiveButtons(context)
+                : const [],
+          ),
+        ),
         _sliverContactsList(),
         if (PlatformInfos.isMobile) _sliverPhonebookList(),
       ],
