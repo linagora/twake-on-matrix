@@ -6,6 +6,8 @@ import 'package:matrix/matrix.dart' show Logs;
 abstract final class AndroidCallScreen {
   static const _channel = MethodChannel('app.twake.android.chat/call_screen');
 
+  static var _ringScreens = 0;
+
   /// Never throws: without an activity, the ring still shows, under the lock.
   static Future<void> showWhenLocked({required bool isShown}) async {
     try {
@@ -13,6 +15,18 @@ abstract final class AndroidCallScreen {
     } catch (error, stackTrace) {
       Logs().w('[Call] Not shown over the lock screen', error, stackTrace);
     }
+  }
+
+  /// Shown over the lock screen until the last ring screen held is released.
+  static Future<void> holdOverLock() {
+    _ringScreens++;
+    return showWhenLocked(isShown: true);
+  }
+
+  static Future<void> releaseOverLock() async {
+    if (_ringScreens == 0) return;
+    _ringScreens--;
+    if (_ringScreens == 0) await showWhenLocked(isShown: false);
   }
 
   /// Asks to unlock the phone; false when the user does not.

@@ -508,4 +508,26 @@ void _appLockTests() {
     app.callsKey.currentState!.pop();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('answerAboveTheLock_opensTheCallWithoutThePin', (tester) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    await _openRingScreen(tester, app);
+
+    // Act
+    await tester.tap(find.byKey(const Key('answer-call')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(CallScreen).hitTestable(), findsOneWidget);
+    expect(find.byType(LockScreen), findsOneWidget);
+
+    // Act
+    app.callsKey.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(CallScreen), findsNothing);
+    expect(find.byType(LockScreen).hitTestable(), findsOneWidget);
+  });
 }

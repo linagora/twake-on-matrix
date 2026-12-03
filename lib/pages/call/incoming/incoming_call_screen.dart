@@ -63,9 +63,7 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   @override
   void initState() {
     super.initState();
-    if (PlatformInfos.isAndroid) {
-      unawaited(AndroidCallScreen.showWhenLocked(isShown: true));
-    }
+    if (PlatformInfos.isAndroid) unawaited(AndroidCallScreen.holdOverLock());
     _lapse = Timer(_ring.expiresAt.difference(DateTime.now()), _close);
     _hasSynced = _isRinging(ref.read(callRingsProvider)) ?? false;
     _rings = ref.listenManual(callRingsProvider, (_, rings) {
@@ -96,7 +94,7 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     _answers.close();
     unawaited(CallRingNotification.cancel(_ring.eventId));
     if (PlatformInfos.isAndroid) {
-      unawaited(AndroidCallScreen.showWhenLocked(isShown: false));
+      unawaited(AndroidCallScreen.releaseOverLock());
     }
     super.dispose();
   }
