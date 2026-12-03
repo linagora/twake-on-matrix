@@ -4,13 +4,13 @@ import 'package:twake_chat/domain/translation/entities/translation_language.dart
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.dart';
 
-void main() {
+class _Sheet {
+  _Sheet(this.tester);
+
+  final WidgetTester tester;
   late Future<TranslationLanguage?> picked;
 
-  Future<void> openSheet(
-    WidgetTester tester, {
-    String? encryptionNotice,
-  }) async {
+  Future<void> open({String? encryptionNotice}) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
@@ -32,10 +32,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('lists the four languages in order under its title', (
-    tester,
-  ) async {
-    await openSheet(tester);
+  Future<void> tapLanguage(String label) async {
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+}
+
+abstract final class _Scenarios {
+  static Future<void> listsLanguagesInOrder(WidgetTester tester) async {
+    await _Sheet(tester).open();
 
     expect(find.text('Translate into'), findsOneWidget);
     final tops = [
@@ -49,46 +54,48 @@ void main() {
         findsOneWidget,
       );
     }
-  });
+  }
 
-  testWidgets('a tap on a language picks it', (tester) async {
-    await openSheet(tester);
+  static Future<void> tapPicksLanguage(WidgetTester tester) async {
+    final sheet = _Sheet(tester);
+    await sheet.open();
 
-    await tester.tap(find.text('Russian'));
-    await tester.pumpAndSettle();
+    await sheet.tapLanguage('Russian');
 
-    expect(await picked, TranslationLanguage.russian);
+    expect(await sheet.picked, TranslationLanguage.russian);
     expect(find.text('Translate into'), findsNothing);
-  });
+  }
 
-  testWidgets('dismissing picks nothing', (tester) async {
-    await openSheet(tester);
+  static Future<void> dismissPicksNothing(WidgetTester tester) async {
+    final sheet = _Sheet(tester);
+    await sheet.open();
 
     await tester.tapAt(const Offset(10, 10));
     await tester.pumpAndSettle();
 
-    expect(await picked, isNull);
-  });
+    expect(await sheet.picked, isNull);
+  }
 
-  testWidgets('shows the encryption notice it is given', (tester) async {
-    await openSheet(tester, encryptionNotice: 'Sent outside the encryption');
+  static Future<void> showsGivenNotice(WidgetTester tester) async {
+    await _Sheet(tester).open(encryptionNotice: 'Sent outside the encryption');
 
     expect(find.text('Sent outside the encryption'), findsOneWidget);
-  });
+  }
 
-  testWidgets('shows no notice without one', (tester) async {
-    await openSheet(tester);
+  static Future<void> showsNoNoticeWithoutOne(WidgetTester tester) async {
+    await _Sheet(tester).open();
 
     expect(find.textContaining('outside the encryption'), findsNothing);
-  });
+  }
 
-  testWidgets('the last language stays reachable on a short screen', (
-    tester,
+  static Future<void> lastLanguageReachableOnShortScreen(
+    WidgetTester tester,
   ) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(800, 390);
     addTearDown(tester.view.reset);
-    await openSheet(tester);
+    final sheet = _Sheet(tester);
+    await sheet.open();
 
     await tester.scrollUntilVisible(
       find.text('Vietnamese'),
@@ -100,9 +107,29 @@ void main() {
       maxScrolls: 20,
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Vietnamese'));
-    await tester.pumpAndSettle();
+    await sheet.tapLanguage('Vietnamese');
 
-    expect(await picked, TranslationLanguage.vietnamese);
-  });
+    expect(await sheet.picked, TranslationLanguage.vietnamese);
+  }
+}
+
+void main() {
+  testWidgets(
+    'lists the four languages in order under its title',
+    _Scenarios.listsLanguagesInOrder,
+  );
+  testWidgets('a tap on a language picks it', _Scenarios.tapPicksLanguage);
+  testWidgets('dismissing picks nothing', _Scenarios.dismissPicksNothing);
+  testWidgets(
+    'shows the encryption notice it is given',
+    _Scenarios.showsGivenNotice,
+  );
+  testWidgets(
+    'shows no notice without one',
+    _Scenarios.showsNoNoticeWithoutOne,
+  );
+  testWidgets(
+    'the last language stays reachable on a short screen',
+    _Scenarios.lastLanguageReachableOnShortScreen,
+  );
 }
