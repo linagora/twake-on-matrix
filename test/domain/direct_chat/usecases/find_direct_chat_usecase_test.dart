@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.dart';
 
@@ -10,12 +11,14 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
     this.goneRoomId,
     this.invites = false,
     this.unknown = false,
+    this.offline = false,
   });
 
   final String? liveRoomId;
   final String? goneRoomId;
   final bool invites;
   final bool unknown;
+  final bool offline;
   final invitedBack = <String>[];
   var profileAsked = false;
 
@@ -30,6 +33,7 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
     required String roomId,
     required String contactMxId,
   }) async {
+    if (offline) throw const InviteBackFailedException('offline');
     invitedBack.add(roomId);
     return invites;
   }
@@ -121,5 +125,21 @@ void main() {
     expect(roomId, isNull);
     expect(repository.profileAsked, isTrue);
     expect(repository.invitedBack, ['!gone:server']);
+  });
+
+  test('execute_whenTheInviteCannotBeSent_throwsInsteadOfADraft', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(
+      goneRoomId: '!gone:server',
+      offline: true,
+    );
+
+    // Act
+    final execution = FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
+
+    // Assert
+    await expectLater(execution, throwsA(isA<InviteBackFailedException>()));
   });
 }

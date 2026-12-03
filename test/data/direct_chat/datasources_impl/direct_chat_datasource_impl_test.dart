@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/data/direct_chat/datasources_impl/direct_chat_datasource_impl.dart';
 import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exception.dart';
 
@@ -474,6 +475,15 @@ void main() {
           contactMxId: contact,
         ),
         isFalse,
+      );
+    });
+
+    test('inviteBack_whenTheServerCannotBeReached_throws', () async {
+      client.inviteError = Exception('offline');
+
+      expect(
+        datasource.inviteBack(roomId: '!gone:server', contactMxId: contact),
+        throwsA(isA<InviteBackFailedException>()),
       );
     });
 

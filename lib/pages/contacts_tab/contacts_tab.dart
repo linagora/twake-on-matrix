@@ -106,7 +106,7 @@ class ContactsTabController extends ConsumerState<ContactsTab>
           .read(findDirectChatUseCaseProvider)
           .execute(contactMxId: matrixId),
     );
-    if (!context.mounted) return;
+    if (!context.mounted || found.error != null) return;
     final roomId = found.result;
     if (roomId == null) {
       goToDraftChat(context: context, path: path, contact: contact);
