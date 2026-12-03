@@ -10,17 +10,17 @@ from pathlib import Path
 SCRIPT_PATH = Path(__file__).resolve().parents[1] / "ci" / "check-java.sh"
 
 
-def fake_java(java_home, version_line):
+def fake_java(java_home, *lines):
     java = Path(java_home) / "bin" / "java"
     java.parent.mkdir(parents=True, exist_ok=True)
     # Java prints its version on stderr.
-    java.write_text(f"#!/bin/sh\necho '{version_line}' >&2\n")
+    echoes = "".join(f"echo '{line}' >&2\n" for line in lines)
+    java.write_text(f"#!/bin/sh\n{echoes}")
     java.chmod(0o755)
 
 
 class CheckJavaTest(unittest.TestCase):
     def setUp(self):
-        self.script_exists = SCRIPT_PATH.is_file()
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
@@ -37,11 +37,7 @@ class CheckJavaTest(unittest.TestCase):
             env=env, capture_output=True, text=True,
         )
 
-    def test_script_exists(self):
-        self.assertTrue(self.script_exists, f"missing {SCRIPT_PATH}")
-
     def assert_fails(self, result, *needles):
-        self.assertTrue(self.script_exists, f"missing {SCRIPT_PATH}")
         out = result.stdout + result.stderr
         self.assertNotEqual(result.returncode, 0, out)
         self.assertIn("::error::", out)
@@ -74,9 +70,24 @@ class CheckJavaTest(unittest.TestCase):
             with self.subTest(version_line):
                 home = self.root / f"jdk-ok-{abs(hash(version_line))}"
                 fake_java(home, version_line)
-                self.assertTrue(self.script_exists, f"missing {SCRIPT_PATH}")
                 result = self.run_script(home)
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_picked_up_line_does_not_hide_the_version_line(self):
+        home = self.root / "jdk-picked-up-ok"
+        fake_java(
+            home,
+            "Picked up JAVA_TOOL_OPTIONS: -Xmx2g",
+            'openjdk version "17.0.21" 2025-10-21',
+        )
+        result = self.run_script(home)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.strip(), 'openjdk version "17.0.21" 2025-10-21')
+
+    def test_picked_up_line_wrong_major_names_the_found_version(self):
+        home = self.root / "jdk-picked-up-bad"
+        fake_java(home, "Picked up JAVA_TOOL_OPTIONS: -Xmx2g", 'openjdk version "25.0.1"')
+        self.assert_fails(self.run_script(home), "25.0.1")
 
 
 if __name__ == "__main__":

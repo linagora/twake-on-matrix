@@ -15,7 +15,9 @@ fail() {
 [ -n "${JAVA_HOME:-}" ] || fail "JAVA_HOME is not set, Setup Java installed nothing"
 [ -x "$JAVA_HOME/bin/java" ] || fail "no java in JAVA_HOME ($JAVA_HOME)"
 
-version=$("$JAVA_HOME/bin/java" -version 2>&1) || fail "java -version failed"
-[[ $version =~ version\ \"${expected}[.\"] ]] || fail "found ${version%%$'\n'*}"
+output=$("$JAVA_HOME/bin/java" -version 2>&1) || fail "java -version failed"
+# JAVA_TOOL_OPTIONS adds a "Picked up ..." line before the version.
+version=$(grep -m1 ' version "' <<<"$output") || version=${output%%$'\n'*}
+[[ $version =~ version\ \"${expected}[.\"] ]] || fail "found $version"
 
-echo "${version%%$'\n'*}"
+echo "$version"

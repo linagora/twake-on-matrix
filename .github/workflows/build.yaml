@@ -7,6 +7,7 @@ name: Build
 
 env:
   FLUTTER_VERSION: 3.47.8
+  JAVA_VERSION: 17
   XCODE_VERSION: 27.2
 
 jobs:
@@ -60,14 +61,14 @@ jobs:
 
       - name: Setup Java
         if: matrix.os == 'android'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: "temurin" # See 'Supported distributions' for available options
-          java-version: "17"
+          java-version: ${{ env.JAVA_VERSION }}
 
       - name: Check Java version
         if: matrix.os == 'android'
-        run: bash scripts/ci/check-java.sh 17
+        run: bash scripts/ci/check-java.sh ${{ env.JAVA_VERSION }}
 
       - name: Select Xcode version
         if: matrix.os == 'ios'
