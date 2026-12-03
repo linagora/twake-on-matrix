@@ -62,23 +62,26 @@ String lineByLineMarkdown(String text) {
   var inFence = false;
   var previous = '';
   for (final line in text.split('\n')) {
-    var output = line;
-    if (_fenceLine.hasMatch(line)) {
-      inFence = !inFence;
-    } else if (!inFence && previous.trim().isNotEmpty) {
-      final underline = _setextUnderline.firstMatch(line);
-      if (_quoteLine.hasMatch(previous)) {
-        if (line.trim().isNotEmpty && !_quoteLine.hasMatch(line)) {
-          result.add('');
-        }
-      } else if (underline != null) {
-        output = '${underline[1]}\\${line.substring(underline[1]!.length)}';
-      }
-    }
-    result.add(output);
-    previous = _fenceLine.hasMatch(line) ? '' : line;
+    final isFence = _fenceLine.hasMatch(line);
+    if (isFence) inFence = !inFence;
+    final follows = !isFence && !inFence && previous.trim().isNotEmpty;
+    if (follows && _endsQuote(previous, line)) result.add('');
+    result.add(follows ? _escapeSetextUnderline(previous, line) : line);
+    previous = isFence ? '' : line;
   }
   return result.join('\n');
+}
+
+bool _endsQuote(String previous, String line) =>
+    _quoteLine.hasMatch(previous) &&
+    line.trim().isNotEmpty &&
+    !_quoteLine.hasMatch(line);
+
+String _escapeSetextUnderline(String previous, String line) {
+  final underline = _setextUnderline.firstMatch(line);
+  if (underline == null || _quoteLine.hasMatch(previous)) return line;
+  final indent = underline[1]!;
+  return '$indent\\${line.substring(indent.length)}';
 }
 
 /// Fixes double-encoded HTML entities inside `<code>` elements.
