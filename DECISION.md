@@ -936,7 +936,8 @@ clear. No server change.
   lapsed (60 s, at most 120 s, from the server time of the event), not naming
   other people only. Anything else that is a ring event shows nothing.
 - « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
-  you in General » for a group, with the avatar of a message notification.
+  you in General » for a group, « is calling you » for a group with no name,
+  with the avatar of a message notification.
 - It rings with the ringtone of D21, 28 s once: iOS plays a notification sound
   of less than 30 s, and does not loop it.
 - No « Answer » or « Decline » on the notification: a tap opens the room, where
