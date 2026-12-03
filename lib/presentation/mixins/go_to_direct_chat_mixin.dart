@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/presentation/extensions/client_extension.dart';
 
 mixin GoToDraftChatMixin {
   void onSearchItemTap({
@@ -41,11 +42,8 @@ mixin GoToDraftChatMixin {
       context,
       listen: false,
     ).read(matrixClientProvider);
-    final roomId = client.getDirectChatFromUserId(
-      contactPresentationSearch.matrixId!,
-    );
-    final room = roomId != null ? client.getRoomById(roomId) : null;
-    if (roomId == null || room?.isAbandonedDMRoom == true) {
+    final roomId = client.directChatToOpen(contactPresentationSearch.matrixId!);
+    if (roomId == null) {
       goToDraftChat(
         context: context,
         path: path,

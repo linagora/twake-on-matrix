@@ -30,6 +30,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/presentation/extensions/client_extension.dart';
 
 class ProfileInfoBody extends ConsumerStatefulWidget {
   const ProfileInfoBody({
@@ -113,9 +114,7 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
 
   void openNewChat() {
     if (user == null) return;
-    final roomId = ref
-        .read(matrixClientProvider)
-        .getDirectChatFromUserId(user!.id);
+    final roomId = ref.read(matrixClientProvider).directChatToOpen(user!.id);
 
     if (roomId == null) {
       if (!PlatformInfos.isMobile && widget.onNewChatOpen != null) {

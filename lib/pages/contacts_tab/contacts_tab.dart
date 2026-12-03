@@ -18,6 +18,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/presentation/extensions/client_extension.dart';
 
 class ContactsTab extends ConsumerStatefulWidget {
   final Widget? bottomNavigationBar;
@@ -98,9 +99,8 @@ class ContactsTabController extends ConsumerState<ContactsTab>
       goToSettingsProfile();
       return;
     }
-    final roomId = client.getDirectChatFromUserId(contact.matrixId!);
-    final room = roomId != null ? client.getRoomById(roomId) : null;
-    if (roomId == null || room?.isAbandonedDMRoom == true) {
+    final roomId = client.directChatToOpen(contact.matrixId!);
+    if (roomId == null) {
       goToDraftChat(context: context, path: path, contact: contact);
     } else {
       context.go('/$path/$roomId');

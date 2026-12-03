@@ -13,6 +13,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'settings_blocked_user.dart';
 
 class SettingsBlockedUsersView extends StatelessWidget {
@@ -108,9 +109,7 @@ class SettingsBlockedUsersView extends StatelessWidget {
   }) {
     return TwakeInkWell(
       onTap: () {
-        final roomId = controller.client.getDirectChatFromUserId(
-          profile.userId,
-        );
+        final roomId = controller.client.directChatToOpen(profile.userId);
         if (roomId == null) {
           if (profile.userId != controller.client.userID) {
             Router.neglect(
