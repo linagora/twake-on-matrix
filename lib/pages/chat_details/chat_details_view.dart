@@ -3,8 +3,6 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_app_bar.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
-import 'package:twake_chat/utils/dialog/twake_dialog.dart';
-import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -149,21 +147,7 @@ class _RemoveMembersButton extends StatelessWidget {
     final theme = Theme.of(context);
 
     return InkWell(
-      onTap: () async {
-        final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-          future: () => Future.wait(
-            controller.removeUsersChangeNotifier.usersList.map(
-              (user) => user.ban(),
-            ),
-          ),
-        );
-        if (result.error != null) {
-          TwakeSnackBar.show(context, result.error!.message);
-        }
-
-        await controller.onUpdateMembers();
-        controller.removeUsersChangeNotifier.unselectAllUsers();
-      },
+      onTap: controller.removeSelectedMembers,
       borderRadius: ChatDetailViewStyle.borderRadiusButton,
       child: Container(
         decoration: BoxDecoration(

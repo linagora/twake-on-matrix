@@ -4090,5 +4090,12 @@
   "@noMessageFound": {
     "type": "text",
     "placeholders": {}
+  },
+  "membersNotRemoved": "Could not remove {members}",
+  "@membersNotRemoved": {
+    "type": "text",
+    "placeholders": {
+      "members": {}
+    }
   }
 }
