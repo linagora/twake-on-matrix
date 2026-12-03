@@ -138,14 +138,15 @@ jobs:
         run: ../scripts/release-ios-testflight.sh
         working-directory: ${{ matrix.os }}
 
+      # The APK is only for the GitHub release, which a nightly does not have.
       - name: Build Android APK
-        if: matrix.os == 'android'
+        if: matrix.os == 'android' && !contains(github.ref_name, '-nightly.')
         env:
           SENTRY_RELEASE: ${{ steps.sentry_version.outputs.release }}
         run: ./scripts/release-android-apk.sh
 
       - uses: actions/upload-artifact@v4
-        if: matrix.os == 'android'
+        if: matrix.os == 'android' && !contains(github.ref_name, '-nightly.')
         with:
           name: twake-release-${{ matrix.os }}
           path: twake-${{ github.ref_name }}*
