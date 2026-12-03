@@ -13,6 +13,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/new_private_chat/widget/expansion_contact_list_tile.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
+import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 
 class ExpansionList extends StatelessWidget {
   final ValueNotifierCustom<Either<Failure, Success>>
@@ -146,36 +147,20 @@ class _IconTextTileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(16.0),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 8.0),
-        child: Material(
-          color: Colors.transparent,
-          child: SizedBox(
-            height: 56.0,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16.0),
-                  child: Icon(
-                    iconData,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                Text(
-                  text,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    letterSpacing: -0.15,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final colors = LinagoraSysColors.material();
+    return LinagoraAvatarListItem(
+      avatar: Container(
+        width: AvatarStyle.defaultSize,
+        height: AvatarStyle.defaultSize,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.primaryContainer,
         ),
+        child: Icon(iconData, color: colors.onPrimaryContainer),
       ),
+      title: text,
+      onTap: onPressed,
+      showDivider: false,
     );
   }
 }
