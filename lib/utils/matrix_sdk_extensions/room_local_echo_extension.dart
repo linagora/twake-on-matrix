@@ -103,10 +103,10 @@ extension RoomLocalEcho on Room {
   }) async {
     if (state == from) return;
     if (from == PushRuleState.dontNotify) {
-      await client.deletePushRule(PushRuleKind.override, id);
+      await _deletePushRule(PushRuleKind.override);
     }
     if (from == PushRuleState.mentionsOnly) {
-      await client.deletePushRule(PushRuleKind.room, id);
+      await _deletePushRule(PushRuleKind.room);
     }
     switch (state) {
       case PushRuleState.notify:
@@ -120,6 +120,15 @@ extension RoomLocalEcho on Room {
           [],
           conditions: [_roomCondition],
         );
+    }
+  }
+
+  // A retry after a half-done change finds the rule already deleted.
+  Future<void> _deletePushRule(PushRuleKind kind) async {
+    try {
+      await client.deletePushRule(kind, id);
+    } on MatrixException catch (e) {
+      if (e.error != MatrixError.M_NOT_FOUND) rethrow;
     }
   }
 

@@ -220,7 +220,7 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> toggleUnreadSelections() {
     final markUnread = anySelectedRoomNotMarkedUnread;
-    return runOptimistic(context, [
+    return _runOptimistic([
       for (final room in _selectedRooms)
         markUnread ? room.unreadChange() : room.readChange(),
     ]);
@@ -228,7 +228,7 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> toggleFavouriteRoom() {
     final makeFavourite = anySelectedRoomNotFavorite;
-    return runOptimistic(context, [
+    return _runOptimistic([
       for (final room in _selectedRooms)
         if (room.isFavourite != makeFavourite)
           room.favouriteChange(makeFavourite),
@@ -237,11 +237,20 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> toggleMutedSelections() {
     final newRuleState = pushRuleState;
-    return runOptimistic(context, [
+    return _runOptimistic([
       for (final room in _selectedRooms)
         if (room.pushRuleState != newRuleState)
           room.pushRuleChange(newRuleState),
     ]);
+  }
+
+  Future<void> _runOptimistic(List<OptimisticChange> changes) {
+    final client = activeClient;
+    return runOptimistic(
+      context,
+      changes,
+      canRetry: () => mounted && activeClient == client,
+    );
   }
 
   List<Room> get _selectedRooms => conversationSelectionNotifier.value
@@ -403,14 +412,14 @@ class ChatListController extends ConsumerState<ChatList>
     }
   }
 
-  Future<void> toggleRead(Room room) => runOptimistic(context, [
+  Future<void> toggleRead(Room room) => _runOptimistic([
     room.isUnreadWithThreads ? room.readChange() : room.unreadChange(),
   ]);
 
   Future<void> togglePin(Room room) =>
-      runOptimistic(context, [room.favouriteChange(!room.isFavourite)]);
+      _runOptimistic([room.favouriteChange(!room.isFavourite)]);
 
-  Future<void> toggleMuteRoom(Room room) => runOptimistic(context, [
+  Future<void> toggleMuteRoom(Room room) => _runOptimistic([
     room.pushRuleChange(
       room.isMuted ? PushRuleState.notify : PushRuleState.mentionsOnly,
     ),
