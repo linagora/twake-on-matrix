@@ -14,7 +14,6 @@ import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_style.dart';
 import 'package:twake_chat/presentation/enum/chat_list/chat_list_enum.dart';
@@ -24,6 +23,7 @@ import 'package:twake_chat/providers/room_list/folded_spaces_controller.dart';
 import 'package:twake_chat/providers/room_list/folders_controller.dart';
 import 'package:twake_chat/providers/room_list/room_list_providers.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -44,13 +44,10 @@ const wideSize = Size(1400, 900);
 /// Status bar of an iPhone with a notch, in logical pixels.
 const statusBar = 47.0;
 
-/// The phone header: app bar, new chat capsule gap, pills, status bar. No
-/// search field: on a phone the search lives in the bottom bar.
+/// The phone header: app bar, pills, status bar. No search field: on a phone
+/// the search lives in the bottom bar.
 const headerBlockHeight =
-    48 +
-    ChatListHeaderStyle.newChatCapsuleGap +
-    FilterPillsStyle.height +
-    statusBar;
+    TwakeAppBarStyle.phoneToolbarHeight + FilterPillsStyle.height + statusBar;
 
 /// What the Scaffold gives the appBar of a wide layout.
 const wideHeaderBlockHeight = 120 + RoomListFilterStyle.height + statusBar;

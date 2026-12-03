@@ -30,6 +30,7 @@ class TwakeHeader extends ConsumerStatefulWidget
   final Client client;
   final Widget? connectionStatusHeaderWidget;
   final List<Widget>? actions;
+  final List<Widget> capsuleActions;
 
   const TwakeHeader({
     super.key,
@@ -40,6 +41,7 @@ class TwakeHeader extends ConsumerStatefulWidget
     required this.onClickAvatar,
     this.connectionStatusHeaderWidget,
     this.actions,
+    this.capsuleActions = const [],
   });
 
   @override
@@ -147,6 +149,7 @@ class _TwakeHeaderState extends ConsumerState<TwakeHeader>
                 leadingWidth: responsive.isDesktop(context)
                     ? null
                     : TwakeHeaderStyle.accountAvatarLeadingWidth,
+                capsuleActions: widget.capsuleActions,
               )
             : AppBar(
                 backgroundColor: LinagoraSysColors.material().onPrimary,

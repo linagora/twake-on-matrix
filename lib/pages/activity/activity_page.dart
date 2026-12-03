@@ -9,6 +9,9 @@ import 'package:twake_chat/domain/activity/usecases/mark_room_read_use_case.prov
 import 'package:twake_chat/domain/activity/usecases/watch_activity_use_case.provider.dart';
 import 'package:twake_chat/domain/activity/usecases/watch_unread_mention_count_use_case.provider.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
+import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/watch_saved_activity_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/activity/activity_day_groups.dart';
 import 'package:twake_chat/pages/activity/activity_filter.dart';
@@ -18,6 +21,8 @@ import 'package:twake_chat/pages/activity/activity_search.dart';
 import 'package:twake_chat/pages/activity/activity_view_controller.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 /// THR-M-12: the tab that gathers what happened in the rooms of the user.
@@ -31,14 +36,43 @@ class ActivityPage extends ConsumerStatefulWidget {
 }
 
 class _ActivityPageState extends ConsumerState<ActivityPage> {
+  // Listened to rather than onChanged: a paste injected by the iOS menu sets the text without it.
   late final TextEditingController _search = TextEditingController(
     text: ref.read(activityViewControllerProvider).query,
-  );
+  )..addListener(_syncQuery);
+
+  void _syncQuery() {
+    if (ref.read(activityViewControllerProvider).query == _search.text) return;
+    ref.read(activityViewControllerProvider.notifier).search(_search.text);
+  }
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _actOn(ActivityItem item) => switch (item) {
+    ActivityItem(kind: ActivityKind.saved, :final eventId?) => _unsave(
+      item.roomId,
+      eventId,
+    ),
+    ActivityItem(kind: ActivityKind.unreadRoom) => _markRead(item.roomId),
+    _ => Future.value(),
+  };
+
+  Future<void> _unsave(String roomId, String eventId) async {
+    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    try {
+      await setMessageSaved.execute(
+        roomId: roomId,
+        eventId: eventId,
+        isSaved: false,
+      );
+    } on SavedMessagesException {
+      if (!mounted) return;
+      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+    }
   }
 
   Future<void> _markRead(String roomId) =>
@@ -108,7 +142,10 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     final isMobile = ContactsAppbarStyle.responsiveUtils.isMobile(context);
     final mentions = ref.watch(activityMentionsProvider);
     final reactions = ref.watch(activityReactionsProvider).value ?? const [];
-    final items = [...rooms, ...?mentions.value, ...reactions];
+    final saved = view.filter == ActivityFilter.saved
+        ? ref.watch(activitySavedProvider).value
+        : null;
+    final items = [...rooms, ...?mentions.value, ...reactions, ...?saved];
     final shown = searchActivity(
       items.where((item) => view.filter.includes(item.kind)),
       view.query,
@@ -154,13 +191,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           Container(
             height: ChatListHeaderStyle.searchBarContainerHeight,
             padding: ChatListHeaderStyle.searchInputPadding,
-            child: TextField(
+            alignment: Alignment.center,
+            child: LinagoraSearchBar(
               controller: _search,
-              textInputAction: TextInputAction.search,
-              onChanged: ref
-                  .read(activityViewControllerProvider.notifier)
-                  .search,
-              decoration: ChatListHeaderStyle.searchInputDecoration(context),
+              hintText: l10n.search,
+              clearTooltip: l10n.clear,
+              contextMenuBuilder: mobileTwakeContextMenuBuilder,
             ),
           ),
           FilterPills(
@@ -176,15 +212,28 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
                 ),
             ],
           ),
-          Expanded(
-            child: view.filter == ActivityFilter.mentions
-                ? _mentionsList(context, mentions, shown, view.filter)
-                : _list(context, shown, view.filter),
-          ),
+          Expanded(child: _filtered(context, view.filter, shown)),
         ],
       ),
     );
   }
+
+  Widget _filtered(
+    BuildContext context,
+    ActivityFilter filter,
+    Iterable<ActivityItem> shown,
+  ) => switch (filter) {
+    ActivityFilter.mentions => _mentionsList(
+      context,
+      ref.watch(activityMentionsProvider),
+      shown,
+      filter,
+    ),
+    ActivityFilter.saved
+        when ref.watch(activitySavedProvider) is AsyncLoading =>
+      const Center(child: CircularProgressIndicator()),
+    _ => _list(context, shown, filter),
+  };
 
   Widget _list(
     BuildContext context,
@@ -195,9 +244,15 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     if (entries.isEmpty) {
       return Center(
         child: Text(
-          filter == ActivityFilter.replies
-              ? L10n.of(context)!.activityNoThreadFollowed
-              : L10n.of(context)!.activityNothingToShow,
+          switch (filter) {
+            ActivityFilter.replies => L10n.of(
+              context,
+            )!.activityNoThreadFollowed,
+            ActivityFilter.saved => L10n.of(context)!.activityNothingSaved,
+            ActivityFilter.all ||
+            ActivityFilter.unread ||
+            ActivityFilter.mentions => L10n.of(context)!.activityNothingToShow,
+          },
           style: LinagoraTextStyle.material().bodyMedium.copyWith(
             color: LinagoraSysColors.material().secondary,
           ),
@@ -219,7 +274,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         ActivityItemEntry(:final item) => ActivityRow(
           item: item,
           onTap: () => openActivityItem(context, item),
-          onMarkRead: () => _markRead(item.roomId),
+          onAction: () => _actOn(item),
         ),
       },
     );

@@ -2,7 +2,6 @@ import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles/assign_roles.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles/assign_roles_search_state.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles/assign_roles_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/utils/user_extension.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -22,11 +21,12 @@ class AssignRolesView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
-        title: L10n.of(context)!.permissions,
+        title: l10n.permissions,
         centerTitle: true,
         withDivider: true,
         context: context,
@@ -78,7 +78,7 @@ class AssignRolesView extends StatelessWidget {
                         ),
                         const SizedBox(width: 8.0),
                         Text(
-                          L10n.of(context)!.demoteAdminsModerators,
+                          l10n.demoteAdminsModerators,
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
                                 color: LinagoraSysColors.material()
@@ -119,7 +119,7 @@ class AssignRolesView extends StatelessWidget {
                 ),
                 const SizedBox(width: 8.0),
                 Text(
-                  L10n.of(context)!.addAdminsOrModerators,
+                  l10n.addAdminsOrModerators,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     color: LinagoraSysColors.material().onSecondaryContainer,
                   ),
@@ -139,39 +139,13 @@ class AssignRolesView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: TextField(
+                  child: LinagoraSearchBar(
                     controller: controller.textEditingController,
-                    contextMenuBuilder: mobileTwakeContextMenuBuilder,
                     focusNode: controller.inputFocus,
-                    textInputAction: TextInputAction.search,
-                    autofocus: false,
-                    onTapOutside: (_) {
-                      controller.inputFocus.unfocus();
-                    },
-                    decoration:
-                        ChatListHeaderStyle.searchInputDecoration(
-                          context,
-                          prefixIconColor:
-                              LinagoraSysColors.material().tertiary,
-                        ).copyWith(
-                          hintStyle: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                color: LinagoraSysColors.material().tertiary,
-                              ),
-                          hintText: L10n.of(context)!.searchContacts,
-                          suffixIcon: ValueListenableBuilder(
-                            valueListenable: controller.textEditingController,
-                            builder: (context, value, child) =>
-                                value.text.isNotEmpty
-                                ? IconButton(
-                                    onPressed: () {
-                                      controller.textEditingController.clear();
-                                    },
-                                    icon: const Icon(Icons.close),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
+                    hintText: l10n.searchContacts,
+                    clearTooltip: l10n.clear,
+                    contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                    onTapOutside: (_) => controller.inputFocus.unfocus(),
                   ),
                 ),
                 Container(
@@ -185,7 +159,7 @@ class AssignRolesView extends StatelessWidget {
                     valueListenable: controller.membersNotifier,
                     builder: (context, members, child) {
                       return Text(
-                        L10n.of(context)!.adminsOfTheGroup(members.length),
+                        l10n.adminsOfTheGroup(members.length),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: LinagoraRefColors.material().neutral[40],
                         ),

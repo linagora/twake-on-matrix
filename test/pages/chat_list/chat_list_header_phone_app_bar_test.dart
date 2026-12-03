@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_account_avatar.dart';
 
@@ -13,7 +13,10 @@ void main() {
       await HeaderHarness.pump(tester, const HeaderView.phone());
 
       expect(
-        find.descendant(of: headerFinder, matching: find.byType(TextField)),
+        find.descendant(
+          of: headerFinder,
+          matching: find.byType(LinagoraSearchBar),
+        ),
         findsNothing,
       );
     });
@@ -23,7 +26,10 @@ void main() {
       await HeaderHarness.pump(tester, const HeaderView.wide());
 
       expect(
-        find.descendant(of: headerFinder, matching: find.byType(TextField)),
+        find.descendant(
+          of: headerFinder,
+          matching: find.byType(LinagoraSearchBar),
+        ),
         findsOneWidget,
       );
     });

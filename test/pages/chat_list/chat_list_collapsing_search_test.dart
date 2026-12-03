@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
@@ -338,7 +339,10 @@ void _otherStylesAndLayouts() {
 
       expect(find.byKey(_topField), findsNothing);
       expect(
-        find.descendant(of: headerFinder, matching: find.byType(TextField)),
+        find.descendant(
+          of: headerFinder,
+          matching: find.byType(LinagoraSearchBar),
+        ),
         findsOneWidget,
       );
     });

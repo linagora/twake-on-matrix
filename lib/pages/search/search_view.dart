@@ -4,7 +4,9 @@ import 'package:twake_chat/pages/search/recent_contacts_banner_widget.dart';
 import 'package:twake_chat/pages/search/recent_item_widget.dart';
 import 'package:twake_chat/pages/search/search.dart';
 import 'package:twake_chat/pages/search/search_external_contact.dart';
-import 'package:twake_chat/pages/search/search_text_field.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
+import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
+import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
 import 'package:twake_chat/pages/search/search_view_style.dart';
 import 'package:twake_chat/pages/search/server_search_view.dart';
 import 'package:twake_chat/presentation/model/search/presentation_server_side_empty_search.dart';
@@ -179,6 +181,7 @@ class SearchView extends StatelessWidget {
   }
 
   Widget _buildAppBarSearch(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return AppBar(
       toolbarHeight: SearchViewStyle.toolbarHeightSearch,
       backgroundColor: LinagoraSysColors.material().onPrimary,
@@ -188,15 +191,20 @@ class SearchView extends StatelessWidget {
         child: Row(
           children: [
             TwakeIconButton(
-              tooltip: L10n.of(context)!.back,
+              tooltip: l10n.back,
               icon: Icons.arrow_back_ios,
               onTap: () => Navigator.of(context).pop(),
             ),
             const SizedBox(width: 4.0),
             Expanded(
-              child: SearchTextField(
-                textEditingController: searchController.textEditingController,
+              child: LinagoraSearchBar(
+                controller: searchController.textEditingController,
+                autofocus: true,
+                hintText: l10n.search,
+                clearTooltip: l10n.clear,
                 onClear: searchController.onCloseSearchTapped,
+                contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                onTapOutside: (_) => dismissKeyboard(context),
               ),
             ),
           ],

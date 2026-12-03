@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
+import 'package:twake_chat/domain/spaces/room_list_filter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_builder.dart';
 import 'package:twake_chat/providers/room_list/folded_spaces_controller.dart';
@@ -51,6 +52,9 @@ void main() {
                 ),
               ),
               foldedSpacesControllerProvider.overrideWith(_NoFold.new),
+              shownRoomListFilterProvider.overrideWithValue(
+                const RoomListFilter.all(),
+              ),
             ],
           ),
           child: MaterialApp(

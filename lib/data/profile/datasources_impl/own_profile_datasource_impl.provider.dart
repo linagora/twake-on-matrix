@@ -5,6 +5,6 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 part 'own_profile_datasource_impl.provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 OwnProfileDatasource ownProfileDatasource(Ref ref) =>
     OwnProfileDatasourceImpl(ref.watch(activeMatrixClientProvider));

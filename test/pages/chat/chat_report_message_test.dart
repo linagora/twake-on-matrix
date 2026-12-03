@@ -230,6 +230,7 @@ void main() {
   Future<void> reportFromTheMessageMenu(WidgetTester tester) async {
     await tester.longPress(find.text('Hello'));
     await tester.pumpAndSettle();
+    await tapText(tester, 'More');
     await tapText(tester, 'Report');
   }
 

@@ -1,7 +1,14 @@
 import 'dart:async';
 
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
+import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
+import 'package:twake_chat/domain/seen_by/usecases/get_message_readers_usecase.provider.dart';
+import 'package:twake_chat/domain/seen_by/entities/seen_by_message.dart';
+import 'package:twake_chat/pages/chat/events/message/seen_by/seen_by_sheet.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/saved_messages/exceptions/saved_messages_exception.dart';
+import 'package:twake_chat/domain/saved_messages/usecases/set_message_saved_usecase.provider.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/reply_content_widget.dart';
@@ -83,7 +90,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   /// Null when "Start a thread" is not offered on this message.
   final void Function(Event)? onStartThread;
 
-  /// On the thread screen there is no quote reply.
+  /// On the thread screen: the voice playlist stays in the thread.
   final bool inThread;
   final void Function(Event)? onEdit;
   final void Function(BuildContext, Event)? onDelete;
@@ -196,6 +203,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       MessageContextMenuAction.select,
       MessageContextMenuAction.selectAll,
       MessageContextMenuAction.pin,
+      if (offersSeenBy(members.last)) MessageContextMenuAction.seenBy,
       if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
       if (members.every((member) => member.canDelete))
         MessageContextMenuAction.delete,
@@ -205,6 +213,14 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   static bool offersEditHistory(Event event, Timeline timeline) =>
       !event.redacted &&
       event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
+
+  static bool offersSeenBy(Event event) =>
+      !event.room.isDirectChat && event.status.isSent;
+
+  static List<String> newestLoadedEventIdsOf(Timeline timeline) =>
+      timeline.allowNewEvent
+      ? [for (final event in timeline.events) event.eventId]
+      : const [];
 
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
@@ -242,7 +258,7 @@ class _MessageContentWithTimestampBuilderState
     if (album == null) return _singleMessageContextMenu(event);
     return MessageContentWithTimestampBuilder.albumContextMenuOf(
       album,
-      canReply: event.room.canSendDefaultMessages,
+      canReply: ThreadRules.canQuoteReply(event),
       canReport: event.room.canReportContent,
       canEditCaption: album.last.canEditEvents(widget.matrixState),
       canStartThread: widget.onStartThread != null,
@@ -250,9 +266,7 @@ class _MessageContentWithTimestampBuilderState
   }
 
   List<MessageContextMenuAction> _singleMessageContextMenu(Event event) => [
-    if (ThreadRules.canQuoteReply(event, inThreadScreen: widget.inThread)) ...[
-      MessageContextMenuAction.reply,
-    ],
+    if (ThreadRules.canQuoteReply(event)) ...[MessageContextMenuAction.reply],
     if (widget.onStartThread != null) MessageContextMenuAction.startThread,
     MessageContextMenuAction.forward,
     MessageContextMenuAction.copy,
@@ -269,6 +283,12 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      _isSaved(event)
+          ? MessageContextMenuAction.unsave
+          : MessageContextMenuAction.save,
+    if (MessageContentWithTimestampBuilder.offersSeenBy(event))
+      MessageContextMenuAction.seenBy,
     if (PlatformInfos.isAndroid) ...[
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
@@ -277,6 +297,32 @@ class _MessageContentWithTimestampBuilderState
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  bool _isSaved(Event event) => ref
+      .read(savedMessagesRepositoryProvider)
+      .readSavedMessages()
+      .any(
+        (saved) =>
+            saved.isMessage(roomId: event.room.id, eventId: event.eventId),
+      );
+
+  Future<void> _setSaved(
+    BuildContext context,
+    Event event, {
+    required bool isSaved,
+  }) async {
+    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    try {
+      await setMessageSaved.execute(
+        roomId: event.room.id,
+        eventId: event.eventId,
+        isSaved: isSaved,
+      );
+    } on SavedMessagesException {
+      if (!context.mounted) return;
+      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+    }
+  }
 
   // TODO: [transitional]
   final UploadManager _uploadManager = getIt.get<UploadManager>();
@@ -407,7 +453,6 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
-  /// Wraps the message preview for a hero dialog with selection/scroll support.
   Widget _buildHeroPreviewMessage({
     required List<Event>? albumMembers,
     required String keyPrefix,
@@ -416,19 +461,15 @@ class _MessageContentWithTimestampBuilderState
     return Material(
       color: Colors.transparent,
       child: SelectionArea(
-        child: SingleChildScrollView(
-          primary: true,
-          physics: const ClampingScrollPhysics(),
-          child: _withAlbumScope(
-            albumMembers,
-            Builder(
-              builder: (context) => _messageBuilder(
-                key: ValueKey(
-                  '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
-                ),
-                context: context,
-                timelineText: timelineText,
+        child: _withAlbumScope(
+          albumMembers,
+          Builder(
+            builder: (context) => _messageBuilder(
+              key: ValueKey(
+                '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
               ),
+              context: context,
+              timelineText: timelineText,
             ),
           ),
         ),
@@ -553,6 +594,26 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
+  Future<void> _showSeenBy(BuildContext context, Event event) {
+    final getMessageReaders = ref.read(getMessageReadersUseCaseProvider);
+    final message = SeenByMessage(
+      roomId: event.room.id,
+      eventId: event.eventId,
+      senderId: event.senderId,
+      threadRootId: event.threadRootId,
+    );
+    return SeenBySheet.show(
+      context,
+      loadReaders: () => getMessageReaders.execute(
+        message,
+        loadedEventIdsNewestFirst:
+            MessageContentWithTimestampBuilder.newestLoadedEventIdsOf(
+              widget.timeline,
+            ),
+      ),
+    );
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -595,6 +656,12 @@ class _MessageContentWithTimestampBuilderState
         case 'pin':
           widget.onPin?.call(event);
           break;
+        case 'save':
+          unawaited(_setSaved(context, event, isSaved: true));
+          break;
+        case 'unsave':
+          unawaited(_setSaved(context, event, isSaved: false));
+          break;
         case 'saveToDownload':
           widget.saveToDownload?.call(event);
           break;
@@ -606,6 +673,9 @@ class _MessageContentWithTimestampBuilderState
           break;
         case 'editHistory':
           unawaited(_showEditHistory(context, event));
+          break;
+        case 'seenBy':
+          unawaited(_showSeenBy(context, event));
           break;
         case 'delete':
           widget.onDelete?.call(context, event);
@@ -656,8 +726,12 @@ class _MessageContentWithTimestampBuilderState
         widget.onDeleteAlbum?.call(context, targets);
       case MessageContextMenuAction.startThread:
         widget.onStartThread?.call(targets.single);
+      case MessageContextMenuAction.seenBy:
+        unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
           MessageContextMenuAction.editHistory ||
+          MessageContextMenuAction.save ||
+          MessageContextMenuAction.unsave ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;

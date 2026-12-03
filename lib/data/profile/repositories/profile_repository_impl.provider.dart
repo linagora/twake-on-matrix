@@ -8,7 +8,7 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 part 'profile_repository_impl.provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 ProfileRepository profileRepository(Ref ref) => ProfileRepositoryImpl(
   MatrixProfileDatasourceImpl(ref.watch(activeMatrixClientProvider)),
   ref.watch(accountProfilesDatasourceProvider),

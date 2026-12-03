@@ -5,13 +5,13 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
-import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 /// The phone tab bar: a capsule that hugs equal-width tabs and ignores the
 /// system text size, its labels shrinking instead of being cut.
@@ -40,8 +40,8 @@ class FloatingNavigationBar extends StatelessWidget {
   final Widget? searchSuffix;
 
   static const double height = 56;
-  static const double _innerPadding = 4;
-  static const double _minItemWidth = 82;
+  static const double innerPadding = 4;
+  static const double minItemWidth = 82;
   static const double _labelSpacing = 16;
   static const double _sideMargin = 16;
   static const double _topMargin = 8;
@@ -49,6 +49,7 @@ class FloatingNavigationBar extends StatelessWidget {
   static const double _homeIndicatorOverlap = 13;
   static const double _gestureBarGap = 8;
   static const double _searchGap = 8;
+  static const double _searchFieldInset = 8;
   static const Duration _searchDuration = Duration(milliseconds: 400);
 
   static TextStyle get _labelStyle => LinagoraTextStyle.material().labelMedium;
@@ -67,7 +68,7 @@ class FloatingNavigationBar extends StatelessWidget {
 
   double _itemWidth(BuildContext context, Iterable<String> labels) {
     final style = DefaultTextStyle.of(context).style.merge(_labelStyle);
-    return labels.fold(_minItemWidth, (widest, label) {
+    return labels.fold(minItemWidth, (widest, label) {
       final painter = TextPainter(
         text: TextSpan(text: label, style: style),
         textDirection: Directionality.of(context),
@@ -154,11 +155,11 @@ class FloatingNavigationBar extends StatelessWidget {
             final searchButtonRoom = hasSearch ? height + _searchGap : 0;
             final itemWidth = math.min(
               _itemWidth(context, labels),
-              (constraints.maxWidth - 2 * _innerPadding - searchButtonRoom) /
+              (constraints.maxWidth - 2 * innerPadding - searchButtonRoom) /
                   destinations.length,
             );
             final tabsCapsule = FloatingCapsule(
-              padding: const EdgeInsets.all(_innerPadding),
+              padding: const EdgeInsets.all(innerPadding),
               child: _Items(
                 destinations: destinations,
                 labels: labels,
@@ -171,7 +172,7 @@ class FloatingNavigationBar extends StatelessWidget {
               return Center(heightFactor: 1, child: tabsCapsule);
             }
             final tabsWidth =
-                itemWidth * destinations.length + 2 * _innerPadding;
+                itemWidth * destinations.length + 2 * innerPadding;
             final fieldWidth = constraints.maxWidth - _searchGap - height;
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -200,9 +201,12 @@ class FloatingNavigationBar extends StatelessWidget {
                               alignment: AlignmentDirectional.centerStart,
                               minWidth: fieldWidth,
                               maxWidth: fieldWidth,
-                              child: _SearchField(
-                                query: searchQuery!,
-                                suffix: searchSuffix,
+                              // Its own height, on the capsule's centre.
+                              child: Center(
+                                child: _SearchField(
+                                  query: searchQuery!,
+                                  suffix: searchSuffix,
+                                ),
                               ),
                             )
                           : IgnorePointer(
@@ -336,28 +340,19 @@ class _SearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
-    return TextField(
-      key: NavigationKeys.searchField.key,
-      controller: query,
-      autofocus: true,
-      // The theme's decoration would sit above the icon.
-      textAlignVertical: TextAlignVertical.center,
-      textInputAction: TextInputAction.search,
-      contextMenuBuilder: mobileTwakeContextMenuBuilder,
-      decoration: InputDecoration(
-        border: InputBorder.none,
-        hintText: l10n.search,
-        prefixIcon: Icon(Icons.search, color: colors.onSurface),
-        suffixIcon: ValueListenableBuilder(
-          valueListenable: query,
-          builder: (context, value, _) => value.text.isEmpty
-              ? suffix ?? const SizedBox.shrink()
-              : TwakeIconButton(
-                  tooltip: l10n.clear,
-                  icon: Icons.close,
-                  onTap: query.clear,
-                ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: FloatingNavigationBar._searchFieldInset,
+      ),
+      child: Center(
+        child: LinagoraSearchBar(
+          key: NavigationKeys.searchField.key,
+          controller: query,
+          autofocus: true,
+          hintText: l10n.search,
+          clearTooltip: l10n.clear,
+          trailing: suffix,
+          contextMenuBuilder: mobileTwakeContextMenuBuilder,
         ),
       ),
     );
@@ -383,8 +378,7 @@ class _Items extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height:
-          FloatingNavigationBar.height -
-          2 * FloatingNavigationBar._innerPadding,
+          FloatingNavigationBar.height - 2 * FloatingNavigationBar.innerPadding,
       width: itemWidth * destinations.length,
       child: Stack(
         children: [

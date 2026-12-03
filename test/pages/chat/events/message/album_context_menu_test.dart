@@ -7,15 +7,17 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import '../../../../lenient_database.dart';
 
 late Room _room;
+late Room _directRoom;
 
 Event _image(
   String id, {
   EventStatus status = EventStatus.synced,
   String? caption,
+  Room? room,
 }) => Event(
   senderId: '@bob:example.com',
   type: 'm.room.message',
-  room: _room,
+  room: room ?? _room,
   eventId: id,
   status: status,
   content: {
@@ -55,7 +57,10 @@ List<MessageContextMenuAction> _menuOf(
 );
 
 void main() {
-  setUpAll(() async => _room = await getLenientRoom('!menu:example.com'));
+  setUpAll(() async {
+    _room = await getLenientRoom('!menu:example.com');
+    _directRoom = await getLenientDirectRoom();
+  });
 
   test('an album without caption acts as one message, with no Copy', () {
     _setOwnPowerLevel(100);
@@ -67,6 +72,7 @@ void main() {
       MessageContextMenuAction.select,
       MessageContextMenuAction.selectAll,
       MessageContextMenuAction.pin,
+      MessageContextMenuAction.seenBy,
       // Platform.isXxx cannot be faked, so the expected menu follows the host:
       // the gallery exists on mobile only.
       if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
@@ -91,6 +97,22 @@ void main() {
       _menuOf([_image('a'), _image('b')]),
       isNot(contains(MessageContextMenuAction.delete)),
     );
+  });
+
+  test('an album in a group room offers Seen by', () {
+    expect(
+      _menuOf([_image('a'), _image('b')]),
+      contains(MessageContextMenuAction.seenBy),
+    );
+  });
+
+  test('an album in a direct room does not', () {
+    final members = [
+      _image('a', room: _directRoom),
+      _image('b', room: _directRoom),
+    ];
+
+    expect(_menuOf(members), isNot(contains(MessageContextMenuAction.seenBy)));
   });
 
   test('while one image is still sending, there is no album menu', () {

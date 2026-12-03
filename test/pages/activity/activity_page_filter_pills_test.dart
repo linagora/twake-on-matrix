@@ -110,17 +110,9 @@ void _pageTests() {
     expect(scaffold.backgroundColor, LinagoraSysColors.material().onPrimary);
   });
 
-  testWidgets('the search field is the rounded grey field of Chats', (
-    tester,
-  ) async {
+  testWidgets('the search field is the shared search bar', (tester) async {
     await _pumpPage(tester);
 
-    final decoration = tester
-        .widget<TextField>(find.byType(TextField))
-        .decoration!;
-    expect(decoration.filled, isTrue);
-    final border = decoration.border! as OutlineInputBorder;
-    expect(border.borderSide, BorderSide.none);
-    expect(border.borderRadius, BorderRadius.circular(24));
+    expect(find.byType(LinagoraSearchBar), findsOneWidget);
   });
 }

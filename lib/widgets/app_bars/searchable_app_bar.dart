@@ -37,6 +37,7 @@ class SearchableAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return AppBar(
       automaticallyImplyLeading: false,
       toolbarHeight: toolbarHeight,
@@ -75,7 +76,7 @@ class SearchableAppBar extends StatelessWidget {
                         }
                       }
                     },
-                    tooltip: L10n.of(context)!.back,
+                    tooltip: l10n.back,
                     paddingAll: 8.0,
                     margin: const EdgeInsets.symmetric(horizontal: 8.0),
                   ),
@@ -87,9 +88,10 @@ class SearchableAppBar extends StatelessWidget {
                     valueListenable: searchModeNotifier,
                     builder: (context, searchModeNotifier, child) {
                       if (searchModeNotifier) {
-                        return Padding(
-                          padding: const EdgeInsetsDirectional.only(top: 10.0),
-                          child: _textFieldBuilder(context),
+                        return _searchBar(
+                          context,
+                          onClear: closeSearchBar,
+                          clearTooltip: l10n.close,
                         );
                       }
                       return GestureDetector(
@@ -108,27 +110,12 @@ class SearchableAppBar extends StatelessWidget {
                     valueListenable: searchModeNotifier,
                     builder: (context, isSearchModeEnabled, child) {
                       if (isSearchModeEnabled) {
-                        return ValueListenableBuilder(
-                          valueListenable: textEditingController,
-                          builder: (context, value, child) {
-                            return value.text.isNotEmpty
-                                ? child!
-                                : const SizedBox.shrink();
-                          },
-                          child: TwakeIconButton(
-                            onTap: closeSearchBar,
-                            tooltip: L10n.of(context)!.close,
-                            icon: Icons.close,
-                            paddingAll:
-                                SearchableAppBarStyle.closeButtonPaddingAll,
-                            margin: SearchableAppBarStyle.closeButtonMargin,
-                          ),
-                        );
+                        return SearchableAppBarStyle.searchBarEndGap;
                       }
                       return TwakeIconButton(
                         icon: Icons.search,
                         onTap: openSearchBar,
-                        tooltip: L10n.of(context)!.search,
+                        tooltip: l10n.search,
                         paddingAll: 10.0,
                         margin: const EdgeInsets.symmetric(vertical: 10.0),
                       );
@@ -138,7 +125,7 @@ class SearchableAppBar extends StatelessWidget {
                   if (displayBackButton)
                     TwakeIconButton(
                       onTap: () => Navigator.of(context).pop(),
-                      tooltip: L10n.of(context)!.close,
+                      tooltip: l10n.close,
                       icon: Icons.close,
                       paddingAll: SearchableAppBarStyle.closeButtonPaddingAll,
                       margin: SearchableAppBarStyle.closeButtonMargin,
@@ -166,7 +153,7 @@ class SearchableAppBar extends StatelessWidget {
             if (!isFullScreen)
               Padding(
                 padding: SearchableAppBarStyle.textFieldWebPadding,
-                child: _textFieldBuilder(context),
+                child: _searchBar(context),
               ),
           ],
         ),
@@ -174,60 +161,21 @@ class SearchableAppBar extends StatelessWidget {
     );
   }
 
-  Widget _textFieldBuilder(BuildContext context) {
-    return RightClickFocus(
+  Widget _searchBar(
+    BuildContext context, {
+    VoidCallback? onClear,
+    String? clearTooltip,
+  }) {
+    final l10n = L10n.of(context)!;
+    return LinagoraSearchBar(
+      controller: textEditingController,
       focusNode: focusNode,
-      child: TextField(
-        onTapOutside: (event) {
-          dismissKeyboard(context);
-        },
-        focusNode: focusNode,
-        autofocus: true,
-        maxLines: SearchableAppBarStyle.textFieldMaxLines,
-        contextMenuBuilder: mobileTwakeContextMenuBuilder,
-        buildCounter:
-            (
-              BuildContext _, {
-              required int currentLength,
-              required int? maxLength,
-              required bool isFocused,
-            }) => const SizedBox.shrink(),
-        maxLength: SearchableAppBarStyle.textFieldMaxLength,
-        cursorHeight: 26,
-        scrollPadding: const EdgeInsets.all(0),
-        controller: textEditingController,
-        decoration: InputDecoration(
-          contentPadding: SearchableAppBarStyle.textFieldContentPadding,
-          isCollapsed: true,
-          hintText: hintText,
-          prefixIcon: !isFullScreen
-              ? Icon(
-                  Icons.search_outlined,
-                  color: Theme.of(context).colorScheme.onSurface,
-                )
-              : null,
-          suffixIcon: isFullScreen
-              ? const SizedBox.shrink()
-              : _clearButtonBuilder(context),
-          hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: LinagoraRefColors.material().neutral[60],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _clearButtonBuilder(BuildContext context) {
-    return ValueListenableBuilder<TextEditingValue>(
-      valueListenable: textEditingController,
-      builder: (context, value, _) {
-        if (value.text.isEmpty) return const SizedBox.shrink();
-        return TwakeIconButton(
-          onTap: textEditingController.clear,
-          tooltip: L10n.of(context)!.clear,
-          icon: Icons.close,
-        );
-      },
+      autofocus: true,
+      hintText: hintText ?? l10n.search,
+      clearTooltip: clearTooltip ?? l10n.clear,
+      onClear: onClear,
+      contextMenuBuilder: mobileTwakeContextMenuBuilder,
+      onTapOutside: (_) => dismissKeyboard(context),
     );
   }
 }

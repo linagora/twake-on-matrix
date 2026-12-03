@@ -4,6 +4,6 @@ import 'package:twake_chat/domain/profile/usecases/fetch_own_profile_usecase.dar
 
 part 'fetch_own_profile_usecase.provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 FetchOwnProfileUseCase fetchOwnProfileUseCase(Ref ref) =>
     FetchOwnProfileUseCase(ref.watch(profileRepositoryProvider));

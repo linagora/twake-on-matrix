@@ -1,7 +1,6 @@
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat_details/exceptions/exceptions.dart';
 import 'package:twake_chat/pages/chat_details/exceptions/exceptions_search_state.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/utils/user_extension.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -20,11 +19,12 @@ class ExceptionsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
-        title: L10n.of(context)!.exceptions,
+        title: l10n.exceptions,
         centerTitle: true,
         withDivider: true,
         context: context,
@@ -43,35 +43,13 @@ class ExceptionsView extends StatelessWidget {
           children: [
             Padding(
               padding: const EdgeInsets.all(16.0),
-              child: TextField(
+              child: LinagoraSearchBar(
                 controller: controller.textEditingController,
-                contextMenuBuilder: mobileTwakeContextMenuBuilder,
                 focusNode: controller.inputFocus,
-                textInputAction: TextInputAction.search,
                 autofocus: true,
-                decoration:
-                    ChatListHeaderStyle.searchInputDecoration(
-                      context,
-                      prefixIconColor: LinagoraSysColors.material().tertiary,
-                    ).copyWith(
-                      hintStyle: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(
-                            color: LinagoraSysColors.material().tertiary,
-                          ),
-                      hintText: L10n.of(context)!.enterAnEmailAddress,
-                      suffixIcon: ValueListenableBuilder(
-                        valueListenable: controller.textEditingController,
-                        builder: (context, value, child) =>
-                            value.text.isNotEmpty
-                            ? IconButton(
-                                onPressed: () {
-                                  controller.textEditingController.clear();
-                                },
-                                icon: const Icon(Icons.close),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
+                hintText: l10n.enterAnEmailAddress,
+                clearTooltip: l10n.clear,
+                contextMenuBuilder: mobileTwakeContextMenuBuilder,
               ),
             ),
             Container(

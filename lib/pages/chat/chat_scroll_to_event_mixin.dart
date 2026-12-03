@@ -736,7 +736,7 @@ extension ChatScrollToEventMixin on ChatController {
         eventId;
   }
 
-  Future<void> scrollToEventId(
+  Future<bool> scrollToEventId(
     String eventId, {
     bool highlight = true,
     bool allowContextualReload = true,
@@ -756,23 +756,23 @@ extension ChatScrollToEventMixin on ChatController {
     // heavy jump machinery (cacheExtent / seek / programmatic lock).
     // Skip physical scroll while a contextual/URL jump owns the controller.
     if (_shouldUseLiveTimelineScroll(probe)) {
-      if (_isProgrammaticScrolling) return;
+      if (_isProgrammaticScrolling) return false;
       _scrollToEventInLiveTimeline(probe);
-      return;
+      return true;
     }
 
-    await _jumpToEventWithContext(
-      ChatJumpRequest(
-        eventId: rowEventId,
-        requestedEventId: eventId,
-        generation: ++_scrollGeneration,
-        highlight: highlight,
-        allowContextualReload: allowContextualReload,
-      ),
+    final request = ChatJumpRequest(
+      eventId: rowEventId,
+      requestedEventId: eventId,
+      generation: ++_scrollGeneration,
+      highlight: highlight,
+      allowContextualReload: allowContextualReload,
     );
+    await _jumpToEventWithContext(request);
+    return _isJumpCurrent(request);
   }
 
   Future<void> scrollToEventIdAndHighlight(String eventId) async {
-    return await scrollToEventId(eventId, highlight: true);
+    await scrollToEventId(eventId, highlight: true);
   }
 }

@@ -955,7 +955,7 @@ packages:
     description:
       path: "."
       ref: master
-      resolved-ref: "333eb572c1b7c4a9116f30ccf1c70432798ab777"
+      resolved-ref: "379b8cd4dac0543e4c2d454ffcfeaa3ecf113d46"
       url: "https://github.com/linagora/emoji_mart.git"
     source: git
     version: "1.0.2"
@@ -1850,11 +1850,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.4.3"
-      resolved-ref: d92acf0810e6879db1e29b85f3bd4659115e584e
+      ref: "v0.4.4"
+      resolved-ref: "483039bf41ce4ae9ec96714e9535ae80af374461"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
-    version: "0.4.3"
+    version: "0.4.4"
   linkfy_text:
     dependency: "direct main"
     description:

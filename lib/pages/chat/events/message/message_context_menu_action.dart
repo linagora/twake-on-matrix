@@ -20,9 +20,56 @@ enum MessageContextMenuAction {
   /// Select mode with every image of an album.
   selectAll,
   pin,
+  save,
+  unsave,
+  seenBy,
   saveToDownload,
   saveToGallery,
   trySendAgain;
+
+  static List<List<MessageContextMenuAction>> pagesOf(
+    List<MessageContextMenuAction> actions,
+  ) {
+    final morePage = [
+      ...actions.where(
+        (action) =>
+            action.isOnMorePage && action != MessageContextMenuAction.report,
+      ),
+      ...actions.where((action) => action == MessageContextMenuAction.report),
+    ];
+    if (morePage.isEmpty) return [actions];
+    final everyPage = actions.where((action) => action.isOnEveryPage);
+    final firstPage = actions.where(
+      (action) => !action.isOnMorePage && !action.isOnEveryPage,
+    );
+    return [
+      [...firstPage, ...everyPage],
+      [...morePage, ...everyPage],
+    ];
+  }
+
+  bool get isOnMorePage => switch (this) {
+    MessageContextMenuAction.copyLink ||
+    MessageContextMenuAction.editHistory ||
+    MessageContextMenuAction.seenBy ||
+    MessageContextMenuAction.save ||
+    MessageContextMenuAction.unsave ||
+    MessageContextMenuAction.pin ||
+    MessageContextMenuAction.select ||
+    MessageContextMenuAction.selectAll ||
+    MessageContextMenuAction.saveToDownload ||
+    MessageContextMenuAction.saveToGallery ||
+    MessageContextMenuAction.report => true,
+    MessageContextMenuAction.reply ||
+    MessageContextMenuAction.startThread ||
+    MessageContextMenuAction.forward ||
+    MessageContextMenuAction.copy ||
+    MessageContextMenuAction.edit ||
+    MessageContextMenuAction.trySendAgain ||
+    MessageContextMenuAction.delete => false,
+  };
+
+  bool get isOnEveryPage => this == MessageContextMenuAction.delete;
 
   void onTap(BuildContext context) {
     switch (this) {
@@ -52,6 +99,15 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.pin:
         Navigator.of(context).pop('pin');
+        break;
+      case MessageContextMenuAction.save:
+        Navigator.of(context).pop('save');
+        break;
+      case MessageContextMenuAction.unsave:
+        Navigator.of(context).pop('unsave');
+        break;
+      case MessageContextMenuAction.seenBy:
+        Navigator.of(context).pop('seenBy');
         break;
       case MessageContextMenuAction.saveToDownload:
         Navigator.of(context).pop('saveToDownload');
@@ -94,6 +150,12 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.selectAllImages;
       case MessageContextMenuAction.pin:
         return event.isPinned ? L10n.of(context)!.unpin : L10n.of(context)!.pin;
+      case MessageContextMenuAction.save:
+        return L10n.of(context)!.saveMessage;
+      case MessageContextMenuAction.unsave:
+        return L10n.of(context)!.unsaveMessage;
+      case MessageContextMenuAction.seenBy:
+        return L10n.of(context)!.seenBy;
       case MessageContextMenuAction.saveToDownload:
         return L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
@@ -136,6 +198,12 @@ enum MessageContextMenuAction {
         return Icons.library_add_check_outlined;
       case MessageContextMenuAction.pin:
         return event.isPinned ? null : Icons.push_pin_outlined;
+      case MessageContextMenuAction.save:
+        return Icons.bookmark_border;
+      case MessageContextMenuAction.unsave:
+        return Icons.bookmark;
+      case MessageContextMenuAction.seenBy:
+        return Icons.done_all;
       case MessageContextMenuAction.saveToDownload:
         return Icons.download_outlined;
       case MessageContextMenuAction.saveToGallery:
@@ -162,11 +230,14 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
       case MessageContextMenuAction.editHistory:
+      case MessageContextMenuAction.seenBy:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
       case MessageContextMenuAction.report:
       case MessageContextMenuAction.select:
       case MessageContextMenuAction.selectAll:
+      case MessageContextMenuAction.save:
+      case MessageContextMenuAction.unsave:
       case MessageContextMenuAction.saveToDownload:
       case MessageContextMenuAction.saveToGallery:
       case MessageContextMenuAction.delete:

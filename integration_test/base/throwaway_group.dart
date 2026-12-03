@@ -10,11 +10,13 @@ const _timeout = Duration(seconds: 30);
 
 /// Runs [body] in a private group made for the test with [invite] invited,
 /// opened on Group info. Whatever happens, every invite still pending is
-/// retracted and every ban lifted, then the group is left.
+/// retracted and every ban lifted, for [invite] and for the [invitedLater]
+/// users [body] invites itself, then the group is left.
 Future<void> runInThrowawayGroup(
   BaseTestScenario scenario, {
   required String titlePrefix,
   required List<String> invite,
+  List<String> invitedLater = const [],
   required Future<void> Function(Room room) body,
 }) async {
   final $ = scenario.$;
@@ -40,7 +42,7 @@ Future<void> runInThrowawayGroup(
     passed = true;
   } finally {
     (Object, StackTrace)? cleanupError;
-    for (final userId in invite) {
+    for (final userId in [...invite, ...invitedLater]) {
       try {
         await _undoMembership(client, roomId, userId);
       } catch (error, stackTrace) {

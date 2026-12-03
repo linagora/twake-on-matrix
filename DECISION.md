@@ -738,6 +738,20 @@ wired: a thin search field at the top of the list that scrolls away, the bottom
 button showing once it has. A follow-up personalization pull request is to wire
 it.
 
+## D38. A thread offers the quote reply (decided by Clément, 2026-11-26)
+
+A message of the thread screen offers « Reply » as a message of a chat does:
+in the long-press menu, the web context and hover menus, the selection bar
+and the swipe, to a member allowed to send messages. What is sent while
+replying stays in the thread (`rel_type: m.thread`, the root as `event_id`)
+and quotes the chosen message (`m.in_reply_to`, `is_falling_back: false`).
+Files and Drive links sent while replying quote too. Without a quote, the
+message still follows the last event of the thread.
+
+Twake Space Chat does the same since its D801 (2026-11-25). Replaces the
+earlier rule « a thread has no quote reply » (THR-M-04, written in the tests
+of #3606); no earlier entry of this file said it.
+
 ## D39. Personalization: display options in Settings, kept on the device (proposed by Clément, 2026-11-27)
 
 Settings › Personalization holds the display options of Twake Space Chat: chat
@@ -775,4 +789,60 @@ or the thin field at the top of the list, which scrolls away and leaves the
 button in the bar (`ChatListSearchStyle.collapsing`, D37). A wide screen keeps
 its header search and is not asked.
 
+With the compact density, only the tiles of the Settings root menu (the left
+column on a wide screen) become compact. Security and every other Settings
+sub-page keep the comfortable tiles. Decided by Clément, 2026-12-02.
+
 Out of scope: dark mode (a later step, id `theme` kept).
+
+## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
+
+The mobile app asks for the notification permission once, at the first start.
+After a refusal nothing told the user that messages would no longer reach
+them (#2081). The chat list now shows a banner at the top of the list, under
+the header:
+
+- it shows while the system permission of the app is not granted, on iOS and
+  Android only. The permission is read again each time the app comes back to
+  the front, so the banner goes as soon as notifications are allowed in the
+  system settings;
+- « Turn on » asks for the permission when the system can still show its
+  dialog; when it can no longer (iOS after a first refusal, Android after
+  « Don't allow » twice), it opens the settings of the app;
+- « Not now » hides it for 7 days on this device, for every account. It comes
+  back after that while the permission is still off.
+
+On iOS the banner already shows at the first start, behind the system dialog
+that asks for the permission. Its text: « Notifications are turned off »,
+« Turn them on so you don't miss any message. », with « Not now » and
+« Turn on ».
+
+## D42. Every page has the same header (decided by Johann, 2026-11-30; extends D27)
+
+The phone screens did not share a header: Chats was white with the pen in a
+capsule, Contacts a tinted strip with a bare blue icon, Activity a large title
+with a text button, the settings a tinted bar with a line under it. On a phone
+(one column, narrower than 905 px), every page now has one header, the one D27
+gave the chat list:
+
+- **Background**: white, the same white as the list under it. A page with a
+  grey body (a profile, the QR code) keeps a white header.
+- **Height**: 56 pt, the height of the bar of the chat list in selection.
+- **Title**: centred, 17 pt semi-bold, on the tabs too: no large title.
+  A count may follow it (Activity).
+- **No divider** under the header, at rest or scrolled.
+- **Icon actions**: each in the small floating capsule of the new chat pen
+  (D27), 16 pt from the edge, whatever the icon: the pen of Chats, adding a
+  contact, marking all of Activity as read (a double check icon, its name read
+  by screen readers), and any search or menu icon left in a header.
+- **Text actions** of a page opened from another (« Edit », « Save ») stay
+  text buttons.
+- **Search**: under the title on Contacts and Activity, in the bottom bar on
+  Chats (D37). The pickers (new chat, members, forward, share) keep their
+  search icon, now in a capsule: a tap still turns the title into the field.
+
+Wide layouts keep their headers.
+
+Choices made without the design team: the Figma files could not be read when
+this was decided; the rules follow D27 and the web client (Twake Space Chat),
+except its large title on the left, which Johann declined on 2026-11-24.

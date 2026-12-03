@@ -1545,6 +1545,17 @@
       "username2": {}
     }
   },
+  "seenBy": "Seen by",
+  "nobodyHasSeenThisMessage": "Nobody has seen this message yet",
+  "seenByLastSeen": "Last seen {time}",
+  "@seenByLastSeen": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "send": "Send",
   "@send": {
     "type": "text",
@@ -2965,12 +2976,28 @@
       "name": {}
     }
   },
-  "addSubspaceTo": "Add subspace to {name}",
-  "@addSubspaceTo": {
+  "spaceRoomCount": "{count, plural, =1{1 room} other{{count} rooms}}",
+  "@spaceRoomCount": {
     "type": "text",
     "placeholders": {
-      "name": {}
+      "count": {
+        "type": "int"
+      }
     }
+  },
+  "spaceUnreadCount": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "@spaceUnreadCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceAddRoom": "Add a room",
+  "@spaceAddRoom": {
+    "type": "text",
+    "placeholders": {}
   },
   "joinWithMembers": "{count, plural, =1{Join · 1 member} other{Join · {count} members}}",
   "@joinWithMembers": {
@@ -3083,11 +3110,6 @@
   },
   "spaceLeaveSubtitle": "The space and its chats will still remain after you left",
   "@spaceLeaveSubtitle": {
-    "type": "text",
-    "placeholders": {}
-  },
-  "spaceMentioned": "You were mentioned",
-  "@spaceMentioned": {
     "type": "text",
     "placeholders": {}
   },
@@ -4019,5 +4041,77 @@
   "@seeOlderMessages": {
     "type": "text",
     "placeholders": {}
+  },
+  "saveMessage": "Save",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Remove from saved",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Saved",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "saved",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Message not in the history loaded here.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Nothing saved yet.",
+  "@activityNothingSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "notificationsAreOff": "Notifications are turned off",
+  "@notificationsAreOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOnNotificationsToNotMissMessages": "Turn them on so you don't miss any message.",
+  "@turnOnNotificationsToNotMissMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOn": "Turn on",
+  "@turnOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToDate": "Jump to date",
+  "@jumpToDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToStart": "Jump to start",
+  "@jumpToStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageOnOrAfterThisDate": "No message on or after this date",
+  "@noMessageOnOrAfterThisDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageFound": "No message found",
+  "@noMessageFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "membersNotRemoved": "Could not remove {members}",
+  "@membersNotRemoved": {
+    "type": "text",
+    "placeholders": {
+      "members": {}
+    }
   }
 }
