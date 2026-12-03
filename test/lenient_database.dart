@@ -19,3 +19,14 @@ Future<Room> getLenientRoom(String id) async {
   final client = await getClient(database: LenientDatabase());
   return Room(client: client, id: id, membership: Membership.join);
 }
+
+Future<Room> getLenientDirectRoom() async {
+  final room = await getLenientRoom('!direct:example.com');
+  room.client.accountData['m.direct'] = BasicEvent(
+    type: 'm.direct',
+    content: {
+      '@alice:example.com': [room.id],
+    },
+  );
+  return room;
+}

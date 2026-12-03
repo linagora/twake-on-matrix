@@ -24,6 +24,25 @@ void main() {
     ]);
   });
 
+  test('Seen by goes to the second page, after Pin', () {
+    final pages = MessageContextMenuAction.pagesOf(const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.seenBy,
+      MessageContextMenuAction.delete,
+    ]);
+
+    expect(pages.first, const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.delete,
+    ]);
+    expect(pages.last, const [
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.seenBy,
+      MessageContextMenuAction.delete,
+    ]);
+  });
+
   test('a menu without Report keeps the second page order', () {
     final pages = MessageContextMenuAction.pagesOf(const [
       MessageContextMenuAction.reply,

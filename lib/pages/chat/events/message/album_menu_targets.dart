@@ -11,6 +11,7 @@ class AlbumMenuTargets {
     MessageContextMenuAction.reply: _Target.first,
     MessageContextMenuAction.pin: _Target.first,
     MessageContextMenuAction.startThread: _Target.caption,
+    MessageContextMenuAction.seenBy: _Target.caption,
     MessageContextMenuAction.copy: _Target.caption,
     MessageContextMenuAction.edit: _Target.caption,
     MessageContextMenuAction.select: _Target.pressed,

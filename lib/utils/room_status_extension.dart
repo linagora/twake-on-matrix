@@ -75,12 +75,22 @@ extension RoomStatusExtension on Room {
   /// on; a receipt on an event [indexById] does not hold is left out.
   Map<String, int> _newestReadIndexByUser(Map<String, int> indexById) {
     final newest = <String, int>{};
+    final ignoredUsers = client.ignoredUsers;
     for (final MapEntry(:key, :value) in _receipts) {
       final index = indexById[value.eventId];
-      if (index == null) continue;
+      if (index == null || _isHiddenReader(key, ignoredUsers)) continue;
       newest[key] = min(newest[key] ?? index, index);
     }
     return newest;
+  }
+
+  bool _isHiddenReader(String userId, List<String> ignoredUsers) {
+    if (ignoredUsers.contains(userId)) return true;
+    final membership = getState(
+      EventTypes.RoomMember,
+      userId,
+    )?.content['membership'];
+    return membership == 'leave' || membership == 'ban';
   }
 
   /// For each index of [events] (newest first), the id of the newest own

@@ -33,6 +33,7 @@ void main() {
     Map<String, String> receipts = const {},
     Map<String, String> mainThreadReceipts = const {},
     String? ownReceipt,
+    Map<String, String> memberships = const {},
   }) {
     LatestReceiptStateForTimeline forTimeline(Map<String, String> others) =>
         LatestReceiptStateForTimeline(
@@ -61,7 +62,7 @@ void main() {
           senderId: userId,
           stateKey: userId,
           type: EventTypes.RoomMember,
-          content: {'membership': 'join'},
+          content: {'membership': memberships[userId] ?? 'join'},
           originServerTs: DateTime.fromMillisecondsSinceEpoch(0),
           room: room,
         ),
@@ -437,6 +438,26 @@ void main() {
       final room = buildRoom(receipts: {userA: r'$unknown'});
 
       expect(shape(room.readersStoppedAtByEvent(conversation(room))), {});
+    });
+
+    test('readersStoppedAtByEvent leaves out ignored users', () {
+      when(client.ignoredUsers).thenReturn([userB]);
+      final room = buildRoom(receipts: {userA: ownText, userB: ownText});
+
+      expect(shape(room.readersStoppedAtByEvent(conversation(room))), {
+        ownText: [userA],
+      });
+    });
+
+    test('readersStoppedAtByEvent leaves out users who left', () {
+      final room = buildRoom(
+        receipts: {userA: ownText, userB: ownText},
+        memberships: {userA: 'leave'},
+      );
+
+      expect(shape(room.readersStoppedAtByEvent(conversation(room))), {
+        ownText: [userB],
+      });
     });
 
     test('their messages are never keys: only my events hold readers', () {
