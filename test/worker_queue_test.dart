@@ -205,24 +205,25 @@ void _duplicateIdSpecs() {
   );
 }
 
-/// Task 1 is processing at 1 s, the tasks with the [removedIds] are removed
-/// from the queue and only the [expected] tasks run. Task n has id n - 1.
+/// The tasks removed from the queue, and the queue left after the removal:
+/// its length and the id of its head (null when it is empty).
+typedef _Removal = ({List<String> ids, int length, String? head});
+
+/// Task 1 is processing at 1 s, the [removal] happens and only the [expected]
+/// tasks run. Task n has id n - 1.
 void _removeTest(
   String description,
   int count,
-  List<String> removedIds,
+  _Removal removal,
   List<int> expected,
 ) {
   _queueTest(description, (time, queue, log) {
     _addAll(queue, _tasks(log, count, idOf: (n) => '${n - 1}'));
     time.elapse(const Duration(seconds: 1));
 
-    removedIds.forEach(queue.clearTaskInQueue);
-    expect(queue.queue.length, expected.length - 1);
-    expect(
-      queue.queue.firstOrNull?.id,
-      expected.length > 1 ? '${expected[1] - 1}' : null,
-    );
+    removal.ids.forEach(queue.clearTaskInQueue);
+    expect(queue.queue.length, removal.length);
+    expect(queue.queue.firstOrNull?.id, removal.head);
 
     _expectFinal(time, log, expected);
   });
@@ -256,7 +257,7 @@ void _removeSpecs() {
       SHOULD the queue executes task except the removed task
     ''',
     2,
-    ['1'],
+    (ids: ['1'], length: 0, head: null),
     [1],
   );
 
@@ -268,7 +269,7 @@ void _removeSpecs() {
       SHOULD the queue executes task except the removed task
     ''',
     4,
-    ['1', '2'],
+    (ids: ['1', '2'], length: 1, head: '3'),
     [1, 4],
   );
 
@@ -280,7 +281,7 @@ void _removeSpecs() {
       SHOULD the queue executes task except the removed task
     ''',
     4,
-    ['1', '2', '3'],
+    (ids: ['1', '2', '3'], length: 0, head: null),
     [1],
   );
 }
