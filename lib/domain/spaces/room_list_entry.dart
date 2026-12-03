@@ -13,6 +13,9 @@ abstract class RoomListEntry with _$RoomListEntry {
     Uri? avatar,
     @Default(RoomKind.group) RoomKind kind,
 
+    /// A direct chat the other person left.
+    @Default(false) bool isPeerGone,
+
     /// An invitation is listed but holds nothing yet.
     @Default(true) bool isJoined,
 
