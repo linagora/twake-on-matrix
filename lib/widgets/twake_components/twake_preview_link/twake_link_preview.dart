@@ -2,6 +2,7 @@ import 'package:twake_chat/pages/chat/events/formatted_text_widget.dart';
 import 'package:twake_chat/presentation/mixins/linkify_mixin.dart';
 import 'package:twake_chat/presentation/widget_keys/link_preview_keys.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/twake_components/twake_preview_link/twake_link_preview_item.dart';
 import 'package:twake_chat/widgets/twake_components/twake_preview_link/twake_link_view.dart';
@@ -40,7 +41,7 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
     return TwakeLinkView(
       key: twakeLinkViewKey,
       firstValidUrl: firstValidUrl,
-      body: event.formattedText.isNotEmpty
+      body: event.formattedText.isNotEmpty || event.isRoomMention
           ? FormattedTextWidget(
               event: event,
               linkStyle: linkStyle,
