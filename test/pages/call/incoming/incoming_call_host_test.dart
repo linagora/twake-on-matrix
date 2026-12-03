@@ -70,6 +70,7 @@ class _Host {
 
 Future<_Host> _pumpHost(WidgetTester tester) async {
   final host = _Host();
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final navigatorKey = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     ProviderScope(
@@ -175,6 +176,7 @@ void _notificationTests() {
 
     // Assert
     expect(cancelled, isEmpty);
+    expect(host.players, isEmpty);
   });
 
   testWidgets('theAppBackOnScreenWhileItRings_stopsItsPushNotification', (
@@ -193,6 +195,7 @@ void _notificationTests() {
 
     // Assert
     expect(cancelled, _cancelOfTheRing);
+    expect(host.players.single.calls.last, 'play');
   });
 }
 

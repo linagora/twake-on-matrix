@@ -262,9 +262,11 @@ void main() {
     Future<bool> shouldAsk(
       SharedPreferences store, {
       bool canUseFullScreen = false,
+      bool isRinging = false,
     }) => CallRingNotification.shouldAskForFullScreen(
       store,
       canUseFullScreen: () async => canUseFullScreen,
+      isRinging: () => isRinging,
     );
 
     test('noRingFromAPushYet_doesNotAsk', () async {
@@ -284,6 +286,20 @@ void main() {
       // Assert
       expect(first, isTrue);
       expect(second, isFalse);
+    });
+
+    test('whileACallRings_waitsForALaterResume', () async {
+      // Arrange
+      final store = await prefs({});
+      await CallRingNotification.markNotified(store);
+
+      // Act
+      final whileRinging = await shouldAsk(store, isRinging: true);
+      final later = await shouldAsk(store);
+
+      // Assert
+      expect(whileRinging, isFalse);
+      expect(later, isTrue);
     });
 
     test('aRingFromAPush_withTheFullScreenAllowed_doesNotAsk', () async {

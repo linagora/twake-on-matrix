@@ -46,14 +46,16 @@ abstract final class CallRingNotification {
       store.setBool(SettingKeys.callRingNotified, true);
 
   /// Once, after a call rang from a push, while Android does not allow the
-  /// full screen. Asking counts as asked.
+  /// full screen, and not over a ring. Asking counts as asked.
   static Future<bool> shouldAskForFullScreen(
     SharedPreferences store, {
     required Future<bool> Function() canUseFullScreen,
+    required bool Function() isRinging,
   }) async {
     if (store.getBool(SettingKeys.callRingNotified) != true) return false;
     if (store.getBool(SettingKeys.callFullScreenAsked) == true) return false;
     if (await canUseFullScreen()) return false;
+    if (isRinging()) return false;
     await store.setBool(SettingKeys.callFullScreenAsked, true);
     return true;
   }

@@ -70,7 +70,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _onResume() {
-    _stopPushRing(ref.read(incomingCallControllerProvider));
+    _onState(ref.read(incomingCallControllerProvider));
     // A call may ring from a push while the app is in the background.
     if (PlatformInfos.isAndroid) unawaited(_askForFullScreen());
   }
@@ -92,6 +92,10 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
     final shouldAsk = await CallRingNotification.shouldAskForFullScreen(
       await SharedPreferences.getInstance(),
       canUseFullScreen: AndroidCallScreen.canUseFullScreenIntent,
+      // The dialog would cover the ring, and Allow would leave it.
+      isRinging: () =>
+          mounted &&
+          ref.read(incomingCallControllerProvider) is IncomingCallRinging,
     );
     if (!shouldAsk || !mounted || !context.mounted) return;
     final l10n = L10n.of(context)!;
@@ -121,11 +125,13 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   void _onState(IncomingCallState state) {
     _stopPushRing(state);
     final rings = state is IncomingCallRinging && !state.isInCall;
-    if (rings) {
-      unawaited(_startRing());
-    } else {
+    if (!rings) {
       _stopRing();
+      return;
     }
+    // Off screen its push notification rings it; the app rings on resume.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!CallRingNotification.isOffScreen(lifecycle)) unawaited(_startRing());
   }
 
   Future<void> _startRing() async {
