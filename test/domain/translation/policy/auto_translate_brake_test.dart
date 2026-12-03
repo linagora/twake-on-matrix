@@ -73,4 +73,16 @@ void main() {
     clock.current = t0.add(const Duration(seconds: 60));
     expect(brake.admit('after'), isTrue);
   });
+
+  test('says it is paused until the window ends', () {
+    var now = DateTime.utc(2026, 12, 1, 10);
+    final brake = AutoTranslateBrake(now: () => now);
+
+    expect(brake.isPaused, isFalse);
+    brake.pause();
+    expect(brake.isPaused, isTrue);
+
+    now = now.add(AutoTranslateBrake.window);
+    expect(brake.isPaused, isFalse);
+  });
 }

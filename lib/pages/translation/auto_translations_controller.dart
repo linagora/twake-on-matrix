@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
@@ -40,9 +42,10 @@ class AutoTranslationsController extends _$AutoTranslationsController {
     final language = _languageToAsk(room, message);
     if (language == null) return;
     final turn = _turn;
-    _queue = _queue.then(
+    final job = _queue.then(
       (_) => _translate(turn, room: room, message: message, language: language),
     );
+    _queue = job.then<void>((_) {}, onError: Zone.current.handleUncaughtError);
   }
 
   void keepOriginal(String eventId) {
@@ -75,7 +78,7 @@ class AutoTranslationsController extends _$AutoTranslationsController {
     required TranslatableMessage message,
     required TranslationLanguage language,
   }) async {
-    if (_stateOf(turn) == null) return;
+    if (_stateOf(turn) == null || !_stillWanted(turn, language)) return;
     try {
       final translation = await ref
           .read(silentTranslateMessageUseCaseProvider)
@@ -87,6 +90,10 @@ class AutoTranslationsController extends _$AutoTranslationsController {
       return;
     }
   }
+
+  bool _stillWanted(_Turn turn, TranslationLanguage language) =>
+      !turn.brake.isPaused &&
+      ref.read(autoTranslateSettingProvider).value?.language == language;
 
   void _store(_Turn turn, MessageTranslation translation) {
     final current = _stateOf(turn);

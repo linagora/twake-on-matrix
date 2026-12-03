@@ -74,9 +74,7 @@ class _Harness {
     container = ProviderContainer.test(
       overrides: [
         scribeSourceProvider.overrideWithValue(source),
-        autoTranslateSettingProvider.overrideWithValue(
-          AsyncData(AutoTranslateSetting(language: language)),
-        ),
+        autoTranslateSettingProvider.overrideWith((ref) => settings.stream),
         driveSessionProvider.overrideWithBuild(
           (ref, notifier) => holdsSession ? session : null,
         ),
@@ -84,9 +82,12 @@ class _Harness {
         autoTranslateClockProvider.overrideWithValue(() => now),
       ],
     );
+    container.listen(autoTranslateSettingProvider, (_, _) {});
+    settings.add(AutoTranslateSetting(language: language));
     states = container.listen(autoTranslationsControllerProvider, (_, _) {});
   }
 
+  final settings = StreamController<AutoTranslateSetting>.broadcast();
   final source = _Source();
   DateTime now = DateTime.utc(2026, 12, 1, 10);
   late final ProviderContainer container;
@@ -112,6 +113,7 @@ class _Harness {
     String text = _englishText,
     ScribeRoom room = _clearRoom,
   }) async {
+    await pumpEventQueue();
     controller.onVisible(
       room: room,
       message: message(eventId, text: text),
@@ -121,6 +123,18 @@ class _Harness {
 
   Future<void> answer(int call) async {
     source.calls[call].answer.complete(_translatedText);
+    await pumpEventQueue();
+  }
+
+  Future<void> ready() => pumpEventQueue();
+
+  Future<void> turnOff() async {
+    settings.add(const AutoTranslateSetting.off());
+    await pumpEventQueue();
+  }
+
+  Future<void> breakWith(int call, Error error) async {
+    source.calls[call].answer.completeError(error);
     await pumpEventQueue();
   }
 
@@ -253,6 +267,46 @@ class _Scenarios {
     expect(harness.state.translated.keys, [r'$b']);
   }
 
+  static Future<void> waitingMessageDroppedWhenTurnedOff() async {
+    final harness = _Harness();
+    await harness.ready();
+
+    await harness.show(r'$a');
+    await harness.show(r'$b');
+    await harness.turnOff();
+    await harness.answer(0);
+
+    expect(harness.source.calls, hasLength(1));
+  }
+
+  static Future<void> waitingMessageDroppedOncePaused() async {
+    final harness = _Harness();
+    await harness.ready();
+
+    await harness.show(r'$a');
+    await harness.show(r'$b');
+    await harness.fail(0, const DriveRateLimited());
+
+    expect(harness.source.calls, hasLength(1));
+  }
+
+  static Future<void> errorKeepsQueueGoing() async {
+    final reported = <Object>[];
+    await runZonedGuarded(() async {
+      final harness = _Harness();
+      await harness.ready();
+
+      await harness.show(r'$a');
+      await harness.show(r'$b');
+      await harness.breakWith(0, StateError('bad answer'));
+      await harness.answer(1);
+
+      expect(harness.state.translated.keys, [r'$b']);
+    }, (error, _) => reported.add(error));
+
+    expect(reported, [isA<StateError>()]);
+  }
+
   static Future<void> keptOriginalStaysOriginal() async {
     final harness = _Harness();
     await harness.show(_eventId);
@@ -326,6 +380,18 @@ void main() {
   test(
     'a failure does not stop the next messages',
     _Scenarios.failureKeepsQueueGoing,
+  );
+  test(
+    'a waiting message is dropped when the setting is turned off',
+    _Scenarios.waitingMessageDroppedWhenTurnedOff,
+  );
+  test(
+    'a waiting message is dropped once a 429 pauses',
+    _Scenarios.waitingMessageDroppedOncePaused,
+  );
+  test(
+    'an Error does not stop the queue and is reported',
+    _Scenarios.errorKeepsQueueGoing,
   );
   test('kept original stays original', _Scenarios.keptOriginalStaysOriginal);
   test('an edit shows the new original', _Scenarios.editShowsNewOriginal);

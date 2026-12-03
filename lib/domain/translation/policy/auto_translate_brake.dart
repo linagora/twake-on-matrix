@@ -22,6 +22,8 @@ class AutoTranslateBrake {
     return true;
   }
 
+  bool get isPaused => _isPaused(_now());
+
   void pause() {
     final now = _now();
     _pruneStarts(now);
