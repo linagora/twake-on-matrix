@@ -105,6 +105,7 @@ RoomListEntry _entryOf(
   name: _nameOf(room, directId),
   avatar: room.avatar,
   kind: _kindOf(room, directId),
+  isPeerGone: _isPeerGone(room, directId),
   isJoined: _isJoined(room),
   canAddChildren:
       room.isSpace && room.canChangeStateEvent(EventTypes.SpaceChild),
@@ -127,8 +128,9 @@ String? _directIdOf(Room room, Map<String, String> directByRoom) =>
     ? room.directChatMatrixID
     : directByRoom[room.id];
 
-/// The name `Room.getLocalizedDisplayname` gives to a DM with no name: it asks
-/// the SDK three times who the partner is, each time rebuilding `directChats`.
+/// The name `Room.getLocalizedDisplayname` gives to a DM with no name, less the
+/// mark of a partner who left ([RoomListEntry.isPeerGone]): it asks the SDK
+/// three times who the partner is, each time rebuilding `directChats`.
 String _nameOf(Room room, String? directId) {
   final isUnnamedDm = directId != null && _isJoined(room) && !_hasOwnName(room);
   return isUnnamedDm
@@ -142,22 +144,22 @@ bool _hasOwnName(Room room) =>
 
 String _nameOfUnnamedDm(Room room, String directId) {
   final heroes = room.summary.mHeroes ?? [directId];
-  final name = (heroes.isEmpty ? [directId] : heroes)
+  return (heroes.isEmpty ? [directId] : heroes)
       .where((hero) => hero.isNotEmpty && hero != room.client.userID)
       .map(
         (hero) =>
             room.unsafeGetUserFromMemoryOrFallback(hero).calcDisplayname(),
       )
       .join(', ');
-  final partner = room.unsafeGetUserFromMemoryOrFallback(directId);
-  final isAbandoned =
-      partner.membership == Membership.leave &&
-      room.summary.mJoinedMemberCount == 1 &&
-      room.summary.mInvitedMemberCount == 0;
-  return isAbandoned
-      ? const MatrixDefaultLocalizations().wasDirectChatDisplayName(name)
-      : name;
 }
+
+/// `Room.isAbandonedDMRoom`, with the partner already known.
+bool _isPeerGone(Room room, String? directId) =>
+    directId != null &&
+    room.unsafeGetUserFromMemoryOrFallback(directId).membership ==
+        Membership.leave &&
+    room.summary.mJoinedMemberCount == 1 &&
+    room.summary.mInvitedMemberCount == 0;
 
 RoomKind _kindOf(Room room, String? directId) {
   if (room.isSpace) return RoomKind.space;
