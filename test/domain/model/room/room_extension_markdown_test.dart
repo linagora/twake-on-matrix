@@ -59,6 +59,25 @@ void main() {
         '<blockquote><p>bonjour<br/>---</p></blockquote>',
       );
     });
+
+    test('inside a code block in a quote is kept as written', () {
+      expect(
+        htmlOf('> ```\n> a\n> ---\n> ```'),
+        '<blockquote><pre><code>a\n---\n</code></pre></blockquote>',
+      );
+    });
+
+    test('under a # heading is still a divider', () {
+      expect(htmlOf('# title\n---'), '<h1>title</h1><hr />');
+    });
+
+    test('under an indented code line is still a divider', () {
+      expect(htmlOf('    code\n---'), '<pre><code>code\n</code></pre><hr />');
+    });
+
+    test('under an empty list item is still a divider', () {
+      expect(htmlOf('-\n---'), '<ul><li></li></ul><hr />');
+    });
   });
 
   group('a line under a quote', () {
