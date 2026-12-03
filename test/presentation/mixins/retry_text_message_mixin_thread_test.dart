@@ -20,13 +20,13 @@ class _Case {
   void reset() {
     room = MockRoom();
     when(room.id).thenReturn('!room:example.org');
+    when(room.client).thenReturn(MockClient());
     when(
-      room.sendTextEvent(
+      room.sendEvent(
         any,
         txid: anyNamed('txid'),
         inReplyTo: anyNamed('inReplyTo'),
         editEventId: anyNamed('editEventId'),
-        parseCommands: anyNamed('parseCommands'),
         threadRootEventId: anyNamed('threadRootEventId'),
         threadLastEventId: anyNamed('threadLastEventId'),
       ),
@@ -65,12 +65,11 @@ class _Case {
     String text = 'hello',
   }) async {
     verify(
-      room.sendTextEvent(
-        text,
+      room.sendEvent(
+        argThat(containsPair('body', text)),
         txid: _txid,
         inReplyTo: inReplyTo,
         editEventId: null,
-        parseCommands: false,
         threadRootEventId: threadRootEventId,
         threadLastEventId: threadLastEventId,
       ),
@@ -236,12 +235,11 @@ void main() {
     await c.retrier.retryTextMessage(c.failed(c.threadReply(quote: true)));
 
     verify(
-      c.room.sendTextEvent(
-        'hello',
+      c.room.sendEvent(
+        argThat(containsPair('body', 'hello')),
         txid: _txid,
         inReplyTo: quoted,
         editEventId: null,
-        parseCommands: false,
         threadRootEventId: _rootId,
         threadLastEventId: anyNamed('threadLastEventId'),
       ),

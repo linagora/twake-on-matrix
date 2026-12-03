@@ -185,11 +185,10 @@ class UploadManager {
     uploadWorkerQueue.addTask(
       Task(
         id: caption.txid,
-        runnable: () => room.sendTextEvent(
+        runnable: () => room.sendMarkdownTextEvent(
           caption.caption,
           txid: caption.txid,
           inReplyTo: inReplyTo,
-          parseCommands: false,
           threadRootEventId: thread?.rootEventId,
           threadLastEventId: thread?.lastEventId,
         ),

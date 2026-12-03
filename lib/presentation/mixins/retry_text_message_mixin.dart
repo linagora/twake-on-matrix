@@ -1,6 +1,7 @@
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 
 mixin RetryTextMessageMixin {
   Future<void> retryTextMessage(Event event) async {
@@ -48,13 +49,11 @@ mixin RetryTextMessageMixin {
     }
 
     try {
-      final eventId = await room.sendTextEvent(
+      final eventId = await room.sendMarkdownTextEvent(
         messageBody,
         txid: event.transactionId,
         inReplyTo: replyEvent,
         editEventId: editEventId,
-        // The first send already parsed it: a "/" is now part of the text.
-        parseCommands: false,
         threadRootEventId:
             threadRootId ??
             (replyEvent == null ? null : ThreadRules.threadRootOf(replyEvent)),

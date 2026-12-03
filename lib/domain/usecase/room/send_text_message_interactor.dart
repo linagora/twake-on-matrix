@@ -56,13 +56,11 @@ final class SendTextMessageInteractor {
       return;
     }
 
-    final bool isCommand = _isKnownCommand(room, text);
-    if (editEvent != null || isCommand) {
+    if (_isKnownCommand(room, text)) {
       await room.sendTextEvent(
         text,
         inReplyTo: inReplyTo,
         editEventId: editEvent?.eventId,
-        parseCommands: isCommand,
         // An edit copies the thread relation into `m.new_content`: it is not
         // a reply.
         threadRootEventId: editEvent == null
@@ -76,6 +74,15 @@ final class SendTextMessageInteractor {
       return;
     }
 
+    if (editEvent != null) {
+      await room.sendMarkdownTextEvent(
+        text,
+        inReplyTo: inReplyTo,
+        editEventId: editEvent.eventId,
+      );
+      return;
+    }
+
     final List<String> parts = splitter.split(text);
     var target = thread;
     // A reply to a message of a thread, sent from the room, goes there too.
@@ -84,11 +91,9 @@ final class SendTextMessageInteractor {
         (inReplyTo == null ? null : ThreadRules.threadRootOf(inReplyTo));
     for (final (int index, String part) in parts.indexed) {
       try {
-        final String? sentId = await room.sendTextEvent(
+        final String? sentId = await room.sendMarkdownTextEvent(
           part,
           inReplyTo: index == 0 ? inReplyTo : null,
-          // A part starting with "/" is not a command.
-          parseCommands: false,
           threadRootEventId: rootId,
           threadLastEventId: target?.lastEventId,
         );
