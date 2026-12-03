@@ -12,6 +12,7 @@ import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -479,5 +480,32 @@ void _appLockTests() {
     expect(isHandled, isTrue);
     expect(_ringScreen, findsOneWidget);
     expect(app.appBacks, isEmpty);
+  });
+
+  testWidgets('answerOnTheBanner_opensTheCallOnTheCallNavigator', (
+    tester,
+  ) async {
+    // Arrange
+    final app = await _pumpLockableApp(tester, isLocked: false);
+    app.repository.rings.add([_ring]);
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.byKey(const Key('answer-call')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byWidget(app.callsKey.currentWidget!),
+        matching: find.byType(CallScreen),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('incoming-call')), findsNothing);
+
+    // The call screen leaves its call on dispose, while the scope is alive.
+    app.callsKey.currentState!.pop();
+    await tester.pumpAndSettle();
   });
 }
