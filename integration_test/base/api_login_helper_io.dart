@@ -233,6 +233,36 @@ Future<void> ensureReceiverJoined({required String roomId}) async {
   }
 }
 
+/// Calls the Client-Server API as the configured receiver and returns the
+/// decoded answer. Throws on any status but 2xx.
+Future<Map<String, dynamic>> requestAsReceiver(
+  String method,
+  List<String> pathSegments, {
+  Map<String, Object?>? body,
+}) async {
+  const endpoints = _SsoEndpoints.fromEnvironment();
+  final client = HttpClient()..autoUncompress = true;
+  try {
+    final session = await _receiverSession(client, endpoints);
+    final (status, answer) = await _authorizedRequest(
+      client: client,
+      session: session,
+      method: method,
+      pathSegments: pathSegments,
+      body: body,
+    );
+    if (status < 200 || status >= 300) {
+      throw Exception(
+        'Receiver $method ${pathSegments.join('/')} failed [status=$status] '
+        'body=${answer.substring(0, answer.length.clamp(0, 300))}',
+      );
+    }
+    return jsonDecode(answer) as Map<String, dynamic>;
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// A second API session of the primary account, owned by the test.
 class PrimaryExtraSession {
   const PrimaryExtraSession._(this._session, this.deviceId);
