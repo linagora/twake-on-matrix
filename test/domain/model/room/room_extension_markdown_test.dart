@@ -97,6 +97,31 @@ void main() {
       expect(htmlOf('- item\n  ---'), '<ul><li>item---</li></ul>');
     });
 
+    test('after a quote marker and a tab stays text, not a heading', () {
+      expect(
+        htmlOf('>\tbonjour\n>\t---'),
+        '<blockquote><p>bonjour<br/>---</p></blockquote>',
+      );
+    });
+
+    test('with Windows line endings stays text, not a heading', () {
+      expect(htmlOf('bonjour\r\n---\r\nhello'), 'bonjour<br/>---<br/>hello');
+    });
+
+    test('inside a fence of a list item is kept as written', () {
+      expect(
+        htmlOf('- ~~~\n  alpha\n  ---\n  ~~~'),
+        '<ul><li><pre><code>alpha\n---\n</code></pre></li></ul>',
+      );
+    });
+
+    test('under a paragraph of a list item after a blank line stays text', () {
+      expect(
+        htmlOf('10. item\n\n    bonjour\n    ---'),
+        '<ol start="10"><li><p>item</p><p>bonjour<br/>---</p></li></ol>',
+      );
+    });
+
     test('after a line of inline code stays text, not a heading', () {
       expect(
         htmlOf('```code```\nbonjour\n---'),
