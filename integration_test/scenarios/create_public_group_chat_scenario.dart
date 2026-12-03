@@ -1,21 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/domain/model/homeserver_summary.dart';
-import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/widgets/matrix.dart' as twake;
 
 import '../base/base_test_scenario.dart';
+import '../base/public_groups_flag.dart';
 
 /// Cross-platform scenario: create a public group limited to the homeserver.
 ///
-/// Turns the public groups flag on without `server_acl`, creates a group with
-/// "Make chat public", then asserts on the homeserver that the room is public,
-/// unfederated, unencrypted and listed in the room directory.
-///
-/// The flag is injected because the test homeserver serves no HTTPS
-/// well-known.
+/// Turns the public groups flag on, creates a group with "Make chat public",
+/// then asserts on the homeserver that the room is public, unfederated,
+/// unencrypted and listed in the room directory.
 class CreatePublicGroupChatScenario extends BaseTestScenario {
   CreatePublicGroupChatScenario(super.$, super.robots);
 
@@ -27,34 +22,10 @@ class CreatePublicGroupChatScenario extends BaseTestScenario {
 
   Client get _client => twake.Matrix.of(_context).client;
 
-  void _enablePublicGroups() {
-    final container = ProviderScope.containerOf(_context);
-    final summary = container.read(loginHomeserverSummaryProvider);
-    final homeserver = _client.homeserver;
-    if (homeserver == null) throw StateError('No homeserver to enable on.');
-    container
-        .read(loginHomeserverSummaryProvider.notifier)
-        .set(
-          HomeserverSummary(
-            discoveryInformation: DiscoveryInformation(
-              mHomeserver: HomeserverInformation(baseUrl: homeserver),
-              additionalProperties: {
-                ...?summary?.discoveryInformation?.additionalProperties,
-                'app.twake.chat': {
-                  'public_groups': {'enabled': true},
-                },
-              },
-            ),
-            versions: summary?.versions ?? GetVersionsResponse(versions: []),
-            loginFlows: summary?.loginFlows ?? [],
-          ),
-        );
-  }
-
   @override
   Future<void> runTestLogic() async {
     await robots.homeRobot().gotoChatListScreen();
-    _enablePublicGroups();
+    enablePublicGroups($);
 
     final groupName = 'Public ${DateTime.now().millisecondsSinceEpoch}';
     await robots.chatListRobot().createGroupChat(

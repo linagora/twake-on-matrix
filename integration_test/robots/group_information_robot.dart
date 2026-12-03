@@ -1,12 +1,19 @@
+import 'package:twake_chat/domain/room_access/entities/room_access.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_item/chat_details_files_item.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_row/chat_details_file_downloaded_tile.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_page_view/media/chat_details_media_page.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view.dart';
 import 'package:twake_chat/pages/chat_details/participant_list_item/mobile_context_menu_overlay.dart';
+import 'package:twake_chat/pages/chat_list/chat_list.dart';
+import 'package:twake_chat/pages/media_viewer/media_viewer.dart';
 import 'package:twake_chat/pages/new_group/contacts_selection_view.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_view.dart';
 import 'package:twake_chat/utils/warning_dialog.dart';
+import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -178,6 +185,10 @@ class GroupInformationRobot extends CoreRobot
   }) async {
     await _editField(_l10n.groupName).enterText(name);
     await _editField(_l10n.description).enterText(description);
+    await saveEdit();
+  }
+
+  Future<void> saveEdit() async {
     await _saveButton.tap();
     await waitUntilAbsent($, _saveButton, timeout: _serverTimeout);
     await $.pumpAndTrySettle();
@@ -224,5 +235,102 @@ class GroupInformationRobot extends CoreRobot
       getMemberByMatrixID(matrixID),
       timeout: _serverTimeout,
     );
+  }
+
+  PatrolFinder mediaItem(String eventId) => $(ChatDetailsMediaPage).$(
+    find.byWidgetPredicate(
+      (widget) => widget is MxcImage && widget.event?.eventId == eventId,
+    ),
+  );
+
+  PatrolFinder fileItem(String eventId) => $(
+    find.byWidgetPredicate(
+      (widget) =>
+          widget is ChatDetailsFileItem && widget.event.eventId == eventId,
+    ),
+  );
+
+  Future<void> openMediaTab() async {
+    await $.scrollUntilVisible(finder: getMediaTab());
+    await getMediaTab().tap();
+  }
+
+  Future<void> openFilesTab() async {
+    await $.scrollUntilVisible(finder: getFilesTab());
+    await getFilesTab().tap();
+  }
+
+  Future<void> openMediaInViewer(String eventId) async {
+    await mediaItem(eventId).waitUntilVisible(timeout: _serverTimeout);
+    await mediaItem(eventId).tap();
+    await $(
+      find.byWidgetPredicate(
+        (widget) => widget is MediaViewer && widget.event.eventId == eventId,
+      ),
+    ).waitUntilVisible(timeout: _serverTimeout);
+  }
+
+  Future<void> downloadFile(String eventId) async {
+    await fileItem(eventId).waitUntilVisible(timeout: _serverTimeout);
+    await fileItem(eventId).tap();
+    await fileItem(eventId)
+        .$(ChatDetailsDownloadedFileTile)
+        .waitUntilVisible(timeout: _serverTimeout);
+  }
+
+  PatrolFinder get _encryptionTile => $(
+    ChatDetailsEditView,
+  ).$(ListTile).containing(find.text(_l10n.encryption));
+
+  PatrolFinder get encryptionSwitch => _encryptionTile.$(Switch);
+
+  bool get isEncryptionOn =>
+      encryptionSwitch.evaluate().map((e) => e.widget as Switch).single.value;
+
+  bool get canToggleEncryption =>
+      encryptionSwitch
+          .evaluate()
+          .map((e) => e.widget as Switch)
+          .single
+          .onChanged !=
+      null;
+
+  PatrolFinder get encryptionUnavailableHint =>
+      _encryptionTile.$(_l10n.encryptionUnavailableInPublicRoom);
+
+  Future<void> enableEncryption() async {
+    await encryptionSwitch.tap();
+    // Material dialogs capitalize their buttons.
+    final yes = $(
+      find.textContaining(RegExp('^${_l10n.yes}\$', caseSensitive: false)),
+    );
+    await $.waitUntilVisible(yes);
+    await yes.tap();
+    await waitUntilAbsent($, yes, timeout: _serverTimeout);
+  }
+
+  Future<void> chooseRoomAccess(JoinRuleChoice rule) async {
+    final item = $(ChatDetailsEditView).$(ValueKey(rule));
+    await $.scrollUntilVisible(finder: item);
+    await item.tap();
+  }
+
+  Future<void> removeAvatar() async {
+    await $(
+      ChatDetailsEditView,
+    ).$(ElevatedButton).containing(find.byIcon(Icons.edit_outlined)).tap();
+    final remove = $(_l10n.removeYourAvatar);
+    await $.waitUntilVisible(remove);
+    await remove.tap();
+  }
+
+  Future<void> leaveFromEdit() async {
+    final leave = $(ChatDetailsEditView).$(_l10n.commandHint_leave);
+    await $.scrollUntilVisible(finder: leave);
+    await leave.tap();
+    final confirm = $(_l10n.leave);
+    await $.waitUntilVisible(confirm);
+    await confirm.tap();
+    await $(ChatList).waitUntilVisible(timeout: _serverTimeout);
   }
 }

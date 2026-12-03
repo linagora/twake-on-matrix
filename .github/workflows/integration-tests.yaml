@@ -228,10 +228,12 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          # 10 test cases (chat_group_test 7, room_members_mobile_test 3)
+          # 16 test cases (chat_group_test 7, room_settings_mobile_test 4, room_members_mobile_test 3, room_media_mobile_test 2)
           - shard: shard_1_chat_group
             targets: >-
               integration_test/tests/chat/chat_group_test.dart
+              integration_test/tests/chat/room_settings_mobile_test.dart
+              integration_test/tests/chat/room_media_mobile_test.dart
               integration_test/tests/chat/room_members_mobile_test.dart
           # 10 test cases (chat_list_test 4, chat_list_actions_mobile_test 3, chat_invitation_mobile_test 2, device_settings_test 1)
           - shard: shard_2_chat_list
