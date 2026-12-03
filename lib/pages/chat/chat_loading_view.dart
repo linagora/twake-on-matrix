@@ -13,10 +13,10 @@ typedef _SkeletonMessage = ({bool own, double width, int lines});
 
 /// The timeline while it loads, drawn as message bubbles from the bottom up.
 class ChatLoadingView extends ConsumerWidget {
-  /// Received bubbles keep an avatar column, as in a group.
-  final bool showAvatars;
+  /// A direct chat draws no avatar column or sender name, as its timeline.
+  final bool isDirectChat;
 
-  const ChatLoadingView({super.key, this.showAvatars = true});
+  const ChatLoadingView({super.key, this.isDirectChat = false});
 
   // Newest first; a date separator closes each run of these.
   static const List<_SkeletonMessage> _messages = [
@@ -35,6 +35,7 @@ class ChatLoadingView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alignOwnRight = ref.watch(alignOwnMessagesRightProvider);
+    final showAvatars = !isDirectChat;
     return TwakeSkeleton(
       semanticsLabel: L10n.of(context)!.loading,
       child: ListView.builder(

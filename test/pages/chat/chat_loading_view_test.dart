@@ -14,9 +14,10 @@ const _screen = Size(390, 844);
 
 Future<void> _pump(
   WidgetTester tester, {
-  bool showAvatars = true,
+  bool isDirectChat = false,
   bool alignOwnRight = true,
   bool still = false,
+  TextDirection direction = TextDirection.ltr,
 }) {
   tester.view.physicalSize = _screen * 3;
   tester.view.devicePixelRatio = 3;
@@ -32,7 +33,9 @@ Future<void> _pump(
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
-          home: Scaffold(body: ChatLoadingView(showAvatars: showAvatars)),
+          builder: (context, child) =>
+              Directionality(textDirection: direction, child: child!),
+          home: Scaffold(body: ChatLoadingView(isDirectChat: isDirectChat)),
         ),
       ),
     ),
@@ -59,6 +62,7 @@ void main() {
   tearDown(getIt.reset);
 
   group('geometry', _geometryTests);
+  group('right to left', _rightToLeftTests);
   group('behaviour', _behaviourTests);
 }
 
@@ -100,7 +104,7 @@ void _geometryTests() {
   });
 
   testWidgets('keeps no avatar column in a direct chat', (tester) async {
-    await _pump(tester, showAvatars: false);
+    await _pump(tester, isDirectChat: true);
 
     expect(_rects(tester, _isAvatar), isEmpty);
     expect(_rects(tester, _isBubble).map((r) => r.left), contains(8));
@@ -122,6 +126,19 @@ void _geometryTests() {
     final dates = _rects(tester, _isDate);
     expect(dates, isNotEmpty);
     expect(dates.first.center.dx, _screen.width / 2);
+  });
+}
+
+void _rightToLeftTests() {
+  testWidgets('mirrors the sides in a right-to-left locale', (tester) async {
+    await _pump(tester, direction: TextDirection.rtl);
+
+    final bubbles = _rects(tester, _isBubble);
+    expect(bubbles.where((r) => r.left == 8), isNotEmpty);
+    expect(bubbles.every((r) => r.right <= _screen.width - 16), isTrue);
+    final avatars = _rects(tester, _isAvatar);
+    expect(avatars, isNotEmpty);
+    expect(avatars.every((r) => r.right == _screen.width - 8), isTrue);
   });
 }
 
