@@ -333,14 +333,23 @@ class _MessageContentWithTimestampBuilderState
       );
 
   bool _canTranslate(Event event) {
+    final displayEvent = event.getDisplayEventWithoutEditEvent(widget.timeline);
+    if (!displayEvent.translatableMessage.isTranslatable) return false;
     final isDriveConfigured = ref.read(driveConfigProvider).isEnabled;
     return MessageContentWithTimestampBuilder.canTranslateOf(
-      event.getDisplayEventWithoutEditEvent(widget.timeline),
+      displayEvent,
       isDriveConfigured: isDriveConfigured,
       scribeRoom: isDriveConfigured
           ? ref.read(scribeRoomProvider(event.room.id)).value
           : null,
     );
+  }
+
+  void _watchTranslationAvailability() {
+    final isDriveConfigured = ref.watch(
+      driveConfigProvider.select((config) => config.isEnabled),
+    );
+    if (isDriveConfigured) ref.watch(scribeRoomProvider(widget.event.room.id));
   }
 
   bool _isSaved(Event event) => ref
@@ -399,10 +408,12 @@ class _MessageContentWithTimestampBuilderState
     ref.watch(
       displayPreferencesProvider.select((preferences) => preferences.seenStyle),
     );
-    final isDriveConfigured = ref.watch(
-      driveConfigProvider.select((config) => config.isEnabled),
-    );
-    if (isDriveConfigured) ref.watch(scribeRoomProvider(widget.event.room.id));
+    if (widget.event
+        .getDisplayEventWithoutEditEvent(widget.timeline)
+        .translatableMessage
+        .isTranslatable) {
+      _watchTranslationAvailability();
+    }
     final displayTime =
         widget.event.type == EventTypes.RoomCreate ||
         widget.nextEvent == null ||

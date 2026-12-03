@@ -29,6 +29,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_account.dart';
 
 const _original = 'Bonjour tout le monde';
 const _translation = 'Hello everyone';
@@ -131,6 +132,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          ...activeAccountOverrides(client),
           driveConfigProvider.overrideWithValue(
             const DriveConfig(
               ssoUrl: 'https://sso.example.com',
