@@ -53,25 +53,63 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
 }
 
 final _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
-final _quoteLine = RegExp(r'^ {0,3}>');
 final _quotePrefix = RegExp(r'^(?: {0,3}> ?)*');
 final _setextUnderline = RegExp(r'^( {0,3})(=+|-+)[ \t]*$');
+final _headingOrItem = RegExp(r'^ {0,3}(#{1,6}|[-+*]|1[.)])([ \t]|$)');
+final _orderedItem = RegExp(r'^ {0,3}\d{1,9}[.)]([ \t]|$)');
+final _thematicBreak = RegExp(
+  r'^ {0,3}((\*[ \t]*){3,}|(_[ \t]*){3,}|(-[ \t]*){3,})$',
+);
+final _indentedCode = RegExp(r'^( {4}|\t)');
 
 /// Setext headings and lazy quote lines off, as the web client reads them.
 String lineByLineMarkdown(String text) {
-  final result = <String>[];
-  String? fence;
-  var previous = '';
-  for (final line in text.split('\n')) {
-    final nextFence = _fenceAfter(fence, line);
-    final inCode = fence != null || nextFence != null;
-    final follows = !inCode && previous.trim().isNotEmpty;
-    if (follows && _endsQuote(previous, line)) result.add('');
-    result.add(follows ? _escapeSetextUnderline(previous, line) : line);
-    previous = inCode ? '' : line;
-    fence = nextFence;
+  final reader = _LineReader();
+  return text.split('\n').expand(reader.read).join('\n');
+}
+
+class _LineReader {
+  String? _fence;
+  bool _fenceQuoted = false;
+  // Whether the open paragraph is in a quote; null when none is open.
+  bool? _paragraphQuoted;
+  bool _afterQuote = false;
+
+  Iterable<String> read(String line) {
+    final prefix = _quotePrefix.stringMatch(line)!;
+    final quoted = prefix.isNotEmpty;
+    if (_readCode(line, prefix)) return [line];
+    final endsQuote = _afterQuote && !quoted && line.trim().isNotEmpty;
+    _afterQuote = quoted;
+    if (endsQuote) _paragraphQuoted = null;
+    final output = _readText(line, prefix);
+    return endsQuote ? ['', output] : [output];
   }
-  return result.join('\n');
+
+  bool _readCode(String line, String prefix) {
+    if (_fence != null && _fenceQuoted && prefix.isEmpty) _fence = null;
+    final inCode = _fence != null;
+    final body = !inCode || _fenceQuoted ? line.substring(prefix.length) : line;
+    _fence = _fenceAfter(_fence, body);
+    if (!inCode && _fence != null) _fenceQuoted = prefix.isNotEmpty;
+    if (!inCode && _fence == null) return false;
+    _paragraphQuoted = null;
+    _afterQuote = false;
+    return true;
+  }
+
+  String _readText(String line, String prefix) {
+    final quoted = prefix.isNotEmpty;
+    final content = line.substring(prefix.length);
+    final open = _paragraphQuoted == quoted;
+    final underline = open ? _setextUnderline.firstMatch(content) : null;
+    if (underline != null) {
+      final start = prefix.length + underline[1]!.length;
+      return '${line.substring(0, start)}\\${line.substring(start)}';
+    }
+    _paragraphQuoted = _isParagraphText(content, open: open) ? quoted : null;
+    return line;
+  }
 }
 
 // Only a fence of the same character, at least as long, closes a code block.
@@ -86,23 +124,14 @@ String? _fenceAfter(String? open, String line) {
   return closes ? null : open;
 }
 
-bool _endsQuote(String previous, String line) =>
-    _quoteLine.hasMatch(previous) &&
-    line.trim().isNotEmpty &&
-    !_quoteLine.hasMatch(line);
-
-String _escapeSetextUnderline(String previous, String line) {
-  final prefix = _quotePrefix.stringMatch(line)!;
-  final underline = _setextUnderline.firstMatch(line.substring(prefix.length));
-  if (underline == null || !_sameParagraph(previous, prefix)) return line;
-  final start = prefix.length + underline[1]!.length;
-  return '${line.substring(0, start)}\\${line.substring(start)}';
-}
-
-bool _sameParagraph(String previous, String prefix) {
-  final previousPrefix = _quotePrefix.stringMatch(previous)!;
-  return previousPrefix.isEmpty == prefix.isEmpty &&
-      previous.substring(previousPrefix.length).trim().isNotEmpty;
+bool _isParagraphText(String content, {required bool open}) {
+  if (content.trim().isEmpty ||
+      _thematicBreak.hasMatch(content) ||
+      _headingOrItem.hasMatch(content)) {
+    return false;
+  }
+  return open ||
+      !(_indentedCode.hasMatch(content) || _orderedItem.hasMatch(content));
 }
 
 /// Fixes double-encoded HTML entities inside `<code>` elements.
