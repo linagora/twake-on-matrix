@@ -22,6 +22,7 @@ import 'package:twake_chat/pages/activity/activity_view_controller.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 /// THR-M-12: the tab that gathers what happened in the rooms of the user.
@@ -35,9 +36,15 @@ class ActivityPage extends ConsumerStatefulWidget {
 }
 
 class _ActivityPageState extends ConsumerState<ActivityPage> {
+  // Listened to rather than onChanged: a paste injected by the iOS menu sets the text without it.
   late final TextEditingController _search = TextEditingController(
     text: ref.read(activityViewControllerProvider).query,
-  );
+  )..addListener(_syncQuery);
+
+  void _syncQuery() {
+    if (ref.read(activityViewControllerProvider).query == _search.text) return;
+    ref.read(activityViewControllerProvider.notifier).search(_search.text);
+  }
 
   @override
   void dispose() {
@@ -184,13 +191,12 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           Container(
             height: ChatListHeaderStyle.searchBarContainerHeight,
             padding: ChatListHeaderStyle.searchInputPadding,
-            child: TextField(
+            alignment: Alignment.center,
+            child: LinagoraSearchBar(
               controller: _search,
-              textInputAction: TextInputAction.search,
-              onChanged: ref
-                  .read(activityViewControllerProvider.notifier)
-                  .search,
-              decoration: ChatListHeaderStyle.searchInputDecoration(context),
+              hintText: l10n.search,
+              clearTooltip: l10n.clear,
+              contextMenuBuilder: mobileTwakeContextMenuBuilder,
             ),
           ),
           FilterPills(

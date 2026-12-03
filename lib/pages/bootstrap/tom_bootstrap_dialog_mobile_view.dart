@@ -1,9 +1,7 @@
 import 'package:twake_chat/pages/bootstrap/tom_bootstrap_dialog_mobile_style.dart';
 import 'package:twake_chat/pages/bootstrap/tom_bootstrap_dialog_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_widget.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -50,14 +48,13 @@ class TomBootstrapDialogMobileView extends StatelessWidget {
           ),
           Padding(
             padding: TomBootstrapDialogMobileStyle.paddingTextField,
-            child: TextField(
-              textInputAction: TextInputAction.search,
-              enabled: false,
-              contextMenuBuilder: mobileTwakeContextMenuBuilder,
-              decoration: ChatListHeaderStyle.searchInputDecoration(
-                context,
-                hintText: '',
-                prefixIconColor: LinagoraRefColors.material().neutral[90],
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: LinagoraSearchBar(
+                  hintText: '',
+                  clearTooltip: '',
+                  onTap: () {},
+                ),
               ),
             ),
           ),

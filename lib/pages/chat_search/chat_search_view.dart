@@ -4,7 +4,6 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/app_state/room/timeline_search_event_state.dart';
 import 'package:twake_chat/pages/chat/chat_view_style.dart';
 import 'package:twake_chat/pages/chat/events/message_download_content.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/chat_search/chat_search.dart';
 import 'package:twake_chat/pages/chat_search/chat_search_style.dart';
 import 'package:twake_chat/pages/search/server_search_controller.dart';
@@ -290,6 +289,7 @@ class _ChatSearchAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Row(
       children: [
         Padding(
@@ -297,41 +297,19 @@ class _ChatSearchAppBar extends StatelessWidget {
           child: TwakeIconButton(
             icon: Icons.arrow_back_ios,
             onTap: controller.onBack,
-            tooltip: L10n.of(context)!.back,
+            tooltip: l10n.back,
           ),
         ),
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(
-              ChatListHeaderStyle.searchRadiusBorder,
-            ),
-            child: Padding(
-              padding: ChatSearchStyle.inputPadding,
-              child: RightClickFocus(
-                focusNode: controller.inputFocus,
-                child: TextField(
-                  controller: controller.textEditingController,
-                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
-                  focusNode: controller.inputFocus,
-                  textInputAction: TextInputAction.search,
-                  autofocus: true,
-                  decoration: ChatListHeaderStyle.searchInputDecoration(context)
-                      .copyWith(
-                        suffixIcon: ValueListenableBuilder(
-                          valueListenable: controller.textEditingController,
-                          builder: (_, value, _) {
-                            if (value.text.isEmpty) {
-                              return const SizedBox.shrink();
-                            }
-                            return IconButton(
-                              onPressed: controller.textEditingController.clear,
-                              icon: const Icon(Icons.close),
-                            );
-                          },
-                        ),
-                      ),
-                ),
-              ),
+          child: Padding(
+            padding: ChatSearchStyle.inputPadding,
+            child: LinagoraSearchBar(
+              controller: controller.textEditingController,
+              focusNode: controller.inputFocus,
+              autofocus: true,
+              hintText: l10n.search,
+              clearTooltip: l10n.clear,
+              contextMenuBuilder: mobileTwakeContextMenuBuilder,
             ),
           ),
         ),

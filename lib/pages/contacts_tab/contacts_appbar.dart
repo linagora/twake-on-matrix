@@ -1,7 +1,8 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
-import 'package:twake_chat/pages/search/search_text_field.dart';
+import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
+import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
@@ -26,11 +27,12 @@ class ContactsAppBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         TwakeAppBar(
-          title: L10n.of(context)!.contacts,
+          title: l10n.contacts,
           context: context,
           actions: [
             Padding(
@@ -63,10 +65,14 @@ class ContactsAppBar extends StatelessWidget {
               ),
               height: ContactsAppbarStyle.textFieldHeight,
               padding: ContactsAppbarStyle.searchFieldPadding,
-              child: SearchTextField(
-                textEditingController: textEditingController,
-                autofocus: false,
+              alignment: Alignment.center,
+              child: LinagoraSearchBar(
+                controller: textEditingController,
                 focusNode: searchFocusNode,
+                hintText: l10n.search,
+                clearTooltip: l10n.clear,
+                contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                onTapOutside: (_) => dismissKeyboard(context),
               ),
             );
           },

@@ -1,7 +1,7 @@
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 class SearchableAppBarStyle {
   static ResponsiveUtils responsive = getIt.get<ResponsiveUtils>();
@@ -20,13 +20,6 @@ class SearchableAppBarStyle {
 
   static const paddingTitleFullScreen = SizedBox(height: 16.0);
 
-  static EdgeInsetsDirectional textFieldContentPadding =
-      const EdgeInsetsDirectional.only(top: 10);
-
-  static const int textFieldMaxLength = 200;
-
-  static const int textFieldMaxLines = 1;
-
   static const double appBarBorderRadius = 16.0;
 
   static const double closeButtonPaddingAll = 10.0;
@@ -37,4 +30,6 @@ class SearchableAppBarStyle {
   );
 
   static const double closeButtonPlaceholderWidth = 44.0;
+
+  static const searchBarEndGap = SizedBox(width: 16.0);
 }

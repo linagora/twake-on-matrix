@@ -1,4 +1,3 @@
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_blocked_users/settings_blocked_users_search_state.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -23,11 +22,12 @@ class SettingsBlockedUsersView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
-        title: L10n.of(context)!.blockedUsers,
+        title: l10n.blockedUsers,
         centerTitle: true,
         withDivider: true,
         context: context,
@@ -49,35 +49,13 @@ class SettingsBlockedUsersView extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: TextField(
+                child: LinagoraSearchBar(
                   controller: controller.textEditingController,
-                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
                   focusNode: controller.inputFocus,
-                  textInputAction: TextInputAction.search,
                   autofocus: true,
-                  decoration:
-                      ChatListHeaderStyle.searchInputDecoration(
-                        context,
-                        prefixIconColor: LinagoraSysColors.material().tertiary,
-                      ).copyWith(
-                        hintStyle: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(
-                              color: LinagoraSysColors.material().tertiary,
-                            ),
-                        hintText: L10n.of(context)!.enterAnEmailAddress,
-                        suffixIcon: ValueListenableBuilder(
-                          valueListenable: controller.textEditingController,
-                          builder: (context, value, child) =>
-                              value.text.isNotEmpty
-                              ? IconButton(
-                                  onPressed: () {
-                                    controller.textEditingController.clear();
-                                  },
-                                  icon: const Icon(Icons.close),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
+                  hintText: l10n.enterAnEmailAddress,
+                  clearTooltip: l10n.clear,
+                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
                 ),
               ),
               ValueListenableBuilder(
