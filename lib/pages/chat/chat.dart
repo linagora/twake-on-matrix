@@ -3176,6 +3176,7 @@ class ChatController extends ConsumerState<Chat>
     final relatesTo =
         (myReaction?.content as Map<String, dynamic>?)?['m.relates_to'];
     showFullEmojiPickerOnWebNotifier.value = false;
+    final canReact = event.room.canSendReactions;
     final listPopupMenuActions = [
       ChatContextMenuActions.select,
       if (ThreadRules.canQuoteReply(event)) ChatContextMenuActions.reply,
@@ -3221,101 +3222,110 @@ class ChatController extends ConsumerState<Chat>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            showFullEmojiPickerOnWeb
-                                ? Container(
-                                    padding: const EdgeInsets.all(12),
-                                    width: 326,
-                                    height: 360,
-                                    decoration: BoxDecoration(
-                                      color: LinagoraRefColors.material()
-                                          .primary[100],
-                                      borderRadius: BorderRadius.circular(24),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(
-                                            0x0000004D,
-                                          ).withOpacity(0.15),
-                                          offset: const Offset(0, 4),
-                                          blurRadius: 8,
-                                          spreadRadius: 3,
-                                        ),
-                                        BoxShadow(
-                                          color: const Color(
-                                            0x00000026,
-                                          ).withOpacity(0.3),
-                                          offset: const Offset(0, 1),
-                                          blurRadius: 3,
-                                          spreadRadius: 0,
-                                        ),
-                                      ],
-                                    ),
-                                    child: emoji_mart.EmojiPicker(
-                                      emojiData: emojiData,
-                                      recentEmoji: getRecentEmoji(),
-                                      configuration:
-                                          emoji_mart.EmojiPickerConfiguration(
-                                            showRecentTab: true,
-                                            emojiStyle: Theme.of(
-                                              context,
-                                            ).textTheme.headlineLarge!,
-                                            searchEmptyTextStyle:
-                                                Theme.of(
-                                                  context,
-                                                ).textTheme.labelMedium!.copyWith(
-                                                  color:
-                                                      LinagoraRefColors.material()
-                                                          .tertiary[30],
-                                                ),
-                                            searchEmptyWidget: SvgPicture.asset(
-                                              Assets
-                                                  .images
-                                                  .searchEmojiEmpty
-                                                  .path,
-                                            ),
-                                            searchFocusNode: FocusNode(),
+                            if (canReact)
+                              showFullEmojiPickerOnWeb
+                                  ? Container(
+                                      padding: const EdgeInsets.all(12),
+                                      width: 326,
+                                      height: 360,
+                                      decoration: BoxDecoration(
+                                        color: LinagoraRefColors.material()
+                                            .primary[100],
+                                        borderRadius: BorderRadius.circular(24),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: const Color(
+                                              0x0000004D,
+                                            ).withOpacity(0.15),
+                                            offset: const Offset(0, 4),
+                                            blurRadius: 8,
+                                            spreadRadius: 3,
                                           ),
-                                      itemBuilder:
-                                          (context, emojiId, emoji, callback) {
-                                            return MouseRegion(
-                                              onHover: (_) {},
-                                              child: emoji_mart.EmojiItem(
-                                                textStyle: Theme.of(
-                                                  context,
-                                                ).textTheme.headlineLarge!,
-                                                onTap: () {
-                                                  callback(emojiId, emoji);
-                                                },
+                                          BoxShadow(
+                                            color: const Color(
+                                              0x00000026,
+                                            ).withOpacity(0.3),
+                                            offset: const Offset(0, 1),
+                                            blurRadius: 3,
+                                            spreadRadius: 0,
+                                          ),
+                                        ],
+                                      ),
+                                      child: emoji_mart.EmojiPicker(
+                                        emojiData: emojiData,
+                                        recentEmoji: getRecentEmoji(),
+                                        configuration:
+                                            emoji_mart.EmojiPickerConfiguration(
+                                              showRecentTab: true,
+                                              emojiStyle: Theme.of(
+                                                context,
+                                              ).textTheme.headlineLarge!,
+                                              searchEmptyTextStyle:
+                                                  Theme.of(
+                                                    context,
+                                                  ).textTheme.labelMedium!.copyWith(
+                                                    color:
+                                                        LinagoraRefColors.material()
+                                                            .tertiary[30],
+                                                  ),
+                                              searchEmptyWidget:
+                                                  SvgPicture.asset(
+                                                    Assets
+                                                        .images
+                                                        .searchEmojiEmpty
+                                                        .path,
+                                                  ),
+                                              searchFocusNode: FocusNode(),
+                                            ),
+                                        itemBuilder:
+                                            (
+                                              context,
+                                              emojiId,
+                                              emoji,
+                                              callback,
+                                            ) {
+                                              return MouseRegion(
+                                                onHover: (_) {},
+                                                child: emoji_mart.EmojiItem(
+                                                  textStyle: Theme.of(
+                                                    context,
+                                                  ).textTheme.headlineLarge!,
+                                                  onTap: () {
+                                                    callback(emojiId, emoji);
+                                                  },
+                                                  emoji: emoji,
+                                                ),
+                                              );
+                                            },
+                                        onEmojiSelected:
+                                            (emojiId, emoji) async {
+                                              Navigator.of(context).pop();
+                                              await toggleReactionAction(
                                                 emoji: emoji,
-                                              ),
+                                                emojiId: emojiId,
+                                                event: event,
+                                              );
+                                            },
+                                      ),
+                                    )
+                                  : ReactionsPicker(
+                                      emojis: AppConfig.emojisDefault,
+                                      myEmojiReacted: relatesTo?['key'] ?? '',
+                                      emojiSize: 40,
+                                      onPickEmojiReactionAction: () {
+                                        showFullEmojiPickerOnWebNotifier.value =
+                                            true;
+                                        openingPopupMenu.value = false;
+                                      },
+                                      onClickEmojiReactionAction:
+                                          (emoji) async {
+                                            await toggleReactionAction(
+                                              emoji: emoji,
+                                              event: event,
                                             );
                                           },
-                                      onEmojiSelected: (emojiId, emoji) async {
-                                        Navigator.of(context).pop();
-                                        await toggleReactionAction(
-                                          emoji: emoji,
-                                          emojiId: emojiId,
-                                          event: event,
-                                        );
-                                      },
                                     ),
-                                  )
-                                : ReactionsPicker(
-                                    emojis: AppConfig.emojisDefault,
-                                    myEmojiReacted: relatesTo?['key'] ?? '',
-                                    emojiSize: 40,
-                                    onPickEmojiReactionAction: () {
-                                      showFullEmojiPickerOnWebNotifier.value =
-                                          true;
-                                      openingPopupMenu.value = false;
-                                    },
-                                    onClickEmojiReactionAction: (emoji) async {
-                                      await toggleReactionAction(
-                                        emoji: emoji,
-                                        event: event,
-                                      );
-                                    },
-                                  ),
-                            const SizedBox(height: 8),
+                            if (canReact) const SizedBox(height: 8),
                             Offstage(
                               offstage: showFullEmojiPickerOnWeb,
                               child: Card(
