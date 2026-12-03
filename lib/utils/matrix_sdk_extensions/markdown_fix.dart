@@ -52,7 +52,7 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
   });
 }
 
-final _fenceLine = RegExp(r'^ {0,3}(`{3,}|~{3,})');
+final _fenceLine = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})');
 final _quotePrefix = RegExp(r'^(?: {0,3}> ?)*');
 final _setextUnderline = RegExp(r'^( {0,3})(=+|-+)[ \t]*$');
 final _headingOrItem = RegExp(r'^ {0,3}(#{1,6}|[-+*]|1[.)])([ \t]|$)');
