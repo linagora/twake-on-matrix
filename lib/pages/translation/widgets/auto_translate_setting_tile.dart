@@ -17,9 +17,10 @@ class AutoTranslateSettingTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(autoTranslateSettingControllerProvider);
+    final wanted = ref.watch(autoTranslateSettingControllerProvider);
     final l10n = L10n.of(context)!;
-    final setting = ref.watch(autoTranslateSettingProvider).value;
+    final stored = ref.watch(autoTranslateSettingProvider).value;
+    final setting = wanted?.setting ?? stored;
     final language = setting?.language;
     final controller = ref.read(
       autoTranslateSettingControllerProvider.notifier,
@@ -32,7 +33,7 @@ class AutoTranslateSettingTile extends ConsumerWidget {
           value: language != null,
           title: Text(l10n.autoTranslateTitle),
           subtitle: Text(l10n.autoTranslateHelp),
-          onChanged: setting == null
+          onChanged: stored == null || wanted?.saving == true
               ? null
               : (on) => _save(
                   context,

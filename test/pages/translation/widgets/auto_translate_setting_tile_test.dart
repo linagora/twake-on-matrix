@@ -106,6 +106,25 @@ void main() {
     ]);
   });
 
+  testWidgets('the switch flips at once, before the sync echoes it', (
+    tester,
+  ) async {
+    await pumpTile(tester, setting: const AutoTranslateSetting.off());
+
+    await tester.tap(find.byKey(_switchKey));
+    await tester.pumpAndSettle();
+
+    final tile = tester.widget<SwitchListTile>(find.byKey(_switchKey));
+    expect(tile.value, isTrue);
+    expect(find.byKey(_languageKey), findsOneWidget);
+  });
+
+  testWidgets('the help says Translate in English quotes', (tester) async {
+    await pumpTile(tester, setting: const AutoTranslateSetting.off());
+
+    expect(find.textContaining('“Translate”'), findsOneWidget);
+  });
+
   testWidgets('picking a language in the sheet saves it', (tester) async {
     await pumpTile(
       tester,

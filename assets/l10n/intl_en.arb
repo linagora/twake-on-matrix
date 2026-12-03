@@ -3855,7 +3855,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "autoTranslateHelp": "The text of the messages you receive goes to Scribe, the AI of your workplace. Never in encrypted conversations. The first manual « Translate » signs you in.",
+  "autoTranslateHelp": "The text of the messages you receive goes to Scribe, the AI of your workplace. Never in encrypted conversations. The first manual “Translate” signs you in.",
   "@autoTranslateHelp": {
     "type": "text",
     "placeholders": {}
