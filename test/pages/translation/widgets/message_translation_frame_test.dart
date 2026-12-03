@@ -50,12 +50,14 @@ class _Source implements ScribeSource {
 }
 
 class _AutoTranslations extends AutoTranslationsController {
-  AutoTranslationsState seeded = const AutoTranslationsState();
+  AutoTranslationsState _seeded = const AutoTranslationsState();
+
+  void seed(AutoTranslationsState state) => _seeded = state;
 
   final keptOriginalIds = <String>[];
 
   @override
-  AutoTranslationsState build() => seeded;
+  AutoTranslationsState build() => _seeded;
 
   @override
   void keepOriginal(String eventId) {
@@ -197,15 +199,17 @@ void main() {
   });
 
   void seedAutoTranslation(String text) {
-    autoTranslations.seeded = AutoTranslationsState(
-      translated: {
-        _eventId: MessageTranslation(
-          eventId: _eventId,
-          sourceText: _message.text,
-          language: TranslationLanguage.english,
-          text: text,
-        ),
-      },
+    autoTranslations.seed(
+      AutoTranslationsState(
+        translated: {
+          _eventId: MessageTranslation(
+            eventId: _eventId,
+            sourceText: _message.text,
+            language: TranslationLanguage.english,
+            text: text,
+          ),
+        },
+      ),
     );
   }
 
