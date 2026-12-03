@@ -213,6 +213,75 @@ void main() {
     expectNotBanned([bob, carol]);
   });
 
+  test('removeMember_whenRemoved_emitsBusyThenDone', () async {
+    // Arrange
+    final completer = Completer<void>();
+    when(
+      mockRepository.removeMember(roomId: roomId, userId: alice),
+    ).thenAnswer((_) => completer.future);
+
+    // Act
+    final future = controller().removeMember(alice);
+    final whileBusy = state();
+    completer.complete();
+    await future;
+
+    // Assert
+    expect(
+      whileBusy,
+      const RoomMembersState.busy(RoomMembersAction.removeMember),
+    );
+    expect(
+      state(),
+      const RoomMembersState.done(RoomMembersAction.removeMember),
+    );
+  });
+
+  test(
+    'removeMember_whenNotAllowed_emitsFailedWithoutCallingTheServer',
+    () async {
+      // Arrange
+      when(
+        mockRepository.canBan(roomId: roomId, userId: alice),
+      ).thenReturn(false);
+
+      // Act
+      await controller().removeMember(alice);
+
+      // Assert
+      expect(
+        state(),
+        const RoomMembersState.failed(
+          RoomMembersAction.removeMember,
+          RoomMembersPermissionDeniedException(),
+        ),
+      );
+      verifyNever(
+        mockRepository.removeMember(
+          roomId: anyNamed('roomId'),
+          userId: anyNamed('userId'),
+        ),
+      );
+    },
+  );
+
+  test('removeMember_whenFailed_emitsFailedWithTheMessage', () async {
+    // Arrange
+    const error = RoomMembersFailedException('M_UNKNOWN: boom');
+    when(
+      mockRepository.removeMember(roomId: roomId, userId: alice),
+    ).thenThrow(error);
+
+    // Act
+    await controller().removeMember(alice);
+
+    // Assert
+    expect(
+      state(),
+      const RoomMembersState.failed(RoomMembersAction.removeMember, error),
+    );
+  });
+
   test('unban_whenFailed_emitsFailedWithTheMessage', () async {
     // Arrange
     const error = RoomMembersFailedException('M_UNKNOWN: boom');
