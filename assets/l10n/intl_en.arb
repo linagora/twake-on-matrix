@@ -4203,5 +4203,10 @@
   "@newGroupTitle": {
     "type": "text",
     "placeholders": {}
+  },
+  "findPhoneContacts": "Find the people in your phone contacts",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
   }
 }
