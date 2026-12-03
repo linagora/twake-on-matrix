@@ -4198,5 +4198,10 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "newGroupTitle": "New group",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
   }
 }
