@@ -910,3 +910,11 @@ Source: audit of the loading, error and empty states of the mobile app
   design system: the spinner, skeleton, toast, busy button, empty and error
   card, media placeholder and offline banner. No other app shares them
   today (decided by Johann, 2026-12-02).
+
+## D44. The phone tab bar keeps one length on every tab (proposed by Johann, 2026-12-02)
+
+Switching tabs never makes the tab capsule longer or shorter: its tabs have the
+same width on every tab, even on a narrow phone. Only the selected tab changes.
+The tabs always leave room for the round search button of D37, which only the
+Chats tab shows, so they are as wide on Contacts, Activity and Settings as on
+Chats, whether the button is shown or not.
