@@ -15,15 +15,20 @@ class MiniCallController extends _$MiniCallController {
     ref.listen(callControllerProvider, (_, call) {
       final current = state;
       if (current is! MiniCallShown) return;
-      state = _isConnectedIn(call, current.roomId)
-          ? current.copyWith(peopleCount: _peopleIn(call))
-          : const MiniCallState.hidden();
+      state = switch (call) {
+        CallConnected(:final roomId) when roomId == current.roomId =>
+          current.copyWith(peopleCount: _peopleIn(call)),
+        CallFailed(:final roomId, :final error) when roomId == current.roomId =>
+          MiniCallState.failed(error: error),
+        _ => const MiniCallState.hidden(),
+      };
     });
     return const MiniCallState.hidden();
   }
 
-  static int _peopleIn(CallState call) =>
-      call is CallConnected ? call.participants.length : 0;
+  static int _peopleIn(CallState call) => call is CallConnected
+      ? call.participants.map((device) => device.userId).toSet().length
+      : 0;
 
   static bool _isConnectedIn(CallState call, String roomId) =>
       call is CallConnected && call.roomId == roomId;

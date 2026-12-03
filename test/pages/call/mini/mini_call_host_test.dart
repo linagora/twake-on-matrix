@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
+import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
@@ -188,5 +189,24 @@ void main() {
 
     // Assert
     expect(find.text('3 people in the call'), findsOneWidget);
+  });
+  testWidgets('build_whenTheMinimizedCallFails_showsWhy', (tester) async {
+    // Arrange
+    await minimizeACall(tester);
+
+    // Act
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Assert
+    expect(find.byType(MiniCallBand), findsNothing);
+    expect(
+      find.text(
+        L10n.of(
+          tester.element(find.byKey(const Key('chats'))),
+        )!.callErrorConnectionFailed,
+      ),
+      findsOneWidget,
+    );
   });
 }

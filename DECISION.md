@@ -1148,8 +1148,11 @@ Chat on a phone (its D571).
   or the screen closed by a navigation. The call goes on: its audio, its
   camera and its connection.
 - **Band**: above the app, which it pushes down, on every screen: the name of
-  the chat, the number of people in the call and « Hang up ». A press brings
-  the call screen back. Opening the call of that chat from its header does too.
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too.
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
 - **Before the call is connected**, leaving the screen still leaves it: a
   joining call has nothing to show in the band.
 - **Another call**: « Start Call » in another chat leaves the minimized call

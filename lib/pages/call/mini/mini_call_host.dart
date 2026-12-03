@@ -5,9 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/call_error_text.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
 import 'package:twake_chat/pages/call/mini/mini_call_state.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 /// Puts the band of a minimized call above the app, which it pushes down.
 class MiniCallHost extends ConsumerWidget {
@@ -28,6 +31,15 @@ class MiniCallHost extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(miniCallControllerProvider, (_, mini) {
+      if (mini case MiniCallFailed(:final error)) {
+        TwakeSnackBar.show(
+          context,
+          error.describe(L10n.of(context)!),
+          kind: TwakeToastKind.error,
+        );
+      }
+    });
     final mini = ref.watch(miniCallControllerProvider);
     final band = switch (mini) {
       MiniCallShown(:final roomId, :final title, :final peopleCount) =>
@@ -38,7 +50,7 @@ class MiniCallHost extends ConsumerWidget {
           onHangUp: () =>
               unawaited(ref.read(miniCallControllerProvider.notifier).hangUp()),
         ),
-      MiniCallHidden() => null,
+      MiniCallHidden() || MiniCallFailed() => null,
     };
     final media = MediaQuery.of(context);
     // The same children whether the band shows or not: the app keeps its state.

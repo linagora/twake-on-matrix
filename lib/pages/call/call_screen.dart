@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/call_error_text.dart';
 import 'package:twake_chat/pages/call/call_lobby.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/call_control.dart';
@@ -168,7 +168,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               action: const CircularProgressIndicator(),
             ),
             CallFailed(:final error) => _CallMessage(
-              text: _describe(l10n, error),
+              text: error.describe(l10n),
               action: FilledButton(
                 key: const Key('call-retry'),
                 onPressed: _join,
@@ -182,19 +182,6 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       ),
     );
   }
-
-  static String _describe(L10n l10n, CallException error) => switch (error) {
-    CallServiceUnavailableException() => l10n.callErrorNoService,
-    CallNoPermissionException() => l10n.callErrorNoPermission,
-    CallRoomNotFoundException() ||
-    CallNoClientException() => l10n.callErrorRoomNotFound,
-    CallTokenFailedException() => l10n.callErrorTokenFailed,
-    CallMembershipFailedException() => l10n.callErrorMembershipFailed,
-    CallConnectionFailedException() => l10n.callErrorConnectionFailed,
-    CallMediaFailedException() => l10n.callErrorMediaFailed,
-    CallEncryptionTurnedOnException() => l10n.callErrorEncryptionTurnedOn,
-    CallDeclinedException() => l10n.callDeclined,
-  };
 }
 
 class _CallMessage extends StatelessWidget {
