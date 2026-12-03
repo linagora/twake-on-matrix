@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
+import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
@@ -177,5 +178,37 @@ void main() {
       state(),
       const MiniCallState.shown(roomId: _roomId, title: 'Team', peopleCount: 2),
     );
+  });
+  test('build_whenTheMinimizedCallFails_keepsTheReason', () async {
+    // Arrange
+    await calls().join(_roomId, isVideo: false);
+    mini().minimizeOrLeave(roomId: _roomId, title: 'Team');
+
+    // Act
+    repository.participants.addError(const CallConnectionFailedException());
+    await pumpEventQueue();
+
+    // Assert
+    expect(
+      state(),
+      const MiniCallState.failed(error: CallConnectionFailedException()),
+    );
+  });
+
+  test('build_whenOnePersonJoinsFromTwoDevices_countsThemOnce', () async {
+    // Arrange
+    await calls().join(_roomId, isVideo: false);
+    mini().minimizeOrLeave(roomId: _roomId, title: 'Team');
+
+    // Act
+    repository.participants.add([
+      participant('@bob:hs.test:BOB', isLocal: true),
+      participant('@alice:hs.test:PHONE'),
+      participant('@alice:hs.test:LAPTOP'),
+    ]);
+    await pumpEventQueue();
+
+    // Assert
+    expect((state() as MiniCallShown).peopleCount, 2);
   });
 }

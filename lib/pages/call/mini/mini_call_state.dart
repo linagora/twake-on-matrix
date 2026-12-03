@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:twake_chat/domain/exception/call/call_exception.dart';
 
 part 'mini_call_state.freezed.dart';
 
@@ -11,4 +12,7 @@ sealed class MiniCallState with _$MiniCallState {
     required String title,
     required int peopleCount,
   }) = MiniCallShown;
+
+  const factory MiniCallState.failed({required CallException error}) =
+      MiniCallFailed;
 }
