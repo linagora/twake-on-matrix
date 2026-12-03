@@ -402,6 +402,7 @@ class _MessageContentWithTimestampBuilderState
     Event event, {
     required bool isSaved,
   }) async {
+    if (!mounted) return;
     final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
     try {
       await setMessageSaved.execute(

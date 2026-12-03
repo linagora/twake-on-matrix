@@ -79,6 +79,7 @@ class _SettingsContactsVisibilityScreenState
     Future<void> Function(SettingsContactsVisibilityController controller)
     update,
   ) async {
+    if (!mounted) return;
     _showLoadingDialog();
     try {
       await update(
