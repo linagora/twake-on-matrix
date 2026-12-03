@@ -72,6 +72,7 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
               context,
               roomId: room.id,
               title: room.getLocalizedDisplayname(),
+              avatarUrl: room.avatar,
             ),
           ),
           preferBelow: false,

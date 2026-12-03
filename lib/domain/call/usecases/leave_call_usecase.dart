@@ -10,16 +10,17 @@ class LeaveCallUseCase {
   Future<void> execute(String roomId) async {
     final room = CallRoom(roomId);
     _repository.closeCall(room, endedAt: DateTime.now());
-    // The microphone stops first, however slow the homeserver is.
+    // Each lets go of this call at once: a call joined while a slow leave
+    // finishes is not theirs to end.
+    final leaving = [
+      _repository.disconnectMedia(),
+      _repository.stopMediaKeys(),
+      _repository.leaveMembership(room),
+    ];
     try {
-      await _repository.disconnectMedia();
+      await Future.wait(leaving);
     } finally {
-      try {
-        await _repository.stopMediaKeys();
-        await _repository.leaveMembership(room);
-      } finally {
-        await _sendLine(room);
-      }
+      await _sendLine(room);
     }
   }
 
