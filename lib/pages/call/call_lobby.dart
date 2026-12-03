@@ -1,17 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:twake_chat/domain/call/usecases/watch_call_people_usecase.provider.dart';
 import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/providers/call_people_provider.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
-
-part 'call_lobby.g.dart';
-
-@riverpod
-Stream<List<CallPerson>> callPeople(Ref ref, String roomId) =>
-    ref.watch(watchCallPeopleUseCaseProvider).execute(roomId);
 
 /// Before the call: the room, who is already in its call, and the way in.
 class CallLobby extends ConsumerWidget {

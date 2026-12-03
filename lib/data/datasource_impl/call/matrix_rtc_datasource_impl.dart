@@ -69,6 +69,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
 
   final Client? _maybeClient;
   String? _delayId;
+  String? _joinedRoomId;
   Future<void> Function()? _resendMembership;
   Future<void>? _restarting;
   var _session = 0;
@@ -172,6 +173,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     }
     final slot = _ownSlot(room);
     final device = _device;
+    _joinedRoomId = join.room.id;
     // A ring of an earlier call that left no line must not end this one.
     _outgoing.forget(join.room);
     await _scheduleDelayedLeave(slot);
@@ -232,17 +234,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
       return;
     }
     if (session != _session) {
-      unawaited(
-        _client
-            .manageDelayedEvent(delayId, DelayedEventAction.cancel)
-            .catchError(
-              (Object error, StackTrace stackTrace) => Logs().w(
-                'MatrixRtcDatasource: delayed leave not cancelled',
-                error,
-                stackTrace,
-              ),
-            ),
-      );
+      unawaited(_cancelDelayedLeave(delayId));
       return;
     }
     _delayId = delayId;
@@ -253,6 +245,18 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
         slot,
       ).whenComplete(() => _restarting = null);
     });
+  }
+
+  Future<void> _cancelDelayedLeave(String delayId) async {
+    try {
+      await _client.manageDelayedEvent(delayId, DelayedEventAction.cancel);
+    } on Exception catch (error, stackTrace) {
+      Logs().w(
+        'MatrixRtcDatasource: delayed leave not cancelled',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _restartDelayedLeave(_Slot slot) async {
@@ -285,6 +289,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     _extender = null;
     _restartTimer?.cancel();
     _restartTimer = null;
+    _joinedRoomId = null;
     final delayId = _delayId;
     _delayId = null;
     return (delayId: delayId, extended: extended);
@@ -298,6 +303,11 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     final restarting = _restarting;
     await extended;
     await restarting;
+    // A call joined since in this room has the same state key.
+    if (_joinedRoomId == call.id) {
+      if (delayId != null) await _cancelDelayedLeave(delayId);
+      return;
+    }
     if (delayId != null) {
       try {
         await _client.manageDelayedEvent(delayId, DelayedEventAction.send);
