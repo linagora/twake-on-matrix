@@ -24,7 +24,9 @@ import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_view.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/while_pinned_bar_shows.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
+import 'package:twake_chat/pages/chat/room_update_builder.dart';
 import 'package:twake_chat/pages/chat/tombstone_display.dart';
+import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/presentation/model/chat/view_event_list_ui_state.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -111,8 +113,15 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                                     opacity: controller.isOpeningOnUnread
                                         ? 0
                                         : 1,
-                                    child: ChatEventList(
-                                      controller: controller,
+                                    child: RoomUpdateBuilder(
+                                      roomUpdates:
+                                          controller.room!.onUpdate.stream,
+                                      select: () => (
+                                        controller.room!.othersReceiptsKey,
+                                        controller.room!.memberStateCount,
+                                      ),
+                                      builder: (_) =>
+                                          ChatEventList(controller: controller),
                                     ),
                                   ),
                                 if (isLoading ||
@@ -386,19 +395,25 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
     final store = controller.threadUnreadStore;
     if (store == null) return const SizedBox.shrink();
     final room = controller.room!;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        final rootId = unreadThreadBannerTarget(
-          mainNotificationCount: room.notificationCount,
-          threads: store.threadsOf(room),
-        );
-        if (rootId == null) return const SizedBox.shrink();
-        return UnreadThreadBanner(
-          onOpen: () =>
-              ThreadRoute(roomid: room.id, rootid: rootId).push<void>(context),
-        );
-      },
+    return RoomUpdateBuilder(
+      roomUpdates: room.onUpdate.stream,
+      select: () => room.notificationCount,
+      builder: (context) => ListenableBuilder(
+        listenable: store,
+        builder: (context, _) {
+          final rootId = unreadThreadBannerTarget(
+            mainNotificationCount: room.notificationCount,
+            threads: store.threadsOf(room),
+          );
+          if (rootId == null) return const SizedBox.shrink();
+          return UnreadThreadBanner(
+            onOpen: () => ThreadRoute(
+              roomid: room.id,
+              rootid: rootId,
+            ).push<void>(context),
+          );
+        },
+      ),
     );
   }
 
