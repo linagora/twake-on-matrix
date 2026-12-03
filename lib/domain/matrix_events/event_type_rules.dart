@@ -67,6 +67,12 @@ abstract final class EventTypeRules {
       isMessageContent: true,
       showInChatList: false,
     ),
+    PollEventContent.startType: EventTypeRule(
+      group: EventVisibilityGroup.alwaysVisible,
+      isUserContent: true,
+      isMessageContent: true,
+      showInChatList: true,
+    ),
     EventTypes.RoomMember: EventTypeRule(
       group: EventVisibilityGroup.alwaysVisible,
     ),
@@ -120,6 +126,12 @@ abstract final class EventTypeRules {
       group: EventVisibilityGroup.neverInTimeline,
     ),
     'm.room.server_acl': EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventContent.responseType: EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventContent.endType: EventTypeRule(
       group: EventVisibilityGroup.neverInTimeline,
     ),
 

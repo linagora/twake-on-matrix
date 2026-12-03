@@ -49,6 +49,8 @@ import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/pages/chat/seen_readers.dart';
+import 'package:twake_chat/pages/poll/end_poll_flow.dart';
+import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
@@ -223,6 +225,13 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       !event.redacted &&
       event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
 
+  static bool showsTimeOverText(Event event) =>
+      event.type != PollEventContent.startType &&
+      {
+        MessageTypes.Text,
+        MessageTypes.BadEncrypted,
+      }.contains(event.messageType);
+
   static bool offersSeenBy(Event event) =>
       !event.room.isDirectChat && event.status.isSent;
 
@@ -320,19 +329,39 @@ class _MessageContentWithTimestampBuilderState
   }
 
   List<MessageContextMenuAction> _singleMessageContextMenu(Event event) =>
-      MessageContentWithTimestampBuilder.singleMessageContextMenuOf(
-        event,
-        canReply: ThreadRules.canQuoteReply(event),
-        canStartThread: widget.onStartThread != null,
-        canEdit: event.canEditEvents(widget.matrixState),
-        canSeeEditHistory: MessageContentWithTimestampBuilder.offersEditHistory(
+      event.type == PollEventContent.startType
+      ? _pollContextMenu(event)
+      : MessageContentWithTimestampBuilder.singleMessageContextMenuOf(
           event,
-          widget.timeline,
-        ),
-        canTranslate: _canTranslate(event),
-        isSaved: _isSaved(event),
-        canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
-      );
+          canReply: ThreadRules.canQuoteReply(event),
+          canStartThread: widget.onStartThread != null,
+          canEdit: event.canEditEvents(widget.matrixState),
+          canSeeEditHistory:
+              MessageContentWithTimestampBuilder.offersEditHistory(
+                event,
+                widget.timeline,
+              ),
+          canTranslate: _canTranslate(event),
+          isSaved: _isSaved(event),
+          canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
+        );
+
+  List<MessageContextMenuAction> _pollContextMenu(Event event) => [
+    if (ThreadRules.canQuoteReply(event)) MessageContextMenuAction.reply,
+    if (const EndPollFlow().canEnd(ref, _pollRefOf(event)))
+      MessageContextMenuAction.endPoll,
+    if (event.room.canReportContent) MessageContextMenuAction.report,
+    MessageContextMenuAction.select,
+    MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      _isSaved(event)
+          ? MessageContextMenuAction.unsave
+          : MessageContextMenuAction.save,
+    if (event.canDelete) MessageContextMenuAction.delete,
+  ];
+
+  PollRef _pollRefOf(Event event) =>
+      PollRef(roomId: event.room.id, pollEventId: event.eventId);
 
   bool _canTranslate(Event event) {
     final displayEvent = event.getDisplayEventWithoutEditEvent(widget.timeline);
@@ -424,10 +453,7 @@ class _MessageContentWithTimestampBuilderState
         );
 
     final timelineText =
-        {
-          MessageTypes.Text,
-          MessageTypes.BadEncrypted,
-        }.contains(widget.event.messageType) ||
+        MessageContentWithTimestampBuilder.showsTimeOverText(widget.event) ||
         context.albumHasCaptionOrReply(widget.event);
 
     return _trackAlbumPress(
@@ -748,6 +774,9 @@ class _MessageContentWithTimestampBuilderState
         case 'trySendAgain':
           _retryUpload(context, event);
           break;
+        case 'endPoll':
+          unawaited(const EndPollFlow().run(context, ref, _pollRefOf(event)));
+          break;
       }
     }
     widget.onHideEmojiReaction?.call();
@@ -832,7 +861,8 @@ class _MessageContentWithTimestampBuilderState
           MessageContextMenuAction.unsave ||
           MessageContextMenuAction.translate ||
           MessageContextMenuAction.saveToDownload ||
-          MessageContextMenuAction.trySendAgain:
+          MessageContextMenuAction.trySendAgain ||
+          MessageContextMenuAction.endPoll:
         break;
     }
   }

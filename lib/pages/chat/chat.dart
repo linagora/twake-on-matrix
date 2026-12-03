@@ -59,6 +59,7 @@ import 'package:twake_chat/pages/chat/jump_cache_extent.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
 import 'package:twake_chat/pages/chat/providers/message_link_providers.dart';
 import 'package:twake_chat/pages/report/material_report_flow_dialogs.dart';
+import 'package:twake_chat/pages/poll/new_poll_flow.dart';
 import 'package:twake_chat/pages/report/report_flow.dart';
 import 'package:twake_chat/pages/scribe/scribe_controller.dart';
 import 'package:twake_chat/presentation/enum/chat/right_column_type_enum.dart';
@@ -2102,6 +2103,11 @@ class ChatController extends ConsumerState<Chat>
         break;
       case AttachmentMenuAction.drive:
         _addFromDrive(context);
+        break;
+      case AttachmentMenuAction.poll:
+        final roomId = room?.id;
+        if (roomId == null) break;
+        unawaited(const NewPollFlow().run(context, ref, roomId: roomId));
         break;
     }
   }

@@ -107,6 +107,7 @@ class ChatInputRow extends StatelessWidget {
                                         height: ChatInputRowStyle
                                             .chatInputRowHeight,
                                         child: AttachmentMenuButton(
+                                          allowsPoll: !controller.isThread,
                                           onSelected: (action) => controller
                                               .onAttachmentMenuSelected(
                                                 context,
@@ -486,6 +487,7 @@ class ChatInputRow extends StatelessWidget {
         moreButton:
             PlatformInfos.isMobile && ref.watch(driveConfigProvider).isEnabled
             ? AttachmentMenuButton(
+                allowsPoll: !controller.isThread,
                 iconColor: LinagoraSysColors.material().tertiary,
                 onSelected: (action) =>
                     controller.onAttachmentMenuSelected(context, action),

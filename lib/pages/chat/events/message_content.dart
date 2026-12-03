@@ -11,6 +11,8 @@ import 'package:twake_chat/pages/chat/events/message_video_upload_content.dart';
 import 'package:twake_chat/pages/chat/events/sending_video_widget.dart';
 import 'package:twake_chat/pages/chat/events/unknown_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
+import 'package:twake_chat/pages/poll/widgets/poll_content.dart';
+import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
 import 'package:twake_chat/utils/extension/event_info_extension.dart';
 import 'package:twake_chat/utils/extension/image_size_extension.dart';
@@ -423,6 +425,13 @@ class MessageContent extends StatelessWidget
               },
             );
         }
+      case PollEventContent.startType:
+        return PollContent(
+          pollRef: PollRef(roomId: event.room.id, pollEventId: event.eventId),
+          isSent: event.status.isSent,
+          textColor: textColor,
+          endOfBubbleWidget: endOfBubbleWidget,
+        );
       default:
         return OptionalSelectionContainerDisabled(
           isEnabled: PlatformInfos.isDesktop,
