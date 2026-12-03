@@ -67,6 +67,36 @@ void main() {
       );
     });
 
+    test('inside a fence with an info string is kept as written', () {
+      expect(
+        htmlOf('```dart\nbonjour\n---\n```'),
+        '<pre><code class="language-dart">bonjour\n---\n</code></pre>',
+      );
+    });
+
+    test('inside a tilde fence is kept as written', () {
+      expect(
+        htmlOf('~~~\nbonjour\n---\n~~~'),
+        '<pre><code>bonjour\n---\n</code></pre>',
+      );
+    });
+
+    test('after a quoted fence closed by an unquoted line stays text', () {
+      expect(
+        htmlOf('> ```\n> a\nbonjour\n---'),
+        '<blockquote><pre><code>a\n</code></pre></blockquote>'
+        '<p>bonjour<br/>---</p>',
+      );
+    });
+
+    test('under a list item and its continuation is still a divider', () {
+      expect(htmlOf('- item\n  more\n---'), '<ul><li>itemmore</li></ul><hr />');
+    });
+
+    test('indented under a list item stays text in the item', () {
+      expect(htmlOf('- item\n  ---'), '<ul><li>item---</li></ul>');
+    });
+
     test('after a line of inline code stays text, not a heading', () {
       expect(
         htmlOf('```code```\nbonjour\n---'),
