@@ -29,6 +29,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 
 Future<void> showAddContactDialog(
@@ -182,7 +183,7 @@ class AddContactDialogController extends ConsumerState<AddContactDialog> {
   void chatWithUser(String matrixId, {PresentationContact? contact}) {
     final existedRoomId = ref
         .read(matrixClientProvider)
-        .getDirectChatFromUserId(matrixId);
+        .directChatToOpen(matrixId);
 
     Navigator.pop(context);
 
