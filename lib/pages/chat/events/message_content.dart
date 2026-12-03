@@ -11,6 +11,10 @@ import 'package:twake_chat/pages/chat/events/message_video_upload_content.dart';
 import 'package:twake_chat/pages/chat/events/sending_video_widget.dart';
 import 'package:twake_chat/pages/chat/events/unknown_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
+import 'package:twake_chat/pages/poll/poll_send_state.dart';
+import 'package:twake_chat/pages/poll/widgets/poll_content.dart';
+import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
 import 'package:twake_chat/utils/extension/event_info_extension.dart';
 import 'package:twake_chat/utils/extension/image_size_extension.dart';
@@ -87,6 +91,12 @@ class MessageContent extends StatelessWidget
     );
   }
 
+  static PollSendState pollSendStateOf(EventStatus status) => switch (status) {
+    EventStatus.error => PollSendState.failed,
+    EventStatus.sending => PollSendState.sending,
+    EventStatus.sent || EventStatus.synced => PollSendState.sent,
+  };
+
   Widget _buildAlbum(BuildContext context, List<Event> members) {
     final album = OptionalSelectionContainerDisabled(
       isEnabled: PlatformInfos.isDesktop,
@@ -122,6 +132,16 @@ class MessageContent extends StatelessWidget
       ],
     );
   }
+
+  String? _removedNotice(BuildContext context) => event.redacted
+      ? event.calcLocalizedBodyFallback(
+          MatrixLocals(L10n.of(context)!),
+          hideReply: true,
+        )
+      : null;
+
+  VoidCallback? get _selectInsteadOfVote =>
+      onTapPreview == null ? onTapSelectMode : null;
 
   @override
   Widget build(BuildContext context) {
@@ -423,6 +443,15 @@ class MessageContent extends StatelessWidget
               },
             );
         }
+      case final type when PollEventTypes.starts.contains(type):
+        return PollContent(
+          pollRef: PollRef(roomId: event.room.id, pollEventId: event.eventId),
+          sendState: pollSendStateOf(event.status),
+          textColor: textColor,
+          endOfBubbleWidget: endOfBubbleWidget,
+          removedNotice: _removedNotice(context),
+          onSelectMessage: _selectInsteadOfVote,
+        );
       default:
         return OptionalSelectionContainerDisabled(
           isEnabled: PlatformInfos.isDesktop,

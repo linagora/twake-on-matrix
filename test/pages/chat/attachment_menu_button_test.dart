@@ -15,6 +15,7 @@ Future<List<AttachmentMenuAction>> _openMenu(
   WidgetTester tester,
   DriveConfig config, {
   String? gifSearchPlaceholder,
+  bool allowsPoll = false,
 }) async {
   final selected = <AttachmentMenuAction>[];
   await tester.pumpWidget(
@@ -28,7 +29,12 @@ Future<List<AttachmentMenuAction>> _openMenu(
       child: MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: AttachmentMenuButton(onSelected: selected.add)),
+        home: Scaffold(
+          body: AttachmentMenuButton(
+            onSelected: selected.add,
+            allowsPoll: allowsPoll,
+          ),
+        ),
       ),
     ),
   );
@@ -87,5 +93,14 @@ void main() {
     await _openMenu(tester, _enabled);
 
     expect(find.text('GIF'), findsNothing);
+  });
+
+  testWidgets('offers Poll in the main chat and reports it', (tester) async {
+    final selected = await _openMenu(tester, _disabled, allowsPoll: true);
+
+    await tester.tap(find.text('Poll'));
+    await tester.pumpAndSettle();
+
+    expect(selected, [AttachmentMenuAction.poll]);
   });
 }

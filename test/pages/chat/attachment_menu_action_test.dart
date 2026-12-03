@@ -5,7 +5,11 @@ void main() {
   group('AttachmentMenuAction.available', () {
     test('offers Drive and GIFs when they are enabled', () {
       expect(
-        AttachmentMenuAction.available(driveEnabled: true, gifEnabled: true),
+        AttachmentMenuAction.available(
+          driveEnabled: true,
+          gifEnabled: true,
+          allowsPoll: true,
+        ),
         AttachmentMenuAction.values,
       );
     });
@@ -14,6 +18,7 @@ void main() {
       final actions = AttachmentMenuAction.available(
         driveEnabled: false,
         gifEnabled: true,
+        allowsPoll: false,
       );
 
       expect(actions, isNot(contains(AttachmentMenuAction.drive)));
@@ -27,13 +32,36 @@ void main() {
 
     test('hides GIFs when the GIF service is not offered', () {
       expect(
-        AttachmentMenuAction.available(driveEnabled: true, gifEnabled: false),
+        AttachmentMenuAction.available(
+          driveEnabled: true,
+          gifEnabled: false,
+          allowsPoll: false,
+        ),
         [
           AttachmentMenuAction.gallery,
           AttachmentMenuAction.document,
           AttachmentMenuAction.camera,
           AttachmentMenuAction.drive,
         ],
+      );
+    });
+
+    test('offers Poll only where a poll may be created', () {
+      expect(
+        AttachmentMenuAction.available(
+          driveEnabled: false,
+          gifEnabled: false,
+          allowsPoll: true,
+        ),
+        contains(AttachmentMenuAction.poll),
+      );
+      expect(
+        AttachmentMenuAction.available(
+          driveEnabled: true,
+          gifEnabled: true,
+          allowsPoll: false,
+        ),
+        isNot(contains(AttachmentMenuAction.poll)),
       );
     });
   });

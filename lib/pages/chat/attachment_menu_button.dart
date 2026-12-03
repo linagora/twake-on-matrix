@@ -10,10 +10,12 @@ class AttachmentMenuButton extends ConsumerWidget {
   const AttachmentMenuButton({
     super.key,
     required this.onSelected,
+    required this.allowsPoll,
     this.iconColor,
   });
 
   final ValueChanged<AttachmentMenuAction> onSelected;
+  final bool allowsPoll;
   final Color? iconColor;
 
   @override
@@ -29,6 +31,7 @@ class AttachmentMenuButton extends ConsumerWidget {
         for (final action in AttachmentMenuAction.available(
           driveEnabled: driveEnabled,
           gifEnabled: gifEnabled,
+          allowsPoll: allowsPoll,
         ))
           PopupMenuItem<AttachmentMenuAction>(
             value: action,

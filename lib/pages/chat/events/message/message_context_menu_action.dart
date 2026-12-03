@@ -27,7 +27,8 @@ enum MessageContextMenuAction {
   seenBy,
   saveToDownload,
   saveToGallery,
-  trySendAgain;
+  trySendAgain,
+  endPoll;
 
   static List<List<MessageContextMenuAction>> pagesOf(
     List<MessageContextMenuAction> actions,
@@ -70,6 +71,7 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.translate ||
     MessageContextMenuAction.edit ||
     MessageContextMenuAction.trySendAgain ||
+    MessageContextMenuAction.endPoll ||
     MessageContextMenuAction.delete => false,
   };
 
@@ -137,6 +139,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.trySendAgain:
         Navigator.of(context).pop('trySendAgain');
         break;
+      case MessageContextMenuAction.endPoll:
+        Navigator.of(context).pop('endPoll');
+        break;
     }
   }
 
@@ -182,6 +187,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.delete;
       case MessageContextMenuAction.trySendAgain:
         return L10n.of(context)!.tryToSendAgain;
+      case MessageContextMenuAction.endPoll:
+        return L10n.of(context)!.endPoll;
     }
   }
 
@@ -234,6 +241,8 @@ enum MessageContextMenuAction {
         return Icons.delete_outlined;
       case MessageContextMenuAction.trySendAgain:
         return Icons.refresh;
+      case MessageContextMenuAction.endPoll:
+        return Icons.stop_circle_outlined;
     }
   }
 
@@ -262,6 +271,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.saveToGallery:
       case MessageContextMenuAction.delete:
       case MessageContextMenuAction.trySendAgain:
+      case MessageContextMenuAction.endPoll:
         return null;
     }
   }
