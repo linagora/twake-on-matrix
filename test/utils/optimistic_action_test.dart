@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -27,7 +29,10 @@ class _Change {
 
 void main() {
   setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
-  tearDown(() => GetIt.instance.reset());
+  tearDown(() {
+    resetOptimisticQueue();
+    return GetIt.instance.reset();
+  });
 
   Future<BuildContext> pumpApp(WidgetTester tester) async {
     await tester.pumpWidget(
@@ -50,7 +55,10 @@ void main() {
     final first = _Change();
     final second = _Change();
 
-    await runOptimistic(context, [first.change, second.change]);
+    await runOptimistic(context, [
+      first.change,
+      second.change,
+    ], canRetry: () => true);
     await tester.pumpAndSettle();
 
     expect(first.calls, ['apply', 'send']);
@@ -71,7 +79,7 @@ void main() {
           send: () async => calls.add('send $name'),
           rollback: () async {},
         ),
-    ]);
+    ], canRetry: () => true);
 
     expect(calls, ['apply a', 'apply b', 'send a', 'send b']);
   });
@@ -83,7 +91,10 @@ void main() {
       final accepted = _Change();
       final refused = _Change(refusals: 1);
 
-      await runOptimistic(context, [accepted.change, refused.change]);
+      await runOptimistic(context, [
+        accepted.change,
+        refused.change,
+      ], canRetry: () => true);
       await tester.pumpAndSettle();
 
       expect(accepted.calls, ['apply', 'send']);
@@ -103,10 +114,58 @@ void main() {
   testWidgets('the error toast stays until it is closed', (tester) async {
     final context = await pumpApp(tester);
 
-    await runOptimistic(context, [_Change(refusals: 1).change]);
+    await runOptimistic(context, [
+      _Change(refusals: 1).change,
+    ], canRetry: () => true);
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 30));
 
     expect(errorToast(), findsOneWidget);
+  });
+
+  testWidgets('a second run sends only after the first one is answered', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final calls = <String>[];
+    final firstAnswer = Completer<void>();
+    OptimisticChange change(String name, Future<void> Function() send) =>
+        OptimisticChange(
+          apply: () async => calls.add('apply $name'),
+          send: () async {
+            calls.add('send $name');
+            await send();
+          },
+          rollback: () async {},
+        );
+
+    final first = runOptimistic(context, [
+      change('pin', () => firstAnswer.future),
+    ], canRetry: () => true);
+    final second = runOptimistic(context, [
+      change('unpin', () async {}),
+    ], canRetry: () => true);
+    await tester.pump();
+
+    expect(calls, ['apply pin', 'apply unpin', 'send pin']);
+
+    firstAnswer.complete();
+    await Future.wait([first, second]);
+
+    expect(calls, ['apply pin', 'apply unpin', 'send pin', 'send unpin']);
+  });
+
+  testWidgets('Retry sends nothing once canRetry is false', (tester) async {
+    final context = await pumpApp(tester);
+    final refused = _Change(refusals: 1);
+    var canRetry = true;
+
+    await runOptimistic(context, [refused.change], canRetry: () => canRetry);
+    await tester.pumpAndSettle();
+    canRetry = false;
+    await tester.tap(find.byKey(TwakeToast.actionKey));
+    await tester.pumpAndSettle();
+
+    expect(refused.calls, ['apply', 'send', 'rollback']);
   });
 }

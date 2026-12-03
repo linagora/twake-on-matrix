@@ -17,16 +17,48 @@ class OptimisticChange {
   });
 }
 
-/// Shows [changes] at once, sends them, and undoes those the server refuses
-/// behind an error toast that offers Retry (D43).
+Future<void>? _sending;
+
+@visibleForTesting
+void resetOptimisticQueue() => _sending = null;
+
+/// Shows [changes] at once, sends them after the changes started before, and
+/// undoes those the server refuses behind an error toast that offers Retry
+/// while [canRetry] holds (D43).
 Future<void> runOptimistic(
   BuildContext context,
-  List<OptimisticChange> changes,
-) async {
+  List<OptimisticChange> changes, {
+  required bool Function() canRetry,
+}) async {
   final l10n = L10n.of(context)!;
   for (final change in changes) {
     await change.apply();
   }
+  final previous = _sending;
+  final sent = previous == null
+      ? _send(changes)
+      : previous.then((_) => _send(changes));
+  final queued = sent.then<void>((_) {}, onError: (_) {});
+  _sending = queued;
+  final failed = await sent;
+  if (identical(_sending, queued)) _sending = null;
+  if (failed.isEmpty || !context.mounted) return;
+  TwakeSnackBar.show(
+    context,
+    l10n.changeNotSaved,
+    kind: TwakeToastKind.error,
+    action: TwakeToastAction(
+      label: l10n.retry,
+      onPressed: () {
+        if (context.mounted && canRetry()) {
+          runOptimistic(context, failed, canRetry: canRetry);
+        }
+      },
+    ),
+  );
+}
+
+Future<List<OptimisticChange>> _send(List<OptimisticChange> changes) async {
   final failed = <OptimisticChange>[];
   for (final change in changes) {
     try {
@@ -37,16 +69,5 @@ Future<void> runOptimistic(
       await change.rollback();
     }
   }
-  if (failed.isEmpty || !context.mounted) return;
-  TwakeSnackBar.show(
-    context,
-    l10n.changeNotSaved,
-    kind: TwakeToastKind.error,
-    action: TwakeToastAction(
-      label: l10n.retry,
-      onPressed: () {
-        if (context.mounted) runOptimistic(context, failed);
-      },
-    ),
-  );
+  return failed;
 }

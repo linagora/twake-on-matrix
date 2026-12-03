@@ -20,10 +20,12 @@ import '../../lenient_database.dart';
 class _Server extends http.BaseClient {
   final http.Client _matrix = FakeMatrixApi();
   bool refuse = false;
+  String? refuseOnly;
   final List<String> writes = [];
+  final Set<String> _deleted = {};
 
   static final _writePaths = RegExp(
-    r'/(tags|pushrules|account_data|read_markers|receipt)/',
+    r'/(tags|pushrules|account_data|read_markers|receipt)(/|$)',
   );
 
   @override
@@ -31,15 +33,23 @@ class _Server extends http.BaseClient {
     if (request.method == 'GET' || !_writePaths.hasMatch(request.url.path)) {
       return _matrix.send(request);
     }
-    writes.add('${request.method} ${request.url.path}');
-    return http.StreamedResponse(
-      Stream.value(
-        (refuse ? '{"errcode":"M_UNKNOWN","error":"down"}' : '{}').codeUnits,
-      ),
-      refuse ? 500 : 200,
-      headers: {'content-type': 'application/json'},
-    );
+    final write = '${request.method} ${request.url.path}';
+    writes.add(write);
+    if (refuse || write.startsWith(refuseOnly ?? '\u0000')) {
+      return _answer(500, '{"errcode":"M_UNKNOWN","error":"down"}');
+    }
+    if (request.method == 'DELETE' && !_deleted.add(request.url.path)) {
+      return _answer(404, '{"errcode":"M_NOT_FOUND","error":"no rule"}');
+    }
+    return _answer(200, '{}');
   }
+
+  http.StreamedResponse _answer(int status, String body) =>
+      http.StreamedResponse(
+        Stream.value(body.codeUnits),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
 }
 
 void main() {
@@ -55,6 +65,7 @@ void main() {
   });
 
   tearDown(() async {
+    resetOptimisticQueue();
     AppConfig.threadsEnabled = threadsBefore;
     await GetIt.instance.reset();
   });
@@ -100,13 +111,14 @@ void main() {
           },
           rollback: change.rollback,
         ),
-      ]),
+      ], canRetry: () => true),
     );
     await tester.pumpAndSettle();
   }
 
   Future<void> retryAccepted(WidgetTester tester) async {
     server.refuse = false;
+    server.refuseOnly = null;
     await tester.tap(find.byKey(TwakeToast.actionKey));
     await tester.runAsync(() => Future.delayed(Duration.zero));
     await tester.pumpAndSettle();
@@ -184,6 +196,31 @@ void main() {
       expect(server.writes.last, startsWith('DELETE'));
       expect(server.writes.last, contains('/pushrules/global/override/'));
     });
+
+    testWidgets('Retry finishes a mute whose first step already landed', (
+      tester,
+    ) async {
+      final context = await pumpApp(tester);
+      await tester.runAsync(
+        () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
+      );
+      final change = room.pushRuleChange(PushRuleState.mentionsOnly);
+      server.refuseOnly = 'PUT';
+
+      await tester.runAsync(
+        () => runOptimistic(context, [change], canRetry: () => true),
+      );
+      await tester.pumpAndSettle();
+      expect(room.pushRuleState, PushRuleState.dontNotify);
+      expect(server.writes.first, startsWith('DELETE'));
+
+      await retryAccepted(tester);
+
+      expect(room.pushRuleState, PushRuleState.mentionsOnly);
+      expect(errorToast(), findsNothing);
+      expect(server.writes.last, startsWith('PUT'));
+      expect(server.writes.last, contains('/pushrules/global/room/'));
+    });
   });
 
   group('unreadChange', () {
@@ -207,6 +244,58 @@ void main() {
       await retryAccepted(tester);
 
       expect(room.markedUnread, isTrue);
+      expect(server.writes.last, contains('/account_data/m.marked_unread'));
+    });
+  });
+
+  group('readChange send', () {
+    Event lastEventFrom(String sender) => Event(
+      content: {'msgtype': 'm.text', 'body': 'hi'},
+      type: EventTypes.Message,
+      eventId: r'$last',
+      senderId: sender,
+      originServerTs: DateTime.now(),
+      room: room,
+    );
+
+    Iterable<String> receipts() =>
+        server.writes.where((write) => write.contains('/read_markers'));
+
+    testWidgets('a room without a last event only clears marked unread', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.runAsync(() async {
+        await room.unreadChange().apply();
+        await room.readChange().send();
+      });
+
+      expect(receipts(), isEmpty);
+      expect(server.writes.last, contains('/account_data/m.marked_unread'));
+    });
+
+    testWidgets('an unread room gets a receipt on its last event', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      room.lastEvent = lastEventFrom('@bob:example.com');
+      room.notificationCount = 1;
+
+      await tester.runAsync(() => room.readChange().send());
+
+      expect(receipts(), hasLength(1));
+    });
+
+    testWidgets('a manually unread room with an own last event gets one too', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      room.lastEvent = lastEventFrom(client.userID!);
+      await tester.runAsync(() => room.unreadChange().apply());
+
+      await tester.runAsync(() => room.readChange().send());
+
+      expect(receipts(), hasLength(1));
       expect(server.writes.last, contains('/account_data/m.marked_unread'));
     });
   });
