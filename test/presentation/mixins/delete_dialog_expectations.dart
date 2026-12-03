@@ -6,7 +6,7 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 
 /// What a delete confirmation shows when a message reached the server.
 const deleteConsequenceEn =
-    "This can't be undone, and it applies to everyone in the chat.";
+    'It will be removed for everyone in the conversation.';
 
 Finder get _dialog => find.byKey(TwakeDialog.showConfirmAlertDialogKey);
 

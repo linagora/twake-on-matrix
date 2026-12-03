@@ -2523,7 +2523,7 @@
   "permissionErrorChangeRole": "You don’t have the rights to change roles. Please reach out to your admin for help",
   "demoteAdminsModerators": "Demote Admins/Moderators",
   "deleteMessageConfirmationTitle": "Delete this message?",
-  "deleteMessageConfirmationBody": "This can't be undone, and it applies to everyone in the chat.",
+  "deleteMessageConfirmationBody": "It will be removed for everyone in the conversation.",
   "@deleteMessageConfirmationBody": {
     "type": "text",
     "placeholders": {}
