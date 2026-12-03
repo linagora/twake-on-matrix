@@ -138,34 +138,43 @@ void main() {
     expect(tester.getSize(find.text(_message)).width, greaterThan(334 / 4));
   });
 
-  testWidgets('caps the message at two lines', (tester) async {
-    await _pump(
-      tester,
-      TwakeToast(message: 'A long notice that keeps going. ' * 10),
-    );
+  testWidgets('caps an info or success message at two lines', (tester) async {
+    for (final kind in [TwakeToastKind.info, TwakeToastKind.success]) {
+      await _pump(
+        tester,
+        TwakeToast(
+          message: 'A long notice that keeps going. ' * 10,
+          kind: kind,
+        ),
+      );
 
-    final text = tester.widget<Text>(find.byType(Text));
-    expect(text.maxLines, 2);
-    expect(text.overflow, TextOverflow.ellipsis);
+      final text = tester.widget<Text>(find.byType(Text));
+      expect(text.maxLines, 2);
+      expect(text.overflow, TextOverflow.ellipsis);
+    }
   });
 
-  testWidgets('shows the whole message of an error', (tester) async {
+  testWidgets('shows the whole message of an error or a toast without a kind', (
+    tester,
+  ) async {
     final message = 'The server refused the request. ' * 10;
-    await _pump(tester, TwakeToast(message: message));
-    final cappedHeight = tester.getSize(find.text(message)).height;
-
     await _pump(
       tester,
-      TwakeToast(message: message, kind: TwakeToastKind.error),
+      TwakeToast(message: message, kind: TwakeToastKind.info),
     );
+    final cappedHeight = tester.getSize(find.text(message)).height;
 
-    final text = tester.widget<Text>(find.text(message));
-    expect(text.maxLines, isNull);
-    expect(text.overflow, isNull);
-    expect(
-      tester.getSize(find.text(message)).height,
-      greaterThan(cappedHeight),
-    );
+    for (final kind in [TwakeToastKind.error, null]) {
+      await _pump(tester, TwakeToast(message: message, kind: kind));
+
+      final text = tester.widget<Text>(find.text(message));
+      expect(text.maxLines, isNull);
+      expect(text.overflow, isNull);
+      expect(
+        tester.getSize(find.text(message)).height,
+        greaterThan(cappedHeight),
+      );
+    }
     expect(tester.takeException(), isNull);
   });
 

@@ -16,8 +16,9 @@ class TwakeToastAction {
 /// coloured by [kind], an optional action and close button.
 ///
 /// An error that offers an action stays until it is closed; every other toast
-/// closes after [TwakeToastStyle.autoCloseDuration]. An error shows its whole
-/// message; other toasts cut it at [TwakeToastStyle.messageMaxLines].
+/// closes after [TwakeToastStyle.autoCloseDuration]. Info and success toasts
+/// cut the message at [TwakeToastStyle.messageMaxLines]; the others show all
+/// of it.
 class TwakeToast extends StatelessWidget {
   static const Key actionKey = ValueKey('twake_toast_action');
   static const Key closeKey = ValueKey('twake_toast_close');
@@ -48,7 +49,8 @@ class TwakeToast extends StatelessWidget {
     final kind = this.kind;
     final action = this.action;
     final onClose = this.onClose;
-    final cutsMessage = kind != TwakeToastKind.error;
+    final cutsMessage =
+        kind == TwakeToastKind.info || kind == TwakeToastKind.success;
 
     return Semantics(
       liveRegion: true,
