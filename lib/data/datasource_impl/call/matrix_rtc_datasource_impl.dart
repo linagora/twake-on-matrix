@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart' hide CallParticipant;
 import 'package:twake_chat/data/datasource/call/matrix_rtc_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_membership_extender.dart';
+import 'package:twake_chat/data/datasource_impl/call/call_people.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_media_keys.dart';
 import 'package:twake_chat/data/datasource_impl/call/outgoing_calls.dart';
@@ -14,6 +15,7 @@ import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_media_key.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 /// The own membership event of a call: its room and its state key.
@@ -313,14 +315,15 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
   }
 
   @override
-  bool hasOtherMembers(CallRoom call) {
-    final members = _room(call).states[memberEventType]?.values ?? const [];
-    return members.any(
-      (member) =>
-          !(member.senderId == _client.userID &&
-              member.content['device_id'] == _client.deviceID) &&
-          CallRingTracker.isLiveMembership(member),
-    );
+  bool hasOtherMembers(CallRoom call) =>
+      CallPeople(_client, _room(call)).othersIn().isNotEmpty;
+
+  @override
+  Stream<List<CallPerson>> watchPeople(CallRoom call) {
+    final client = _maybeClient;
+    final room = client?.getRoomById(call.id);
+    if (client == null || room == null) return const Stream.empty();
+    return CallPeople(client, room).watch();
   }
 
   /// DECISION.md D21: the whole room rings, direct chats and groups alike.

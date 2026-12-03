@@ -3538,6 +3538,25 @@
     "type": "text",
     "placeholders": {}
   },
+  "callPeopleInIt": "{count, plural, =1{A call is going on, 1 person in it} other{A call is going on, {count} people in it}}",
+  "@callPeopleInIt": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callJoinPeople": "{count, plural, =1{Join the call (1 person)} other{Join the call ({count} people)}}",
+  "@callJoinPeople": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callStartsAudioOnly": "The call starts with your microphone on and your camera off.",
+  "@callStartsAudioOnly": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callErrorNoService": "This server offers no calls.",
   "@callErrorNoService": {
     "type": "text",

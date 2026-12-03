@@ -8,6 +8,7 @@ import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/call_lobby.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/call_control.dart';
 import 'package:twake_chat/pages/call/call_tile.dart';
@@ -15,22 +16,35 @@ import 'package:twake_chat/utils/twake_snackbar.dart';
 
 /// The call of a room (DECISION.md D15): before it, in it, or why it failed.
 class CallScreen extends ConsumerStatefulWidget {
-  const CallScreen({required this.roomId, required this.title, super.key});
+  const CallScreen({
+    required this.roomId,
+    required this.title,
+    this.avatarUrl,
+    super.key,
+  });
 
   final String roomId;
   final String title;
+  final Uri? avatarUrl;
 
   static Future<void> open(
     BuildContext context, {
     required String roomId,
     required String title,
-  }) => Navigator.of(context).push(route(roomId: roomId, title: title));
+    Uri? avatarUrl,
+  }) => Navigator.of(
+    context,
+  ).push(route(roomId: roomId, title: title, avatarUrl: avatarUrl));
 
-  static Route<void> route({required String roomId, required String title}) =>
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => CallScreen(roomId: roomId, title: title),
-      );
+  static Route<void> route({
+    required String roomId,
+    required String title,
+    Uri? avatarUrl,
+  }) => MaterialPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) =>
+        CallScreen(roomId: roomId, title: title, avatarUrl: avatarUrl),
+  );
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
@@ -109,20 +123,22 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           foregroundColor: onDark,
           leading: CloseButton(color: onDark),
           systemOverlayStyle: SystemUiOverlayStyle.light,
-          title: Text(
-            widget.title,
-            style: textStyle.titleMedium.copyWith(color: onDark),
-            overflow: TextOverflow.ellipsis,
-          ),
+          // The lobby shows the room under its avatar.
+          title: shown is CallIdle
+              ? null
+              : Text(
+                  widget.title,
+                  style: textStyle.titleMedium.copyWith(color: onDark),
+                  overflow: TextOverflow.ellipsis,
+                ),
         ),
         body: SafeArea(
           child: switch (shown) {
-            CallIdle() => _CallMessage(
-              action: FilledButton(
-                key: const Key('call-start'),
-                onPressed: _join,
-                child: Text(l10n.startCall),
-              ),
+            CallIdle() => CallLobby(
+              roomId: widget.roomId,
+              title: widget.title,
+              avatarUrl: widget.avatarUrl,
+              onJoin: _join,
             ),
             CallConnecting() => _CallMessage(
               text: l10n.callConnecting,
