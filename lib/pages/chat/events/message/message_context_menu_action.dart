@@ -26,6 +26,49 @@ enum MessageContextMenuAction {
   saveToGallery,
   trySendAgain;
 
+  static List<List<MessageContextMenuAction>> pagesOf(
+    List<MessageContextMenuAction> actions,
+  ) {
+    final morePage = [
+      ...actions.where(
+        (action) =>
+            action.isOnMorePage && action != MessageContextMenuAction.report,
+      ),
+      ...actions.where((action) => action == MessageContextMenuAction.report),
+    ];
+    if (morePage.isEmpty) return [actions];
+    final everyPage = actions.where((action) => action.isOnEveryPage);
+    final firstPage = actions.where(
+      (action) => !action.isOnMorePage && !action.isOnEveryPage,
+    );
+    return [
+      [...firstPage, ...everyPage],
+      [...morePage, ...everyPage],
+    ];
+  }
+
+  bool get isOnMorePage => switch (this) {
+    MessageContextMenuAction.copyLink ||
+    MessageContextMenuAction.editHistory ||
+    MessageContextMenuAction.save ||
+    MessageContextMenuAction.unsave ||
+    MessageContextMenuAction.pin ||
+    MessageContextMenuAction.select ||
+    MessageContextMenuAction.selectAll ||
+    MessageContextMenuAction.saveToDownload ||
+    MessageContextMenuAction.saveToGallery ||
+    MessageContextMenuAction.report => true,
+    MessageContextMenuAction.reply ||
+    MessageContextMenuAction.startThread ||
+    MessageContextMenuAction.forward ||
+    MessageContextMenuAction.copy ||
+    MessageContextMenuAction.edit ||
+    MessageContextMenuAction.trySendAgain ||
+    MessageContextMenuAction.delete => false,
+  };
+
+  bool get isOnEveryPage => this == MessageContextMenuAction.delete;
+
   void onTap(BuildContext context) {
     switch (this) {
       case MessageContextMenuAction.reply:

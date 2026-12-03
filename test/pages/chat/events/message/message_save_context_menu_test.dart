@@ -163,6 +163,10 @@ void main() {
   Future<void> openMenu(WidgetTester tester) async {
     await tester.longPress(find.byType(MessageContentWithTimestampBuilder));
     await tester.pumpAndSettle();
+    final more = find.text('More');
+    if (more.evaluate().isEmpty) return;
+    await tester.tap(more);
+    await tester.pumpAndSettle();
   }
 
   testWidgets('a sent message not saved offers Save, which saves it', (

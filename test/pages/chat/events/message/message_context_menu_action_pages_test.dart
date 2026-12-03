@@ -1,0 +1,41 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
+
+void main() {
+  test('the second page puts Report last, just before Delete', () {
+    final pages = MessageContextMenuAction.pagesOf(const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.copyLink,
+      MessageContextMenuAction.report,
+      MessageContextMenuAction.edit,
+      MessageContextMenuAction.editHistory,
+      MessageContextMenuAction.select,
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.delete,
+    ]);
+
+    expect(pages.last, const [
+      MessageContextMenuAction.copyLink,
+      MessageContextMenuAction.editHistory,
+      MessageContextMenuAction.select,
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.report,
+      MessageContextMenuAction.delete,
+    ]);
+  });
+
+  test('a menu without Report keeps the second page order', () {
+    final pages = MessageContextMenuAction.pagesOf(const [
+      MessageContextMenuAction.reply,
+      MessageContextMenuAction.copyLink,
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.delete,
+    ]);
+
+    expect(pages.last, const [
+      MessageContextMenuAction.copyLink,
+      MessageContextMenuAction.pin,
+      MessageContextMenuAction.delete,
+    ]);
+  });
+}

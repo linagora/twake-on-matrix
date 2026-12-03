@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
+import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:linagora_design_flutter/reaction/reaction_picker.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
+import 'package:twake_chat/providers/emoji_data_provider.dart';
 
 import 'message_reaction_dialog_test.mocks.dart';
 
@@ -23,9 +29,12 @@ void main() {
   late MockEvent event;
   late MockEvent myReaction;
   late MockTimeline timeline;
+  late ValueNotifier<bool> emojiPicker;
+  const pickerKey = ValueKey('EmojiPicker');
 
   setUp(() {
     calls = [];
+    emojiPicker = ValueNotifier(false);
     final client = MockClient();
     final room = MockRoom();
     event = MockEvent();
@@ -55,35 +64,147 @@ void main() {
     ).thenReturn({myReaction});
   });
 
-  Future<void> pumpDialog(WidgetTester tester, {List<Event>? albumEvents}) =>
-      tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: MessageReactionDialog(
-              event: event,
-              timeline: timeline,
-              displayEmojiPicker: ValueNotifier(false),
-              messageWidget: const SizedBox(),
-              emojiPickerBuilder:
-                  ({
-                    required emojiData,
-                    required myReaction,
-                    required event,
-                    required relatesTo,
-                  }) => const SizedBox(),
-              messageContextMenu: (_) => [],
-              themeContextMenu: (_) => const PullDownMenuItemTheme(),
-              iconContextMenu: (_, _) => null,
-              dialogSafeAreaKey: GlobalKey(),
-              albumEvents: albumEvents,
-              onToggleEmojiReaction: (emoji, targetEvent) async {
-                expect(targetEvent, same(event));
-                calls.add('toggle $emoji');
-              },
-            ),
+  Future<void> pumpDialog(
+    WidgetTester tester, {
+    List<Event>? albumEvents,
+    List<MessageContextMenuAction> actions = const [],
+    Widget messageWidget = const SizedBox(),
+  }) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          emojiDataProvider.overrideWith(
+            (ref) => const EmojiData(categories: [], emojis: {}),
           ),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: [
+            L10n.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(),
         ),
-      );
+      ),
+    );
+    final dialogRoute = PageRouteBuilder<void>(
+      opaque: false,
+      pageBuilder: (_, _, _) => Scaffold(
+        body: MessageReactionDialog(
+          event: event,
+          timeline: timeline,
+          displayEmojiPicker: emojiPicker,
+          messageWidget: messageWidget,
+          emojiPickerBuilder:
+              ({
+                required emojiData,
+                required myReaction,
+                required event,
+                required relatesTo,
+              }) => const SizedBox(key: pickerKey, width: 326, height: 360),
+          messageContextMenu: (_) => actions,
+          themeContextMenu: (_) => const PullDownMenuItemTheme(),
+          iconContextMenu: (_, _) => null,
+          dialogSafeAreaKey: GlobalKey(),
+          albumEvents: albumEvents,
+          onToggleEmojiReaction: (emoji, targetEvent) async {
+            expect(targetEvent, same(event));
+            calls.add('toggle $emoji');
+          },
+        ),
+      ),
+    );
+    tester.state<NavigatorState>(find.byType(Navigator)).push(dialogRoute);
+    await tester.pumpAndSettle();
+  }
+
+  Finder menuItem(WidgetTester tester, MessageContextMenuAction action) {
+    final context = tester.element(find.byType(MessageReactionDialog));
+    return find.widgetWithText(
+      PullDownMenuItem,
+      action.getTitle(context, event),
+    );
+  }
+
+  final moreItem = find.widgetWithText(PullDownMenuItem, 'More');
+
+  void expectMenuShows(
+    WidgetTester tester, {
+    required List<MessageContextMenuAction> shown,
+    required List<MessageContextMenuAction> hidden,
+  }) {
+    for (final action in shown) {
+      expect(menuItem(tester, action), findsOneWidget, reason: '$action');
+    }
+    for (final action in hidden) {
+      expect(menuItem(tester, action), findsNothing, reason: '$action');
+    }
+  }
+
+  const firstPageActions = [
+    MessageContextMenuAction.reply,
+    MessageContextMenuAction.startThread,
+    MessageContextMenuAction.forward,
+    MessageContextMenuAction.copy,
+    MessageContextMenuAction.edit,
+  ];
+
+  const morePageActions = [
+    MessageContextMenuAction.copyLink,
+    MessageContextMenuAction.report,
+    MessageContextMenuAction.editHistory,
+    MessageContextMenuAction.select,
+    MessageContextMenuAction.pin,
+    MessageContextMenuAction.saveToGallery,
+  ];
+
+  const fullMenu = [
+    MessageContextMenuAction.reply,
+    MessageContextMenuAction.startThread,
+    MessageContextMenuAction.forward,
+    MessageContextMenuAction.copy,
+    MessageContextMenuAction.copyLink,
+    MessageContextMenuAction.report,
+    MessageContextMenuAction.edit,
+    MessageContextMenuAction.editHistory,
+    MessageContextMenuAction.select,
+    MessageContextMenuAction.pin,
+    MessageContextMenuAction.saveToGallery,
+    MessageContextMenuAction.delete,
+  ];
+
+  Future<void> pumpTallMessageOnPhone(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    FakeViewPadding padding = const FakeViewPadding(top: 47, bottom: 34),
+  }) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.padding = padding;
+    addTearDown(tester.view.reset);
+    await pumpDialog(
+      tester,
+      actions: fullMenu,
+      messageWidget: Column(
+        children: [for (var line = 0; line < 80; line++) Text('Line $line')],
+      ),
+    );
+  }
+
+  void expectInsideSafeArea(WidgetTester tester, Finder finder) {
+    final view = tester.view;
+    final safeArea = Rect.fromLTRB(
+      view.padding.left,
+      view.padding.top,
+      view.physicalSize.width - view.padding.right,
+      view.physicalSize.height - view.padding.bottom,
+    );
+    final rect = tester.getRect(finder);
+    expect(safeArea.expandToInclude(rect), safeArea, reason: '$rect');
+  }
 
   testWidgets('hands another reaction to the toggle callback', (tester) async {
     await pumpDialog(tester);
@@ -122,96 +243,178 @@ void main() {
     expect(row.myEmojiReacted, '👍');
   });
 
-  group('on an iPhone with a home indicator', () {
-    const screen = Size(393, 852);
-    const topInset = 47.0;
-    const bottomInset = 34.0;
-    const dialogKey = Key('dialog-safe-area');
+  testWidgets('a full menu opens on the first page with Delete and More', (
+    tester,
+  ) async {
+    await pumpDialog(tester, actions: fullMenu);
 
-    Future<void> pumpLongMenu(WidgetTester tester) async {
-      final view = tester.view;
-      view.physicalSize = screen * 3;
-      view.devicePixelRatio = 3;
-      view.padding = const FakeViewPadding(
-        top: topInset * 3,
-        bottom: bottomInset * 3,
-      );
-      view.viewPadding = const FakeViewPadding(
-        top: topInset * 3,
-        bottom: bottomInset * 3,
-      );
-      addTearDown(view.reset);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: MessageReactionDialog(
-              event: event,
-              timeline: timeline,
-              displayEmojiPicker: ValueNotifier(false),
-              messageWidget: const SizedBox(height: 300),
-              emojiPickerBuilder:
-                  ({
-                    required emojiData,
-                    required myReaction,
-                    required event,
-                    required relatesTo,
-                  }) => const SizedBox(),
-              // Message + reactions + this menu are taller than the screen.
-              messageContextMenu: (_) => const [
-                MessageContextMenuAction.reply,
-                MessageContextMenuAction.startThread,
-                MessageContextMenuAction.forward,
-                MessageContextMenuAction.copy,
-                MessageContextMenuAction.copyLink,
-                MessageContextMenuAction.report,
-                MessageContextMenuAction.edit,
-                MessageContextMenuAction.select,
-                MessageContextMenuAction.saveToDownload,
-                MessageContextMenuAction.saveToGallery,
-                MessageContextMenuAction.trySendAgain,
-                MessageContextMenuAction.delete,
-              ],
-              themeContextMenu: (_) => const PullDownMenuItemTheme(),
-              iconContextMenu: (_, _) => null,
-              dialogSafeAreaKey: dialogKey,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    // The scroll view holding the whole dialog (message, reactions, menu).
-    Finder dialogScrollable() => find
-        .ancestor(
-          of: find.byType(ReactionsDialogWidget),
-          matching: find.byType(Scrollable),
-        )
-        .first;
-
-    testWidgets('the menu scrolls down to the bottom edge of the screen', (
+    expectMenuShows(
       tester,
-    ) async {
-      await pumpLongMenu(tester);
+      shown: [...firstPageActions, MessageContextMenuAction.delete],
+      hidden: morePageActions,
+    );
+    expect(moreItem, findsOneWidget);
+  });
 
-      expect(find.byKey(dialogKey), findsOneWidget);
-      expect(tester.getRect(dialogScrollable()).bottom, screen.height);
-    });
+  testWidgets('More switches between the two pages and keeps the dialog', (
+    tester,
+  ) async {
+    await pumpDialog(tester, actions: fullMenu);
 
-    testWidgets('the last menu item is reachable above the home indicator', (
+    await tester.tap(moreItem);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MessageReactionDialog), findsOneWidget);
+    expectMenuShows(
       tester,
-    ) async {
-      await pumpLongMenu(tester);
+      shown: [...morePageActions, MessageContextMenuAction.delete],
+      hidden: firstPageActions,
+    );
+    expect(moreItem, findsOneWidget);
 
-      await tester.drag(dialogScrollable(), const Offset(0, -3000));
-      await tester.pumpAndSettle();
+    await tester.tap(moreItem);
+    await tester.pumpAndSettle();
 
-      final lastItem = tester.getRect(find.text('Delete'));
-      expect(lastItem.top, greaterThanOrEqualTo(topInset));
-      expect(lastItem.bottom, lessThanOrEqualTo(screen.height - bottomInset));
-    });
+    expectMenuShows(
+      tester,
+      shown: [...firstPageActions, MessageContextMenuAction.delete],
+      hidden: morePageActions,
+    );
+  });
+
+  testWidgets('a menu without second-page actions has no More', (tester) async {
+    const errorMenu = [
+      MessageContextMenuAction.trySendAgain,
+      MessageContextMenuAction.copy,
+      MessageContextMenuAction.delete,
+    ];
+    await pumpDialog(tester, actions: errorMenu);
+
+    expectMenuShows(tester, shown: errorMenu, hidden: const []);
+    expect(moreItem, findsNothing);
+    expect(find.byType(PullDownMenuDivider), findsNothing);
+  });
+
+  testWidgets('a tall message keeps the reactions and Delete on screen', (
+    tester,
+  ) async {
+    await pumpTallMessageOnPhone(tester);
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byType(ReactionsPicker));
+    expectInsideSafeArea(
+      tester,
+      menuItem(tester, MessageContextMenuAction.delete),
+    );
+    expectInsideSafeArea(tester, moreItem);
+  });
+
+  testWidgets('a short screen keeps both menu pages inside the safe area', (
+    tester,
+  ) async {
+    await pumpTallMessageOnPhone(
+      tester,
+      size: const Size(844, 390),
+      padding: const FakeViewPadding(left: 47, right: 47, bottom: 21),
+    );
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byType(PullDownMenu));
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('MessagePreviewBubbleClip')))
+          .height,
+      greaterThanOrEqualTo(80),
+    );
+
+    await tester.ensureVisible(moreItem);
+    await tester.pumpAndSettle();
+    await tester.tap(moreItem);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expectMenuShows(
+      tester,
+      shown: [...morePageActions, MessageContextMenuAction.delete],
+      hidden: firstPageActions,
+    );
+    expectInsideSafeArea(tester, find.byType(PullDownMenu));
+  });
+
+  testWidgets('the emoji picker fits a short safe area', (tester) async {
+    await pumpTallMessageOnPhone(
+      tester,
+      size: const Size(390, 320),
+      padding: FakeViewPadding.zero,
+    );
+
+    emojiPicker.value = true;
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(tester, find.byKey(pickerKey));
+  });
+
+  testWidgets('a tall message lays out while the keyboard is open', (
+    tester,
+  ) async {
+    KeyboardVisibilityTesting.setVisibilityForTesting(true);
+    addTearDown(() => KeyboardVisibilityTesting.setVisibilityForTesting(false));
+
+    await pumpTallMessageOnPhone(tester);
+
+    expect(tester.takeException(), isNull);
+    expectInsideSafeArea(
+      tester,
+      menuItem(tester, MessageContextMenuAction.delete),
+    );
+  });
+
+  ClipRRect previewClip(WidgetTester tester) => tester.widget<ClipRRect>(
+    find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+  );
+
+  double previewScrollOffset(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position
+      .pixels;
+
+  testWidgets('a short message preview is not clipped', (tester) async {
+    await pumpDialog(tester, actions: fullMenu);
+
+    expect(previewClip(tester).clipBehavior, Clip.none);
+  });
+
+  testWidgets('a tall message scrolls inside the bubble corners', (
+    tester,
+  ) async {
+    await pumpTallMessageOnPhone(tester);
+
+    expect(previewClip(tester).borderRadius, BubbleRadius.all);
+    expect(previewClip(tester).clipBehavior, Clip.antiAlias);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+        matching: find.byType(ShaderMask),
+      ),
+      findsNothing,
+    );
+
+    final before = previewScrollOffset(tester);
+    await tester.drag(
+      find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+      const Offset(0, -10000),
+    );
+    await tester.pumpAndSettle();
+
+    expect(previewScrollOffset(tester), greaterThan(before));
+    expect(previewClip(tester).borderRadius, BubbleRadius.all);
   });
 }

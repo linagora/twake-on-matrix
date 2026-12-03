@@ -438,7 +438,6 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
-  /// Wraps the message preview for a hero dialog with selection/scroll support.
   Widget _buildHeroPreviewMessage({
     required List<Event>? albumMembers,
     required String keyPrefix,
@@ -447,19 +446,15 @@ class _MessageContentWithTimestampBuilderState
     return Material(
       color: Colors.transparent,
       child: SelectionArea(
-        child: SingleChildScrollView(
-          primary: true,
-          physics: const ClampingScrollPhysics(),
-          child: _withAlbumScope(
-            albumMembers,
-            Builder(
-              builder: (context) => _messageBuilder(
-                key: ValueKey(
-                  '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
-                ),
-                context: context,
-                timelineText: timelineText,
+        child: _withAlbumScope(
+          albumMembers,
+          Builder(
+            builder: (context) => _messageBuilder(
+              key: ValueKey(
+                '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
               ),
+              context: context,
+              timelineText: timelineText,
             ),
           ),
         ),

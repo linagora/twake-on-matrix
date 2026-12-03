@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -54,6 +56,19 @@ class MessageReactionDialog extends ConsumerWidget {
     this.showReactions = true,
   });
 
+  static const double _reactionBarHeight = 56;
+  static const double _reactionBarGap = 8;
+  static const double _menuGap = 16;
+  static const double _minPreviewHeight = 80;
+
+  double _menuMaxHeight(double safeHeight, {required bool reactionsShown}) {
+    final reactionBar = reactionsShown ? _reactionBarHeight : 0;
+    return max(
+      0,
+      safeHeight - reactionBar - _reactionBarGap - _menuGap - _minPreviewHeight,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final myReaction = (albumEvents ?? [event])
@@ -75,99 +90,192 @@ class MessageReactionDialog extends ConsumerWidget {
           ),
           SafeArea(
             key: dialogSafeAreaKey,
-            top: false,
-            bottom: false,
-            // The scroll view spans the whole screen height: the top/bottom
-            // insets are its padding, so content scrolls to the screen edge
-            // instead of being clipped at the safe area.
             child: LayoutBuilder(
-              builder: (context, constraints) {
-                final padding = MediaQuery.paddingOf(context);
-                return SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  padding: EdgeInsets.only(
-                    top: padding.top,
-                    bottom: padding.bottom,
-                  ),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - padding.vertical,
-                    ),
-                    child: Center(
-                      child: ValueListenableBuilder(
-                        valueListenable: displayEmojiPicker,
-                        builder: (context, display, child) {
-                          return ReactionsDialogWidget(
-                            messageWidget: messageWidget,
-                            reactionWidget:
-                                !showReactions || !event.room.canSendReactions
-                                ? const SizedBox.shrink()
-                                : display
-                                ? emojiPickerBuilder(
-                                    emojiData: ref
-                                        .read(emojiDataProvider)
-                                        .requireValue,
-                                    myReaction: myReaction,
-                                    event: event,
-                                    relatesTo: relatesTo,
-                                  )
-                                : null,
-                            isOwnMessage: event.isOwnMessage,
-                            emojis: AppConfig.emojisDefault,
-                            enableMoreEmojiWidget: true,
-                            onPickEmojiReactionAction: () {
-                              displayEmojiPicker.value = true;
-                            },
-                            myEmojiReacted: relatesTo?['key'] ?? '',
-                            onClickEmojiReactionAction: (emoji) =>
-                                onToggleEmojiReaction?.call(emoji, event),
-                            contextMenuWidget: display
-                                ? const SizedBox()
-                                : Padding(
-                                    padding: const .only(top: 16),
-                                    child: PullDownMenu(
-                                      routeTheme: PullDownMenuRouteTheme(
-                                        backgroundColor:
-                                            LinagoraRefColors.material()
-                                                .primary[100],
-                                        borderRadius: .circular(20),
-                                      ),
-                                      items: messageContextMenu(event)
-                                          .map(
-                                            (item) => PullDownMenuItem(
-                                              title: item.getTitle(
-                                                context,
-                                                event,
-                                              ),
-                                              itemTheme: themeContextMenu(item),
-                                              icon: item.getIcon(event),
-                                              onTap: () => item.onTap(context),
-                                              iconWidget: iconContextMenu(
-                                                event,
-                                                item,
-                                              ),
-                                              iconColor: item.getIconColor(
-                                                context,
-                                                event,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ),
-                            widgetAlignment: event.isOwnMessage
-                                ? Alignment.centerRight
-                                : Alignment.centerLeft,
-                          );
-                        },
+              builder: (context, safeArea) => Center(
+                child: ValueListenableBuilder(
+                  valueListenable: displayEmojiPicker,
+                  builder: (context, display, child) {
+                    final reactionsShown =
+                        showReactions && event.room.canSendReactions;
+                    return ReactionsDialogWidget(
+                      height: _reactionBarHeight,
+                      paddingReactionWidget: const .only(
+                        bottom: _reactionBarGap,
                       ),
-                    ),
-                  ),
-                );
-              },
+                      messageWidget: _ScrollablePreview(child: messageWidget),
+                      reactionWidget: !reactionsShown
+                          ? const SizedBox.shrink()
+                          : display
+                          ? ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: max(
+                                  0,
+                                  safeArea.maxHeight - _reactionBarGap,
+                                ),
+                              ),
+                              child: emojiPickerBuilder(
+                                emojiData: ref
+                                    .read(emojiDataProvider)
+                                    .requireValue,
+                                myReaction: myReaction,
+                                event: event,
+                                relatesTo: relatesTo,
+                              ),
+                            )
+                          : null,
+                      isOwnMessage: event.isOwnMessage,
+                      emojis: AppConfig.emojisDefault,
+                      enableMoreEmojiWidget: true,
+                      onPickEmojiReactionAction: () {
+                        displayEmojiPicker.value = true;
+                      },
+                      myEmojiReacted: relatesTo?['key'] ?? '',
+                      onClickEmojiReactionAction: (emoji) =>
+                          onToggleEmojiReaction?.call(emoji, event),
+                      contextMenuWidget: display
+                          ? const SizedBox()
+                          : Padding(
+                              padding: const .only(top: _menuGap),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: _menuMaxHeight(
+                                    safeArea.maxHeight,
+                                    reactionsShown: reactionsShown,
+                                  ),
+                                ),
+                                child: _PagedContextMenu(
+                                  event: event,
+                                  actions: messageContextMenu(event),
+                                  themeContextMenu: themeContextMenu,
+                                  iconContextMenu: iconContextMenu,
+                                ),
+                              ),
+                            ),
+                      widgetAlignment: event.isOwnMessage
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                    );
+                  },
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PagedContextMenu extends StatefulWidget {
+  final Event event;
+  final List<MessageContextMenuAction> actions;
+  final PullDownMenuItemTheme Function(MessageContextMenuAction)
+  themeContextMenu;
+  final Widget? Function(Event, MessageContextMenuAction) iconContextMenu;
+
+  const _PagedContextMenu({
+    required this.event,
+    required this.actions,
+    required this.themeContextMenu,
+    required this.iconContextMenu,
+  });
+
+  @override
+  State<_PagedContextMenu> createState() => _PagedContextMenuState();
+}
+
+class _PagedContextMenuState extends State<_PagedContextMenu> {
+  bool _showsMorePage = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = MessageContextMenuAction.pagesOf(widget.actions);
+    final hasMorePage = pages.length > 1;
+    final page = _showsMorePage && hasMorePage ? pages.last : pages.first;
+    return PullDownMenu(
+      routeTheme: PullDownMenuRouteTheme(
+        backgroundColor: LinagoraRefColors.material().primary[100],
+        borderRadius: .circular(20),
+      ),
+      items: [
+        ...page.map(_buildActionItem),
+        if (hasMorePage) ...[
+          const PullDownMenuDivider.large(),
+          _buildMoreItem(),
+        ],
+      ],
+    );
+  }
+
+  PullDownMenuItem _buildActionItem(MessageContextMenuAction item) {
+    return PullDownMenuItem(
+      title: item.getTitle(context, widget.event),
+      itemTheme: widget.themeContextMenu(item),
+      icon: item.getIcon(widget.event),
+      onTap: () => item.onTap(context),
+      iconWidget: widget.iconContextMenu(widget.event, item),
+      iconColor: item.getIconColor(context, widget.event),
+    );
+  }
+
+  PullDownMenuItem _buildMoreItem() {
+    return PullDownMenuItem(
+      title: L10n.of(context)!.more,
+      itemTheme: widget.themeContextMenu(MessageContextMenuAction.copyLink),
+      icon: Icons.more_horiz,
+      tapHandler: PullDownMenuItem.noPopTapHandler,
+      onTap: () => setState(() => _showsMorePage = !_showsMorePage),
+    );
+  }
+}
+
+class _ScrollablePreview extends StatefulWidget {
+  final Widget child;
+
+  const _ScrollablePreview({required this.child});
+
+  @override
+  State<_ScrollablePreview> createState() => _ScrollablePreviewState();
+}
+
+class _ScrollablePreviewState extends State<_ScrollablePreview> {
+  final ValueNotifier<bool> _overflows = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _overflows.dispose();
+    super.dispose();
+  }
+
+  bool _onScrollMetrics(ScrollMetrics metrics, int depth) {
+    if (depth == 0) {
+      _overflows.value = metrics.maxScrollExtent > 0;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (notification) =>
+          _onScrollMetrics(notification.metrics, notification.depth),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) =>
+            _onScrollMetrics(notification.metrics, notification.depth),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _overflows,
+          builder: (context, overflows, child) => ClipRRect(
+            key: const ValueKey('MessagePreviewBubbleClip'),
+            borderRadius: overflows ? BubbleRadius.all : BorderRadius.zero,
+            clipBehavior: overflows ? Clip.antiAlias : Clip.none,
+            child: child,
+          ),
+          child: SingleChildScrollView(
+            primary: false,
+            physics: const ClampingScrollPhysics(),
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }
