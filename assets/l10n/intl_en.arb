@@ -4227,5 +4227,20 @@
         "type": "int"
       }
     }
+  },
+  "giveTheGroupAName": "Give the group a name to create it",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "The group could not be created.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "Once turned on, it can't be turned off.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
   }
 }
