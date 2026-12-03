@@ -34,7 +34,9 @@ platform :ios do
       xcodeproj: "Runner.xcodeproj",
       build_number: latest_testflight_build_number + 1
     )
-    version_name = last_git_tag.sub(/\Av/, "").sub(/-.*/, "")
+    # The tag that started the workflow: a nightly and a release can share a commit.
+    tag = ENV["GITHUB_REF_TYPE"] == "tag" ? ENV["GITHUB_REF_NAME"] : last_git_tag
+    version_name = tag.sub(/\Av/, "").sub(/-.*/, "")
     increment_version_number(version_number: version_name)
     build_app(
       scheme: "Runner",

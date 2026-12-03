@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -39,10 +40,20 @@ VERSION_NAME_BY_TAG = {
     "v2.21.7-rc01": "2.21.7",
 }
 
+# Two tags can sit on one commit: the workflow ref decides, not last_git_tag.
+REF_WINS_CASES = [
+    ("v2.31.0", "v2.30.1-nightly.202612040100", "2.31.0"),
+    ("v2.30.1-nightly.202612040100", "v2.31.0", "2.30.1"),
+]
+
 
 @unittest.skipIf(shutil.which("ruby") is None, "ruby is not installed")
 class FastlaneVersionNameTest(unittest.TestCase):
-    def run_lane(self, platform, lane, tag, cwd):
+    def run_lane(self, platform, lane, tag, cwd, ref_type=None, ref_name=None):
+        # The CI machine sets GITHUB_*: the lane only sees what the case gives.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        if ref_type:
+            env.update(GITHUB_REF_TYPE=ref_type, GITHUB_REF_NAME=ref_name)
         result = subprocess.run(
             [
                 "ruby",
@@ -53,6 +64,7 @@ class FastlaneVersionNameTest(unittest.TestCase):
                 tag,
             ],
             cwd=cwd,
+            env=env,
             check=False,
             capture_output=True,
             text=True,
@@ -83,6 +95,36 @@ class FastlaneVersionNameTest(unittest.TestCase):
                     pubspec.read_text(),
                     rf"(?m)^version: {version_name.replace('.', r'[.]')}\+\d+$",
                 )
+
+    def test_testflight_version_name_follows_the_workflow_ref_on_a_tag(self):
+        for ref, last_tag, version_name in REF_WINS_CASES:
+            with self.subTest(ref=ref), tempfile.TemporaryDirectory() as temp_dir:
+                output = self.run_lane("ios", "beta", last_tag, temp_dir, "tag", ref)
+
+                self.assertEqual(output.splitlines(), [version_name])
+
+    def test_play_store_version_name_follows_the_workflow_ref_on_a_tag(self):
+        for ref, last_tag, version_name in REF_WINS_CASES:
+            with self.subTest(ref=ref), tempfile.TemporaryDirectory() as temp_dir:
+                lane_dir = Path(temp_dir) / "android" / "fastlane"
+                lane_dir.mkdir(parents=True)
+                pubspec = Path(temp_dir) / "pubspec.yaml"
+                pubspec.write_text("name: fluffychat\nversion: 1.0.0+1\n")
+                self.run_lane(
+                    "android", "set_build_code_internal", last_tag, lane_dir, "tag", ref
+                )
+                self.assertRegex(
+                    pubspec.read_text(),
+                    rf"(?m)^version: {version_name.replace('.', r'[.]')}\+\d+$",
+                )
+
+    def test_version_name_follows_last_git_tag_on_a_branch(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = self.run_lane(
+                "ios", "beta", "v2.30.1", temp_dir, "branch", "main"
+            )
+
+            self.assertEqual(output.splitlines(), ["2.30.1"])
 
 
 if __name__ == "__main__":
