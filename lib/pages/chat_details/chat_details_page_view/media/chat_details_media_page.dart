@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/chat_details/chat_details_page_view/media/chat_
 import 'package:twake_chat/pages/media_viewer/media_viewer.dart';
 import 'package:twake_chat/presentation/same_type_events_builder/same_type_events_builder.dart';
 import 'package:twake_chat/presentation/same_type_events_builder/same_type_events_controller.dart';
+import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
@@ -77,18 +78,29 @@ class _ImageItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MxcImage(
-      event: event,
-      isThumbnail: true,
-      fit: BoxFit.cover,
-      onTapPreview: () {},
-      isPreview: true,
-      placeholder: (context) => BlurHashBackground(
-        hash: event.blurHash ?? AppConfig.defaultImageBlurHash,
-      ),
-      cacheKey: event.eventId,
-      cacheMap: cacheMap,
-      closeRightColumn: closeRightColumn,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cacheSize = context.getCoverCacheSize(
+          source: event.getOriginalResolution(),
+          box: constraints.biggest,
+        );
+        return MxcImage(
+          event: event,
+          isThumbnail: true,
+          fit: BoxFit.cover,
+          onTapPreview: () {},
+          isPreview: true,
+          placeholder: (context) => BlurHashBackground(
+            hash: event.blurHash ?? AppConfig.defaultImageBlurHash,
+          ),
+          cacheKey: event.eventId,
+          cacheMap: cacheMap,
+          closeRightColumn: closeRightColumn,
+          cacheWidth: cacheSize.width,
+          cacheHeight: cacheSize.height,
+          heroFlightAtFullSize: true,
+        );
+      },
     );
   }
 }
