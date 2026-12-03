@@ -8,8 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/presentation/extensions/client_extension.dart';
 
 mixin GoToDraftChatMixin {
   void onSearchItemTap({
@@ -37,12 +37,11 @@ mixin GoToDraftChatMixin {
     required String path,
     required ContactPresentationSearch contactPresentationSearch,
     bool isInvitationLink = false,
-  }) {
-    final client = ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(matrixClientProvider);
-    final roomId = client.directChatToOpen(contactPresentationSearch.matrixId!);
+  }) async {
+    final roomId = await ProviderScope.containerOf(context, listen: false)
+        .read(findDirectChatUseCaseProvider)
+        .execute(contactMxId: contactPresentationSearch.matrixId!);
+    if (!context.mounted) return;
     if (roomId == null) {
       goToDraftChat(
         context: context,
@@ -111,20 +110,5 @@ mixin GoToDraftChatMixin {
         ),
       );
     }
-  }
-
-  void goToChatScreenFormRecentChat({
-    required BuildContext context,
-    required String path,
-    required User user,
-  }) async {
-    Logs().d(
-      'SearchController::getContactAndRecentChatStream() - event: $user',
-    );
-    final roomIdResult = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => user.startDirectChat(),
-    );
-    if (roomIdResult.error != null) return;
-    context.go('/$path/${roomIdResult.result!}');
   }
 }

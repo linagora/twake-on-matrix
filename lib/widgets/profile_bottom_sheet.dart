@@ -1,7 +1,9 @@
 import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
-import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
+import 'package:go_router/go_router.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,7 +13,6 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/widgets/avatar/avatar.dart';
-import 'package:twake_chat/providers/matrix_client_provider.dart';
 
 class ProfileBottomSheet extends ConsumerWidget {
   final String userId;
@@ -23,16 +24,26 @@ class ProfileBottomSheet extends ConsumerWidget {
     super.key,
   });
 
-  Future<void> _startDirectChat(BuildContext context, WidgetRef ref) async {
-    final client = ref.read(matrixClientProvider);
-    final result = await TwakeDialog.showFutureLoadingDialogFullScreen<String>(
-      future: () => client.startDirectChat(userId),
-    );
-    if (result.error == null) {
-      RoomRoute(roomid: result.result!).go(context);
-      Navigator.of(context, rootNavigator: false).pop();
+  Future<void> _startDirectChat(
+    BuildContext context,
+    WidgetRef ref,
+    String displayName,
+  ) async {
+    final roomId = await ref
+        .read(findDirectChatUseCaseProvider)
+        .execute(contactMxId: userId);
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: false).pop();
+    if (roomId != null) {
+      RoomRoute(roomid: roomId).go(outerContext);
       return;
     }
+    final extra = {
+      PresentationContactConstant.receiverId: userId,
+      PresentationContactConstant.displayName: displayName,
+      PresentationContactConstant.status: '',
+    };
+    outerContext.go(DraftChatRoute($extra: extra).location, extra: extra);
   }
 
   @override
@@ -87,7 +98,7 @@ class ProfileBottomSheet extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: OutlinedButton.icon(
-                onPressed: () => _startDirectChat(context, ref),
+                onPressed: () => _startDirectChat(context, ref, displayName),
                 icon: Icon(Icons.adaptive.share_outlined),
                 label: Text(L10n.of(context)!.share),
               ),
@@ -111,7 +122,7 @@ class ProfileBottomSheet extends ConsumerWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               child: FloatingActionButton.extended(
-                onPressed: () => _startDirectChat(context, ref),
+                onPressed: () => _startDirectChat(context, ref, displayName),
                 label: Text(L10n.of(context)!.newChat),
                 icon: const Icon(Icons.send_outlined),
               ),
