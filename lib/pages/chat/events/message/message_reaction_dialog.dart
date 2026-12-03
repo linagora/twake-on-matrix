@@ -59,10 +59,14 @@ class MessageReactionDialog extends ConsumerWidget {
   static const double _reactionBarHeight = 56;
   static const double _reactionBarGap = 8;
   static const double _menuGap = 16;
+  static const double _minPreviewHeight = 80;
 
   double _menuMaxHeight(double safeHeight, {required bool reactionsShown}) {
     final reactionBar = reactionsShown ? _reactionBarHeight : 0;
-    return max(0, safeHeight - reactionBar - _reactionBarGap - _menuGap);
+    return max(
+      0,
+      safeHeight - reactionBar - _reactionBarGap - _menuGap - _minPreviewHeight,
+    );
   }
 
   @override

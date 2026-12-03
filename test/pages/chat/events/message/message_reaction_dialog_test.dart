@@ -320,6 +320,12 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expectInsideSafeArea(tester, find.byType(PullDownMenu));
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('MessagePreviewBubbleClip')))
+          .height,
+      greaterThanOrEqualTo(80),
+    );
 
     await tester.ensureVisible(moreItem);
     await tester.pumpAndSettle();
@@ -368,6 +374,18 @@ void main() {
     find.byKey(const ValueKey('MessagePreviewBubbleClip')),
   );
 
+  double previewScrollOffset(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('MessagePreviewBubbleClip')),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      )
+      .position
+      .pixels;
+
   testWidgets('a short message preview is not clipped', (tester) async {
     await pumpDialog(tester, actions: fullMenu);
 
@@ -389,12 +407,14 @@ void main() {
       findsNothing,
     );
 
+    final before = previewScrollOffset(tester);
     await tester.drag(
       find.byKey(const ValueKey('MessagePreviewBubbleClip')),
       const Offset(0, -10000),
     );
     await tester.pumpAndSettle();
 
+    expect(previewScrollOffset(tester), greaterThan(before));
     expect(previewClip(tester).borderRadius, BubbleRadius.all);
   });
 }
