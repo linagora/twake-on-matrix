@@ -12,12 +12,15 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 const _screen = Size(390, 844);
 
+typedef _Device = ({bool still, TextDirection direction});
+
+const _Device _defaultDevice = (still: false, direction: TextDirection.ltr);
+
 Future<void> _pump(
   WidgetTester tester, {
   bool isDirectChat = false,
   bool alignOwnRight = true,
-  bool still = false,
-  TextDirection direction = TextDirection.ltr,
+  _Device device = _defaultDevice,
 }) {
   tester.view.physicalSize = _screen * 3;
   tester.view.devicePixelRatio = 3;
@@ -28,13 +31,13 @@ Future<void> _pump(
         alignOwnMessagesRightProvider.overrideWithValue(alignOwnRight),
       ],
       child: MediaQuery(
-        data: MediaQueryData(size: _screen, disableAnimations: still),
+        data: MediaQueryData(size: _screen, disableAnimations: device.still),
         child: MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
           builder: (context, child) =>
-              Directionality(textDirection: direction, child: child!),
+              Directionality(textDirection: device.direction, child: child!),
           home: Scaffold(body: ChatLoadingView(isDirectChat: isDirectChat)),
         ),
       ),
@@ -131,7 +134,7 @@ void _geometryTests() {
 
 void _rightToLeftTests() {
   testWidgets('mirrors the sides in a right-to-left locale', (tester) async {
-    await _pump(tester, direction: TextDirection.rtl);
+    await _pump(tester, device: (still: false, direction: TextDirection.rtl));
 
     final bubbles = _rects(tester, _isBubble);
     expect(bubbles.where((r) => r.left == 8), isNotEmpty);
@@ -144,7 +147,7 @@ void _rightToLeftTests() {
 
 void _behaviourTests() {
   testWidgets('stands still under reduce motion', (tester) async {
-    await _pump(tester, still: true);
+    await _pump(tester, device: (still: true, direction: TextDirection.ltr));
 
     expect(_rects(tester, _isBubble), isNotEmpty);
     expect(
