@@ -37,6 +37,8 @@ struct HTTPNotificationItem: NotificationItemProxyProtocol {
     let isNeutral: Bool
     let threadRootID: String?
     var callRing: CallRing?
+    /// The `m.room.name` of the room of a ring, nil when it has none.
+    var callRoomName: String?
 
     var event: NotificationEvent? { nil }
     var roomCanonicalAlias: String? { nil }
@@ -90,13 +92,14 @@ struct NSEHTTPSession: MediaProviderProtocol {
         async let direct = isDirectRoom(roomID)
         let (memberContent, avatarContent, nameContent, isDirect) = await (member, avatar, name, direct)
         let senderName = memberContent?["displayname"] as? String
+        let roomName = (nameContent?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         return HTTPNotificationItem(eventID: eventID,
                                     roomID: roomID,
                                     receiverID: credentials.userId,
                                     senderID: sender,
                                     senderDisplayName: senderName,
                                     senderAvatarMediaSource: (memberContent?["avatar_url"] as? String).flatMap(mediaSource),
-                                    roomDisplayName: (nameContent?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? senderName ?? sender,
+                                    roomDisplayName: roomName ?? senderName ?? sender,
                                     roomAvatarMediaSource: (avatarContent?["url"] as? String).flatMap(mediaSource),
                                     isRoomDirect: isDirect,
                                     body: nil,
@@ -104,7 +107,8 @@ struct NSEHTTPSession: MediaProviderProtocol {
                                     isNoisy: true,
                                     isNeutral: false,
                                     threadRootID: nil,
-                                    callRing: ring)
+                                    callRing: ring,
+                                    callRoomName: roomName)
     }
 
     private func notificationItem(_ event: [String: Any], roomID: String, eventID: String, sender: String) async -> HTTPNotificationItem? {
