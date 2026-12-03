@@ -12,26 +12,44 @@ extension RoomOptimisticChanges on Room {
     final previousHighlightCount = highlightCount;
     final hasUnreadMessages = isUnreadWithThreads || hasNewMessagesWithThreads;
     return OptimisticChange(
-      apply: () async {
-        await echoNotificationCounts(notificationCount: 0, highlightCount: 0);
-        if (wasMarkedUnread) await echoMarkedUnread(false);
-      },
-      send: () async {
-        if (hasUnreadMessages) await markRoomAndAllThreadsRead();
-        if (wasMarkedUnread) await sendMarkedUnread(false);
-      },
-      rollback: () async {
-        if (notificationCount == 0 && highlightCount == 0) {
-          await echoNotificationCounts(
-            notificationCount: previousNotificationCount,
-            highlightCount: previousHighlightCount,
-          );
-        }
-        if (wasMarkedUnread && !markedUnread) {
-          await echoMarkedUnread(true);
-        }
-      },
+      apply: () => _echoRead(wasMarkedUnread: wasMarkedUnread),
+      send: () => _sendRead(
+        hasUnreadMessages: hasUnreadMessages,
+        wasMarkedUnread: wasMarkedUnread,
+      ),
+      rollback: () => _rollbackRead(
+        notificationCount: previousNotificationCount,
+        highlightCount: previousHighlightCount,
+        wasMarkedUnread: wasMarkedUnread,
+      ),
     );
+  }
+
+  Future<void> _echoRead({required bool wasMarkedUnread}) async {
+    await echoNotificationCounts(notificationCount: 0, highlightCount: 0);
+    if (wasMarkedUnread) await echoMarkedUnread(false);
+  }
+
+  Future<void> _sendRead({
+    required bool hasUnreadMessages,
+    required bool wasMarkedUnread,
+  }) async {
+    if (hasUnreadMessages) await markRoomAndAllThreadsRead();
+    if (wasMarkedUnread) await sendMarkedUnread(false);
+  }
+
+  Future<void> _rollbackRead({
+    required int notificationCount,
+    required int highlightCount,
+    required bool wasMarkedUnread,
+  }) async {
+    if (this.notificationCount == 0 && this.highlightCount == 0) {
+      await echoNotificationCounts(
+        notificationCount: notificationCount,
+        highlightCount: highlightCount,
+      );
+    }
+    if (wasMarkedUnread && !markedUnread) await echoMarkedUnread(true);
   }
 
   OptimisticChange unreadChange() => OptimisticChange(
