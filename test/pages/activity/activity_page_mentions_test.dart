@@ -254,7 +254,7 @@ void main() {
     testWidgets('reads every unread room', (tester) async {
       await pump(tester);
 
-      await tester.tap(find.text('Mark all read'));
+      await tester.tap(find.byTooltip('Mark all read'));
       await tester.pumpAndSettle();
 
       expect(repository.markedRead, unorderedEquals([designId, salesId]));
@@ -266,7 +266,7 @@ void main() {
       await pump(tester);
       expect(find.text('3'), findsOneWidget);
 
-      await tester.tap(find.text('Mark all read'));
+      await tester.tap(find.byTooltip('Mark all read'));
       await tester.pumpAndSettle();
 
       expect(find.text('3'), findsNothing);
@@ -277,7 +277,7 @@ void main() {
       await pump(tester);
       await selectFilter(tester, 'Unread');
 
-      await tester.tap(find.text('Mark all read'));
+      await tester.tap(find.byTooltip('Mark all read'));
       await tester.pumpAndSettle();
 
       expect(find.text('Mark as read'), findsNothing);

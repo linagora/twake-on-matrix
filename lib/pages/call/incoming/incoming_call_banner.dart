@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/presentation/extensions/call_ring_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 
-/// « Pierre is calling you », or « Clément · is calling you in General » in a
-/// group, as Twake Space Chat says it (its D134).
 class IncomingCallBanner extends StatelessWidget {
   const IncomingCallBanner({
     required this.ring,
@@ -77,12 +76,7 @@ class _Caller extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = L10n.of(context)!;
-    final roomName = ring.roomName ?? '';
-    final name = ring.isDirect ? roomName : ring.callerName ?? ring.senderId;
-    final body = !ring.isDirect && name != roomName
-        ? l10n.callIsCallingIn(roomName)
-        : l10n.callIsCalling;
+    final name = ring.callerLabel;
     final onDark = LinagoraSysColors.material().onPrimary;
     final textStyle = LinagoraTextStyle.material();
     return Row(
@@ -100,7 +94,7 @@ class _Caller extends StatelessWidget {
                 style: textStyle.titleMedium.copyWith(color: onDark),
               ),
               Text(
-                body,
+                ring.ringText(L10n.of(context)!),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: textStyle.bodyMedium.copyWith(color: onDark),

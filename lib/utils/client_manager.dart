@@ -84,6 +84,57 @@ abstract class ClientManager {
     return clients;
   }
 
+  /// The session of [userId], read from its database, for one request from an
+  /// isolate that must not run a second client on that database: its
+  /// encryption would write the device keys the app writes too.
+  static Future<MatrixApi?> sessionApiOf(String userId) async {
+    final raw =
+        await Store().getItem(clientNamespace) ??
+        await Store().getItem(_legacyClientNamespace);
+    if (raw == null) return null;
+    return sessionApiAmong(
+      (jsonDecode(raw) as List).cast<String>(),
+      userId,
+      readSession: _storedSession,
+    );
+  }
+
+  /// One account whose session cannot be read must not stop the others.
+  @visibleForTesting
+  static Future<MatrixApi?> sessionApiAmong(
+    Iterable<String> names,
+    String userId, {
+    required Future<Map<String, dynamic>?> Function(String name) readSession,
+  }) async {
+    for (final name in names) {
+      final Map<String, dynamic>? session;
+      try {
+        session = await readSession(name);
+      } catch (e, s) {
+        Logs().w('Unable to read the session of $name', e, s);
+        continue;
+      }
+      if (session?['user_id'] != userId) continue;
+      final homeserver = session?['homeserver_url'];
+      final token = session?['token'];
+      if (homeserver is! String || token is! String) return null;
+      return MatrixApi(homeserver: Uri.parse(homeserver), accessToken: token);
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _storedSession(String name) async {
+    final database = await MatrixSdkDatabase.init(
+      name,
+      database: await openSqfliteDb(name: name),
+    );
+    try {
+      return await database.getClient(name);
+    } finally {
+      await database.close();
+    }
+  }
+
   /// Initialises [client] and syncs its session to the keychain. A failure is
   /// logged, not thrown.
   static Future<void> initClient(Client client) => client

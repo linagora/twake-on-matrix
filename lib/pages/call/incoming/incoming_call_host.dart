@@ -2,14 +2,21 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.provider.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_banner.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
+import 'package:twake_chat/utils/android_call_screen.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 
 /// Shows the call that rings over the app, and rings, except during another
 /// call (Twake Space Chat D106).
@@ -42,6 +49,7 @@ class IncomingCallHost extends ConsumerStatefulWidget {
 class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   AudioPlayer? _player;
   late final ProviderSubscription<EnsureCallRingPushRuleUseCase> _pushRules;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -53,22 +61,77 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
       (_, ensure) => unawaited(ensure.execute()),
       fireImmediately: true,
     );
+    if (PlatformInfos.isAndroid) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(_askForFullScreen()),
+      );
+    }
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
+  }
+
+  void _onResume() {
+    _onState(ref.read(incomingCallControllerProvider));
+    // A call may ring from a push while the app is in the background.
+    if (PlatformInfos.isAndroid) unawaited(_askForFullScreen());
+  }
+
+  /// On screen the app rings it: the push notification of that ring stops.
+  /// Off screen that notification is the ring, over the lock screen too.
+  void _stopPushRing(IncomingCallState state) {
+    if (state is! IncomingCallRinging) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (CallRingNotification.isOffScreen(lifecycle)) return;
+    unawaited(CallRingNotification.cancel(state.ring.eventId));
+  }
+
+  /// Android 14 shows the calls of an app the user has not allowed as a
+  /// notification only: asked once, after a call rang from a push.
+  Future<void> _askForFullScreen() async {
+    final context = widget.navigatorKey.currentContext;
+    if (context == null) return;
+    final shouldAsk = await CallRingNotification.shouldAskForFullScreen(
+      await SharedPreferences.getInstance(),
+      canUseFullScreen: AndroidCallScreen.canUseFullScreenIntent,
+      // The dialog would cover the ring, and Allow would leave it.
+      isRinging: () =>
+          mounted &&
+          ref.read(incomingCallControllerProvider) is IncomingCallRinging,
+    );
+    if (!shouldAsk || !mounted || !context.mounted) return;
+    final l10n = L10n.of(context)!;
+    final answer = await showConfirmAlertDialog(
+      context: context,
+      title: l10n.callFullScreenTitle,
+      message: l10n.callFullScreenBody,
+      okLabel: l10n.allow,
+      cancelLabel: l10n.notNow,
+    );
+    if (answer != ConfirmResult.ok) return;
+    await FlutterLocalNotificationsPlugin()
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.requestFullScreenIntentPermission();
   }
 
   @override
   void dispose() {
     _pushRules.close();
+    _lifecycle.dispose();
     _stopRing();
     super.dispose();
   }
 
   void _onState(IncomingCallState state) {
+    _stopPushRing(state);
     final rings = state is IncomingCallRinging && !state.isInCall;
-    if (rings) {
-      unawaited(_startRing());
-    } else {
+    if (!rings) {
       _stopRing();
+      return;
     }
+    // Off screen its push notification rings it; the app rings on resume.
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!CallRingNotification.isOffScreen(lifecycle)) unawaited(_startRing());
   }
 
   Future<void> _startRing() async {

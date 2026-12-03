@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
@@ -13,6 +14,7 @@ import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
 
 import '../../../domain/call/fake_call_repository.dart';
 import '../call_controller_test.dart' show summaryWithFoci;
@@ -68,6 +70,7 @@ class _Host {
 
 Future<_Host> _pumpHost(WidgetTester tester) async {
   final host = _Host();
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   final navigatorKey = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
     ProviderScope(
@@ -103,6 +106,97 @@ void main() {
   group('push rules', _pushRuleTests);
   group('banner', _bannerTests);
   group('ringtone', _ringtoneTests);
+  group('notification', _notificationTests);
+}
+
+/// The app on screen, as when a user sees it.
+List<Object?> _recordCancels(WidgetTester tester) {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  final cancelled = <Object?>[];
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('dexterous.com/flutter/local_notifications'),
+    (call) async {
+      if (call.method == 'cancel') cancelled.add(call.arguments);
+      return null;
+    },
+  );
+  return cancelled;
+}
+
+/// Through the states Flutter passes between them.
+void _pause(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+void _resume(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
+}
+
+final _cancelOfTheRing = [
+  containsPair('id', CallRingNotification.idOf(_ring.eventId)),
+];
+
+void _notificationTests() {
+  testWidgets('aRingTheAppRings_stopsItsPushNotification', (tester) async {
+    // Arrange
+    final cancelled = _recordCancels(tester);
+    final host = await _pumpHost(tester);
+
+    // Act
+    host.repository.rings.add([_ring]);
+    await tester.pump();
+
+    // Assert
+    expect(cancelled, _cancelOfTheRing);
+  });
+
+  testWidgets('aRingSyncedWhileTheAppIsPaused_keepsItsPushNotification', (
+    tester,
+  ) async {
+    // Arrange
+    final cancelled = _recordCancels(tester);
+    final host = await _pumpHost(tester);
+    _pause(tester);
+
+    // Act
+    host.repository.rings.add([_ring]);
+    await tester.pump();
+
+    // Assert
+    expect(cancelled, isEmpty);
+    expect(host.players, isEmpty);
+  });
+
+  testWidgets('theAppBackOnScreenWhileItRings_stopsItsPushNotification', (
+    tester,
+  ) async {
+    // Arrange
+    final cancelled = _recordCancels(tester);
+    final host = await _pumpHost(tester);
+    _pause(tester);
+    host.repository.rings.add([_ring]);
+    await tester.pump();
+
+    // Act
+    _resume(tester);
+    await tester.pump();
+
+    // Assert
+    expect(cancelled, _cancelOfTheRing);
+    expect(host.players.single.calls.last, 'play');
+  });
 }
 
 void _pushRuleTests() {

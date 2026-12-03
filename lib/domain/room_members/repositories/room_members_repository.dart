@@ -10,6 +10,8 @@ abstract class RoomMembersRepository {
     required List<String> userIds,
   });
 
+  Future<void> removeMember({required String roomId, required String userId});
+
   /// Whether the current user may ban or unban [userId] in [roomId].
   bool canBan({required String roomId, required String userId});
 

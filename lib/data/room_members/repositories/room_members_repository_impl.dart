@@ -24,6 +24,10 @@ final class RoomMembersRepositoryImpl implements RoomMembersRepository {
   }) => _datasource.banMembers(roomId: roomId, userIds: userIds);
 
   @override
+  Future<void> removeMember({required String roomId, required String userId}) =>
+      _datasource.removeMember(roomId: roomId, userId: userId);
+
+  @override
   bool canBan({required String roomId, required String userId}) =>
       _datasource.canBan(roomId: roomId, userId: userId);
 
