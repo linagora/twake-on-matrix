@@ -58,6 +58,11 @@ void main() {
   setUp(() => getIt.registerSingleton<ResponsiveUtils>(ResponsiveUtils()));
   tearDown(getIt.reset);
 
+  group('geometry', _geometryTests);
+  group('behaviour', _behaviourTests);
+}
+
+void _geometryTests() {
   testWidgets('draws bubbles on both sides from the bottom up, at most the '
       'bubble width', (tester) async {
     await _pump(tester);
@@ -118,7 +123,9 @@ void main() {
     expect(dates, isNotEmpty);
     expect(dates.first.center.dx, _screen.width / 2);
   });
+}
 
+void _behaviourTests() {
   testWidgets('stands still under reduce motion', (tester) async {
     await _pump(tester, still: true);
 
