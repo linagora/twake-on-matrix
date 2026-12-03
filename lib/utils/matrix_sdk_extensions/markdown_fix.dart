@@ -54,7 +54,8 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
 
 final _fenceLine = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})');
 final _quotePrefix = RegExp(r'^(?: {0,3}> ?)*');
-final _setextUnderline = RegExp(r'^( {0,3})(=+|-+)[ \t]*$');
+final _setextUnderline = RegExp(r'^( *)(=+|-+)[ \t]*$');
+final _listItem = RegExp(r'^( {0,3})([-+*]|\d{1,9}[.)])( +)(?=\S)');
 final _headingOrItem = RegExp(r'^ {0,3}(#{1,6}|[-+*]|1[.)])([ \t]|$)');
 final _orderedItem = RegExp(r'^ {0,3}\d{1,9}[.)]([ \t]|$)');
 final _thematicBreak = RegExp(
@@ -74,15 +75,17 @@ class _LineReader {
   // Whether the open paragraph is in a quote; null when none is open.
   bool? _paragraphQuoted;
   bool _afterQuote = false;
+  // Content indent of the list item the open paragraph belongs to.
+  int? _itemIndent;
 
   Iterable<String> read(String line) {
     final prefix = _quotePrefix.stringMatch(line)!;
-    final quoted = prefix.isNotEmpty;
-    if (_readCode(line, prefix)) return [line];
-    final endsQuote = _afterQuote && !quoted && line.trim().isNotEmpty;
-    _afterQuote = quoted;
+    final endsQuote =
+        prefix.isEmpty &&
+        line.trim().isNotEmpty &&
+        (_afterQuote || (_fence != null && _fenceQuoted));
     if (endsQuote) _paragraphQuoted = null;
-    final output = _readText(line, prefix);
+    final output = _readCode(line, prefix) ? line : _readText(line, prefix);
     return endsQuote ? ['', output] : [output];
   }
 
@@ -100,15 +103,42 @@ class _LineReader {
 
   String _readText(String line, String prefix) {
     final quoted = prefix.isNotEmpty;
+    _afterQuote = quoted;
     final content = line.substring(prefix.length);
     final open = _paragraphQuoted == quoted;
-    final underline = open ? _setextUnderline.firstMatch(content) : null;
-    if (underline != null) {
-      final start = prefix.length + underline[1]!.length;
+    final indent = open ? _underlineIndent(content) : null;
+    if (indent != null) {
+      final start = prefix.length + indent;
       return '${line.substring(0, start)}\\${line.substring(start)}';
     }
-    _paragraphQuoted = _isParagraphText(content, open: open) ? quoted : null;
+    _readParagraph(content, quoted: quoted, open: open);
     return line;
+  }
+
+  // A paragraph of a list item is only underlined inside the item.
+  int? _underlineIndent(String content) {
+    final indent = _setextUnderline.firstMatch(content)?[1]!.length;
+    final base = _itemIndent ?? 0;
+    if (indent == null || indent < base || indent - base > 3) return null;
+    return indent;
+  }
+
+  void _readParagraph(
+    String content, {
+    required bool quoted,
+    required bool open,
+  }) {
+    final item = _listItem.firstMatch(content);
+    if (item != null && (!open || _headingOrItem.hasMatch(content))) {
+      _paragraphQuoted = quoted;
+      final spaces = item[3]!.length;
+      _itemIndent =
+          item[1]!.length + item[2]!.length + (spaces > 4 ? 1 : spaces);
+      return;
+    }
+    final text = _isParagraphText(content, open: open);
+    if (!text || !open) _itemIndent = null;
+    _paragraphQuoted = text ? quoted : null;
   }
 }
 
