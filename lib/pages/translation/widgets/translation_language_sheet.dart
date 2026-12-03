@@ -23,8 +23,8 @@ class TranslationLanguageSheet extends StatelessWidget {
     final l10n = L10n.of(context)!;
     const label = TranslationLanguageLabel();
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: ListView(
+        shrinkWrap: true,
         children: [
           ListTile(
             title: Text(

@@ -105,6 +105,36 @@ void main() {
     expect(translations.read().containsKey(_eventId), isFalse);
   });
 
+  test(
+    'a failure of a pick that a later pick replaced is not reported',
+    () async {
+      final french = translate(TranslationLanguage.french);
+      final english = translate(TranslationLanguage.english);
+      source.answerTo(TranslationLanguage.english).complete('Hello');
+      await english;
+
+      source
+          .answerTo(TranslationLanguage.french)
+          .completeError(const ScribeRewriteFailed());
+
+      await expectLater(french, completes);
+      final state = translations.read()[_eventId];
+      expect((state! as MessageTranslated).translation.text, 'Hello');
+    },
+  );
+
+  test('a failure after show original is not reported', () async {
+    final result = translate(TranslationLanguage.english);
+    controller().showOriginal(_eventId);
+
+    source
+        .answerTo(TranslationLanguage.english)
+        .completeError(const ScribeRewriteFailed());
+
+    await expectLater(result, completes);
+    expect(translations.read().containsKey(_eventId), isFalse);
+  });
+
   test('show original wins over a late answer', () async {
     final result = translate(TranslationLanguage.english);
     controller().showOriginal(_eventId);

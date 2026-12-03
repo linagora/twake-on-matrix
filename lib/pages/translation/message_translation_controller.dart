@@ -35,9 +35,8 @@ class MessageTranslationController extends _$MessageTranslationController {
       if (!ref.mounted || !_holds(message.eventId, ticket)) return;
       _put(message.eventId, MessageTranslationState.translated(translation));
     } on Exception {
-      if (ref.mounted && _holds(message.eventId, ticket)) {
-        _remove(message.eventId);
-      }
+      if (!ref.mounted || !_holds(message.eventId, ticket)) return;
+      _remove(message.eventId);
       rethrow;
     }
   }

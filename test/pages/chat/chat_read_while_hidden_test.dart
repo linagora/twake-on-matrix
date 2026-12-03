@@ -8,6 +8,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
@@ -89,6 +90,10 @@ class _Room extends Room {
     notificationCount = 0;
   }
 
+  List<Event> Function(Room room) firstEvents = (room) => [
+    _message(room, r'$first', 'Hello'),
+  ];
+
   @override
   Future<Timeline> getTimeline({
     void Function(int index)? onChange,
@@ -100,7 +105,7 @@ class _Room extends Room {
     int? limit = Room.defaultHistoryCount,
   }) async => Timeline(
     room: this,
-    chunk: TimelineChunk(events: [_message(this, r'$first', 'Hello')]),
+    chunk: TimelineChunk(events: firstEvents(this)),
     onChange: onChange,
     onRemove: onRemove,
     onInsert: onInsert,
@@ -314,4 +319,21 @@ void main() {
 
     expect(client.room.readMarkers, isEmpty);
   });
+
+  testWidgets(
+    'an open chat keeps the translations of its room with no bubble to hold them',
+    (tester) async {
+      client.room.firstEvents = (_) => [];
+      await openChat(tester);
+      await settle(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Chat)),
+      );
+      expect(
+        container.exists(messageTranslationControllerProvider(_roomId)),
+        isTrue,
+      );
+    },
+  );
 }

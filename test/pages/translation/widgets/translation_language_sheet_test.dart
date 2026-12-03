@@ -81,4 +81,28 @@ void main() {
 
     expect(find.textContaining('outside the encryption'), findsNothing);
   });
+
+  testWidgets('the last language stays reachable on a short screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 390);
+    addTearDown(tester.view.reset);
+    await openSheet(tester);
+
+    await tester.scrollUntilVisible(
+      find.text('Vietnamese'),
+      40,
+      scrollable: find.descendant(
+        of: find.byType(TranslationLanguageSheet),
+        matching: find.byType(Scrollable),
+      ),
+      maxScrolls: 20,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vietnamese'));
+    await tester.pumpAndSettle();
+
+    expect(await picked, TranslationLanguage.vietnamese);
+  });
 }
