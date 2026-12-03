@@ -60,10 +60,16 @@ class ScribeRoomSourceImpl implements ScribeRoomSource {
     isEncrypted: room.encrypted,
     isDirect: room.isDirectChat,
     isSpace: room.isSpace,
-    scribeEnabled:
-        room.getState(scribeStateType)?.content.tryGet<bool>('enabled') == true,
+    scribeEnabled: _isEnabledByAdmin(room),
     isOwner:
         room.canInvite &&
         room.ownPowerLevel.level >= PowerLevel.defaultAdminLevel,
   );
+
+  bool _isEnabledByAdmin(Room room) {
+    final state = room.getState(scribeStateType);
+    if (state == null) return false;
+    return state.content.tryGet<bool>('enabled') == true &&
+        room.getPowerLevelByUserId(state.senderId) >= PowerLevel.admin;
+  }
 }
