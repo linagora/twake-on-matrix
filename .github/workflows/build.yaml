@@ -65,6 +65,10 @@ jobs:
           distribution: "temurin" # See 'Supported distributions' for available options
           java-version: "17"
 
+      - name: Check Java version
+        if: matrix.os == 'android'
+        run: bash scripts/ci/check-java.sh 17
+
       - name: Select Xcode version
         if: matrix.os == 'ios'
         uses: maxim-lobanov/setup-xcode@v1
