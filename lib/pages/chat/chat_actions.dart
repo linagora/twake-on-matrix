@@ -78,20 +78,26 @@ enum PickerType {
 /// Actions offered by the chat input-bar "+" popup menu on mobile.
 enum AttachmentMenuAction {
   gallery,
+  gif,
   document,
   camera,
   drive;
 
-  /// The entries of the menu: Drive only when it is enabled.
-  static List<AttachmentMenuAction> available({required bool driveEnabled}) => [
+  static List<AttachmentMenuAction> available({
+    required bool driveEnabled,
+    required bool gifEnabled,
+  }) => [
     for (final action in values)
-      if (action != drive || driveEnabled) action,
+      if ((action != drive || driveEnabled) && (action != gif || gifEnabled))
+        action,
   ];
 
   String getTitle(BuildContext context) {
     switch (this) {
       case AttachmentMenuAction.gallery:
         return L10n.of(context)!.gallery;
+      case AttachmentMenuAction.gif:
+        return L10n.of(context)!.gif;
       case AttachmentMenuAction.document:
         return L10n.of(context)!.documents;
       case AttachmentMenuAction.camera:
@@ -105,6 +111,8 @@ enum AttachmentMenuAction {
     switch (this) {
       case AttachmentMenuAction.gallery:
         return const Icon(Icons.image_outlined);
+      case AttachmentMenuAction.gif:
+        return const Icon(Icons.gif_box_outlined);
       case AttachmentMenuAction.document:
         return const Icon(Icons.attach_file);
       case AttachmentMenuAction.camera:
