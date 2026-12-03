@@ -71,35 +71,37 @@ void main() {
     await tester.pump();
   }
 
-  final submit = find.byIcon(Icons.arrow_forward);
+  bool isSubmitEnabled(WidgetTester tester) =>
+      tester.widget<LinagoraButton>(find.byType(LinagoraButton)).onPressed !=
+      null;
 
-  group('ContactsSelectionView submit button without anybody selected', () {
-    testWidgets('whenPlainGroup_isHidden', (tester) async {
+  group('ContactsSelectionView Next button without anybody selected', () {
+    testWidgets('whenPlainGroup_isDisabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.group);
 
-      expect(submit, findsNothing);
+      expect(isSubmitEnabled(tester), isFalse);
     });
 
-    testWidgets('whenFeed_isHidden', (tester) async {
+    testWidgets('whenFeed_isDisabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.feed);
 
-      expect(submit, findsNothing);
+      expect(isSubmitEnabled(tester), isFalse);
     });
 
-    testWidgets('whenSpace_isShown', (tester) async {
+    testWidgets('whenSpace_isEnabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.space);
 
-      expect(submit, findsOneWidget);
+      expect(isSubmitEnabled(tester), isTrue);
     });
 
-    testWidgets('whenGroupInASpace_isShown', (tester) async {
+    testWidgets('whenGroupInASpace_isEnabled', (tester) async {
       await pumpNewGroup(
         tester,
         kind: NewGroupKind.group,
         parentSpaceId: '!space',
       );
 
-      expect(submit, findsOneWidget);
+      expect(isSubmitEnabled(tester), isTrue);
     });
   });
 }
