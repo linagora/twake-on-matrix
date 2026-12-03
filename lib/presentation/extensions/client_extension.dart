@@ -40,15 +40,6 @@ extension ClientExtension on Client {
       .sorted(chatListItemComparator)
       .toList();
 
-  /// Null when there is no direct chat with [userId] or the other person
-  /// left it: a new chat starts as a draft.
-  String? directChatToOpen(String userId) {
-    final roomId = getDirectChatFromUserId(userId);
-    if (roomId == null) return null;
-    if (getRoomById(roomId)?.isAbandonedDMRoom == true) return null;
-    return roomId;
-  }
-
   String mxid(BuildContext context) => userID ?? L10n.of(context)!.user;
 
   String? get pusherNotificationClientIdentifier => userID?.sha256Hash;
