@@ -4108,5 +4108,20 @@
     "placeholders": {
       "members": {}
     }
+  },
+  "callRingChannelName": "Incoming calls",
+  "@callRingChannelName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenTitle": "Show calls on the lock screen",
+  "@callFullScreenTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenBody": "Allow Twake Chat to show incoming calls in full screen, even when your phone is locked.",
+  "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
   }
 }

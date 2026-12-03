@@ -7,6 +7,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_drive_picker/ui.dart' show DrivePickerLocalizations;
+import 'package:twake_chat/utils/navigator_built_observer.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/twake_app_lock.dart';
@@ -26,6 +27,7 @@ class TwakeApp extends StatefulWidget {
   final Widget? testWidget;
   final bool appLockEnabled;
   static GlobalKey<NavigatorState> routerKey = GlobalKey<NavigatorState>();
+  static final routerBuilt = NavigatorBuiltObserver();
 
   const TwakeApp({super.key, this.testWidget, this.appLockEnabled = false});
 
@@ -40,6 +42,7 @@ class TwakeApp extends StatefulWidget {
     routes: $appRoutes,
     debugLogDiagnostics: true,
     navigatorKey: routerKey,
+    observers: [routerBuilt],
     onException: (context, state, router) {
       Logs().wtf('GoRouter exception:', state.error);
       return router.go('/error');

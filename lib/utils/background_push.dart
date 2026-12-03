@@ -42,6 +42,10 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
@@ -825,6 +829,25 @@ class BackgroundPush {
     );
     final outcome = await _switchAccount(payload.receiverId);
     if (outcome is NotificationAccountFailed) return;
+    final call = CallRingNotification.ringOf(response?.payload)?.ring;
+    if (call != null && call.expiresAt.isAfter(DateTime.now())) {
+      final isAnswered =
+          response?.actionId == CallRingNotification.answerAction;
+      // A closed app gets the full-screen intent twice: as it opens, then
+      // from its launch details.
+      if (_openedRingId == call.eventId) {
+        if (isAnswered) _answerShownRing(call.eventId);
+        return;
+      }
+      _openedRingId = call.eventId;
+      final navigator = await _navigatorOnceBuilt();
+      if (navigator == null) {
+        _openedRingId = null;
+      } else {
+        await IncomingCallScreen.open(navigator, call, isAnswered: isAnswered);
+        return;
+      }
+    }
     await goToRoom(
       payload.roomId,
       eventId: eventId ?? payload.eventId,
@@ -835,6 +858,29 @@ class BackgroundPush {
           ? outcome.client
           : null,
     );
+  }
+
+  String? _openedRingId;
+
+  /// Its full-screen screen shows it: the screen answers.
+  void _answerShownRing(String ringId) {
+    final context = TwakeApp.routerKey.currentContext;
+    if (context == null) return;
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(ringAnswerControllerProvider.notifier).answer(ringId);
+  }
+
+  /// A closed app opened by a call gets its response before its first screen.
+  static Future<NavigatorState?> _navigatorOnceBuilt() async {
+    try {
+      return await TwakeApp.routerBuilt.built.timeout(
+        const Duration(seconds: 10),
+      );
+    } on TimeoutException {
+      return null;
+    }
   }
 
   Future<void> goToRoom(

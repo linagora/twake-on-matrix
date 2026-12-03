@@ -24,12 +24,13 @@ class CallScreen extends ConsumerStatefulWidget {
     BuildContext context, {
     required String roomId,
     required String title,
-  }) => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => CallScreen(roomId: roomId, title: title),
-    ),
-  );
+  }) => Navigator.of(context).push(route(roomId: roomId, title: title));
+
+  static Route<void> route({required String roomId, required String title}) =>
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => CallScreen(roomId: roomId, title: title),
+      );
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();

@@ -36,6 +36,11 @@ abstract class SettingKeys {
   static const String seenStyle = 'chat.twake.seen_style';
   static const String composerStyle = 'chat.twake.composer_style';
   static const String bubbleAlign = 'chat.twake.bubble_align';
+
+  /// A call rang this device from a push: Android 14 may have shown it
+  /// without the full screen.
+  static const String callRingNotified = 'chat.twake.call_ring_notified';
+  static const String callFullScreenAsked = 'chat.twake.call_full_screen_asked';
 }
 
 /// Maps each current [SettingKeys] value to its legacy `chat.fluffy.*` (or

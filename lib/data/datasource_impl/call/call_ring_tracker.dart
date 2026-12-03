@@ -153,7 +153,37 @@ class CallRingTracker {
   }
 
   void _onRing(Event event) {
-    if (!_isForUs(event)) return;
+    if (_rings.containsKey(event.eventId)) return;
+    final ring = ringFor(event, _client);
+    if (ring == null) return;
+    _rings[ring.eventId] = ring;
+    if (event.content['m.relates_to'] case {
+      'event_id': final String membership,
+    }) {
+      _memberships[ring.eventId] = membership;
+    }
+    _pending[ring.eventId] = MissedCall(
+      ringEventId: ring.eventId,
+      room: ring.room,
+      callerId: ring.senderId,
+      sentAt: event.originServerTs,
+      isVideo: ring.isVideo,
+    );
+    _timers[ring.eventId] = Timer(
+      ring.expiresAt.difference(DateTime.now()),
+      () => _lapse(ring.eventId),
+    );
+    _emit();
+  }
+
+  /// The ring [event] makes for the account of [client]: someone else's,
+  /// still ringing, for a room this device is not in the call of, that does
+  /// not mention only other people.
+  static CallRing? ringFor(Event event, Client client) {
+    final userId = client.userID;
+    if (userId == null || event.senderId == userId) return null;
+    if (!_isRing(event) || _isInCallHere(event.room, client)) return null;
+    if (_mentionsOnlyOthers(event, userId)) return null;
     final room = event.room;
     final caller = event.senderFromMemoryOrFallback;
     final ring = CallRing(
@@ -168,32 +198,7 @@ class CallRingTracker {
       avatarUrl: room.isDirectChat ? room.avatar : caller.avatarUrl,
       isDirect: room.isDirectChat,
     );
-    final left = ring.expiresAt.difference(DateTime.now());
-    if (left <= Duration.zero) return;
-    _rings[ring.eventId] = ring;
-    if (event.content['m.relates_to'] case {
-      'event_id': final String membership,
-    }) {
-      _memberships[ring.eventId] = membership;
-    }
-    _pending[ring.eventId] = MissedCall(
-      ringEventId: ring.eventId,
-      room: ring.room,
-      callerId: ring.senderId,
-      sentAt: event.originServerTs,
-      isVideo: ring.isVideo,
-    );
-    _timers[ring.eventId] = Timer(left, () => _lapse(ring.eventId));
-    _emit();
-  }
-
-  /// A ring of someone else, not yet answered here, that mentions the
-  /// account.
-  bool _isForUs(Event event) {
-    final userId = _client.userID;
-    if (userId == null || _isOwnOrKnown(event)) return false;
-    if (!_isRing(event) || _isInCallHere(event.room)) return false;
-    return !_mentionsOnlyOthers(event, userId);
+    return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
   }
 
   /// A ring rings the whole room unless it names other people only.
@@ -203,9 +208,6 @@ class CallRingTracker {
     final userIds = mentions['user_ids'];
     return userIds is List && userIds.isNotEmpty && !userIds.contains(userId);
   }
-
-  bool _isOwnOrKnown(Event event) =>
-      event.senderId == _client.userID || _rings.containsKey(event.eventId);
 
   static bool _isRing(Event event) {
     final key = event.type == CallEventTypes.callNotify
@@ -223,11 +225,11 @@ class CallRingTracker {
     return bounded > maxLifetime ? maxLifetime : bounded;
   }
 
-  bool _isInCallHere(Room room) =>
+  static bool _isInCallHere(Room room, Client client) =>
       room.states[CallEventTypes.callMember]?.values.any(
         (member) =>
-            member.senderId == _client.userID &&
-            member.content['device_id'] == _client.deviceID &&
+            member.senderId == client.userID &&
+            member.content['device_id'] == client.deviceID &&
             isLiveMembership(member),
       ) ??
       false;

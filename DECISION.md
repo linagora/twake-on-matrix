@@ -817,6 +817,42 @@ that asks for the permission. Its text: « Notifications are turned off »,
 « Turn them on so you don't miss any message. », with « Not now » and
 « Turn on ».
 
+## D41. Android: a call rings full screen from its push (proposed by Johann, 2026-11-30)
+
+With the app in the background or closed, the push of a ring (D21) rings the
+phone like a call. The push carries the ids of the event only
+(`event_id_only`); the app fetches the event, which the ring sends in the
+clear, so it knows a ring without the keys of the room. The ring push rules of
+D21 give it a high priority. No server change.
+
+- The ring follows the rules of the in-app ring (D21): someone else's, not
+  lapsed, not naming other people only, for a room this device is not in the
+  call of. In the foreground the app rings it itself, as before.
+- A call notification (category « call », channel « Incoming calls ») with
+  « Pierre is calling you » or « Clément · is calling you in General », the
+  ringtone of D21 in a loop, « Decline » and « Answer ». It stops when the
+  ring lapses (60 s, at most 120 s).
+- Locked or screen off, the phone opens a full-screen ring: who calls,
+  « Decline », « Answer ». Unlocked, Android shows the notification at the top
+  of the screen; a tap opens the same full-screen ring.
+- Only this ring shows over the lock screen. « Answer » asks to unlock first,
+  then joins audio only (D15) and opens the call. « Decline » needs no unlock
+  and sends the decline of D21 without opening the app. Back does not leave
+  the ring.
+- The full-screen ring closes when the ring lapses. When the app was open in
+  the background it also closes once the ring is answered on another device or
+  the caller leaves; a closed app rings to the end of the ring.
+- Android 14 gives the full screen only to the apps the user allows; without
+  it the call still rings as a notification with its buttons. After a call
+  rang from a push, the app asks once to allow it (« Show calls on the lock
+  screen »). Google Play also reviews the declaration of the permission.
+
+Not yet: stopping the notification as soon as the caller leaves or another
+device answers (no push tells it), the system call screen (ConnectionService,
+CallKit), iOS.
+
+Completes D21.
+
 ## D42. Every page has the same header (decided by Johann, 2026-11-30; extends D27)
 
 The phone screens did not share a header: Chats was white with the pen in a
