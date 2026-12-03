@@ -56,7 +56,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
     // on top takes the drop.
     final isOnTop = ModalRoute.of(context)?.isCurrent != false;
     final isRoomRoute = roomId != null && routeSegments.contains(roomId);
-    final acceptDrops = isRoomRoute && isOnTop;
+    final acceptDrops = isRoomRoute && isOnTop && controller.canSendMessages;
 
     return DropTarget(
       enable: acceptDrops,
