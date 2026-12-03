@@ -5,9 +5,12 @@ import 'package:visibility_detector/visibility_detector.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_new_chat_button.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 
 // The pen of the Discussions app bar: ChatListNewChatButton(controller:),
-// with Key('new_chat_pen') on the icon button.
+// with Key('new_chat_pen').
 
 class _FakeController extends Fake implements ChatListController {
   final calls = <String>[];
@@ -37,6 +40,9 @@ void main() {
   setUp(() {
     // KeyBoardShortcuts uses a VisibilityDetector, whose timer would stay pending.
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
   });
 
   late _FakeController controller;
@@ -69,12 +75,11 @@ void main() {
   }
 
   group('new chat pen', () {
-    testWidgets('is a bare pen icon, with no container around it', (
+    testWidgets('on a single column sits in a floating capsule', (
       tester,
     ) async {
       await pumpPen(tester, width: 400);
 
-      expect(find.byKey(_pen), findsOneWidget);
       expect(
         find.descendant(
           of: find.byKey(_pen),
@@ -82,14 +87,27 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byType(FloatingActionButton), findsNothing);
       expect(
         find.descendant(
           of: find.byKey(_pen),
-          matching: find.byType(DecoratedBox),
+          matching: find.byType(FloatingCapsule),
         ),
-        findsNothing,
+        findsOneWidget,
       );
+    });
+
+    testWidgets('on a wide layout is a bare pen icon', (tester) async {
+      await pumpPen(tester, width: 1300);
+
+      expect(
+        find.descendant(
+          of: find.byKey(_pen),
+          matching: find.byIcon(Icons.mode_edit_outline_outlined),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(FloatingCapsule), findsNothing);
+      expect(find.byType(FloatingActionButton), findsNothing);
     });
 
     testWidgets('on a single column opens a new direct message at once', (

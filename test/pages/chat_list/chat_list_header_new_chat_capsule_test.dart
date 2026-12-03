@@ -31,20 +31,26 @@ void main() {
       await HeaderHarness.pump(tester, const HeaderView.phoneWithStatusBar());
 
       expect(
-        find.ancestor(
+        find.descendant(
           of: find.byKey(_pen),
           matching: find.byType(FloatingCapsule),
         ),
         findsOneWidget,
       );
       expect(
-        find.ancestor(of: find.byKey(_pen), matching: find.byType(TwakeHeader)),
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(TwakeHeader),
+            matching: find.byType(AppBar),
+          ),
+          matching: find.byKey(_pen),
+        ),
         findsNothing,
       );
     });
 
     testWidgets('GIVEN a phone\n'
-        'THEN the capsule sits on the app bar row, 16 pt from the edge', (
+        'THEN the capsule is centred on the app bar row, 16 pt from the edge', (
       tester,
     ) async {
       await HeaderHarness.pump(tester, const HeaderView.phoneWithStatusBar());
@@ -52,8 +58,7 @@ void main() {
       final capsule = tester.getRect(find.byType(FloatingCapsule));
       final appBar = tester.getRect(find.byType(TwakeHeader));
       expect(capsule.right, mobileSize.width - 16);
-      expect(capsule.top, greaterThanOrEqualTo(statusBar));
-      expect(capsule.bottom, lessThanOrEqualTo(appBar.bottom));
+      expect(capsule.top - statusBar, appBar.bottom - capsule.bottom);
     });
 
     testWidgets('GIVEN a phone\n'

@@ -1,8 +1,7 @@
-import 'package:twake_chat/config/app_config.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_style.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills_style.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -28,8 +27,7 @@ class ChatListViewStyle {
       return Size.fromHeight(120 + RoomListFilterStyle.height + audioPlayer);
     }
     return Size.fromHeight(
-      AppConfig.toolbarHeight(context) +
-          ChatListHeaderStyle.newChatCapsuleGap +
+      TwakeAppBarStyle.phoneToolbarHeight +
           FilterPillsStyle.height +
           audioPlayer,
     );
