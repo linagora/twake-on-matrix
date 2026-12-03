@@ -12,9 +12,17 @@ class ConnectionDatasourceImpl implements ConnectionDatasource {
   final Connectivity _connectivity;
 
   @override
-  Stream<bool> watchNetworkAvailable() => Stream.fromFuture(
-    _connectivity.checkConnectivity(),
-  ).concatWith([_connectivity.onConnectivityChanged]).map(_hasNetwork);
+  Stream<bool> watchNetworkAvailable() => Rx.defer(() {
+    var changed = false;
+    final changes = _connectivity.onConnectivityChanged.doOnData(
+      (_) => changed = true,
+    );
+    // A change heard while the check runs is newer than its answer.
+    final current = Stream.fromFuture(
+      _connectivity.checkConnectivity(),
+    ).where((_) => !changed);
+    return Rx.merge([changes, current]).map(_hasNetwork);
+  });
 
   @override
   Stream<bool> watchServerReachable() {
@@ -31,14 +39,14 @@ class ConnectionDatasourceImpl implements ConnectionDatasource {
   static bool _hasNetwork(List<ConnectivityResult> results) =>
       results.any((result) => result != ConnectivityResult.none);
 
-  /// A request in flight keeps the last answer: only a sync that came back,
-  /// or one that could not reach the server, changes it.
+  /// Only a sync that came back, or one that could not reach the server,
+  /// changes the last answer. The SDK sends `processing` before it knows.
   static bool reachableAfter(SyncStatusUpdate? update, bool previous) {
     if (update == null) return previous;
     switch (update.status) {
       case SyncStatus.waitingForResponse:
-        return previous;
       case SyncStatus.processing:
+        return previous;
       case SyncStatus.cleaningUp:
       case SyncStatus.finished:
         return true;

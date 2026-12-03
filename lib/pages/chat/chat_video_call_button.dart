@@ -27,6 +27,7 @@ class ChatVideoCallButton extends ConsumerStatefulWidget {
 
 class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
   Future<void> _start(String baseUrl) async {
+    if (!mounted) return;
     final room = widget.controller.room;
     final userId = room?.client.userID;
     if (room == null || userId == null) return;

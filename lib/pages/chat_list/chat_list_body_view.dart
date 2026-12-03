@@ -179,10 +179,18 @@ class ChatListBodyView extends StatelessWidget {
                   ],
                 );
               }
-              if (controller.matrixState.waitForFirstSync) {
-                return _withHeader(const ChatListSkeleton());
-              }
-              return _withHeader(const SizedBox.shrink());
+              return _withHeader(
+                Column(
+                  children: [
+                    const OfflineBanner(),
+                    Expanded(
+                      child: controller.matrixState.waitForFirstSync
+                          ? const ChatListSkeleton()
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ),
