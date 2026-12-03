@@ -1,7 +1,7 @@
 import 'package:animations/animations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_body_view_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_widget.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_skeleton.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_builder.dart';
 import 'package:twake_chat/pages/chat_list/notification_reminder/notification_reminder_banner.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_room_list_extension.dart';
@@ -177,7 +177,7 @@ class ChatListBodyView extends StatelessWidget {
                 );
               }
               if (controller.matrixState.waitForFirstSync) {
-                return _withHeader(const ChatListSkeletonizerWidget());
+                return _withHeader(const ChatListSkeleton());
               }
               return _withHeader(const SizedBox.shrink());
             },

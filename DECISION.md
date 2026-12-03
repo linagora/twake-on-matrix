@@ -846,3 +846,31 @@ Wide layouts keep their headers.
 Choices made without the design team: the Figma files could not be read when
 this was decided; the rules follow D27 and the web client (Twake Space Chat),
 except its large title on the left, which Johann declined on 2026-11-24.
+
+## D43. Loading and error states speak one language (decided by Johann, 2026-11-30)
+
+Source: audit of the loading, error and empty states of the mobile app
+(2026-11-30), approved as recommended.
+
+- A spinner follows the platform (iOS activity indicator, Material ring),
+  in one size scale (16, 24, 32) and one colour: `TwakeProgressIndicator`.
+  A content whose layout is known loads as a skeleton (`TwakeSkeleton`),
+  never as a spinner.
+- Every reversible action is optimistic: it shows at once and comes back
+  with a toast offering Retry if the server refuses it. The blocking veil
+  stays only for logout, encryption reset and account deletion.
+- No pull-to-refresh on Chats, where sync is continuous; Contacts keeps it,
+  where it restarts a real synchronisation.
+- Losing the server or the network shows a banner under the header of Chats
+  and of a room, from one source (sync and connectivity together).
+- One toast: a dark surface, an icon coloured by kind (info, success,
+  error), an optional action and a close button (`TwakeToast`, shown by
+  `TwakeSnackBar.show`). An error toast that offers an action stays until
+  closed; the others close after 6 s.
+- Empty states and load errors use one card, with an error tone for a
+  failure and Retry. The mascot illustrates them for now; three dedicated
+  illustrations are asked of design (empty media, offline, error).
+- These are generic components of the app (`lib/widgets/`), not of the
+  design system: the spinner, skeleton, toast, busy button, empty and error
+  card, media placeholder and offline banner. No other app shares them
+  today (decided by Johann, 2026-12-02).

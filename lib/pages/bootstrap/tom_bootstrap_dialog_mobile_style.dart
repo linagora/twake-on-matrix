@@ -20,4 +20,6 @@ class TomBootstrapDialogMobileStyle {
   );
 
   static const EdgeInsets paddingDivider = EdgeInsets.only(bottom: 32);
+
+  static const EdgeInsets paddingSkeleton = EdgeInsets.only(top: 32);
 }

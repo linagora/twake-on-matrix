@@ -15,6 +15,7 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 class ImageViewer extends StatefulWidget {
   final Event? event;
@@ -92,6 +93,7 @@ class ImageViewerController extends State<ImageViewer> {
                 TwakeSnackBar.show(
                   context,
                   L10n.of(context)!.fileDownloadFailed,
+                  kind: TwakeToastKind.error,
                 );
               },
               (success) {
