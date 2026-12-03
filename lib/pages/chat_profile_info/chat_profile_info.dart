@@ -294,9 +294,7 @@ class ChatProfileInfoController extends ConsumerState<ChatProfileInfo>
 
     final matrixId = presentationContact?.matrixId ?? user?.id;
     if (matrixId == null) return;
-    final roomId = ref
-        .read(matrixClientProvider)
-        .getDirectChatFromUserId(matrixId);
+    final roomId = ref.read(matrixClientProvider).directChatToOpen(matrixId);
 
     if (roomId == null) {
       final extra = {
