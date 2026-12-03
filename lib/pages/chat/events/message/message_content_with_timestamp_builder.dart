@@ -55,6 +55,8 @@ import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
 import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
 import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:twake_chat/pages/translation/translation_failure_message.dart';
+import 'package:twake_chat/providers/drive_session_provider.dart';
+import 'package:twake_chat/pages/translation/translation_encryption_notice.dart';
 import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
@@ -752,10 +754,17 @@ class _MessageContentWithTimestampBuilderState
   }
 
   Future<void> _translate(BuildContext context, Event event) async {
-    final language = await TranslationLanguageSheet.show(context);
-    if (language == null || !context.mounted) return;
     final room = ref.read(scribeRoomProvider(event.room.id)).value;
     if (room == null) return;
+    final language = await TranslationLanguageSheet.show(
+      context,
+      encryptionNotice: const TranslationEncryptionNotice().of(
+        L10n.of(context)!,
+        room,
+        host: ref.read(driveSessionProvider)?.platformUrl.host,
+      ),
+    );
+    if (language == null || !context.mounted) return;
     try {
       await ref
           .read(messageTranslationControllerProvider(event.room.id).notifier)

@@ -253,4 +253,28 @@ void main() {
     expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Translate'), findsNothing);
   });
+
+  testWidgets(
+    'An encrypted group says the text leaves the encryption before translating',
+    (tester) async {
+      await pumpBubble(
+        tester,
+        scribeRoom: const ScribeRoom(
+          isEncrypted: true,
+          isDirect: false,
+          scribeEnabled: true,
+        ),
+        answer: () async => _translation,
+      );
+
+      await openMenu(tester);
+      await tester.tap(find.text('Translate'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('Sent outside the encryption'),
+        findsOneWidget,
+      );
+    },
+  );
 }

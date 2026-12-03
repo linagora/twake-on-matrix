@@ -7,7 +7,10 @@ import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.
 void main() {
   late Future<TranslationLanguage?> picked;
 
-  Future<void> openSheet(WidgetTester tester) async {
+  Future<void> openSheet(
+    WidgetTester tester, {
+    String? encryptionNotice,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
@@ -15,7 +18,10 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
-              onPressed: () => picked = TranslationLanguageSheet.show(context),
+              onPressed: () => picked = TranslationLanguageSheet.show(
+                context,
+                encryptionNotice: encryptionNotice,
+              ),
               child: const Text('open'),
             ),
           ),
@@ -62,5 +68,17 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await picked, isNull);
+  });
+
+  testWidgets('shows the encryption notice it is given', (tester) async {
+    await openSheet(tester, encryptionNotice: 'Sent outside the encryption');
+
+    expect(find.text('Sent outside the encryption'), findsOneWidget);
+  });
+
+  testWidgets('shows no notice without one', (tester) async {
+    await openSheet(tester);
+
+    expect(find.textContaining('outside the encryption'), findsNothing);
   });
 }
