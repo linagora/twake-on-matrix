@@ -259,6 +259,36 @@ void main() {
     });
   });
 
+  test(
+    'leaveMembership_whenTheRoomIsJoinedAgainMeanwhile_keepsTheNewMembership',
+    () {
+      fakeAsync((async) {
+        // Arrange
+        final client = _FakeClient();
+        final datasource = MatrixRtcDatasourceImpl(client);
+        datasource.joinMembership(_join);
+        async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 6));
+        final hold = client.holdMemberships = Completer<void>();
+        async.elapse(const Duration(hours: 4) - const Duration(minutes: 1));
+
+        // Act
+        datasource.leaveMembership(_room).ignore();
+        async.flushMicrotasks();
+        datasource.joinMembership(_join).ignore();
+        async.flushMicrotasks();
+        hold.complete();
+        async.flushMicrotasks();
+
+        // Assert
+        expect(client.delayedActions, contains('cancel delay-2'));
+        expect(client.delayedActions, isNot(contains('send delay-2')));
+        expect(client.writes, isNot(contains('left')));
+        datasource.dispose();
+      });
+    },
+  );
+
   test('leaveMembership_whileAnExtensionRetryWaits_writesNoMembership', () {
     fakeAsync((async) {
       // Arrange
