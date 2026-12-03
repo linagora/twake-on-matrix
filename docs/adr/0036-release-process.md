@@ -106,6 +106,8 @@ Release, no macOS. The version name is `X.Y.(Z+1)`.
 - If the dispatched release fails, re-run its failed jobs: the next nightly
   skips a commit that is already tagged.
 - Check the build before promoting from the internal track: it may be a nightly.
+- A nightly that reached a store gets a release note like any other build (D36).
+  Nobody starts a nightly by hand: a mobile maintainer posts its note.
 
 ## Consequences
 
