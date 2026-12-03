@@ -57,6 +57,9 @@ import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:twake_chat/pages/chat/jump_cache_extent.dart';
 import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
+import 'package:twake_chat/data/unread_mention/models/timeline_mention_entry_mapper.provider.dart';
+import 'package:twake_chat/domain/unread_mention/policy/unread_mention_policy.provider.dart';
+import 'package:twake_chat/pages/chat/unread_mention_event_ids_cache.dart';
 import 'package:twake_chat/pages/chat/providers/message_link_providers.dart';
 import 'package:twake_chat/pages/report/material_report_flow_dialogs.dart';
 import 'package:twake_chat/pages/report/report_flow.dart';
@@ -396,6 +399,11 @@ class ChatController extends ConsumerState<Chat>
 
   final ValueNotifier<bool> showScrollDownButtonNotifier = ValueNotifier(false);
 
+  final UnreadMentionEventIdsCache _unreadMentionEventIdsCache =
+      UnreadMentionEventIdsCache();
+
+  int _timelineRevision = 0;
+
   final ValueNotifier<bool> showEmojiPickerNotifier = ValueNotifier(false);
 
   final ValueNotifier<bool> showEmojiPickerComposerNotifier = ValueNotifier(
@@ -538,6 +546,52 @@ class ChatController extends ConsumerState<Chat>
 
   bool isSelected(Event event) =>
       selectedEvents.any((e) => e.eventId == event.eventId);
+
+  List<String> get unreadMentionEventIds {
+    final room = this.room;
+    final timeline = this.timeline;
+    if (isThread || room == null || timeline == null) return const [];
+    final events = timeline.events;
+    return _unreadMentionEventIdsCache.eventIdsFor(
+      (
+        eventCount: events.length,
+        newestEventId: events.firstOrNull?.eventId,
+        readMarkerEventId: room.fullyRead,
+        highlightCount: room.highlightCount,
+        timelineRevision: _timelineRevision,
+        pushRules: client.accountData[EventTypes.PushRules],
+      ),
+      () =>
+          _findUnreadMentionEventIds(events, readMarkerEventId: room.fullyRead),
+    );
+  }
+
+  List<String> _findUnreadMentionEventIds(
+    List<Event> events, {
+    required String readMarkerEventId,
+  }) {
+    final policy = ref.read(unreadMentionPolicyProvider);
+    final mapper = ref.read(timelineMentionEntryMapperProvider);
+    final unreadCount = policy.unreadCount(
+      events.map((event) => event.eventId).toList(),
+      readMarkerEventId: readMarkerEventId,
+    );
+    return policy.unreadMentionIds(
+      events
+          .take(unreadCount)
+          .map(
+            (event) => mapper.toEntry(
+              event,
+              pushRules: client.pushruleEvaluator,
+              ownUserId: client.userID,
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  Future<bool> jumpToUnreadMention(String eventId) =>
+      scrollToEventId(eventId, allowContextualReload: false);
 
   String? _findUnreadReceivedMessageLocation() {
     final timeline = this.timeline;
@@ -1000,7 +1054,7 @@ class ChatController extends ConsumerState<Chat>
   void updateView() {
     if (!mounted) return;
     refreshThreadGrouping();
-    setState(() {});
+    setState(() => _timelineRevision++);
 
     _markLatestReadIfAtBottom();
 
