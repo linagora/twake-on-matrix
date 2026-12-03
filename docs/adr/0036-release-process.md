@@ -108,9 +108,12 @@ Release, no macOS. The version name is `X.Y.(Z+1)`.
   `gh workflow run release.yaml --ref <nightly tag>`.
 - `release.yaml` runs one release at a time: a release pushed during a nightly
   starts after it.
-- Check the build before promoting from the internal track: it may be a nightly.
-- A nightly that reached a store gets a release note like any other build (D36).
-  Nobody starts a nightly by hand: a mobile maintainer posts its note.
+- Nightlies share the Play internal track and the TestFlight groups with the
+  releases (D50). Before promoting, pick the build of the release tag by its
+  version and build number: the latest one may be a nightly.
+- A nightly that reached a store gets a release note like any other build (D36),
+  started by the schedule or by hand. Clément's bot (`@cguyon-bot:linagora.com`)
+  posts it, from Clément's Mac.
 
 ## Consequences
 

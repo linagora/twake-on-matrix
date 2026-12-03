@@ -846,3 +846,16 @@ Wide layouts keep their headers.
 Choices made without the design team: the Figma files could not be read when
 this was decided; the rules follow D27 and the web client (Twake Space Chat),
 except its large title on the left, which Johann declined on 2026-11-24.
+
+## D50. Nightlies use the current tester groups, and a bot posts their notes (decided by Clément, 2026-12-03)
+
+A nightly of `main` goes to the same Play internal track and TestFlight groups as
+the releases: no track or group of its own.
+
+Trade-off: the nightly after a release tag replaces the candidate on
+the internal track, and a promotion from that track can pick the nightly. Who
+promotes picks the build of the release tag by its version and build number.
+
+Every nightly that reaches a store gets its release note (D36).
+`@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
+note.
