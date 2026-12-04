@@ -11,6 +11,8 @@ class ChatViewStyle {
 
   static const double appBarIconSize = 24.0;
 
+  static const double floatingButtonsSpacing = 12.0;
+
   static EdgeInsetsDirectional paddingLeading(BuildContext context) =>
       EdgeInsetsDirectional.only(start: responsive.isMobile(context) ? 0 : 16);
   static EdgeInsetsDirectional paddingTrailing(BuildContext context) =>

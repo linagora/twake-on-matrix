@@ -1,5 +1,6 @@
 import 'package:twake_chat/pages/chat/chat.dart';
-import 'package:twake_chat/widgets/twake_components/unread_count_badge.dart';
+import 'package:twake_chat/pages/chat/chat_floating_button_badge.dart';
+import 'package:twake_chat/pages/chat/unread_mention_jump_button.dart';
 import 'package:twake_chat/pages/chat/chat_app_bar_title.dart';
 import 'package:twake_chat/pages/chat/chat_invitation_body.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_button.dart';
@@ -127,7 +128,10 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                   return ValueListenableBuilder(
                     valueListenable: controller.replyEventNotifier,
                     builder: (context, replyEvent, _) {
-                      if (showScrollDownButton &&
+                      final unreadMentionEventIds =
+                          controller.unreadMentionEventIds;
+                      if ((showScrollDownButton ||
+                              unreadMentionEventIds.isNotEmpty) &&
                           controller.selectedEvents.isEmpty &&
                           replyEvent == null) {
                         return ValueListenableBuilder(
@@ -142,27 +146,28 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                                 : controller.room?.notificationCount ?? 0;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 56.0),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: ChatViewStyle.floatingButtonsSpacing,
                                 children: [
-                                  FloatingActionButton(
-                                    onPressed: controller.scrollDown,
-                                    mini: true,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    child: const Icon(
-                                      Icons.arrow_downward_outlined,
+                                  if (unreadMentionEventIds.isNotEmpty)
+                                    UnreadMentionJumpButton(
+                                      roomId: controller.roomId!,
+                                      unreadMentionEventIds:
+                                          unreadMentionEventIds,
+                                      onJump: controller.jumpToUnreadMention,
                                     ),
-                                  ),
-                                  if (unreadCount > 0)
-                                    Positioned(
-                                      top: -10,
-                                      child: UnreadCountBadge(
-                                        count: unreadCount,
-                                        backgroundColor: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
+                                  if (showScrollDownButton)
+                                    ChatFloatingButtonBadge(
+                                      count: unreadCount,
+                                      child: FloatingActionButton(
+                                        onPressed: controller.scrollDown,
+                                        mini: true,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        child: const Icon(
+                                          Icons.arrow_downward_outlined,
+                                        ),
                                       ),
                                     ),
                                 ],
