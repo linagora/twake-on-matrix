@@ -198,6 +198,7 @@ class _Uploads extends Fake implements UploadManager {
     String? caption,
     Event? inReplyTo,
     ThreadSendTarget? thread,
+    bool copiedForSend = false,
   }) async {
     queued.add((
       thread: thread,
