@@ -1291,7 +1291,7 @@ call thread (« Meeting started at 14:32 ») as the only card of the call;
 Twake Chat shows both. A ring now moves its chat to the top of the list, as
 the SDK picks the last event of a room by its type.
 
-## D56. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
+## D56. « Saved messages »: a conversation with yourself (decided by Johann, 2026-12-04)
 
 - **What**: a private, end-to-end encrypted room where the user is the only
   member, to write notes and forward messages to, as Telegram's Saved Messages
@@ -1314,12 +1314,8 @@ the SDK picks the last event of a room by its type.
 - **In the chat list**: its own title « Saved messages » and a bookmark avatar,
   sorted by its last message like any chat, not pinned. In the forward picker
   it is always the first row.
-- **« Save » on a message (D59 of the web, #3878)**: to decide.
-  - **A. It stays a bookmark** (proposed): « Save » keeps the message in
-    Activity › Saved, synced with the web; forwarding to Saved messages copies
-    it into the room. The two stay apart, as in Telegram, where « Save »
-    forwards and bookmarks do not exist.
-  - **B. It copies into the room**: « Save » forwards the message to Saved
-    messages. Activity › Saved and the web's bookmarks would no longer match.
-  - Either way, « Saved » (Activity) and « Saved messages » (the room) are close
-    names for two different things: a name for the room is to confirm.
+- **« Save » on a message (D59 of the web, #3878)**: it stays a bookmark.
+  « Save » keeps the message in Activity › Saved, synced with the web;
+  forwarding to Saved messages copies it into the room. The two stay apart.
+- **Name**: « Saved messages » for now. It is close to Activity's « Saved »
+  filter, which means something else; a better name is still open.
