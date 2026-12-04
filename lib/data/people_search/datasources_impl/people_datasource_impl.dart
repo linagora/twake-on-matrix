@@ -24,15 +24,22 @@ class PeopleDatasourceImpl implements PeopleDatasource {
             (a, b) =>
                 b.latestEventReceivedTime.compareTo(a.latestEventReceivedTime),
           );
-    return directRooms.take(limit).map((room) {
+    final people = <String, Person>{};
+    for (final room in directRooms) {
+      if (people.length >= limit) break;
       final matrixId = room.directChatMatrixID!;
-      return Person(
-        matrixId: matrixId,
-        displayName: room
-            .unsafeGetUserFromMemoryOrFallback(matrixId)
-            .displayName,
+      if (matrixId == _client?.userID) continue;
+      people.putIfAbsent(
+        matrixId,
+        () => Person(
+          matrixId: matrixId,
+          displayName: room
+              .unsafeGetUserFromMemoryOrFallback(matrixId)
+              .displayName,
+        ),
       );
-    }).toList();
+    }
+    return people.values.toList();
   }
 
   @override
@@ -47,7 +54,7 @@ class PeopleDatasourceImpl implements PeopleDatasource {
         );
       }
       final partner = room.directChatMatrixID;
-      if (partner != null) {
+      if (partner != null && partner != _client?.userID) {
         people.putIfAbsent(partner, () => Person(matrixId: partner));
       }
     }
