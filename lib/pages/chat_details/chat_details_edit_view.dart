@@ -6,6 +6,7 @@ import 'package:twake_chat/pages/chat_details/chat_details_edit.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_category.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_option.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view_style.dart';
+import 'package:twake_chat/pages/chat_details/delete_group/delete_group_option.dart';
 import 'package:twake_chat/pages/chat_details/room_access/room_access_controller.dart';
 import 'package:twake_chat/pages/chat_details/room_access/room_access_section.dart';
 import 'package:twake_chat/presentation/model/pick_avatar_state.dart';
@@ -375,6 +376,14 @@ class ChatDetailsEditView extends ConsumerWidget {
                 titleColor: Theme.of(context).colorScheme.error,
                 leadingIconColor: Theme.of(context).colorScheme.error,
                 onTap: () => controller.leaveChat(context, controller.room),
+              ),
+              DeleteGroupOption(
+                roomId: controller.widget.roomId,
+                groupName:
+                    controller.room?.getLocalizedDisplayname(
+                      MatrixLocals(l10n),
+                    ) ??
+                    '',
               ),
             ],
           ],
