@@ -65,6 +65,11 @@ class ChatListNewChatButton extends StatelessWidget {
                   onPressed: () => controller.goToNewSpace(context),
                   child: Text(l10n.newSpace, style: textStyle()),
                 ),
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.bookmark_outline),
+                  onPressed: controller.openSavedMessages,
+                  child: Text(l10n.savedMessagesRoom, style: textStyle()),
+                ),
               ],
               style: MenuStyle(
                 backgroundColor: WidgetStatePropertyAll(
