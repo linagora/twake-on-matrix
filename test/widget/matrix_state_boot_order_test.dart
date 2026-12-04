@@ -47,6 +47,7 @@ import 'package:twake_chat/domain/model/homeserver_summary.dart';
 import 'package:twake_chat/domain/model/rtc_focus.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/domain/model/tom_configurations.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/tom_server_information.dart';
 import 'package:twake_chat/domain/repository/tom_configurations_repository.dart';
 import 'package:twake_chat/providers/account_services_providers.dart';
@@ -224,7 +225,7 @@ class _FakeToMConfigurationsRepository extends Fake
 
   @override
   Future<ToMConfigurations> getTomConfigurations(String userId) async =>
-      stored[userId] ?? (throw StateError('no ToM configuration for $userId'));
+      stored[userId] ?? (throw ToMConfigurationNotFound());
 
   @override
   Future<void> saveTomConfigurations(
@@ -258,7 +259,28 @@ class _GatedToMConfigurationsRepository
       return super.getTomConfigurations(userId);
     }
     await hold.pass();
-    return lateValue ?? (throw StateError('no ToM configuration for $userId'));
+    return lateValue ?? (throw ToMConfigurationNotFound());
+  }
+}
+
+/// Like [_FakeToMConfigurationsRepository], but runs [onSecondRead] before
+/// answering the second read of [userId]: the read of the summary restore.
+class _SecondReadToMConfigurationsRepository
+    extends _FakeToMConfigurationsRepository {
+  _SecondReadToMConfigurationsRepository(
+    super.stored, {
+    required this.userId,
+    required this.onSecondRead,
+  });
+
+  final String userId;
+  final void Function() onSecondRead;
+  int _reads = 0;
+
+  @override
+  Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    if (userId == this.userId && ++_reads == 2) onSecondRead();
+    return super.getTomConfigurations(userId);
   }
 }
 
@@ -917,11 +939,13 @@ class _UnusedTom extends Fake implements ToMConfigurationsRepository {}
 HomeserverSummary _summaryWithToM(
   String url, {
   String homeserver = 'https://c',
+  String? ssoIssuer,
 }) => HomeserverSummary(
   discoveryInformation: DiscoveryInformation(
     mHomeserver: HomeserverInformation(baseUrl: Uri.parse(homeserver)),
     additionalProperties: {
       ToMServerInformation.tomServerKey: {'base_url': url, 'server_name': 'c'},
+      if (ssoIssuer != null) 'm.authentication': {'issuer': ssoIssuer},
     },
   ),
   versions: GetVersionsResponse(versions: []),
@@ -1534,6 +1558,28 @@ void main() {
       ],
     );
 
+    _Harness summaryRestoreHarness(WidgetTester tester) => _Harness(
+      tester,
+      [
+        _ToMClient('a', userID: '@a:s', server: serverA),
+        _ToMClient('b', userID: '@b:s', server: serverB),
+      ],
+      overrides: [
+        federationConfigurationsRepositoryProvider.overrideWithValue(
+          _RecordingFederation(),
+        ),
+        phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+        contactSyncServiceProvider.overrideWith((ref, _) => _NoopContactSync()),
+      ],
+    );
+
+    ToMConfigurations storedTokenLogin() => ToMConfigurations(
+      tomServerInformation: ToMServerInformation(
+        baseUrl: Uri.parse('https://tom.old'),
+      ),
+      loginType: LoginType.mLoginToken,
+    );
+
     testWidgets('does not take the ToM server of the account it leaves', (
       tester,
     ) async {
@@ -1618,30 +1664,10 @@ void main() {
     testWidgets('keeps the login type stored when it rebuilds the ToM '
         'configuration from the summary', (tester) async {
       final repository = _FakeToMConfigurationsRepository({
-        '@b:s': ToMConfigurations(
-          tomServerInformation: ToMServerInformation(
-            baseUrl: Uri.parse('https://tom.old'),
-          ),
-          loginType: LoginType.mLoginToken,
-        ),
+        '@b:s': storedTokenLogin(),
       });
       _registerToM(repository);
-      final harness = _Harness(
-        tester,
-        [
-          _ToMClient('a', userID: '@a:s', server: serverA),
-          _ToMClient('b', userID: '@b:s', server: serverB),
-        ],
-        overrides: [
-          federationConfigurationsRepositoryProvider.overrideWithValue(
-            _RecordingFederation(),
-          ),
-          phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
-          contactSyncServiceProvider.overrideWith(
-            (ref, _) => _NoopContactSync(),
-          ),
-        ],
-      );
+      final harness = summaryRestoreHarness(tester);
 
       await harness.run(() async {
         final coordinator = await harness.switchingWith(
@@ -1655,6 +1681,58 @@ void main() {
       });
 
       expect(repository.saved['@b:s']?.loginType, LoginType.mLoginToken);
+    });
+
+    testWidgets('does not overwrite the stored configuration when its read '
+        'fails', (tester) async {
+      final repository = _SecondReadToMConfigurationsRepository(
+        {'@b:s': storedTokenLogin()},
+        userId: '@b:s',
+        onSecondRead: () => throw StateError('read failed'),
+      );
+      _registerToM(repository);
+      final harness = summaryRestoreHarness(tester);
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _ToMAndHomeserverEffects.new,
+        );
+        harness.matrix.loginHomeserverSummary = _summaryWithToM(
+          'https://tom.b',
+          homeserver: serverB.toString(),
+        );
+        await tester.runAsync(() => coordinator.apply(harness.clients[1]));
+      });
+
+      expect(repository.saved, isEmpty);
+    });
+
+    testWidgets('saves the SSO issuer of the summary it started from', (
+      tester,
+    ) async {
+      late _Harness harness;
+      final repository = _SecondReadToMConfigurationsRepository(
+        {'@b:s': storedTokenLogin()},
+        userId: '@b:s',
+        onSecondRead: () => harness.matrix.loginHomeserverSummary =
+            _summaryWithToM('https://tom.c', ssoIssuer: 'https://sso.c'),
+      );
+      _registerToM(repository);
+      harness = summaryRestoreHarness(tester);
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _ToMAndHomeserverEffects.new,
+        );
+        harness.matrix.loginHomeserverSummary = _summaryWithToM(
+          'https://tom.b',
+          homeserver: serverB.toString(),
+          ssoIssuer: 'https://sso.b',
+        );
+        await tester.runAsync(() => coordinator.apply(harness.clients[1]));
+      });
+
+      expect(repository.saved['@b:s']?.authUrl, 'https://sso.b');
     });
   });
 

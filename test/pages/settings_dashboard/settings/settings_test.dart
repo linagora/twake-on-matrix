@@ -221,7 +221,11 @@ class _LogoutFlow {
   /// does not decide the specs of the SSO sign-out.
   final uncaught = <Object>[];
 
-  Future<void> logOut({String? loginType, String? authUrl}) async {
+  Future<void> logOut({
+    String? loginType,
+    String? authUrl,
+    bool readFails = false,
+  }) async {
     final configurations = ToMConfigurations(
       tomServerInformation: ToMServerInformation(),
       authUrl: authUrl,
@@ -286,7 +290,9 @@ class _LogoutFlow {
             (error, _, _) => failures.add(error),
           ),
           tomConfigurationsRepositoryProvider.overrideWithValue(
-            _FakeToMConfigurationsRepository({'@a:x': configurations}),
+            _FakeToMConfigurationsRepository({
+              '@a:x': configurations,
+            }, readFails: readFails),
           ),
         ],
         child: Provider<MatrixState>.value(
@@ -449,16 +455,33 @@ void main() {
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, isEmpty);
     });
+
+    testWidgets('logs out without the SSO sign-out when the configuration '
+        'cannot be read', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        readFails: true,
+      );
+
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, isEmpty);
+    });
   });
 }
 
 class _FakeToMConfigurationsRepository extends Fake
     implements ToMConfigurationsRepository {
-  _FakeToMConfigurationsRepository(this.stored);
+  _FakeToMConfigurationsRepository(this.stored, {this.readFails = false});
 
   final Map<String, ToMConfigurations> stored;
+  final bool readFails;
 
   @override
-  Future<ToMConfigurations> getTomConfigurations(String userId) async =>
-      stored[userId] ?? (throw ToMConfigurationNotFound());
+  Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    if (readFails) throw StateError('read failed');
+    return stored[userId] ?? (throw ToMConfigurationNotFound());
+  }
 }

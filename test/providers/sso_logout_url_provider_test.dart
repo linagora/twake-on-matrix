@@ -59,37 +59,33 @@ void main() {
     );
   }
 
-  test('a token login gets the sign-out link of its SSO', () async {
-    final container = containerWith({
-      '@sso:x': _configurations(
-        loginType: LoginType.mLoginToken,
-        authUrl: _authUrl,
-      ),
-    });
+  Future<String?> linkOf(ToMConfigurations configurations) => containerWith({
+    '@sso:x': configurations,
+  }).read(ssoLogoutUrlProvider.future);
 
+  test('a token login gets the sign-out link of its SSO', () async {
     expect(
-      await container.read(ssoLogoutUrlProvider.future),
+      await linkOf(
+        _configurations(loginType: LoginType.mLoginToken, authUrl: _authUrl),
+      ),
       '$_authUrl?logout=1',
     );
   });
 
   test('a password login gets no sign-out link', () async {
-    final container = containerWith({
-      '@sso:x': _configurations(
-        loginType: LoginType.mLoginPassword,
-        authUrl: _authUrl,
+    expect(
+      await linkOf(
+        _configurations(loginType: LoginType.mLoginPassword, authUrl: _authUrl),
       ),
-    });
-
-    expect(await container.read(ssoLogoutUrlProvider.future), isNull);
+      isNull,
+    );
   });
 
   test('a token login without SSO server gets no sign-out link', () async {
-    final container = containerWith({
-      '@sso:x': _configurations(loginType: LoginType.mLoginToken),
-    });
-
-    expect(await container.read(ssoLogoutUrlProvider.future), isNull);
+    expect(
+      await linkOf(_configurations(loginType: LoginType.mLoginToken)),
+      isNull,
+    );
   });
 
   test('an account without ToM configuration gets no sign-out link', () async {

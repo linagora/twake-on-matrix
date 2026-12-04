@@ -148,7 +148,13 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
 
   Future<void> _logoutActions() async {
     // Read before the logout, which changes the active account.
-    final ssoLogoutUrl = await ref.read(ssoLogoutUrlProvider.future);
+    String? ssoLogoutUrl;
+    try {
+      ssoLogoutUrl = await ref.read(ssoLogoutUrlProvider.future);
+    } catch (e) {
+      // The logout goes on without the SSO sign-out.
+      Logs().e('SettingsController()::_logoutActions - SSO logout URL: $e');
+    }
     if (!mounted) return;
     await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () => _logoutClientAndLocalData('_logoutActions'),
