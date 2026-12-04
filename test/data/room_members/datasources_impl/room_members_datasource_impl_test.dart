@@ -256,6 +256,79 @@ void main() {
     });
   });
 
+  group('transferOwnership', () {
+    void stubPowerLevels(Map<String, Object?>? content) {
+      when(room.client).thenReturn(client);
+      when(client.userID).thenReturn(bob);
+      when(room.ownPowerLevel).thenReturn(PowerLevel(100));
+      when(room.getState(EventTypes.RoomPowerLevels)).thenReturn(
+        content == null
+            ? null
+            : StrippedStateEvent(
+                type: EventTypes.RoomPowerLevels,
+                content: content,
+                senderId: bob,
+                stateKey: '',
+              ),
+      );
+      when(
+        client.setRoomStateWithKey(any, any, any, any),
+      ).thenAnswer((_) async => r'$event');
+    }
+
+    test(
+      'transferOwnership_always_swapsLevelsInOneEventAndKeepsTheRest',
+      () async {
+        // Arrange
+        stubPowerLevels({
+          'users_default': 10,
+          'ban': 50,
+          'users': {bob: 100, '@carol:example.com': 50},
+        });
+
+        // Act
+        await datasource.transferOwnership(roomId: roomId, userId: alice);
+
+        // Assert
+        verify(
+          client.setRoomStateWithKey(roomId, EventTypes.RoomPowerLevels, '', {
+            'users_default': 10,
+            'ban': 50,
+            'users': {bob: 10, '@carol:example.com': 50, alice: 100},
+          }),
+        ).called(1);
+      },
+    );
+
+    test('transferOwnership_whenNoPowerLevels_throwsWithoutWriting', () async {
+      // Arrange
+      stubPowerLevels(null);
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersFailedException>()),
+      );
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
+
+    test('transferOwnership_whenForbidden_throwsPermissionDenied', () async {
+      // Arrange
+      stubPowerLevels({
+        'users': {bob: 100},
+      });
+      when(client.setRoomStateWithKey(any, any, any, any)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersPermissionDeniedException>()),
+      );
+    });
+  });
+
   test('anyCall_whenNoClient_throwsFailed', () async {
     // Act & Assert
     await expectLater(

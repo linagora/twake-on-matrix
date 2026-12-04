@@ -18,4 +18,9 @@ abstract class RoomMembersDatasource {
   bool canBan({required String roomId, required String userId});
 
   Future<void> unbanMember({required String roomId, required String userId});
+
+  Future<void> transferOwnership({
+    required String roomId,
+    required String userId,
+  });
 }
