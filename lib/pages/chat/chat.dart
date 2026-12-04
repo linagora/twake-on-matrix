@@ -1783,6 +1783,7 @@ class ChatController extends ConsumerState<Chat>
     final wanted = react ?? !hasSentReaction(emoji, myReactions);
     try {
       await toggleReaction(
+        room: event.room,
         emoji: emoji,
         myReactions: myReactions,
         react: wanted,

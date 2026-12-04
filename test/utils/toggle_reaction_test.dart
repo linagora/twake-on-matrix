@@ -8,9 +8,10 @@ import 'package:twake_chat/utils/toggle_reaction.dart';
 
 import 'toggle_reaction_test.mocks.dart';
 
-@GenerateNiceMocks([MockSpec<Event>()])
+@GenerateNiceMocks([MockSpec<Event>(), MockSpec<Room>()])
 void main() {
   late List<String> calls;
+  late MockRoom room;
 
   MockEvent reaction(String? key, {EventStatus status = EventStatus.synced}) {
     final event = MockEvent();
@@ -38,6 +39,7 @@ void main() {
     bool sent = true,
     bool? react,
   }) => toggleReaction(
+    room: room,
     emoji: emoji,
     myReactions: mine,
     react: react,
@@ -47,7 +49,19 @@ void main() {
     },
   );
 
-  setUp(() => calls = []);
+  setUp(() {
+    calls = [];
+    room = MockRoom();
+    when(room.ownPowerLevel).thenReturn(PowerLevel(0));
+  });
+
+  test('does nothing once the other person left the direct chat', () async {
+    when(room.isAbandonedDMRoom).thenReturn(true);
+
+    await run(emoji: '👍', mine: [reaction('❤️')]);
+
+    expect(calls, isEmpty);
+  });
 
   test('sends when there is no existing reaction', () async {
     await run(emoji: '👍');
@@ -96,6 +110,7 @@ void main() {
   test('waits for the replacement before redacting the old reaction', () async {
     final replacement = Completer<bool>();
     final change = toggleReaction(
+      room: room,
       emoji: '😂',
       myReactions: [reaction('👍')],
       sendReaction: () {
@@ -119,6 +134,7 @@ void main() {
 
   test('keeps the old reaction when sending the replacement throws', () async {
     final change = toggleReaction(
+      room: room,
       emoji: '😂',
       myReactions: [reaction('👍')],
       sendReaction: () async {
