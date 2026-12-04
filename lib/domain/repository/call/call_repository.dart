@@ -1,5 +1,6 @@
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 /// All failures are `CallException`s.
@@ -16,6 +17,9 @@ abstract class CallRepository {
 
   /// Whether someone else than this account is in the call of [room].
   bool hasOtherMembers(CallRoom room);
+
+  /// The people in the call of [room] but this device, on each change.
+  Stream<List<CallPerson>> watchPeople(CallRoom room);
 
   Future<void> sendRing(CallJoin join, {required String membershipEventId});
 

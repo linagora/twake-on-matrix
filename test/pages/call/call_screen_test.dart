@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
@@ -93,8 +94,50 @@ void main() {
 
     // Assert
     expect(find.text('Team'), findsOneWidget);
+    expect(
+      find.text('The call starts with your microphone on and your camera off.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('call-start')), findsOneWidget);
     expect(repository.calls, isEmpty);
+  });
+
+  testWidgets('build_whenACallRunsInTheRoom_showsWhoIsInItAndOffersToJoin', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+
+    // Act
+    repository.people.add(const [
+      CallPerson(userId: '@alice:hs.test', displayName: 'Alice'),
+      CallPerson(userId: '@carol:hs.test', displayName: 'Carol'),
+    ]);
+    await settle(tester);
+
+    // Assert
+    expect(find.text('A call is going on, 2 people in it'), findsOneWidget);
+    expect(find.byKey(const Key('call-people')), findsOneWidget);
+    expect(find.text('Join the call (2 people)'), findsOneWidget);
+    expect(find.byKey(const Key('call-start')), findsNothing);
+  });
+
+  testWidgets('join_whenACallRunsInTheRoom_joinsItWithoutVideo', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+    repository.people.add(const [
+      CallPerson(userId: '@alice:hs.test', displayName: 'Alice'),
+    ]);
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-join')));
+    await tester.pump();
+
+    // Assert
+    expect(repository.calls, contains('join $_roomId video=false'));
   });
 
   testWidgets('startCall_always_joinsTheRoomWithoutVideo', (tester) async {
