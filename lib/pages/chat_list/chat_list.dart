@@ -223,7 +223,10 @@ class ChatListController extends ConsumerState<ChatList>
     final markUnread = anySelectedRoomNotMarkedUnread;
     return _runOptimistic([
       for (final room in _selectedRooms)
-        markUnread ? room.unreadChange() : room.readChange(),
+        if (!markUnread)
+          room.readChange()
+        else if (!room.markedUnread)
+          room.unreadChange(),
     ]);
   }
 

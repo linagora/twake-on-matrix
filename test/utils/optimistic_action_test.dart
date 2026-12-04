@@ -169,12 +169,13 @@ void main() {
     expect(refused.calls, ['apply', 'send', 'rollback']);
   });
 
-  testWidgets('a failing apply undoes the changes already applied', (
+  testWidgets('a failing apply undoes it and the changes before it', (
     tester,
   ) async {
     final context = await pumpApp(tester);
     final applied = _Change();
     final notSent = _Change();
+    final calls = <String>[];
 
     await expectLater(
       runOptimistic(context, [
@@ -182,7 +183,7 @@ void main() {
         OptimisticChange(
           apply: () async => throw Exception('database'),
           send: () async {},
-          rollback: () async {},
+          rollback: () async => calls.add('rollback failing'),
         ),
         notSent.change,
       ], canRetry: () => true),
@@ -190,6 +191,7 @@ void main() {
     );
 
     expect(applied.calls, ['apply', 'rollback']);
+    expect(calls, ['rollback failing']);
     expect(notSent.calls, isEmpty);
   });
 
@@ -211,5 +213,36 @@ void main() {
 
     expect(later.calls, ['apply', 'send']);
     expect(errorToast(), findsOneWidget);
+  });
+
+  testWidgets('runs send in call order even when an earlier apply is slow', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final calls = <String>[];
+    final slowApply = Completer<void>();
+
+    final first = runOptimistic(context, [
+      OptimisticChange(
+        apply: () => slowApply.future,
+        send: () async => calls.add('send pin'),
+        rollback: () async {},
+      ),
+    ], canRetry: () => true);
+    final second = runOptimistic(context, [
+      OptimisticChange(
+        apply: () async {},
+        send: () async => calls.add('send unpin'),
+        rollback: () async {},
+      ),
+    ], canRetry: () => true);
+    await tester.pump();
+
+    expect(calls, isEmpty);
+
+    slowApply.complete();
+    await Future.wait([first, second]);
+
+    expect(calls, ['send pin', 'send unpin']);
   });
 }

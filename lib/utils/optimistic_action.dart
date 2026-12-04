@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -22,7 +24,7 @@ Future<void>? _sending;
 @visibleForTesting
 void resetOptimisticQueue() => _sending = null;
 
-/// Shows [changes] at once, sends them after the changes started before, and
+/// Shows [changes] at once, sends them after the runs started before, and
 /// undoes those the server refuses behind an error toast that offers Retry
 /// while [canRetry] holds (D43).
 Future<void> runOptimistic(
@@ -31,11 +33,28 @@ Future<void> runOptimistic(
   required bool Function() canRetry,
 }) async {
   final l10n = L10n.of(context)!;
+  final previous = _sending;
+  final done = Completer<void>();
+  _sending = done.future;
+  try {
+    await _applyAll(changes);
+    await previous;
+    final failed = await _send(changes);
+    if (failed.isNotEmpty && context.mounted) {
+      _showRetryToast(context, l10n, failed, canRetry);
+    }
+  } finally {
+    done.complete();
+    if (identical(_sending, done.future)) _sending = null;
+  }
+}
+
+Future<void> _applyAll(List<OptimisticChange> changes) async {
   final applied = <OptimisticChange>[];
   try {
     for (final change in changes) {
-      await change.apply();
       applied.add(change);
+      await change.apply();
     }
   } catch (_) {
     for (final change in applied.reversed) {
@@ -43,15 +62,14 @@ Future<void> runOptimistic(
     }
     rethrow;
   }
-  final previous = _sending;
-  final sent = previous == null
-      ? _send(changes)
-      : previous.then((_) => _send(changes));
-  final queued = sent.then<void>((_) {}, onError: (_) {});
-  _sending = queued;
-  final failed = await sent;
-  if (identical(_sending, queued)) _sending = null;
-  if (failed.isEmpty || !context.mounted) return;
+}
+
+void _showRetryToast(
+  BuildContext context,
+  L10n l10n,
+  List<OptimisticChange> failed,
+  bool Function() canRetry,
+) {
   TwakeSnackBar.show(
     context,
     l10n.changeNotSaved,
