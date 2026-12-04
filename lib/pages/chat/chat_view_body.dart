@@ -53,7 +53,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
     // on top takes the drop.
     final isOnTop = ModalRoute.of(context)?.isCurrent != false;
     final isRoomRoute = roomId != null && routeSegments.contains(roomId);
-    final acceptDrops = isRoomRoute && isOnTop;
+    final acceptDrops = isRoomRoute && isOnTop && controller.canSendMessages;
 
     return DropTarget(
       enable: acceptDrops,
@@ -131,64 +131,19 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                     const SizedBox(
                       height: ChatViewBodyStyle.eventListBottomSpacing,
                     ),
-                    if (controller.canSendMessages) ...[
+                    if (controller.isPeerGone)
+                      DisabledChatInputRow(
+                        message: L10n.of(context)!.peerNoLongerAvailable,
+                      )
+                    else if (controller.canSendMessages)
                       Center(
                         child: Container(
                           alignment: Alignment.center,
-                          child: controller.room?.isAbandonedDMRoom == true
-                              ? Padding(
-                                  padding: EdgeInsets.only(
-                                    bottom:
-                                        ChatViewBodyStyle.bottomSheetPadding(
-                                          context,
-                                        ),
-                                    left: ChatViewBodyStyle.bottomSheetPadding(
-                                      context,
-                                    ),
-                                    right: ChatViewBodyStyle.bottomSheetPadding(
-                                      context,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: [
-                                      if (!controller.isSupportChat)
-                                        TextButton.icon(
-                                          style: TextButton.styleFrom(
-                                            padding: const EdgeInsets.all(16),
-                                            foregroundColor: Theme.of(
-                                              context,
-                                            ).colorScheme.error,
-                                          ),
-                                          icon: const Icon(
-                                            Icons.archive_outlined,
-                                          ),
-                                          onPressed: () => controller.leaveChat(
-                                            context,
-                                            controller.room,
-                                          ),
-                                          label: Text(L10n.of(context)!.leave),
-                                        ),
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.all(16),
-                                        ),
-                                        icon: const Icon(Icons.chat_outlined),
-                                        onPressed: controller.recreateChat,
-                                        label: Text(
-                                          L10n.of(context)!.reopenChat,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : _inputMessageWidget(context),
+                          child: _inputMessageWidget(context),
                         ),
-                      ),
-                    ] else ...[
+                      )
+                    else
                       const DisabledChatInputRow(),
-                    ],
                   ],
                 ),
                 TombstoneDisplay(controller),

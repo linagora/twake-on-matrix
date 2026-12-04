@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
 class ContactsTab extends ConsumerStatefulWidget {
@@ -88,7 +89,7 @@ class ContactsTabController extends ConsumerState<ContactsTab>
     required BuildContext context,
     required String path,
     required PresentationContact contact,
-  }) {
+  }) async {
     if (contact.matrixId == null || contact.matrixId?.isEmpty == true) {
       Logs().e('ContactsTabController::onContactTap: no MatrixId');
       return;
@@ -98,9 +99,11 @@ class ContactsTabController extends ConsumerState<ContactsTab>
       goToSettingsProfile();
       return;
     }
-    final roomId = client.getDirectChatFromUserId(contact.matrixId!);
-    final room = roomId != null ? client.getRoomById(roomId) : null;
-    if (roomId == null || room?.isAbandonedDMRoom == true) {
+    final roomId = await ref
+        .read(findDirectChatUseCaseProvider)
+        .execute(contactMxId: contact.matrixId!);
+    if (!mounted) return;
+    if (roomId == null) {
       goToDraftChat(context: context, path: path, contact: contact);
     } else {
       context.go('/$path/$roomId');
