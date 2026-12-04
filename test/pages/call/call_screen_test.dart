@@ -10,7 +10,10 @@ import 'package:twake_chat/domain/model/call/call_participant.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/call_video.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_state.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -149,7 +152,7 @@ void main() {
     expect(find.byType(CallScreen), findsNothing);
   });
 
-  testWidgets('back_inTheCall_leavesTheCall', (tester) async {
+  testWidgets('back_inTheCall_minimizesTheCall', (tester) async {
     // Arrange
     await pumpScreen(tester);
     await join(tester);
@@ -159,8 +162,78 @@ void main() {
     await settle(tester);
 
     // Assert
-    expect(repository.calls, contains('leave $_roomId'));
+    expect(repository.calls, isNot(contains('leave $_roomId')));
     expect(find.byType(CallScreen), findsNothing);
+    expect(container.read(callControllerProvider), isA<CallConnected>());
+    expect(
+      container.read(miniCallControllerProvider),
+      const MiniCallState.shown(roomId: _roomId, title: 'Team', peopleCount: 2),
+    );
+  });
+
+  testWidgets('minimize_inTheCall_closesTheScreenAndKeepsTheCall', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+    await join(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-minimize')));
+    await settle(tester);
+
+    // Assert
+    expect(find.byType(CallScreen), findsNothing);
+    expect(repository.calls, isNot(contains('leave $_roomId')));
+    expect(container.read(miniCallControllerProvider), isA<MiniCallShown>());
+  });
+
+  testWidgets('build_beforeTheCall_offersCloseNotMinimize', (tester) async {
+    // Act
+    await pumpScreen(tester);
+
+    // Assert
+    expect(find.byType(CloseButton), findsOneWidget);
+    expect(find.byKey(const Key('call-minimize')), findsNothing);
+  });
+
+  testWidgets('open_theRoomOfTheMinimizedCall_hidesTheBand', (tester) async {
+    // Arrange
+    await pumpScreen(tester);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(const Key('call-minimize')), findsOneWidget);
+    expect(
+      container.read(miniCallControllerProvider),
+      const MiniCallState.hidden(),
+    );
+  });
+
+  testWidgets('startCall_whileInACallOfAnotherRoom_leavesItFirst', (
+    tester,
+  ) async {
+    // Arrange
+    await tester.runAsync(
+      () => container
+          .read(callControllerProvider.notifier)
+          .join('!other:hs.test', isVideo: false),
+    );
+    await pumpScreen(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-start')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, contains('leave !other:hs.test'));
+    expect(repository.calls, contains('join $_roomId video=false'));
   });
 
   testWidgets('build_whenTheTokenIsRefused_saysWhyAndOffersARetry', (
@@ -182,7 +255,7 @@ void main() {
     expect(find.byKey(const Key('call-retry')), findsOneWidget);
   });
 
-  testWidgets('dispose_whenTheRouteIsRemovedWithoutAPop_leavesTheCall', (
+  testWidgets('dispose_whenTheRouteIsRemovedWithoutAPop_minimizesTheCall', (
     tester,
   ) async {
     // Arrange
@@ -201,7 +274,8 @@ void main() {
     await settle(tester);
 
     // Assert
-    expect(repository.calls, contains('leave $_roomId'));
+    expect(repository.calls, isNot(contains('leave $_roomId')));
+    expect(container.read(miniCallControllerProvider), isA<MiniCallShown>());
   });
 
   testWidgets('build_whenTheCallOfAnotherRoomEnds_staysOpen', (tester) async {

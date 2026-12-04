@@ -299,12 +299,10 @@ with the camera off:
 - the button opens the screen before the call; « Start Call » joins it;
 - in the call: one tile per device, with its avatar, its name, « Microphone
   off » and a ring while it speaks; a microphone button and « Leave the call »;
-- leaving the screen leaves the call: no call keeps running without a screen
-  that shows it.
+- leaving the screen minimizes the call (D47).
 
-Not yet: the camera and the videos, the speaker and device choice, a call
-that goes on in a small window, the number of people already in a call on
-the button.
+Not yet: the camera and the videos, the speaker and device choice, the number
+of people already in a call on the button.
 
 Joining a call writes the state event `org.matrix.msc3401.call.member`
 (decided by Johann, 2026-11-10):
@@ -944,3 +942,28 @@ promotes picks the build of the release tag by its version and build number.
 Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
+
+## D47. A call goes on in a band while the user leaves its screen (decided by Johann, 2026-12-03; replaces « leaving the screen leaves the call » of D15)
+
+Testers could not reduce a call: leaving its screen left it. Johann decided on
+2026-12-03 that a running call can be minimized, as the band of Twake Space
+Chat on a phone (its D571).
+
+- **Minimize**: the arrow at the top left of a connected call, system Back,
+  or the screen closed by a navigation. The call goes on: its audio, its
+  camera and its connection.
+- **Band**: above the app, which it pushes down, on every screen: the name of
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
+- **Before the call is connected**, leaving the screen still leaves it: a
+  joining call has nothing to show in the band.
+- **Another call**: « Start Call » in another chat leaves the minimized call
+  first, as « Answer » does (D21).
+- **Not done**: picture-in-picture outside the app, and a call that goes on
+  when the app is in the background on Android (a foreground service), as
+  before this change. The band shows no duration, and keeps the name the
+  chat had when the call was minimized.

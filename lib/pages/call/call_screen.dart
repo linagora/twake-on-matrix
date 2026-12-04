@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/call_error_text.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/call_control.dart';
 import 'package:twake_chat/pages/call/call_tile.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 
 /// The call of a room (DECISION.md D15): before it, in it, or why it failed.
@@ -24,7 +25,13 @@ class CallScreen extends ConsumerStatefulWidget {
     BuildContext context, {
     required String roomId,
     required String title,
-  }) => Navigator.of(context).push(route(roomId: roomId, title: title));
+  }) {
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(miniCallControllerProvider.notifier).expand(roomId);
+    return Navigator.of(context).push(route(roomId: roomId, title: title));
+  }
 
   static Route<void> route({required String roomId, required String title}) =>
       MaterialPageRoute<void>(
@@ -38,9 +45,13 @@ class CallScreen extends ConsumerStatefulWidget {
 
 class _CallScreenState extends ConsumerState<CallScreen> {
   late final CallController _calls;
+  late final MiniCallController _mini;
   var _isClosing = false;
 
-  void _join() => unawaited(_calls.join(widget.roomId, isVideo: false));
+  void _join() => unawaited(_calls.switchTo(widget.roomId, isVideo: false));
+
+  void _minimize() =>
+      _mini.minimizeOrLeave(roomId: widget.roomId, title: widget.title);
 
   bool _isThisRoom(CallState state) => switch (state) {
     CallIdle() => false,
@@ -59,15 +70,19 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   void initState() {
     super.initState();
     _calls = ref.read(callControllerProvider.notifier);
+    _mini = ref.read(miniCallControllerProvider.notifier);
   }
 
   @override
   void dispose() {
-    // DECISION.md D15: a route removed without a pop still ends its call.
+    // DECISION.md D47: a route removed without a pop minimizes its call too.
     if (!_isClosing) {
-      final calls = _calls;
+      final mini = _mini;
       final roomId = widget.roomId;
-      scheduleMicrotask(() => unawaited(calls.leaveRoom(roomId)));
+      final title = widget.title;
+      scheduleMicrotask(
+        () => mini.minimizeOrLeave(roomId: roomId, title: title),
+      );
     }
     super.dispose();
   }
@@ -100,14 +115,22 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) return;
         _isClosing = true;
-        unawaited(_calls.leaveRoom(widget.roomId));
+        _minimize();
       },
       child: Scaffold(
         backgroundColor: LinagoraRefColors.material().neutral[10],
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           foregroundColor: onDark,
-          leading: CloseButton(color: onDark),
+          leading: shown is CallConnected
+              ? IconButton(
+                  key: const Key('call-minimize'),
+                  tooltip: l10n.callMinimize,
+                  color: onDark,
+                  icon: const Icon(Icons.keyboard_arrow_down),
+                  onPressed: () => unawaited(Navigator.of(context).maybePop()),
+                )
+              : CloseButton(color: onDark),
           systemOverlayStyle: SystemUiOverlayStyle.light,
           title: Text(
             widget.title,
@@ -129,7 +152,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               action: const CircularProgressIndicator(),
             ),
             CallFailed(:final error) => _CallMessage(
-              text: _describe(l10n, error),
+              text: error.describe(l10n),
               action: FilledButton(
                 key: const Key('call-retry'),
                 onPressed: _join,
@@ -143,19 +166,6 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       ),
     );
   }
-
-  static String _describe(L10n l10n, CallException error) => switch (error) {
-    CallServiceUnavailableException() => l10n.callErrorNoService,
-    CallNoPermissionException() => l10n.callErrorNoPermission,
-    CallRoomNotFoundException() ||
-    CallNoClientException() => l10n.callErrorRoomNotFound,
-    CallTokenFailedException() => l10n.callErrorTokenFailed,
-    CallMembershipFailedException() => l10n.callErrorMembershipFailed,
-    CallConnectionFailedException() => l10n.callErrorConnectionFailed,
-    CallMediaFailedException() => l10n.callErrorMediaFailed,
-    CallEncryptionTurnedOnException() => l10n.callErrorEncryptionTurnedOn,
-    CallDeclinedException() => l10n.callDeclined,
-  };
 }
 
 class _CallMessage extends StatelessWidget {
