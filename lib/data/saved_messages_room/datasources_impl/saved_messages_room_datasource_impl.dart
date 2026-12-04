@@ -12,6 +12,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
 
   static const accountDataType = 'app.twake.chat.saved_messages_room';
   static const _roomIdKey = 'room_id';
+  static const _notAMember = {MatrixError.M_FORBIDDEN, MatrixError.M_NOT_FOUND};
 
   final Client? _client;
   final Duration syncTimeout;
@@ -60,11 +61,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     final room = client.getRoomById(roomId);
     if (room != null) return room.membership == Membership.join;
     if (!await _isJoinedOnServer(client, roomId)) return false;
-    try {
-      await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
-    } on TimeoutException {
-      Logs().w('SavedMessagesRoomDatasourceImpl: $roomId not synced in time');
-    }
+    await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
     return client.getRoomById(roomId)?.membership == Membership.join;
   });
 
@@ -109,8 +106,9 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
         _requireUserId,
       );
       return member['membership'] == Membership.join.name;
-    } on MatrixException {
-      return false;
+    } on MatrixException catch (exception) {
+      if (_notAMember.contains(exception.error)) return false;
+      rethrow;
     }
   }
 

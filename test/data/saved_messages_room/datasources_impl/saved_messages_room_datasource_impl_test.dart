@@ -129,11 +129,31 @@ void main() {
       expect(await datasource.isUsable(roomId), isTrue);
     });
 
-    test('isUsable_whenJoinedOnServerButNeverSynced_isFalse', () async {
-      joinOnServer(Membership.join);
+    test(
+      'isUsable_whenJoinedOnServerButNeverSynced_throwsATypedFailure',
+      () async {
+        joinOnServer(Membership.join);
 
-      expect(await datasource.isUsable(roomId), isFalse);
-    });
+        await expectLater(
+          datasource.isUsable(roomId),
+          throwsA(isA<SavedMessagesRoomFailedException>()),
+        );
+      },
+    );
+
+    test(
+      'isUsable_whenTheMembershipCheckFailsTransiently_throwsATypedFailure',
+      () async {
+        when(
+          client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
+        ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_UNKNOWN)));
+
+        await expectLater(
+          datasource.isUsable(roomId),
+          throwsA(isA<SavedMessagesRoomFailedException>()),
+        );
+      },
+    );
 
     test('isUsable_whenLeftOnServer_isFalse', () async {
       joinOnServer(Membership.leave);
