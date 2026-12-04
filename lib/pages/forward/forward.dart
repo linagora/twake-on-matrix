@@ -43,6 +43,16 @@ class ForwardScreenState extends ConsumerState<Forward> {
 
   final selectedRoomIdsNotifier = ValueNotifier<List<String>>([]);
 
+  final isSavedMessagesSelectedNotifier = ValueNotifier(false);
+
+  late final Listenable selectionListenable = Listenable.merge([
+    selectedRoomIdsNotifier,
+    isSavedMessagesSelectedNotifier,
+  ]);
+
+  bool get hasSelection =>
+      selectedRoomIds.isNotEmpty || isSavedMessagesSelectedNotifier.value;
+
   List<String> get selectedRoomIds => selectedRoomIdsNotifier.value;
 
   String _keyword = '';
@@ -63,6 +73,7 @@ class ForwardScreenState extends ConsumerState<Forward> {
     searchFocusNode.dispose();
     isSearchModeNotifier.dispose();
     selectedRoomIdsNotifier.dispose();
+    isSavedMessagesSelectedNotifier.dispose();
     recentChatScrollController.dispose();
     super.dispose();
   }
@@ -104,10 +115,30 @@ class ForwardScreenState extends ConsumerState<Forward> {
         : [...selectedRoomIds, roomId];
   }
 
+  void onToggleSavedMessages() {
+    if (ref.read(forwardControllerProvider) is ForwardSending) return;
+    isSavedMessagesSelectedNotifier.value =
+        !isSavedMessagesSelectedNotifier.value;
+  }
+
+  bool get showsSavedMessages =>
+      _keyword.isEmpty ||
+      const SearchEngine().matchesText(
+        _keyword,
+        L10n.of(context)!.savedMessagesRoom,
+        options: const SearchOptions(diacriticSensitive: false),
+      );
+
   void forwardAction() => unawaited(
     ref
         .read(forwardControllerProvider.notifier)
-        .forward(messages: widget.messages, roomIds: selectedRoomIds),
+        .forward(
+          messages: widget.messages,
+          roomIds: selectedRoomIds,
+          savedMessagesRoomName: isSavedMessagesSelectedNotifier.value
+              ? L10n.of(context)!.savedMessagesRoom
+              : null,
+        ),
   );
 
   void _onStateChanged(ForwardState? previous, ForwardState next) {
@@ -142,7 +173,7 @@ class ForwardScreenState extends ConsumerState<Forward> {
       return;
     }
 
-    final roomId = selectedRoomIds.firstOrNull;
+    final roomId = done.roomIds.firstOrNull;
     if (navigator.canPop()) {
       navigator.pop(const PopResultFromForward());
     }

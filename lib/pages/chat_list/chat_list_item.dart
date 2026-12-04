@@ -15,6 +15,8 @@ import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
+import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
@@ -84,6 +86,9 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isChild = depth > 0;
+    final isSavedMessages = ref.watch(
+      savedMessagesRoomIdProvider.select((id) => id.value == room.id),
+    );
     final compact = ref.watch(
       displayPreferencesProvider.select(
         (preferences) => preferences.density == ChatListDensity.compact,
@@ -102,9 +107,9 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
         child: _HeroUsersLoader(
           room: room,
           builder: (context) {
-            final displayName = room.getLocalizedDisplayname(
-              MatrixLocals(L10n.of(context)!),
-            );
+            final displayName = isSavedMessages
+                ? L10n.of(context)!.savedMessagesRoom
+                : room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)!));
             final rowMinHeight = space != null && (isChild || compact)
                 ? null
                 : compact
@@ -131,6 +136,7 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                     child: _ChatListAvatar(
                       room: room,
                       name: displayName,
+                      isSavedMessages: isSavedMessages,
                       size: isChild
                           ? ChatListItemStyle.childAvatarSize
                           : compact
@@ -162,6 +168,7 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                             children: [
                               ChatListItemTitle(
                                 room: room,
+                                displayName: displayName,
                                 originServerTs: switch (previewResult) {
                                   RoomPreviewFound(:final event) =>
                                     event.originServerTs,
@@ -256,12 +263,14 @@ class _ChatListAvatar extends StatelessWidget {
     required this.room,
     required this.name,
     required this.size,
+    required this.isSavedMessages,
     this.onTap,
   });
 
   final Room room;
   final String name;
   final double size;
+  final bool isSavedMessages;
   final VoidCallback? onTap;
 
   AvatarKindBadge? get _badge {
@@ -275,6 +284,7 @@ class _ChatListAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isSavedMessages) return SavedMessagesAvatar(size: size, onTap: onTap);
     if (room.isAbandonedDMRoom) return GhostAvatar(size: size, onTap: onTap);
     final badge = _badge;
     if (badge == null) {

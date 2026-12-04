@@ -7,6 +7,9 @@ import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_except
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
+import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/pages/new_private_chat/new_private_chat_controller.dart';
 import 'package:twake_chat/pages/new_private_chat/new_private_chat_state.dart';
 
@@ -34,6 +37,20 @@ class _PendingFindDirectChatUseCase extends Fake
     final lookup = Completer<String?>();
     lookups.add(lookup);
     return lookup.future;
+  }
+}
+
+class _FakeOpenSavedMessagesRoomUseCase extends Fake
+    implements OpenSavedMessagesRoomUseCase {
+  final opens = <Completer<String>>[];
+  final names = <String>[];
+
+  @override
+  Future<String> execute({required String name}) {
+    names.add(name);
+    final open = Completer<String>();
+    opens.add(open);
+    return open.future;
   }
 }
 
@@ -196,6 +213,69 @@ void main() {
 
       // Assert
       expect(pendingStates, const [NewPrivateChatState.opening()]);
+    });
+  });
+
+  group('openSavedMessages', () {
+    late _FakeOpenSavedMessagesRoomUseCase useCase;
+    late ProviderContainer savedContainer;
+    late List<NewPrivateChatState> savedStates;
+
+    setUp(() {
+      useCase = _FakeOpenSavedMessagesRoomUseCase();
+      savedContainer = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          openSavedMessagesRoomUseCaseProvider.overrideWithValue(useCase),
+        ],
+      );
+      savedStates = [];
+      savedContainer.listen(
+        newPrivateChatControllerProvider,
+        (_, next) => savedStates.add(next),
+      );
+    });
+
+    NewPrivateChatController savedController() =>
+        savedContainer.read(newPrivateChatControllerProvider.notifier);
+
+    test('openSavedMessages_whenOpened_opensTheRoom', () async {
+      // Act
+      final opening = savedController().openSavedMessages(name: 'Saved');
+      useCase.opens.single.complete('!saved:server');
+      await opening;
+
+      // Assert
+      expect(useCase.names, ['Saved']);
+      expect(savedStates, const [
+        NewPrivateChatState.openingSavedMessages(),
+        NewPrivateChatState.room('!saved:server'),
+      ]);
+    });
+
+    test('openSavedMessages_whenItFails_reportsTheFailure', () async {
+      // Act
+      final opening = savedController().openSavedMessages(name: 'Saved');
+      useCase.opens.single.completeError(
+        SavedMessagesRoomFailedException(Exception('offline')),
+      );
+      await opening;
+
+      // Assert
+      expect(savedStates.last, const NewPrivateChatState.savedMessagesFailed());
+    });
+
+    test('openSavedMessages_whileOpening_runsOnce', () async {
+      // Act
+      final first = savedController().openSavedMessages(name: 'Saved');
+      final second = savedController().openSavedMessages(name: 'Saved');
+      final contactLookup = savedController().openContact(matrixId: contact);
+      useCase.opens.single.complete('!saved:server');
+      await Future.wait([first, second, contactLookup]);
+
+      // Assert
+      expect(useCase.opens, hasLength(1));
+      expect(savedStates.last, const NewPrivateChatState.room('!saved:server'));
     });
   });
 }
