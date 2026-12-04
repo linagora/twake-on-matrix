@@ -5,6 +5,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/bootstrap/init_client_dialog.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
@@ -112,11 +113,35 @@ class TwakeDialog {
       );
     }
 
-    if (PlatformInfos.isDesktop) {
-      return _dialogFullScreenWeb(future: future, context: twakeContext);
-    } else {
-      return _dialogFullScreenMobile(future: future, context: twakeContext);
+    // The package's error page shows the raw exception, so it never gets one.
+    Future<LoadingDialogResult<T>> capture() async {
+      try {
+        return LoadingDialogResult<T>(result: await future());
+      } catch (e, s) {
+        return LoadingDialogResult<T>(error: e, stackTrace: s);
+      }
     }
+
+    final dialog = PlatformInfos.isDesktop
+        ? await _dialogFullScreenWeb(future: capture, context: twakeContext)
+        : await _dialogFullScreenMobile(future: capture, context: twakeContext);
+    final outcome = dialog.result;
+    if (outcome == null) {
+      return LoadingDialogResult<T>(
+        error: dialog.error,
+        stackTrace: dialog.stackTrace,
+      );
+    }
+    final error = outcome.error;
+    final errorContext = TwakeApp.routerKey.currentContext;
+    if (error != null && errorContext != null && errorContext.mounted) {
+      await showConfirmAlertDialog(
+        context: errorContext,
+        message: (error as Object).toLocalizedString(errorContext),
+        okLabel: L10n.of(errorContext)!.close,
+      );
+    }
+    return outcome;
   }
 
   static Future<LoadingDialogResult<T>> _dialogFullScreenWeb<T>({
@@ -136,23 +161,6 @@ class TwakeDialog {
       loadingTitleStyle: Theme.of(context).textTheme.titleLarge,
       maxWidth: maxWidthLoadingDialogWeb,
       errorTitle: L10n.of(context)!.errorDialogTitle,
-      errorTitleStyle: Theme.of(context).textTheme.titleLarge?.copyWith(
-        color: LinagoraSysColors.material().onSurfaceVariant,
-      ),
-      errorDescriptionStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: LinagoraSysColors.material().onSurfaceVariant,
-      ),
-      errorBackLabel: L10n.of(context)!.cancel,
-      errorBackLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      errorNextLabel: L10n.of(context)!.next,
-      errorNextLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: LinagoraSysColors.material().onPrimary,
-      ),
-      backgroundErrorDialog: LinagoraSysColors.material().onPrimary,
-      backgroundNextLabel: Theme.of(context).colorScheme.primary,
-      maxWidthButton: maxWidthDialogButtonMobile,
     );
   }
 
@@ -173,24 +181,6 @@ class TwakeDialog {
       loadingTitle: L10n.of(context)!.loading,
       loadingTitleStyle: Theme.of(context).textTheme.titleMedium,
       errorTitle: L10n.of(context)!.errorDialogTitle,
-      errorTitleStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-        color: LinagoraSysColors.material().onSurfaceVariant,
-      ),
-      errorDescriptionStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: LinagoraSysColors.material().onSurfaceVariant,
-      ),
-      errorBackLabel: L10n.of(context)!.cancel,
-      errorBackLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      errorNextLabel: L10n.of(context)!.next,
-      errorNextLabelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: LinagoraSysColors.material().onPrimary,
-      ),
-      backgroundNextLabel: Theme.of(context).colorScheme.primary,
-      backgroundErrorDialog: LinagoraSysColors.material().onPrimary,
-      isMobileResponsive: true,
-      maxWidthButton: maxWidthDialogButtonMobile,
     );
   }
 
