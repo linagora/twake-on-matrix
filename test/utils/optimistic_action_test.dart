@@ -245,4 +245,43 @@ void main() {
 
     expect(calls, ['send pin', 'send unpin']);
   });
+
+  testWidgets('a run whose apply fails still keeps the runs after it waiting', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final calls = <String>[];
+    final slowApply = Completer<void>();
+
+    final first = runOptimistic(context, [
+      OptimisticChange(
+        apply: () => slowApply.future,
+        send: () async => calls.add('send first'),
+        rollback: () async {},
+      ),
+    ], canRetry: () => true);
+    final failing = runOptimistic(context, [
+      OptimisticChange(
+        apply: () async => throw Exception('database'),
+        send: () async => calls.add('send failing'),
+        rollback: () async {},
+      ),
+    ], canRetry: () => true);
+    await expectLater(failing, throwsException);
+    final third = runOptimistic(context, [
+      OptimisticChange(
+        apply: () async {},
+        send: () async => calls.add('send third'),
+        rollback: () async {},
+      ),
+    ], canRetry: () => true);
+    await tester.pump();
+
+    expect(calls, isEmpty);
+
+    slowApply.complete();
+    await Future.wait([first, third]);
+
+    expect(calls, ['send first', 'send third']);
+  });
 }

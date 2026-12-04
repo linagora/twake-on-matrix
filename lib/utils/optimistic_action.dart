@@ -44,9 +44,13 @@ Future<void> runOptimistic(
       _showRetryToast(context, l10n, failed, canRetry);
     }
   } finally {
-    done.complete();
-    if (identical(_sending, done.future)) _sending = null;
+    done.complete(previous);
+    unawaited(done.future.then((_) => _releaseQueue(done.future)));
   }
+}
+
+void _releaseQueue(Future<void> marker) {
+  if (identical(_sending, marker)) _sending = null;
 }
 
 Future<void> _applyAll(List<OptimisticChange> changes) async {
