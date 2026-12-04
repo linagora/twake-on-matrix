@@ -106,8 +106,9 @@ version). The version name is `X.Y.Z`.
 
 - Exclude nightly tags from `git describe`: `--exclude '*-nightly*'`.
 - If the dispatched release fails, re-run its failed jobs: the next nightly
-  skips a commit that is already tagged. If it never started, run
-  `gh workflow run release.yaml --ref <nightly tag>`.
+  skips a commit that is already tagged. If it was accepted but never started,
+  run `gh workflow run release.yaml --ref <nightly tag>`. If the dispatch
+  itself failed, `nightly.yaml` already deleted the tag: run `Nightly` again.
 - `release.yaml` runs one release at a time: a release pushed during a nightly
   starts after it.
 - Nightlies share the Play internal track and the TestFlight groups with the
