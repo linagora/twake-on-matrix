@@ -31,8 +31,17 @@ Future<void> runOptimistic(
   required bool Function() canRetry,
 }) async {
   final l10n = L10n.of(context)!;
-  for (final change in changes) {
-    await change.apply();
+  final applied = <OptimisticChange>[];
+  try {
+    for (final change in changes) {
+      await change.apply();
+      applied.add(change);
+    }
+  } catch (_) {
+    for (final change in applied.reversed) {
+      await _rollback(change);
+    }
+    rethrow;
   }
   final previous = _sending;
   final sent = previous == null
@@ -66,8 +75,16 @@ Future<List<OptimisticChange>> _send(List<OptimisticChange> changes) async {
     } catch (e, s) {
       Logs().w('runOptimistic: change refused, rolling back', e, s);
       failed.add(change);
-      await change.rollback();
+      await _rollback(change);
     }
   }
   return failed;
+}
+
+Future<void> _rollback(OptimisticChange change) async {
+  try {
+    await change.rollback();
+  } catch (e, s) {
+    Logs().e('runOptimistic: rollback failed', e, s);
+  }
 }

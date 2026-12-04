@@ -168,4 +168,48 @@ void main() {
 
     expect(refused.calls, ['apply', 'send', 'rollback']);
   });
+
+  testWidgets('a failing apply undoes the changes already applied', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final applied = _Change();
+    final notSent = _Change();
+
+    await expectLater(
+      runOptimistic(context, [
+        applied.change,
+        OptimisticChange(
+          apply: () async => throw Exception('database'),
+          send: () async {},
+          rollback: () async {},
+        ),
+        notSent.change,
+      ], canRetry: () => true),
+      throwsException,
+    );
+
+    expect(applied.calls, ['apply', 'rollback']);
+    expect(notSent.calls, isEmpty);
+  });
+
+  testWidgets('a failing rollback does not stop the rest of the batch', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final later = _Change();
+
+    await runOptimistic(context, [
+      OptimisticChange(
+        apply: () async {},
+        send: () async => throw Exception('refused'),
+        rollback: () async => throw Exception('database'),
+      ),
+      later.change,
+    ], canRetry: () => true);
+    await tester.pumpAndSettle();
+
+    expect(later.calls, ['apply', 'send']);
+    expect(errorToast(), findsOneWidget);
+  });
 }
