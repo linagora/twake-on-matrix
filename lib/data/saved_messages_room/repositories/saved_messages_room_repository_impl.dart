@@ -10,7 +10,7 @@ class SavedMessagesRoomRepositoryImpl implements SavedMessagesRoomRepository {
   Stream<String?> watchRoomId() => _datasource.watchRoomId();
 
   @override
-  Future<String?> readRoomId() => _datasource.readRoomId();
+  Future<String?> fetchRoomId() => _datasource.fetchRoomId();
 
   @override
   Future<bool> isUsable(String roomId) => _datasource.isUsable(roomId);
@@ -20,7 +20,7 @@ class SavedMessagesRoomRepositoryImpl implements SavedMessagesRoomRepository {
       _datasource.createRoom(name: name);
 
   @override
-  Future<void> storeRoomId(String roomId) => _datasource.storeRoomId(roomId);
+  Future<void> saveRoomId(String roomId) => _datasource.saveRoomId(roomId);
 
   @override
   Future<void> discardRoom(String roomId) => _datasource.discardRoom(roomId);

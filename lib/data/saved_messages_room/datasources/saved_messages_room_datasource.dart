@@ -1,13 +1,13 @@
 abstract class SavedMessagesRoomDatasource {
   Stream<String?> watchRoomId();
 
-  Future<String?> readRoomId();
+  Future<String?> fetchRoomId();
 
   Future<bool> isUsable(String roomId);
 
   Future<String> createRoom({required String name});
 
-  Future<void> storeRoomId(String roomId);
+  Future<void> saveRoomId(String roomId);
 
   Future<void> discardRoom(String roomId);
 }

@@ -121,7 +121,7 @@ class ForwardScreenState extends ConsumerState<Forward> {
         !isSavedMessagesSelectedNotifier.value;
   }
 
-  bool get showsSavedMessages =>
+  bool get isSavedMessagesShown =>
       _keyword.isEmpty ||
       const SearchEngine().matchesText(
         _keyword,

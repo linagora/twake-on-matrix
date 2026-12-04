@@ -277,5 +277,14 @@ void main() {
       expect(useCase.opens, hasLength(1));
       expect(savedStates.last, const NewPrivateChatState.room('!saved:server'));
     });
+    test('openSavedMessages_whenAnErrorEscapes_leavesTheBusyState', () async {
+      // Act
+      final opening = savedController().openSavedMessages(name: 'Saved');
+      useCase.opens.single.completeError(StateError('boom'));
+
+      // Assert
+      await expectLater(opening, throwsStateError);
+      expect(savedStates.last, const NewPrivateChatState.savedMessagesFailed());
+    });
   });
 }
