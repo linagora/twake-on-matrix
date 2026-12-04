@@ -17,6 +17,7 @@ import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/android_call_screen.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/navigator_built_observer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -507,6 +508,55 @@ void _appLockTests() {
     // The call screen leaves its call on dispose, while the scope is alive.
     app.callsKey.currentState!.pop();
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('aSecondRingOpeningAsTheFirstGoes_staysOverTheLock', (
+    tester,
+  ) async {
+    // Arrange
+    final shown = <Object?>[];
+    var reply = Completer<void>()..complete();
+    AndroidCallScreen.canShowOverLock = true;
+    addTearDown(() => AndroidCallScreen.canShowOverLock = false);
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('app.twake.android.chat/call_screen'),
+      (call) async {
+        if (call.method == 'showWhenLocked') shown.add(call.arguments);
+        await reply.future;
+        return null;
+      },
+    );
+    final app = await _pumpLockableApp(tester, isLocked: true);
+    await _openRingScreen(tester, app);
+    final first = ModalRoute.of(tester.element(_ringScreen))!;
+    final second = CallRing(
+      eventId: r'$second',
+      room: const CallRoom('!other:hs.test'),
+      senderId: '@bob:hs.test',
+      isVideo: false,
+      expiresAt: DateTime(2100),
+      roomName: 'Bob',
+      isDirect: true,
+    );
+
+    // Act
+    reply = Completer<void>();
+    IncomingCallScreen.open(app.callsKey.currentState!, second).ignore();
+    app.callsKey.currentState!.removeRoute(first);
+    await tester.pump();
+    reply.complete();
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Bob'), findsOneWidget);
+    expect(shown, isNot(contains(false)));
+
+    // Act
+    await tester.tap(find.byKey(const Key('decline-call')));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(shown.last, false);
   });
 
   testWidgets('answerAboveTheLock_opensTheCallWithoutThePin', (tester) async {

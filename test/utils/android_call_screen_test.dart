@@ -20,6 +20,8 @@ List<Object?> _recordShowWhenLocked() {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => AndroidCallScreen.canShowOverLock = true);
+  tearDown(() => AndroidCallScreen.canShowOverLock = false);
 
   test('showWhenLocked_withNoActivity_completes', () async {
     // Act
@@ -50,6 +52,19 @@ void main() {
       expect(shown, [true, true, false]);
     },
   );
+
+  test('holdOverLock_offAndroid_doesNothing', () async {
+    // Arrange
+    final shown = _recordShowWhenLocked();
+    AndroidCallScreen.canShowOverLock = false;
+
+    // Act
+    await AndroidCallScreen.holdOverLock();
+    await AndroidCallScreen.releaseOverLock();
+
+    // Assert
+    expect(shown, isEmpty);
+  });
 
   test('releaseOverLock_withNoneHeld_doesNothing', () async {
     // Arrange
