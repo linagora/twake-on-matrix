@@ -931,3 +931,16 @@ phone's own call app over the phone's lock. « Answer » opens the call without
 the app PIN: the call screen shows no chat. When the call ends, the PIN screen
 is back. « Answer » from a locked phone still asks to unlock the phone first
 (D41).
+
+## D50. Nightlies use the current tester groups, and a bot posts their notes (decided by Clément, 2026-12-03)
+
+A nightly of `main` goes to the same Play internal track and TestFlight groups as
+the releases: no track or group of its own.
+
+Trade-off: the nightly after a release tag replaces the candidate on
+the internal track, and a promotion from that track can pick the nightly. Who
+promotes picks the build of the release tag by its version and build number.
+
+Every nightly that reaches a store gets its release note (D36).
+`@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
+note.

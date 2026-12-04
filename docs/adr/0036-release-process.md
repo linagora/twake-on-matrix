@@ -94,6 +94,30 @@ Once CI is green:
 | **Play Store** | Uploaded to internal track by Fastlane; promote to alpha/beta/production in Play Console |
 | **Docker / GHCR** | Image tagged with `vx.y.z` and `release` is ready; update deployment manifests / Helm values to the new tag |
 
+### 8. Nightly builds
+
+`.github/workflows/nightly.yaml` runs every day around 01:00 UTC (or manually,
+on `main`). If `HEAD` has no nightly tag yet, it creates
+`vX.Y.Z-nightly.<UTC stamp>` and dispatches `release.yaml` on it: TestFlight
+and Play Store internal track only, no GitHub Release, no macOS. `X.Y.Z` is the
+highest of: the next patch of each stable tag, and the version of each rc tag
+that has no stable tag yet (during an rc period, nightlies carry the rc
+version). The version name is `X.Y.Z`.
+
+- Exclude nightly tags from `git describe`: `--exclude '*-nightly*'`.
+- If the dispatched release fails, re-run its failed jobs: the next nightly
+  skips a commit that is already tagged. If it was accepted but never started,
+  run `gh workflow run release.yaml --ref <nightly tag>`. If the dispatch
+  itself failed, `nightly.yaml` already deleted the tag: run `Nightly` again.
+- `release.yaml` runs one release at a time: a release pushed during a nightly
+  starts after it.
+- Nightlies share the Play internal track and the TestFlight groups with the
+  releases (D50). Before promoting, pick the build of the release tag by its
+  version and build number: the latest one may be a nightly.
+- A nightly that reached a store gets a release note like any other build (D36),
+  started by the schedule or by hand. Clément's bot (`@cguyon-bot:linagora.com`)
+  posts it, from Clément's Mac.
+
 ## Consequences
 
 - Every release has a single source of truth: the git tag.
