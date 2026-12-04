@@ -19,11 +19,15 @@ void main() {
   late MockRoom room;
   late DeleteGroupDatasourceImpl datasource;
 
-  void stubLevels(Map<String, int> users, {Set<String> creators = const {}}) {
+  void stubLevels(
+    Map<String, int> users, {
+    Set<String> creators = const {},
+    int usersDefault = 0,
+  }) {
     when(room.getState(EventTypes.RoomPowerLevels)).thenReturn(
       StrippedStateEvent(
         type: EventTypes.RoomPowerLevels,
-        content: {'users': users},
+        content: {'users': users, 'users_default': usersDefault},
         senderId: alice,
         stateKey: '',
       ),
@@ -32,7 +36,9 @@ void main() {
     when(room.getPowerLevelByUserId(any)).thenAnswer(
       (invocation) => creators.contains(invocation.positionalArguments.first)
           ? PowerLevel.owner
-          : PowerLevel(users[invocation.positionalArguments.first] ?? 0),
+          : PowerLevel(
+              users[invocation.positionalArguments.first] ?? usersDefault,
+            ),
     );
     when(room.ownPowerLevel).thenReturn(
       creators.contains(alice)
@@ -122,6 +128,22 @@ void main() {
 
       // Act & Assert
       expect(datasource.canDelete(roomId), isFalse);
+    });
+
+    test('canDelete_whenTheDefaultLevelMatchesMine_isFalse', () {
+      // Arrange
+      stubLevels({alice: 100}, usersDefault: 100);
+
+      // Act & Assert
+      expect(datasource.canDelete(roomId), isFalse);
+    });
+
+    test('canDelete_whenCreatorAndDefaultLevelIsHigh_isTrue', () {
+      // Arrange
+      stubLevels({}, creators: {alice}, usersDefault: 100);
+
+      // Act & Assert
+      expect(datasource.canDelete(roomId), isTrue);
     });
 
     test('canDelete_whenDirectChat_isFalse', () {
@@ -227,7 +249,7 @@ void main() {
       verifyNever(room.setJoinRules(any));
     });
 
-    test('close_whenUnlistingFails_stillSucceeds', () async {
+    test('close_whenUnlistingFails_throwsPermissionDenied', () async {
       // Arrange
       when(room.joinRules).thenReturn(JoinRules.invite);
       when(
@@ -240,7 +262,10 @@ void main() {
       );
 
       // Act & Assert
-      await expectLater(datasource.close(roomId), completes);
+      await expectLater(
+        datasource.close(roomId),
+        throwsA(isA<DeleteGroupPermissionDeniedException>()),
+      );
     });
 
     test('close_whenTheRuleIsRefused_throwsPermissionDenied', () async {
@@ -261,7 +286,12 @@ void main() {
   test('fetchOtherMemberIds_listsJoinedAndInvitedButNotMe', () async {
     // Arrange
     when(
-      room.requestParticipants([Membership.join, Membership.invite]),
+      room.requestParticipants(
+        [Membership.join, Membership.invite],
+        false,
+        null,
+        true,
+      ),
     ).thenAnswer((_) async => [member(alice), member(bob), member(charlie)]);
 
     // Act

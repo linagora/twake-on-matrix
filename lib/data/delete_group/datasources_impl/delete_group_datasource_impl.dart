@@ -37,22 +37,22 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     if (room.joinRules != JoinRules.invite) {
       await room.setJoinRules(JoinRules.invite);
     }
-    try {
-      await room.client.setRoomVisibilityOnDirectory(
-        roomId,
-        visibility: Visibility.private,
-      );
-    } on Exception catch (e, s) {
-      // Invite-only, a room still listed in the directory cannot be joined.
-      Logs().w('DeleteGroupDatasourceImpl: unlisting $roomId failed', e, s);
-    }
+    await room.client.setRoomVisibilityOnDirectory(
+      roomId,
+      visibility: Visibility.private,
+    );
   });
 
   @override
   Future<List<String>> fetchOtherMemberIds(String roomId) async {
     final room = _room(roomId);
     final members = await _guard(
-      () => room.requestParticipants([Membership.join, Membership.invite]),
+      () => room.requestParticipants(
+        [Membership.join, Membership.invite],
+        false,
+        null,
+        true,
+      ),
     );
     return [
       for (final member in members)
@@ -82,12 +82,13 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     if (ownLevel < PowerLevel(DefaultPowerLevelMember.owner.powerLevel)) {
       return false;
     }
+    final levels = room.getState(EventTypes.RoomPowerLevels)?.content;
+    // Members missing from `users` get `users_default`.
+    if (PowerLevel(levels?.tryGet<int>('users_default') ?? 0) >= ownLevel) {
+      return false;
+    }
     final ranked = {
-      ...?room
-          .getState(EventTypes.RoomPowerLevels)
-          ?.content
-          .tryGetMap<String, Object?>('users')
-          ?.keys,
+      ...?levels?.tryGetMap<String, Object?>('users')?.keys,
       ...room.creatorUserIds,
     }..remove(room.client.userID);
     return ranked.every(
