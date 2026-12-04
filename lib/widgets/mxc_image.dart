@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:twake_chat/data/memory/mxc_image_cache_manager.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
 import 'package:twake_chat/pages/media_viewer/media_viewer.dart';
@@ -47,6 +49,7 @@ class MxcImage extends ConsumerStatefulWidget {
   final ImageData? imageData;
   final bool isPreview;
   final bool enableHeroAnimation;
+  final bool heroFlightAtFullSize;
 
   /// Enable it if the image is stretched, and you don't want to resize it
   final bool noResize;
@@ -87,6 +90,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.enableHeroAnimation = true,
+    this.heroFlightAtFullSize = false,
     this.keepAlive = false,
     super.key,
   });
@@ -278,6 +282,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
   void _onTap(BuildContext context) async {
     if (widget.onTapPreview != null) {
       widget.onTapPreview!();
+      _precacheFullSizeImage(context);
       final result =
           await Navigator.of(
             context,
@@ -339,7 +344,11 @@ class _MxcImageState extends ConsumerState<MxcImage>
         : _buildImageWidget(context);
 
     if (widget.event?.eventId != null && widget.enableHeroAnimation) {
-      imageWidget = Hero(tag: widget.event!.eventId, child: imageWidget);
+      imageWidget = Hero(
+        tag: widget.event!.eventId,
+        flightShuttleBuilder: _fliesAtFullSize ? _fullSizeFlightShuttle : null,
+        child: imageWidget,
+      );
     }
 
     if (widget.isPreview) {
@@ -358,6 +367,54 @@ class _MxcImageState extends ConsumerState<MxcImage>
     } else {
       return imageWidget;
     }
+  }
+
+  bool get _fliesAtFullSize =>
+      widget.heroFlightAtFullSize &&
+      (widget.cacheWidth != null || widget.cacheHeight != null);
+
+  ImageProvider? get _fullSizeImageProvider {
+    if (widget.event?.mimeType == TwakeMimeTypeExtension.avifMimeType) {
+      return null;
+    }
+    final path = filePath;
+    if (path != null && path.isNotEmpty) return FileImage(File(path));
+    final data = _imageData;
+    return data == null ? null : MemoryImage(data);
+  }
+
+  void _precacheFullSizeImage(BuildContext context) {
+    final provider = _fullSizeImageProvider;
+    if (!_fliesAtFullSize || provider == null) return;
+    unawaited(precacheImage(provider, context));
+  }
+
+  Widget _fullSizeFlightShuttle(
+    BuildContext flightContext,
+    Animation<double> animation,
+    HeroFlightDirection flightDirection,
+    BuildContext fromHeroContext,
+    BuildContext toHeroContext,
+  ) {
+    final provider = _fullSizeImageProvider;
+    if (flightDirection == HeroFlightDirection.push || provider == null) {
+      return (toHeroContext.widget as Hero).child;
+    }
+    return ClipRRect(
+      borderRadius: widget.rounded
+          ? BorderRadius.circular(12.0)
+          : BorderRadius.zero,
+      child: Image(
+        image: provider,
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        filterQuality: FilterQuality.medium,
+        frameBuilder: (context, child, frame, _) =>
+            frame == null ? _buildImageWidget(context) : child,
+        errorBuilder: (context, _, _) => _buildImageWidget(context),
+      ),
+    );
   }
 
   Widget _buildImageWidget(BuildContext context) {

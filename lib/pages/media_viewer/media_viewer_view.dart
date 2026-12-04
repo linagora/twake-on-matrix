@@ -3,7 +3,9 @@ import 'package:twake_chat/pages/chat/events/download_video_widget.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
 import 'package:twake_chat/pages/image_viewer/media_viewer_app_bar.dart';
 import 'package:twake_chat/pages/media_viewer/media_viewer.dart';
+import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/extension/value_notifier_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/pinch_detector.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
@@ -118,11 +120,22 @@ class MediaViewerView extends StatelessWidget {
                 child: Container(
                   width: 44,
                   padding: const EdgeInsets.all(2),
-                  child: MxcImage(
-                    key: ValueKey(controller.mediaEvents[index].eventId),
-                    event: controller.mediaEvents[index],
-                    fit: BoxFit.cover,
-                    enableHeroAnimation: false,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final event = controller.mediaEvents[index];
+                      final cacheSize = context.getCoverCacheSize(
+                        source: event.getOriginalResolution(),
+                        box: constraints.biggest,
+                      );
+                      return MxcImage(
+                        key: ValueKey(event.eventId),
+                        event: event,
+                        fit: BoxFit.cover,
+                        enableHeroAnimation: false,
+                        cacheWidth: cacheSize.width,
+                        cacheHeight: cacheSize.height,
+                      );
+                    },
                   ),
                 ),
               ),

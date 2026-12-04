@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -198,5 +200,18 @@ extension ContextExtensionss on BuildContext {
 
   int getCacheSize(double size) {
     return (MediaQuery.devicePixelRatioOf(this) * size).round();
+  }
+
+  ({int? width, int? height}) getCoverCacheSize({
+    required Size? source,
+    required Size box,
+  }) {
+    if (source == null || source.isEmpty || !box.isFinite || box.isEmpty) {
+      return (width: null, height: null);
+    }
+    final shortSide = getCacheSize(math.max(box.width, box.height));
+    return source.width >= source.height
+        ? (width: null, height: shortSide)
+        : (width: shortSide, height: null);
   }
 }
