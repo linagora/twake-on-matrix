@@ -19,49 +19,8 @@ void main() {
   setUpAll(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
   tearDownAll(() => GetIt.instance.reset());
 
-  Future<SelectedContactsMapChangeNotifier> pumpBar(
-    WidgetTester tester,
-    List<PresentationContact> picked,
-  ) async {
-    final selection = SelectedContactsMapChangeNotifier();
-    addTearDown(selection.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          contactDisplayProvider.overrideWith(
-            (ref, matrixId) async => UnifiedContact(matrixId: matrixId),
-          ),
-          contactAvatarProvider.overrideWith((ref, matrixId) => null),
-        ],
-        child: Builder(
-          builder: (context) => MaterialApp(
-            theme: TwakeThemes.buildTheme(context, Brightness.light),
-            locale: const Locale('en'),
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) {
-                  for (final contact in picked) {
-                    if (!selection.contactsList.contains(contact)) {
-                      selection.onContactTileTap(context, contact);
-                    }
-                  }
-                  return SelectedPeopleBar(selection: selection);
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    return selection;
-  }
-
   testWidgets('showsAChipPerPersonAndTheCount', (tester) async {
-    await pumpBar(tester, [_ann, _bob]);
+    await _pumpBar(tester, [_ann, _bob]);
 
     expect(find.byType(TwakeChip), findsNWidgets(2));
     expect(find.text('2 selected'), findsOneWidget);
@@ -69,7 +28,7 @@ void main() {
   });
 
   testWidgets('removingTheLastChip_clearsTheSelection', (tester) async {
-    final selection = await pumpBar(tester, [_ann]);
+    final selection = await _pumpBar(tester, [_ann]);
 
     await tester.tap(find.byTooltip('Remove'));
     await tester.pumpAndSettle();
@@ -80,7 +39,7 @@ void main() {
   });
 
   testWidgets('removingOneOfTwoChips_keepsTheOther', (tester) async {
-    final selection = await pumpBar(tester, [_ann, _bob]);
+    final selection = await _pumpBar(tester, [_ann, _bob]);
 
     await tester.tap(find.byTooltip('Remove').first);
     await tester.pumpAndSettle();
@@ -91,7 +50,7 @@ void main() {
   });
 
   testWidgets('clearAll_emptiesTheSelection', (tester) async {
-    final selection = await pumpBar(tester, [_ann, _bob]);
+    final selection = await _pumpBar(tester, [_ann, _bob]);
 
     await tester.tap(find.text('Clear all selected'));
     await tester.pumpAndSettle();
@@ -100,4 +59,45 @@ void main() {
     expect(selection.haveSelectedContactsNotifier.value, isFalse);
     expect(find.byType(TwakeChip), findsNothing);
   });
+}
+
+Future<SelectedContactsMapChangeNotifier> _pumpBar(
+  WidgetTester tester,
+  List<PresentationContact> picked,
+) async {
+  final selection = SelectedContactsMapChangeNotifier();
+  addTearDown(selection.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        contactDisplayProvider.overrideWith(
+          (ref, matrixId) async => UnifiedContact(matrixId: matrixId),
+        ),
+        contactAvatarProvider.overrideWith((ref, matrixId) => null),
+      ],
+      child: Builder(
+        builder: (context) => MaterialApp(
+          theme: TwakeThemes.buildTheme(context, Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                for (final contact in picked) {
+                  if (!selection.contactsList.contains(contact)) {
+                    selection.onContactTileTap(context, contact);
+                  }
+                }
+                return SelectedPeopleBar(selection: selection);
+              },
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return selection;
 }
