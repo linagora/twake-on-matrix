@@ -98,6 +98,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
 
   /// Null when "Start a thread" is not offered on this message.
   final void Function(Event)? onStartThread;
+  final void Function(Event)? onMoveToThread;
 
   /// On the thread screen: the voice playlist stays in the thread.
   final bool inThread;
@@ -157,6 +158,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     this.onPickEmojiReaction,
     this.onReply,
     this.onStartThread,
+    this.onMoveToThread,
     this.inThread = false,
     this.onEdit,
     this.onDelete,
@@ -236,6 +238,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     Event event, {
     required bool canReply,
     required bool canStartThread,
+    required bool canMoveToThread,
     required bool canEdit,
     required bool canSeeEditHistory,
     required bool canTranslate,
@@ -244,6 +247,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   }) => [
     if (canReply) MessageContextMenuAction.reply,
     if (canStartThread) MessageContextMenuAction.startThread,
+    if (canMoveToThread) MessageContextMenuAction.moveToThread,
     MessageContextMenuAction.forward,
     MessageContextMenuAction.copy,
     if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
@@ -324,6 +328,7 @@ class _MessageContentWithTimestampBuilderState
         event,
         canReply: ThreadRules.canQuoteReply(event),
         canStartThread: widget.onStartThread != null,
+        canMoveToThread: widget.onMoveToThread != null,
         canEdit: event.canEditEvents(widget.matrixState),
         canSeeEditHistory: MessageContentWithTimestampBuilder.offersEditHistory(
           event,
@@ -700,6 +705,9 @@ class _MessageContentWithTimestampBuilderState
         case 'startThread':
           widget.onStartThread?.call(widget.event);
           break;
+        case 'moveToThread':
+          widget.onMoveToThread?.call(event);
+          break;
         case 'forward':
           widget.onForward?.call(event);
           break;
@@ -827,6 +835,7 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.seenBy:
         unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.moveToThread ||
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||
           MessageContextMenuAction.unsave ||

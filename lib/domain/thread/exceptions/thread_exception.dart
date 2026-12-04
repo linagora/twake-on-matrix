@@ -19,3 +19,12 @@ class ThreadLoadFailedException extends ThreadException {
   @override
   String toString() => 'ThreadLoadFailedException($roomId)';
 }
+
+class ThreadMessageNotSentException extends ThreadException {
+  const ThreadMessageNotSentException(this.roomId);
+
+  final String roomId;
+
+  @override
+  String toString() => 'ThreadMessageNotSentException($roomId)';
+}

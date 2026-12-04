@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 enum MessageContextMenuAction {
   reply,
   startThread,
+  moveToThread,
   forward,
   copy,
   copyLink,
@@ -60,6 +61,7 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.selectAll ||
     MessageContextMenuAction.saveToDownload ||
     MessageContextMenuAction.saveToGallery ||
+    MessageContextMenuAction.moveToThread ||
     MessageContextMenuAction.report => true,
     MessageContextMenuAction.reply ||
     MessageContextMenuAction.startThread ||
@@ -80,6 +82,9 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.startThread:
         Navigator.of(context).pop('startThread');
+        break;
+      case MessageContextMenuAction.moveToThread:
+        Navigator.of(context).pop('moveToThread');
         break;
       case MessageContextMenuAction.forward:
         Navigator.of(context).pop('forward');
@@ -141,6 +146,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.reply;
       case MessageContextMenuAction.startThread:
         return L10n.of(context)!.startThread;
+      case MessageContextMenuAction.moveToThread:
+        return L10n.of(context)!.moveToThread;
       case MessageContextMenuAction.forward:
         return L10n.of(context)!.forward;
       case MessageContextMenuAction.copy:
@@ -191,6 +198,8 @@ enum MessageContextMenuAction {
         return null;
       case MessageContextMenuAction.startThread:
         return null;
+      case MessageContextMenuAction.moveToThread:
+        return Icons.drive_file_move_outline;
       case MessageContextMenuAction.forward:
         return Icons.shortcut;
       case MessageContextMenuAction.copy:
@@ -236,6 +245,7 @@ enum MessageContextMenuAction {
         return Assets.images.icReply.path;
       case MessageContextMenuAction.startThread:
         return Assets.images.icThread.path;
+      case MessageContextMenuAction.moveToThread:
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
       case MessageContextMenuAction.editHistory:

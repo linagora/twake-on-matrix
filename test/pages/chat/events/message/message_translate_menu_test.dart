@@ -65,6 +65,7 @@ List<MessageContextMenuAction> _menuOf(
   event,
   canReply: true,
   canStartThread: true,
+  canMoveToThread: false,
   canEdit: false,
   canSeeEditHistory: false,
   isSaved: false,
