@@ -28,7 +28,8 @@ class TwakeApp extends StatefulWidget {
   final Widget? testWidget;
   final bool appLockEnabled;
   static GlobalKey<NavigatorState> routerKey = GlobalKey<NavigatorState>();
-  static final routerBuilt = NavigatorBuiltObserver();
+  static final callNavigatorKey = GlobalKey<NavigatorState>();
+  static final callNavigatorBuilt = NavigatorBuiltObserver();
 
   const TwakeApp({super.key, this.testWidget, this.appLockEnabled = false});
 
@@ -43,7 +44,6 @@ class TwakeApp extends StatefulWidget {
     routes: $appRoutes,
     debugLogDiagnostics: true,
     navigatorKey: routerKey,
-    observers: [routerBuilt],
     onException: (context, state, router) {
       Logs().wtf('GoRouter exception:', state.error);
       return router.go('/error');
@@ -123,20 +123,23 @@ class TwakeAppState extends State<TwakeApp> {
             routerConfig: TwakeApp.router,
             onNavigationNotification: TwakeApp.router.onNavigationNotification,
             builder: (context, child) {
-              final app = Matrix(
-                child: IncomingCallHost(
-                  navigatorKey: TwakeApp.routerKey,
-                  child: NavigationButtonsSafeArea(child: child),
-                ),
-              );
+              final app = NavigationButtonsSafeArea(child: child);
               return ChosenTextSize(
-                child: PlatformInfos.isMobile
-                    ? TwakeAppLock(
-                        dispatcher: TwakeApp.router.backButtonDispatcher,
-                        initiallyEnabled: widget.appLockEnabled,
-                        child: app,
-                      )
-                    : app,
+                child: Matrix(
+                  child: IncomingCallHost(
+                    navigatorKey: TwakeApp.routerKey,
+                    callNavigatorKey: TwakeApp.callNavigatorKey,
+                    callObservers: [TwakeApp.callNavigatorBuilt],
+                    backButtonDispatcher: TwakeApp.router.backButtonDispatcher,
+                    child: PlatformInfos.isMobile
+                        ? TwakeAppLock(
+                            dispatcher: TwakeApp.router.backButtonDispatcher,
+                            initiallyEnabled: widget.appLockEnabled,
+                            child: app,
+                          )
+                        : app,
+                  ),
+                ),
               );
             },
           );

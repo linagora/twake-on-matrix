@@ -19,11 +19,15 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 
 /// Shows the call that rings over the app, and rings, except during another
-/// call (Twake Space Chat D106).
+/// call (Twake Space Chat D106). Calls open on [callNavigatorKey], above
+/// [child] and so above its app lock.
 class IncomingCallHost extends ConsumerStatefulWidget {
   const IncomingCallHost({
     required this.navigatorKey,
+    required this.callNavigatorKey,
+    required this.backButtonDispatcher,
     required this.child,
+    this.callObservers = const [],
     this.createPlayer = AudioPlayer.new,
     super.key,
   });
@@ -39,6 +43,9 @@ class IncomingCallHost extends ConsumerStatefulWidget {
   );
 
   final GlobalKey<NavigatorState> navigatorKey;
+  final GlobalKey<NavigatorState> callNavigatorKey;
+  final BackButtonDispatcher backButtonDispatcher;
+  final List<NavigatorObserver> callObservers;
   final Widget child;
   final AudioPlayer Function({bool androidApplyAudioAttributes}) createPlayer;
 
@@ -50,10 +57,15 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   AudioPlayer? _player;
   late final ProviderSubscription<EnsureCallRingPushRuleUseCase> _pushRules;
   late final AppLifecycleListener _lifecycle;
+  late final ChildBackButtonDispatcher _callBack = widget.backButtonDispatcher
+      .createChildBackButtonDispatcher();
+  late final _callRoutes = _CallRoutesObserver(_onCallRoutesChanged);
+  var _hasCalls = false;
 
   @override
   void initState() {
     super.initState();
+    _callBack.addCallback(_onCallBack);
     // Twake Space Chat D106: once per account, so that its push rings. The
     // use case is rebuilt for each account.
     _pushRules = ref.listenManual(
@@ -114,8 +126,28 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
         ?.requestFullScreenIntentPermission();
   }
 
+  void _onCallRoutesChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final hasCalls = widget.callNavigatorKey.currentState?.canPop() ?? false;
+      if (hasCalls) {
+        _callBack.takePriority();
+      } else {
+        widget.backButtonDispatcher.forget(_callBack);
+      }
+      if (hasCalls != _hasCalls) setState(() => _hasCalls = hasCalls);
+    });
+  }
+
+  /// Back stays on the call: the app under it is out of sight.
+  Future<bool> _onCallBack() async {
+    await widget.callNavigatorKey.currentState?.maybePop();
+    return true;
+  }
+
   @override
   void dispose() {
+    _callBack.removeCallback(_onCallBack);
     _pushRules.close();
     _lifecycle.dispose();
     _stopRing();
@@ -161,7 +193,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
 
   void _answer() {
     final ring = ref.read(incomingCallControllerProvider.notifier).answer();
-    final context = widget.navigatorKey.currentContext;
+    final context = widget.callNavigatorKey.currentContext;
     if (ring == null || context == null) return;
     unawaited(
       CallScreen.open(
@@ -179,6 +211,22 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
     return Stack(
       children: [
         widget.child,
+        Offstage(
+          offstage: !_hasCalls,
+          child: ExcludeFocus(
+            excluding: !_hasCalls,
+            child: HeroControllerScope.none(
+              child: Navigator(
+                key: widget.callNavigatorKey,
+                observers: [_callRoutes, ...widget.callObservers],
+                onGenerateRoute: (_) => PageRouteBuilder<void>(
+                  opaque: false,
+                  pageBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
         if (state case IncomingCallRinging(:final ring))
           Positioned(
             left: 8,
@@ -197,4 +245,26 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
       ],
     );
   }
+}
+
+class _CallRoutesObserver extends NavigatorObserver {
+  _CallRoutesObserver(this.onChanged);
+
+  final VoidCallback onChanged;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      onChanged();
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      onChanged();
 }

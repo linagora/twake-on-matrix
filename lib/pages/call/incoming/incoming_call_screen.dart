@@ -32,15 +32,37 @@ class IncomingCallScreen extends ConsumerStatefulWidget {
     NavigatorState navigator,
     CallRing ring, {
     bool isAnswered = false,
-  }) => navigator.push(
-    MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => IncomingCallScreen(ring: ring, isAnswered: isAnswered),
-    ),
-  );
+  }) async {
+    // Held before the push: behind the lock screen no frame is drawn, so the
+    // screen cannot build first.
+    await AndroidCallScreen.holdOverLock();
+    final Future<void> popped;
+    try {
+      popped = navigator.push(
+        _RingRoute(
+          builder: (_) =>
+              IncomingCallScreen(ring: ring, isAnswered: isAnswered),
+        ),
+      );
+    } catch (_) {
+      unawaited(AndroidCallScreen.releaseOverLock());
+      rethrow;
+    }
+    await popped;
+  }
 
   @override
   ConsumerState<IncomingCallScreen> createState() => _IncomingCallScreenState();
+}
+
+class _RingRoute extends MaterialPageRoute<void> {
+  _RingRoute({required super.builder}) : super(fullscreenDialog: true);
+
+  @override
+  void dispose() {
+    unawaited(AndroidCallScreen.releaseOverLock());
+    super.dispose();
+  }
 }
 
 class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
@@ -57,9 +79,6 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   @override
   void initState() {
     super.initState();
-    if (PlatformInfos.isAndroid) {
-      unawaited(AndroidCallScreen.showWhenLocked(isShown: true));
-    }
     _lapse = Timer(_ring.expiresAt.difference(DateTime.now()), _close);
     _hasSynced = _isRinging(ref.read(callRingsProvider)) ?? false;
     _rings = ref.listenManual(callRingsProvider, (_, rings) {
@@ -89,9 +108,6 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     _rings.close();
     _answers.close();
     unawaited(CallRingNotification.cancel(_ring.eventId));
-    if (PlatformInfos.isAndroid) {
-      unawaited(AndroidCallScreen.showWhenLocked(isShown: false));
-    }
     super.dispose();
   }
 

@@ -923,3 +923,11 @@ same width on every tab, even on a narrow phone. Only the selected tab changes.
 The tabs always leave room for the round search button of D37, which only the
 Chats tab shows, so they are as wide on Contacts, Activity and Settings as on
 Chats, whether the button is shown or not.
+
+## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
+
+With the app lock on, a call rings above the app's PIN screen, like the
+phone's own call app over the phone's lock. « Answer » opens the call without
+the app PIN: the call screen shows no chat. When the call ends, the PIN screen
+is back. « Answer » from a locked phone still asks to unlock the phone first
+(D41).
