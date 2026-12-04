@@ -58,7 +58,7 @@ class ForwardView extends ConsumerWidget {
               child: Column(
                 children: [
                   const RecentChatsTitle(),
-                  if (screen.showsSavedMessages)
+                  if (screen.isSavedMessagesShown)
                     ForwardSavedMessagesTile(
                       isSelectedNotifier:
                           screen.isSavedMessagesSelectedNotifier,

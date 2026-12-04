@@ -138,28 +138,28 @@ void main() {
     );
   });
 
-  group('readRoomId', () {
-    test('readRoomId_whenNothingIsStored_returnsNull', () async {
-      expect(await datasource.readRoomId(), isNull);
+  group('fetchRoomId', () {
+    test('fetchRoomId_whenNothingIsStored_returnsNull', () async {
+      expect(await datasource.fetchRoomId(), isNull);
     });
 
-    test('readRoomId_whenARoomIsStored_returnsIt', () async {
+    test('fetchRoomId_whenARoomIsStored_returnsIt', () async {
       client.serverAccountData = {'room_id': roomId};
 
-      expect(await datasource.readRoomId(), roomId);
+      expect(await datasource.fetchRoomId(), roomId);
     });
 
-    test('readRoomId_whenTheContentIsNotARoomId_returnsNull', () async {
+    test('fetchRoomId_whenTheContentIsNotARoomId_returnsNull', () async {
       client.serverAccountData = {'room_id': 'not a room'};
 
-      expect(await datasource.readRoomId(), isNull);
+      expect(await datasource.fetchRoomId(), isNull);
     });
 
-    test('readRoomId_whenTheServerFails_throwsATypedFailure', () async {
+    test('fetchRoomId_whenTheServerFails_throwsATypedFailure', () async {
       client.accountDataError = Exception('offline');
 
       await expectLater(
-        datasource.readRoomId(),
+        datasource.fetchRoomId(),
         throwsA(isA<SavedMessagesRoomFailedException>()),
       );
     });
@@ -212,8 +212,8 @@ void main() {
     ]);
   });
 
-  test('storeRoomId_always_writesTheRoomIdUnderTheTwakeType', () async {
-    await datasource.storeRoomId(roomId);
+  test('saveRoomId_always_writesTheRoomIdUnderTheTwakeType', () async {
+    await datasource.saveRoomId(roomId);
 
     expect(client.calls, ['setAccountData:$type']);
     expect(client.writes, [
@@ -255,7 +255,7 @@ void main() {
     const noAccount = SavedMessagesRoomDatasourceImpl(null);
 
     await expectLater(
-      noAccount.readRoomId(),
+      noAccount.fetchRoomId(),
       throwsA(isA<SavedMessagesRoomNoAccountException>()),
     );
   });

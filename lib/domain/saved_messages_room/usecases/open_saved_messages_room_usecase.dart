@@ -13,21 +13,21 @@ class OpenSavedMessagesRoomUseCase {
   ///
   /// Throws a `SavedMessagesRoomException`.
   Future<String> execute({required String name}) async {
-    final stored = await _repository.readRoomId();
+    final stored = await _repository.fetchRoomId();
     if (stored != null && await _repository.isUsable(stored)) return stored;
 
     final created = await _repository.createRoom(name: name);
     final before = await _otherUsableRoom(created, ignored: stored);
     if (before != null) return _keep(before, discarding: created);
 
-    await _repository.storeRoomId(created);
+    await _repository.saveRoomId(created);
     final after = await _otherUsableRoom(created);
     if (after != null) return _keep(after, discarding: created);
     return created;
   }
 
   Future<String?> _otherUsableRoom(String created, {String? ignored}) async {
-    final latest = await _repository.readRoomId();
+    final latest = await _repository.fetchRoomId();
     if (latest == null || latest == created || latest == ignored) return null;
     return await _repository.isUsable(latest) ? latest : null;
   }

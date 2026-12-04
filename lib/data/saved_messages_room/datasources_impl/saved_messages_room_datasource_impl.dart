@@ -35,12 +35,12 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     await client.accountDataLoading?.then((_) {}, onError: (_) {});
     yield _syncedRoomId(client);
     yield* client.onSync.stream
-        .where(_touches)
+        .where(_isRoomIdUpdate)
         .map((_) => _syncedRoomId(client));
   }
 
   @override
-  Future<String?> readRoomId() => _guard(() async {
+  Future<String?> fetchRoomId() => _guard('fetchRoomId', () async {
     try {
       final content = await _requireClient.getAccountData(
         _requireUserId,
@@ -54,7 +54,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   });
 
   @override
-  Future<bool> isUsable(String roomId) => _guard(() async {
+  Future<bool> isUsable(String roomId) => _guard('isUsable', () async {
     final client = _requireClient;
     await client.roomsLoading;
     final room = client.getRoomById(roomId);
@@ -70,6 +70,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
 
   @override
   Future<String> createRoom({required String name}) => _guard(
+    'createRoom',
     () => _requireClient.createGroupChat(
       groupName: name,
       enableEncryption: true,
@@ -78,7 +79,8 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   );
 
   @override
-  Future<void> storeRoomId(String roomId) => _guard(
+  Future<void> saveRoomId(String roomId) => _guard(
+    'saveRoomId',
     () => _requireClient.setAccountData(_requireUserId, accountDataType, {
       _roomIdKey: roomId,
     }),
@@ -86,8 +88,8 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
 
   @override
   Future<void> discardRoom(String roomId) async {
-    final client = _requireClient;
     try {
+      final client = _requireClient;
       await client.leaveRoom(roomId);
       await client.forgetRoom(roomId);
     } on Exception catch (exception, stackTrace) {
@@ -112,13 +114,17 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     }
   }
 
-  Future<T> _guard<T>(Future<T> Function() action) async {
+  Future<T> _guard<T>(String operation, Future<T> Function() action) async {
     try {
       return await action();
     } on SavedMessagesRoomException {
       rethrow;
     } on Exception catch (exception, stackTrace) {
-      Logs().e('SavedMessagesRoomDatasourceImpl', exception, stackTrace);
+      Logs().w(
+        'SavedMessagesRoomDatasourceImpl::$operation',
+        exception,
+        stackTrace,
+      );
       throw SavedMessagesRoomFailedException(exception);
     }
   }
@@ -131,6 +137,6 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     return roomId is String && roomId.startsWith('!') ? roomId : null;
   }
 
-  bool _touches(SyncUpdate update) =>
+  bool _isRoomIdUpdate(SyncUpdate update) =>
       update.accountData?.any((data) => data.type == accountDataType) ?? false;
 }

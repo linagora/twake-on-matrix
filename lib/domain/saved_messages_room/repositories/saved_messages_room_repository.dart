@@ -3,15 +3,17 @@ abstract class SavedMessagesRoomRepository {
   Stream<String?> watchRoomId();
 
   /// The room id stored on the server, not the synced copy.
-  Future<String?> readRoomId();
+  Future<String?> fetchRoomId();
 
-  /// Whether the user is still joined to [roomId], once it is in the sync.
+  /// Whether the user is still joined to [roomId]. A room joined on the
+  /// server but not synced yet is waited for, up to a timeout.
   Future<bool> isUsable(String roomId);
 
   Future<String> createRoom({required String name});
 
-  Future<void> storeRoomId(String roomId);
+  Future<void> saveRoomId(String roomId);
 
-  /// Leaves and forgets a room this device created but did not keep.
+  /// Leaves and forgets a room this device created but did not keep. Never
+  /// throws: a failure is logged.
   Future<void> discardRoom(String roomId);
 }

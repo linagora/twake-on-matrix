@@ -18,7 +18,7 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   int _reads = 0;
 
   @override
-  Future<String?> readRoomId() async {
+  Future<String?> fetchRoomId() async {
     if (_reads < beforeReads.length) beforeReads[_reads]();
     _reads++;
     return server;
@@ -38,7 +38,7 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   }
 
   @override
-  Future<void> storeRoomId(String roomId) async {
+  Future<void> saveRoomId(String roomId) async {
     stored.add(roomId);
     server = roomId;
   }
