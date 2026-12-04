@@ -233,6 +233,7 @@ mixin class ContactsViewControllerMixin {
       goToSettingsForPermissionActions();
       return;
     }
+    if (!context.mounted) return;
     await _handleRequestContactsPermission(
       context: context,
       client: ProviderScope.containerOf(
