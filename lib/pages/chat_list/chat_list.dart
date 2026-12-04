@@ -206,8 +206,9 @@ class ChatListController extends ConsumerState<ChatList>
   }
 
   Future<void> actionWithToggleSelectMode(Function action) async {
-    await action();
+    final done = action();
     toggleSelectMode();
+    await done;
   }
 
   void _clearSelectionItem() {
