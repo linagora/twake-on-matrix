@@ -109,11 +109,9 @@ class NightlyTagTest(unittest.TestCase):
 
         self.assert_prints(f"v2.29.1-nightly.{STAMP}")
 
-    def test_rc_nightly_and_unrelated_tags_are_ignored(self):
+    def test_nightly_and_unrelated_tags_are_ignored(self):
         self.release("v2.21.6")
         self.release(
-            "v2.21.7-rc01",
-            "v3.0.0-rc01",
             "v9.0.0-nightly.202601010100",
             "perf-baseline",
             "sdk-9.9.9",
@@ -122,6 +120,49 @@ class NightlyTagTest(unittest.TestCase):
         )
 
         self.assert_prints(f"v2.21.7-nightly.{STAMP}")
+
+    def test_rc_above_the_stable_release_gives_its_version_as_is(self):
+        self.release("v2.30.0")
+        self.release("v3.0.0-rc01")
+        self.release("v3.0.0-rc02")
+
+        self.assert_prints(f"v3.0.0-nightly.{STAMP}")
+
+    def test_rc_tag_without_v_prefix_counts(self):
+        self.release("2.30.0")
+        self.release("3.0.0-rc01")
+
+        self.assert_prints(f"v3.0.0-nightly.{STAMP}")
+
+    def test_rc_only_gives_its_version_as_is(self):
+        self.release("v3.0.0-rc01")
+        self.release("v3.0.0-rc02")
+
+        self.assert_prints(f"v3.0.0-nightly.{STAMP}")
+
+    def test_highest_rc_wins_by_version_order(self):
+        self.release("v2.10.0-rc01")
+        self.release("v2.9.0-rc01")
+
+        self.assert_prints(f"v2.10.0-nightly.{STAMP}")
+
+    def test_released_rc_gives_the_next_patch_of_its_stable_tag(self):
+        self.release("v3.0.0-rc02")
+        self.release("v3.0.0")
+
+        self.assert_prints(f"v3.0.1-nightly.{STAMP}")
+
+    def test_rc_of_a_version_already_released_is_ignored(self):
+        self.release("v2.21.7-rc01")
+        self.release("v2.21.7")
+
+        self.assert_prints(f"v2.21.8-nightly.{STAMP}")
+
+    def test_old_rc_below_the_latest_stable_does_not_win(self):
+        self.release("v2.21.7-rc01")
+        self.release("v2.30.0")
+
+        self.assert_prints(f"v2.30.1-nightly.{STAMP}")
 
     def test_commits_after_the_last_nightly_are_shipped(self):
         self.release("v2.29.0")
@@ -164,8 +205,8 @@ class NightlyTagTest(unittest.TestCase):
         stamp = result.stdout.strip().rsplit(".", 1)[1]
         self.assertTrue(before <= stamp <= after, f"{before} <= {stamp} <= {after}")
 
-    def test_no_stable_release_is_an_error(self):
-        self.release("v2.21.7-rc01", "v2.29.1-nightly.202611260100", "perf")
+    def test_no_stable_and_no_rc_is_an_error(self):
+        self.release("v2.29.1-nightly.202611260100", "perf", "v9", "sdk-9.9.9")
 
         result = self.run_script()
 

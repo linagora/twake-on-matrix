@@ -98,9 +98,11 @@ Once CI is green:
 
 `.github/workflows/nightly.yaml` runs every day around 01:00 UTC (or manually,
 on `main`). If `HEAD` has no nightly tag yet, it creates
-`vX.Y.(Z+1)-nightly.<UTC stamp>` (after the highest stable tag) and dispatches
-`release.yaml` on it: TestFlight and Play Store internal track only, no GitHub
-Release, no macOS. The version name is `X.Y.(Z+1)`.
+`vX.Y.Z-nightly.<UTC stamp>` and dispatches `release.yaml` on it: TestFlight
+and Play Store internal track only, no GitHub Release, no macOS. `X.Y.Z` is the
+highest of: the next patch of each stable tag, and the version of each rc tag
+that has no stable tag yet (during an rc period, nightlies carry the rc
+version). The version name is `X.Y.Z`.
 
 - Exclude nightly tags from `git describe`: `--exclude '*-nightly*'`.
 - If the dispatched release fails, re-run its failed jobs: the next nightly
