@@ -5,6 +5,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/domain/drive/entities/drive_config.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -344,6 +346,9 @@ void main() {
       ProviderScope(
         overrides: [
           ...activeAccountOverrides(client),
+          driveConfigProvider.overrideWithValue(
+            const DriveConfig(ssoUrl: '', ssoClientId: ''),
+          ),
           getThreadRepliesUseCaseProvider(
             client,
           ).overrideWithValue(GetThreadRepliesUseCase<Event>(threads)),

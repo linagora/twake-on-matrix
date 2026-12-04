@@ -51,6 +51,15 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/pages/chat/seen_readers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
+import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
+import 'package:twake_chat/pages/translation/message_translation_controller.dart';
+import 'package:twake_chat/pages/translation/translation_failure_message.dart';
+import 'package:twake_chat/providers/drive_session_provider.dart';
+import 'package:twake_chat/pages/translation/translation_encryption_notice.dart';
+import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -222,6 +231,51 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       ? [for (final event in timeline.events) event.eventId]
       : const [];
 
+  @visibleForTesting
+  static List<MessageContextMenuAction> singleMessageContextMenuOf(
+    Event event, {
+    required bool canReply,
+    required bool canStartThread,
+    required bool canEdit,
+    required bool canSeeEditHistory,
+    required bool canTranslate,
+    required bool isSaved,
+    required bool canSeeSeenBy,
+  }) => [
+    if (canReply) MessageContextMenuAction.reply,
+    if (canStartThread) MessageContextMenuAction.startThread,
+    MessageContextMenuAction.forward,
+    MessageContextMenuAction.copy,
+    if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
+      MessageContextMenuAction.copyLink,
+    if (canTranslate) MessageContextMenuAction.translate,
+    if (event.room.canReportContent) MessageContextMenuAction.report,
+    if (canEdit) MessageContextMenuAction.edit,
+    if (canSeeEditHistory) MessageContextMenuAction.editHistory,
+    MessageContextMenuAction.select,
+    MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      isSaved ? MessageContextMenuAction.unsave : MessageContextMenuAction.save,
+    if (canSeeSeenBy) MessageContextMenuAction.seenBy,
+    if (PlatformInfos.isAndroid) ...[
+      if (event.hasAttachment && !event.isVideoOrImage)
+        MessageContextMenuAction.saveToDownload,
+    ],
+    if (event.isVideoOrImage && PlatformInfos.isMobile)
+      MessageContextMenuAction.saveToGallery,
+    if (event.canDelete) MessageContextMenuAction.delete,
+  ];
+
+  @visibleForTesting
+  static bool canTranslateOf(
+    Event displayEvent, {
+    required bool isDriveConfigured,
+    required ScribeRoom? scribeRoom,
+  }) =>
+      isDriveConfigured &&
+      scribeRoom?.offersScribe == true &&
+      displayEvent.translatableMessage.isTranslatable;
+
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
       _MessageContentWithTimestampBuilderState();
@@ -265,38 +319,40 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
-  List<MessageContextMenuAction> _singleMessageContextMenu(Event event) => [
-    if (ThreadRules.canQuoteReply(event)) ...[MessageContextMenuAction.reply],
-    if (widget.onStartThread != null) MessageContextMenuAction.startThread,
-    MessageContextMenuAction.forward,
-    MessageContextMenuAction.copy,
-    if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
-      MessageContextMenuAction.copyLink,
-    if (event.room.canReportContent) MessageContextMenuAction.report,
-    if (event.canEditEvents(widget.matrixState)) ...[
-      MessageContextMenuAction.edit,
-    ],
-    if (MessageContentWithTimestampBuilder.offersEditHistory(
-      event,
-      widget.timeline,
-    ))
-      MessageContextMenuAction.editHistory,
-    MessageContextMenuAction.select,
-    MessageContextMenuAction.pin,
-    if (event.status.isSent && !event.redacted)
-      _isSaved(event)
-          ? MessageContextMenuAction.unsave
-          : MessageContextMenuAction.save,
-    if (MessageContentWithTimestampBuilder.offersSeenBy(event))
-      MessageContextMenuAction.seenBy,
-    if (PlatformInfos.isAndroid) ...[
-      if (event.hasAttachment && !event.isVideoOrImage)
-        MessageContextMenuAction.saveToDownload,
-    ],
-    if (event.isVideoOrImage && PlatformInfos.isMobile)
-      MessageContextMenuAction.saveToGallery,
-    if (event.canDelete) MessageContextMenuAction.delete,
-  ];
+  List<MessageContextMenuAction> _singleMessageContextMenu(Event event) =>
+      MessageContentWithTimestampBuilder.singleMessageContextMenuOf(
+        event,
+        canReply: ThreadRules.canQuoteReply(event),
+        canStartThread: widget.onStartThread != null,
+        canEdit: event.canEditEvents(widget.matrixState),
+        canSeeEditHistory: MessageContentWithTimestampBuilder.offersEditHistory(
+          event,
+          widget.timeline,
+        ),
+        canTranslate: _canTranslate(event),
+        isSaved: _isSaved(event),
+        canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
+      );
+
+  bool _canTranslate(Event event) {
+    final displayEvent = event.getDisplayEventWithoutEditEvent(widget.timeline);
+    if (!displayEvent.translatableMessage.isTranslatable) return false;
+    final isDriveConfigured = ref.read(driveConfigProvider).isEnabled;
+    return MessageContentWithTimestampBuilder.canTranslateOf(
+      displayEvent,
+      isDriveConfigured: isDriveConfigured,
+      scribeRoom: isDriveConfigured
+          ? ref.read(scribeRoomProvider(event.room.id)).value
+          : null,
+    );
+  }
+
+  void _watchTranslationAvailability() {
+    final isDriveConfigured = ref.watch(
+      driveConfigProvider.select((config) => config.isEnabled),
+    );
+    if (isDriveConfigured) ref.watch(scribeRoomProvider(widget.event.room.id));
+  }
 
   bool _isSaved(Event event) => ref
       .read(savedMessagesRepositoryProvider)
@@ -354,6 +410,12 @@ class _MessageContentWithTimestampBuilderState
     ref.watch(
       displayPreferencesProvider.select((preferences) => preferences.seenStyle),
     );
+    if (widget.event
+        .getDisplayEventWithoutEditEvent(widget.timeline)
+        .translatableMessage
+        .isTranslatable) {
+      _watchTranslationAvailability();
+    }
     final displayTime =
         widget.event.type == EventTypes.RoomCreate ||
         widget.nextEvent == null ||
@@ -647,6 +709,9 @@ class _MessageContentWithTimestampBuilderState
         case 'copyLink':
           widget.onCopyLink?.call(event);
           break;
+        case 'translate':
+          unawaited(_translate(context, event));
+          break;
         case 'report':
           widget.onReport?.call(event);
           break;
@@ -686,6 +751,39 @@ class _MessageContentWithTimestampBuilderState
       }
     }
     widget.onHideEmojiReaction?.call();
+  }
+
+  Future<void> _translate(BuildContext context, Event event) async {
+    final room = ref.read(scribeRoomProvider(event.room.id)).value;
+    if (room == null) return;
+    final language = await TranslationLanguageSheet.show(
+      context,
+      encryptionNotice: const TranslationEncryptionNotice().of(
+        L10n.of(context)!,
+        room,
+        host: ref.read(driveSessionProvider)?.platformUrl.host,
+      ),
+    );
+    if (language == null || !context.mounted) return;
+    try {
+      await ref
+          .read(messageTranslationControllerProvider(event.room.id).notifier)
+          .translate(
+            room: room,
+            message: event
+                .getDisplayEventWithoutEditEvent(widget.timeline)
+                .translatableMessage,
+            language: language,
+          );
+    } on Exception catch (e) {
+      Logs().w('MessageTranslation::translate', e);
+      if (!context.mounted) return;
+      final message = const TranslationFailureMessage().of(
+        L10n.of(context)!,
+        e,
+      );
+      if (message != null) TwakeSnackBar.show(context, message);
+    }
   }
 
   /// Routes a menu result of an album to the images [AlbumMenuTargets]
@@ -732,6 +830,7 @@ class _MessageContentWithTimestampBuilderState
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||
           MessageContextMenuAction.unsave ||
+          MessageContextMenuAction.translate ||
           MessageContextMenuAction.saveToDownload ||
           MessageContextMenuAction.trySendAgain:
         break;
