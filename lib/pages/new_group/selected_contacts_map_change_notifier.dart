@@ -34,6 +34,7 @@ class SelectedContactsMapChangeNotifier extends ChangeNotifier {
       selectedContactsMap[contact]!.value = false;
     }
     _selectedContactsList.remove(contact);
+    haveSelectedContactsNotifier.value = _selectedContactsList.isNotEmpty;
     notifyListeners();
   }
 
