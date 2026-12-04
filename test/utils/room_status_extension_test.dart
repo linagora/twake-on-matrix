@@ -482,4 +482,123 @@ void main() {
       expect(ids(room.getSeenByUsers(buildTimeline(room, eventIds))), [userA]);
     });
   });
+
+  group('othersReceiptsKey', () {
+    test('rooms with the same receipts of others share a key', () {
+      final room = buildRoom(receipts: {userA: newest, userB: older});
+      final same = buildRoom(receipts: {userA: newest, userB: older});
+
+      expect(room.othersReceiptsKey, same.othersReceiptsKey);
+    });
+
+    test('a receipt of someone else moved in place changes the key', () {
+      final room = buildRoom(receipts: {userA: older});
+      final before = room.othersReceiptsKey;
+
+      room.receiptState.global.otherUsers[userA] = LatestReceiptStateData(
+        newest,
+        1,
+      );
+
+      expect(room.othersReceiptsKey, isNot(before));
+    });
+
+    test('a main thread receipt of someone else changes the key', () {
+      final room = buildRoom(
+        receipts: {userA: older},
+        mainThreadReceipts: {userB: older},
+      );
+      final before = room.othersReceiptsKey;
+
+      room.receiptState.mainThread!.otherUsers[userB] = LatestReceiptStateData(
+        newest,
+        1,
+      );
+
+      expect(room.othersReceiptsKey, isNot(before));
+    });
+
+    String keyAfterReaderChange(Map<String, Object?> member) {
+      final room = buildRoom(receipts: {userA: older});
+      room.states[EventTypes.RoomMember]![userA] = Event(
+        eventId: r'$member_changed',
+        senderId: userA,
+        stateKey: userA,
+        type: EventTypes.RoomMember,
+        content: member,
+        originServerTs: DateTime.fromMillisecondsSinceEpoch(1),
+        room: room,
+      );
+      return room.othersReceiptsKey;
+    }
+
+    String unchangedKey() =>
+        buildRoom(receipts: {userA: older}).othersReceiptsKey;
+
+    test('a reader leaving the room changes the key', () {
+      expect(
+        keyAfterReaderChange({'membership': 'leave'}),
+        isNot(unchangedKey()),
+      );
+    });
+
+    test('a reader changing their avatar changes the key', () {
+      expect(
+        keyAfterReaderChange({
+          'membership': 'join',
+          'avatar_url': 'mxc://example.com/new',
+        }),
+        isNot(unchangedKey()),
+      );
+    });
+
+    test('a reader changing their display name changes the key', () {
+      expect(
+        keyAfterReaderChange({'membership': 'join', 'displayname': 'Ann'}),
+        isNot(unchangedKey()),
+      );
+    });
+
+    test('my own receipt moving keeps the key', () {
+      final room = buildRoom(receipts: {userA: older}, ownReceipt: older);
+      final before = room.othersReceiptsKey;
+
+      room.receiptState.global.latestOwnReceipt = LatestReceiptStateData(
+        newest,
+        1,
+      );
+
+      expect(room.othersReceiptsKey, before);
+    });
+  });
+
+  group('memberStateCount', () {
+    void addMember(Room room, String userId, String membership) =>
+        (room.states[EventTypes.RoomMember] ??= {})[userId] = Event(
+          content: {'membership': membership},
+          type: EventTypes.RoomMember,
+          eventId: '\$$userId-$membership',
+          senderId: userId,
+          stateKey: userId,
+          originServerTs: DateTime(2026, 12, 4),
+          room: room,
+        );
+
+    test('a room with no member state counts none', () {
+      expect(
+        Room(id: '!empty:example.com', client: client).memberStateCount,
+        0,
+      );
+    });
+
+    test('counts each member once, whatever their membership', () {
+      final room = Room(id: '!empty:example.com', client: client);
+
+      addMember(room, userA, 'join');
+      addMember(room, userB, 'invite');
+      addMember(room, userB, 'join');
+
+      expect(room.memberStateCount, 2);
+    });
+  });
 }
