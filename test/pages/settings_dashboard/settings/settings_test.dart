@@ -12,6 +12,11 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
+import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
+import 'package:twake_chat/domain/model/tom_configurations.dart';
+import 'package:twake_chat/domain/model/tom_server_information.dart';
+import 'package:twake_chat/domain/repository/tom_configurations_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -54,16 +59,10 @@ class _FakeClient extends Fake implements Client {
 }
 
 class _FakeMatrix extends Fake implements MatrixState {
-  _FakeMatrix(this.client, {this.loginType, this.authUrl});
+  _FakeMatrix(this.client);
 
   @override
   final Client client;
-
-  @override
-  String? loginType;
-
-  @override
-  final String? authUrl;
 
   @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
@@ -222,7 +221,16 @@ class _LogoutFlow {
   /// does not decide the specs of the SSO sign-out.
   final uncaught = <Object>[];
 
-  Future<void> logOut({String? loginType, String? authUrl}) async {
+  Future<void> logOut({
+    String? loginType,
+    String? authUrl,
+    bool readFails = false,
+  }) async {
+    final configurations = ToMConfigurations(
+      tomServerInformation: ToMServerInformation(),
+      authUrl: authUrl,
+      loginType: loginType,
+    );
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -281,9 +289,14 @@ class _LogoutFlow {
           reportFailureProvider.overrideWithValue(
             (error, _, _) => failures.add(error),
           ),
+          tomConfigurationsRepositoryProvider.overrideWithValue(
+            _FakeToMConfigurationsRepository({
+              '@a:x': configurations,
+            }, readFails: readFails),
+          ),
         ],
         child: Provider<MatrixState>.value(
-          value: _FakeMatrix(client, loginType: loginType, authUrl: authUrl),
+          value: _FakeMatrix(client),
           child: MaterialApp.router(
             routerConfig: router,
             theme: ThemeData(
@@ -442,5 +455,33 @@ void main() {
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, isEmpty);
     });
+
+    testWidgets('logs out without the SSO sign-out when the configuration '
+        'cannot be read', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        readFails: true,
+      );
+
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, isEmpty);
+    });
   });
+}
+
+class _FakeToMConfigurationsRepository extends Fake
+    implements ToMConfigurationsRepository {
+  _FakeToMConfigurationsRepository(this.stored, {this.readFails = false});
+
+  final Map<String, ToMConfigurations> stored;
+  final bool readFails;
+
+  @override
+  Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    if (readFails) throw StateError('read failed');
+    return stored[userId] ?? (throw ToMConfigurationNotFound());
+  }
 }

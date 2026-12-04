@@ -53,6 +53,7 @@ import 'package:twake_chat/providers/account_switch_effects_provider.dart';
 import 'package:twake_chat/providers/accounts_provider.dart';
 import 'package:twake_chat/data/repository/federation_configurations_repository_impl.provider.dart';
 import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/account_services_providers.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
@@ -155,9 +156,7 @@ class MatrixState extends ConsumerState<Matrix>
 
   set loginHomeserverSummary(HomeserverSummary? summary) =>
       ref.read(loginHomeserverSummaryProvider.notifier).set(summary);
-  String? _authUrl;
   XFile? loginAvatar;
-  String? loginType;
 
   bool waitForFirstSync = false;
 
@@ -184,8 +183,6 @@ class MatrixState extends ConsumerState<Matrix>
       ref.read(accountClientsProvider).firstOrNull;
 
   Client get _workingClient => _switchCoordinator.target ?? client;
-
-  String? get authUrl => _authUrl;
 
   Client get client =>
       ref.read(activeMatrixClientProvider) ?? accountClients.first;
@@ -1211,7 +1208,6 @@ class MatrixState extends ConsumerState<Matrix>
         // from a previously active account (multi-account switch).
         _setUpToMServer(null);
         _setUpIdentityServer(null);
-        _setupAuthUrl();
         return;
       }
       setUpToMServices(
@@ -1219,8 +1215,6 @@ class MatrixState extends ConsumerState<Matrix>
         toMConfigurations.identityServerInformation,
         forClient: account,
       );
-      _setupAuthUrl(url: toMConfigurations.authUrl);
-      loginType = toMConfigurations.loginType;
     } catch (e, s) {
       Logs().wtf('MatrixState::_retrieveToMConfiguration:', e, s);
     }
@@ -1242,12 +1236,10 @@ class MatrixState extends ConsumerState<Matrix>
     if (tomServer == null) return null;
 
     final discovery = loginHomeserverSummary?.discoveryInformation;
-    _setupAuthUrl();
     final toMConfigurations = ToMConfigurations(
       tomServerInformation: tomServer,
       identityServerInformation: discovery?.mIdentityServer,
-      authUrl: authUrl,
-      loginType: loginType,
+      authUrl: loginHomeserverSummary?.ssoIssuer,
     );
     await ref
         .read(loginConfigurationPersisterProvider)
@@ -1278,6 +1270,7 @@ class MatrixState extends ConsumerState<Matrix>
   Future<void> setUpToMServicesInLogin(
     Client client, [
     HomeserverSummary? summary,
+    String? loginType,
   ]) async {
     // Without the summary of its login, the active account's would be saved
     // for this one.
@@ -1291,7 +1284,6 @@ class MatrixState extends ConsumerState<Matrix>
     final homeServer =
         loginSummary?.discoveryInformation?.mHomeserver.baseUrl ??
         client.homeserver;
-    if (loginSummary != null) _setupAuthUrl(summary: loginSummary);
     if (identityServer != null) {
       _setUpIdentityServer(identityServer);
     }
@@ -1309,7 +1301,7 @@ class MatrixState extends ConsumerState<Matrix>
             ToMConfigurations(
               tomServerInformation: tomServer,
               identityServerInformation: identityServer,
-              authUrl: authUrl,
+              authUrl: loginSummary?.ssoIssuer,
               loginType: loginType,
             ),
           );
@@ -1326,7 +1318,6 @@ class MatrixState extends ConsumerState<Matrix>
     ]) {
       ref.read(dynamicUrlInterceptorsProvider(name)).changeBaseUrl(null);
     }
-    _authUrl = null;
     ref.read(authorizationInterceptorProvider).accessToken = null;
   }
 
@@ -1484,7 +1475,6 @@ class MatrixState extends ConsumerState<Matrix>
       if (toMConfigurations == null) {
         await _retrieveLocalToMConfiguration(client, token);
       } else {
-        _setupAuthUrl(url: toMConfigurations.authUrl);
         setUpToMServices(
           toMConfigurations.tomServerInformation,
           toMConfigurations.identityServerInformation,
@@ -1495,7 +1485,6 @@ class MatrixState extends ConsumerState<Matrix>
       if (!_isCurrent(token)) return;
       _setUpToMServer(null);
       _setUpIdentityServer(null);
-      _setupAuthUrl();
       setUpAuthorization(client);
       Logs().wtf(
         'Matrix::_setUpToMServicesWhenChangingActiveClient: error',
@@ -1630,6 +1619,7 @@ class MatrixState extends ConsumerState<Matrix>
 
     final tomServer = loginHomeserverSummary?.tomServer;
     if (tomServer == null) return;
+    final ssoIssuer = loginHomeserverSummary?.ssoIssuer;
 
     final tomServerUrlInterceptor = ref.read(tomServerUrlInterceptorProvider);
     if (tomServerUrlInterceptor.baseUrl == tomServer.baseUrl?.toString()) {
@@ -1642,8 +1632,20 @@ class MatrixState extends ConsumerState<Matrix>
       'MatrixState::_ensureToMServicesFromSummary: restoring ToM configuration '
       'from well-known (${tomServer.baseUrl})',
     );
-    _setupAuthUrl();
     setUpToMServices(tomServer, identityServer, forClient: newClient);
+    ToMConfigurations? stored;
+    try {
+      stored = await ref
+          .read(tomConfigurationsRepositoryProvider)
+          .getTomConfigurations(newClient.userID!);
+    } on ToMConfigurationNotFound {
+      // Nothing stored yet: saved below without a login type.
+    } catch (e, s) {
+      // Saving now would erase the stored login type.
+      Logs().e('MatrixState::_ensureToMServicesFromSummary', e, s);
+      return;
+    }
+    if (!_isCurrent(token)) return;
     await ref
         .read(loginConfigurationPersisterProvider)
         .saveToMOrLog(
@@ -1651,8 +1653,8 @@ class MatrixState extends ConsumerState<Matrix>
           ToMConfigurations(
             tomServerInformation: tomServer,
             identityServerInformation: identityServer,
-            authUrl: authUrl,
-            loginType: loginType,
+            authUrl: ssoIssuer,
+            loginType: stored?.loginType,
           ),
         );
     if (!_isCurrent(token)) return;
@@ -1686,20 +1688,6 @@ class MatrixState extends ConsumerState<Matrix>
           .persistActiveAccount(newClient.clientName);
     } catch (e, s) {
       Logs().wtf('Matrix::_storePersistActiveAccount(): Error', e, s);
-    }
-  }
-
-  /// Without [url], the authentication server comes from [summary], or from
-  /// the one the picker holds when none is given. A login set-up that is
-  /// retried passes the summary of its own login.
-  void _setupAuthUrl({String? url, HomeserverSummary? summary}) {
-    if (url != null) {
-      Logs().e('Matrix::_setupAuthUrl: newAuthUrl - $url');
-      _authUrl = url;
-    } else {
-      final newAuthUrl = (summary ?? loginHomeserverSummary)?.ssoIssuer;
-      Logs().e('Matrix::_setupAuthUrl: newAuthUrl - $newAuthUrl');
-      _authUrl = newAuthUrl ?? url;
     }
   }
 
@@ -2210,8 +2198,11 @@ class _MatrixLoginHost implements LoginHost {
       _container.read(loginSessionsProvider).homeserverSummary;
 
   @override
-  Future<void> setUpToM(Client client, HomeserverSummary? summary) =>
-      _state.setUpToMServicesInLogin(client, summary);
+  Future<void> setUpToM(
+    Client client,
+    HomeserverSummary? summary,
+    String? loginType,
+  ) => _state.setUpToMServicesInLogin(client, summary, loginType);
 
   @override
   Future<void> setUpFederation(

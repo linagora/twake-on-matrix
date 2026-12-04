@@ -24,6 +24,7 @@ import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/push_removals_controller.dart';
 import 'package:twake_chat/providers/report_failure_provider.dart';
+import 'package:twake_chat/providers/sso_logout_url_provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 
 import 'package:adaptive_dialog/adaptive_dialog.dart';
@@ -146,8 +147,15 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
   }
 
   Future<void> _logoutActions() async {
-    // Settings is gone once the logout lands on the welcome page.
-    final ssoLogoutUrl = this.ssoLogoutUrl(context);
+    // Read before the logout, which changes the active account.
+    String? ssoLogoutUrl;
+    try {
+      ssoLogoutUrl = await ref.read(ssoLogoutUrlProvider.future);
+    } catch (e) {
+      // The logout goes on without the SSO sign-out.
+      Logs().e('SettingsController()::_logoutActions - SSO logout URL: $e');
+    }
+    if (!mounted) return;
     await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () => _logoutClientAndLocalData('_logoutActions'),
     );
