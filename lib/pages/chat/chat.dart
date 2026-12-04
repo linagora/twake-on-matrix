@@ -104,7 +104,6 @@ import 'package:twake_chat/presentation/model/chat/view_event_list_ui_state.dart
 import 'package:twake_chat/presentation/model/forward/forward_argument.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/providers/upload_manager_provider.dart';
-import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/extension/basic_event_extension.dart';
 import 'package:twake_chat/utils/extension/event_status_custom_extension.dart';
@@ -163,7 +162,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/voice_message_extension.d
 
 import 'events/audio_message/audio_player_widget.dart';
 import 'events/audio_message/voice_autoplay_controller.dart';
-import 'sticker_picker_dialog.dart';
 
 part 'chat_scroll_to_event_mixin.dart';
 
@@ -1227,26 +1225,6 @@ class ChatController extends ConsumerState<Chat>
     // Scroll after reply widget collapses and setState rebuilds the layout,
     // so maxScrollExtent is already correct before we jump.
     WidgetsBinding.instance.addPostFrameCallback((_) => scrollDown());
-  }
-
-  void sendStickerAction() async {
-    final sticker = await showAdaptiveBottomSheet<ImagePackImageContent>(
-      context: context,
-      builder: (c) => StickerPickerDialog(room: room!),
-    );
-    if (sticker == null) return;
-    final eventContent = <String, dynamic>{
-      'body': sticker.body,
-      if (sticker.info != null) 'info': sticker.info,
-      'url': sticker.url.toString(),
-    };
-    // send the sticker
-    await room!.sendEvent(
-      eventContent,
-      type: EventTypes.Sticker,
-      threadRootEventId: threadRootId,
-      threadLastEventId: threadRootId == null ? null : threadLastEventId,
-    );
   }
 
   Future<void> sendVoiceMessageWeb() async {
