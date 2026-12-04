@@ -45,6 +45,10 @@ import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor
 import 'package:twake_chat/domain/usecase/room/report_content_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart';
 import 'package:twake_chat/pages/chat/chat_actions.dart';
+import 'package:twake_chat/pages/gif_picker/gif_pending_file.dart';
+import 'package:twake_chat/domain/gif/usecases/download_gif_usecase.provider.dart';
+import 'package:twake_chat/pages/gif_picker/providers/gif_search_placeholder_provider.dart';
+import 'package:twake_chat/pages/gif_picker/widgets/gif_picker_sheet.dart';
 import 'package:twake_chat/pages/chat/chat_context_menu_actions.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
@@ -2100,6 +2104,9 @@ class ChatController extends ConsumerState<Chat>
       case AttachmentMenuAction.camera:
         _pickFromCameraAndSend(context);
         break;
+      case AttachmentMenuAction.gif:
+        unawaited(_pickGifAndSend(context));
+        break;
       case AttachmentMenuAction.drive:
         _addFromDrive(context);
         break;
@@ -2211,6 +2218,31 @@ class ChatController extends ConsumerState<Chat>
   /// reply it answered, unless the user chose another meanwhile. The composer
   /// and its draft are not touched.
   void _onDriveSent(Event? inReplyTo) {
+    scrollDown();
+    if (replyEventNotifier.value == inReplyTo) replyEventNotifier.value = null;
+  }
+
+  Future<void> _pickGifAndSend(BuildContext context) async {
+    final room = this.room;
+    final downloadGif = ref.read(downloadGifUseCaseProvider);
+    final placeholder = ref.read(gifSearchPlaceholderProvider).value;
+    if (room == null || downloadGif == null || placeholder == null) return;
+    final inReplyTo = replyEventNotifier.value;
+    final thread = threadSendTarget;
+    final gif = await GifPickerSheet.show(
+      context,
+      searchPlaceholder: placeholder,
+    );
+    if (gif == null || !mounted) return;
+    await ref
+        .read(uploadManagerProvider)
+        .uploadFileMobile(
+          room: room,
+          fileInfos: [const GifPendingFile().startDownload(gif, downloadGif)],
+          inReplyTo: inReplyTo,
+          thread: thread,
+        );
+    if (!mounted) return;
     scrollDown();
     if (replyEventNotifier.value == inReplyTo) replyEventNotifier.value = null;
   }
