@@ -76,7 +76,8 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
   }
 
   static bool _canDelete(Room room) {
-    if (room.isDirectChat || room.isSpace || !room.canKick) return false;
+    if (!_isGroup(room)) return false;
+    if (!room.canKick) return false;
     final ownLevel = room.ownPowerLevel;
     if (ownLevel < PowerLevel(DefaultPowerLevelMember.owner.powerLevel)) {
       return false;
@@ -96,15 +97,17 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     );
   }
 
+  static final _memberStates = {Membership.join.name, Membership.invite.name};
+
+  static bool _isGroup(Room room) => !room.isDirectChat && !room.isSpace;
+
   /// A member whose state is not loaded yet counts as one.
   static bool _mayBeMember(Room room, String userId) {
     final membership = room
         .getState(EventTypes.RoomMember, userId)
         ?.content
         .tryGet<String>('membership');
-    return membership == null ||
-        membership == Membership.join.name ||
-        membership == Membership.invite.name;
+    return membership == null || _memberStates.contains(membership);
   }
 
   Room _room(String roomId) {
