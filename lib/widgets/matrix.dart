@@ -53,6 +53,7 @@ import 'package:twake_chat/providers/account_switch_effects_provider.dart';
 import 'package:twake_chat/providers/accounts_provider.dart';
 import 'package:twake_chat/data/repository/federation_configurations_repository_impl.provider.dart';
 import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/account_services_providers.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
@@ -1681,6 +1682,7 @@ class MatrixState extends ConsumerState<Matrix>
 
     final tomServer = loginHomeserverSummary?.tomServer;
     if (tomServer == null) return;
+    final ssoIssuer = loginHomeserverSummary?.ssoIssuer;
 
     final tomServerUrlInterceptor = ref.read(tomServerUrlInterceptorProvider);
     if (tomServerUrlInterceptor.baseUrl == tomServer.baseUrl?.toString()) {
@@ -1694,7 +1696,18 @@ class MatrixState extends ConsumerState<Matrix>
       'from well-known (${tomServer.baseUrl})',
     );
     setUpToMServices(tomServer, identityServer, forClient: newClient);
-    final stored = await getTomConfigurations(newClient.userID!);
+    ToMConfigurations? stored;
+    try {
+      stored = await ref
+          .read(tomConfigurationsRepositoryProvider)
+          .getTomConfigurations(newClient.userID!);
+    } on ToMConfigurationNotFound {
+      // Nothing stored yet: saved below without a login type.
+    } catch (e, s) {
+      // Saving now would erase the stored login type.
+      Logs().e('MatrixState::_ensureToMServicesFromSummary', e, s);
+      return;
+    }
     if (!_isCurrent(token)) return;
     await ref
         .read(loginConfigurationPersisterProvider)
@@ -1703,7 +1716,7 @@ class MatrixState extends ConsumerState<Matrix>
           ToMConfigurations(
             tomServerInformation: tomServer,
             identityServerInformation: identityServer,
-            authUrl: loginHomeserverSummary?.ssoIssuer,
+            authUrl: ssoIssuer,
             loginType: stored?.loginType,
           ),
         );
