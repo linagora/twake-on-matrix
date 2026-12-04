@@ -72,7 +72,6 @@ import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/account/quiet_logouts.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
-import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_homeserver_summary_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stored_homeserver_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
@@ -96,7 +95,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
         ProviderScope;
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -555,13 +553,6 @@ class MatrixState extends ConsumerState<Matrix>
       await ref.read(emojiDataProvider.future);
       await tryToGetFederationConfigurations();
       initConfigMobile().then((_) => initSettings());
-    });
-  }
-
-  void initLoadingDialog() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      LoadingDialog.defaultOnError = (e) =>
-          (e as Object?)!.toLocalizedString(context);
     });
   }
 
