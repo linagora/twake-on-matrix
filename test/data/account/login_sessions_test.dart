@@ -244,7 +244,11 @@ void main() {
 
       expect(next.clientName, 'c1');
       await expectLater(
-        sessions.trackLogin(next, () async => 'logged in'),
+        sessions.trackLogin(
+          next,
+          () async => 'logged in',
+          loginType: LoginType.mLoginPassword,
+        ),
         completion('logged in'),
       );
       expect(
@@ -269,7 +273,11 @@ void main() {
       expect((await next).clientName, 'c1');
       await logging;
       await expectLater(
-        sessions.trackLogin(host.clientOf('c1'), () async => 'ok'),
+        sessions.trackLogin(
+          host.clientOf('c1'),
+          () async => 'ok',
+          loginType: LoginType.mLoginPassword,
+        ),
         completion('ok'),
       );
       expect(
@@ -352,7 +360,13 @@ void main() {
       final client = await sessions.loginClient();
       final login = Completer<void>();
       unawaited(
-        sessions.trackLogin(client, () => login.future).catchError((_) {}),
+        sessions
+            .trackLogin(
+              client,
+              () => login.future,
+              loginType: LoginType.mLoginPassword,
+            )
+            .catchError((_) {}),
       );
 
       final discarded = sessions.discardPending();
@@ -433,7 +447,11 @@ void main() {
       expect(host.openListeners('a'), 1);
 
       host.calls.clear();
-      await sessions.trackLogin(host.clientOf('a'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('a'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
 
       expect(host.calls, contains('tom:a'));
       expect(host.openListeners('a'), 1);
@@ -456,7 +474,11 @@ void main() {
       host.failing.clear();
       host.calls.clear();
 
-      await sessions.trackLogin(host.clientOf('a'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('a'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       host.logIn('a');
       await sessions.onLoggedIn(host.clientOf('a'), LoginState.loggedIn);
 
@@ -495,7 +517,11 @@ void main() {
     /// A candidate that listens for its login, and the watch of a placeholder.
     Future<void> openSessions() async {
       await sessions.loginClient();
-      await sessions.trackLogin(host.clientOf('boot'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('boot'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       expect(host.openListeners('c1'), 1);
       expect(host.openListeners('boot'), 1);
     }
@@ -538,7 +564,11 @@ void main() {
       final failingHost = _FailingCancelHost();
       sessions = LoginSessions(failingHost);
       await sessions.loginClient();
-      await sessions.trackLogin(failingHost.clientOf('boot'), () async {});
+      await sessions.trackLogin(
+        failingHost.clientOf('boot'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       final uncaught = <Object>[];
 
       await runZonedGuarded(() async {
@@ -558,9 +588,20 @@ void main() {
     test('returns what the login returns and passes its error on', () async {
       final client = await sessions.loginClient();
 
-      expect(await sessions.trackLogin(client, () async => 7), 7);
+      expect(
+        await sessions.trackLogin(
+          client,
+          () async => 7,
+          loginType: LoginType.mLoginPassword,
+        ),
+        7,
+      );
       await expectLater(
-        sessions.trackLogin(client, () async => throw StateError('x')),
+        sessions.trackLogin(
+          client,
+          () async => throw StateError('x'),
+          loginType: LoginType.mLoginPassword,
+        ),
         throwsStateError,
       );
     });

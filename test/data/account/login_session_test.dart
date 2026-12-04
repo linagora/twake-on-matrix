@@ -88,7 +88,7 @@ void main() {
 
         final login = session.trackLogin<void>(() async {
           throw StateError('wrong password');
-        });
+        }, loginType: LoginType.mLoginPassword);
         expect(session.state, LoginSessionState.loggingIn);
         await expectLater(login, throwsStateError);
         await pumpEventQueue();
@@ -101,16 +101,40 @@ void main() {
       final session = await candidate();
       await session.dispose();
 
-      expect(() => session.trackLogin<void>(() async {}), throwsStateError);
+      expect(
+        () => session.trackLogin<void>(
+          () async {},
+          loginType: LoginType.mLoginPassword,
+        ),
+        throwsStateError,
+      );
     });
   });
 
   group('registering a candidate', () {
+    test('the ToM set-up gets the type of the login', () async {
+      final session = await candidate();
+      unawaited(
+        session.trackLogin<void>(
+          () async => host.logIn('c1'),
+          loginType: LoginType.mLoginToken,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(host.setUpLoginTypes, [LoginType.mLoginToken]);
+    });
+
     test(
       'loggingIn -> registering -> active, in order, then reports',
       () async {
         final session = await candidate();
-        unawaited(session.trackLogin<void>(() async => host.logIn('c1')));
+        unawaited(
+          session.trackLogin<void>(
+            () async => host.logIn('c1'),
+            loginType: LoginType.mLoginPassword,
+          ),
+        );
         await pumpEventQueue();
 
         expect(session.state, LoginSessionState.active);
@@ -638,12 +662,21 @@ void main() {
       await session.retryCleanup();
       expect(session.state, LoginSessionState.cleanupFailed);
 
-      expect(() => session.trackLogin<void>(() async {}), throwsStateError);
+      expect(
+        () => session.trackLogin<void>(
+          () async {},
+          loginType: LoginType.mLoginPassword,
+        ),
+        throwsStateError,
+      );
       expect(session.state, LoginSessionState.cleanupFailed);
 
       host.failing.clear();
       await session.retryCleanup();
-      await session.trackLogin<void>(() async {});
+      await session.trackLogin<void>(
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       expect(session.state, LoginSessionState.loggingIn);
     });
 
@@ -706,8 +739,18 @@ void main() {
       final session = await candidate();
       final first = Completer<void>();
       final second = Completer<void>();
-      unawaited(session.trackLogin<void>(() => first.future));
-      unawaited(session.trackLogin<void>(() => second.future));
+      unawaited(
+        session.trackLogin<void>(
+          () => first.future,
+          loginType: LoginType.mLoginPassword,
+        ),
+      );
+      unawaited(
+        session.trackLogin<void>(
+          () => second.future,
+          loginType: LoginType.mLoginPassword,
+        ),
+      );
 
       var disposed = false;
       final done = session.dispose().then((_) => disposed = true);
@@ -737,7 +780,12 @@ void main() {
         final session = await candidate();
         final login = Completer<void>();
         unawaited(
-          session.trackLogin<void>(() => login.future).catchError((_) {}),
+          session
+              .trackLogin<void>(
+                () => login.future,
+                loginType: LoginType.mLoginPassword,
+              )
+              .catchError((_) {}),
         );
 
         final disposed = session.dispose();
@@ -757,13 +805,21 @@ void main() {
         final session = await candidate();
         final login = Completer<void>();
         unawaited(
-          session.trackLogin<void>(() => login.future).catchError((_) {}),
+          session
+              .trackLogin<void>(
+                () => login.future,
+                loginType: LoginType.mLoginPassword,
+              )
+              .catchError((_) {}),
         );
         final disposed = session.dispose();
         var started = false;
 
         expect(
-          () => session.trackLogin<void>(() async => started = true),
+          () => session.trackLogin<void>(
+            () async => started = true,
+            loginType: LoginType.mLoginPassword,
+          ),
           throwsStateError,
         );
         login.completeError(StateError('wrong password'));
@@ -779,7 +835,12 @@ void main() {
       () async {
         final session = await candidate();
         final login = Completer<void>();
-        unawaited(session.trackLogin<void>(() => login.future));
+        unawaited(
+          session.trackLogin<void>(
+            () => login.future,
+            loginType: LoginType.mLoginPassword,
+          ),
+        );
 
         final disposed = session.dispose();
         host.loggedIn.add('c1');
@@ -968,7 +1029,13 @@ void main() {
       final session = await candidate();
       await logIn(session);
 
-      expect(() => session.trackLogin(() async {}), throwsStateError);
+      expect(
+        () => session.trackLogin(
+          () async {},
+          loginType: LoginType.mLoginPassword,
+        ),
+        throwsStateError,
+      );
     });
 
     test(

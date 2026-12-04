@@ -32,6 +32,7 @@ import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
 import 'package:twake_chat/domain/contact/sources/phonebook_resolver.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';
+import 'package:twake_chat/domain/contact/services/contact_sync_service.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
 import 'package:twake_chat/data/account/login_host.dart';
@@ -365,6 +366,20 @@ class _UserInfoOnlyEffects extends _ToMOnlyEffects {
 
 /// The switch effects that note the video call url the app holds when the
 /// user info, the first network step, starts.
+class _NoopContactSync extends Fake implements ContactSyncService {
+  @override
+  Future<void> refresh({bool resolvePhonebook = false}) async {}
+}
+
+/// The ToM set-up of a switch, then the read of its homeserver.
+class _ToMAndHomeserverEffects extends _ToMOnlyEffects {
+  _ToMAndHomeserverEffects(super.matrix);
+
+  @override
+  Future<void> loadHomeserverInfo(Client client, SwitchToken token) =>
+      matrix.loadHomeserverInfo(client, token);
+}
+
 class _DiscoveryEffects extends _ToMOnlyEffects {
   _DiscoveryEffects(super.matrix);
 
@@ -1074,39 +1089,51 @@ void main() {
     expect(client.onLoginStateChanged.listened, isTrue);
   });
 
-  testWidgets('the set-up of a login uses the authentication server of the '
-      'summary it is given, not the one the picker holds now', (tester) async {
+  testWidgets('the set-up of a login saves the authentication server of the '
+      'summary it is given and the type of the login', (tester) async {
     HomeserverSummary summaryWith(String issuer) => HomeserverSummary(
       discoveryInformation: DiscoveryInformation(
         mHomeserver: HomeserverInformation(
           baseUrl: Uri.parse('https://hs.example.com'),
         ),
         additionalProperties: {
+          ToMServerInformation.tomServerKey: {
+            'base_url': 'https://tom.example.com',
+            'server_name': 'example.com',
+          },
           'm.authentication': {'issuer': issuer},
         },
       ),
       versions: GetVersionsResponse(versions: ['r1.6.0']),
       loginFlows: [],
     );
-    final client = _BootClient('a', userID: '@a:s');
-    final harness = _Harness(tester, [client]);
+    final repository = _FakeToMConfigurationsRepository({});
+    _registerToM(repository);
+    final client = _ToMClient('a', userID: '@a:s');
+    final harness = _Harness(
+      tester,
+      [client],
+      overrides: [
+        federationConfigurationsRepositoryProvider.overrideWithValue(
+          _RecordingFederation(),
+        ),
+      ],
+    );
 
     await harness.run(() async {
       await harness.mount();
       harness.container
           .read(loginHomeserverSummaryProvider.notifier)
           .set(summaryWith('https://auth.picked'));
-      try {
-        await harness.matrix.setUpToMServicesInLogin(
-          client,
-          summaryWith('https://auth.of-the-login'),
-        );
-      } catch (_) {
-        // The rest of the set-up needs the app wiring that is missing here.
-      }
+      await harness.matrix.setUpToMServicesInLogin(
+        client,
+        summaryWith('https://auth.of-the-login'),
+        LoginType.mLoginToken,
+      );
     });
 
-    expect(harness.matrix.authUrl, 'https://auth.of-the-login');
+    expect(repository.saved['@a:s']?.authUrl, 'https://auth.of-the-login');
+    expect(repository.saved['@a:s']?.loginType, LoginType.mLoginToken);
   });
 
   testWidgets('MatrixState starts on the boot accounts that main overrode', (
@@ -1586,6 +1613,48 @@ void main() {
 
       expect(repository.saved.keys, ['@b:s']);
       expect(tomServer.baseUrl, 'https://tom.b');
+    });
+
+    testWidgets('keeps the login type stored when it rebuilds the ToM '
+        'configuration from the summary', (tester) async {
+      final repository = _FakeToMConfigurationsRepository({
+        '@b:s': ToMConfigurations(
+          tomServerInformation: ToMServerInformation(
+            baseUrl: Uri.parse('https://tom.old'),
+          ),
+          loginType: LoginType.mLoginToken,
+        ),
+      });
+      _registerToM(repository);
+      final harness = _Harness(
+        tester,
+        [
+          _ToMClient('a', userID: '@a:s', server: serverA),
+          _ToMClient('b', userID: '@b:s', server: serverB),
+        ],
+        overrides: [
+          federationConfigurationsRepositoryProvider.overrideWithValue(
+            _RecordingFederation(),
+          ),
+          phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+          contactSyncServiceProvider.overrideWith(
+            (ref, _) => _NoopContactSync(),
+          ),
+        ],
+      );
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _ToMAndHomeserverEffects.new,
+        );
+        harness.matrix.loginHomeserverSummary = _summaryWithToM(
+          'https://tom.b',
+          homeserver: serverB.toString(),
+        );
+        await tester.runAsync(() => coordinator.apply(harness.clients[1]));
+      });
+
+      expect(repository.saved['@b:s']?.loginType, LoginType.mLoginToken);
     });
   });
 
@@ -2291,35 +2360,6 @@ void main() {
       });
 
       expect(federation.saved, isEmpty);
-    });
-
-    testWidgets('a login without its own summary does not take the auth '
-        'server of the active account', (tester) async {
-      final client = _BootClient('a', userID: '@a:s');
-      final harness = _Harness(tester, [client]);
-
-      await harness.run(() async {
-        await harness.mount();
-        harness.matrix.loginHomeserverSummary = HomeserverSummary(
-          discoveryInformation: DiscoveryInformation(
-            mHomeserver: HomeserverInformation(
-              baseUrl: Uri.parse('https://hs.example.com'),
-            ),
-            additionalProperties: {
-              'm.authentication': {'issuer': 'https://auth.active'},
-            },
-          ),
-          versions: GetVersionsResponse(versions: ['r1.6.0']),
-          loginFlows: [],
-        );
-        try {
-          await harness.matrix.setUpToMServicesInLogin(client);
-        } catch (_) {
-          // The rest of the set-up needs the app wiring that is missing here.
-        }
-      });
-
-      expect(harness.matrix.authUrl, isNot('https://auth.active'));
     });
 
     testWidgets('retrying the pending removals retries the logout removals '
