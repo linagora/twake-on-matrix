@@ -294,6 +294,26 @@ void main() {
     expect(color, isNot(primary));
   });
 
+  testWidgets('the quoted bubble is white like a received bubble, with a '
+      'thin outline, like the web', (tester) async {
+    await pumpRow(tester, reply(), quotedEvent: quoted());
+
+    final colors = LinagoraSysColors.material();
+    final decoration =
+        tester.widget<DecoratedBox>(quotedBubble()).decoration as BoxDecoration;
+    expect(
+      decoration.color,
+      colors.onPrimary,
+      reason: 'not the white of a received bubble',
+    );
+    expect(
+      decoration.border,
+      Border.all(color: colors.onSurface.withValues(alpha: 0.09), width: 1),
+      reason: 'no 1 px outline',
+    );
+    expect(decoration.borderRadius, BorderRadius.circular(16));
+  });
+
   testWidgets('the quoted name appears in the caption only, never in blue', (
     tester,
   ) async {
