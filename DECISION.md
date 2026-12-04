@@ -945,7 +945,7 @@ Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
 
-## D52. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
+## D56. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
 
 - **What**: a private, end-to-end encrypted room where the user is the only
   member, to write notes and forward messages to, as Telegram's Saved Messages
