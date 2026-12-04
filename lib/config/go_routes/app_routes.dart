@@ -189,7 +189,9 @@ class HomeLoginRoute extends GoRouteData with $HomeLoginRoute, _LoginRoute {
 }
 
 class HomeTwakeWelcomeRoute extends GoRouteData with $HomeTwakeWelcomeRoute {
-  const HomeTwakeWelcomeRoute();
+  const HomeTwakeWelcomeRoute({this.sessionEnded = false});
+
+  final bool sessionEnded;
 
   @override
   FutureOr<String?> redirect(BuildContext context, GoRouterState state) =>
@@ -197,7 +199,7 @@ class HomeTwakeWelcomeRoute extends GoRouteData with $HomeTwakeWelcomeRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      _defaultPage(context, const TwakeWelcome());
+      _defaultPage(context, TwakeWelcome(sessionEnded: sessionEnded));
 }
 
 class HomeHomeserverPickerRoute extends GoRouteData
