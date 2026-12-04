@@ -18,6 +18,7 @@ import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart' show Provider;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/data/voice_message/repositories/voice_message_repository.provider.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
@@ -34,7 +35,6 @@ import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controlle
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/voice_autoplay_controller.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
@@ -256,7 +256,6 @@ void main() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     getIt
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(NetworkConnectionService(_OnlineConnectivity()))
       ..registerFactory(ChatGetPinnedEventsInteractor.new)
       ..registerFactory(PinnedEventsController.new)
       ..registerFactory(DeleteEventInteractor.new)
@@ -291,6 +290,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          connectivityProvider.overrideWithValue(_OnlineConnectivity()),
           activeMatrixClientProvider.overrideWithValue(client),
           voiceMessageRepositoryProvider.overrideWithValue(_Repository()),
           driveConfigProvider.overrideWithValue(

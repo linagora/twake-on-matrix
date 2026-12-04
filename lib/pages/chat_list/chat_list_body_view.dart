@@ -1,4 +1,5 @@
 import 'package:animations/animations.dart';
+import 'package:twake_chat/widgets/offline_banner/offline_banner.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_body_view_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_skeleton.dart';
@@ -79,6 +80,7 @@ class ChatListBodyView extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
+                        const OfflineBanner(),
                         const NotificationReminderBanner(),
                         Padding(
                           padding: ChatListBodyViewStyle.paddingIconSkeletons,
@@ -163,6 +165,7 @@ class ChatListBodyView extends StatelessWidget {
                           ),
                         ),
                       ),
+                    const SliverToBoxAdapter(child: OfflineBanner()),
                     const SliverToBoxAdapter(
                       child: NotificationReminderBanner(),
                     ),
@@ -176,10 +179,18 @@ class ChatListBodyView extends StatelessWidget {
                   ],
                 );
               }
-              if (controller.matrixState.waitForFirstSync) {
-                return _withHeader(const ChatListSkeleton());
-              }
-              return _withHeader(const SizedBox.shrink());
+              return _withHeader(
+                Column(
+                  children: [
+                    const OfflineBanner(),
+                    Expanded(
+                      child: controller.matrixState.waitForFirstSync
+                          ? const ChatListSkeleton()
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ),

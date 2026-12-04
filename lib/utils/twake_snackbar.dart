@@ -18,6 +18,24 @@ class TwakeSnackBarStyle {
 }
 
 class TwakeSnackBar {
+  static void showError(
+    BuildContext context,
+    String message, {
+    VoidCallback? onRetry,
+  }) {
+    show(
+      context,
+      message,
+      kind: TwakeToastKind.error,
+      action: onRetry == null
+          ? null
+          : TwakeToastAction(
+              label: L10n.of(context)!.retry,
+              onPressed: onRetry,
+            ),
+    );
+  }
+
   static void show(
     BuildContext context,
     String message, {
