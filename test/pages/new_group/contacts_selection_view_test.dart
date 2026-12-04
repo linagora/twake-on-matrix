@@ -7,6 +7,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:provider/provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -49,7 +50,10 @@ void main() {
     final matrix = _FakeMatrix(client);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [matrixClientProvider.overrideWithValue(client)],
+      overrides: [
+        matrixClientProvider.overrideWithValue(client),
+        activeMatrixClientProvider.overrideWithValue(null),
+      ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(

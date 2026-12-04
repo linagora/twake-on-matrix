@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
@@ -29,10 +30,12 @@ class ProfileBottomSheet extends ConsumerWidget {
     WidgetRef ref,
     String displayName,
   ) async {
-    final roomId = await ref
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: userId);
-    if (!context.mounted) return;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () =>
+          ref.read(findDirectChatUseCaseProvider).execute(contactMxId: userId),
+    );
+    if (!context.mounted || found.error != null) return;
+    final roomId = found.result;
     Navigator.of(context, rootNavigator: false).pop();
     if (roomId != null) {
       RoomRoute(roomid: roomId).go(outerContext);

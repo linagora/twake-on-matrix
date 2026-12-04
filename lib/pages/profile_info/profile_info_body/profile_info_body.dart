@@ -107,10 +107,13 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
 
   void openNewChat() async {
     if (user == null) return;
-    final roomId = await ref
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: user!.id);
-    if (!mounted) return;
+    final userId = user!.id;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () =>
+          ref.read(findDirectChatUseCaseProvider).execute(contactMxId: userId),
+    );
+    if (!mounted || found.error != null) return;
+    final roomId = found.result;
 
     if (roomId == null) {
       if (!PlatformInfos.isMobile && widget.onNewChatOpen != null) {

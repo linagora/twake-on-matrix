@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:dartz/dartz.dart' hide State;
@@ -295,10 +296,13 @@ class ChatProfileInfoController extends ConsumerState<ChatProfileInfo>
 
     final matrixId = presentationContact?.matrixId ?? user?.id;
     if (matrixId == null) return;
-    final roomId = await ref
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: matrixId);
-    if (!mounted) return;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => ref
+          .read(findDirectChatUseCaseProvider)
+          .execute(contactMxId: matrixId),
+    );
+    if (!mounted || found.error != null) return;
+    final roomId = found.result;
 
     if (roomId == null) {
       final extra = {
