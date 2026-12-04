@@ -944,3 +944,25 @@ promotes picks the build of the release tag by its version and build number.
 Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
+
+## D55. The owner can delete a group (decided by Johann, 2026-12-04)
+
+Matrix cannot delete a room: deleting a group empties and closes it. Neither a
+ticket nor the web client (Twake Space Chat) offers it; Johann chose the rules.
+
+- **Who**: in a group, not a direct chat or a space, a member at the Owner level
+  or above (the creator included) who may remove members and outranks every
+  other joined or invited member. A co-owner at the same level hides the action,
+  since Matrix forbids removing an equal.
+- **Where**: Group info › Edit › Danger zone, a red « Delete group » row under
+  « Leave group ».
+- **Confirmation**: « Delete this group? », « Everyone is removed from <name>
+  and the group disappears from your chats. This cannot be undone. », Cancel or
+  Delete.
+- **Steps**: the group turns invite-only and leaves the public directory; every
+  joined member is removed and every pending invitation revoked, without a
+  reason; the owner leaves and forgets it, and lands on the chat list.
+- **Members** see the owner remove them, as for any removal.
+- **A removal that fails** does not stop the others; the owner then stays in
+  the closed group with those left, and a toast says « Some members could not be
+  removed. Try again. ». Deleting again removes the rest.
