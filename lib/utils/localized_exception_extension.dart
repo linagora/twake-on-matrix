@@ -40,14 +40,7 @@ extension LocalizedExceptionExtension on Object {
         supportedVersions,
       );
     }
-    if (this case final FindDirectChatException e) {
-      return switch (e) {
-        InviteBackFailedException() => L10n.of(
-          context,
-        )!.noConnectionToTheServer,
-      };
-    }
-    if (this is SocketException) {
+    if (this is SocketException || this is InviteBackFailedException) {
       return L10n.of(context)!.noConnectionToTheServer;
     }
     if (this is String) return toString();
