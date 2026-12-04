@@ -55,9 +55,6 @@ class _FakeMatrixState extends Fake implements MatrixState {
       StreamController<ClientLoginStateEvent>.broadcast();
 
   @override
-  String? loginType;
-
-  @override
   Future<Client> getLoginClient() async {
     return loginClientRequests++ == 0 ? loginClient : retryClient;
   }
@@ -128,6 +125,7 @@ void main() {
     await pumpLogin(tester);
     await submitLogin(tester);
     expect(find.byType(ProgressDialog), findsOneWidget);
+    expect(sessions.loginTypes, [LoginType.mLoginPassword]);
 
     matrix.onClientLoginStateChanged.add(loginFailed());
     await tester.pump(const Duration(seconds: 1));

@@ -153,15 +153,22 @@ class LoginSessions {
   /// A live session is used at once. Replacing one that is not live waits
   /// until its listener is cancelled and its failed set-ups have been tried
   /// again, so the new login does not drop either.
-  Future<T> trackLogin<T>(Client client, Future<T> Function() login) {
+  Future<T> trackLogin<T>(
+    Client client,
+    Future<T> Function() login, {
+    required String loginType,
+  }) {
     final existing = _byId[client.clientName];
-    if (existing != null && existing.isLive) return existing.trackLogin(login);
-    return _trackOnPlaceholder(client, login);
+    if (existing != null && existing.isLive) {
+      return existing.trackLogin(login, loginType: loginType);
+    }
+    return _trackOnPlaceholder(client, login, loginType);
   }
 
   Future<T> _trackOnPlaceholder<T>(
     Client client,
     Future<T> Function() login,
+    String loginType,
   ) async {
     final existing = _byId[client.clientName];
     if (existing != null && !existing.isLive) {
@@ -169,7 +176,7 @@ class LoginSessions {
       await existing.relinquish();
       if (!existing.retainsWork) _replaced.remove(existing);
     }
-    return _sessionOf(client).trackLogin(login);
+    return _sessionOf(client).trackLogin(login, loginType: loginType);
   }
 
   /// The login state `loggedIn` of a client the app listens to (the boot

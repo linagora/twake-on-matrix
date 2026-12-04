@@ -12,7 +12,6 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:twake_chat/pages/connect/sso_login_state.dart';
@@ -67,8 +66,6 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
 
   String get signupUrl =>
       "${AppConfig.registrationUrl}?$postRegisteredRedirectUrlPathParams=${AppConfig.appOpenUrlScheme}://redirect&app=${AppConfig.appParameter}";
-
-  MatrixState get matrix => Matrix.of(context);
 
   late final LoginSessions _sessions;
 
@@ -162,7 +159,6 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
       );
       if (!mounted) return;
       final result = await handleTokenFromRegistrationSite(
-        matrix: matrix,
         sessions: sessions,
         uri: uri,
       );
