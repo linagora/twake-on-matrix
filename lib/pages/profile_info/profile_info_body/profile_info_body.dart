@@ -3,16 +3,16 @@ import 'dart:async';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
-import 'package:twake_chat/config/default_power_level_member.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/app_state/room/set_permission_level_state.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
-import 'package:twake_chat/domain/usecase/room/set_permission_level_interactor.dart';
+import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_state.dart';
 import 'package:twake_chat/pages/report/report_user_mixin.dart';
 import 'package:twake_chat/presentation/enum/profile_info/profile_info_body_enum.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
@@ -58,9 +58,9 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
 
   final ResponsiveUtils responsive = getIt.get<ResponsiveUtils>();
 
-  StreamSubscription? _setPermissionLevelSubscription;
-
   StreamSubscription? userInfoNotifierSub;
+
+  ProviderSubscription<TransferOwnershipState>? _transferOwnershipSubscription;
 
   final ValueNotifier<Either<Failure, Success>> userInfoNotifier =
       ValueNotifier<Either<Failure, Success>>(Right(GettingUserInfo()));
@@ -83,12 +83,19 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
       duration: const Duration(milliseconds: _animationDuration),
     );
     getUserInfoAction();
+    final roomId = user?.room.id;
+    if (roomId != null) {
+      _transferOwnershipSubscription = ref.listenManual(
+        transferOwnershipControllerProvider(roomId),
+        _onTransferOwnershipChanged,
+      );
+    }
   }
 
   @override
   void dispose() {
     userInfoNotifierSub?.cancel();
-    _setPermissionLevelSubscription?.cancel();
+    _transferOwnershipSubscription?.close();
     _avatarToggleTimer?.cancel();
     animationController.dispose();
     isExpandedAvatar.dispose();
@@ -264,77 +271,49 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
     );
   }
 
-  /// Transfer ownership of the room to the user
-  ///
-  /// Related to:
-  ///   [SetPermissionLevelInteractor] to set the user's power level to owner and the current user's power level to admin
-  ///   [DefaultPowerLevelMember] to get the power level of owner and admin
-  ///
   Future<void> transferOwnership() async {
-    if (user == null || user?.room == null) return;
+    final user = this.user;
+    if (user == null) return;
 
-    final L10n? translations = L10n.of(context);
-
-    await showConfirmAlertDialog(
+    final l10n = L10n.of(context)!;
+    final result = await showConfirmAlertDialog(
       context: context,
-      title: translations?.confirmTransferOwnership(user?.displayName ?? ''),
-      message: translations?.transferOwnershipDescription,
-      okLabel: translations?.confirm,
-      cancelLabel: translations?.cancel,
-    ).then((result) {
-      if (result == ConfirmResult.cancel) return;
+      title: l10n.confirmTransferOwnership(user.displayName ?? ''),
+      message: l10n.transferOwnershipDescription,
+      okLabel: l10n.confirm,
+      cancelLabel: l10n.cancel,
+    );
+    if (result == ConfirmResult.cancel || !mounted) return;
 
-      final Room room = user!.room;
-      _setPermissionLevelSubscription = getIt
-          .get<SetPermissionLevelInteractor>()
-          .execute(
-            room: room,
-            userPermissionLevels: {
-              user!: room.ownUser.powerLevel.level,
-              room.ownUser: room.getUserDefaultLevel(),
-            },
-          )
-          .listen(_handleSetPermissionState);
-    });
+    unawaited(
+      ref
+          .read(transferOwnershipControllerProvider(user.room.id).notifier)
+          .transfer(user.id),
+    );
   }
 
-  /// Handles the result state of a permission level change operation.
-  ///
-  void _handleSetPermissionState(Either<Failure, Success> state) {
-    state.fold(
-      (Failure failure) {
-        _setPermissionLevelSubscription?.cancel();
-        if (!mounted) return;
-        switch (failure) {
-          case SetPermissionLevelFailure():
-            TwakeDialog.hideLoadingDialog(context);
-            TwakeSnackBar.show(context, failure.exception.toString());
-
-          case NoPermissionFailure():
-            TwakeDialog.hideLoadingDialog(context);
-            TwakeSnackBar.show(
-              context,
-              L10n.of(context)!.permissionErrorChangeRole,
-            );
-          default:
-            break;
-        }
-      },
-      (Success success) {
-        switch (success) {
-          case SetPermissionLevelLoading():
-            TwakeDialog.showLoadingDialog(context);
-
-          case SetPermissionLevelSuccess():
-            _setPermissionLevelSubscription?.cancel();
-            if (!mounted) return;
-            TwakeDialog.hideLoadingDialog(context);
-            widget.onTransferOwnershipSuccess?.call();
-          default:
-            break;
-        }
-      },
-    );
+  void _onTransferOwnershipChanged(
+    TransferOwnershipState? previous,
+    TransferOwnershipState next,
+  ) {
+    switch (next) {
+      case TransferOwnershipBusy():
+        TwakeDialog.showLoadingDialog(context);
+      case TransferOwnershipDone():
+        TwakeDialog.hideLoadingDialog(context);
+        widget.onTransferOwnershipSuccess?.call();
+      case TransferOwnershipFailed(:final error):
+        TwakeDialog.hideLoadingDialog(context);
+        final l10n = L10n.of(context)!;
+        TwakeSnackBar.show(context, switch (error) {
+          RoomMembersPermissionDeniedException() =>
+            l10n.permissionErrorChangeRole,
+          RoomMembersFailedException() ||
+          RoomMembersNotBannedException() => l10n.oopsSomethingWentWrong,
+        });
+      case TransferOwnershipIdle():
+        break;
+    }
   }
 
   void onAvatarInfoTap() {
