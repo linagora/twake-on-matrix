@@ -72,6 +72,13 @@ final _options = [
     read: (preferences) => preferences.searchStyle.name,
     withOther: (p) => p.copyWith(searchStyle: ChatListSearchStyle.collapsing),
   ),
+  _Option(
+    'text size',
+    other: 'large',
+    choose: (controller) => controller.setTextSize(TextSize.large),
+    read: (preferences) => preferences.textSize.name,
+    withOther: (p) => p.copyWith(textSize: TextSize.large),
+  ),
 ];
 
 /// Every option set to its other choice.

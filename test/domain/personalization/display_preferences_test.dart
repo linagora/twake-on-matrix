@@ -82,5 +82,17 @@ void main() {
         'collapsing',
       ]);
     });
+
+    test('the text size is medium until the user picks another', () {
+      expect(const DisplayPreferencesState().textSize, TextSize.medium);
+    });
+
+    test('the text sizes are stored by these names, in this order', () {
+      expect(TextSize.values.map((size) => size.name), [
+        'small',
+        'medium',
+        'large',
+      ]);
+    });
   });
 }

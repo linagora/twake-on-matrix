@@ -9,7 +9,8 @@ enum PersonalizeStep {
   searchBar('search-bar'),
   seenStyle('seen-style'),
   composer('composer'),
-  align('align');
+  align('align'),
+  textSize('text-size');
 
   const PersonalizeStep(this.id);
 
@@ -24,6 +25,17 @@ enum PersonalizeStep {
     PersonalizeStep.density ||
     PersonalizeStep.order ||
     PersonalizeStep.seenStyle ||
+    PersonalizeStep.align ||
+    PersonalizeStep.textSize => true,
+  };
+
+  bool get isAskedAtLaunch => switch (this) {
+    PersonalizeStep.textSize => false,
+    PersonalizeStep.density ||
+    PersonalizeStep.order ||
+    PersonalizeStep.searchBar ||
+    PersonalizeStep.seenStyle ||
+    PersonalizeStep.composer ||
     PersonalizeStep.align => true,
   };
 }
@@ -38,13 +50,12 @@ List<PersonalizeStep> unseenSteps(Iterable<String> seen) {
   ];
 }
 
-/// The steps to ask: [unseenSteps] that apply to this width ([isWide]).
 List<PersonalizeStep> pendingSteps(
   Iterable<String> seen, {
   required bool isWide,
 }) => [
   for (final step in unseenSteps(seen))
-    if (step.isAskedOn(isWide: isWide)) step,
+    if (step.isAskedAtLaunch && step.isAskedOn(isWide: isWide)) step,
 ];
 
 /// [seen] with the ids of [shown], each id once. The ids of a newer version

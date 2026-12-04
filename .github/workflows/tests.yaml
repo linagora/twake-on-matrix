@@ -24,6 +24,9 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@v4
 
+      - name: Test the scripts
+        run: python3 -m unittest discover -s scripts/tests -v
+
       - name: Setup flutter
         uses: subosito/flutter-action@v2
         with:

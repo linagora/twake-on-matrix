@@ -793,6 +793,11 @@ With the compact density, only the tiles of the Settings root menu (the left
 column on a wide screen) become compact. Security and every other Settings
 sub-page keep the comfortable tiles. Decided by Clément, 2026-12-02.
 
+Text size is an option of Settings › Personalization on every screen: Small,
+Medium (the default) or Large, 0.9, 1 and 1.15 times the text of the whole app,
+on top of the system text size, as Twake Space Chat does (its D261). It is kept
+on the device and not asked at launch.
+
 Out of scope: dark mode (a later step, id `theme` kept).
 
 ## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
@@ -918,6 +923,14 @@ same width on every tab, even on a narrow phone. Only the selected tab changes.
 The tabs always leave room for the round search button of D37, which only the
 Chats tab shows, so they are as wide on Contacts, Activity and Settings as on
 Chats, whether the button is shown or not.
+
+## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
+
+With the app lock on, a call rings above the app's PIN screen, like the
+phone's own call app over the phone's lock. « Answer » opens the call without
+the app PIN: the call screen shows no chat. When the call ends, the PIN screen
+is back. « Answer » from a locked phone still asks to unlock the phone first
+(D41).
 
 ## D50. Nightlies use the current tester groups, and a bot posts their notes (decided by Clément, 2026-12-03)
 

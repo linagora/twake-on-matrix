@@ -37,11 +37,9 @@ class _AdaptiveScaffoldPrimaryNavigationState
   Client get client => ref.read(matrixClientProvider);
 
   void _getCurrentProfile(Client client) async {
-    // SDK access goes through Riverpod (transitional container read).
-    final data = await ProviderScope.containerOf(
-      context,
-      listen: false,
-    ).read(matrixUserProfileProvider(client.userID!).future);
+    final data = await ref.read(
+      matrixUserProfileProvider(client.userID!).future,
+    );
     final profile = data.toProfile(client.userID!);
     Logs().d(
       'AdaptiveScaffoldPrimaryNavigation::_getCurrentProfile() - currentProfile: $profile',

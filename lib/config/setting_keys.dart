@@ -36,6 +36,7 @@ abstract class SettingKeys {
   static const String seenStyle = 'chat.twake.seen_style';
   static const String composerStyle = 'chat.twake.composer_style';
   static const String bubbleAlign = 'chat.twake.bubble_align';
+  static const String textSize = 'chat.twake.text_size';
 
   /// A call rang this device from a push: Android 14 may have shown it
   /// without the full screen.

@@ -33,7 +33,9 @@ class ChatDetailsDownloadingFileTile extends StatelessWidget {
         fileType: fileType,
         downloadFileStateNotifier: downloadFileStateNotifier,
         child: Container(
-          height: ChatDetailsFileTileStyle.tileHeight,
+          constraints: BoxConstraints(
+            minHeight: ChatDetailsFileTileStyle.tileHeight,
+          ),
           padding: ChatDetailsFileTileStyle.bodyPadding,
           decoration: BoxDecoration(
             border: Border(
@@ -46,9 +48,11 @@ class ChatDetailsDownloadingFileTile extends StatelessWidget {
           child: Padding(
             padding: ChatDetailsFileTileStyle.bodyChildPadding,
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 RichText(
+                  textScaler: MediaQuery.textScalerOf(context),
                   maxLines: ChatDetailsFileTileStyle.downloadFilenameMaxLines,
                   text: TextSpan(
                     text: filename,
@@ -59,7 +63,9 @@ class ChatDetailsDownloadingFileTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (sizeString != null)
-                  Expanded(
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
                     child: TextInformationOfFile(
                       value: sizeString!,
                       style: ChatDetailsFileTileStyle().textInformationStyle(

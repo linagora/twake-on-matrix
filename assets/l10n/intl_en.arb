@@ -3825,6 +3825,61 @@
     "type": "text",
     "placeholders": {}
   },
+  "translateMessage": "Translate",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Translate into",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Translating…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Translated by Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Show original",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateTitle": "Translate received messages automatically",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "The text of the messages you receive goes to Scribe, the AI of your workplace. Never in encrypted conversations. The first manual “Translate” signs you in.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Translate into",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Couldn't change automatic translation. Try again.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Couldn't translate this message. Try again.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "No connection. The message wasn't translated.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callLineIncoming": "Incoming call",
   "@callLineIncoming": {
     "type": "text",
@@ -3984,6 +4039,26 @@
   },
   "bubbleAlignLeft": "All on the left",
   "@bubbleAlignLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeTextSizeQuestion": "How large should the text be?",
+  "@personalizeTextSizeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeSmall": "Small",
+  "@textSizeSmall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeMedium": "Medium",
+  "@textSizeMedium": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeLarge": "Large",
+  "@textSizeLarge": {
     "type": "text",
     "placeholders": {}
   },
