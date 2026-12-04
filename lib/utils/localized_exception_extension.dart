@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
 
@@ -38,6 +39,13 @@ extension LocalizedExceptionExtension on Object {
         supportedVersions,
         supportedVersions,
       );
+    }
+    if (this case final FindDirectChatException e) {
+      return switch (e) {
+        InviteBackFailedException() => L10n.of(
+          context,
+        )!.noConnectionToTheServer,
+      };
     }
     if (this is SocketException) {
       return L10n.of(context)!.noConnectionToTheServer;
