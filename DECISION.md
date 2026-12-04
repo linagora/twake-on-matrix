@@ -1140,7 +1140,7 @@ now reads the Markdown of a message as the web client does:
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
 
-## D52. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
+## D56. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
 
 - **What**: a private, end-to-end encrypted room where the user is the only
   member, to write notes and forward messages to, as Telegram's Saved Messages
