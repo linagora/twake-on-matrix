@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/file_info/file_info.dart';
 import 'package:twake_chat/domain/model/file_info/image_file_info.dart';
@@ -35,6 +36,28 @@ class _FakeImagePickerPlatform extends ImagePickerPlatform {
     if (error != null) throw error!;
     return media;
   }
+}
+
+class _FakeFilePicker extends FilePicker {
+  _FakeFilePicker(this.files);
+
+  final List<PlatformFile> files;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async => FilePickerResult(files);
 }
 
 class _FakePathProvider extends PathProviderPlatform {
@@ -533,6 +556,36 @@ void main() {
           inReplyTo: anyNamed('inReplyTo'),
         ),
       );
+    });
+  });
+
+  group('sendFileAction', () {
+    testWidgets('sends the picked files as copies made for the send', (
+      tester,
+    ) async {
+      FilePicker.platform = _FakeFilePicker([
+        PlatformFile(
+          name: 'doc.pdf',
+          path: 'cache/file_picker/1/doc.pdf',
+          size: 3,
+        ),
+      ]);
+
+      await withContext(tester, (context) async {
+        mixin.sendFileAction(context, room: room, popContext: false);
+        await tester.pump();
+      });
+
+      final captured =
+          verify(
+                uploadManager.uploadFileMobile(
+                  room: room,
+                  fileInfos: captureAnyNamed('fileInfos'),
+                  copiedForSend: true,
+                ),
+              ).captured.single
+              as List<FileInfo>;
+      expect(captured.single.filePath, 'cache/file_picker/1/doc.pdf');
     });
   });
 }

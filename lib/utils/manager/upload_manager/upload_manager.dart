@@ -403,6 +403,7 @@ class UploadManager {
     String? batchId,
     ThreadSendTarget? thread,
     FileInfo? fileInfo,
+    bool copiedForSend = false,
   }) {
     final uploadController = BehaviorSubject<Either<Failure, Success>>();
 
@@ -424,6 +425,7 @@ class UploadManager {
       fileInfo: fileInfo is PendingFileInfo || fileInfo?.filePath == null
           ? null
           : fileInfo,
+      copiedForSend: copiedForSend,
     );
   }
 
@@ -631,6 +633,7 @@ class UploadManager {
     String? caption,
     Event? inReplyTo,
     ThreadSendTarget? thread,
+    bool copiedForSend = false,
   }) async {
     final batchId = _batchStamp.newBatchIdFor(fileInfos.length);
 
@@ -656,6 +659,7 @@ class UploadManager {
         batchId: batchId,
         thread: thread,
         fileInfo: fileValue,
+        copiedForSend: copiedForSend,
       );
 
       final sentDate = _eventIdMapUploadFileInfo[txid]?.createdAt;
@@ -785,7 +789,7 @@ class UploadManager {
     if (fileInfo is PendingFileInfo) {
       unawaited(_queueWhenReady(job, fileInfo));
     } else {
-      _queueSend(job, fileInfo, saved: false);
+      _queueSend(job, fileInfo, saved: info?.copiedForSend ?? false);
     }
   }
 
