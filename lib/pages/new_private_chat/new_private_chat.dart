@@ -18,6 +18,8 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 
 class NewPrivateChat extends ConsumerStatefulWidget {
   const NewPrivateChat({super.key});
@@ -85,8 +87,24 @@ class NewPrivateChatScreenState extends ConsumerState<NewPrivateChat>
     );
   }
 
-  void _onStateChanged(NewPrivateChatState? _, NewPrivateChatState next) {
+  void openSavedMessages() => unawaited(
+    ref
+        .read(newPrivateChatControllerProvider.notifier)
+        .openSavedMessages(name: L10n.of(context)!.savedMessagesRoom),
+  );
+
+  void _onStateChanged(
+    NewPrivateChatState? previous,
+    NewPrivateChatState next,
+  ) {
+    if (previous is NewPrivateChatOpeningSavedMessages) {
+      TwakeDialog.hideLoadingDialog(context);
+    }
     switch (next) {
+      case NewPrivateChatOpeningSavedMessages():
+        TwakeDialog.showLoadingDialog(context);
+      case NewPrivateChatSavedMessagesFailed():
+        TwakeSnackBar.show(context, L10n.of(context)!.savedMessagesRoomFailed);
       case NewPrivateChatRoom(:final roomId):
         RoomRoute(roomid: roomId).push(context);
       case NewPrivateChatDraft(:final matrixId, :final displayName):

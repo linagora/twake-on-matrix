@@ -4198,5 +4198,15 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages. Try again.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
   }
 }

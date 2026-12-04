@@ -10,13 +10,22 @@ import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/repository/forward/forward_repository.provider.dart';
 import 'package:twake_chat/domain/repository/forward/forward_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/pages/forward/forward.dart';
+import 'package:twake_chat/pages/forward/forward_saved_messages_tile.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 
 import '../../providers/fake_active_account.dart';
 import 'forward_screen_test.mocks.dart';
+
+class _FakeOpenSavedMessagesRoomUseCase extends Fake
+    implements OpenSavedMessagesRoomUseCase {
+  @override
+  Future<String> execute({required String name}) async => '!saved:example.com';
+}
 
 @GenerateNiceMocks([MockSpec<ForwardRepository>()])
 void main() {
@@ -43,6 +52,9 @@ void main() {
       ProviderScope(
         overrides: [
           forwardRepositoryProvider.overrideWithValue(mockRepository),
+          openSavedMessagesRoomUseCaseProvider.overrideWithValue(
+            _FakeOpenSavedMessagesRoomUseCase(),
+          ),
           ...activeAccountOverrides(null),
         ],
         child: MaterialApp(
@@ -237,5 +249,56 @@ void main() {
     expect(find.byType(ProgressDialog), findsNothing);
     expect(find.byType(Forward), findsNothing);
     expect(find.text(l10n.forwardedToChats(2)), findsOneWidget);
+  });
+
+  testWidgets('savedMessages_whenSelected_offersToSend', (tester) async {
+    // Arrange
+    final l10n = await pumpForwardScreen(tester);
+    final sendButtonBefore = find.byTooltip(l10n.send).evaluate().length;
+
+    // Act
+    await tester.tap(find.text(l10n.savedMessagesRoom));
+    await tester.pump();
+
+    // Assert
+    expect(sendButtonBefore, 0);
+    expect(find.byTooltip(l10n.send), findsOneWidget);
+  });
+
+  testWidgets('savedMessages_whenTheSearchDoesNotMatch_isHidden', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpForwardScreen(tester);
+
+    // Act
+    screen(tester).searchTextEditingController.text = 'alice';
+    await tester.pump();
+
+    // Assert
+    expect(find.byType(ForwardSavedMessagesTile), findsNothing);
+  });
+
+  testWidgets('forward_toSavedMessages_sendsToTheSavedMessagesRoom', (
+    tester,
+  ) async {
+    // Arrange
+    final l10n = await pumpForwardScreen(tester);
+    answerSends(() async {});
+    selectRooms(tester);
+    await tester.tap(find.text(l10n.savedMessagesRoom));
+    await tester.pump();
+
+    // Act
+    screen(tester).forwardAction();
+    await settleSend(tester);
+
+    // Assert
+    verify(
+      mockRepository.sendMessage(
+        roomId: '!saved:example.com',
+        content: message,
+      ),
+    ).called(1);
   });
 }
