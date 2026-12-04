@@ -1291,7 +1291,7 @@ call thread (« Meeting started at 14:32 ») as the only card of the call;
 Twake Chat shows both. A ring now moves its chat to the top of the list, as
 the SDK picks the last event of a room by its type.
 
-## D52. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
+## D56. « Saved messages »: a conversation with yourself (proposed by Johann, 2026-12-04)
 
 - **What**: a private, end-to-end encrypted room where the user is the only
   member, to write notes and forward messages to, as Telegram's Saved Messages
