@@ -1725,6 +1725,7 @@ class ChatController extends ConsumerState<Chat>
         : (albumEvents ?? [event]).myReactionsIn(timeline);
     try {
       await toggleReaction(
+        room: event.room,
         emoji: emoji,
         myReactions: myReactions,
         sendReaction: () =>
