@@ -3,135 +3,70 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/saved_messages_room/datasources_impl/saved_messages_room_datasource_impl.dart';
 import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
 
-class _FakeRoom extends Fake implements Room {
-  _FakeRoom(this.id, this.membership);
+import 'saved_messages_room_datasource_impl_test.mocks.dart';
 
-  @override
-  final String id;
-  @override
-  final Membership membership;
-}
-
-class _FakeClient extends Fake implements Client {
-  final knownRooms = <String, Room>{};
-  final serverMembership = <String, String>{};
-  final syncedOnWait = <String, Room>{};
-  Map<String, Object?>? serverAccountData;
-  Object? accountDataError;
-  final writes = <Map<String, Object?>>[];
-  final calls = <String>[];
-  Map<String, Object?>? createdEncryption;
-  final _syncs = CachedStreamController<SyncUpdate>();
-
-  @override
-  final accountData = <String, BasicEvent>{};
-
-  @override
-  String? get userID => '@me:server';
-
-  @override
-  Future<void> get roomsLoading async {}
-
-  @override
-  Future<void>? get accountDataLoading async {}
-
-  @override
-  CachedStreamController<SyncUpdate> get onSync => _syncs;
-
-  @override
-  Room? getRoomById(String id) => knownRooms[id];
-
-  @override
-  Future<Map<String, Object?>> getAccountData(String userId, String type) {
-    final error = accountDataError;
-    if (error != null) return Future.error(error);
-    final content = serverAccountData;
-    if (content == null) {
-      return Future.error(
-        MatrixException.fromJson({'errcode': 'M_NOT_FOUND', 'error': ''}),
-      );
-    }
-    return Future.value(content);
-  }
-
-  @override
-  Future<void> setAccountData(
-    String userId,
-    String type,
-    Map<String, Object?> content,
-  ) async {
-    calls.add('setAccountData:$type');
-    writes.add(content);
-  }
-
-  @override
-  Future<Map<String, Object?>> getRoomStateWithKey(
-    String roomId,
-    String eventType,
-    String stateKey, {
-    Format? format,
-  }) async {
-    final membership = serverMembership[roomId];
-    if (membership == null) {
-      throw MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': ''});
-    }
-    return {'membership': membership};
-  }
-
-  @override
-  Future<SyncUpdate> waitForRoomInSync(
-    String roomId, {
-    bool join = false,
-    bool invite = false,
-    bool leave = false,
-  }) {
-    final room = syncedOnWait[roomId];
-    if (room == null) return Completer<SyncUpdate>().future;
-    knownRooms[roomId] = room;
-    return Future.value(SyncUpdate(nextBatch: ''));
-  }
-
-  @override
-  Future<String> createGroupChat({
-    String? groupName,
-    bool? enableEncryption,
-    List<String>? invite,
-    CreateRoomPreset preset = CreateRoomPreset.privateChat,
-    List<StateEvent>? initialState,
-    Visibility? visibility,
-    HistoryVisibility? historyVisibility,
-    bool waitForSync = true,
-    bool groupCall = false,
-    bool federated = true,
-    Map<String, dynamic>? powerLevelContentOverride,
-  }) async {
-    calls.add(
-      'createGroupChat:$groupName:$enableEncryption:${preset.name}:'
-      '${invite ?? []}',
-    );
-    return '!new:server';
-  }
-
-  @override
-  Future<void> leaveRoom(String roomId, {String? reason}) async =>
-      calls.add('leave:$roomId');
-
-  @override
-  Future<void> forgetRoom(String roomId) async => calls.add('forget:$roomId');
-}
-
+@GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
 void main() {
   const type = SavedMessagesRoomDatasourceImpl.accountDataType;
   const roomId = '!saved:server';
+  const userId = '@me:server';
 
-  late _FakeClient client;
+  late MockClient client;
+  late Map<String, Room> knownRooms;
+  late Map<String, BasicEvent> syncedAccountData;
+  late CachedStreamController<SyncUpdate> syncs;
   late SavedMessagesRoomDatasourceImpl datasource;
 
+  Room roomWith(Membership membership) {
+    final room = MockRoom();
+    when(room.membership).thenReturn(membership);
+    return room;
+  }
+
+  MatrixException matrixError(MatrixError error) =>
+      MatrixException.fromJson({'errcode': error.name, 'error': ''});
+
+  void storeOnServer(Map<String, Object?> content) => when(
+    client.getAccountData(userId, type),
+  ).thenAnswer((_) async => content);
+
+  void joinOnServer(Membership membership) => when(
+    client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
+  ).thenAnswer((_) async => {'membership': membership.name});
+
   setUp(() {
-    client = _FakeClient();
+    client = MockClient();
+    knownRooms = {};
+    syncedAccountData = {};
+    syncs = CachedStreamController<SyncUpdate>();
+    when(client.userID).thenReturn(userId);
+    when(client.roomsLoading).thenAnswer((_) async {});
+    when(client.accountData).thenReturn(syncedAccountData);
+    when(client.onSync).thenReturn(syncs);
+    when(
+      client.getRoomById(any),
+    ).thenAnswer((call) => knownRooms[call.positionalArguments.first]);
+    when(
+      client.getAccountData(any, any),
+    ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_NOT_FOUND)));
+    when(
+      client.getRoomStateWithKey(any, any, any),
+    ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_FORBIDDEN)));
+    when(
+      client.waitForRoomInSync(any, join: anyNamed('join')),
+    ).thenAnswer((_) => Completer<SyncUpdate>().future);
+    when(
+      client.createGroupChat(
+        groupName: anyNamed('groupName'),
+        enableEncryption: anyNamed('enableEncryption'),
+        preset: anyNamed('preset'),
+      ),
+    ).thenAnswer((_) async => '!new:server');
     datasource = SavedMessagesRoomDatasourceImpl(
       client,
       syncTimeout: const Duration(milliseconds: 10),
@@ -144,19 +79,21 @@ void main() {
     });
 
     test('fetchRoomId_whenARoomIsStored_returnsIt', () async {
-      client.serverAccountData = {'room_id': roomId};
+      storeOnServer({'room_id': roomId});
 
       expect(await datasource.fetchRoomId(), roomId);
     });
 
     test('fetchRoomId_whenTheContentIsNotARoomId_returnsNull', () async {
-      client.serverAccountData = {'room_id': 'not a room'};
+      storeOnServer({'room_id': 'not a room'});
 
       expect(await datasource.fetchRoomId(), isNull);
     });
 
     test('fetchRoomId_whenTheServerFails_throwsATypedFailure', () async {
-      client.accountDataError = Exception('offline');
+      when(
+        client.getAccountData(userId, type),
+      ).thenAnswer((_) => Future.error(Exception('offline')));
 
       await expectLater(
         datasource.fetchRoomId(),
@@ -167,13 +104,13 @@ void main() {
 
   group('isUsable', () {
     test('isUsable_whenJoinedLocally_isTrue', () async {
-      client.knownRooms[roomId] = _FakeRoom(roomId, Membership.join);
+      knownRooms[roomId] = roomWith(Membership.join);
 
       expect(await datasource.isUsable(roomId), isTrue);
     });
 
     test('isUsable_whenLeftLocally_isFalse', () async {
-      client.knownRooms[roomId] = _FakeRoom(roomId, Membership.leave);
+      knownRooms[roomId] = roomWith(Membership.leave);
 
       expect(await datasource.isUsable(roomId), isFalse);
     });
@@ -183,21 +120,23 @@ void main() {
     });
 
     test('isUsable_whenJoinedOnServerAndSynced_isTrue', () async {
-      client
-        ..serverMembership[roomId] = 'join'
-        ..syncedOnWait[roomId] = _FakeRoom(roomId, Membership.join);
+      joinOnServer(Membership.join);
+      when(client.waitForRoomInSync(roomId, join: true)).thenAnswer((_) async {
+        knownRooms[roomId] = roomWith(Membership.join);
+        return SyncUpdate(nextBatch: '');
+      });
 
       expect(await datasource.isUsable(roomId), isTrue);
     });
 
     test('isUsable_whenJoinedOnServerButNeverSynced_isFalse', () async {
-      client.serverMembership[roomId] = 'join';
+      joinOnServer(Membership.join);
 
       expect(await datasource.isUsable(roomId), isFalse);
     });
 
     test('isUsable_whenLeftOnServer_isFalse', () async {
-      client.serverMembership[roomId] = 'leave';
+      joinOnServer(Membership.leave);
 
       expect(await datasource.isUsable(roomId), isFalse);
     });
@@ -207,24 +146,25 @@ void main() {
     final created = await datasource.createRoom(name: 'Saved messages');
 
     expect(created, '!new:server');
-    expect(client.calls, [
-      'createGroupChat:Saved messages:true:${CreateRoomPreset.privateChat.name}:[]',
-    ]);
+    verify(
+      client.createGroupChat(
+        groupName: 'Saved messages',
+        enableEncryption: true,
+        preset: CreateRoomPreset.privateChat,
+      ),
+    ).called(1);
   });
 
   test('saveRoomId_always_writesTheRoomIdUnderTheTwakeType', () async {
     await datasource.saveRoomId(roomId);
 
-    expect(client.calls, ['setAccountData:$type']);
-    expect(client.writes, [
-      {'room_id': roomId},
-    ]);
+    verify(client.setAccountData(userId, type, {'room_id': roomId})).called(1);
   });
 
   test('discardRoom_always_leavesThenForgets', () async {
     await datasource.discardRoom(roomId);
 
-    expect(client.calls, ['leave:$roomId', 'forget:$roomId']);
+    verifyInOrder([client.leaveRoom(roomId), client.forgetRoom(roomId)]);
   });
 
   test('watchRoomId_whenTheAccountDataSyncs_emitsTheNewRoom', () async {
@@ -232,19 +172,11 @@ void main() {
     final subscription = datasource.watchRoomId().listen(emitted.add);
     await pumpEventQueue();
 
-    client.accountData[type] = BasicEvent(
-      type: type,
-      content: {'room_id': roomId},
-    );
-    client.onSync.add(
-      SyncUpdate(
-        nextBatch: '',
-        accountData: [
-          BasicEvent(type: type, content: {'room_id': roomId}),
-        ],
-      ),
-    );
-    client.onSync.add(SyncUpdate(nextBatch: ''));
+    final event = BasicEvent(type: type, content: {'room_id': roomId});
+    syncedAccountData[type] = event;
+    syncs
+      ..add(SyncUpdate(nextBatch: '', accountData: [event]))
+      ..add(SyncUpdate(nextBatch: ''));
     await pumpEventQueue();
     await subscription.cancel();
 

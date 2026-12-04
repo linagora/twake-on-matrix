@@ -28,7 +28,9 @@ class OpenSavedMessagesRoomUseCase {
 
   Future<String?> _otherUsableRoom(String created, {String? ignored}) async {
     final latest = await _repository.fetchRoomId();
-    if (latest == null || latest == created || latest == ignored) return null;
+    if (latest == null) return null;
+    final isAlreadyKnown = latest == created || latest == ignored;
+    if (isAlreadyKnown) return null;
     return await _repository.isUsable(latest) ? latest : null;
   }
 
