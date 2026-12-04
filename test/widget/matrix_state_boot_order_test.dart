@@ -130,7 +130,12 @@ class _BootClient extends FakeAccountClient {
   final _onSyncStatus = _ListenedController<SyncStatusUpdate>();
   final _onToDeviceEvent = CachedStreamController<ToDeviceEvent>();
   final _onSync = CachedStreamController<SyncUpdate>();
+  final _onSessionCleared = CachedStreamController<SessionClearReason>();
   final _httpClient = http.Client();
+
+  @override
+  CachedStreamController<SessionClearReason> get onSessionCleared =>
+      _onSessionCleared;
 
   @override
   set backgroundSync(bool _) {}
@@ -1954,6 +1959,58 @@ void main() {
       expect(harness.container.read(activeMatrixClientProvider), isNull);
       expect(coordinator.isAppliedTo(last), isFalse);
       expect(effects.applied, isEmpty);
+    });
+
+    for (final (reason, ended) in [
+      (SessionClearReason.unknownToken, true),
+      (SessionClearReason.softLogoutRefreshFailed, true),
+      (SessionClearReason.logout, false),
+    ]) {
+      testWidgets('the last logout after a ${reason.name} clear tells the '
+          'welcome screen whether the server ended the session', (
+        tester,
+      ) async {
+        final last = _BootClient('a', userID: '@a:s');
+        final harness = _handoverHarness(tester, [last]);
+
+        await harness.run(() async {
+          await _recordedSwitch(harness);
+          last.onSessionCleared.add(reason);
+          await _logoutAndWait(
+            harness,
+            last,
+            () => harness.container.read(accountsProvider) is! Active,
+          );
+        });
+
+        final uri = TwakeApp.router.routeInformationProvider.value.uri;
+        expect(uri.path, '/home/twakeWelcome');
+        expect(uri.queryParameters['session-ended'], ended ? 'true' : isNull);
+      });
+    }
+
+    testWidgets('an account whose session the server ended is named in the '
+        'logout toast', (tester) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @a:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness);
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () => recorded.coordinator.isAppliedTo(hand.next),
+        );
+        await _pumpUntil(
+          hand.harness,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
     });
 
     testWidgets('the last logout deletes the downloaded files', (tester) async {

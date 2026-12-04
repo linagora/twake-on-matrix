@@ -944,3 +944,20 @@ promotes picks the build of the release tag by its version and build number.
 Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
+
+## D57. A session the server ended says so (proposed by Johann, 2026-12-04)
+
+When the server ends the session (its access token is refused and cannot be
+refreshed), the app no longer goes back to the welcome screen without a word.
+
+- Last account: the welcome screen shows an error toast « Your session has
+  ended on the server. Sign in again to continue. » with « Sign in ». It
+  stays until closed (D43). The text is the web client's (Twake Space Chat,
+  `login.sessionEnded`).
+- One of several accounts: the logout toast names the account: « Your
+  session for @user:server has ended on the server. Sign in again to
+  continue. »
+- A logout by the user is unchanged.
+
+Keeping unsent messages and downloads before the wipe needs its own product
+decision and is not part of this one.

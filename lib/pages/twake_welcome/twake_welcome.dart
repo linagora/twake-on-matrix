@@ -10,6 +10,7 @@ import 'package:twake_chat/pages/twake_welcome/twake_welcome_view.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,9 @@ class TwakeWelcomeArg extends Equatable {
 class TwakeWelcome extends ConsumerStatefulWidget {
   final TwakeWelcomeArg? arg;
 
-  const TwakeWelcome({super.key, this.arg});
+  final bool sessionEnded;
+
+  const TwakeWelcome({super.key, this.arg, this.sessionEnded = false});
 
   @override
   ConsumerState<TwakeWelcome> createState() => TwakeWelcomeController();
@@ -73,6 +76,26 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
   void initState() {
     super.initState();
     _sessions = ref.read(loginSessionsProvider);
+    if (widget.sessionEnded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showSessionEnded();
+      });
+    }
+  }
+
+  void _showSessionEnded() {
+    final l10n = L10n.of(context)!;
+    TwakeSnackBar.show(
+      context,
+      l10n.sessionEndedOnServer,
+      kind: TwakeToastKind.error,
+      action: TwakeToastAction(
+        label: l10n.signIn,
+        onPressed: AppConfig.isSaasPlatForm
+            ? onClickSignIn
+            : goToHomeserverPicker,
+      ),
+    );
   }
 
   @override
