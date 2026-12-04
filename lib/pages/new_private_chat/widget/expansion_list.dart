@@ -26,6 +26,7 @@ class ExpansionList extends StatelessWidget {
   final Function() goToNewGroupChat;
   final Function() goToNewFeed;
   final Function() goToNewSpace;
+  final VoidCallback openSavedMessages;
   final Function(BuildContext context, PresentationContact contact)
   onExternalContactTap;
   final Function(BuildContext context, PresentationContact contact)
@@ -43,6 +44,7 @@ class ExpansionList extends StatelessWidget {
     required this.goToNewGroupChat,
     required this.goToNewFeed,
     required this.goToNewSpace,
+    required this.openSavedMessages,
     required this.onExternalContactTap,
     required this.onContactTap,
     required this.textEditingController,
@@ -221,6 +223,7 @@ class ExpansionList extends StatelessWidget {
       _NewGroupButton(onPressed: goToNewGroupChat),
       _NewFeedButton(onPressed: goToNewFeed),
       _NewSpaceButton(onPressed: goToNewSpace),
+      _SavedMessagesButton(onPressed: openSavedMessages),
       if (PlatformInfos.isMobile)
         _CreateContactButton(onPressed: goToCreateContact),
     ];
@@ -320,6 +323,22 @@ class _NewSpaceButton extends StatelessWidget {
       onPressed: onPressed,
       iconData: Icons.view_in_ar,
       text: L10n.of(context)!.newSpace,
+    );
+  }
+}
+
+class _SavedMessagesButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const _SavedMessagesButton({required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return _IconTextTileButton(
+      context: context,
+      onPressed: onPressed,
+      iconData: Icons.bookmark_outline,
+      text: L10n.of(context)!.savedMessagesRoom,
     );
   }
 }

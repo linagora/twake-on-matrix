@@ -17,13 +17,20 @@ class ChatListItemTitle extends StatelessWidget with ChatListItemMixin {
 
   final DateTime? originServerTs;
 
-  const ChatListItemTitle({super.key, required this.room, this.originServerTs});
+  final String? displayName;
+
+  const ChatListItemTitle({
+    super.key,
+    required this.room,
+    this.originServerTs,
+    this.displayName,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final displayName = room.getLocalizedDisplayname(
-      MatrixLocals(L10n.of(context)!),
-    );
+    final displayName =
+        this.displayName ??
+        room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)!));
     return Row(
       children: <Widget>[
         Expanded(

@@ -1,0 +1,136 @@
+import 'dart:async';
+
+import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/saved_messages_room/datasources/saved_messages_room_datasource.dart';
+import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
+
+class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
+  const SavedMessagesRoomDatasourceImpl(
+    this._client, {
+    this.syncTimeout = const Duration(seconds: 10),
+  });
+
+  static const accountDataType = 'app.twake.chat.saved_messages_room';
+  static const _roomIdKey = 'room_id';
+
+  final Client? _client;
+  final Duration syncTimeout;
+
+  Client get _requireClient =>
+      _client ?? (throw const SavedMessagesRoomNoAccountException());
+
+  String get _requireUserId =>
+      _requireClient.userID ??
+      (throw const SavedMessagesRoomNoAccountException());
+
+  @override
+  Stream<String?> watchRoomId() => _watch().distinct();
+
+  Stream<String?> _watch() async* {
+    final client = _client;
+    if (client == null) {
+      yield null;
+      return;
+    }
+    await client.accountDataLoading?.then((_) {}, onError: (_) {});
+    yield _syncedRoomId(client);
+    yield* client.onSync.stream
+        .where(_touches)
+        .map((_) => _syncedRoomId(client));
+  }
+
+  @override
+  Future<String?> readRoomId() => _guard(() async {
+    try {
+      final content = await _requireClient.getAccountData(
+        _requireUserId,
+        accountDataType,
+      );
+      return _roomIdOf(content);
+    } on MatrixException catch (exception) {
+      if (exception.error == MatrixError.M_NOT_FOUND) return null;
+      rethrow;
+    }
+  });
+
+  @override
+  Future<bool> isUsable(String roomId) => _guard(() async {
+    final client = _requireClient;
+    await client.roomsLoading;
+    final room = client.getRoomById(roomId);
+    if (room != null) return room.membership == Membership.join;
+    if (!await _isJoinedOnServer(client, roomId)) return false;
+    try {
+      await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
+    } on TimeoutException {
+      Logs().w('SavedMessagesRoomDatasourceImpl: $roomId not synced in time');
+    }
+    return client.getRoomById(roomId)?.membership == Membership.join;
+  });
+
+  @override
+  Future<String> createRoom({required String name}) => _guard(
+    () => _requireClient.createGroupChat(
+      groupName: name,
+      enableEncryption: true,
+      preset: CreateRoomPreset.privateChat,
+    ),
+  );
+
+  @override
+  Future<void> storeRoomId(String roomId) => _guard(
+    () => _requireClient.setAccountData(_requireUserId, accountDataType, {
+      _roomIdKey: roomId,
+    }),
+  );
+
+  @override
+  Future<void> discardRoom(String roomId) async {
+    final client = _requireClient;
+    try {
+      await client.leaveRoom(roomId);
+      await client.forgetRoom(roomId);
+    } on Exception catch (exception, stackTrace) {
+      Logs().w(
+        'SavedMessagesRoomDatasourceImpl: $roomId not discarded',
+        exception,
+        stackTrace,
+      );
+    }
+  }
+
+  Future<bool> _isJoinedOnServer(Client client, String roomId) async {
+    try {
+      final member = await client.getRoomStateWithKey(
+        roomId,
+        EventTypes.RoomMember,
+        _requireUserId,
+      );
+      return member['membership'] == Membership.join.name;
+    } on MatrixException {
+      return false;
+    }
+  }
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } on SavedMessagesRoomException {
+      rethrow;
+    } on Exception catch (exception, stackTrace) {
+      Logs().e('SavedMessagesRoomDatasourceImpl', exception, stackTrace);
+      throw SavedMessagesRoomFailedException(exception);
+    }
+  }
+
+  String? _syncedRoomId(Client client) =>
+      _roomIdOf(client.accountData[accountDataType]?.content);
+
+  String? _roomIdOf(Map<String, Object?>? content) {
+    final roomId = content?[_roomIdKey];
+    return roomId is String && roomId.startsWith('!') ? roomId : null;
+  }
+
+  bool _touches(SyncUpdate update) =>
+      update.accountData?.any((data) => data.type == accountDataType) ?? false;
+}
