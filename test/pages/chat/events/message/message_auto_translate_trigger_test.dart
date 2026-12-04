@@ -1,5 +1,7 @@
 // ignore_for_file: implementation_imports
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,6 +113,7 @@ void main() {
       ssoUrl: 'https://sso.example.com',
       ssoClientId: 'twake-chat',
     ),
+    Stream<ScribeRoom>? scribeRoom,
   }) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     tester.view.devicePixelRatio = 1;
@@ -125,7 +128,7 @@ void main() {
           driveConfigProvider.overrideWithValue(driveConfig),
           scribeRoomProvider(room.id).overrideWith((ref) {
             scribeRoomBuilds++;
-            return Stream.value(_clearRoom);
+            return scribeRoom ?? Stream.value(_clearRoom);
           }),
           autoTranslationsControllerProvider.overrideWith(
             () => autoTranslations,
@@ -194,6 +197,37 @@ void main() {
     expect(autoTranslations.visibleRooms, [_clearRoom]);
     expect(autoTranslations.visibleMessages.single.eventId, event.eventId);
     expect(autoTranslations.visibleMessages.single.text, _text);
+  });
+
+  testWidgets('a message visible before its room loads asks once it loads', (
+    tester,
+  ) async {
+    final rooms = StreamController<ScribeRoom>();
+    addTearDown(rooms.close);
+    await pumpMessage(tester, scribeRoom: rooms.stream);
+
+    showFraction(tester, 0.6);
+    expect(autoTranslations.visibleMessages, isEmpty);
+    rooms.add(_clearRoom);
+    await tester.pump();
+
+    expect(autoTranslations.visibleRooms, [_clearRoom]);
+    expect(autoTranslations.visibleMessages.single.eventId, event.eventId);
+  });
+
+  testWidgets('a message gone from view before its room loads asks nothing', (
+    tester,
+  ) async {
+    final rooms = StreamController<ScribeRoom>();
+    addTearDown(rooms.close);
+    await pumpMessage(tester, scribeRoom: rooms.stream);
+
+    showFraction(tester, 0.6);
+    showFraction(tester, 0.3);
+    rooms.add(_clearRoom);
+    await tester.pump();
+
+    expect(autoTranslations.visibleMessages, isEmpty);
   });
 
   testWidgets('a message visible while the app is paused asks nothing', (

@@ -258,4 +258,19 @@ void main() {
     expect(text.data, 'Hello');
     expect(find.text('Hello from auto'), findsNothing);
   });
+
+  testWidgets('Show original on a manual translation does not bring back '
+      'the automatic one', (tester) async {
+    seedAutoTranslation('Hello from auto');
+    await pumpFrame(tester);
+    startTranslation();
+    source.answer.complete('Hello');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('show_original_message')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_originalKey), findsOneWidget);
+    expect(find.text('Hello from auto'), findsNothing);
+  });
 }

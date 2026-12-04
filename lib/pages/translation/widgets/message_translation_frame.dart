@@ -38,12 +38,18 @@ class MessageTranslationFrame extends ConsumerWidget {
       MessageTranslating() => _translating(context),
       MessageTranslated(:final translation) => TranslatedMessageText(
         text: translation.text,
-        onShowOriginal: () =>
-            ref.read(provider.notifier).showOriginal(message.eventId),
+        onShowOriginal: () {
+          ref.read(provider.notifier).showOriginal(message.eventId);
+          _keepOriginal(ref);
+        },
         timestamp: timestamp,
       ),
     };
   }
+
+  void _keepOriginal(WidgetRef ref) => ref
+      .read(autoTranslationsControllerProvider.notifier)
+      .keepOriginal(message.eventId);
 
   Widget _automaticOrOriginal(WidgetRef ref) {
     final hasScribe = ref.watch(
@@ -58,9 +64,7 @@ class MessageTranslationFrame extends ConsumerWidget {
     if (translation == null) return original;
     return TranslatedMessageText(
       text: translation.text,
-      onShowOriginal: () => ref
-          .read(autoTranslationsControllerProvider.notifier)
-          .keepOriginal(message.eventId),
+      onShowOriginal: () => _keepOriginal(ref),
       timestamp: timestamp,
     );
   }

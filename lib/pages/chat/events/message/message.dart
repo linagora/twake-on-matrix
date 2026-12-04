@@ -12,6 +12,7 @@ import 'package:twake_chat/pages/chat/events/state_message.dart';
 import 'package:twake_chat/pages/chat/events/verification_request_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
+import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
 import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/pages/translation/auto_translations_controller.dart';
@@ -192,6 +193,10 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
 
   final inviewNotifier = ValueNotifier(false);
 
+  bool _halfVisible = false;
+
+  ProviderSubscription<AsyncValue<ScribeRoom>>? _scribeRoomWait;
+
   @override
   void initState() {
     super.initState();
@@ -247,7 +252,8 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
 
     // Fire callback whenever message is >50% visible
     // The debouncer in AutoMarkAsReadMixin handles deduplication
-    if (currentFraction >= 0.5) {
+    _halfVisible = currentFraction >= 0.5;
+    if (_halfVisible) {
       widget.onEventVisible?.call(widget.event);
       _autoTranslate();
     }
@@ -262,11 +268,21 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
         .translatableMessage;
     if (!message.isTranslatable) return;
     if (!ref.read(driveConfigProvider).isEnabled) return;
-    final room = ref.read(scribeRoomProvider(widget.event.room.id)).value;
-    if (room == null) return;
+    final scribeRoom = scribeRoomProvider(widget.event.room.id);
+    final room = ref.read(scribeRoom).value;
+    if (room == null) return _autoTranslateOnceLoaded(scribeRoom);
     ref
         .read(autoTranslationsControllerProvider.notifier)
         .onVisible(room: room, message: message);
+  }
+
+  void _autoTranslateOnceLoaded(ScribeRoomProvider scribeRoom) {
+    _scribeRoomWait ??= ref.listenManual(scribeRoom, (_, next) {
+      if (!next.hasValue) return;
+      _scribeRoomWait?.close();
+      _scribeRoomWait = null;
+      if (_halfVisible) _autoTranslate();
+    });
   }
 
   @override

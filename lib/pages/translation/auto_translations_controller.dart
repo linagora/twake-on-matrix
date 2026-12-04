@@ -24,7 +24,7 @@ class AutoTranslationsController extends _$AutoTranslationsController {
   static const resultsCap = 500;
 
   late _Turn _turn;
-  Future<void> _queue = Future<void>.value();
+  late Future<void> _queue;
 
   @override
   AutoTranslationsState build() {
@@ -32,6 +32,7 @@ class AutoTranslationsController extends _$AutoTranslationsController {
     _turn = _Turn(
       AutoTranslateBrake(now: ref.watch(autoTranslateClockProvider)),
     );
+    _queue = Future<void>.value();
     return const AutoTranslationsState();
   }
 

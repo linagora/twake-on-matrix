@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -97,6 +99,34 @@ void main() {
       expect(emitted, [const AutoTranslateSetting.off()]);
 
       sync.add(SyncUpdate(nextBatch: 's3', accountData: [french]));
+      await pumpEventQueue();
+
+      expect(emitted, [
+        const AutoTranslateSetting.off(),
+        const AutoTranslateSetting(language: TranslationLanguage.french),
+      ]);
+    });
+
+    test('aSyncWhileTheFirstValueIsHeld_isNotLost', () async {
+      final sync = CachedStreamController<SyncUpdate>();
+      when(client.onSync).thenReturn(sync);
+      final emitted = <AutoTranslateSetting>[];
+      late StreamSubscription<AutoTranslateSetting> subscription;
+      subscription = source.watch().listen((setting) {
+        emitted.add(setting);
+        if (emitted.length == 1) subscription.pause();
+      });
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+
+      final french = accountData({
+        'enabled': true,
+        'prompt': 'translate-french',
+      });
+      when(client.accountData).thenReturn({AutoTranslateContent.type: french});
+      sync.add(SyncUpdate(nextBatch: 's2', accountData: [french]));
+      await pumpEventQueue();
+      subscription.resume();
       await pumpEventQueue();
 
       expect(emitted, [

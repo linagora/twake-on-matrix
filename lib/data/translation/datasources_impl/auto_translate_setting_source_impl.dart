@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:twake_chat/data/translation/models/auto_translate_content.dart';
 import 'package:twake_chat/domain/translation/entities/auto_translate_setting.dart';
 import 'package:twake_chat/domain/translation/exceptions/translation_exception.dart';
@@ -21,7 +22,6 @@ class AutoTranslateSettingSourceImpl implements AutoTranslateSettingSource {
       return;
     }
     await client.accountDataLoading;
-    yield _saved(client);
     yield* client.onSync.stream
         .where(
           (update) =>
@@ -30,7 +30,8 @@ class AutoTranslateSettingSourceImpl implements AutoTranslateSettingSource {
               ) ??
               false,
         )
-        .map((_) => _saved(client));
+        .map((_) => _saved(client))
+        .startWith(_saved(client));
   }
 
   AutoTranslateSetting _saved(Client client) =>

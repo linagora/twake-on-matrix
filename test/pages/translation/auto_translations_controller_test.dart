@@ -240,6 +240,16 @@ class _Scenarios {
     expect(harness.source.calls, hasLength(2));
   }
 
+  static Future<void> newAccountDoesNotWaitForPrevious() async {
+    final harness = _Harness();
+
+    await harness.show(_eventId);
+    await harness.switchAccount();
+    await harness.show(_eventId);
+
+    expect(harness.source.calls, hasLength(2));
+  }
+
   static Future<void> pausesAfterRateLimit() async {
     final harness = _Harness();
 
@@ -375,6 +385,10 @@ void main() {
   test(
     'an answer for the previous account is dropped',
     _Scenarios.dropsAnswerOfPreviousAccount,
+  );
+  test(
+    'the next account does not wait for an answer of the previous one',
+    _Scenarios.newAccountDoesNotWaitForPrevious,
   );
   test('a 429 pauses the next messages', _Scenarios.pausesAfterRateLimit);
   test(
