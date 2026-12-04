@@ -50,6 +50,10 @@ class NewPrivateChatController extends _$NewPrivateChatController {
     } on SavedMessagesRoomException {
       if (!ref.mounted) return;
       state = const NewPrivateChatState.savedMessagesFailed();
+    } finally {
+      if (ref.mounted && state is NewPrivateChatOpeningSavedMessages) {
+        state = const NewPrivateChatState.savedMessagesFailed();
+      }
     }
   }
 
