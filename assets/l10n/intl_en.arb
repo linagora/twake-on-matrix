@@ -4510,6 +4510,38 @@
   },
   "sendWithoutSound": "Send without sound",
   "@sendWithoutSound": {
+  },
+  "deleteGroup": "Delete group",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Removes every member and the group for good",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Delete this group?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Everyone is removed from {groupName} and the group disappears from your chats. This cannot be undone.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Some members could not be removed. Try again.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupFailed": "Failed to delete the group",
+  "@deleteGroupFailed": {
     "type": "text",
     "placeholders": {}
   },
