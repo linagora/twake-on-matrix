@@ -181,4 +181,17 @@ void main() {
       matrixId,
     );
   });
+
+  testWidgets('offers Saved messages among the new chat actions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await pumpView(tester, const Right(ContactsLoading()));
+
+    expect(find.text('Saved messages'), findsOneWidget);
+    expect(find.byIcon(Icons.bookmark_outline), findsOneWidget);
+  });
 }

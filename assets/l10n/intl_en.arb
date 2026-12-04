@@ -4735,6 +4735,14 @@
   },
   "notSentRefusedByServer": "Not sent · refused by the server",
   "@notSentRefusedByServer": {
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages. Try again.",
+  "@savedMessagesRoomFailed": {
     "type": "text",
     "placeholders": {}
   },

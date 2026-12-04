@@ -8,6 +8,12 @@ sealed class NewPrivateChatState with _$NewPrivateChatState {
 
   const factory NewPrivateChatState.opening() = NewPrivateChatOpening;
 
+  const factory NewPrivateChatState.openingSavedMessages() =
+      NewPrivateChatOpeningSavedMessages;
+
+  const factory NewPrivateChatState.savedMessagesFailed() =
+      NewPrivateChatSavedMessagesFailed;
+
   const factory NewPrivateChatState.room(String roomId) = NewPrivateChatRoom;
 
   const factory NewPrivateChatState.draft({
