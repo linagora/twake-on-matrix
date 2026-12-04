@@ -4198,5 +4198,17 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Your session for {account} has ended on the server. Sign in again to continue.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
   }
 }
