@@ -167,6 +167,26 @@ void main() {
     },
   );
 
+  test(
+    'execute_whenTheCheckBeforeTheWriteFails_discardsTheCreatedRoom',
+    () async {
+      // Arrange
+      final repository = _FakeRepository();
+      repository.beforeReads.addAll([
+        () {},
+        () => throw SavedMessagesRoomFailedException(Exception('offline')),
+      ]);
+
+      // Act & Assert
+      await expectLater(
+        OpenSavedMessagesRoomUseCase(repository).execute(name: name),
+        throwsA(isA<SavedMessagesRoomFailedException>()),
+      );
+      expect(repository.stored, isEmpty);
+      expect(repository.discarded, repository.created);
+    },
+  );
+
   test('execute_whenCreationFails_throwsAndStoresNothing', () async {
     // Arrange
     final repository = _FakeRepository()
