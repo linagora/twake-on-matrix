@@ -29,7 +29,10 @@ class NewGroupController extends ContactsSelectionController<NewGroup> {
 
   @override
   String getTitle(BuildContext context) {
-    return L10n.of(context)!.addMembers;
+    final l10n = L10n.of(context)!;
+    return widget.kind == NewGroupKind.group
+        ? l10n.newGroupTitle
+        : l10n.addMembers;
   }
 
   @override

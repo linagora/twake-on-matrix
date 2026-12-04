@@ -1,7 +1,7 @@
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
-import 'package:twake_chat/pages/new_private_chat/widget/expansion_contact_list_tile.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/widgets/contacts/person_list_item.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -27,7 +27,11 @@ class _ExpansionParticipantsListState extends State<ExpansionParticipantsList> {
       itemCount: isExpanded ? contacts.length + 1 : 1,
       itemBuilder: (context, index) => index == 0
           ? _buildHeader(context)
-          : ExpansionContactListTile(contact: contacts[index - 1]),
+          : PersonListItem(
+              matrixId: contacts[index - 1].matrixId ?? '',
+              fallbackName: contacts[index - 1].displayName,
+              subtitle: contacts[index - 1].matrixId,
+            ),
     );
   }
 

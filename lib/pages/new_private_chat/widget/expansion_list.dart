@@ -2,12 +2,8 @@ import 'package:dartz/dartz.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/app_state/contact/get_contacts_state.dart';
-import 'package:twake_chat/pages/new_private_chat/widget/loading_contact_widget.dart';
 import 'package:twake_chat/presentation/enum/contacts/warning_contacts_banner_enum.dart';
 import 'package:twake_chat/presentation/extensions/value_notifier_custom.dart';
-import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_empty.dart';
-import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_failure.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_success.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -15,8 +11,9 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/new_private_chat/widget/expansion_contact_list_tile.dart';
-import 'package:twake_chat/pages/new_private_chat/widget/no_contacts_found.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
+import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 
 class ExpansionList extends StatelessWidget {
   final ValueNotifierCustom<Either<Failure, Success>>
@@ -58,121 +55,29 @@ class ExpansionList extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverMainAxisGroup(
       slivers: [
-        SliverList.list(children: _buildResponsiveButtons(context)),
-        _sliverContactsList(),
+        ValueListenableBuilder(
+          valueListenable: textEditingController,
+          builder: (context, value, _) => SliverList.list(
+            children: value.text.trim().isEmpty
+                ? _buildResponsiveButtons(context)
+                : const [],
+          ),
+        ),
+        ValueListenableBuilder(
+          valueListenable: presentationContactsNotifier,
+          builder: (context, state, _) => PeopleSearchSliver(
+            textEditingController: textEditingController,
+            addressBook: state.fold(
+              (_) => const [],
+              (success) => success is PresentationContactsSuccess
+                  ? success.contacts
+                  : const [],
+            ),
+            onTap: (contact) => onContactTap(context, contact),
+          ),
+        ),
         if (PlatformInfos.isMobile) _sliverPhonebookList(),
       ],
-    );
-  }
-
-  Widget _sliverContactsList() {
-    return ValueListenableBuilder(
-      valueListenable: presentationContactsNotifier,
-      builder: (context, state, child) {
-        return state.fold(
-          (failure) {
-            final textControllerIsEmpty = textEditingController.text.isEmpty;
-            if (PlatformInfos.isDesktop) {
-              if (failure is GetPresentationContactsFailure ||
-                  failure is GetPresentationContactsEmpty) {
-                return SliverToBoxAdapter(
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 12),
-                      NoContactsFound(
-                        keyword: textControllerIsEmpty
-                            ? null
-                            : textEditingController.text,
-                      ),
-                    ],
-                  ),
-                );
-              }
-              return child!;
-            } else {
-              return presentationPhonebookContactNotifier.value.fold((_) {
-                if (presentationPhonebookContactNotifier.value.isRight()) {
-                  return child!;
-                }
-                if (failure is GetPresentationContactsFailure ||
-                    failure is GetPresentationContactsEmpty) {
-                  return SliverToBoxAdapter(
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 12),
-                        NoContactsFound(
-                          keyword: textControllerIsEmpty
-                              ? null
-                              : textEditingController.text,
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                return child!;
-              }, (success) => child!);
-            }
-          },
-          (success) {
-            if (success is ContactsLoading) {
-              return const SliverToBoxAdapter(child: LoadingContactWidget());
-            }
-
-            if (success is PresentationExternalContactSuccess) {
-              if (!PlatformInfos.isDesktop) {
-                if (phoneBookFilterSuccess) {
-                  return child!;
-                }
-              }
-              return SliverToBoxAdapter(
-                child: TwakeInkWell(
-                  onTap: () {
-                    onContactTap(context, success.contact);
-                  },
-                  child: ExpansionContactListTile(
-                    contact: success.contact,
-                    highlightKeyword: textEditingController.text,
-                  ),
-                ),
-              );
-            }
-
-            if (success is PresentationContactsSuccess) {
-              final contacts = success.contacts;
-              if (contacts.isEmpty && textEditingController.text.isNotEmpty) {
-                return SliverToBoxAdapter(
-                  child: NoContactsFound(
-                    keyword: textEditingController.text.isEmpty
-                        ? null
-                        : textEditingController.text,
-                  ),
-                );
-              }
-              return SliverList.builder(
-                itemCount: contacts.length,
-                itemBuilder: (context, index) {
-                  if (contacts[index].matrixId != null &&
-                      contacts[index].matrixId!.isNotEmpty) {
-                    return TwakeInkWell(
-                      onTap: () {
-                        onContactTap(context, contacts[index]);
-                      },
-                      child: ExpansionContactListTile(
-                        contact: contacts[index],
-                        highlightKeyword: textEditingController.text,
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              );
-            }
-
-            return child!;
-          },
-        );
-      },
-      child: const SliverToBoxAdapter(),
     );
   }
 
@@ -242,36 +147,20 @@ class _IconTextTileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: BorderRadius.circular(16.0),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 8.0),
-        child: Material(
-          color: Colors.transparent,
-          child: SizedBox(
-            height: 56.0,
-            child: Row(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 16.0),
-                  child: Icon(
-                    iconData,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                Text(
-                  text,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    letterSpacing: -0.15,
-                  ),
-                ),
-              ],
-            ),
-          ),
+    final colors = LinagoraSysColors.material();
+    return LinagoraAvatarListItem(
+      avatar: Container(
+        width: AvatarStyle.defaultSize,
+        height: AvatarStyle.defaultSize,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: colors.primaryContainer,
         ),
+        child: Icon(iconData, color: colors.onPrimaryContainer),
       ),
+      title: text,
+      onTap: onPressed,
+      showDivider: false,
     );
   }
 }

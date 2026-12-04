@@ -14,6 +14,8 @@ import 'package:twake_chat/pages/new_group/new_group_chat_info_view.dart';
 import 'package:twake_chat/pages/new_group/states/group_privacy_state.dart';
 import 'package:twake_chat/pages/new_group/states/new_group_form.dart';
 import 'package:twake_chat/pages/new_group/states/new_group_kind.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/providers/room_list/room_list_providers.dart';
 import 'package:twake_chat/presentation/extensions/invite_user_exception_extension.dart';
 import 'package:twake_chat/presentation/mixins/common_media_picker_mixin.dart';
@@ -197,6 +199,13 @@ class NewGroupChatInfoScreenState extends ConsumerState<NewGroupChatInfo>
   Future<void> _onStateChanged(NewGroupChatInfoState next) async {
     final l10n = L10n.of(context)!;
     switch (next) {
+      case NewGroupChatInfoFailed(reason: NewGroupFailureReason.other)
+          when widget.kind == NewGroupKind.group:
+        TwakeSnackBar.show(
+          context,
+          l10n.groupCreationFailed,
+          kind: TwakeToastKind.error,
+        );
       case NewGroupChatInfoFailed(:final reason):
         await showConfirmAlertDialog(
           context: context,

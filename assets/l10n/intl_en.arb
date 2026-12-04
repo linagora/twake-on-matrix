@@ -4198,5 +4198,54 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "newGroupTitle": "New group",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "findPhoneContacts": "Find the people in your phone contacts",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "existingChat": "Existing chat",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "On this server",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSearchServer": "Couldn't search the server",
+  "@couldNotSearchServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "giveTheGroupAName": "Give the group a name to create it",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "The group could not be created.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "Once turned on, it can't be turned off.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
   }
 }
