@@ -12,6 +12,8 @@ void main() {
 
   final cases = <(Exception, String?)>[
     (const TranslationNotAllowed(), l10n.scribeNotOffered),
+    (const TranslationSignInRequired(), null),
+    (const AutoTranslateSaveFailed(), l10n.autoTranslateSaveFailed),
     (const ScribeNotOffered(), l10n.scribeNotOffered),
     (const ScribeEmptyDraft(), l10n.translateMessageFailed),
     (const ScribeRewriteFailed(), l10n.translateMessageFailed),

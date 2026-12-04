@@ -5,3 +5,11 @@ sealed class TranslationException implements Exception {
 final class TranslationNotAllowed extends TranslationException {
   const TranslationNotAllowed();
 }
+
+final class TranslationSignInRequired extends TranslationException {
+  const TranslationSignInRequired();
+}
+
+final class AutoTranslateSaveFailed extends TranslationException {
+  const AutoTranslateSaveFailed();
+}
