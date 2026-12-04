@@ -5,8 +5,10 @@ import 'package:twake_chat/domain/people_search/entities/person.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/new_private_chat/widget/no_contacts_found.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/widgets/contacts/people_search_providers.dart';
 import 'package:twake_chat/widgets/contacts/person_list_item.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 /// Recent chats when the search is empty; otherwise the people the user
 /// already shares a room with, the address book and the server directory.
@@ -49,7 +51,7 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
     if (mounted) setState(() {});
   }
 
-  Map<String, Person> _knownPeople() {
+  Map<String, Person> _knownPeople(String? ownId) {
     final people = {
       for (final person in ref.watch(knownPeopleProvider).value ?? <Person>[])
         person.matrixId: person,
@@ -62,7 +64,7 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         () => Person(matrixId: matrixId, displayName: contact.displayName),
       );
     }
-    return people;
+    return people..remove(ownId);
   }
 
   bool _matches(Person person, String keyword) {
@@ -109,16 +111,19 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
+    final ownId = ref.watch(activeUserIdProvider);
     final keyword = widget.textEditingController.text.trim();
     if (keyword.isEmpty) {
-      final recents = ref.watch(recentPeopleProvider).value ?? const [];
+      final recents = (ref.watch(recentPeopleProvider).value ?? const [])
+          .where((p) => p.matrixId != ownId)
+          .toList();
       if (recents.isEmpty) return const SliverToBoxAdapter();
       return SliverMainAxisGroup(
         slivers: [_header(l10n.recent), _list(recents)],
       );
     }
 
-    final known = _knownPeople();
+    final known = _knownPeople(ownId);
     final matches = known.values.where((p) => _matches(p, keyword)).toList()
       ..sort(
         (a, b) => (a.displayName ?? a.matrixId).compareTo(
@@ -126,22 +131,48 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         ),
       );
     final isMatrixId = keyword.isMatrixUserId;
-    final typed = isMatrixId && !known.containsKey(keyword)
+    final typed = isMatrixId && keyword != ownId && !known.containsKey(keyword)
         ? [Person(matrixId: keyword)]
         : const <Person>[];
-    final server = keyword.length < 2 || isMatrixId
-        ? const <Person>[]
-        : (ref.watch(directoryPeopleProvider(keyword)).value ?? const [])
-              .where((p) => !known.containsKey(p.matrixId))
-              .toList();
+    final directory = keyword.length < 2 || isMatrixId
+        ? null
+        : ref.watch(directoryPeopleProvider(keyword));
+    final server = (directory?.value ?? const <Person>[])
+        .where((p) => p.matrixId != ownId && !known.containsKey(p.matrixId))
+        .toList();
+    final pending = directory != null && directory is! AsyncData;
 
-    if (typed.isEmpty && matches.isEmpty && server.isEmpty) {
+    if (typed.isEmpty && matches.isEmpty && server.isEmpty && !pending) {
       return SliverToBoxAdapter(child: NoContactsFound(keyword: keyword));
     }
     return SliverMainAxisGroup(
       slivers: [
         _list([...typed, ...matches]),
-        if (server.isNotEmpty) ...[_header(l10n.onThisServer), _list(server)],
+        if (server.isNotEmpty || pending) _header(l10n.onThisServer),
+        if (server.isNotEmpty) _list(server),
+        if (directory is AsyncLoading)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(
+                child: TwakeProgressIndicator(
+                  size: TwakeProgressIndicatorSize.small,
+                ),
+              ),
+            ),
+          ),
+        if (directory is AsyncError)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                l10n.couldNotSearchServer,
+                style: LinagoraTextStyle.material().bodyMedium2.copyWith(
+                  color: LinagoraSysColors.material().error,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

@@ -25,6 +25,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/contacts/person_list_item.dart';
 import 'package:twake_chat/widgets/contacts/people_search_providers.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 
@@ -96,6 +97,7 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
+          activeUserIdProvider.overrideWithValue('@me:server'),
           recentPeopleProvider.overrideWith((ref) async => const []),
           knownPeopleProvider.overrideWith((ref) async => const []),
           directoryPeopleProvider.overrideWith((ref, term) async => const []),

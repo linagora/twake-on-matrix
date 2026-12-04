@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/new_group/new_group.dart';
@@ -49,7 +50,10 @@ void main() {
     final matrix = _FakeMatrix(client);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [matrixClientProvider.overrideWithValue(client)],
+      overrides: [
+        matrixClientProvider.overrideWithValue(client),
+        activeUserIdProvider.overrideWithValue('@me:server'),
+      ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(
