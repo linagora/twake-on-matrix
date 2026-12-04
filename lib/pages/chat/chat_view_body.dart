@@ -117,8 +117,10 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                                   ),
                                 if (isLoading ||
                                     (showsList && controller.isOpeningOnUnread))
-                                  const ChatLoadingView(
-                                    key: ValueKey('chat_loading_view'),
+                                  ChatLoadingView(
+                                    key: const ValueKey('chat_loading_view'),
+                                    isDirectChat:
+                                        controller.room?.isDirectChat == true,
                                   ),
                               ],
                             );
