@@ -944,3 +944,16 @@ promotes picks the build of the release tag by its version and build number.
 Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
+
+## D46. Message Markdown is read line by line, as on the web (decided by Johann, 2026-12-02)
+
+The composer turned `text` followed by a `---` or `===` line into a heading,
+and a line typed under a `> quote` joined the quote (#3296). The mobile app
+now reads the Markdown of a message as the web client does:
+
+- a line of `-` or `=` under a line of text stays text; after a blank line,
+  `---` is still a divider;
+- a line that does not start with `>` ends the quote above it;
+- headings are only the lines that start with `#`;
+- code blocks are kept as written, and the other marks (bold, italic,
+  strike, lists, code, links, mentions) are unchanged.

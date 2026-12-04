@@ -156,22 +156,18 @@ class _Room extends Room {
   Future<void> setTyping(bool isTyping, {int? timeout}) async {}
 
   @override
-  Future<String?> sendTextEvent(
-    String message, {
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
     String? editEventId,
-    bool parseMarkdown = true,
-    bool parseCommands = true,
-    String msgtype = MessageTypes.Text,
     String? threadRootEventId,
     String? threadLastEventId,
-    StringBuffer? commandStdout,
-    bool addMentions = true,
     bool displayPendingEvent = true,
   }) async {
     sent.add((
-      text: message,
+      text: content['body'] as String,
       rootId: threadRootEventId,
       lastEventId: threadLastEventId,
       quotedId: inReplyTo?.eventId,

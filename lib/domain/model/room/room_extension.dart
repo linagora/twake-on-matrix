@@ -452,7 +452,7 @@ extension RoomExtension on Room {
     final event = <String, dynamic>{'msgtype': msgtype, 'body': message};
     if (parseMarkdown) {
       var html = markdown(
-        event['body'],
+        lineByLineMarkdown(message),
         getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
         getMention: getMention,
       );
@@ -477,6 +477,58 @@ extension RoomExtension on Room {
       }
     }
     return event;
+  }
+
+  // Room.sendTextEvent without commands, with the app's markdown.
+  Future<String?> sendMarkdownTextEvent(
+    String message, {
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    String? threadRootEventId,
+    String? threadLastEventId,
+  }) {
+    final mentions = _mentionsOf(message, inReplyTo);
+    return sendEvent(
+      {
+        ...getEventContentFromMsgText(message: message),
+        if (mentions != null) 'm.mentions': mentions,
+      },
+      txid: txid,
+      inReplyTo: inReplyTo,
+      editEventId: editEventId,
+      threadRootEventId: threadRootEventId,
+      threadLastEventId: threadLastEventId,
+    );
+  }
+
+  Map<String, Object>? _mentionsOf(String message, Event? inReplyTo) {
+    final potentialMentions = message
+        .split('@')
+        .skip(1)
+        .map(
+          (text) => text.startsWith('[')
+              ? '@${text.split(']').first}]'
+              : '@${text.split(RegExp(r'\s+')).first}',
+        )
+        .toList();
+    final hasRoomMention = potentialMentions.remove('@room');
+    final userIds =
+        potentialMentions
+            .map(
+              (mention) => mention.isValidMatrixIdStrict()
+                  ? mention
+                  : getMention(mention),
+            )
+            .nonNulls
+            .toSet()
+          ..remove(client.userID);
+    if (inReplyTo != null) userIds.add(inReplyTo.senderId);
+    if (!hasRoomMention && userIds.isEmpty) return null;
+    return {
+      if (hasRoomMention) 'room': true,
+      if (userIds.isNotEmpty) 'user_ids': userIds.toList(),
+    };
   }
 }
 
