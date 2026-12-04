@@ -12,8 +12,9 @@ const _disabled = DriveConfig(ssoUrl: '', ssoClientId: 'c');
 
 Future<List<AttachmentMenuAction>> _openMenu(
   WidgetTester tester,
-  DriveConfig config,
-) async {
+  DriveConfig config, {
+  bool allowsPoll = false,
+}) async {
   final selected = <AttachmentMenuAction>[];
   await tester.pumpWidget(
     ProviderScope(
@@ -21,7 +22,12 @@ Future<List<AttachmentMenuAction>> _openMenu(
       child: MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: AttachmentMenuButton(onSelected: selected.add)),
+        home: Scaffold(
+          body: AttachmentMenuButton(
+            onSelected: selected.add,
+            allowsPoll: allowsPoll,
+          ),
+        ),
       ),
     ),
   );
@@ -58,5 +64,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selected, [AttachmentMenuAction.drive]);
+  });
+
+  testWidgets('offers Poll in the main chat and reports it', (tester) async {
+    final selected = await _openMenu(tester, _disabled, allowsPoll: true);
+
+    await tester.tap(find.text('Poll'));
+    await tester.pumpAndSettle();
+
+    expect(selected, [AttachmentMenuAction.poll]);
   });
 }

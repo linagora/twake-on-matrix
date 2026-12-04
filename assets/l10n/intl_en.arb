@@ -4198,5 +4198,128 @@
   "@callFullScreenBody": {
     "type": "text",
     "placeholders": {}
+  },
+  "poll": "Poll",
+  "@poll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newPoll": "New poll",
+  "@newPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestion": "Question",
+  "@pollQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestionHint": "Ask a question",
+  "@pollQuestionHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptions": "Options",
+  "@pollOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptionHint": "Option {index}",
+  "@pollOptionHint": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "pollOptionPosition": "Option {index} of {count}",
+  "@pollOptionPosition": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPollOption": "Add option",
+  "@addPollOption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removePollOption": "Remove option {index}",
+  "@removePollOption": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "allowMultipleAnswers": "Allow multiple answers",
+  "@allowMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPoll": "End poll",
+  "@endPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmTitle": "End this poll?",
+  "@endPollConfirmTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmMessage": "Nobody can vote after the end, and everyone sees the final results.",
+  "@endPollConfirmMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEnded": "Poll ended",
+  "@pollEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
+  "@pollVoteCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "pollResultsHidden": "Results show when the poll ends",
+  "@pollResultsHidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollMultipleAnswers": "Multiple answers",
+  "@pollMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollCannotVote": "You cannot vote in this room",
+  "@pollCannotVote": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollUnavailable": "This poll cannot be shown",
+  "@pollUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollStartFailed": "The poll could not be sent",
+  "@pollStartFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteFailed": "Your vote could not be sent",
+  "@pollVoteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndFailed": "The poll could not be ended",
+  "@pollEndFailed": {
+    "type": "text",
+    "placeholders": {}
   }
 }

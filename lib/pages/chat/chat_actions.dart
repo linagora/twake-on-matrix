@@ -80,12 +80,16 @@ enum AttachmentMenuAction {
   gallery,
   document,
   camera,
-  drive;
+  drive,
+  poll;
 
-  /// The entries of the menu: Drive only when it is enabled.
-  static List<AttachmentMenuAction> available({required bool driveEnabled}) => [
+  static List<AttachmentMenuAction> available({
+    required bool driveEnabled,
+    required bool allowsPoll,
+  }) => [
     for (final action in values)
-      if (action != drive || driveEnabled) action,
+      if ((action != drive || driveEnabled) && (action != poll || allowsPoll))
+        action,
   ];
 
   String getTitle(BuildContext context) {
@@ -98,6 +102,8 @@ enum AttachmentMenuAction {
         return L10n.of(context)!.openCamera;
       case AttachmentMenuAction.drive:
         return L10n.of(context)!.addFromTwakeDrive;
+      case AttachmentMenuAction.poll:
+        return L10n.of(context)!.poll;
     }
   }
 
@@ -115,6 +121,8 @@ enum AttachmentMenuAction {
           width: 24,
           height: 24,
         );
+      case AttachmentMenuAction.poll:
+        return const Icon(Icons.poll_outlined);
     }
   }
 }

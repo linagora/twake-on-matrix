@@ -5,16 +5,16 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
 
-/// The "+" button of the composer on mobile: its menu holds Gallery, Documents,
-/// Camera and, when the homeserver has a Twake SSO, Add from Drive.
 class AttachmentMenuButton extends ConsumerWidget {
   const AttachmentMenuButton({
     super.key,
     required this.onSelected,
+    required this.allowsPoll,
     this.iconColor,
   });
 
   final ValueChanged<AttachmentMenuAction> onSelected;
+  final bool allowsPoll;
   final Color? iconColor;
 
   @override
@@ -28,6 +28,7 @@ class AttachmentMenuButton extends ConsumerWidget {
       itemBuilder: (context) => [
         for (final action in AttachmentMenuAction.available(
           driveEnabled: driveEnabled,
+          allowsPoll: allowsPoll,
         ))
           PopupMenuItem<AttachmentMenuAction>(
             value: action,

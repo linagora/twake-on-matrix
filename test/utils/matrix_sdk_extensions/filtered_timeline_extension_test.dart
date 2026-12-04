@@ -137,34 +137,37 @@ void main() {
     });
 
     group('derived sets', () {
-      test('messageContentTypes = message + sticker + encrypted', () {
+      test('messageContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.messageContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            PollEventContent.startType,
           }),
         );
       });
 
-      test('userContentTypes = message + sticker + encrypted', () {
+      test('userContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.userContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            PollEventContent.startType,
           }),
         );
       });
 
-      test('showInChatListTypes = message + encrypted + call line', () {
+      test('showInChatListTypes = message + encrypted + call line + poll', () {
         expect(
           EventTypeRules.showInChatListTypes,
           equals({
             EventTypes.Message,
             EventTypes.Encrypted,
+            PollEventContent.startType,
             CallEventTypes.callLine,
           }),
         );
