@@ -42,6 +42,7 @@ mixin CommonMediaPickerMixin {
       builder: (c) => PermissionDialog(
         permission: Permission.camera,
         explainTextRequestPermission: RichText(
+          textScaler: MediaQuery.textScalerOf(context),
           text: TextSpan(
             text: isMicrophone
                 ? L10n.of(context)!.tapToAllowAccessToYourMicrophone
@@ -120,6 +121,7 @@ mixin CommonMediaPickerMixin {
       builder: (c) => PermissionDialog(
         permission: Permission.microphone,
         explainTextRequestPermission: RichText(
+          textScaler: MediaQuery.textScalerOf(context),
           text: TextSpan(
             text: L10n.of(context)!.tapToAllowAccessToYourMicrophone,
             style: Theme.of(context).textTheme.bodyMedium,

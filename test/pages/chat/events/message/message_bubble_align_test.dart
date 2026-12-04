@@ -14,6 +14,7 @@ import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
+import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 import 'package:twake_chat/pages/chat/context_item_chat_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_with_timestamp_builder.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
@@ -81,10 +82,14 @@ void main() {
     String? align,
     double width = rowWidth,
     bool hovered = false,
+    ({String size, double systemScale})? text,
   }) async {
     SharedPreferences.setMockInitialValues({
       if (align != null) SettingKeys.bubbleAlign: align,
+      if (text != null) SettingKeys.textSize: text.size,
     });
+    tester.platformDispatcher.textScaleFactorTestValue = text?.systemScale ?? 1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 900);
     addTearDown(tester.view.reset);
@@ -119,22 +124,24 @@ void main() {
             home: Scaffold(
               body: SizedBox(
                 width: width,
-                child: MessageContentWithTimestampBuilder(
-                  event: event,
-                  timeline: Timeline(
-                    room: room,
-                    chunk: TimelineChunk(events: [event]),
-                  ),
-                  isHoverNotifier: isHoverNotifier,
-                  listHorizontalActionMenu: [
-                    ContextMenuItemChatAction(
-                      ChatHorizontalActionMenu.forward,
-                      ContextMenuItemState.activated,
+                child: ChosenTextSize(
+                  child: MessageContentWithTimestampBuilder(
+                    event: event,
+                    timeline: Timeline(
+                      room: room,
+                      chunk: TimelineChunk(events: [event]),
                     ),
-                  ],
-                  maxWidth: width,
-                  listActions: const [],
-                  onLongPressMessage: (_) {},
+                    isHoverNotifier: isHoverNotifier,
+                    listHorizontalActionMenu: [
+                      ContextMenuItemChatAction(
+                        ChatHorizontalActionMenu.forward,
+                        ContextMenuItemState.activated,
+                      ),
+                    ],
+                    maxWidth: width,
+                    listActions: const [],
+                    onLongPressMessage: (_) {},
+                  ),
                 ),
               ),
             ),
@@ -215,5 +222,33 @@ void main() {
       tester.getCenter(find.byIcon(Icons.shortcut)).dx,
       greaterThan(tester.getTopRight(find.text('Hello')).dx),
     );
+  });
+
+  group('text size', () {
+    testWidgets('Large: the message text is 1.15 times its size', (
+      tester,
+    ) async {
+      await pumpMessage(
+        tester,
+        event: theirMessage,
+        text: (size: 'large', systemScale: 1),
+      );
+
+      expect(
+        MediaQuery.textScalerOf(tester.element(find.text('Hello'))).scale(17),
+        closeTo(19.55, 1e-9),
+      );
+    });
+
+    testWidgets('no overflow at Large over system 2.0', (tester) async {
+      await pumpMessage(
+        tester,
+        event: messageFrom('@bob:example.org', 'A long message ' * 4),
+        text: (size: 'large', systemScale: 2),
+        width: 375,
+      );
+
+      expect(tester.takeException(), isNull);
+    });
   });
 }

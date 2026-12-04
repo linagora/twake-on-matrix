@@ -151,5 +151,20 @@ void main() {
         },
       );
     });
+
+    testWidgets('an html message follows the text scale around it', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.15;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, room, '<p>Hello</p><h1>Title</h1>');
+
+      expect(find.byType(RichText), findsWidgets);
+      for (final richText in tester.widgetList<RichText>(
+        find.byType(RichText),
+      )) {
+        expect(richText.textScaler.scale(17), closeTo(19.55, 1e-9));
+      }
+    });
   });
 }

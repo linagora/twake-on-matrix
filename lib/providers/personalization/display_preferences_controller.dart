@@ -67,6 +67,8 @@ class DisplayPreferencesController extends _$DisplayPreferencesController {
 
   void setBubbleAlign(BubbleAlign align) =>
       _choose((p) => p.copyWith(bubbleAlign: align));
+
+  void setTextSize(TextSize size) => _choose((p) => p.copyWith(textSize: size));
 }
 
 /// The choices as they are now: the defaults until the storage has answered.

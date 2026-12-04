@@ -46,6 +46,11 @@ class DisplayPreferencesRepository {
         BubbleAlign.values,
         defaults.bubbleAlign,
       ),
+      textSize: await _read(
+        SettingKeys.textSize,
+        TextSize.values,
+        defaults.textSize,
+      ),
     );
   }
 
@@ -68,6 +73,7 @@ class DisplayPreferencesRepository {
       preferences.composerStyle.name,
     );
     await _store.setItem(SettingKeys.bubbleAlign, preferences.bubbleAlign.name);
+    await _store.setItem(SettingKeys.textSize, preferences.textSize.name);
   }
 
   /// The ids of the steps seen; ids of a newer version are kept.

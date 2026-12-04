@@ -26,6 +26,7 @@ const _allOther = DisplayPreferencesState(
   composerStyle: ComposerStyle.compact,
   bubbleAlign: BubbleAlign.left,
   searchStyle: ChatListSearchStyle.collapsing,
+  textSize: TextSize.large,
 );
 const _allOtherStored = {
   SettingKeys.chatListDensity: 'compact',
@@ -34,6 +35,7 @@ const _allOtherStored = {
   SettingKeys.composerStyle: 'compact',
   SettingKeys.bubbleAlign: 'left',
   SettingKeys.searchStyle: 'collapsing',
+  SettingKeys.textSize: 'large',
 };
 
 Future<Map<String, Object?>> _device() async {
@@ -78,6 +80,12 @@ void _choicesTests() {
           seenStyle: SeenStyle.names,
         ),
       );
+    });
+
+    test('an unknown stored size reads as medium', () async {
+      final repository = _repository({SettingKeys.textSize: 'normal'});
+
+      expect((await repository.load()).textSize, TextSize.medium);
     });
 
     test(

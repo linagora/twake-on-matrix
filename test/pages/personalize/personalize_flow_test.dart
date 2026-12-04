@@ -341,6 +341,7 @@ class _Flow {
     PersonalizeStep.seenStyle => preferences.seenStyle.name,
     PersonalizeStep.composer => preferences.composerStyle.name,
     PersonalizeStep.align => preferences.bubbleAlign.name,
+    PersonalizeStep.textSize => preferences.textSize.name,
   };
 
   /// The step ids the device remembers as seen.
