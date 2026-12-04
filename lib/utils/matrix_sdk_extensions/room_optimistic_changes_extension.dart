@@ -4,76 +4,92 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_ext
 import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
-/// The chat list actions, each undone when the server refuses it.
+typedef _ReadSnapshot = ({
+  bool markedUnread,
+  int notificationCount,
+  int highlightCount,
+  bool hasUnreadMessages,
+});
+
+/// The chat list actions, each undone when the server refuses it. Every
+/// apply takes a fresh snapshot, so a Retry rolls back to the latest state.
 extension RoomOptimisticChanges on Room {
   OptimisticChange readChange() {
-    final wasMarkedUnread = markedUnread;
-    final previousNotificationCount = notificationCount;
-    final previousHighlightCount = highlightCount;
-    final hasUnreadMessages = isUnreadWithThreads || hasNewMessagesWithThreads;
+    late _ReadSnapshot before;
     return OptimisticChange(
-      apply: () => _echoRead(wasMarkedUnread: wasMarkedUnread),
-      send: () => _sendRead(
-        hasUnreadMessages: hasUnreadMessages,
-        wasMarkedUnread: wasMarkedUnread,
-      ),
-      rollback: () => _rollbackRead(
-        notificationCount: previousNotificationCount,
-        highlightCount: previousHighlightCount,
-        wasMarkedUnread: wasMarkedUnread,
-      ),
+      apply: () {
+        before = _readSnapshot();
+        return _echoRead(before);
+      },
+      send: () => _sendRead(before),
+      rollback: () => _rollbackRead(before),
     );
   }
 
-  Future<void> _echoRead({required bool wasMarkedUnread}) async {
+  _ReadSnapshot _readSnapshot() => (
+    markedUnread: markedUnread,
+    notificationCount: notificationCount,
+    highlightCount: highlightCount,
+    hasUnreadMessages: isUnreadWithThreads || hasNewMessagesWithThreads,
+  );
+
+  Future<void> _echoRead(_ReadSnapshot before) async {
     await echoNotificationCounts(notificationCount: 0, highlightCount: 0);
-    if (wasMarkedUnread) await echoMarkedUnread(false);
+    if (before.markedUnread) await echoMarkedUnread(false);
   }
 
-  Future<void> _sendRead({
-    required bool hasUnreadMessages,
-    required bool wasMarkedUnread,
-  }) async {
-    if (hasUnreadMessages) await markRoomAndAllThreadsRead();
-    if (wasMarkedUnread) await sendMarkedUnread(false);
+  Future<void> _sendRead(_ReadSnapshot before) async {
+    if (before.hasUnreadMessages) await markRoomAndAllThreadsRead();
+    if (before.markedUnread) await sendMarkedUnread(false);
   }
 
-  Future<void> _rollbackRead({
-    required int notificationCount,
-    required int highlightCount,
-    required bool wasMarkedUnread,
-  }) async {
-    if (this.notificationCount == 0 && this.highlightCount == 0) {
+  Future<void> _rollbackRead(_ReadSnapshot before) async {
+    if (notificationCount == 0 && highlightCount == 0) {
       await echoNotificationCounts(
-        notificationCount: notificationCount,
-        highlightCount: highlightCount,
+        notificationCount: before.notificationCount,
+        highlightCount: before.highlightCount,
       );
     }
-    if (wasMarkedUnread && !markedUnread) await echoMarkedUnread(true);
+    if (before.markedUnread && !markedUnread) await echoMarkedUnread(true);
   }
 
-  OptimisticChange unreadChange() => OptimisticChange(
-    apply: () => echoMarkedUnread(true),
-    send: () => sendMarkedUnread(true),
-    rollback: () async {
-      if (markedUnread) await echoMarkedUnread(false);
-    },
-  );
+  OptimisticChange unreadChange() {
+    var wasMarkedUnread = false;
+    return OptimisticChange(
+      apply: () {
+        wasMarkedUnread = markedUnread;
+        return echoMarkedUnread(true);
+      },
+      send: () => sendMarkedUnread(true),
+      rollback: () async {
+        if (!wasMarkedUnread && markedUnread) await echoMarkedUnread(false);
+      },
+    );
+  }
 
-  OptimisticChange favouriteChange(bool favourite) => OptimisticChange(
-    apply: () => echoFavourite(favourite),
-    send: () => setFavourite(favourite),
-    rollback: () async {
-      if (isFavourite == favourite) {
-        await echoFavourite(!favourite);
-      }
-    },
-  );
+  OptimisticChange favouriteChange(bool favourite) {
+    var wasFavourite = !favourite;
+    return OptimisticChange(
+      apply: () {
+        wasFavourite = isFavourite;
+        return echoFavourite(favourite);
+      },
+      send: () => setFavourite(favourite),
+      rollback: () async {
+        if (isFavourite == favourite && wasFavourite != favourite) {
+          await echoFavourite(wasFavourite);
+        }
+      },
+    );
+  }
 
   OptimisticChange pushRuleChange(PushRuleState state) {
-    final from = pushRuleState;
+    late PushRuleState from;
     return OptimisticChange(
-      apply: () => echoPushRuleState(state),
+      apply: () {
+        from = pushRuleState;
+        return echoPushRuleState(state);
+      },
       send: () => sendPushRuleState(state, from: from),
       rollback: () async {
         if (pushRuleState == state) await echoPushRuleState(from);

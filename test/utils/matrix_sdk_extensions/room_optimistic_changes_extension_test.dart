@@ -52,6 +52,13 @@ class _Server extends http.BaseClient {
       );
 }
 
+extension on OptimisticChange {
+  Future<void> applyAndSend() async {
+    await apply();
+    await send();
+  }
+}
+
 void main() {
   late _Server server;
   late Client client;
@@ -267,7 +274,7 @@ void main() {
       await pumpApp(tester);
       await tester.runAsync(() async {
         await room.unreadChange().apply();
-        await room.readChange().send();
+        await room.readChange().applyAndSend();
       });
 
       expect(receipts(), isEmpty);
@@ -281,7 +288,7 @@ void main() {
       room.lastEvent = lastEventFrom('@bob:example.com');
       room.notificationCount = 1;
 
-      await tester.runAsync(() => room.readChange().send());
+      await tester.runAsync(() => room.readChange().applyAndSend());
 
       expect(receipts(), hasLength(1));
     });
@@ -293,7 +300,7 @@ void main() {
       room.lastEvent = lastEventFrom(client.userID!);
       await tester.runAsync(() => room.unreadChange().apply());
 
-      await tester.runAsync(() => room.readChange().send());
+      await tester.runAsync(() => room.readChange().applyAndSend());
 
       expect(receipts(), hasLength(1));
       expect(server.writes.last, contains('/account_data/m.marked_unread'));
@@ -330,6 +337,42 @@ void main() {
       expect(room.isUnread, isFalse);
       expect(server.writes.last, contains('/account_data/m.marked_unread'));
     });
+  });
+
+  testWidgets('a retried read rolls back to the counts of the retry', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    final change = room.readChange();
+    room.notificationCount = 1;
+
+    await tester.runAsync(() async {
+      await change.apply();
+      await change.rollback();
+    });
+    expect(room.notificationCount, 1);
+
+    room.notificationCount = 2;
+    await tester.runAsync(() async {
+      await change.apply();
+      await change.rollback();
+    });
+    expect(room.notificationCount, 2);
+  });
+
+  testWidgets('a refused mark unread keeps a room that was already unread', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.runAsync(() => room.unreadChange().apply());
+    final change = room.unreadChange();
+
+    await tester.runAsync(() async {
+      await change.apply();
+      await change.rollback();
+    });
+
+    expect(room.markedUnread, isTrue);
   });
 
   testWidgets('an invite is not turned into a joined room by the echo', (
