@@ -955,7 +955,8 @@ Chat on a phone (its D571).
 - **Band**: above the app, which it pushes down, on every screen: the name of
   the chat, the number of people in the call (people, not devices, you
   included) and « Hang up ». A press brings the call screen back. Opening the
-  call of that chat from its header does too.
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
 - **A minimized call that fails** (connection or media lost, declined) leaves
   the band and says why in a toast, with the text of the call screen.
 - **Before the call is connected**, leaving the screen still leaves it: a
