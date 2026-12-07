@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 
 class ChatDetailsAppBar extends StatefulWidget {
   const ChatDetailsAppBar({
@@ -105,84 +106,48 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                   animatedActionHeight +
                   descriptionHeight;
 
-              final tabBar = _buildTabBar(context);
-
-              return SliverAppBar(
+              return CollapsingTabsSliverAppBar(
                 backgroundColor: sysColor.onPrimary,
-                toolbarHeight: 0,
-                expandedHeight: headerHeight + tabBar.preferredSize.height,
-                flexibleSpace: FlexibleSpaceBar(
-                  collapseMode: CollapseMode.pin,
-                  background: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    minHeight: 0,
-                    maxHeight: double.infinity,
-                    child: ColoredBox(
-                      color: sysColor.surfaceVariant,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          ChatDetailsHeaderStack(
-                            room: widget.room,
-                            animationController: animationController,
-                            groupInfoHeight: _groupInfoHeight,
-                            maxGroupInfoHeight: maxGroupInfoHeight,
-                            onMessage: widget.onMessage,
-                            onSearch: widget.onSearch,
-                            onShare: widget.onShare,
-                            onToggleNotification: widget.onToggleNotification,
-                            muteNotifier: widget.muteNotifier,
-                            onGroupInfoTap: _handleGroupInfoTap,
-                          ),
-                          ChatDetailsGroupDescriptionView(
-                            topic: widget.room.topic,
-                            onHeightCalculated: (height) {
-                              setState(() {
-                                descriptionHeight = height;
-                              });
-                            },
-                          ),
-                        ],
+                unselectedTabColor: refColor.tertiary[30],
+                headerHeight: headerHeight,
+                tabTitles: widget.tabList
+                    .map((page) => page.getTitle(context))
+                    .toList(),
+                tabController: widget.tabController,
+                innerBoxIsScrolled: widget.innerBoxIsScrolled,
+                header: ColoredBox(
+                  color: sysColor.surfaceVariant,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ChatDetailsHeaderStack(
+                        room: widget.room,
+                        animationController: animationController,
+                        groupInfoHeight: _groupInfoHeight,
+                        maxGroupInfoHeight: maxGroupInfoHeight,
+                        onMessage: widget.onMessage,
+                        onSearch: widget.onSearch,
+                        onShare: widget.onShare,
+                        onToggleNotification: widget.onToggleNotification,
+                        muteNotifier: widget.muteNotifier,
+                        onGroupInfoTap: _handleGroupInfoTap,
                       ),
-                    ),
+                      ChatDetailsGroupDescriptionView(
+                        topic: widget.room.topic,
+                        onHeightCalculated: (height) {
+                          setState(() {
+                            descriptionHeight = height;
+                          });
+                        },
+                      ),
+                    ],
                   ),
                 ),
-                automaticallyImplyLeading: false,
-                pinned: true,
-                forceElevated: widget.innerBoxIsScrolled,
-                bottom: tabBar,
               );
             },
           );
         },
       ),
-    );
-  }
-
-  TabBar _buildTabBar(BuildContext context) {
-    return TabBar(
-      physics: const NeverScrollableScrollPhysics(),
-      indicatorSize: TabBarIndicatorSize.tab,
-      indicatorColor: Theme.of(context).colorScheme.primary,
-      indicatorPadding: const EdgeInsets.symmetric(horizontal: 12.0),
-      indicatorWeight: 3.0,
-      labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      unselectedLabelStyle: Theme.of(
-        context,
-      ).textTheme.titleSmall?.copyWith(color: refColor.tertiary[30]),
-      tabs: widget.tabList.map((page) {
-        return Tab(
-          child: Text(
-            page.getTitle(context),
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-          ),
-        );
-      }).toList(),
-      controller: widget.tabController,
     );
   }
 }
