@@ -108,6 +108,17 @@ void _layoutTests() {
     );
   });
 
+  testWidgets('a very large text size does not overflow the group header', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await _pumpDetails(tester);
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a long description pushes the tabs below it', (tester) async {
     await _pumpDetails(tester);
     final shortTabs = tester.getRect(find.byType(TabBar));

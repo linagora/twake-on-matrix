@@ -166,10 +166,6 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                             ChatProfileInfoStyle.toolbarHeightSliverAppBar);
               return CollapsingTabsSliverAppBar(
                 backgroundColor: LinagoraSysColors.material().surfaceVariant,
-                unselectedTabColor: Theme.of(
-                  context,
-                ).colorScheme.onSurfaceVariant,
-                tabOverlayColor: WidgetStateProperty.all(Colors.transparent),
                 headerHeight: totalHeight,
                 tabTitles: widget.tabList
                     .map((page) => page.getTitle(context))

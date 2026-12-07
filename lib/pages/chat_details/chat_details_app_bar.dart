@@ -4,7 +4,6 @@ import 'package:twake_chat/pages/chat_details/chat_details_group_description_vie
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
@@ -42,7 +41,6 @@ class ChatDetailsAppBar extends StatefulWidget {
 class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
     with SingleTickerProviderStateMixin {
   late final LinagoraSysColors sysColor;
-  late final LinagoraRefColors refColor;
   late final AnimationController animationController;
 
   static const int _animationDuration = 100;
@@ -56,7 +54,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
   void initState() {
     super.initState();
     sysColor = LinagoraSysColors.material();
-    refColor = LinagoraRefColors.material();
     animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: _animationDuration),
@@ -108,7 +105,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
               return CollapsingTabsSliverAppBar(
                 backgroundColor: sysColor.onPrimary,
-                unselectedTabColor: refColor.tertiary[30],
                 headerHeight: headerHeight,
                 tabTitles: widget.tabList
                     .map((page) => page.getTitle(context))
