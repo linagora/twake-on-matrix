@@ -15,6 +15,7 @@ import 'package:twake_chat/pages/chat/chat_audio_player_widget.dart';
 import 'package:twake_chat/pages/chat/chat_background.dart';
 import 'package:twake_chat/pages/chat/chat_device_verifycation_banner/chat_device_verification_banner.dart';
 import 'package:twake_chat/pages/chat/chat_event_list.dart';
+import 'package:twake_chat/pages/chat/chat_load_failure_view.dart';
 import 'package:twake_chat/pages/chat/chat_loading_view.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/chat_view_style.dart';
@@ -100,6 +101,12 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                           valueListenable:
                               controller.openingChatViewStateNotifier,
                           builder: (context, viewState, __) {
+                            if (viewState is ViewEventListFailure) {
+                              return ChatLoadFailureView(
+                                hasCachedEvents: viewState.hasCachedEvents,
+                                onRetry: controller.retryLoadTimeline,
+                              );
+                            }
                             final isLoading =
                                 viewState is ViewEventListLoading ||
                                 controller.timeline == null;

@@ -424,6 +424,10 @@ class ChatController extends ConsumerState<Chat>
   final ValueNotifier<ViewEventListUIState> openingChatViewStateNotifier =
       ValueNotifier(ViewEventListInitial());
 
+  static const Duration _loadTimelineTimeLimit = Duration(seconds: 30);
+
+  Timer? _loadTimelineTimer;
+
   final ValueNotifier<bool> isBlockedUserNotifier = ValueNotifier(false);
 
   final FocusSuggestionController _focusSuggestionController =
@@ -750,6 +754,7 @@ class ChatController extends ConsumerState<Chat>
 
   Future<void> _loadThread() async {
     if (room == null) return;
+    _threadTimelineSubscription?.close();
     final threadTimeline = threadTimelineControllerProvider(_threadRef);
     _threadTimelineSubscription = ref.listenManual(
       threadTimeline,
@@ -996,7 +1001,10 @@ class ChatController extends ConsumerState<Chat>
     }
   }
 
+  int _loadTimelineAttempt = 0;
+
   void _tryLoadTimeline() async {
+    final attempt = ++_loadTimelineAttempt;
     _updateOpeningChatViewStateNotifier(ViewEventListLoading());
     loadTimelineFuture = _getTimeline();
     try {
@@ -1052,8 +1060,20 @@ class ChatController extends ConsumerState<Chat>
     } catch (e, s) {
       Logs().wtf('Failed to load timeline', e, s);
       if (!_threadReady.isCompleted) _threadReady.complete();
-      rethrow;
+      if (attempt == _loadTimelineAttempt) _showLoadTimelineFailure();
     }
+  }
+
+  void retryLoadTimeline() => _tryLoadTimeline();
+
+  void _showLoadTimelineFailure() {
+    if (!mounted) return;
+    _updateOpeningChatViewStateNotifier(
+      ViewEventListFailure(
+        hasCachedEvents:
+            timeline?.events.any((event) => event.isVisibleInGui) ?? false,
+      ),
+    );
   }
 
   void updateView() {
@@ -2964,6 +2984,14 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void _updateOpeningChatViewStateNotifier(ViewEventListUIState state) {
+    _loadTimelineTimer?.cancel();
+    if (state is ViewEventListLoading) {
+      _loadTimelineTimer = Timer(_loadTimelineTimeLimit, () {
+        if (openingChatViewStateNotifier.value is ViewEventListLoading) {
+          _showLoadTimelineFailure();
+        }
+      });
+    }
     try {
       openingChatViewStateNotifier.value = state;
     } on FlutterError catch (e) {
@@ -3878,6 +3906,7 @@ class ChatController extends ConsumerState<Chat>
     sendController.dispose();
     suggestionsController.dispose();
     stickyTimestampNotifier.dispose();
+    _loadTimelineTimer?.cancel();
     openingChatViewStateNotifier.dispose();
     draggingNotifier.dispose();
     showEmojiPickerNotifier.dispose();

@@ -4435,5 +4435,20 @@
   "@pollVotesIncomplete": {
     "type": "text",
     "placeholders": {}
+  },
+  "retry": "Retry",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatLoadingTooLong": "The conversation takes too long to load. Check your connection, then try again.",
+  "@chatLoadingTooLong": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatNeedsConnection": "A connection is needed to load this conversation.",
+  "@chatNeedsConnection": {
+    "type": "text",
+    "placeholders": {}
   }
 }

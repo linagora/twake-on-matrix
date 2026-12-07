@@ -19,3 +19,12 @@ class ViewEventListSuccess extends ViewEventListUIState {
   @override
   List<Object?> get props => [];
 }
+
+class ViewEventListFailure extends ViewEventListUIState {
+  final bool hasCachedEvents;
+
+  ViewEventListFailure({required this.hasCachedEvents});
+
+  @override
+  List<Object?> get props => [hasCachedEvents];
+}
