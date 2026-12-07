@@ -65,6 +65,7 @@ void main() {
         groupName: anyNamed('groupName'),
         enableEncryption: anyNamed('enableEncryption'),
         preset: anyNamed('preset'),
+        waitForSync: anyNamed('waitForSync'),
       ),
     ).thenAnswer((_) async => '!new:server');
     datasource = SavedMessagesRoomDatasourceImpl(
@@ -163,6 +164,8 @@ void main() {
   });
 
   test('createRoom_always_createsAnEncryptedPrivateRoomWithNoInvite', () async {
+    knownRooms['!new:server'] = roomWith(Membership.join);
+
     final created = await datasource.createRoom(name: 'Saved messages');
 
     expect(created, '!new:server');
@@ -171,8 +174,20 @@ void main() {
         groupName: 'Saved messages',
         enableEncryption: true,
         preset: CreateRoomPreset.privateChat,
+        waitForSync: false,
       ),
     ).called(1);
+  });
+
+  test('createRoom_whenTheRoomNeverSyncs_discardsItAndThrows', () async {
+    await expectLater(
+      datasource.createRoom(name: 'Saved messages'),
+      throwsA(isA<SavedMessagesRoomFailedException>()),
+    );
+    verifyInOrder([
+      client.leaveRoom('!new:server'),
+      client.forgetRoom('!new:server'),
+    ]);
   });
 
   test('saveRoomId_always_writesTheRoomIdUnderTheTwakeType', () async {

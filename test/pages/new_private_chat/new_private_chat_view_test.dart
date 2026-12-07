@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
+import 'package:twake_chat/domain/app_state/contact/get_contacts_state.dart';
 import 'package:twake_chat/pages/new_private_chat/widget/no_contacts_found.dart';
 import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_empty.dart';
 import 'package:twake_chat/domain/usecase/contacts/delete_third_party_contact_box_interactor.dart';
