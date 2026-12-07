@@ -83,6 +83,7 @@ import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/presentation/mixins/auto_mark_as_read_mixin.dart';
 import 'package:twake_chat/presentation/mixins/common_media_picker_mixin.dart';
 import 'package:twake_chat/presentation/mixins/delete_event_mixin.dart';
+import 'package:twake_chat/presentation/mixins/move_to_thread_mixin.dart';
 import 'package:twake_chat/presentation/mixins/go_to_direct_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/handle_clipboard_action_mixin.dart';
 import 'package:twake_chat/presentation/mixins/leave_chat_mixin.dart';
@@ -213,6 +214,7 @@ class ChatController extends ConsumerState<Chat>
         SaveMediaToGalleryAndroidMixin,
         LeaveChatMixin,
         DeleteEventMixin,
+        MoveToThreadMixin<Chat>,
         UnblockUserMixin,
         RetryTextMessageMixin,
         AudioMixin,
