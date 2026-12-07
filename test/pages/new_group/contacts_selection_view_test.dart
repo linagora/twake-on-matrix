@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/new_group/new_group.dart';
@@ -49,7 +50,10 @@ void main() {
     final matrix = _FakeMatrix(client);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [matrixClientProvider.overrideWithValue(client)],
+      overrides: [
+        matrixClientProvider.overrideWithValue(client),
+        activeUserIdProvider.overrideWithValue('@me:server'),
+      ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -71,35 +75,37 @@ void main() {
     await tester.pump();
   }
 
-  final submit = find.byIcon(Icons.arrow_forward);
+  bool isSubmitEnabled(WidgetTester tester) =>
+      tester.widget<LinagoraButton>(find.byType(LinagoraButton)).onPressed !=
+      null;
 
-  group('ContactsSelectionView submit button without anybody selected', () {
-    testWidgets('whenPlainGroup_isHidden', (tester) async {
+  group('ContactsSelectionView Next button without anybody selected', () {
+    testWidgets('whenPlainGroup_isDisabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.group);
 
-      expect(submit, findsNothing);
+      expect(isSubmitEnabled(tester), isFalse);
     });
 
-    testWidgets('whenFeed_isHidden', (tester) async {
+    testWidgets('whenFeed_isDisabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.feed);
 
-      expect(submit, findsNothing);
+      expect(isSubmitEnabled(tester), isFalse);
     });
 
-    testWidgets('whenSpace_isShown', (tester) async {
+    testWidgets('whenSpace_isEnabled', (tester) async {
       await pumpNewGroup(tester, kind: NewGroupKind.space);
 
-      expect(submit, findsOneWidget);
+      expect(isSubmitEnabled(tester), isTrue);
     });
 
-    testWidgets('whenGroupInASpace_isShown', (tester) async {
+    testWidgets('whenGroupInASpace_isEnabled', (tester) async {
       await pumpNewGroup(
         tester,
         kind: NewGroupKind.group,
         parentSpaceId: '!space',
       );
 
-      expect(submit, findsOneWidget);
+      expect(isSubmitEnabled(tester), isTrue);
     });
   });
 }

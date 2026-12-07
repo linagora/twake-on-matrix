@@ -944,3 +944,35 @@ promotes picks the build of the release tag by its version and build number.
 Every nightly that reaches a store gets its release note (D36).
 `@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
 note.
+
+## D52. New chat finds people before they are typed in full (decided by Johann, 2026-12-03)
+
+- With an empty search, New chat lists the 8 most recent direct chats under
+  « Recent », as the group picker already did.
+- A search matches the people already met: members of the joined rooms,
+  direct chat partners and the phone contacts found on the server. A person
+  with an existing direct chat reads « Existing chat » instead of a Matrix ID.
+- From 2 characters, it also asks the homeserver user directory and lists the
+  other matches under « On this server ». This works without ToM; what the
+  directory returns is the server's setting.
+- A typed Matrix ID shows its profile name and avatar.
+- The create entries (new group, feed, space, contact) hide while the user
+  types. « New contact » stays in the list.
+- Opening a direct chat with someone new keeps the draft room: nothing is
+  created on the server before the first message.
+
+## D53. The contacts permission is asked without a pre-dialog (decided by Johann, 2026-12-03)
+
+The app no longer shows its own explanation before the system prompt: the
+system prompt carries the explanation. After a refusal, a one-line banner
+offers « Allow », which opens the system settings once the system will not ask
+again. A refusal never opens the settings without a tap.
+
+## D54. Creating a group (decided by Johann, 2026-12-03)
+
+- The people picked show as chips under the search bar, with their count and
+  « Clear all ».
+- « Next » stays visible at the bottom, disabled until someone is picked.
+- The group needs a name: « Create » stays disabled, and a line under the field
+  says why.
+- End-to-end encryption is off by default, as before.

@@ -69,7 +69,7 @@
 	<key>NSCarrierUsageDescription</key>
 	<string>Used by Twake Chat to determine the default country code for phone number normalization.</string>
 	<key>NSContactsUsageDescription</key>
-	<string>Used by Twake Chat to find existed Twake account, who you can connect directly in Twake Chat or who you can send invitation.</string>
+	<string>Twake Chat checks which of your contacts already use it, so you can start a chat with them.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Twake Chat uses an app lock for an additional security level</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

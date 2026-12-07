@@ -54,6 +54,7 @@ void main() {
       mockController.groupNameTextEditingController,
     ).thenReturn(TextEditingController());
     when(mockController.groupNameFocusNode).thenReturn(FocusNode());
+    when(mockController.parentSpaceNotifier).thenReturn(ValueNotifier(null));
     when(mockController.contactsList).thenReturn(<PresentationContact>{});
     when(mockController.isCreatingRoom).thenReturn(false);
     when(mockController.isUploadingAvatar).thenReturn(false);
@@ -101,7 +102,7 @@ void main() {
 
       // Verify title text
       final context = tester.element(find.byType(TwakeAppBar));
-      expect(twakeAppBar.title, equals(L10n.of(context)!.newGroupChat));
+      expect(twakeAppBar.title, equals(L10n.of(context)!.groupInfo));
 
       // Verify back button icon
       expect(find.byIcon(Icons.arrow_back_ios), findsOneWidget);

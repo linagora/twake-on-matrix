@@ -280,22 +280,30 @@ void main() {
       canAddChildren: true,
     );
 
+    bool isCreateEnabled(WidgetTester tester) =>
+        tester
+            .widget<LinagoraButton>(
+              find.byKey(const ValueKey('new_group_create')),
+            )
+            .onPressed !=
+        null;
+
     Future<void> typeName(WidgetTester tester) async {
       await tester.enterText(find.byKey(const ValueKey('new_group_name')), 'A');
       await tester.pump();
     }
 
-    testWidgets('canSubmit_whenParentIsNotAddable_isFalseAndHidesDone', (
+    testWidgets('canSubmit_whenParentIsNotAddable_isFalseAndDisablesCreate', (
       WidgetTester tester,
     ) async {
       final screen = await pumpScreen(tester, parentSpaceId: '!unknown');
       await typeName(tester);
 
       expect(screen.canSubmit, isFalse);
-      expect(find.byIcon(Icons.done), findsNothing);
+      expect(isCreateEnabled(tester), isFalse);
     });
 
-    testWidgets('canSubmit_whenParentIsSetToNone_isFalseAndHidesDone', (
+    testWidgets('canSubmit_whenParentIsSetToNone_isFalseAndDisablesCreate', (
       WidgetTester tester,
     ) async {
       final screen = await pumpScreen(
@@ -305,13 +313,13 @@ void main() {
       );
       await typeName(tester);
       expect(screen.canSubmit, isTrue);
-      expect(find.byIcon(Icons.done), findsOneWidget);
+      expect(isCreateEnabled(tester), isTrue);
 
       screen.parentSpaceNotifier.value = null;
       await tester.pump();
 
       expect(screen.canSubmit, isFalse);
-      expect(find.byIcon(Icons.done), findsNothing);
+      expect(isCreateEnabled(tester), isFalse);
     });
 
     testWidgets('parentSpace_whileCreating_doesNotOpenThePicker', (
@@ -329,7 +337,8 @@ void main() {
       await tester.pump();
 
       await tester.tap(find.byKey(const ValueKey('new_group_parent_space')));
-      await tester.pumpAndSettle();
+      // The busy spinner never settles.
+      await tester.pump(const Duration(seconds: 1));
 
       expect(find.text(title), findsOneWidget);
     });

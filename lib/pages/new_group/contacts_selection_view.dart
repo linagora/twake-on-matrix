@@ -15,7 +15,9 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 import 'package:twake_chat/widgets/contacts_warning_banner/contacts_warning_banner_view.dart';
 import 'package:twake_chat/widgets/sliver_expandable_list.dart';
-import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
+import 'package:twake_chat/widgets/contacts/selected_people_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -75,13 +77,46 @@ class ContactsSelectionView extends StatelessWidget {
                           controller.displayContactPermissionDialog(context),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: SelectedParticipantsList(
-                      contactsSelectionController: controller,
+                  if (controller.isFullScreen) ...[
+                    SliverToBoxAdapter(
+                      child: SelectedPeopleBar(
+                        selection: controller.selectedContactsMapNotifier,
+                      ),
                     ),
-                  ),
-                  _sliverRecentContacts(),
-                  _sliverContactsList(),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        controller.selectedContactsMapNotifier,
+                        controller.presentationContactNotifier,
+                      ]),
+                      builder: (context, _) => PeopleSearchSliver(
+                        textEditingController: controller.textEditingController,
+                        addressBook: controller
+                            .presentationContactNotifier
+                            .value
+                            .fold(
+                              (_) => const [],
+                              (success) =>
+                                  success is PresentationContactsSuccess
+                                  ? success.contacts
+                                  : const [],
+                            ),
+                        isSelected: (matrixId) => controller
+                            .selectedContactsMapNotifier
+                            .contactsList
+                            .any((c) => c.matrixId == matrixId),
+                        isDisabled: controller.disabledContactIds.contains,
+                        onTap: (contact) => _toggle(context, contact),
+                      ),
+                    ),
+                  ] else ...[
+                    SliverToBoxAdapter(
+                      child: SelectedParticipantsList(
+                        contactsSelectionController: controller,
+                      ),
+                    ),
+                    _sliverRecentContacts(),
+                    _sliverContactsList(),
+                  ],
                   if (PlatformInfos.isMobile) _sliverPhonebookList(),
                 ],
               ),
@@ -90,26 +125,35 @@ class ContactsSelectionView extends StatelessWidget {
           if (!controller.isFullScreen) _webActionButton(context),
         ],
       ),
-      floatingActionButton: controller.isFullScreen
+      bottomNavigationBar: controller.isFullScreen
           ? ValueListenableBuilder<bool>(
               valueListenable: controller
                   .selectedContactsMapNotifier
                   .haveSelectedContactsNotifier,
-              builder: (context, haveSelectedContacts, child) {
-                if (!haveSelectedContacts && controller.isSelectionRequired) {
-                  return const SizedBox.shrink();
-                }
-                return child!;
-              },
-              child: TwakeFloatingActionButton(
-                icon: Icons.arrow_forward,
-                onTap: () => controller.trySubmit(context),
+              builder: (context, haveSelectedContacts, _) => SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: LinagoraButton(
+                  label: L10n.of(context)!.next,
+                  width: double.infinity,
+                  onPressed:
+                      haveSelectedContacts || !controller.isSelectionRequired
+                      ? () => controller.trySubmit(context)
+                      : null,
+                ),
               ),
             )
           : null,
     );
 
     return ScaffoldMessenger(child: child);
+  }
+
+  void _toggle(BuildContext context, PresentationContact contact) {
+    final selection = controller.selectedContactsMapNotifier;
+    final existing = selection.contactsList
+        .where((c) => c.matrixId == contact.matrixId)
+        .firstOrNull;
+    selection.onContactTileTap(context, existing ?? contact);
   }
 
   Widget _sliverRecentContacts() {
@@ -305,7 +349,7 @@ class ContactsSelectionView extends StatelessWidget {
       builder: (context, phonebookContactState, child) {
         return phonebookContactState.fold(
           (failure) {
-            if (!PlatformInfos.isMobile) {
+            if (!PlatformInfos.isMobile || controller.isFullScreen) {
               return child!;
             }
             final presentationRecentContact =

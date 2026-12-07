@@ -29,13 +29,11 @@ import 'package:twake_chat/presentation/model/contact/presentation_contact_succe
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search_state_extension.dart';
 import 'package:twake_chat/utils/extension/presentation_search_extension.dart';
-import 'package:twake_chat/utils/permission_dialog.dart';
 import 'package:twake_chat/utils/permission_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -159,10 +157,16 @@ mixin class ContactsViewControllerMixin {
     }
 
     if (PlatformInfos.isMobile && !warningPreferences.doNotShowDialogAgain) {
-      await displayContactPermissionDialog(context);
-    } else {
-      await _initWarningBanner();
+      final status = await _permissionHandlerService.contactsPermissionStatus;
+      // A refusal the system won't ask again shows the banner, never Settings.
+      if (!status.isPermanentlyDenied) {
+        if (!context.mounted) return;
+        await displayContactPermissionDialog(context);
+        return;
+      }
+      warningPreferences.doNotShowDialogAgain = true;
     }
+    await _initWarningBanner();
   }
 
   bool get phoneBookFilterSuccess => presentationPhonebookContactNotifier.value
@@ -221,39 +225,22 @@ mixin class ContactsViewControllerMixin {
 
     contactsPermissionStatus = fetchContactsPermissionStatus;
 
-    if (PlatformInfos.isMobile &&
-        !_canReadPhonebookContacts(fetchContactsPermissionStatus)) {
-      await showDialog(
-        useRootNavigator: false,
-        context: context,
-        builder: (dialogContext) {
-          return PermissionDialog(
-            icon: const Icon(Icons.contact_page_outlined),
-            permission: Permission.contacts,
-            explainTextRequestPermission: Text(
-              L10n.of(context)!.explainPermissionToAccessContacts,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            onRefuseTap: _handleDenyPermissionDialog,
-            onAcceptButton: () async {
-              Navigator.of(dialogContext).pop();
-              await _handleRequestContactsPermission(
-                context: context,
-                client: ProviderScope.containerOf(
-                  context,
-                  listen: false,
-                ).read(matrixClientProvider),
-              );
-            },
-          );
-        },
-      );
+    if (!PlatformInfos.isMobile ||
+        _canReadPhonebookContacts(fetchContactsPermissionStatus)) {
+      return;
     }
-  }
-
-  void _handleDenyPermissionDialog() {
-    warningBannerNotifier.value = WarningContactsBannerState.display;
-    warningPreferences.doNotShowDialogAgain = true;
+    if (fetchContactsPermissionStatus.isPermanentlyDenied) {
+      goToSettingsForPermissionActions();
+      return;
+    }
+    if (!context.mounted) return;
+    await _handleRequestContactsPermission(
+      context: context,
+      client: ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(matrixClientProvider),
+    );
   }
 
   Future<void> _initWarningBanner() async {

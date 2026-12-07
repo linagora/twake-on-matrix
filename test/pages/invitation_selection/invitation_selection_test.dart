@@ -11,6 +11,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
@@ -79,7 +80,10 @@ void main() {
     ).thenReturn(Room(id: _roomId, client: client));
     final container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [matrixClientProvider.overrideWithValue(client)],
+      overrides: [
+        matrixClientProvider.overrideWithValue(client),
+        activeUserIdProvider.overrideWithValue('@me:server'),
+      ],
     );
     await tester.pumpWidget(
       UncontrolledProviderScope(

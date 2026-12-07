@@ -1,5 +1,6 @@
 import 'package:twake_chat/config/first_column_inner_routes.dart';
 import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -41,15 +42,17 @@ class SearchableAppBar extends StatelessWidget {
     return AppBar(
       automaticallyImplyLeading: false,
       toolbarHeight: toolbarHeight,
-      bottom: PreferredSize(
-        preferredSize: const Size(double.infinity, 4),
-        child: Container(
-          color: LinagoraStateLayer(
-            LinagoraSysColors.material().surfaceTint,
-          ).opacityLayer1,
-          height: 1,
-        ),
-      ),
+      bottom: isFullScreen
+          ? null
+          : PreferredSize(
+              preferredSize: const Size(double.infinity, 4),
+              child: Container(
+                color: LinagoraStateLayer(
+                  LinagoraSysColors.material().surfaceTint,
+                ).opacityLayer1,
+                height: 1,
+              ),
+            ),
       backgroundColor: LinagoraSysColors.material().onPrimary,
       title: Align(
         alignment: Alignment.centerLeft,
@@ -112,12 +115,15 @@ class SearchableAppBar extends StatelessWidget {
                       if (isSearchModeEnabled) {
                         return SearchableAppBarStyle.searchBarEndGap;
                       }
-                      return TwakeIconButton(
-                        icon: Icons.search,
-                        onTap: openSearchBar,
-                        tooltip: l10n.search,
-                        paddingAll: 10.0,
-                        margin: const EdgeInsets.symmetric(vertical: 10.0),
+                      return Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          end: TwakeAppBarStyle.capsuleEnd,
+                        ),
+                        child: TwakeAppBarAction(
+                          icon: Icons.search,
+                          tooltip: l10n.search,
+                          onPressed: openSearchBar,
+                        ),
                       );
                     },
                   ),
