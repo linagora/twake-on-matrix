@@ -104,6 +104,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/app_config.dart';
+import '../config/chat_display_settings.dart';
 import '../config/setting_keys.dart';
 import '../pages/key_verification/key_verification_dialog.dart';
 import '../utils/background_push.dart';
@@ -1933,27 +1934,13 @@ class MatrixState extends ConsumerState<Matrix>
               (value) => AppConfig.bubbleSizeFactor =
                   double.tryParse(value ?? '') ?? AppConfig.bubbleSizeFactor,
             ),
-        store
-            .getItemBool(SettingKeys.renderHtml, AppConfig.renderHtml)
-            .then((value) => AppConfig.renderHtml = value),
-        store
-            .getItemBool(
-              SettingKeys.hideUnknownEvents,
-              AppConfig.hideUnknownEvents,
-            )
-            .then((value) => AppConfig.hideUnknownEvents = value),
+        ChatDisplaySettings.load(store),
         store
             .getItemBool(
               SettingKeys.showDirectChatsInSpaces,
               AppConfig.showDirectChatsInSpaces,
             )
             .then((value) => AppConfig.showDirectChatsInSpaces = value),
-        store
-            .getItemBool(SettingKeys.autoplayImages, AppConfig.autoplayImages)
-            .then((value) => AppConfig.autoplayImages = value),
-        store
-            .getItemBool(SettingKeys.gifAutoplay, AppConfig.gifAutoplay)
-            .then((value) => AppConfig.gifAutoplay = value),
         store
             .getItemBool(
               SettingKeys.experimentalVoip,
