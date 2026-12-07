@@ -27,6 +27,7 @@ Future<void> _pumpWelcome(
   WidgetTester tester, {
   required bool ended,
   ValueNotifier<bool>? onWelcome,
+  ValueNotifier<bool>? endedLater,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -48,7 +49,11 @@ Future<void> _pumpWelcome(
         home: ValueListenableBuilder<bool>(
           valueListenable: onWelcome ?? ValueNotifier(true),
           builder: (_, showWelcome, _) => showWelcome
-              ? TwakeWelcome(sessionEnded: ended)
+              ? ValueListenableBuilder<bool>(
+                  valueListenable: endedLater ?? ValueNotifier(ended),
+                  builder: (_, sessionEnded, _) =>
+                      TwakeWelcome(sessionEnded: sessionEnded),
+                )
               : const Scaffold(body: Text('signed in')),
         ),
       ),
@@ -95,6 +100,23 @@ void main() {
 
     expect(find.text('signed in'), findsOneWidget);
     expect(find.text(_said), findsNothing);
+  });
+
+  testWidgets('a welcome screen that stays is told the session ended', (
+    tester,
+  ) async {
+    final endedLater = ValueNotifier(false);
+    addTearDown(endedLater.dispose);
+    await _pumpWelcome(tester, ended: false, endedLater: endedLater);
+    expect(find.text(_said), findsNothing);
+
+    endedLater.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text(_said), findsOneWidget);
+    await tester.tap(find.byKey(TwakeToast.closeKey));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('the welcome screen says nothing after any other logout', (

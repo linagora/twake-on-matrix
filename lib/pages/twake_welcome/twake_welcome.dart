@@ -76,13 +76,24 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
   void initState() {
     super.initState();
     _sessions = ref.read(loginSessionsProvider);
-    if (widget.sessionEnded) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showSessionEnded();
-      });
+    if (widget.sessionEnded) _showSessionEndedAfterFrame();
+  }
+
+  @override
+  void didUpdateWidget(TwakeWelcome oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sessionEnded && !oldWidget.sessionEnded) {
+      _showSessionEndedAfterFrame();
     }
   }
 
+  void _showSessionEndedAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showSessionEnded();
+    });
+  }
+
+  late ScaffoldMessengerState _messenger;
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _sessionEndedToast;
 
   void _showSessionEnded() {
@@ -103,13 +114,19 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
         },
       ),
     );
+    _messenger = ScaffoldMessenger.of(context);
     _sessionEndedToast = toast;
-    unawaited(toast.closed.then((_) => _sessionEndedToast = null));
+    unawaited(
+      toast.closed.then((_) {
+        if (identical(_sessionEndedToast, toast)) _sessionEndedToast = null;
+      }),
+    );
   }
 
   @override
   void dispose() {
-    _sessionEndedToast?.close();
+    final toast = _sessionEndedToast;
+    if (toast != null) TwakeSnackBar.dismiss(_messenger, toast);
     // Leaving the welcome screen drops a login client that did not log in.
     unawaited(_sessions.discardPending());
     super.dispose();

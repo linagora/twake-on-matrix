@@ -18,6 +18,8 @@ class TwakeSnackBarStyle {
 }
 
 class TwakeSnackBar {
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _latest;
+
   static void showError(
     BuildContext context,
     String message, {
@@ -34,6 +36,15 @@ class TwakeSnackBar {
               onPressed: onRetry,
             ),
     );
+  }
+
+  /// Takes [toast] off the screen or out of the queue, unless a later toast
+  /// already replaced it.
+  static void dismiss(
+    ScaffoldMessengerState messenger,
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast,
+  ) {
+    if (identical(toast, _latest)) messenger.clearSnackBars();
   }
 
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(
@@ -61,7 +72,7 @@ class TwakeSnackBar {
     );
 
     messenger.clearSnackBars();
-    return messenger.showSnackBar(
+    return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
         padding: EdgeInsets.zero,

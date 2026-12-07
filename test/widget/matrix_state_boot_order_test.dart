@@ -2037,6 +2037,26 @@ void main() {
       });
     });
 
+    testWidgets('an account the server soft-logged out is named', (
+      tester,
+    ) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @b:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(
+          hand.harness,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
     testWidgets('a quiet logout after a server clear stays silent', (
       tester,
     ) async {

@@ -832,9 +832,11 @@ class MatrixState extends ConsumerState<Matrix>
   final Set<String> _sessionsEndedOnServer = {};
 
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
+    // The app leaves the account on a soft logout, refused token included.
     final endedOnServer =
-        _sessionsEndedOnServer.remove(client.clientName) &&
-        state == LoginState.loggedOut;
+        state == LoginState.softLoggedOut ||
+        (clearedByServer && state == LoginState.loggedOut);
     if (state != LoginState.loggedIn) _homeserverCheckLog.forget(client);
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
@@ -942,7 +944,11 @@ class MatrixState extends ConsumerState<Matrix>
         accounts: ref.read(accountsProvider.notifier),
         isActive: () => ref.read(activeMatrixClientProvider) == currentClient,
         cancelSubscriptions: () => _cancelSubs(currentClient.clientName),
-        activateReplacement: () => _activateAfterLogout(state, currentClient),
+        activateReplacement: () => _activateAfterLogout(
+          state,
+          currentClient,
+          endedOnServer: endedOnServer,
+        ),
         rebindPush: () async => _rebindPushFrom(currentClient),
         announce: announce
             ? () => _announceLogout(currentClient, endedOnServer: endedOnServer)
@@ -1007,9 +1013,13 @@ class MatrixState extends ConsumerState<Matrix>
     LoginState state,
     Client currentClient, {
     bool navigate = true,
+    bool endedOnServer = false,
   }) async {
     if (ref.read(accountsProvider) is NoAccount) {
-      await _handleLastLogout(loggedOut: currentClient);
+      await _handleLastLogout(
+        loggedOut: currentClient,
+        endedOnServer: endedOnServer,
+      );
       return;
     }
     // Waits for a switch that started meanwhile: applying the replacement
