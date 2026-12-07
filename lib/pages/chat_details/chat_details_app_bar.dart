@@ -4,9 +4,9 @@ import 'package:twake_chat/pages/chat_details/chat_details_group_description_vie
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 
 class ChatDetailsAppBar extends StatefulWidget {
   const ChatDetailsAppBar({
@@ -41,7 +41,6 @@ class ChatDetailsAppBar extends StatefulWidget {
 class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
     with SingleTickerProviderStateMixin {
   late final LinagoraSysColors sysColor;
-  late final LinagoraRefColors refColor;
   late final AnimationController animationController;
 
   static const int _animationDuration = 100;
@@ -55,7 +54,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
   void initState() {
     super.initState();
     sysColor = LinagoraSysColors.material();
-    refColor = LinagoraRefColors.material();
     animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: _animationDuration),
@@ -100,15 +98,20 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                 end: _actionsHeight + _actionsExpandedBottomPadding,
               ).transform(animationController.value);
 
-              final toolbarHeight =
+              final headerHeight =
                   animatedGroupInfoHeight +
                   animatedActionHeight +
                   descriptionHeight;
 
-              return SliverAppBar(
+              return CollapsingTabsSliverAppBar(
                 backgroundColor: sysColor.onPrimary,
-                toolbarHeight: toolbarHeight,
-                title: ColoredBox(
+                headerHeight: headerHeight,
+                tabTitles: widget.tabList
+                    .map((page) => page.getTitle(context))
+                    .toList(),
+                tabController: widget.tabController,
+                innerBoxIsScrolled: widget.innerBoxIsScrolled,
+                header: ColoredBox(
                   color: sysColor.surfaceVariant,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -135,35 +138,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                       ),
                     ],
                   ),
-                ),
-                automaticallyImplyLeading: false,
-                pinned: true,
-                floating: true,
-                forceElevated: widget.innerBoxIsScrolled,
-                bottom: TabBar(
-                  physics: const NeverScrollableScrollPhysics(),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorColor: Theme.of(context).colorScheme.primary,
-                  indicatorPadding: const EdgeInsets.symmetric(
-                    horizontal: 12.0,
-                  ),
-                  indicatorWeight: 3.0,
-                  labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  unselectedLabelStyle: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(color: refColor.tertiary[30]),
-                  tabs: widget.tabList.map((page) {
-                    return Tab(
-                      child: Text(
-                        page.getTitle(context),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.fade,
-                      ),
-                    );
-                  }).toList(),
-                  controller: widget.tabController,
                 ),
               );
             },
