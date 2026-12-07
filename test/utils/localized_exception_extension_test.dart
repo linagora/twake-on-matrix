@@ -98,6 +98,25 @@ void _matrixErrors() {
       'The server reports that the file is too large to be sent.',
     );
     _expectLocalized(
+      'a server-side size refusal says the file is too big',
+      _serverError(413, 'M_TOO_LARGE', 'Upload request body is too large'),
+      'The server reports that the file is too large to be sent.',
+    );
+    _expectLocalized(
+      'a deactivated account says so',
+      _serverError(
+        403,
+        'M_USER_DEACTIVATED',
+        'This account has been deactivated',
+      ),
+      'This account has been deactivated.',
+    );
+    _expectLocalized(
+      'an invalid username says so',
+      _serverError(400, 'M_INVALID_USERNAME', 'User ID can only contain...'),
+      'Invalid username',
+    );
+    _expectLocalized(
       'a forbidden error keeps its own text',
       _serverError(403, 'M_FORBIDDEN', 'Nope'),
       'No permission',

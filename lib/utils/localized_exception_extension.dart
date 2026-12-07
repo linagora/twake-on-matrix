@@ -22,6 +22,12 @@ extension LocalizedExceptionExtension on Object {
           return l10n.noPermission;
         case MatrixError.M_LIMIT_EXCEEDED:
           return l10n.tooManyRequestsWarning;
+        case MatrixError.M_TOO_LARGE:
+          return l10n.fileIsTooBigForServer;
+        case MatrixError.M_USER_DEACTIVATED:
+          return l10n.accountDeactivated;
+        case MatrixError.M_INVALID_USERNAME:
+          return l10n.invalidUsername;
         default:
           if ((self.response?.statusCode ?? 0) >= 500) {
             return l10n.serverNotResponding;
