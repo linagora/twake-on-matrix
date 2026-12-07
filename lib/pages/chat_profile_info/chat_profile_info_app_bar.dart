@@ -163,137 +163,153 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                   : height -
                         (ChatProfileInfoStyle.maxAvatarHeight -
                             ChatProfileInfoStyle.toolbarHeightSliverAppBar);
+              final tabBar = _buildTabBar(context);
               return SliverAppBar(
                 backgroundColor: LinagoraSysColors.material().surfaceVariant,
-                toolbarHeight: totalHeight,
-                title: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: totalHeight),
-                  child: ValueListenableBuilder<Profile?>(
-                    valueListenable: _profileNotifier,
-                    builder: (context, profile, _) {
-                      return AnimatedBuilder(
-                        animation: animationController,
-                        builder: (context, _) {
-                          final contact = widget.presentationContact;
-                          if (contact?.matrixId != null) {
-                            return ChatProfileInfoAppBarView(
-                              groupInfoHeight: ChatProfileInfoStyle
-                                  .toolbarHeightSliverAppBar,
-                              maxGroupInfoHeight:
-                                  ChatProfileInfoStyle.maxAvatarHeight,
-                              avatarUri: profile?.avatarUrl,
-                              displayName:
-                                  profile?.displayName ?? contact!.displayName,
-                              matrixId: contact?.matrixId,
-                              userInfoNotifier: widget.userInfoNotifier,
-                              isBlockedUserNotifier:
-                                  widget.isBlockedUserNotifier,
-                              onUnblockUser: widget.onUnblockUser,
-                              onBlockUser: widget.onBlockUser,
-                              blockUserLoadingNotifier:
-                                  widget.blockUserLoadingNotifier,
-                              room: widget.room,
-                              onLeaveChat: () => widget.onLeaveChat?.call(
-                                context,
-                                widget.room,
-                              ),
-                              onReportChat: widget.onReportChat,
-                              onReportUser: widget.onReportUser,
-                              onChatInfoTap: _handleGroupInfoTap,
-                              animationController: animationController,
-                              onSearch: widget.onSearch,
-                              onMessage: widget.onMessage,
-                            );
-                          }
-                          if (contact != null) {
-                            return ChatProfileInfoAppBarView(
-                              groupInfoHeight: ChatProfileInfoStyle
-                                  .toolbarHeightSliverAppBar,
-                              maxGroupInfoHeight:
-                                  ChatProfileInfoStyle.maxAvatarHeight,
-                              displayName: contact.displayName,
-                              matrixId: contact.matrixId,
-                              userInfoNotifier: widget.userInfoNotifier,
-                              isBlockedUserNotifier:
-                                  widget.isBlockedUserNotifier,
-                              onUnblockUser: widget.onUnblockUser,
-                              onBlockUser: widget.onBlockUser,
-                              blockUserLoadingNotifier:
-                                  widget.blockUserLoadingNotifier,
-                              room: widget.room,
-                              onLeaveChat: () => widget.onLeaveChat?.call(
-                                context,
-                                widget.room,
-                              ),
-                              onReportChat: widget.onReportChat,
-                              onReportUser: widget.onReportUser,
-                              onChatInfoTap: _handleGroupInfoTap,
-                              animationController: animationController,
-                              avatarUri: widget.avatarUri,
-                              onSearch: widget.onSearch,
-                              onMessage: widget.onMessage,
-                            );
-                          }
-                          return ChatProfileInfoAppBarView(
-                            groupInfoHeight:
-                                ChatProfileInfoStyle.toolbarHeightSliverAppBar,
-                            maxGroupInfoHeight:
-                                ChatProfileInfoStyle.maxAvatarHeight,
-                            avatarUri: widget.user?.avatarUrl,
-                            displayName: widget.user?.calcDisplayname(),
-                            matrixId: widget.user?.id,
-                            userInfoNotifier: widget.userInfoNotifier,
-                            isBlockedUserNotifier: widget.isBlockedUserNotifier,
-                            onUnblockUser: widget.onUnblockUser,
-                            onBlockUser: widget.onBlockUser,
-                            blockUserLoadingNotifier:
-                                widget.blockUserLoadingNotifier,
-                            room: widget.room,
-                            onLeaveChat: () =>
-                                widget.onLeaveChat?.call(context, widget.room),
-                            onReportChat: widget.onReportChat,
-                            onReportUser: widget.onReportUser,
-                            onChatInfoTap: _handleGroupInfoTap,
-                            animationController: animationController,
-                            onSearch: widget.onSearch,
-                            onMessage: widget.onMessage,
+                toolbarHeight: 0,
+                expandedHeight: totalHeight + tabBar.preferredSize.height,
+                flexibleSpace: FlexibleSpaceBar(
+                  collapseMode: CollapseMode.pin,
+                  background: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: totalHeight),
+                      child: ValueListenableBuilder<Profile?>(
+                        valueListenable: _profileNotifier,
+                        builder: (context, profile, _) {
+                          return AnimatedBuilder(
+                            animation: animationController,
+                            builder: (context, _) {
+                              final contact = widget.presentationContact;
+                              if (contact?.matrixId != null) {
+                                return ChatProfileInfoAppBarView(
+                                  groupInfoHeight: ChatProfileInfoStyle
+                                      .toolbarHeightSliverAppBar,
+                                  maxGroupInfoHeight:
+                                      ChatProfileInfoStyle.maxAvatarHeight,
+                                  avatarUri: profile?.avatarUrl,
+                                  displayName:
+                                      profile?.displayName ??
+                                      contact!.displayName,
+                                  matrixId: contact?.matrixId,
+                                  userInfoNotifier: widget.userInfoNotifier,
+                                  isBlockedUserNotifier:
+                                      widget.isBlockedUserNotifier,
+                                  onUnblockUser: widget.onUnblockUser,
+                                  onBlockUser: widget.onBlockUser,
+                                  blockUserLoadingNotifier:
+                                      widget.blockUserLoadingNotifier,
+                                  room: widget.room,
+                                  onLeaveChat: () => widget.onLeaveChat?.call(
+                                    context,
+                                    widget.room,
+                                  ),
+                                  onReportChat: widget.onReportChat,
+                                  onReportUser: widget.onReportUser,
+                                  onChatInfoTap: _handleGroupInfoTap,
+                                  animationController: animationController,
+                                  onSearch: widget.onSearch,
+                                  onMessage: widget.onMessage,
+                                );
+                              }
+                              if (contact != null) {
+                                return ChatProfileInfoAppBarView(
+                                  groupInfoHeight: ChatProfileInfoStyle
+                                      .toolbarHeightSliverAppBar,
+                                  maxGroupInfoHeight:
+                                      ChatProfileInfoStyle.maxAvatarHeight,
+                                  displayName: contact.displayName,
+                                  matrixId: contact.matrixId,
+                                  userInfoNotifier: widget.userInfoNotifier,
+                                  isBlockedUserNotifier:
+                                      widget.isBlockedUserNotifier,
+                                  onUnblockUser: widget.onUnblockUser,
+                                  onBlockUser: widget.onBlockUser,
+                                  blockUserLoadingNotifier:
+                                      widget.blockUserLoadingNotifier,
+                                  room: widget.room,
+                                  onLeaveChat: () => widget.onLeaveChat?.call(
+                                    context,
+                                    widget.room,
+                                  ),
+                                  onReportChat: widget.onReportChat,
+                                  onReportUser: widget.onReportUser,
+                                  onChatInfoTap: _handleGroupInfoTap,
+                                  animationController: animationController,
+                                  avatarUri: widget.avatarUri,
+                                  onSearch: widget.onSearch,
+                                  onMessage: widget.onMessage,
+                                );
+                              }
+                              return ChatProfileInfoAppBarView(
+                                groupInfoHeight: ChatProfileInfoStyle
+                                    .toolbarHeightSliverAppBar,
+                                maxGroupInfoHeight:
+                                    ChatProfileInfoStyle.maxAvatarHeight,
+                                avatarUri: widget.user?.avatarUrl,
+                                displayName: widget.user?.calcDisplayname(),
+                                matrixId: widget.user?.id,
+                                userInfoNotifier: widget.userInfoNotifier,
+                                isBlockedUserNotifier:
+                                    widget.isBlockedUserNotifier,
+                                onUnblockUser: widget.onUnblockUser,
+                                onBlockUser: widget.onBlockUser,
+                                blockUserLoadingNotifier:
+                                    widget.blockUserLoadingNotifier,
+                                room: widget.room,
+                                onLeaveChat: () => widget.onLeaveChat?.call(
+                                  context,
+                                  widget.room,
+                                ),
+                                onReportChat: widget.onReportChat,
+                                onReportUser: widget.onReportUser,
+                                onChatInfoTap: _handleGroupInfoTap,
+                                animationController: animationController,
+                                onSearch: widget.onSearch,
+                                onMessage: widget.onMessage,
+                              );
+                            },
                           );
                         },
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
                 automaticallyImplyLeading: false,
                 pinned: true,
-                floating: true,
                 forceElevated: widget.innerBoxIsScrolled,
-                bottom: TabBar(
-                  physics: const NeverScrollableScrollPhysics(),
-                  overlayColor: WidgetStateProperty.all(Colors.transparent),
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  indicatorColor: Theme.of(context).colorScheme.primary,
-                  indicatorPadding: ChatProfileInfoStyle.indicatorPadding,
-                  indicatorWeight: ChatProfileInfoStyle.indicatorWeight,
-                  labelStyle: ChatProfileInfoStyle.tabBarLabelStyle(context),
-                  unselectedLabelStyle:
-                      ChatProfileInfoStyle.tabBarUnselectedLabelStyle(context),
-                  tabs: widget.tabList.map((page) {
-                    return Tab(
-                      child: Text(
-                        page.getTitle(context),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.fade,
-                      ),
-                    );
-                  }).toList(),
-                  controller: widget.tabController,
-                ),
+                bottom: tabBar,
               );
             },
           );
         },
       ),
+    );
+  }
+
+  TabBar _buildTabBar(BuildContext context) {
+    return TabBar(
+      physics: const NeverScrollableScrollPhysics(),
+      overlayColor: WidgetStateProperty.all(Colors.transparent),
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicatorColor: Theme.of(context).colorScheme.primary,
+      indicatorPadding: ChatProfileInfoStyle.indicatorPadding,
+      indicatorWeight: ChatProfileInfoStyle.indicatorWeight,
+      labelStyle: ChatProfileInfoStyle.tabBarLabelStyle(context),
+      unselectedLabelStyle: ChatProfileInfoStyle.tabBarUnselectedLabelStyle(
+        context,
+      ),
+      tabs: widget.tabList.map((page) {
+        return Tab(
+          child: Text(
+            page.getTitle(context),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.fade,
+          ),
+        );
+      }).toList(),
+      controller: widget.tabController,
     );
   }
 }
