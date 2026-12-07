@@ -125,7 +125,7 @@ void main() {
   );
 
   test(
-    'execute_whenAnotherDeviceStoredARoomAfterTheWrite_keepsTheirs',
+    'execute_whenAnotherDeviceStoredARoomAfterTheWrite_keepsTheirsAndOurs',
     () async {
       // Arrange
       final repository = _FakeRepository();
@@ -144,7 +144,28 @@ void main() {
 
       // Assert
       expect(roomId, otherDevice);
-      expect(repository.discarded, repository.created);
+      expect(repository.discarded, isEmpty);
+    },
+  );
+
+  test(
+    'execute_whenTheCheckAfterTheWriteFails_keepsThePublishedRoom',
+    () async {
+      // Arrange
+      final repository = _FakeRepository();
+      repository.beforeReads.addAll([
+        () {},
+        () {},
+        () => throw SavedMessagesRoomFailedException(Exception('offline')),
+      ]);
+
+      // Act & Assert
+      await expectLater(
+        OpenSavedMessagesRoomUseCase(repository).execute(name: name),
+        throwsA(isA<SavedMessagesRoomFailedException>()),
+      );
+      expect(repository.stored, repository.created);
+      expect(repository.discarded, isEmpty);
     },
   );
 
@@ -190,7 +211,7 @@ void main() {
     },
   );
 
-  test('execute_whenSavingTheRoomFails_discardsTheCreatedRoom', () async {
+  test('execute_whenSavingTheRoomFails_keepsTheCreatedRoom', () async {
     // Arrange
     final repository = _FakeRepository()
       ..saveError = SavedMessagesRoomFailedException(Exception('offline'));
@@ -200,7 +221,7 @@ void main() {
       OpenSavedMessagesRoomUseCase(repository).execute(name: name),
       throwsA(isA<SavedMessagesRoomFailedException>()),
     );
-    expect(repository.discarded, repository.created);
+    expect(repository.discarded, isEmpty);
   });
 
   test('execute_whenCreationFails_throwsAndStoresNothing', () async {

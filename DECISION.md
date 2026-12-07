@@ -1154,10 +1154,11 @@ now reads the Markdown of a message as the web client does:
   pointers to other messages, this one holds real messages, and a room type
   cannot change once the room exists.
 - **No duplicate**: the stored id is read from the server before creating and
-  again before and after storing; a room another device stored meanwhile wins
-  and the one just created is left and forgotten. Account data has no
+  again before and after storing; a room another device stored meanwhile wins.
+  The one just created is left and forgotten only if its id was never stored:
+  once stored, another device may already use it. Account data has no
   compare-and-swap, so two devices creating it within the same second can still
-  end with two rooms; the one not stored stays an ordinary room.
+  end with two rooms; the one not kept stays an ordinary room.
 - **Left or deleted**: a stored room the user is no longer joined to is
   replaced by a new one on the next opening.
 - **In the chat list**: its own title « Saved messages » and a bookmark avatar,

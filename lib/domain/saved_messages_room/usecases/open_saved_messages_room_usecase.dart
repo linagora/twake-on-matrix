@@ -9,7 +9,8 @@ class OpenSavedMessagesRoomUseCase {
   ///
   /// Account data has no compare-and-swap, so the stored id is read from the
   /// server again before and after the write: a room another device stored
-  /// meanwhile wins, and the one created here is discarded.
+  /// meanwhile wins. The room created here is discarded only while its id was
+  /// never written, since another device may already use it afterwards.
   ///
   /// Throws a `SavedMessagesRoomException`.
   Future<String> execute({required String name}) async {
@@ -17,22 +18,20 @@ class OpenSavedMessagesRoomUseCase {
     if (stored != null && await _repository.isUsable(stored)) return stored;
 
     final created = await _repository.createRoom(name: name);
+    final String? before;
     try {
-      return await _settle(created, stored: stored);
+      before = await _otherUsableRoom(created, ignored: stored);
     } on Object {
       await _repository.discardRoom(created);
       rethrow;
     }
-  }
-
-  Future<String> _settle(String created, {String? stored}) async {
-    final before = await _otherUsableRoom(created, ignored: stored);
-    if (before != null) return _keep(before, discarding: created);
+    if (before != null) {
+      await _repository.discardRoom(created);
+      return before;
+    }
 
     await _repository.saveRoomId(created);
-    final after = await _otherUsableRoom(created);
-    if (after != null) return _keep(after, discarding: created);
-    return created;
+    return await _otherUsableRoom(created) ?? created;
   }
 
   Future<String?> _otherUsableRoom(String created, {String? ignored}) async {
@@ -41,10 +40,5 @@ class OpenSavedMessagesRoomUseCase {
     final isAlreadyKnown = latest == created || latest == ignored;
     if (isAlreadyKnown) return null;
     return await _repository.isUsable(latest) ? latest : null;
-  }
-
-  Future<String> _keep(String roomId, {required String discarding}) async {
-    await _repository.discardRoom(discarding);
-    return roomId;
   }
 }
