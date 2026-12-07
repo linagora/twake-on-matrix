@@ -269,23 +269,23 @@ class _GatedToMConfigurationsRepository
   }
 }
 
-/// Like [_FakeToMConfigurationsRepository], but runs [onSecondRead] before
-/// answering the second read of [userId]: the read of the summary restore.
-class _SecondReadToMConfigurationsRepository
+/// Like [_FakeToMConfigurationsRepository], but runs [onRead] with its
+/// number before answering each read of [userId].
+class _HookedToMConfigurationsRepository
     extends _FakeToMConfigurationsRepository {
-  _SecondReadToMConfigurationsRepository(
+  _HookedToMConfigurationsRepository(
     super.stored, {
     required this.userId,
-    required this.onSecondRead,
+    required this.onRead,
   });
 
   final String userId;
-  final void Function() onSecondRead;
+  final void Function(int read) onRead;
   int _reads = 0;
 
   @override
   Future<ToMConfigurations> getTomConfigurations(String userId) async {
-    if (userId == this.userId && ++_reads == 2) onSecondRead();
+    if (userId == this.userId) onRead(++_reads);
     return super.getTomConfigurations(userId);
   }
 }
@@ -395,8 +395,10 @@ class _UserInfoOnlyEffects extends _ToMOnlyEffects {
 /// The switch effects that note the video call url the app holds when the
 /// user info, the first network step, starts.
 class _NoopContactSync extends Fake implements ContactSyncService {
+  int refreshes = 0;
+
   @override
-  Future<void> refresh({bool resolvePhonebook = false}) async {}
+  Future<void> refresh({bool resolvePhonebook = false}) async => refreshes++;
 }
 
 /// The ToM set-up of a switch, then the read of its homeserver.
@@ -1580,7 +1582,10 @@ void main() {
       ],
     );
 
-    _Harness summaryRestoreHarness(WidgetTester tester) => _Harness(
+    _Harness summaryRestoreHarness(
+      WidgetTester tester, {
+      _NoopContactSync? contactSync,
+    }) => _Harness(
       tester,
       [
         _ToMClient('a', userID: '@a:s', server: serverA),
@@ -1591,7 +1596,9 @@ void main() {
           _RecordingFederation(),
         ),
         phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
-        contactSyncServiceProvider.overrideWith((ref, _) => _NoopContactSync()),
+        contactSyncServiceProvider.overrideWith(
+          (ref, _) => contactSync ?? _NoopContactSync(),
+        ),
       ],
     );
 
@@ -1706,14 +1713,17 @@ void main() {
     });
 
     testWidgets('does not overwrite the stored configuration when its read '
-        'fails', (tester) async {
-      final repository = _SecondReadToMConfigurationsRepository(
+        'fails, and still refreshes the contacts', (tester) async {
+      final repository = _HookedToMConfigurationsRepository(
         {'@b:s': storedTokenLogin()},
         userId: '@b:s',
-        onSecondRead: () => throw StateError('read failed'),
+        onRead: (read) {
+          if (read == 2) throw StateError('read failed');
+        },
       );
       _registerToM(repository);
-      final harness = summaryRestoreHarness(tester);
+      final contactSync = _NoopContactSync();
+      final harness = summaryRestoreHarness(tester, contactSync: contactSync);
 
       await harness.run(() async {
         final coordinator = await harness.switchingWith(
@@ -1727,17 +1737,24 @@ void main() {
       });
 
       expect(repository.saved, isEmpty);
+      // One from the switch, one from the summary restore.
+      expect(contactSync.refreshes, 2);
     });
 
     testWidgets('saves the SSO issuer of the summary it started from', (
       tester,
     ) async {
       late _Harness harness;
-      final repository = _SecondReadToMConfigurationsRepository(
+      final repository = _HookedToMConfigurationsRepository(
         {'@b:s': storedTokenLogin()},
         userId: '@b:s',
-        onSecondRead: () => harness.matrix.loginHomeserverSummary =
-            _summaryWithToM('https://tom.c', ssoIssuer: 'https://sso.c'),
+        onRead: (read) {
+          if (read != 2) return;
+          harness.matrix.loginHomeserverSummary = _summaryWithToM(
+            'https://tom.c',
+            ssoIssuer: 'https://sso.c',
+          );
+        },
       );
       _registerToM(repository);
       harness = summaryRestoreHarness(tester);
@@ -1812,6 +1829,53 @@ void main() {
       repository.saved['@b:s']!.tomServerInformation.baseUrl,
       Uri.parse('https://tom.c'),
     );
+  });
+
+  group('the fresh-install fallback after a failed read', () {
+    Future<_FakeToMConfigurationsRepository> discoverFor(
+      WidgetTester tester, {
+      required bool discoveryReadFails,
+    }) async {
+      final repository = _HookedToMConfigurationsRepository(
+        {
+          '@b:s': ToMConfigurations(
+            tomServerInformation: ToMServerInformation(),
+            loginType: LoginType.mLoginToken,
+          ),
+        },
+        userId: '@b:s',
+        onRead: (read) {
+          // Reads 1 and 2 are the switch and the local lookup; the third is
+          // the fallback's own read of the login type.
+          if (read < 3 || discoveryReadFails) throw StateError('read failed');
+        },
+      );
+      _registerToM(repository);
+      final harness = _toMHarness(tester, serverOfB: Uri.parse('https://c'));
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(_ToMOnlyEffects.new);
+        harness.matrix.loginHomeserverSummary = _summaryWithToM(
+          'https://tom.c',
+        );
+        await tester.runAsync(() => coordinator.apply(harness.clients[1]));
+      });
+      return repository;
+    }
+
+    testWidgets('keeps the stored login type', (tester) async {
+      final repository = await discoverFor(tester, discoveryReadFails: false);
+
+      expect(repository.saved['@b:s']?.loginType, LoginType.mLoginToken);
+    });
+
+    testWidgets('saves nothing when the login type cannot be read', (
+      tester,
+    ) async {
+      final repository = await discoverFor(tester, discoveryReadFails: true);
+
+      expect(repository.saved, isEmpty);
+    });
   });
 
   testWidgets('a superseded switch does not write the locale it resolved '

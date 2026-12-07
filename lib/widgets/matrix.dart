@@ -1299,15 +1299,39 @@ class MatrixState extends ConsumerState<Matrix>
     if (tomServer == null) return null;
 
     final discovery = loginHomeserverSummary?.discoveryInformation;
+    final ssoIssuer = loginHomeserverSummary?.ssoIssuer;
+    final stored = await _storedLoginType(client.userID!);
+    if (!_stillApplies(client, token)) return null;
     final toMConfigurations = ToMConfigurations(
       tomServerInformation: tomServer,
       identityServerInformation: discovery?.mIdentityServer,
-      authUrl: loginHomeserverSummary?.ssoIssuer,
+      authUrl: ssoIssuer,
+      loginType: stored.loginType,
     );
-    await ref
-        .read(loginConfigurationPersisterProvider)
-        .saveToMOrLog(client, toMConfigurations);
+    if (stored.readable) {
+      await ref
+          .read(loginConfigurationPersisterProvider)
+          .saveToMOrLog(client, toMConfigurations);
+    }
     return toMConfigurations;
+  }
+
+  /// The login type stored for [userId]. Not [readable] when the read failed:
+  /// saving then would erase it.
+  Future<({bool readable, String? loginType})> _storedLoginType(
+    String userId,
+  ) async {
+    try {
+      final stored = await ref
+          .read(tomConfigurationsRepositoryProvider)
+          .getTomConfigurations(userId);
+      return (readable: true, loginType: stored.loginType);
+    } on ToMConfigurationNotFound {
+      return (readable: true, loginType: null);
+    } catch (e, s) {
+      Logs().e('MatrixState::_storedLoginType', e, s);
+      return (readable: false, loginType: null);
+    }
   }
 
   void setUpToMServices(
@@ -1696,31 +1720,22 @@ class MatrixState extends ConsumerState<Matrix>
       'from well-known (${tomServer.baseUrl})',
     );
     setUpToMServices(tomServer, identityServer, forClient: newClient);
-    ToMConfigurations? stored;
-    try {
-      stored = await ref
-          .read(tomConfigurationsRepositoryProvider)
-          .getTomConfigurations(newClient.userID!);
-    } on ToMConfigurationNotFound {
-      // Nothing stored yet: saved below without a login type.
-    } catch (e, s) {
-      // Saving now would erase the stored login type.
-      Logs().e('MatrixState::_ensureToMServicesFromSummary', e, s);
-      return;
+    final stored = await _storedLoginType(newClient.userID!);
+    if (!_isCurrent(token)) return;
+    if (stored.readable) {
+      await ref
+          .read(loginConfigurationPersisterProvider)
+          .saveToMOrLog(
+            newClient,
+            ToMConfigurations(
+              tomServerInformation: tomServer,
+              identityServerInformation: identityServer,
+              authUrl: ssoIssuer,
+              loginType: stored.loginType,
+            ),
+          );
+      if (!_isCurrent(token)) return;
     }
-    if (!_isCurrent(token)) return;
-    await ref
-        .read(loginConfigurationPersisterProvider)
-        .saveToMOrLog(
-          newClient,
-          ToMConfigurations(
-            tomServerInformation: tomServer,
-            identityServerInformation: identityServer,
-            authUrl: ssoIssuer,
-            loginType: stored?.loginType,
-          ),
-        );
-    if (!_isCurrent(token)) return;
     // The address book may have been synced before the ToM configuration was
     // available, so refresh it now that it is reachable — otherwise the ToM
     // contacts only show up after a manual pull-to-refresh.
