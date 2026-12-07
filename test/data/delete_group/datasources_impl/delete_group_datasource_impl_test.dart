@@ -313,6 +313,44 @@ void main() {
       verify(room.kick(bob)).called(1);
     });
 
+    test('kick_whenRateLimited_retriesOnceAfterTheWait', () async {
+      // Arrange
+      var calls = 0;
+      when(room.kick(any)).thenAnswer((_) async {
+        if (calls++ == 0) {
+          throw MatrixException.fromJson({
+            'errcode': 'M_LIMIT_EXCEEDED',
+            'error': 'slow down',
+            'retry_after_ms': 1,
+          });
+        }
+      });
+
+      // Act
+      await datasource.kick(roomId: roomId, userId: bob);
+
+      // Assert
+      verify(room.kick(bob)).called(2);
+    });
+
+    test('kick_whenStillRateLimited_throwsFailed', () async {
+      // Arrange
+      when(room.kick(any)).thenThrow(
+        MatrixException.fromJson({
+          'errcode': 'M_LIMIT_EXCEEDED',
+          'error': 'slow down',
+          'retry_after_ms': 1,
+        }),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.kick(roomId: roomId, userId: bob),
+        throwsA(isA<DeleteGroupFailedException>()),
+      );
+      verify(room.kick(bob)).called(2);
+    });
+
     test('kick_whenOtherMatrixError_throwsFailed', () async {
       // Arrange
       when(room.kick(any)).thenThrow(

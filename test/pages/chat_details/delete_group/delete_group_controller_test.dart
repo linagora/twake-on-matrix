@@ -55,23 +55,46 @@ void main() {
     final container = createContainer();
 
     // Act
-    await container
+    final outcome = await container
         .read(deleteGroupControllerProvider(roomId).notifier)
         .delete();
 
     // Assert
+    expect(outcome, DeleteGroupOutcome.deleted);
     verify(repository.leaveAndForget(roomId)).called(1);
   });
 
-  test('delete_whenNotAllowed_throws', () async {
+  test('delete_whenAMemberStays_reportsMembersNotRemoved', () async {
+    // Arrange
+    when(
+      repository.fetchOtherMemberIds(roomId),
+    ).thenAnswer((_) async => ['@bob:example.com']);
+    when(
+      repository.kick(roomId: roomId, userId: '@bob:example.com'),
+    ).thenThrow(const DeleteGroupFailedException('boom'));
+    final container = createContainer();
+
+    // Act
+    final outcome = await container
+        .read(deleteGroupControllerProvider(roomId).notifier)
+        .delete();
+
+    // Assert
+    expect(outcome, DeleteGroupOutcome.membersNotRemoved);
+    verifyNever(repository.leaveAndForget(roomId));
+  });
+
+  test('delete_whenNotAllowed_reportsFailed', () async {
     // Arrange
     when(repository.canDelete(roomId)).thenReturn(false);
     final container = createContainer();
 
-    // Act & Assert
-    await expectLater(
-      container.read(deleteGroupControllerProvider(roomId).notifier).delete(),
-      throwsA(isA<DeleteGroupPermissionDeniedException>()),
-    );
+    // Act
+    final outcome = await container
+        .read(deleteGroupControllerProvider(roomId).notifier)
+        .delete();
+
+    // Assert
+    expect(outcome, DeleteGroupOutcome.failed);
   });
 }

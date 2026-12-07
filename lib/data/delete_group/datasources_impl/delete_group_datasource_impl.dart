@@ -62,7 +62,7 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
 
   @override
   Future<void> kick({required String roomId, required String userId}) =>
-      _guard(() => _room(roomId).kick(userId));
+      _guard(() => _retryOnceWhenRateLimited(() => _room(roomId).kick(userId)));
 
   @override
   Future<void> leaveAndForget(String roomId) async {
@@ -119,6 +119,25 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     final room = client.getRoomById(roomId);
     if (room == null) throw DeleteGroupFailedException('Unknown room $roomId');
     return room;
+  }
+
+  static const _maxRateLimitWait = Duration(seconds: 30);
+
+  static Future<void> _retryOnceWhenRateLimited(
+    Future<void> Function() action,
+  ) async {
+    try {
+      await action();
+    } on MatrixException catch (e) {
+      final retryAfterMs = e.retryAfterMs;
+      if (e.error != MatrixError.M_LIMIT_EXCEEDED || retryAfterMs == null) {
+        rethrow;
+      }
+      final wait = Duration(milliseconds: retryAfterMs);
+      if (wait > _maxRateLimitWait) rethrow;
+      await Future.delayed(wait);
+      await action();
+    }
   }
 
   static Future<T> _guard<T>(Future<T> Function() action) async {

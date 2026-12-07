@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:twake_chat/domain/delete_group/exceptions/delete_group_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_option.dart';
 import 'package:twake_chat/pages/chat_details/delete_group/delete_group_controller.dart';
@@ -55,16 +54,16 @@ class DeleteGroupOption extends ConsumerWidget {
       future: ref.read(deleteGroupControllerProvider(roomId).notifier).delete,
     );
     if (!context.mounted) return;
-    final error = result.error;
-    if (error == null) {
-      const RoomsRoute().go(context);
-      return;
+    switch (result.result) {
+      case DeleteGroupOutcome.deleted:
+        const RoomsRoute().go(context);
+      case DeleteGroupOutcome.membersNotRemoved:
+        TwakeSnackBar.show(context, l10n.deleteGroupMembersNotRemoved);
+      case DeleteGroupOutcome.failed:
+        TwakeSnackBar.show(context, l10n.deleteGroupFailed);
+      case null:
+        // The loading dialog already showed the unexpected error.
+        return;
     }
-    TwakeSnackBar.show(
-      context,
-      error is DeleteGroupMembersNotRemovedException
-          ? l10n.deleteGroupMembersNotRemoved
-          : l10n.deleteGroupFailed,
-    );
   }
 }

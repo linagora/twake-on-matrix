@@ -1,13 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/data/delete_group/repositories/delete_group_repository_impl.provider.dart';
+import 'package:twake_chat/domain/delete_group/exceptions/delete_group_exception.dart';
 import 'package:twake_chat/domain/delete_group/repositories/delete_group_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/delete_group/delete_group_option.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_app.dart';
 
 import 'delete_group_option_test.mocks.dart';
 
@@ -17,7 +22,16 @@ void main() {
 
   late MockDeleteGroupRepository repository;
 
-  setUp(() => repository = MockDeleteGroupRepository());
+  const bob = '@bob:example.com';
+
+  setUp(() {
+    getIt.registerSingleton(ResponsiveUtils());
+    repository = MockDeleteGroupRepository();
+    when(repository.canDelete(roomId)).thenReturn(true);
+    when(repository.fetchOtherMemberIds(roomId)).thenAnswer((_) async => [bob]);
+  });
+
+  tearDown(() => getIt.reset());
 
   Future<void> pumpOption(
     WidgetTester tester, {
@@ -30,20 +44,38 @@ void main() {
       retry: (_, _) => null,
       overrides: [deleteGroupRepositoryProvider.overrideWithValue(repository)],
     );
+    final router = GoRouter(
+      navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(
+            body: DeleteGroupOption(roomId: roomId, groupName: 'Team'),
+          ),
+        ),
+        GoRoute(path: '/rooms', builder: (_, _) => const Text('Chat list')),
+      ],
+    );
+    addTearDown(router.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp(
+        child: MaterialApp.router(
+          routerConfig: router,
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          home: const Scaffold(
-            body: DeleteGroupOption(roomId: roomId, groupName: 'Team'),
-          ),
         ),
       ),
     );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirmDelete(WidgetTester tester) async {
+    await tester.tap(find.text('Delete group'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
   }
 
@@ -95,5 +127,51 @@ void main() {
     // Assert
     expect(find.text('Delete this group?'), findsNothing);
     verifyNever(repository.close(any));
+  });
+
+  testWidgets('confirm_whenDeleted_goesToTheChatList', (tester) async {
+    // Arrange
+    await pumpOption(tester, canDelete: true);
+
+    // Act
+    await confirmDelete(tester);
+
+    // Assert
+    verify(repository.kick(roomId: roomId, userId: bob)).called(1);
+    verify(repository.leaveAndForget(roomId)).called(1);
+    expect(find.text('Chat list'), findsOneWidget);
+  });
+
+  testWidgets('confirm_whenAMemberStays_saysToTryAgain', (tester) async {
+    // Arrange
+    when(
+      repository.kick(roomId: roomId, userId: bob),
+    ).thenThrow(const DeleteGroupFailedException('boom'));
+    await pumpOption(tester, canDelete: true);
+
+    // Act
+    await confirmDelete(tester);
+
+    // Assert
+    expect(
+      find.text('Some members could not be removed. Try again.'),
+      findsOneWidget,
+    );
+    verifyNever(repository.leaveAndForget(roomId));
+  });
+
+  testWidgets('confirm_whenClosingFails_saysItFailed', (tester) async {
+    // Arrange
+    when(
+      repository.close(roomId),
+    ).thenThrow(const DeleteGroupPermissionDeniedException());
+    await pumpOption(tester, canDelete: true);
+
+    // Act
+    await confirmDelete(tester);
+
+    // Assert
+    expect(find.text('Failed to delete the group'), findsOneWidget);
+    verifyNever(repository.kick(roomId: roomId, userId: bob));
   });
 }
