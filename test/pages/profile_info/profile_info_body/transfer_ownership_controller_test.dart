@@ -93,4 +93,39 @@ void main() {
       TransferOwnershipState.done(),
     ]);
   });
+
+  test(
+    'transfer_whenDisposedWhilePending_completesWithoutTouchingState',
+    () async {
+      // Arrange
+      container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          roomMembersRepositoryProvider.overrideWithValue(
+            FakeRoomMembersRepository(),
+          ),
+        ],
+      );
+      final fake =
+          container.read(roomMembersRepositoryProvider)
+              as FakeRoomMembersRepository;
+      final subscription = container.listen(
+        transferOwnershipControllerProvider(roomId),
+        (_, _) {},
+      );
+      final transfer = controller().transfer(alice);
+
+      // Act
+      subscription.close();
+      await container.pump();
+      fake.pending.complete();
+
+      // Assert
+      expect(
+        container.exists(transferOwnershipControllerProvider(roomId)),
+        isFalse,
+      );
+      await expectLater(transfer, completes);
+    },
+  );
 }

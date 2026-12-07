@@ -7,17 +7,21 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
+import 'package:twake_chat/data/room_members/repositories/room_members_repository_impl.provider.dart';
 import 'package:twake_chat/domain/exception/report/report_exception.dart';
 import 'package:twake_chat/domain/report/usecases/report_user_usecase.dart';
 import 'package:twake_chat/domain/report/usecases/report_user_usecase.provider.dart';
+import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../domain/report/fake_report_repository.dart';
+import '../chat_details/fake_room_members_repository.dart';
 
 class _FakeGetUserInfoInteractor extends Fake implements GetUserInfoInteractor {
   @override
@@ -214,5 +218,63 @@ void main() {
       expect(find.text('Send this report?'), findsNothing);
       expect(repository.userReports, isEmpty);
     });
+  });
+
+  group('ProfileInfoBody transfer ownership failure', () {
+    final cases = [
+      (
+        const RoomMembersPermissionDeniedException(),
+        (L10n l10n) => l10n.permissionErrorChangeRole,
+      ),
+      (
+        const RoomMembersFailedException('No power levels'),
+        (L10n l10n) => l10n.oopsSomethingWentWrong,
+      ),
+    ];
+    for (final (error, message) in cases) {
+      testWidgets('shows the snackbar for ${error.runtimeType}', (
+        tester,
+      ) async {
+        final repository = FakeRoomMembersRepository();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              matrixClientProvider.overrideWithValue(_FakeClient()),
+              roomMembersRepositoryProvider.overrideWithValue(repository),
+            ],
+            child: MaterialApp(
+              navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
+              theme: ThemeData(
+                extensions: [LinagoraTextThemeExtension.material()],
+              ),
+              locale: const Locale('en'),
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ProfileInfoBody(user: _FakeUser(Membership.join)),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final body = tester.element(find.byType(ProfileInfoBody));
+        final container = ProviderScope.containerOf(body);
+
+        final transfer = container
+            .read(
+              transferOwnershipControllerProvider('!room:example.com').notifier,
+            )
+            .transfer('@member:example.com');
+        await tester.pump();
+        repository.pending.completeError(error);
+        await transfer;
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text(message(L10n.of(body)!)), findsOneWidget);
+      });
+    }
   });
 }
