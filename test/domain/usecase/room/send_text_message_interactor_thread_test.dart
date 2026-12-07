@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
@@ -65,6 +67,7 @@ void main() {
     final MockClient client = MockClient();
     when(room.client).thenReturn(client);
     when(client.commands).thenReturn({'me': (_, _) => null});
+    when(client.onTimelineEvent).thenReturn(CachedStreamController<Event>());
     when(
       room.sendTextEvent(
         any,

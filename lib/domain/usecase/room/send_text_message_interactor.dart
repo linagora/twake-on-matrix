@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 
@@ -24,7 +25,8 @@ final class SendTextMessageInteractor {
 
   /// Completes once the text is sent, after the sends queued before it in
   /// the same room. Throws when an edit or a command fails, a failed part is
-  /// only logged.
+  /// only logged. The next send of the room starts once this text is shown:
+  /// offline, it stays pending and the next one must not wait with it.
   Future<void> execute({
     required Room room,
     required String text,
@@ -33,20 +35,23 @@ final class SendTextMessageInteractor {
     Event? editVersion,
     ThreadSendTarget? thread,
     Map<String, Object?> extraContent = const {},
-  }) => sendQueue.enqueue(
-    room.id,
-    () => _send(
-      room: room,
-      text: text,
-      inReplyTo: inReplyTo,
-      editEvent: editEvent,
-      editVersion: editVersion,
-      thread: thread,
-      extraContent: extraContent,
-    ),
-  );
+  }) async {
+    final ({Future<void> sent}) sending = await sendQueue.enqueue(
+      room.id,
+      () => _start(
+        room: room,
+        text: text,
+        inReplyTo: inReplyTo,
+        editEvent: editEvent,
+        editVersion: editVersion,
+        thread: thread,
+        extraContent: extraContent,
+      ),
+    );
+    await sending.sent;
+  }
 
-  Future<void> _send({
+  Future<({Future<void> sent})> _start({
     required Room room,
     required String text,
     required Map<String, Object?> extraContent,
@@ -56,42 +61,48 @@ final class SendTextMessageInteractor {
     ThreadSendTarget? thread,
   }) async {
     if (editEvent != null && editEvent.hasAttachment) {
-      await room.sendEvent(
-        _captionEditContent(room, editEvent, text),
-        editEventId: editEvent.eventId,
+      final send = await room.startSend(
+        () => room.sendEvent(
+          _captionEditContent(room, editEvent, text),
+          editEventId: editEvent.eventId,
+        ),
       );
-      return;
+      return (sent: send.done);
     }
 
     if (room.isKnownCommand(text)) {
-      await room.sendTextEvent(
-        text,
-        inReplyTo: inReplyTo,
-        editEventId: editEvent?.eventId,
-        // An edit copies the thread relation into `m.new_content`: it is not
-        // a reply.
-        threadRootEventId: editEvent == null
-            ? thread?.rootEventId ??
-                  (inReplyTo == null
-                      ? null
-                      : ThreadRules.threadRootOf(inReplyTo))
-            : null,
-        threadLastEventId: editEvent == null ? thread?.lastEventId : null,
+      final send = await room.startSend(
+        () => room.sendTextEvent(
+          text,
+          inReplyTo: inReplyTo,
+          editEventId: editEvent?.eventId,
+          // An edit copies the thread relation into `m.new_content`: it is
+          // not a reply.
+          threadRootEventId: editEvent == null
+              ? thread?.rootEventId ??
+                    (inReplyTo == null
+                        ? null
+                        : ThreadRules.threadRootOf(inReplyTo))
+              : null,
+          threadLastEventId: editEvent == null ? thread?.lastEventId : null,
+        ),
       );
-      return;
+      return (sent: send.done);
     }
 
     if (editEvent != null) {
-      await room.sendMarkdownTextEvent(
-        text,
-        extraContent: {
-          ...(editVersion ?? editEvent).customContent,
-          ...extraContent,
-        },
-        inReplyTo: inReplyTo,
-        editEventId: editEvent.eventId,
+      final send = await room.startSend(
+        () => room.sendMarkdownTextEvent(
+          text,
+          extraContent: {
+            ...(editVersion ?? editEvent).customContent,
+            ...extraContent,
+          },
+          inReplyTo: inReplyTo,
+          editEventId: editEvent.eventId,
+        ),
       );
-      return;
+      return (sent: send.done);
     }
 
     final List<String> parts = splitter.split(text);
@@ -100,28 +111,54 @@ final class SendTextMessageInteractor {
     final String? rootId =
         thread?.rootEventId ??
         (inReplyTo == null ? null : ThreadRules.threadRootOf(inReplyTo));
+    final List<Future<void>> sends = [];
     for (final (int index, String part) in parts.indexed) {
-      try {
-        final String? sentId = await room.sendMarkdownTextEvent(
+      final send = await room.startSend(
+        () => room.sendMarkdownTextEvent(
           part,
           extraContent: extraContent,
           inReplyTo: index == 0 ? inReplyTo : null,
           threadRootEventId: rootId,
           threadLastEventId: target?.lastEventId,
-        );
-        // The next part follows this one in the thread.
-        if (sentId != null && rootId != null) {
-          target = ThreadSendTarget(rootEventId: rootId, lastEventId: sentId);
-        }
-      } on Exception catch (error, stackTrace) {
-        // The part is already in error in the timeline, keep going.
-        Logs().e(
-          'SendTextMessageInteractor::_send(): part '
-          '${index + 1}/${parts.length} failed in room ${room.id}',
-          error,
-          stackTrace,
-        );
+        ),
+      );
+      final bool isFollowedInThread =
+          rootId != null && index < parts.length - 1;
+      if (!isFollowedInThread) {
+        sends.add(_logFailure(send.done, room, index, parts.length));
+        continue;
       }
+      // The next part follows this one in the thread: it needs its id.
+      final String? sentId = await _logFailure(
+        send.done,
+        room,
+        index,
+        parts.length,
+      );
+      if (sentId != null) {
+        target = ThreadSendTarget(rootEventId: rootId, lastEventId: sentId);
+      }
+    }
+    return (sent: Future.wait(sends));
+  }
+
+  // The part is already in error in the timeline, the next ones go on.
+  Future<String?> _logFailure(
+    Future<String?> send,
+    Room room,
+    int index,
+    int count,
+  ) async {
+    try {
+      return await send;
+    } on Exception catch (error, stackTrace) {
+      Logs().e(
+        'SendTextMessageInteractor::_start(): part ${index + 1}/$count '
+        'failed in room ${room.id}',
+        error,
+        stackTrace,
+      );
+      return null;
     }
   }
 

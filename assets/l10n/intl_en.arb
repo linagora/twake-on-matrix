@@ -4622,5 +4622,10 @@
         "type": "int"
       }
     }
+  },
+  "notSentRefusedByServer": "Not sent · refused by the server",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
   }
 }
