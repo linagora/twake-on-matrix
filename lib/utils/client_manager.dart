@@ -305,8 +305,12 @@ abstract class ClientManager {
       },
       nativeImplementations: nativeImplementations,
       customImageResizer: PlatformInfos.isMobile ? customImageResizer : null,
+      // A text stays pending until the server takes or refuses it.
+      sendTimelineEventTimeout: pendingSendTimeout,
     );
   }
+
+  static const Duration pendingSendTimeout = Duration(days: 365);
 
   /// The SDK defines a sync filter only when none is saved, so the saved
   /// filter id is dropped once for the leave rooms, then whenever the threads

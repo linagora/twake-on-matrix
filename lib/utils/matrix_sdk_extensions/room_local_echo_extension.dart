@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
@@ -150,5 +151,31 @@ extension RoomLocalEcho on Room {
         ),
       ),
     );
+  }
+}
+
+extension RoomLocalEchoExtension on Room {
+  /// Starts [send] and completes once the SDK shows its message in the
+  /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
+  /// it waits for the server, and the next message must not wait with it.
+  Future<({Future<T> done})> startSend<T>(Future<T> Function() send) async {
+    final Completer<void> shown = Completer<void>();
+    final StreamSubscription<Event> echoes = client.onTimelineEvent.stream
+        .where(
+          (event) =>
+              event.roomId == id &&
+              event.senderId == client.userID &&
+              event.status.isSending,
+        )
+        .listen((_) {
+          if (!shown.isCompleted) shown.complete();
+        });
+    final Future<T> done = send();
+    try {
+      await Future.any([shown.future, done.then((_) {}, onError: (_) {})]);
+    } finally {
+      await echoes.cancel();
+    }
+    return (done: done);
   }
 }

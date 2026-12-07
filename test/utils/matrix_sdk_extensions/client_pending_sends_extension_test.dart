@@ -1,0 +1,149 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
+import 'package:twake_chat/domain/services/message_splitter.dart';
+import 'package:twake_chat/domain/services/room_send_queue_service.dart';
+import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
+
+import 'client_pending_sends_extension_test.mocks.dart';
+
+@GenerateNiceMocks([
+  MockSpec<Client>(),
+  MockSpec<Room>(),
+  MockSpec<DatabaseApi>(),
+])
+void main() {
+  const String me = '@alice:example.org';
+  late RoomSendQueueService sendQueue;
+  late MockClient client;
+  late MockRoom room;
+  late MockDatabaseApi database;
+  late CachedStreamController<Event> timelineEvents;
+  late List<String> sentTxids;
+
+  Event stored(
+    String txid, {
+    EventStatus status = EventStatus.sending,
+    String msgtype = MessageTypes.Text,
+  }) => Event(
+    content: {'msgtype': msgtype, 'body': txid},
+    type: EventTypes.Message,
+    eventId: txid,
+    senderId: me,
+    originServerTs: DateTime(2026),
+    room: room,
+    status: status,
+    unsigned: {'transaction_id': txid},
+  );
+
+  setUp(() {
+    sendQueue = RoomSendQueueService();
+    client = MockClient();
+    room = MockRoom();
+    database = MockDatabaseApi();
+    timelineEvents = CachedStreamController<Event>();
+    sentTxids = [];
+    when(client.roomsLoading).thenAnswer((_) async {});
+    when(client.rooms).thenReturn([room]);
+    when(client.database).thenReturn(database);
+    when(client.userID).thenReturn(me);
+    when(client.onTimelineEvent).thenReturn(timelineEvents);
+    when(client.commands).thenReturn({});
+    when(room.id).thenReturn('!room:example.org');
+    when(room.client).thenReturn(client);
+    when(room.sendingQueueEventsByTxId).thenReturn([]);
+    // The SDK shows the text at once; the server never answers.
+    when(
+      room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
+    ).thenAnswer((invocation) {
+      final String txid = invocation.namedArguments[#txid] as String;
+      sentTxids.add(txid);
+      timelineEvents.add(stored(txid));
+      return Completer<String?>().future;
+    });
+  });
+
+  test('should send the pending texts again, oldest first, with their '
+      'transaction id', () async {
+    // Arrange: the store lists the newest first.
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('second'), stored('first')]);
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, equals(['first', 'second']));
+    verify(
+      room.sendEvent(
+        {'msgtype': MessageTypes.Text, 'body': 'first'},
+        type: EventTypes.Message,
+        txid: 'first',
+      ),
+    ).called(1);
+  });
+
+  test(
+    'should leave refused texts, files and texts already being sent',
+    () async {
+      // Arrange
+      when(room.sendingQueueEventsByTxId).thenReturn(['inQueue']);
+      when(database.getEventList(room, onlySending: true)).thenAnswer(
+        (_) async => [
+          stored('refused', status: EventStatus.error),
+          stored('image', msgtype: MessageTypes.Image),
+          stored('inQueue'),
+          stored('pending'),
+        ],
+      );
+
+      // Act
+      unawaited(client.resumePendingSends(sendQueue));
+      await pumpEventQueue();
+
+      // Assert
+      expect(sentTxids, equals(['pending']));
+    },
+  );
+
+  test(
+    'should send a text typed after the restart after the pending ones',
+    () async {
+      // Arrange
+      final Completer<List<Event>> store = Completer<List<Event>>();
+      when(
+        database.getEventList(room, onlySending: true),
+      ).thenAnswer((_) => store.future);
+      when(
+        room.sendTextEvent(any, parseCommands: anyNamed('parseCommands')),
+      ).thenAnswer((invocation) {
+        sentTxids.add(invocation.positionalArguments.first as String);
+        timelineEvents.add(stored('typed'));
+        return Completer<String?>().future;
+      });
+      final SendTextMessageInteractor sendText = SendTextMessageInteractor(
+        splitter: const MessageSplitter(maxLength: 100),
+        sendQueue: sendQueue,
+      );
+
+      // Act
+      unawaited(client.resumePendingSends(sendQueue));
+      await pumpEventQueue();
+      unawaited(sendText.execute(room: room, text: 'typed'));
+      await pumpEventQueue();
+      store.complete([stored('pending')]);
+      await pumpEventQueue();
+
+      // Assert
+      expect(sentTxids, equals(['pending', 'typed']));
+    },
+  );
+}
