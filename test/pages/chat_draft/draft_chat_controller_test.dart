@@ -115,6 +115,7 @@ class _FakeUpload extends Fake implements UploadManager {
     String? caption,
     Event? inReplyTo,
     ThreadSendTarget? thread,
+    bool copiedForSend = false,
   }) async {
     uploads.add((room: room, files: fileInfos, caption: caption));
     if (error != null) throw error!;

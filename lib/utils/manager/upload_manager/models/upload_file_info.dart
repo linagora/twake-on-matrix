@@ -33,6 +33,8 @@ class UploadFileInfo extends UploadInfo {
   @JsonKey(includeToJson: false, includeFromJson: false)
   MatrixImageFile? thumbnail;
   int? shrinkImageMaxDimension;
+  // A copy made for this send, removed once it is sent.
+  final bool copiedForSend;
 
   UploadFileInfo({
     required super.txid,
@@ -49,6 +51,7 @@ class UploadFileInfo extends UploadInfo {
     this.matrixFile,
     this.thumbnail,
     this.shrinkImageMaxDimension,
+    this.copiedForSend = false,
   });
 
   factory UploadFileInfo.fromJson(Map<String, dynamic> json) =>
