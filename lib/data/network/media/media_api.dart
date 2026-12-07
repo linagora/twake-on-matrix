@@ -25,6 +25,8 @@ class MediaAPI {
 
   static const _uploadChunkSize = 64 * 1024;
 
+  static const _downloadReceiveTimeout = Duration(seconds: 30);
+
   // Dio reports send progress per chunk: one chunk jumps straight to 100%.
   static Stream<List<int>> _chunked(Uint8List bytes) async* {
     for (var start = 0; start < bytes.length; start += _uploadChunkSize) {
@@ -127,6 +129,7 @@ class MediaAPI {
           savePath: savePath,
           options: Options(
             headers: {HttpHeaders.acceptEncodingHeader: '*'}, // Disable gzip
+            receiveTimeout: _downloadReceiveTimeout,
           ),
           onReceiveProgress: (receive, total) {
             if (onReceiveProgress != null) {
