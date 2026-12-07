@@ -51,17 +51,19 @@ extension ClientPendingSendsExtension on Client {
     // The store lists the newest first.
     for (final Event event in stored.reversed) {
       final String txid = event.transactionId ?? event.eventId;
-      if (!event.status.isSending ||
-          event.type != EventTypes.Message ||
-          _files.contains(event.messageType) ||
-          room.sendingQueueEventsByTxId.contains(txid)) {
-        continue;
-      }
+      if (!_isResendable(event, txid, room)) continue;
       final send = await room.startSend(
         () => room.sendEvent(event.content, type: event.type, txid: txid),
       );
       sends.add(send.done);
     }
     return sends;
+  }
+
+  bool _isResendable(Event event, String txid, Room room) {
+    if (!event.status.isSending) return false;
+    if (event.type != EventTypes.Message) return false;
+    if (_files.contains(event.messageType)) return false;
+    return !room.sendingQueueEventsByTxId.contains(txid);
   }
 }
