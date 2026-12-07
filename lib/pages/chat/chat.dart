@@ -48,6 +48,7 @@ import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_context_menu_actions.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
+import 'package:twake_chat/pages/chat/chat_scroll_bottom_pin.dart';
 import 'package:twake_chat/pages/chat/chat_timeline_jump_mixin.dart';
 import 'package:twake_chat/domain/timeline_jump/entities/timeline_jump_candidate.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
@@ -239,18 +240,6 @@ class ChatController extends ConsumerState<Chat>
     if (mounted) setState(() {});
   }
 
-  Timer? _pinToBottomTimer;
-
-  /// True only for the instant `_pinToBottomTimer` calls `jumpTo` itself.
-  ///
-  /// `jumpTo` emits a `ScrollStartNotification` just like a user gesture
-  /// does (with `dragDetails: null` either way, so that field can't tell
-  /// them apart — e.g. mouse-wheel scroll has no drag details either).
-  /// This flag is the only way `handleScrollStartNotification` can tell
-  /// "the timer's own jumpTo just fired this" from "the user just grabbed
-  /// the scroll view (mouse, trackpad, or touch)".
-  bool _isPinToBottomTick = false;
-
   /// Completer to wait for timeline updates after requesting history
   Completer<void>? _timelineUpdateCompleter;
 
@@ -384,6 +373,12 @@ class ChatController extends ConsumerState<Chat>
   }
 
   final AutoScrollController scrollController = AutoScrollController();
+
+  late final ChatScrollBottomPin _bottomPin = ChatScrollBottomPin(
+    scrollController: scrollController,
+    onPinStart: _beginProgrammaticScroll,
+    onPinEnd: _endProgrammaticScroll,
+  );
 
   final KeyboardVisibilityController keyboardVisibilityController =
       KeyboardVisibilityController();
@@ -1626,63 +1621,8 @@ class ChatController extends ConsumerState<Chat>
       await SchedulerBinding.instance.endOfFrame;
       if (!mounted) return;
     }
-    if (scrollController.positions.isNotEmpty) {
-      _isPinToBottomTick = true;
-      try {
-        while (scrollController.position.pixels !=
-            scrollController.position.maxScrollExtent) {
-          scrollController.jumpTo(scrollController.position.maxScrollExtent);
-        }
-      } finally {
-        _isPinToBottomTick = false;
-      }
-      _keepScrollPinnedToBottom();
-    }
+    _bottomPin.start();
     _handleHideStickyTimestamp();
-  }
-
-  /// Cancels the pin-to-bottom timer, if any, and balances the
-  /// `_beginProgrammaticScroll()` it holds.
-  void _cancelPinToBottomTimer() {
-    final timer = _pinToBottomTimer;
-    if (timer == null) return;
-    timer.cancel();
-    _pinToBottomTimer = null;
-    _endProgrammaticScroll();
-  }
-
-  void _keepScrollPinnedToBottom({
-    Duration duration = const Duration(milliseconds: 1200),
-  }) {
-    // Restarting the pin timer must end the previous begin so depth stays
-    // balanced when nested with jump-to-event.
-    _cancelPinToBottomTimer();
-
-    final deadline = DateTime.now().add(duration);
-    _beginProgrammaticScroll();
-
-    _pinToBottomTimer = Timer.periodic(const Duration(milliseconds: 16), (
-      timer,
-    ) {
-      if (!mounted || scrollController.positions.isEmpty) {
-        if (identical(_pinToBottomTimer, timer)) _cancelPinToBottomTimer();
-        return;
-      }
-
-      final position = scrollController.position;
-      if (position.pixels < position.maxScrollExtent) {
-        _isPinToBottomTick = true;
-        try {
-          scrollController.jumpTo(position.maxScrollExtent);
-        } finally {
-          _isPinToBottomTick = false;
-        }
-      }
-
-      if (DateTime.now().isAfter(deadline)) {
-        if (identical(_pinToBottomTimer, timer)) _cancelPinToBottomTimer();
-      }
-    });
   }
 
   void forgetRoom() async {
@@ -2839,17 +2779,7 @@ class ChatController extends ConsumerState<Chat>
     if (PlatformInfos.isMobile) _timestampTimer?.cancel();
     _currentChatScrollState = ChatScrollState.startScroll;
 
-    // `_pinToBottomTimer`'s own `jumpTo` also emits a ScrollStartNotification
-    // (dragDetails is null either way — e.g. mouse-wheel scroll has none —
-    // so that field can't distinguish "user" from "timer"). `_isPinToBottomTick`
-    // is true only for the instant the timer's jumpTo is on the stack, so any
-    // ScrollStartNotification arriving outside of it means the user grabbed
-    // the scroll view (mouse, trackpad, or touch). Release the pin-to-bottom
-    // lock then, or the timer keeps forcing the list back to the bottom every
-    // 16ms for up to 1200ms after "jump to bottom", producing a glitch.
-    if (!_isPinToBottomTick) {
-      _cancelPinToBottomTimer();
-    }
+    _bottomPin.onScrollStart();
   }
 
   void handleScrollUpdateNotification() {
@@ -3813,7 +3743,7 @@ class ChatController extends ConsumerState<Chat>
     inputFocus.dispose();
     searchEmojiFocusNode.dispose();
     composerDebouncer.cancel();
-    _pinToBottomTimer?.cancel();
+    _bottomPin.dispose();
     focusSuggestionController.dispose();
     _focusSuggestionController.dispose();
     _jumpToEventIdSubscription?.cancel();
