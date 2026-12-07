@@ -99,9 +99,10 @@ class _ProfileScreen {
   }
 
   Future<void> collapse() async {
-    while (tabs.top > body.top) {
+    for (var swipe = 0; swipe < 10 && tabs.top > body.top; swipe++) {
       await scroll(-300);
     }
+    expect(tabs.top, body.top);
   }
 }
 
