@@ -316,6 +316,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
         Logs().w('MatrixRtcDatasource: delayed leave', error, stackTrace);
       }
     }
+    if (_joinedRoomId == call.id) return;
     final room = _room(call);
     try {
       await _write(_ownSlot(room), {});
