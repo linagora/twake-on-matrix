@@ -24,6 +24,7 @@ enum LinkPreviewKeys {
   ),
   title(Key('linkPreview.title'), ValueKey('linkPreview.title')),
   subtitle(Key('linkPreview.subtitle'), ValueKey('linkPreview.subtitle')),
+  siteName(Key('linkPreview.siteName'), ValueKey('linkPreview.siteName')),
   imageDefault(
     Key('linkPreview.imageDefault'),
     ValueKey('linkPreview.imageDefault'),
