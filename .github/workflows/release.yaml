@@ -208,13 +208,24 @@ jobs:
       - name: Prepare macOS release
         run: ./scripts/prepare-macos.sh
 
+      - name: Require the macOS signing secrets
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          test -n "$MACOS_CERTIFICATE_P12_BASE64" && test -n "$MACOS_PROVISIONING_PROFILE_BASE64" || {
+            echo "::error::MACOS_CERTIFICATE_P12_BASE64 and MACOS_PROVISIONING_PROFILE_BASE64 are required: run macos-testflight.yaml once with seed_match=true"
+            exit 1
+          }
+
       - name: Compute Sentry release version
         id: sentry_version
         run: echo "release=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
 
       - name: Release on TestFlight
         env:
-          APPLE_CERTIFICATES_SSH_KEY: ${{ secrets.APPLE_CERTIFICATES_SSH_KEY }}
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
           APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
           APPLE_ISSUER_ID: ${{ secrets.APPLE_ISSUER_ID }}
           APPLE_KEY_CONTENT: ${{ secrets.APPLE_KEY_CONTENT }}
