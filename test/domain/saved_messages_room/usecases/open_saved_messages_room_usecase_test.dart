@@ -12,6 +12,7 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   final discarded = <String>[];
   final stored = <String>[];
   Object? createError;
+  Object? saveError;
 
   /// Runs before each server read, to play another device.
   final beforeReads = <void Function()>[];
@@ -39,6 +40,8 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
 
   @override
   Future<void> saveRoomId(String roomId) async {
+    final error = saveError;
+    if (error != null) throw error;
     stored.add(roomId);
     server = roomId;
   }
@@ -186,6 +189,19 @@ void main() {
       expect(repository.discarded, repository.created);
     },
   );
+
+  test('execute_whenSavingTheRoomFails_discardsTheCreatedRoom', () async {
+    // Arrange
+    final repository = _FakeRepository()
+      ..saveError = SavedMessagesRoomFailedException(Exception('offline'));
+
+    // Act & Assert
+    await expectLater(
+      OpenSavedMessagesRoomUseCase(repository).execute(name: name),
+      throwsA(isA<SavedMessagesRoomFailedException>()),
+    );
+    expect(repository.discarded, repository.created);
+  });
 
   test('execute_whenCreationFails_throwsAndStoresNothing', () async {
     // Arrange

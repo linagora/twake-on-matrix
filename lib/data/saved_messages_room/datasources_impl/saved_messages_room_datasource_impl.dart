@@ -68,11 +68,23 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   @override
   Future<String> createRoom({required String name}) => _guard(
     'createRoom',
-    () => _requireClient.createGroupChat(
-      groupName: name,
-      enableEncryption: true,
-      preset: CreateRoomPreset.privateChat,
-    ),
+    () async {
+      final client = _requireClient;
+      final roomId = await client.createGroupChat(
+        groupName: name,
+        enableEncryption: true,
+        preset: CreateRoomPreset.privateChat,
+        waitForSync: false,
+      );
+      if (client.getRoomById(roomId) != null) return roomId;
+      try {
+        await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
+      } on TimeoutException {
+        await discardRoom(roomId);
+        rethrow;
+      }
+      return roomId;
+    },
   );
 
   @override

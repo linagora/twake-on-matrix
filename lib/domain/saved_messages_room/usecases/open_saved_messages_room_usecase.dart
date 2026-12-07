@@ -17,13 +17,16 @@ class OpenSavedMessagesRoomUseCase {
     if (stored != null && await _repository.isUsable(stored)) return stored;
 
     final created = await _repository.createRoom(name: name);
-    final String? before;
     try {
-      before = await _otherUsableRoom(created, ignored: stored);
+      return await _settle(created, stored: stored);
     } on Object {
       await _repository.discardRoom(created);
       rethrow;
     }
+  }
+
+  Future<String> _settle(String created, {String? stored}) async {
+    final before = await _otherUsableRoom(created, ignored: stored);
     if (before != null) return _keep(before, discarding: created);
 
     await _repository.saveRoomId(created);

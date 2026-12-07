@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/first_column_inner_routes.dart';
+import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -531,13 +532,21 @@ class ChatListController extends ConsumerState<ChatList>
   }
 
   Future<void> openSavedMessages() async {
-    final name = L10n.of(context)!.savedMessagesRoom;
-    final opened = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () =>
-          ref.read(openSavedMessagesRoomUseCaseProvider).execute(name: name),
-    );
-    final roomId = opened.result;
-    if (roomId == null || !mounted) return;
+    final l10n = L10n.of(context)!;
+    TwakeDialog.showLoadingDialog(context);
+    final String? roomId;
+    try {
+      roomId = await ref
+          .read(openSavedMessagesRoomUseCaseProvider)
+          .execute(name: l10n.savedMessagesRoom);
+    } on SavedMessagesRoomException {
+      if (!mounted) return;
+      TwakeDialog.hideLoadingDialog(context);
+      TwakeSnackBar.show(context, l10n.savedMessagesRoomFailed);
+      return;
+    }
+    if (!mounted) return;
+    TwakeDialog.hideLoadingDialog(context);
     RoomRoute(roomid: roomId).push(context);
   }
 
