@@ -36,11 +36,14 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
 
   @override
   Widget build(BuildContext context) {
-    final firstValidUrl = localizedBody.getFirstValidUrl();
+    // A preview would send the link to the homeserver in clear.
+    final previewLink = event.room.encrypted
+        ? null
+        : localizedBody.getFirstValidUrl();
     final linkTap = linkTapHandlers(context);
     return TwakeLinkView(
       key: twakeLinkViewKey,
-      firstValidUrl: firstValidUrl,
+      firstValidUrl: previewLink,
       body: event.formattedText.isNotEmpty || event.isRoomMention
           ? FormattedTextWidget(
               event: event,
@@ -75,7 +78,7 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
       previewItemWidget: TwakeLinkPreviewItem(
         key: twakeLinkPreviewItemKey,
         ownMessage: ownMessage,
-        previewLink: firstValidUrl,
+        previewLink: previewLink,
       ),
     );
   }

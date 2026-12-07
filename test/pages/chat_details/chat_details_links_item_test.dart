@@ -11,8 +11,13 @@ import 'package:twake_chat/pages/chat_details/chat_details_page_view/links/chat_
 import '../../domain/preview_url/fake_media_repository.dart';
 
 class _FakeRoom extends Fake implements Room {
+  _FakeRoom({this.encrypted = false});
+
   @override
   String get id => '!room:example.com';
+
+  @override
+  final bool encrypted;
 }
 
 void main() {
@@ -28,21 +33,23 @@ void main() {
     );
   });
 
-  final event = Event(
+  Event linkEvent({bool encrypted = false}) => Event(
     content: {'body': 'see $link', 'msgtype': MessageTypes.Text},
     type: EventTypes.Message,
     eventId: r'$link',
     senderId: '@alice:example.com',
     originServerTs: DateTime.fromMillisecondsSinceEpoch(0),
-    room: _FakeRoom(),
+    room: _FakeRoom(encrypted: encrypted),
   );
 
-  Future<void> pumpItem(WidgetTester tester) async {
+  Future<void> pumpItem(WidgetTester tester, {Event? event}) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          home: Scaffold(body: ChatDetailsLinkItem(event: event)),
+          home: Scaffold(
+            body: ChatDetailsLinkItem(event: event ?? linkEvent()),
+          ),
         ),
       ),
     );
@@ -89,6 +96,15 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Example'), findsOneWidget);
+    });
+
+    testWidgets('never asks the server for a preview in an encrypted room', (
+      tester,
+    ) async {
+      await pumpItem(tester, event: linkEvent(encrypted: true));
+
+      expect(find.text(link), findsNWidgets(2));
+      expect(repository.calls, isEmpty);
     });
   });
 }

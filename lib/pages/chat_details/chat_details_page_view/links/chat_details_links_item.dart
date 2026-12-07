@@ -21,7 +21,9 @@ class ChatDetailsLinkItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final urlPreview = ref.watch(urlPreviewProvider(_uri)).value;
+    final urlPreview = event.room.encrypted
+        ? null
+        : ref.watch(urlPreviewProvider(_uri)).value;
     final placeholder = _AvatarPlaceholder(uri: _uri);
     return InkWell(
       onTap: () => UrlLauncher(context, url: _link).launchUrl(),

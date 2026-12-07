@@ -997,3 +997,10 @@ Only the author's own sent reply qualifies; not a reply inside a thread, not a
 message that starts a thread, not a reply to a deleted message, not a notice,
 and nothing when threads are off. If the copy fails, the original stays. If
 the deletion fails, the copy stays and the user is told the original was kept.
+
+## D59. No link previews in encrypted chats (proposed by Johann, 2026-12-07)
+
+A link in an end-to-end encrypted chat shows no preview card, in the chat and in
+the chat details' Links tab, which keeps the link as its title. Asking the
+homeserver for a preview would send the link in clear and undo the encryption
+for it (#3974). Unencrypted chats keep their previews.
