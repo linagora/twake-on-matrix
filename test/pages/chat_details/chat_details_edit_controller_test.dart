@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/group_info/repositories/group_info_repository_impl.provider.dart';
+import 'package:twake_chat/domain/group_info/entities/group_info_changes.dart';
 import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/domain/group_info/repositories/group_info_repository.dart';
 import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
@@ -97,7 +98,12 @@ void main() {
     when(repository.uploadAvatar(avatar)).thenAnswer((_) async => uri);
 
     // Act
-    await controller().save(avatar: avatar, name: 'Renamed');
+    await controller().save(
+      const GroupInfoChanges(
+        avatar: GroupAvatarChange.set(avatar),
+        name: 'Renamed',
+      ),
+    );
 
     // Assert
     verifyInOrder([
@@ -110,7 +116,9 @@ void main() {
 
   test('save_removeAvatar_clearsItWithoutUploading', () async {
     // Act
-    await controller().save(removeAvatar: true);
+    await controller().save(
+      const GroupInfoChanges(avatar: GroupAvatarChange.remove()),
+    );
 
     // Assert
     verify(repository.setAvatar(roomId, null)).called(1);
@@ -123,7 +131,12 @@ void main() {
     when(repository.uploadAvatar(avatar)).thenThrow(Exception('too big'));
 
     // Act
-    final call = controller().save(avatar: avatar, topic: 'Topic');
+    final call = controller().save(
+      const GroupInfoChanges(
+        avatar: GroupAvatarChange.set(avatar),
+        topic: 'Topic',
+      ),
+    );
 
     // Assert
     await expectLater(call, throwsA(isA<SaveGroupInfoException>()));
@@ -133,7 +146,9 @@ void main() {
 
   test('save_blankName_throwsAndSendsNothing', () async {
     // Act
-    final call = controller().save(name: '   ', topic: 'Topic');
+    final call = controller().save(
+      const GroupInfoChanges(name: '   ', topic: 'Topic'),
+    );
 
     // Assert
     await expectLater(call, throwsA(isA<InvalidGroupNameException>()));

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:dartz/dartz.dart' hide State;
+import 'package:twake_chat/domain/group_info/entities/group_info_changes.dart';
 import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
@@ -235,12 +236,13 @@ class ChatDetailsEditScreenState extends ConsumerState<ChatDetailsEdit>
   Future<void> _saveGroupInfo() async {
     try {
       await _controller.save(
-        avatar: _isDeleteAvatar ? null : await _pendingAvatar(),
-        removeAvatar: _isDeleteAvatar,
-        name: _isEditGroupName ? groupNameTextEditingController.text : null,
-        topic: _isEditDescription
-            ? descriptionTextEditingController.text
-            : null,
+        GroupInfoChanges(
+          avatar: await _avatarChange(),
+          name: _isEditGroupName ? groupNameTextEditingController.text : null,
+          topic: _isEditDescription
+              ? descriptionTextEditingController.text
+              : null,
+        ),
       );
       if (!mounted) return;
       _isDeleteAvatar = false;
@@ -257,15 +259,19 @@ class ChatDetailsEditScreenState extends ConsumerState<ChatDetailsEdit>
     }
   }
 
-  Future<AvatarUpload?> _pendingAvatar() async {
+  Future<GroupAvatarChange?> _avatarChange() async {
+    if (_isDeleteAvatar) return const GroupAvatarChange.remove();
     if (avatarFilePicker case final file?) {
-      return AvatarUpload.fromBytes(
-        bytes: file.bytes,
-        name: file.name,
-        mimeType: file.mimeType,
+      return GroupAvatarChange.set(
+        AvatarUpload.fromBytes(
+          bytes: file.bytes,
+          name: file.name,
+          mimeType: file.mimeType,
+        ),
       );
     }
-    return avatarAssetEntity?.toAvatarUpload();
+    final upload = await avatarAssetEntity?.toAvatarUpload();
+    return upload == null ? null : GroupAvatarChange.set(upload);
   }
 
   Future<void> _saveRoomAccess() async {
