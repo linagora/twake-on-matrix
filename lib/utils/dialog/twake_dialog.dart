@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:animations/animations.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/bootstrap/init_client_dialog.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
@@ -49,10 +50,13 @@ class TwakeDialog {
     showGeneralDialog(
       barrierColor: LinagoraSysColors.material().onPrimary,
       useRootNavigator: false,
-      transitionDuration: const Duration(milliseconds: 700),
+      transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
-          opacity: Tween<double>(begin: 0, end: 1).animate(animation),
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: TwakeThemes.animationCurve,
+          ),
           child: const PopScope(
             canPop: false,
             child: ProgressDialog(lottieSize: lottieSizeMobile),
@@ -70,10 +74,13 @@ class TwakeDialog {
     showGeneralDialog(
       barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
       useRootNavigator: PlatformInfos.isDesktop,
-      transitionDuration: const Duration(milliseconds: 700),
+      transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
-          opacity: Tween<double>(begin: 0, end: 1).animate(animation),
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: TwakeThemes.animationCurve,
+          ),
           child: PopScope(
             canPop: false,
             child: ProgressDialog(

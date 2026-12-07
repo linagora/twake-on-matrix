@@ -24,7 +24,6 @@ class ImageBubble extends StatelessWidget {
   final void Function()? onTapPreview;
   final void Function()? onTapSelectMode;
   final bool isPreview;
-  final Duration animationDuration;
   final Uint8List? imageData;
 
   final String? thumbnailCacheKey;
@@ -43,7 +42,6 @@ class ImageBubble extends StatelessWidget {
     this.rounded = true,
     this.onTapSelectMode,
     this.onTapPreview,
-    this.animationDuration = const Duration(milliseconds: 500),
     this.thumbnailCacheKey,
     this.thumbnailCacheMap,
     this.noResizeThumbnail = false,
@@ -113,7 +111,6 @@ class ImageBubble extends StatelessWidget {
               onTapPreview: onTapPreview,
               onTapSelectMode: onTapSelectMode,
               isPreview: isPreview,
-              animationDuration: animationDuration,
               cacheKey: thumbnailCacheKey,
               cacheMap: thumbnailCacheMap,
               noResize: noResizeThumbnail,

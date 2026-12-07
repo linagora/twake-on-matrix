@@ -1,9 +1,26 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:matrix/matrix.dart';
+import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/memory/mxc_image_cache_manager.dart';
+import 'package:twake_chat/data/model/media/download_file_response.dart';
+import 'package:twake_chat/data/network/media/media_api.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/manager/storage_directory_manager.dart';
 import 'package:twake_chat/utils/image_download_queue.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
+
+import '../fake_client.dart';
 
 class _CountingQueue implements ImageDownloadQueue {
   final ImageDownloadQueue _queue = ImageDownloadQueue.forTesting();
@@ -27,6 +44,155 @@ class _CountingQueue implements ImageDownloadQueue {
   @override
   void release(ImageDownloadTicket ticket) => _queue.release(ticket);
 }
+
+class _FakeClient extends Fake implements Client {
+  @override
+  Uri? get homeserver => Uri.parse('https://example.org');
+}
+
+class _DownloadedImageEvent extends Event {
+  _DownloadedImageEvent(Room room, this.downloaded, {this.fromServer = true})
+    : super(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Image,
+          'body': _imageFileName,
+          'url': 'mxc://example.org/image',
+          'info': {'mimetype': 'image/png', 'size': _pngBytes.length},
+        },
+        eventId: r'$image:example.org',
+        senderId: '@bob:example.org',
+        originServerTs: DateTime(2026),
+        room: room,
+      );
+
+  final Uint8List downloaded;
+  final bool fromServer;
+  int downloads = 0;
+
+  @override
+  Future<MatrixFile> downloadAndDecryptAttachment({
+    bool getThumbnail = false,
+    Future<Uint8List> Function(Uri)? downloadCallback,
+    bool fromLocalStoreOnly = false,
+    bool skipScanner = false,
+    void Function(int)? onDownloadProgress,
+  }) async {
+    downloads++;
+    if (fromServer) onDownloadProgress?.call(downloaded.length);
+    return MatrixFile(
+      bytes: downloaded,
+      name: _imageFileName,
+      mimeType: 'image/png',
+    );
+  }
+}
+
+class _DownloadingMediaAPI implements MediaAPI {
+  @override
+  Future<DownloadFileResponse> downloadFileInfo({
+    required Uri uriPath,
+    required String savePath,
+    CancelToken? cancelToken,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    await File(savePath).create(recursive: true);
+    await File(savePath).writeAsBytes(_pngBytes);
+    onReceiveProgress?.call(_pngBytes.length, _pngBytes.length);
+    return DownloadFileResponse(
+      statusCode: 200,
+      requestOptions: RequestOptions(),
+      savePath: savePath,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _imageFileName = 'image.png';
+
+final _pngBytes = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+class _FadeRobot {
+  _FadeRobot(this.tester);
+
+  final WidgetTester tester;
+
+  static const placeholderKey = Key('placeholder');
+
+  Finder get _image => find.byType(ClipRRect);
+
+  double get imageOpacity => tester
+      .widget<FadeTransition>(
+        find.ancestor(of: _image, matching: find.byType(FadeTransition)).first,
+      )
+      .opacity
+      .value;
+
+  Finder get fadingChildren => find.descendant(
+    of: find.byType(AnimatedSwitcher),
+    matching: find.byType(FadeTransition),
+  );
+
+  double get placeholderOpacity => tester
+      .widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byKey(placeholderKey),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      )
+      .opacity
+      .value;
+
+  Future<void> show(MxcImage image, {Client? client}) => tester.pumpWidget(
+    ProviderScope(
+      overrides: [activeMatrixClientProvider.overrideWithValue(client)],
+      child: MaterialApp(home: image),
+    ),
+  );
+
+  Future<void> showFromNetwork() {
+    final httpClient = MockClient(
+      (_) async => http.Response.bytes(_pngBytes, 200),
+    );
+    return http.runWithClient(() async {
+      await show(
+        _animatedImage(uri: Uri.parse('mxc://localhost/remote')),
+        client: _FakeClient(),
+      );
+      await waitForLoad();
+    }, () => httpClient);
+  }
+
+  Future<void> waitForLoad() async {
+    for (var i = 0; i < 5 && _image.evaluate().isEmpty; i++) {
+      await tester.pump();
+    }
+    expect(_image, findsOneWidget);
+  }
+}
+
+MxcImage _animatedImage({
+  Uri? uri,
+  Event? event,
+  String? cacheKey,
+  ImageData? imageData,
+}) => MxcImage(
+  uri: uri,
+  event: event,
+  cacheKey: cacheKey,
+  imageData: imageData,
+  animated: true,
+  isThumbnail: false,
+  width: 40,
+  height: 40,
+  placeholder: (_) => const SizedBox(key: _FadeRobot.placeholderKey),
+);
 
 void main() {
   late _CountingQueue queue;
@@ -64,5 +230,228 @@ void main() {
     expect(queue.acquired, 1);
     expect(queue.activeCount, 0);
     expect(find.byKey(const Key('placeholder')), findsOneWidget);
+  });
+
+  group('MxcImage fade', () {
+    const cacheKey = 'mxc://localhost/cached';
+
+    tearDown(MxcImageCacheManager.instance.clear);
+
+    testWidgets('MxcImage_whenImageIsInMemoryCache_showsAtOnce', (
+      tester,
+    ) async {
+      final robot = _FadeRobot(tester);
+      MxcImageCacheManager.instance.cacheImage(cacheKey, _pngBytes);
+
+      await robot.show(
+        _animatedImage(uri: Uri.parse(cacheKey), cacheKey: cacheKey),
+      );
+      await robot.waitForLoad();
+
+      expect(robot.imageOpacity, 1);
+      expect(find.byKey(_FadeRobot.placeholderKey), findsNothing);
+    });
+
+    testWidgets('MxcImage_whenBytesAreGiven_showsAtOnce', (tester) async {
+      final robot = _FadeRobot(tester);
+
+      await robot.show(_animatedImage(imageData: _pngBytes));
+      await robot.waitForLoad();
+
+      expect(robot.imageOpacity, 1);
+    });
+
+    testWidgets(
+      'MxcImage_whenImageComesFromNetwork_fadesInOverTheMotionToken',
+      (tester) async {
+        final robot = _FadeRobot(tester);
+        await robot.showFromNetwork();
+
+        expect(robot.imageOpacity, lessThan(1));
+
+        expect(find.byKey(_FadeRobot.placeholderKey), findsOneWidget);
+
+        await tester.pump(TwakeThemes.animationDuration);
+
+        expect(robot.imageOpacity, 1);
+
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(_FadeRobot.placeholderKey), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'MxcImage_whenBytesAreGiven_fadesThePlaceholderOutOverTheMotionToken',
+      (tester) async {
+        final robot = _FadeRobot(tester);
+
+        await robot.show(_animatedImage(imageData: _pngBytes));
+        await robot.waitForLoad();
+        await tester.pump(TwakeThemes.animationDuration * 0.25);
+
+        expect(robot.imageOpacity, 1);
+        expect(robot.placeholderOpacity, closeTo(0.75, 0.01));
+
+        expect(robot.fadingChildren, findsNWidgets(2));
+
+        await tester.pump(TwakeThemes.animationDuration * 0.75);
+
+        expect(robot.placeholderOpacity, 0);
+
+        await tester.pumpAndSettle();
+
+        expect(robot.fadingChildren, findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'MxcImage_whenImageComesFromNetwork_fadesInAlongTheMotionCurve',
+      (tester) async {
+        final robot = _FadeRobot(tester);
+        await robot.showFromNetwork();
+        await tester.pump(TwakeThemes.animationDuration * 0.25);
+
+        expect(
+          robot.imageOpacity,
+          closeTo(TwakeThemes.animationCurve.transform(0.25), 0.01),
+        );
+      },
+    );
+
+    testWidgets('MxcImage_whenClosedBeforeNetworkAnswers_endsWithoutError', (
+      tester,
+    ) async {
+      final robot = _FadeRobot(tester);
+      final response = Completer<http.Response>();
+      final httpClient = MockClient((_) => response.future);
+
+      await http.runWithClient(() async {
+        await robot.show(
+          _animatedImage(uri: Uri.parse('mxc://localhost/slow')),
+          client: _FakeClient(),
+        );
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox());
+        response.complete(http.Response.bytes(_pngBytes, 200));
+        await tester.pumpAndSettle();
+      }, () => httpClient);
+
+      expect(tester.takeException(), isNull);
+      expect(queue.activeCount, 0);
+    });
+  });
+
+  group('MxcImage fade for a room event', () {
+    const pathProviderChannel = MethodChannel(
+      'plugins.flutter.io/path_provider',
+    );
+    late Room room;
+    late Directory tempDir;
+
+    setUpAll(() async {
+      room = Room(id: '!room:example.org', client: await getClient());
+    });
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('mxc_image_test');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            pathProviderChannel,
+            (_) async => tempDir.path,
+          );
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, null);
+      tempDir.deleteSync(recursive: true);
+    });
+
+    Future<void> showAndLoad(WidgetTester tester, Event event) =>
+        tester.runAsync(() async {
+          await _FadeRobot(tester).show(_animatedImage(event: event));
+          for (
+            var i = 0;
+            i < 50 && find.byType(ClipRRect).evaluate().isEmpty;
+            i++
+          ) {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            await tester.pump();
+          }
+        });
+
+    testWidgets(
+      'MxcImage_whenEventImageIsDownloaded_fadesInOverTheMotionToken',
+      (tester) async {
+        final robot = _FadeRobot(tester);
+        final event = _DownloadedImageEvent(room, _pngBytes);
+
+        await showAndLoad(tester, event);
+
+        expect(event.downloads, 1);
+        expect(find.byType(ClipRRect), findsOneWidget);
+        expect(robot.imageOpacity, lessThan(1));
+
+        await tester.pump(TwakeThemes.animationDuration);
+
+        expect(robot.imageOpacity, 1);
+      },
+    );
+
+    testWidgets(
+      'MxcImage_whenEventImageIsDownloadedToTheDevice_fadesInOverTheMotionToken',
+      (tester) async {
+        final robot = _FadeRobot(tester);
+        final event = _DownloadedImageEvent(room, _pngBytes);
+        getIt.registerSingleton<MediaAPI>(_DownloadingMediaAPI());
+        addTearDown(getIt.unregister<MediaAPI>);
+
+        await showAndLoad(tester, event);
+
+        expect(event.downloads, 0);
+        expect(find.byType(ClipRRect), findsOneWidget);
+        expect(robot.imageOpacity, lessThan(1));
+
+        await tester.pump(TwakeThemes.animationDuration);
+
+        expect(robot.imageOpacity, 1);
+      },
+    );
+
+    testWidgets('MxcImage_whenEventImageIsInTheMediaStore_showsAtOnce', (
+      tester,
+    ) async {
+      final robot = _FadeRobot(tester);
+      final event = _DownloadedImageEvent(room, _pngBytes, fromServer: false);
+
+      await showAndLoad(tester, event);
+
+      expect(event.downloads, 1);
+      expect(find.byType(ClipRRect), findsOneWidget);
+      expect(robot.imageOpacity, 1);
+    });
+
+    testWidgets('MxcImage_whenEventImageIsOnDevice_showsAtOnce', (
+      tester,
+    ) async {
+      final robot = _FadeRobot(tester);
+      final event = _DownloadedImageEvent(room, _pngBytes);
+      await tester.runAsync(() async {
+        final path = await StorageDirectoryManager.instance
+            .getFilePathInAppDownloads(
+              eventId: event.eventId,
+              fileName: _imageFileName,
+            );
+        await File(path).create(recursive: true);
+        await File(path).writeAsBytes(_pngBytes);
+      });
+
+      await showAndLoad(tester, event);
+
+      expect(event.downloads, 0);
+      expect(find.byType(ClipRRect), findsOneWidget);
+      expect(robot.imageOpacity, 1);
+    });
   });
 }

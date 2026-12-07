@@ -71,7 +71,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.placeholder,
     this.isThumbnail = true,
     this.animated = false,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = TwakeThemes.animationDuration,
     this.retryDuration = const Duration(seconds: 2),
     this.animationCurve = TwakeThemes.animationCurve,
     this.thumbnailMethod = ThumbnailMethod.scale,
@@ -136,6 +136,8 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
   bool? _isCached;
 
+  bool _loadedFromNetwork = false;
+
   Future<({Uint8List? imageData, String? filePath})> _load(
     BuildContext context,
   ) async {
@@ -178,6 +180,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
         throw Exception();
       }
       final remoteData = response.bodyBytes;
+      _loadedFromNetwork = true;
 
       if (widget.event != null) {
         await client.database.storeFile(httpUri, remoteData, 0);
@@ -190,6 +193,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
       try {
         final fileInfo = await event.getFileInfo(
           getThumbnail: widget.isThumbnail,
+          progressCallback: (_, _) => _loadedFromNetwork = true,
         );
         Logs().d('MxcImage::Downloaded get file info = $fileInfo');
         if (fileInfo != null) {
@@ -198,6 +202,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
         final matrixFile = await event.downloadAndDecryptAttachment(
           getThumbnail: widget.isThumbnail,
+          onDownloadProgress: (_) => _loadedFromNetwork = true,
         );
         Logs().d(
           'MxcImage::Downloaded attachment name = ${matrixFile.name} - mimeType = ${matrixFile.mimeType} - bytes = ${matrixFile.bytes.length}',
@@ -333,7 +338,11 @@ class _MxcImageState extends ConsumerState<MxcImage>
     super.build(context);
     Widget imageWidget = widget.animated
         ? AnimatedSwitcher(
-            duration: widget.animationDuration,
+            duration: _loadedFromNetwork
+                ? widget.animationDuration
+                : Duration.zero,
+            reverseDuration: widget.animationDuration,
+            switchInCurve: widget.animationCurve,
             child: _buildImageWidget(context),
           )
         : _buildImageWidget(context);
