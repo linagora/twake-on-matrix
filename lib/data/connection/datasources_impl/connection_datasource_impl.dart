@@ -29,8 +29,8 @@ class ConnectionDatasourceImpl implements ConnectionDatasource {
     final client = _client;
     if (client == null) return Stream.value(true);
     return Rx.defer(() {
-      var reachable = syncAnswer(client.onSyncStatus.value) ?? true;
-      var misses = 0;
+      var reachable = true;
+      var misses = syncAnswer(client.onSyncStatus.value) == false ? 1 : 0;
       return client.onSyncStatus.stream
           .map((update) {
             final answer = syncAnswer(update);

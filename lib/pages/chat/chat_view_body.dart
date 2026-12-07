@@ -90,9 +90,11 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     // Room for the banner drawn over the timeline below.
-                    const Visibility.maintain(
-                      visible: false,
-                      child: OfflineBanner(),
+                    const ExcludeSemantics(
+                      child: Visibility.maintain(
+                        visible: false,
+                        child: OfflineBanner(),
+                      ),
                     ),
                     WhilePinnedBarShows(
                       controller: controller,

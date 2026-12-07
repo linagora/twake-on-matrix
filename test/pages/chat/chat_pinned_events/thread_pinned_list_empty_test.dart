@@ -310,4 +310,35 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(fixture.room.pinned, [pinsRoomMessageId, pinsReplyId]);
   });
+
+  testWidgets('Retry unpins the selection that failed, not the current one', (
+    tester,
+  ) async {
+    fixture.room.pinned = [pinsRoomMessageId, pinsReplyId, pinsRootId];
+    await pumpPinnedList(
+      tester,
+      inThread: false,
+      listed: [pinsRootId, pinsReplyId, pinsRoomMessageId],
+    );
+    final list = tester.state<PinnedMessagesController>(
+      find.byType(PinnedMessages),
+    );
+    Future<Event> event(String id) async =>
+        (await fixture.room.getEventById(id))!;
+
+    list.selectedEvents.value = [await event(pinsReplyId)];
+    fixture.room.failNextPinWrite = true;
+    list.unpinSelectedEvents();
+    await tester.pumpAndSettle();
+    list.selectedEvents.value = [await event(pinsRootId)];
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(
+      fixture.room.pinned,
+      unorderedEquals([pinsRoomMessageId, pinsRootId]),
+    );
+    expect(list.selectedEvents.value.map((e) => e.eventId), [pinsRootId]);
+  });
 }

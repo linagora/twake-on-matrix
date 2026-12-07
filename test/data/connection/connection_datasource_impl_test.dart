@@ -137,6 +137,28 @@ void main() {
       expect(values, [true, true, true, true, false, false, false, true]);
     });
 
+    test('a failed sync heard before watching counts as the first', () async {
+      final client = MockClient();
+      final status = CachedStreamController<SyncStatusUpdate>(
+        _error(TimeoutException('sync')),
+      );
+      when(client.onSyncStatus).thenReturn(status);
+      final datasource = ConnectionDatasourceImpl(
+        client,
+        _FakeConnectivity([ConnectivityResult.wifi]),
+      );
+
+      final values = <bool>[];
+      final sub = datasource.watchServerReachable().listen(values.add);
+      await pumpEventQueue();
+      status.add(const SyncStatusUpdate(SyncStatus.waitingForResponse));
+      status.add(_error(TimeoutException('sync')));
+      await pumpEventQueue();
+      await sub.cancel();
+
+      expect(values, [true, true, false]);
+    });
+
     test('one failed sync followed by a good one stays reachable', () async {
       final client = MockClient();
       final status = CachedStreamController<SyncStatusUpdate>();

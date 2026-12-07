@@ -152,26 +152,30 @@ class PinnedMessagesController extends State<PinnedMessages>
         });
   }
 
-  void unpinSelectedEvents() {
+  void unpinSelectedEvents() => _unpinEvents(selectedPinnedEventsIds);
+
+  void _unpinEvents(List<String> eventIds) {
     if (!mounted) return;
     unpinSelectedEventsStreamSubcription = updatePinnedMessagesInteractor
-        .execute(room: room!, eventIds: selectedPinnedEventsIds)
+        .execute(room: room!, eventIds: eventIds)
         .listen((event) {
           event.fold(
             (failure) {
-              _showErrorSnackbar(failure, onRetry: unpinSelectedEvents);
+              _showErrorSnackbar(
+                failure,
+                onRetry: () => _unpinEvents(eventIds),
+              );
             },
             (success) {
               if (success is UpdatePinnedEventsSuccess) {
                 _updateEventsNotifier(
                   eventsNotifier.value
-                      .where(
-                        (event) =>
-                            !selectedPinnedEventsIds.contains(event?.eventId),
-                      )
+                      .where((event) => !eventIds.contains(event?.eventId))
                       .toList(),
                 );
-                selectedEvents.value = [];
+                selectedEvents.value = selectedEvents.value
+                    .where((event) => !eventIds.contains(event.eventId))
+                    .toList();
                 if (eventsNotifier.value.isEmpty) {
                   Navigator.of(context).pop();
                 }

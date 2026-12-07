@@ -107,7 +107,16 @@ class _SettingsContactsVisibilityScreenState
   }
 
   void _onUpdateVisibleFields(VisibleEnum field) {
-    _update((controller) => controller.toggleVisibleField(field));
+    final visible =
+        !(ref
+                .read(settingsContactsVisibilityControllerProvider)
+                .value
+                ?.visibleFields
+                .contains(field) ??
+            false);
+    _update(
+      (controller) => controller.setVisibleField(field, visible: visible),
+    );
   }
 
   @override
