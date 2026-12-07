@@ -20,55 +20,55 @@ class _FakeMatrixState extends Fake implements MatrixState {
       '_FakeMatrixState';
 }
 
-void main() {
-  const said =
-      'Your session has ended on the server. Sign in again to continue.';
+const _said =
+    'Your session has ended on the server. Sign in again to continue.';
 
+Future<void> _pumpWelcome(
+  WidgetTester tester, {
+  required bool ended,
+  ValueNotifier<bool>? onWelcome,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        loginSessionsProvider.overrideWithValue(
+          FakeLoginSessions(
+            loginClient: () async => throw UnimplementedError(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        builder: (context, child) => Provider<MatrixState>.value(
+          value: _FakeMatrixState(),
+          child: child,
+        ),
+        home: ValueListenableBuilder<bool>(
+          valueListenable: onWelcome ?? ValueNotifier(true),
+          builder: (_, showWelcome, _) => showWelcome
+              ? TwakeWelcome(sessionEnded: ended)
+              : const Scaffold(body: Text('signed in')),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+void main() {
   setUp(() => getIt.registerSingleton(ResponsiveUtils()));
 
   tearDown(() => GetIt.I.reset());
 
-  Future<void> pumpWelcome(
-    WidgetTester tester, {
-    required bool ended,
-    ValueNotifier<bool>? onWelcome,
-  }) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          loginSessionsProvider.overrideWithValue(
-            FakeLoginSessions(
-              loginClient: () async => throw UnimplementedError(),
-            ),
-          ),
-        ],
-        child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          builder: (context, child) => Provider<MatrixState>.value(
-            value: _FakeMatrixState(),
-            child: child,
-          ),
-          home: ValueListenableBuilder<bool>(
-            valueListenable: onWelcome ?? ValueNotifier(true),
-            builder: (_, showWelcome, _) => showWelcome
-                ? TwakeWelcome(sessionEnded: ended)
-                : const Scaffold(body: Text('signed in')),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-  }
-
   testWidgets('a session the server ended is explained until it is closed, '
       'with a way to sign in again', (tester) async {
-    await pumpWelcome(tester, ended: true);
+    await _pumpWelcome(tester, ended: true);
     await tester.pump(const Duration(seconds: 30));
 
-    expect(find.text(said), findsOneWidget);
+    expect(find.text(_said), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(TwakeToast.actionKey),
@@ -79,7 +79,7 @@ void main() {
 
     await tester.tap(find.byKey(TwakeToast.closeKey));
     await tester.pumpAndSettle();
-    expect(find.text(said), findsNothing);
+    expect(find.text(_said), findsNothing);
   });
 
   testWidgets('the explanation goes away with the welcome screen', (
@@ -87,21 +87,21 @@ void main() {
   ) async {
     final onWelcome = ValueNotifier(true);
     addTearDown(onWelcome.dispose);
-    await pumpWelcome(tester, ended: true, onWelcome: onWelcome);
-    expect(find.text(said), findsOneWidget);
+    await _pumpWelcome(tester, ended: true, onWelcome: onWelcome);
+    expect(find.text(_said), findsOneWidget);
 
     onWelcome.value = false;
     await tester.pumpAndSettle();
 
     expect(find.text('signed in'), findsOneWidget);
-    expect(find.text(said), findsNothing);
+    expect(find.text(_said), findsNothing);
   });
 
   testWidgets('the welcome screen says nothing after any other logout', (
     tester,
   ) async {
-    await pumpWelcome(tester, ended: false);
+    await _pumpWelcome(tester, ended: false);
 
-    expect(find.text(said), findsNothing);
+    expect(find.text(_said), findsNothing);
   });
 }
