@@ -32,6 +32,13 @@ class TimelineSearchEventFailure extends Failure {
 
 extension TimelineSearchEventSuccessExtension on TimelineSearchEventSuccess {
   TimelineSearchEventSuccess concat(TimelineSearchEventSuccess other) {
-    return TimelineSearchEventSuccess(events: events + other.events);
+    // The SDK resumes from the /context end token, so pages overlap.
+    final loadedIds = events.map((event) => event.eventId).toSet();
+    return TimelineSearchEventSuccess(
+      events: [
+        ...events,
+        ...other.events.where((event) => !loadedIds.contains(event.eventId)),
+      ],
+    );
   }
 }
