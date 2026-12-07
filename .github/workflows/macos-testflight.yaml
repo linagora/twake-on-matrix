@@ -68,8 +68,8 @@ jobs:
         run: ./scripts/prepare-macos.sh
 
       # Writes MACOS_CERTIFICATE_P12_BASE64 and MACOS_PROVISIONING_PROFILE_BASE64
-      # in the repository secrets; the p12 never leaves the runner. GH_TOKEN is a
-      # token scoped to the repository secrets of this repository.
+      # in the prod environment secrets; the p12 never leaves the runner. GH_TOKEN
+      # is a token with Environments write on this repository.
       - name: Seed the match profile and certificate
         if: inputs.seed_match
         env:
