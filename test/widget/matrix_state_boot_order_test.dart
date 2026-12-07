@@ -2013,6 +2013,53 @@ void main() {
       });
     });
 
+    testWidgets('an inactive account whose session the server ended is named '
+        'and the active one stays', (tester) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @b:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.next,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.active,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('a quiet logout after a server clear stays silent', (
+      tester,
+    ) async {
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.harness.container.read(quietLogoutsProvider).announce('a');
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(hand.harness, hand.active, () => false);
+        expect(find.textContaining('has ended on the server'), findsNothing);
+        expect(
+          find.text('One of your clients has been logged out'),
+          findsNothing,
+        );
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.active,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
     testWidgets('the last logout deletes the downloaded files', (tester) async {
       final files = _downloadedFiles();
       final tom = _CountingToMDatabase();

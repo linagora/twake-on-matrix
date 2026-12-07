@@ -36,7 +36,7 @@ class TwakeSnackBar {
     );
   }
 
-  static void show(
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(
     BuildContext context,
     String message, {
     Duration? duration,
@@ -61,7 +61,7 @@ class TwakeSnackBar {
     );
 
     messenger.clearSnackBars();
-    messenger.showSnackBar(
+    return messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
         padding: EdgeInsets.zero,

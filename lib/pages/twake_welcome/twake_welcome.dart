@@ -83,23 +83,33 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
     }
   }
 
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _sessionEndedToast;
+
   void _showSessionEnded() {
     final l10n = L10n.of(context)!;
-    TwakeSnackBar.show(
+    final toast = TwakeSnackBar.show(
       context,
       l10n.sessionEndedOnServer,
       kind: TwakeToastKind.error,
       action: TwakeToastAction(
         label: l10n.signIn,
-        onPressed: AppConfig.isSaasPlatForm
-            ? onClickSignIn
-            : goToHomeserverPicker,
+        onPressed: () {
+          if (!mounted) return;
+          if (AppConfig.isSaasPlatForm) {
+            onClickSignIn();
+          } else {
+            goToHomeserverPicker();
+          }
+        },
       ),
     );
+    _sessionEndedToast = toast;
+    unawaited(toast.closed.then((_) => _sessionEndedToast = null));
   }
 
   @override
   void dispose() {
+    _sessionEndedToast?.close();
     // Leaving the welcome screen drops a login client that did not log in.
     unawaited(_sessions.discardPending());
     super.dispose();

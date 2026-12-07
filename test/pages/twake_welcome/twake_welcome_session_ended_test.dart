@@ -28,7 +28,11 @@ void main() {
 
   tearDown(() => GetIt.I.reset());
 
-  Future<void> pumpWelcome(WidgetTester tester, {required bool ended}) async {
+  Future<void> pumpWelcome(
+    WidgetTester tester, {
+    required bool ended,
+    ValueNotifier<bool>? onWelcome,
+  }) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -46,7 +50,12 @@ void main() {
             value: _FakeMatrixState(),
             child: child,
           ),
-          home: TwakeWelcome(sessionEnded: ended),
+          home: ValueListenableBuilder<bool>(
+            valueListenable: onWelcome ?? ValueNotifier(true),
+            builder: (_, showWelcome, _) => showWelcome
+                ? TwakeWelcome(sessionEnded: ended)
+                : const Scaffold(body: Text('signed in')),
+          ),
         ),
       ),
     );
@@ -70,6 +79,21 @@ void main() {
 
     await tester.tap(find.byKey(TwakeToast.closeKey));
     await tester.pumpAndSettle();
+    expect(find.text(said), findsNothing);
+  });
+
+  testWidgets('the explanation goes away with the welcome screen', (
+    tester,
+  ) async {
+    final onWelcome = ValueNotifier(true);
+    addTearDown(onWelcome.dispose);
+    await pumpWelcome(tester, ended: true, onWelcome: onWelcome);
+    expect(find.text(said), findsOneWidget);
+
+    onWelcome.value = false;
+    await tester.pumpAndSettle();
+
+    expect(find.text('signed in'), findsOneWidget);
     expect(find.text(said), findsNothing);
   });
 
