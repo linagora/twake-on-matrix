@@ -4247,5 +4247,10 @@
   "@encryptionCannotBeTurnedOff": {
     "type": "text",
     "placeholders": {}
+  },
+  "jumpToUnreadMention": "Jump to unread mention",
+  "@jumpToUnreadMention": {
+    "type": "text",
+    "placeholders": {}
   }
 }

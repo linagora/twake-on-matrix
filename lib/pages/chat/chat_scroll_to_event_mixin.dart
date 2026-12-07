@@ -694,7 +694,7 @@ extension ChatScrollToEventMixin on ChatController {
     }
   }
 
-  Future<void> _jumpToEventWithContext(ChatJumpRequest request) async {
+  Future<bool> _jumpToEventWithContext(ChatJumpRequest request) async {
     Logs().d(
       'Chat::scrollToEventId(): START eventId=${request.eventId} '
       'highlight=${request.highlight} '
@@ -716,6 +716,7 @@ extension ChatScrollToEventMixin on ChatController {
       _clearPendingUrlJumpIfMatching(request);
       _finishContextualJump(request);
     }
+    return succeeded;
   }
 
   /// A hidden album image is drawn by its leader's row: jump to that row so
@@ -741,6 +742,31 @@ extension ChatScrollToEventMixin on ChatController {
     bool highlight = true,
     bool allowContextualReload = true,
   }) async {
+    final outcome = await _scrollToEvent(
+      eventId,
+      highlight: highlight,
+      allowContextualReload: allowContextualReload,
+    );
+    return outcome.isCurrent;
+  }
+
+  Future<bool> landOnEventId(
+    String eventId, {
+    required bool allowContextualReload,
+  }) async {
+    final outcome = await _scrollToEvent(
+      eventId,
+      highlight: true,
+      allowContextualReload: allowContextualReload,
+    );
+    return outcome.landed;
+  }
+
+  Future<({bool isCurrent, bool landed})> _scrollToEvent(
+    String eventId, {
+    required bool highlight,
+    required bool allowContextualReload,
+  }) async {
     final rowEventId = _albumRowEventId(eventId);
     // Probe without bumping generation — live scroll must not supersede
     // an in-flight search jump.
@@ -756,9 +782,9 @@ extension ChatScrollToEventMixin on ChatController {
     // heavy jump machinery (cacheExtent / seek / programmatic lock).
     // Skip physical scroll while a contextual/URL jump owns the controller.
     if (_shouldUseLiveTimelineScroll(probe)) {
-      if (_isProgrammaticScrolling) return false;
+      if (_isProgrammaticScrolling) return (isCurrent: false, landed: false);
       _scrollToEventInLiveTimeline(probe);
-      return true;
+      return (isCurrent: true, landed: true);
     }
 
     final request = ChatJumpRequest(
@@ -768,8 +794,9 @@ extension ChatScrollToEventMixin on ChatController {
       highlight: highlight,
       allowContextualReload: allowContextualReload,
     );
-    await _jumpToEventWithContext(request);
-    return _isJumpCurrent(request);
+    final landed = await _jumpToEventWithContext(request);
+    final isCurrent = _isJumpCurrent(request);
+    return (isCurrent: isCurrent, landed: landed && isCurrent);
   }
 
   Future<void> scrollToEventIdAndHighlight(String eventId) async {
