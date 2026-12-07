@@ -64,8 +64,13 @@ class CallController extends _$CallController {
   }
 
   /// Leaves the call of this device, waits for a connecting one to be
-  /// cancelled, then joins [roomId].
+  /// cancelled, then joins [roomId]. Does nothing while already in [roomId].
   Future<void> switchTo(String roomId, {required bool isVideo}) async {
+    if (state
+        case CallConnecting(roomId: final current) ||
+            CallConnected(roomId: final current) when current == roomId) {
+      return;
+    }
     final joining = _joining;
     // The leave is immediate for the state; its membership ends behind it.
     unawaited(leave());

@@ -92,6 +92,26 @@ void main() {
     await joining;
   });
 
+  test('switchTo_theRoomItIsJoining_keepsThatJoin', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().switchTo('!room', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    final again = controller().switchTo('!room', isVideo: false);
+    gate.complete();
+    await Future.wait([first, again]);
+
+    // Assert
+    expect(state(), isA<CallConnected>());
+    expect(repository.calls, isNot(contains('leave !room')));
+    expect(
+      repository.calls.where((call) => call == 'join !room video=false'),
+      hasLength(1),
+    );
+  });
+
   test('join_whenItFails_keepsTheTypedError', () async {
     // Arrange
     repository.fetchError = const CallTokenFailedException();

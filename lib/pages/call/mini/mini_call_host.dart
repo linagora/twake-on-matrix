@@ -101,9 +101,8 @@ class MiniCallBand extends StatelessWidget {
                 button: true,
                 label: l10n.callBackTo,
                 onTap: onExpand,
-                child: GestureDetector(
+                child: InkWell(
                   key: const Key('mini-call'),
-                  behavior: HitTestBehavior.opaque,
                   onTap: onExpand,
                   child: LinagoraAlert(
                     color: LinagoraAlertColor.success,

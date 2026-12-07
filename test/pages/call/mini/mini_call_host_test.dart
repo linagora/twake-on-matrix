@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -157,6 +159,21 @@ void main() {
     // Assert
     expect(find.byType(CallScreen), findsOneWidget);
     expect(find.byKey(const Key('call-minimize')), findsOneWidget);
+    expect(find.byType(MiniCallBand), findsNothing);
+  });
+
+  testWidgets('enter_onTheFocusedBand_bringsTheCallScreenBack', (tester) async {
+    // Arrange
+    await minimizeACall(tester);
+    Focus.of(tester.element(find.byType(LinagoraAlert))).requestFocus();
+    await tester.pump();
+
+    // Act
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(CallScreen), findsOneWidget);
     expect(find.byType(MiniCallBand), findsNothing);
   });
 
