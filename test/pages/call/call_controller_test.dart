@@ -112,6 +112,26 @@ void main() {
     );
   });
 
+  test('switchTo_theRoomOfACancelledJoin_joinsItAgain', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!room', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+
+    // Act
+    final again = controller().switchTo('!room', isVideo: false);
+    gate.complete();
+    await Future.wait([first, again]);
+
+    // Assert
+    expect(state(), isA<CallConnected>());
+    expect(
+      repository.calls.where((call) => call == 'join !room video=false'),
+      hasLength(2),
+    );
+  });
+
   test('join_whenItFails_keepsTheTypedError', () async {
     // Arrange
     repository.fetchError = const CallTokenFailedException();

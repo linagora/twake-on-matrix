@@ -64,11 +64,13 @@ class CallController extends _$CallController {
   }
 
   /// Leaves the call of this device, waits for a connecting one to be
-  /// cancelled, then joins [roomId]. Does nothing while already in [roomId].
+  /// cancelled, then joins [roomId]. Does nothing while already in [roomId]
+  /// and not leaving it.
   Future<void> switchTo(String roomId, {required bool isVideo}) async {
     if (state
         case CallConnecting(roomId: final current) ||
-            CallConnected(roomId: final current) when current == roomId) {
+            CallConnected(roomId: final current)
+        when current == roomId && !_isLeaveRequested) {
       return;
     }
     final joining = _joining;
