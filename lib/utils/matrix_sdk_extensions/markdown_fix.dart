@@ -97,9 +97,9 @@ class _LineReader {
 
   bool _readCode(String line, String prefix) {
     final content = line.substring(prefix.length);
-    if (_fence != null && _leavesFence(prefix, content)) _fence = null;
+    final body = _fenceQuoted ? content : line;
+    if (_fence != null && _leavesFence(prefix, body)) _fence = null;
     if (_fence != null) {
-      final body = _fenceQuoted ? content : line;
       _fence = _fenceAfter(_fence, _dedent(body, _fenceIndent));
     } else {
       final block = _blockOf(

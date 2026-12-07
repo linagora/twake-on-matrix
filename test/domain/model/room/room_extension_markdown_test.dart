@@ -113,6 +113,10 @@ void main() {
         htmlOf('- ~~~\n  alpha\n  ---\n  ~~~'),
         '<ul><li><pre><code>alpha\n---\n</code></pre></li></ul>',
       );
+      expect(
+        htmlOf('- ```\n  > literal\n  alpha\n  ---\n  ```'),
+        '<ul><li><pre><code>&gt; literal\nalpha\n---\n</code></pre></li></ul>',
+      );
     });
 
     test('under a paragraph of a list item after a blank line stays text', () {
