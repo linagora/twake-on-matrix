@@ -12,16 +12,15 @@ import 'package:provider/provider.dart' show Provider;
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/group_info/datasources_impl/group_info_datasource_impl.dart';
+import 'package:twake_chat/data/group_info/datasources_impl/group_info_datasource_impl.provider.dart';
 import 'package:twake_chat/data/room_access/repositories/room_access_repository.provider.dart';
 import 'package:twake_chat/domain/room_access/entities/room_access.dart';
 import 'package:twake_chat/domain/room_access/exceptions/room_access_exception.dart';
 import 'package:twake_chat/domain/room_access/repositories/room_access_repository.dart';
-import 'package:twake_chat/domain/usecase/room/update_group_chat_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/upload_content_for_web_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/upload_content_interactor.dart';
-import 'package:twake_chat/domain/usecase/verify_name_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_edit_controller.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
@@ -39,9 +38,6 @@ class _FakeMatrixState extends Fake implements MatrixState {
   final Client client;
 
   @override
-  String? supportChatRoomId;
-
-  @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       '_FakeMatrixState';
 }
@@ -50,10 +46,6 @@ class _FakeMatrixState extends Fake implements MatrixState {
   MockSpec<Client>(),
   MockSpec<Room>(),
   MockSpec<RoomAccessRepository>(),
-  MockSpec<UpdateGroupChatInteractor>(),
-  MockSpec<UploadContentInteractor>(),
-  MockSpec<UploadContentInBytesInteractor>(),
-  MockSpec<VerifyNameInteractor>(),
 ])
 void main() {
   const roomId = '!room:example.com';
@@ -68,35 +60,17 @@ void main() {
   late MockClient client;
   late MockRoom room;
   late MockRoomAccessRepository repository;
+  late ProviderContainer container;
 
   setUp(() {
     TwakeApp.routerKey = GlobalKey<NavigatorState>();
     final getIt = GetIt.instance;
     getIt.registerSingleton(ResponsiveUtils());
-    final updateGroupChat = MockUpdateGroupChatInteractor();
-    when(
-      updateGroupChat.execute(
-        client: anyNamed('client'),
-        room: anyNamed('room'),
-        avatarUrl: anyNamed('avatarUrl'),
-        displayName: anyNamed('displayName'),
-        description: anyNamed('description'),
-        isDeleteAvatar: anyNamed('isDeleteAvatar'),
-      ),
-    ).thenAnswer((_) => const Stream.empty());
-    getIt.registerSingleton<UpdateGroupChatInteractor>(updateGroupChat);
-    getIt.registerSingleton<UploadContentInteractor>(
-      MockUploadContentInteractor(),
-    );
-    getIt.registerSingleton<UploadContentInBytesInteractor>(
-      MockUploadContentInBytesInteractor(),
-    );
-    getIt.registerSingleton<VerifyNameInteractor>(MockVerifyNameInteractor());
-
     client = MockClient();
     room = MockRoom();
     repository = MockRoomAccessRepository();
     when(client.getRoomById(roomId)).thenReturn(room);
+    when(client.accountData).thenReturn({});
     when(room.id).thenReturn(roomId);
     when(room.name).thenReturn('Group');
     when(room.joinRules).thenReturn(JoinRules.invite);
@@ -126,8 +100,8 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<ChatDetailsEditController> pumpEdit(WidgetTester tester) async {
-    final container = ProviderContainer.test(
+  Future<ChatDetailsEditScreenState> pumpEdit(WidgetTester tester) async {
+    container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         roomAccessRepositoryProvider.overrideWithValue(repository),
@@ -135,6 +109,9 @@ void main() {
           const DriveConfig(ssoUrl: '', ssoClientId: ''),
         ),
         matrixClientProvider.overrideWithValue(client),
+        groupInfoDatasourceProvider.overrideWithValue(
+          GroupInfoDatasourceImpl(client),
+        ),
         loginHomeserverSummaryProvider.overrideWithBuild(
           (_, _) => summaryWith(isPublicGroupsEnabled: true),
         ),
@@ -159,9 +136,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    return tester.state<ChatDetailsEditController>(
+    return tester.state<ChatDetailsEditScreenState>(
       find.byType(ChatDetailsEdit),
     );
+  }
+
+  Future<void> scrollToBottom(WidgetTester tester) async {
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+    await tester.pumpAndSettle();
   }
 
   Future<void> choosePublic(WidgetTester tester) async {
@@ -244,7 +226,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // Assert
-    expect(controller.isRoomEnabledEncryptionNotifier.value, isFalse);
+    expect(
+      container.read(chatDetailsEditControllerProvider(roomId)).isEncrypted,
+      isFalse,
+    );
   });
 
   testWidgets('save_whenABugThrows_closesTheLoadingDialog', (tester) async {
@@ -266,5 +251,63 @@ void main() {
     // Assert
     expect(error, isA<StateError>());
     expect(find.byType(ProgressDialog), findsNothing);
+  });
+
+  testWidgets('save_renamedGroup_sendsOnlyTheNewName', (tester) async {
+    // Arrange
+    final controller = await pumpEdit(tester);
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.controller == controller.groupNameTextEditingController,
+      ),
+      'Renamed',
+    );
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.byIcon(Icons.done));
+    await tester.pumpAndSettle();
+
+    // Assert
+    verify(
+      client.setRoomStateWithKey(roomId, EventTypes.RoomName, '', {
+        'name': 'Renamed',
+      }),
+    ).called(1);
+    verifyNever(
+      client.setRoomStateWithKey(roomId, EventTypes.RoomTopic, any, any),
+    );
+    verifyNever(
+      client.setRoomStateWithKey(roomId, EventTypes.RoomAvatar, any, any),
+    );
+    expect(find.byIcon(Icons.done), findsNothing);
+  });
+
+  testWidgets('build_supportChat_hidesLeave', (tester) async {
+    // Arrange
+    when(client.accountData).thenReturn({
+      'app.twake.support_room': BasicEvent(
+        type: 'app.twake.support_room',
+        content: {'createdSupportChat': roomId},
+      ),
+    });
+
+    // Act
+    await pumpEdit(tester);
+    await scrollToBottom(tester);
+
+    // Assert
+    expect(find.byIcon(Icons.logout_outlined), findsNothing);
+  });
+
+  testWidgets('build_regularGroup_showsLeave', (tester) async {
+    // Act
+    await pumpEdit(tester);
+    await scrollToBottom(tester);
+
+    // Assert
+    expect(find.byIcon(Icons.logout_outlined), findsOneWidget);
   });
 }

@@ -4,6 +4,7 @@ import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_category.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_edit_controller.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_option.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view_style.dart';
 import 'package:twake_chat/pages/chat_details/room_access/room_access_controller.dart';
@@ -29,17 +30,20 @@ import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:twake_chat/pages/scribe/widgets/scribe_room_setting.dart';
 
 class ChatDetailsEditView extends ConsumerWidget {
-  final ChatDetailsEditController controller;
+  final ChatDetailsEditScreenState screen;
 
-  const ChatDetailsEditView(this.controller, {super.key});
+  const ChatDetailsEditView(this.screen, {super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final access = ref
-        .watch(roomAccessControllerProvider(controller.widget.roomId))
+        .watch(roomAccessControllerProvider(screen.widget.roomId))
         .value;
-    if (controller.room == null) {
+    final editState = ref.watch(
+      chatDetailsEditControllerProvider(screen.widget.roomId),
+    );
+    if (screen.room == null) {
       return Scaffold(
         backgroundColor: LinagoraSysColors.material().onPrimary,
         appBar: AppBar(
@@ -62,7 +66,7 @@ class ChatDetailsEditView extends ConsumerWidget {
           splashColor: Colors.transparent,
           hoverColor: Colors.transparent,
           highlightColor: Colors.transparent,
-          onTap: controller.onBack,
+          onTap: screen.onBack,
           icon: Icons.arrow_back_ios,
         ),
         enableLeftTitle: true,
@@ -70,12 +74,12 @@ class ChatDetailsEditView extends ConsumerWidget {
         withDivider: true,
         actions: [
           ValueListenableBuilder(
-            valueListenable: controller.roomAccessDraftNotifier,
+            valueListenable: screen.roomAccessDraftNotifier,
             builder: (context, draft, _) => ValueListenableBuilder(
-              valueListenable: controller.isValidGroupNameNotifier,
+              valueListenable: screen.isValidGroupNameNotifier,
               builder: (context, isValid, child) {
                 return ValueListenableBuilder(
-                  valueListenable: controller.isEditedGroupInfoNotifier,
+                  valueListenable: screen.isEditedGroupInfoNotifier,
                   builder: (context, value, child) {
                     if ((!value && !draft.isDirtyOn(access)) || !isValid) {
                       return const SizedBox.shrink();
@@ -88,7 +92,7 @@ class ChatDetailsEditView extends ConsumerWidget {
                       highlightColor: Colors.transparent,
                       hoverColor: Colors.transparent,
                       splashColor: Colors.transparent,
-                      onPressed: () => controller.handleSaveAction(context),
+                      onPressed: () => screen.handleSaveAction(context),
                       icon: const Icon(Icons.done),
                     ),
                   ),
@@ -117,23 +121,22 @@ class ChatDetailsEditView extends ConsumerWidget {
                         child: Hero(
                           tag: 'content_banner',
                           child: _AvatarBuilder(
-                            updateGroupAvatarNotifier:
-                                controller.pickAvatarUIState,
-                            room: controller.room!,
-                            onImageLoaded: controller.updateAvatarFilePicker,
+                            updateGroupAvatarNotifier: screen.pickAvatarUIState,
+                            room: screen.room!,
+                            onImageLoaded: screen.updateAvatarFilePicker,
                           ),
                         ),
                       ),
                     ),
-                    if (controller.room?.canChangeRoomAvatar == true)
+                    if (screen.room?.canChangeRoomAvatar == true)
                       Positioned(
                         bottom: 0,
                         right: 0,
                         child: ValueListenableBuilder(
-                          valueListenable: controller.isEditedGroupInfoNotifier,
+                          valueListenable: screen.isEditedGroupInfoNotifier,
                           builder: (context, _, __) {
                             return MenuAnchor(
-                              controller: controller.menuController,
+                              controller: screen.menuController,
                               style: MenuStyle(
                                 padding: const WidgetStatePropertyAll(
                                   EdgeInsets.zero,
@@ -204,7 +207,7 @@ class ChatDetailsEditView extends ConsumerWidget {
                                       ),
                                     );
                                   },
-                              menuChildren: controller.listContextMenuBuilder(
+                              menuChildren: screen.listContextMenuBuilder(
                                 context,
                               ),
                             );
@@ -222,29 +225,25 @@ class ChatDetailsEditView extends ConsumerWidget {
               padding: ChatDetailEditViewStyle.editAvatarPadding,
               child: Column(
                 children: [
-                  _GroupNameField(controller: controller),
+                  _GroupNameField(screen: screen),
                   const SizedBox(height: ChatDetailEditViewStyle.textFieldsGap),
-                  _DescriptionField(controller: controller),
+                  _DescriptionField(screen: screen),
                   const SizedBox(height: 20),
-                  ListenableBuilder(
-                    listenable: Listenable.merge([
-                      controller.isRoomEnabledEncryptionNotifier,
-                      controller.roomAccessDraftNotifier,
-                    ]),
-                    builder: (context, child) {
+                  ValueListenableBuilder(
+                    valueListenable: screen.roomAccessDraftNotifier,
+                    builder: (context, _, _) {
                       // A space is no conversation: nothing to encrypt.
-                      if (controller.room?.isSpace == true) {
+                      if (screen.room?.isSpace == true) {
                         return const SizedBox.shrink();
                       }
-                      final isRoomEnabledEncryption =
-                          controller.isRoomEnabledEncryptionNotifier.value;
+                      final isRoomEnabledEncryption = editState.isEncrypted;
                       final isPublic =
-                          controller.room?.isOpenToAnyone == true ||
-                          controller.roomAccessDraftNotifier.value
+                          screen.room?.isOpenToAnyone == true ||
+                          screen.roomAccessDraftNotifier.value
                               .blocksEncryptionOn(access);
                       final canEnableEncryption =
-                          controller.room?.encrypted == false &&
-                          controller.room?.canEnableEncryption == true &&
+                          screen.room?.encrypted == false &&
+                          screen.room?.canEnableEncryption == true &&
                           !isPublic;
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(
@@ -290,7 +289,7 @@ class ChatDetailsEditView extends ConsumerWidget {
                               onChanged: canEnableEncryption
                                   ? (value) {
                                       if (!value) return;
-                                      controller.enableEncryption(context);
+                                      screen.enableEncryption(context);
                                     }
                                   : null,
                             ),
@@ -303,14 +302,14 @@ class ChatDetailsEditView extends ConsumerWidget {
                 ],
               ),
             ),
-            ScribeRoomSetting(roomId: controller.widget.roomId),
+            ScribeRoomSetting(roomId: screen.widget.roomId),
             RoomAccessSection(
-              roomId: controller.widget.roomId,
-              draft: controller.roomAccessDraftNotifier,
+              roomId: screen.widget.roomId,
+              draft: screen.roomAccessDraftNotifier,
             ),
-            if (controller.room?.canAssignRoles == true)
+            if (screen.room?.canAssignRoles == true)
               StreamBuilder(
-                stream: controller.room?.powerLevelsChanged,
+                stream: screen.room?.powerLevelsChanged,
                 builder: (context, snapshot) {
                   return Column(
                     children: [
@@ -318,7 +317,7 @@ class ChatDetailsEditView extends ConsumerWidget {
                       ChatDetailsEditOption(
                         title: L10n.of(context)!.assignRoles,
                         counterText:
-                            '${controller.room?.getAssignRolesMember().length}',
+                            '${screen.room?.getAssignRolesMember().length}',
                         subtitleColor:
                             LinagoraRefColors.material().tertiary[30],
                         leading: Icons.admin_panel_settings_outlined,
@@ -326,14 +325,13 @@ class ChatDetailsEditView extends ConsumerWidget {
                         leadingIconColor: Theme.of(
                           context,
                         ).colorScheme.onSurface,
-                        onTap: controller.openAssignRolesPage,
+                        onTap: screen.openAssignRolesPage,
                       ),
-                      if (controller.room?.getExceptionsMember().isNotEmpty ==
-                          true)
+                      if (screen.room?.getExceptionsMember().isNotEmpty == true)
                         ChatDetailsEditOption(
                           title: L10n.of(context)!.exceptions,
                           counterText:
-                              '${controller.room?.getExceptionsMember().length}',
+                              '${screen.room?.getExceptionsMember().length}',
                           subtitleColor:
                               LinagoraRefColors.material().tertiary[30],
                           leading: Icons.people_outlined,
@@ -341,14 +339,13 @@ class ChatDetailsEditView extends ConsumerWidget {
                           leadingIconColor: Theme.of(
                             context,
                           ).colorScheme.onSurface,
-                          onTap: controller.openExceptionsPage,
+                          onTap: screen.openExceptionsPage,
                         ),
-                      if (controller.room?.getBannedMembers().isNotEmpty ==
-                          true)
+                      if (screen.room?.getBannedMembers().isNotEmpty == true)
                         ChatDetailsEditOption(
                           title: L10n.of(context)!.removedUsers,
                           counterText:
-                              '${controller.room?.getBannedMembers().length}',
+                              '${screen.room?.getBannedMembers().length}',
                           subtitleColor:
                               LinagoraRefColors.material().tertiary[30],
                           leading: Icons.block,
@@ -356,25 +353,25 @@ class ChatDetailsEditView extends ConsumerWidget {
                           leadingIconColor: Theme.of(
                             context,
                           ).colorScheme.onSurface,
-                          onTap: controller.openRemovedPage,
+                          onTap: screen.openRemovedPage,
                         ),
                     ],
                   );
                 },
               ),
-            if (!controller.isSupportChat) ...[
+            if (!editState.isSupportChat) ...[
               ChatDetailsEditCategory(title: l10n.dangerZone),
               ChatDetailsEditOption(
-                title: controller.room?.isSpace == true
+                title: screen.room?.isSpace == true
                     ? L10n.of(context)!.spaceLeave
                     : L10n.of(context)!.commandHint_leave,
-                subtitle: controller.room?.isSpace == true
+                subtitle: screen.room?.isSpace == true
                     ? L10n.of(context)!.spaceLeaveSubtitle
                     : L10n.of(context)!.leaveGroupSubtitle,
                 leading: Icons.logout_outlined,
                 titleColor: Theme.of(context).colorScheme.error,
                 leadingIconColor: Theme.of(context).colorScheme.error,
-                onTap: () => controller.leaveChat(context, controller.room),
+                onTap: () => screen.leaveChat(context, screen.room),
               ),
             ],
           ],
@@ -496,25 +493,25 @@ class _AvatarBuilder extends StatelessWidget {
 }
 
 class _GroupNameField extends StatelessWidget {
-  const _GroupNameField({required this.controller});
+  const _GroupNameField({required this.screen});
 
-  final ChatDetailsEditController controller;
+  final ChatDetailsEditScreenState screen;
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
-      valueListenable: controller.isValidGroupNameNotifier,
+      valueListenable: screen.isValidGroupNameNotifier,
       builder: (context, value, _) {
         final l10n = L10n.of(context)!;
-        final canChangeRoomName = controller.room?.canChangeRoomName ?? false;
+        final canChangeRoomName = screen.room?.canChangeRoomName ?? false;
         return TextField(
           enabled: canChangeRoomName,
           style: ChatDetailEditViewStyle.textFieldStyle(context),
-          controller: controller.groupNameTextEditingController,
+          controller: screen.groupNameTextEditingController,
           contextMenuBuilder: mobileTwakeContextMenuBuilder,
-          focusNode: controller.groupNameFocusNode,
+          focusNode: screen.groupNameFocusNode,
           onTapOutside: (_) {
-            controller.groupNameFocusNode.unfocus();
+            screen.groupNameFocusNode.unfocus();
           },
           decoration: InputDecoration(
             border: OutlineInputBorder(
@@ -528,13 +525,13 @@ class _GroupNameField extends StatelessWidget {
             hintText: canChangeRoomName ? l10n.enterGroupName : null,
             hintStyle: ChatDetailEditViewStyle.textFieldHintStyle(context),
             contentPadding: ChatDetailEditViewStyle.contentPadding,
-            errorText: controller.getErrorMessage(
-              controller.groupNameTextEditingController.text,
+            errorText: screen.getErrorMessage(
+              screen.groupNameTextEditingController.text,
             ),
             suffixIcon: ValueListenableBuilder<bool>(
-              valueListenable: controller.groupNameEmptyNotifier,
+              valueListenable: screen.groupNameEmptyNotifier,
               builder: (context, isGroupNameEmpty, child) {
-                if (controller.room?.canChangeRoomName == false) {
+                if (screen.room?.canChangeRoomName == false) {
                   return child!;
                 }
                 if (isGroupNameEmpty) {
@@ -542,7 +539,7 @@ class _GroupNameField extends StatelessWidget {
                 }
                 return IconButton(
                   onPressed: () =>
-                      controller.groupNameTextEditingController.clear(),
+                      screen.groupNameTextEditingController.clear(),
                   icon: Icon(
                     Icons.cancel_outlined,
                     size: ChatDetailEditViewStyle.clearIconSize,
@@ -560,25 +557,25 @@ class _GroupNameField extends StatelessWidget {
 }
 
 class _DescriptionField extends StatelessWidget {
-  const _DescriptionField({required this.controller});
+  const _DescriptionField({required this.screen});
 
-  final ChatDetailsEditController controller;
+  final ChatDetailsEditScreenState screen;
 
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final canChangeTopic = controller.room?.canChangeTopic ?? false;
+    final canChangeTopic = screen.room?.canChangeTopic ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         TextField(
           enabled: canChangeTopic,
           style: ChatDetailEditViewStyle.textFieldStyle(context),
-          controller: controller.descriptionTextEditingController,
+          controller: screen.descriptionTextEditingController,
           contextMenuBuilder: mobileTwakeContextMenuBuilder,
-          focusNode: controller.descriptionFocusNode,
+          focusNode: screen.descriptionFocusNode,
           onTapOutside: (_) {
-            controller.descriptionFocusNode.unfocus();
+            screen.descriptionFocusNode.unfocus();
           },
           decoration: InputDecoration(
             border: OutlineInputBorder(
@@ -593,9 +590,9 @@ class _DescriptionField extends StatelessWidget {
             hintStyle: ChatDetailEditViewStyle.textFieldHintStyle(context),
             contentPadding: ChatDetailEditViewStyle.contentPadding,
             suffixIcon: ValueListenableBuilder<bool>(
-              valueListenable: controller.descriptionEmptyNotifier,
+              valueListenable: screen.descriptionEmptyNotifier,
               builder: (context, isDescriptionEmpty, child) {
-                if (controller.room?.canChangeTopic == false) {
+                if (screen.room?.canChangeTopic == false) {
                   return child!;
                 }
 
@@ -605,7 +602,7 @@ class _DescriptionField extends StatelessWidget {
 
                 return IconButton(
                   onPressed: () =>
-                      controller.descriptionTextEditingController.clear(),
+                      screen.descriptionTextEditingController.clear(),
                   icon: Icon(
                     Icons.cancel_outlined,
                     size: ChatDetailEditViewStyle.clearIconSize,
