@@ -10,6 +10,7 @@ import 'package:twake_chat/utils/manager/upload_manager/models/upload_file_info.
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,42 @@ class _FakeUploadManager implements UploadManager {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+typedef _SentEvent = ({
+  Map<String, dynamic> content,
+  String type,
+  String? txid,
+});
+
+class _SendSpyRoom extends Room {
+  _SendSpyRoom({required super.id, required super.client});
+
+  final sent = <_SentEvent>[];
+
+  Future<String?> Function(String? txid) answer = _accepted;
+
+  static Future<String?> _accepted(String? txid) async => txid;
+
+  void reset() {
+    sent.clear();
+    answer = _accepted;
+  }
+
+  @override
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    String? threadRootEventId,
+    String? threadLastEventId,
+    bool displayPendingEvent = true,
+  }) async {
+    sent.add((content: content, type: type, txid: txid));
+    return answer(txid);
+  }
+}
+
 class _FakeClient extends Client {
   _FakeClient()
     : super(
@@ -55,7 +92,7 @@ class _FakeClient extends Client {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final client = _FakeClient();
-  final room = Room(id: '!room:example.org', client: client);
+  final room = _SendSpyRoom(id: '!room:example.org', client: client);
   late _FakeUploadManager uploadManager;
 
   setUp(() {
@@ -65,6 +102,7 @@ void main() {
   });
 
   tearDown(() async {
+    room.reset();
     await getIt.reset();
   });
 
@@ -165,5 +203,63 @@ void main() {
 
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Try to send again'), findsNothing);
+  });
+
+  Future<void> sendFailedPollAgain(WidgetTester tester) async {
+    final event = Event(
+      content: {'body': 'Lunch?'},
+      type: PollEventContent.startType,
+      eventId: 'txid-failed-poll',
+      senderId: '@alice:example.org',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1432735824653),
+      status: EventStatus.error,
+      room: room,
+    );
+
+    await pumpBubble(tester, event);
+    await tester.longPress(find.byType(MessageContentWithTimestampBuilder));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Try to send again'), findsOneWidget);
+
+    await tester.tap(find.text('Try to send again'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a failed poll is sent again as a poll, under the same id', (
+    tester,
+  ) async {
+    await sendFailedPollAgain(tester);
+
+    expect(find.byType(TwakeToast), findsNothing);
+    expect(uploadManager.retried, isEmpty);
+    final sent = room.sent.single;
+    expect(sent.content, {'body': 'Lunch?'});
+    expect(sent.type, PollEventContent.startType);
+    expect(sent.txid, 'txid-failed-poll');
+  });
+
+  testWidgets('a poll that is not sent again says it could not be sent', (
+    tester,
+  ) async {
+    room.answer = (_) async => null;
+
+    await sendFailedPollAgain(tester);
+
+    expect(
+      tester.widget<TwakeToast>(find.byType(TwakeToast)).message,
+      'The poll could not be sent',
+    );
+  });
+
+  testWidgets('a poll refused again says it could not be sent', (tester) async {
+    room.answer = (_) async => throw Exception('refused');
+
+    await sendFailedPollAgain(tester);
+
+    expect(
+      tester.widget<TwakeToast>(find.byType(TwakeToast)).message,
+      'The poll could not be sent',
+    );
   });
 }

@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_line.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
@@ -714,9 +715,17 @@ extension FutureEventExtension on Event {
 
   String get chatListFileIcon => mimeType.getIcon(fileType: fileType);
 
+  String? _stablePollStartText(L10n l10n) =>
+      type == PollEventTypes.stableStart && !redacted
+      ? l10n.startedAPoll(
+          senderFromMemoryOrFallback.calcDisplayname(i18n: MatrixLocals(l10n)),
+        )
+      : null;
+
   Future<String> calcLocalizedBodyRemoveBreakLine(L10n l10n) async {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (_stablePollStartText(l10n) case final text?) return text;
     final body = await calcLocalizedBody(
       MatrixLocals(l10n),
       hideReply: true,
@@ -731,6 +740,7 @@ extension FutureEventExtension on Event {
   String calcLocalizedBodyFallbackRemoveBreakLine(L10n l10n) {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (_stablePollStartText(l10n) case final text?) return text;
     final body = calcLocalizedBodyFallback(
       MatrixLocals(l10n),
       hideReply: true,

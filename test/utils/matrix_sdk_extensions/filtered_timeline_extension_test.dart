@@ -2,6 +2,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/domain/matrix_events/event_visibility_resolver.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -137,34 +138,37 @@ void main() {
     });
 
     group('derived sets', () {
-      test('messageContentTypes = message + sticker + encrypted', () {
+      test('messageContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.messageContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
           }),
         );
       });
 
-      test('userContentTypes = message + sticker + encrypted', () {
+      test('userContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.userContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
           }),
         );
       });
 
-      test('showInChatListTypes = message + encrypted + call line', () {
+      test('showInChatListTypes = message + encrypted + call line + poll', () {
         expect(
           EventTypeRules.showInChatListTypes,
           equals({
             EventTypes.Message,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
             CallEventTypes.callLine,
           }),
         );

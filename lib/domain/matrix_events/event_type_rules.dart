@@ -1,5 +1,6 @@
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 
 /// How a given event type behaves in the chat timeline.
 enum EventVisibilityGroup {
@@ -67,6 +68,18 @@ abstract final class EventTypeRules {
       isMessageContent: true,
       showInChatList: false,
     ),
+    PollEventTypes.start: EventTypeRule(
+      group: EventVisibilityGroup.alwaysVisible,
+      isUserContent: true,
+      isMessageContent: true,
+      showInChatList: true,
+    ),
+    PollEventTypes.stableStart: EventTypeRule(
+      group: EventVisibilityGroup.alwaysVisible,
+      isUserContent: true,
+      isMessageContent: true,
+      showInChatList: true,
+    ),
     EventTypes.RoomMember: EventTypeRule(
       group: EventVisibilityGroup.alwaysVisible,
     ),
@@ -120,6 +133,18 @@ abstract final class EventTypeRules {
       group: EventVisibilityGroup.neverInTimeline,
     ),
     'm.room.server_acl': EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventTypes.response: EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventTypes.stableResponse: EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventTypes.end: EventTypeRule(
+      group: EventVisibilityGroup.neverInTimeline,
+    ),
+    PollEventTypes.stableEnd: EventTypeRule(
       group: EventVisibilityGroup.neverInTimeline,
     ),
 
