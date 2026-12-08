@@ -59,9 +59,10 @@ extension ClientPendingSendsExtension on Client {
     // The store lists the newest first.
     for (final Event event in stored.reversed) {
       final String txid = event.transactionId ?? event.eventId;
-      if (!_isLeftByPreviousRun(event, txid, room, startedAt)) continue;
+      if (!_isWaiting(event, txid, room)) continue;
       if (!_isResendable(event)) {
-        orphans.add(event);
+        // A file of this run is not in the SDK queue while it uploads.
+        if (event.originServerTs.isBefore(startedAt)) orphans.add(event);
         continue;
       }
       final send = await room.startSend(
@@ -73,16 +74,8 @@ extension ClientPendingSendsExtension on Client {
     return sends;
   }
 
-  bool _isLeftByPreviousRun(
-    Event event,
-    String txid,
-    Room room,
-    DateTime startedAt,
-  ) {
-    if (!event.status.isSending) return false;
-    if (!event.originServerTs.isBefore(startedAt)) return false;
-    return !room.sendingQueueEventsByTxId.contains(txid);
-  }
+  bool _isWaiting(Event event, String txid, Room room) =>
+      event.status.isSending && !room.sendingQueueEventsByTxId.contains(txid);
 
   bool _isResendable(Event event) =>
       event.type == EventTypes.Message && !_files.contains(event.messageType);

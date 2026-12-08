@@ -93,6 +93,23 @@ void main() {
     ).called(1);
   });
 
+  test('should send a pending text again when the clock went back since '
+      'it was typed', () async {
+    // Arrange
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('ahead', sentAt: DateTime.now().add(const Duration(days: 1))),
+      ],
+    );
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, equals(['ahead']));
+  });
+
   test(
     'should leave refused texts, files and texts already being sent',
     () async {
