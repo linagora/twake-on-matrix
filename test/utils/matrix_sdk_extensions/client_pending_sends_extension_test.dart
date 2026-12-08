@@ -57,6 +57,7 @@ void main() {
     when(client.userID).thenReturn(me);
     when(client.onTimelineEvent).thenReturn(timelineEvents);
     when(client.commands).thenReturn({});
+    when(client.onCancelSendEvent).thenReturn(CachedStreamController<String>());
     when(room.id).thenReturn('!room:example.org');
     when(room.client).thenReturn(client);
     when(room.sendingQueueEventsByTxId).thenReturn([]);
@@ -108,6 +109,24 @@ void main() {
 
     // Assert
     expect(sentTxids, equals(['ahead']));
+  });
+
+  test('should drop, not resend, a pending send of a previous run that '
+      'must not be resent', () async {
+    // Arrange
+    const String moveCopy =
+        '${ClientPendingSendsExtension.notResentTxidPrefix}copy';
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored(moveCopy)]);
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, isEmpty);
+    verify(database.removeEvent(moveCopy, '!room:example.org')).called(1);
   });
 
   test(

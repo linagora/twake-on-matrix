@@ -66,6 +66,10 @@ class TwakeClient extends Client
   /// The thread choices written here, until the sync echoes them.
   final threadPrefsWrites = ThreadPrefsLocalWrites();
 
+  /// Sends of a cleared session: the SDK keeps retrying them, and the next
+  /// login reuses this client.
+  final Set<String> _txidsOfClearedSessions = {};
+
   /// Thread counters parsed with a sync, held until the SDK has handled it.
   final _pendingThreadCounts =
       Expando<Map<String, Map<String, ThreadCounts>>>();
@@ -178,6 +182,9 @@ class TwakeClient extends Client
     SessionClearReason reason = SessionClearReason.unspecified,
   }) async {
     final id = userID;
+    _txidsOfClearedSessions.addAll(
+      rooms.expand((room) => room.sendingQueueEventsByTxId),
+    );
     // Never let the notification cleanup keep the app session alive.
     await KeychainSharingManager.logoutNotificationSession(this)
         .timeout(const Duration(seconds: 10))
@@ -231,6 +238,20 @@ class TwakeClient extends Client
       mRead: hidden ? null : mRead,
       mReadPrivate: hidden ? mReadPrivate ?? mRead : mReadPrivate,
     );
+  }
+
+  @override
+  Future<String> sendMessage(
+    String roomId,
+    String eventType,
+    String txnId,
+    Map<String, Object?> body,
+  ) {
+    // Never completes: an error would make the SDK write the echo back.
+    if (_txidsOfClearedSessions.contains(txnId)) {
+      return Completer<String>().future;
+    }
+    return super.sendMessage(roomId, eventType, txnId, body);
   }
 
   @override
