@@ -37,5 +37,9 @@ class DirectChatRepositoryImpl implements DirectChatRepository {
       _datasource.isUnknownUser(contactMxId: contactMxId);
 
   @override
+  bool isIgnoredUser({required String contactMxId}) =>
+      _datasource.isIgnoredUser(contactMxId: contactMxId);
+
+  @override
   GoneDirectChats goneDirectChats() => _datasource.goneDirectChats();
 }

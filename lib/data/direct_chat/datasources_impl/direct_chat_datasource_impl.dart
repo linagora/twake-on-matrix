@@ -147,6 +147,10 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   }
 
   @override
+  bool isIgnoredUser({required String contactMxId}) =>
+      _requireClient.ignoredUsers.contains(contactMxId);
+
+  @override
   GoneDirectChats goneDirectChats() {
     final client = _client;
     if (client == null) return const GoneDirectChats();

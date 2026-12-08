@@ -62,6 +62,7 @@ class _FakeClient extends Fake implements Client {
   final knownRooms = <String, Room>{};
   final calls = <String>[];
   final directChatsMap = <String, List<String>>{};
+  final ignored = <String>[];
   final accountDataWrites = <({String type, Map<String, Object?> content})>[];
   Map<String, Object?>? createdWith;
 
@@ -70,6 +71,9 @@ class _FakeClient extends Fake implements Client {
 
   @override
   Map<String, List<String>> get directChats => directChatsMap;
+
+  @override
+  List<String> get ignoredUsers => ignored;
 
   @override
   Future<void> setAccountData(
@@ -461,6 +465,13 @@ void main() {
         datasource.findGoneDirectChat(contactMxId: contact),
         '!gone:server',
       );
+    });
+
+    test('isIgnoredUser_readsTheIgnoreList', () {
+      client.ignored.add(contact);
+
+      expect(datasource.isIgnoredUser(contactMxId: contact), isTrue);
+      expect(datasource.isIgnoredUser(contactMxId: '@bob:server'), isFalse);
     });
 
     test('inviteBack_whenTheServerRefuses_isFalse', () async {

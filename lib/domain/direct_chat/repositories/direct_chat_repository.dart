@@ -36,6 +36,9 @@ abstract class DirectChatRepository {
   /// Any other answer or failure is not taken as proof.
   Future<bool> isUnknownUser({required String contactMxId});
 
+  /// Whether [contactMxId] is in the ignore list.
+  bool isIgnoredUser({required String contactMxId});
+
   /// The direct chats the other person left.
   GoneDirectChats goneDirectChats();
 }
