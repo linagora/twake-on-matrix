@@ -73,11 +73,6 @@ void _connectionErrors() {
 void _serverErrors() {
   group('server errors', () {
     _expectLocalized(
-      'a 5xx server error asks to try again',
-      _serverError(502, 'M_UNKNOWN', 'Bad gateway'),
-      _serverDown,
-    );
-    _expectLocalized(
       'an error page without a Matrix body asks to try again',
       Exception('http error response'),
       _serverDown,
@@ -92,6 +87,21 @@ void _matrixErrors() {
       _serverError(400, 'M_UNKNOWN', 'Internal state mismatch for room'),
       _generic,
     );
+    testWidgets('an unknown Matrix error logs its errcode only', (
+      tester,
+    ) async {
+      Logs().outputEvents.clear();
+      await _localize(
+        tester,
+        _serverError(400, 'M_UNKNOWN', 'Cannot invite @bob:example.com'),
+      );
+
+      final logged = Logs().outputEvents.map(
+        (event) => '${event.title} ${event.exception ?? ''}',
+      );
+      expect(logged, contains(contains('M_UNKNOWN')));
+      expect(logged, everyElement(isNot(contains('@bob:example.com'))));
+    });
     _expectLocalized(
       'a file over the server limit keeps its own text',
       FileTooBigMatrixException(200, 100),

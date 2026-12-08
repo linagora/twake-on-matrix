@@ -552,10 +552,7 @@ class _ParticipantBanAction extends StatelessWidget {
         final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
           future: () => member.ban(),
         );
-        if (result.error != null) {
-          TwakeSnackBar.show(context, result.error!.message);
-          return;
-        }
+        if (result.error != null) return;
 
         onDone?.call();
       },

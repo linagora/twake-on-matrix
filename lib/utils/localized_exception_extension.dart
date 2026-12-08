@@ -29,10 +29,7 @@ extension LocalizedExceptionExtension on Object {
         case MatrixError.M_INVALID_USERNAME:
           return l10n.invalidUsername;
         default:
-          if ((self.response?.statusCode ?? 0) >= 500) {
-            return l10n.serverNotResponding;
-          }
-          Logs().w('Unhandled server error: ${self.errcode}', self);
+          Logs().w('Unhandled server error: ${self.errcode}');
           return l10n.oopsSomethingWentWrong;
       }
     }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/app_state/failure.dart';
@@ -51,7 +52,14 @@ class _FakeRoom extends Fake implements Room {
 }
 
 class _FakeUser extends Fake implements User {
-  _FakeUser(this.membership, {this.id = '@member:example.com'});
+  _FakeUser(this.membership, {this.id = '@member:example.com', this.banError});
+
+  final Object? banError;
+
+  @override
+  Future<void> ban() async {
+    if (banError != null) throw banError!;
+  }
 
   @override
   final Membership membership;
@@ -124,6 +132,57 @@ void main() {
         );
       });
     }
+  });
+
+  group('ProfileInfoBody remove from group failure', () {
+    testWidgets('shows the localized error once and keeps the user', (
+      tester,
+    ) async {
+      final navigatorKey = TwakeApp.routerKey = GlobalKey<NavigatorState>();
+      final user = _FakeUser(
+        Membership.join,
+        banError: MatrixException(
+          http.Response('{"errcode":"M_FORBIDDEN","error":"Nope"}', 403),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [matrixClientProvider.overrideWithValue(_FakeClient())],
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            theme: ThemeData(
+              extensions: [LinagoraTextThemeExtension.material()],
+            ),
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: ProfileInfoBody(user: user)),
+            ),
+          ),
+        ),
+      );
+      // The action closes the warning dialog that asked for confirmation.
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+      );
+      await tester.pumpAndSettle();
+
+      final action = find.byKey(
+        const Key('profile_action_removeFromGroup'),
+        skipOffstage: false,
+      );
+      tester.widget<InkWell>(action).onTap!();
+      await tester.pumpAndSettle();
+
+      expect(find.text('No permission'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byKey(const Key('profile_action_removeFromGroup')), findsOne);
+    });
   });
 
   group('ProfileInfoBody report user action', () {
