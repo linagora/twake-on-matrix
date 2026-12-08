@@ -49,7 +49,7 @@ extension RoomOptimisticChanges on Room {
     _ReadSnapshot before, {
     required bool receiptSent,
   }) async {
-    if (!receiptSent && notificationCount == 0 && highlightCount == 0) {
+    if (!receiptSent && _countsCleared) {
       await echoNotificationCounts(
         notificationCount: before.notificationCount,
         highlightCount: before.highlightCount,
@@ -57,6 +57,8 @@ extension RoomOptimisticChanges on Room {
     }
     if (before.markedUnread && !markedUnread) await echoMarkedUnread(true);
   }
+
+  bool get _countsCleared => notificationCount == 0 && highlightCount == 0;
 
   OptimisticChange unreadChange() {
     var wasMarkedUnread = false;
