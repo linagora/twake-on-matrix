@@ -102,7 +102,16 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
                 MXLog.info("\(tag) no notification for the event")
                 return false
             }
-            
+
+            if let ringEvent = (itemProxy as? NotificationItemProxy)?.callRingEvent {
+                guard CallRing(event: ringEvent, receiverID: credentials.userID) != nil,
+                      await userSession.callStillRings(roomID: roomId, ringID: eventId) else {
+                    MXLog.info("\(tag) ring no longer rings")
+                    hide()
+                    return true
+                }
+            }
+
             // After the first processing, update the modified content
             modifiedContent = try await notificationContentBuilder.content(for: itemProxy, mediaProvider: nil)
             

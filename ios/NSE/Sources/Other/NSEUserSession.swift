@@ -69,6 +69,15 @@ final class NSEUserSession {
         await baseClient.encryption().ed25519Key()
     }
 
+    func callStillRings(roomID: String, ringID: String) async -> Bool {
+        guard let session = try? baseClient.session() else { return true }
+        let credentials = HTTPCredentials(accessToken: session.accessToken,
+                                          userId: session.userId,
+                                          homeserverUrl: session.homeserverUrl,
+                                          pusherNotificationClientIdentifier: "")
+        return await NSEHTTPSession(credentials: credentials).callStillRings(roomID: roomID, ringID: ringID)
+    }
+
     // Retry delays in milliseconds; kept as ms for readability, converted to ns at call site.
     private static let retryDelaysMs: [UInt64] = [300, 800]
 
