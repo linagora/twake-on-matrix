@@ -60,6 +60,7 @@ class SideServiceAssistantSource implements AssistantSource {
       return await _dio.getUri<Object?>(
         url,
         options: Options(
+          followRedirects: false,
           validateStatus: (_) => true,
           headers: {
             HttpHeaders.authorizationHeader:

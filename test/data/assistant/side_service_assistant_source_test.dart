@@ -55,6 +55,7 @@ void main() {
     );
     expect(request.headers[HttpHeaders.authorizationHeader], 'Bearer openid-1');
     expect(request.headers['x-matrix-server-name'], 'example.com');
+    expect(request.followRedirects, isFalse);
   });
 
   test('has no assistant and asks nothing without the service', () async {
@@ -86,6 +87,7 @@ void main() {
   test('is unavailable on any other answer', () async {
     final failures = <ResponseBody Function(RequestOptions)>[
       (_) => status(500),
+      (_) => jsonResponse({'userId': '@bot:example.com'}, 500),
       (_) => status(429),
       (_) => status(409),
       (_) => jsonResponse({'userId': '@without-server'}),

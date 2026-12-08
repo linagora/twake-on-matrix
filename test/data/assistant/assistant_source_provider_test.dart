@@ -43,12 +43,31 @@ class _Accounts extends AccountClients {
 
   @override
   List<Client> build() => clients;
+
+  void signedIn(List<Client> next) => state = next;
 }
 
+http.Response _wellKnown(String? sideService) => http.Response(
+  jsonEncode({
+    'm.homeserver': {'base_url': 'https://matrix.example.com'},
+    if (sideService != null)
+      'app.twake.chat': {
+        'side_service': {'base_url': sideService},
+      },
+  }),
+  200,
+);
+
 class _Account extends Fake implements Client {
-  _Account(this.name);
+  _Account(this.name, {Map<String, http.Response>? wellKnowns, this.gate})
+    : wellKnowns =
+          wellKnowns ??
+          {'example.com': _wellKnown('https://side.$name.example.com')};
 
   final String name;
+  final Map<String, http.Response> wellKnowns;
+  final Future<void>? gate;
+  final asked = <Uri>[];
 
   @override
   String get userID => '@$name:example.com';
@@ -57,20 +76,11 @@ class _Account extends Fake implements Client {
   Uri get homeserver => Uri.parse('https://$name.example.com');
 
   @override
-  http.Client get httpClient => MockClient(
-    (request) async => http.Response(
-      jsonEncode({
-        'm.homeserver': {'base_url': '$homeserver'},
-        'app.twake.chat': {
-          'side_service': {'base_url': 'https://side.$name.example.com'},
-        },
-      }),
-      200,
-    ),
-  );
-
-  @override
-  bool isLogged() => false;
+  http.Client get httpClient => MockClient((request) async {
+    asked.add(request.url);
+    await gate;
+    return wellKnowns[request.url.host] ?? http.Response('', 404);
+  });
 
   @override
   Future<OpenIdCredentials> requestOpenIdToken(
@@ -166,40 +176,179 @@ void main() {
     expect(await looked, '@bot:example.com');
   });
 
-  test('asks the side service of the account, with its own token', () async {
-    final adapter = FakeHttpAdapter(
-      (_) => jsonResponse({'userId': '@bot:example.com'}),
-    );
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        accountClientsProvider.overrideWith(
-          () => _Accounts([_Account('alice'), _Account('bob')]),
-        ),
-        assistantDioProvider.overrideWithValue(
-          Dio()..httpClientAdapter = adapter,
-        ),
-      ],
-    );
+  group('with the accounts of the app', () {
+    late FakeHttpAdapter adapter;
+    late _Accounts accounts;
 
-    await lookUp(container, bob);
+    ProviderContainer containerOf(List<Client> clients) {
+      adapter = FakeHttpAdapter(
+        (_) => jsonResponse({'userId': '@bot:example.com'}),
+      );
+      accounts = _Accounts(clients);
+      return ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          accountClientsProvider.overrideWith(() => accounts),
+          assistantDioProvider.overrideWithValue(
+            Dio()..httpClientAdapter = adapter,
+          ),
+        ],
+      );
+    }
 
-    final request = adapter.requests.single;
-    expect(request.uri.host, 'side.bob.example.com');
-    expect(
-      request.headers[HttpHeaders.authorizationHeader],
-      'Bearer token-of-bob-for-$bob',
-    );
-  });
+    test('asks the side service of the account, with its own token', () async {
+      final container = containerOf([_Account('alice'), _Account('bob')]);
 
-  test('has no source for an account the app does not list', () {
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        accountClientsProvider.overrideWith(() => _Accounts([_Account('bob')])),
-      ],
-    );
+      await lookUp(container, bob);
 
-    expect(container.read(assistantSourceProvider(alice)), isNull);
+      final request = adapter.requests.single;
+      expect(request.uri.host, 'side.bob.example.com');
+      expect(
+        request.headers[HttpHeaders.authorizationHeader],
+        'Bearer token-of-bob-for-$bob',
+      );
+    });
+
+    test('reads the well-known of the server name first', () async {
+      final account = _Account(
+        'bob',
+        wellKnowns: {
+          'example.com': _wellKnown('https://side.server-name.example.com'),
+          'bob.example.com': _wellKnown('https://side.host.example.com'),
+        },
+      );
+
+      await lookUp(containerOf([account]), bob);
+
+      expect(account.asked, [
+        Uri.parse('https://example.com/.well-known/matrix/client'),
+      ]);
+      expect(adapter.requests.single.uri.host, 'side.server-name.example.com');
+    });
+
+    for (final (reason, serverName) in [
+      ('names no service', _wellKnown(null)),
+      ('is missing', http.Response('', 404)),
+      (
+        'fails',
+        http.Response(_wellKnown('https://side.failed.example.com').body, 500),
+      ),
+    ]) {
+      test('reads the homeserver host when the server name $reason', () async {
+        final account = _Account(
+          'bob',
+          wellKnowns: {
+            'example.com': serverName,
+            'bob.example.com': _wellKnown('https://side.host.example.com'),
+          },
+        );
+
+        await lookUp(containerOf([account]), bob);
+
+        expect(account.asked.map((url) => url.host), [
+          'example.com',
+          'bob.example.com',
+        ]);
+        expect(adapter.requests.single.uri.host, 'side.host.example.com');
+      });
+    }
+
+    for (final (reason, host) in [
+      ('has none', http.Response('', 404)),
+      ('is not an object', http.Response('[]', 200)),
+    ]) {
+      test('has no assistant when the host well-known $reason', () async {
+        final account = _Account(
+          'bob',
+          wellKnowns: {
+            'example.com': _wellKnown(null),
+            'bob.example.com': host,
+          },
+        );
+
+        expect(await lookUp(containerOf([account]), bob), isNull);
+        expect(adapter.requests, isEmpty);
+      });
+    }
+
+    for (final (reason, wellKnowns) in [
+      (
+        'both fail',
+        {
+          'example.com': http.Response('', 500),
+          'bob.example.com': http.Response('', 500),
+        },
+      ),
+      (
+        'the server name fails and the host names no service',
+        {
+          'example.com': http.Response('', 500),
+          'bob.example.com': _wellKnown(null),
+        },
+      ),
+      (
+        'the host answers no JSON',
+        {'bob.example.com': http.Response('<html>', 200)},
+      ),
+    ]) {
+      test('is unavailable when $reason', () async {
+        final account = _Account('bob', wellKnowns: wellKnowns);
+
+        await expectLater(
+          lookUp(containerOf([account]), bob),
+          throwsA(
+            predicate((error) => '$error'.contains('AssistantUnavailable')),
+          ),
+        );
+        expect(adapter.requests, isEmpty);
+      });
+    }
+
+    test('drops the answer of an account removed during the lookup', () async {
+      final gate = Completer<void>();
+      final container = containerOf([_Account('bob', gate: gate.future)]);
+      final provider = myAssistantUserIdProvider(bob);
+      final subscription = container.listen(provider, (_, _) {});
+      await Future<void>.delayed(Duration.zero);
+
+      accounts.signedIn([]);
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(subscription.read().isLoading, isFalse);
+      expect(subscription.read().value, isNull);
+    });
+
+    test('keeps the lookup going when another account is added', () async {
+      final gate = Completer<void>();
+      final account = _Account('bob', gate: gate.future);
+      final container = containerOf([account]);
+      final looked = lookUp(container, bob);
+      await Future<void>.delayed(Duration.zero);
+
+      accounts.signedIn([account, _Account('alice')]);
+      await Future<void>.delayed(Duration.zero);
+      gate.complete();
+
+      expect(await looked, '@bot:example.com');
+      expect(account.asked, hasLength(1));
+      expect(adapter.requests, hasLength(1));
+    });
+
+    test('looks up an account added after a first empty answer', () async {
+      final container = containerOf([]);
+      final subscription = container.listen(
+        myAssistantUserIdProvider(bob),
+        (_, _) {},
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(subscription.read().value, isNull);
+
+      accounts.signedIn([_Account('bob')]);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+
+      expect(subscription.read().value, '@bot:example.com');
+    });
   });
 }
