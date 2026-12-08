@@ -281,6 +281,24 @@ void main() {
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
     });
 
+    testWidgets('whenBanned_isGreyedOut', (tester) async {
+      await showPhoneContact(tester, banned);
+
+      expect(
+        tester
+            .widget<Opacity>(
+              find
+                  .ancestor(
+                    of: find.byType(PersonPickerRow),
+                    matching: find.byType(Opacity),
+                  )
+                  .first,
+            )
+            .opacity,
+        LinagoraStateLayer.disabledContentOpacity,
+      );
+    });
+
     testWidgets('whenAlreadyInTheRoom_isDisabledAndCannotBeSelected', (
       tester,
     ) async {

@@ -474,7 +474,8 @@ class ContactsSelectionView extends StatelessWidget {
         itemBuilder: (context, index) {
           final contact = people[index];
           final matrixId = contact.matrixId!;
-          return PersonPickerRow(
+          final banned = bannedHighlight && !room.canSelectToInvite(matrixId);
+          final row = PersonPickerRow(
             person: Person(
               matrixId: matrixId,
               displayName: contact.displayName,
@@ -484,7 +485,7 @@ class ContactsSelectionView extends StatelessWidget {
             ),
             enabled: !controller.disabledContactIds.contains(matrixId),
             onTap: () {
-              if (bannedHighlight && !room.canSelectToInvite(matrixId)) {
+              if (banned) {
                 TwakeSnackBar.show(
                   context,
                   L10n.of(context)!.cannotInviteBannedMember,
@@ -493,6 +494,11 @@ class ContactsSelectionView extends StatelessWidget {
               }
               _toggle(context, contact);
             },
+          );
+          if (!banned) return row;
+          return Opacity(
+            opacity: LinagoraStateLayer.disabledContentOpacity,
+            child: row,
           );
         },
       ),
