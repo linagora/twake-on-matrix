@@ -173,6 +173,51 @@ void main() {
     });
   });
 
+  for (final (name, key, value) in const [
+    ('a video call invitation', 'call_url', 'https://meet.example.com/abc'),
+    ('a call thread opener', 'app.twake.chat.call_thread', true),
+  ]) {
+    test('an edit of $name drops its call key and keeps the others', () async {
+      await interactor.execute(
+        room: room,
+        text: 'after',
+        editEvent: message({key: value, ..._custom}),
+      );
+
+      expect(_sentMessages().single['m.new_content'], {
+        'msgtype': 'm.text',
+        'body': 'after',
+        ..._custom,
+      });
+      expect(_sentMessages().single, isNot(contains(key)));
+    });
+  }
+
+  test('a second edit keeps the keys of the current version, not of the '
+      'original message', () async {
+    await interactor.execute(
+      room: room,
+      text: 'third',
+      editEvent: message(_custom),
+      editVersion: message(const {
+        'm.new_content': {
+          'msgtype': 'm.text',
+          'body': 'second',
+          'app.twake.chat.silent': false,
+        },
+        'm.relates_to': {'rel_type': 'm.replace', 'event_id': r'$original'},
+      }),
+    );
+
+    final content = _sentMessages().single;
+    expect(content['m.new_content'], {
+      'msgtype': 'm.text',
+      'body': 'third',
+      'app.twake.chat.silent': false,
+    });
+    expect(content['m.relates_to'], containsPair('event_id', r'$original'));
+  });
+
   test('a command runs as a command and takes no extra keys', () async {
     await interactor.execute(
       room: room,

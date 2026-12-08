@@ -593,7 +593,7 @@ extension LocalizedBody on Event {
     final edits = aggregatedEvents(
       timeline,
       RelationshipTypes.edit,
-    ).where((e) => e.senderId == senderId);
+    ).where((e) => e.senderId == senderId && e.type == EventTypes.Message);
     if (edits.isEmpty) return this;
     return edits.reduce(
       (latest, current) => current.originServerTs.isAfter(latest.originServerTs)
@@ -603,31 +603,10 @@ extension LocalizedBody on Event {
   }
 
   Event getDisplayEventWithoutEditEvent(Timeline timeline) {
-    if (redacted) {
+    final latestEdit = latestVersion(timeline);
+    if (identical(latestEdit, this)) {
       return this;
     }
-
-    if (!hasAggregatedEvents(timeline, RelationshipTypes.edit)) {
-      return this;
-    }
-
-    // Get all valid edit events from the original author
-    final editEvents = aggregatedEvents(timeline, RelationshipTypes.edit)
-        .where((e) => e.senderId == senderId && e.type == EventTypes.Message)
-        .toList();
-
-    if (editEvents.isEmpty) {
-      return this;
-    }
-
-    // Find the most recent edit event
-    final latestEdit = editEvents.reduce(
-      (latest, current) =>
-          current.originServerTs.millisecondsSinceEpoch >
-              latest.originServerTs.millisecondsSinceEpoch
-          ? current
-          : latest,
-    );
 
     final editEventJson = latestEdit.toJson();
     final editContent =

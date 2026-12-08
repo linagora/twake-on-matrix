@@ -156,6 +156,26 @@ Future<void> main() async {
     expect(find.text('Tap to retry'), findsNothing);
   });
 
+  testWidgets('GIVEN a failed edit followed by an event that is no message\n'
+      'THEN a retry of that edit is still offered\n', (tester) async {
+    final unreadable = Event(
+      content: edit().content,
+      type: EventTypes.Encrypted,
+      eventId: '\$unreadable',
+      senderId: '@alice:example.abc',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1700000100000),
+      room: room,
+    );
+
+    await pumpMessageTime(
+      tester,
+      event: original(),
+      timeline: timelineOf([failedEdit(), unreadable]),
+    );
+
+    expect(find.text('Tap to retry'), findsOneWidget);
+  });
+
   testWidgets('GIVEN a failed edit signed by someone else\n'
       'THEN no retry is offered\n', (tester) async {
     await pumpMessageTime(

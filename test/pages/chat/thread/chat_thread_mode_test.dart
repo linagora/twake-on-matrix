@@ -824,6 +824,69 @@ void main() {
       await leaveTheApp(tester);
     });
   });
+
+  testWidgets('a message edited a second time keeps the keys of its current '
+      'version', (tester) async {
+    final editing = _ContentRoom(client);
+    client.rooms
+      ..clear()
+      ..add(editing);
+    editing.rootLoad.complete(_event(editing, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(editing, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final controller = tester.state<ChatController>(find.byType(Chat));
+    final original = _event(editing, _r1, 1);
+    controller.timeline!.addAggregatedEvent(
+      Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': '* second',
+          'm.new_content': {
+            'msgtype': MessageTypes.Text,
+            'body': 'second',
+            'app.twake.chat.silent': true,
+          },
+          'm.relates_to': {'rel_type': RelationshipTypes.edit, 'event_id': _r1},
+        },
+        eventId: r'$edit:example.org',
+        senderId: original.senderId,
+        originServerTs: DateTime.utc(2026, 12, 8),
+        room: editing,
+      ),
+    );
+    controller.editEventNotifier.value = original;
+
+    await sendReply(tester, 'third');
+
+    expect(
+      editing.contents.single,
+      containsPair('app.twake.chat.silent', true),
+    );
+    await leaveTheApp(tester);
+  });
+}
+
+class _ContentRoom extends _Room {
+  _ContentRoom(super.client);
+
+  final List<Map<String, Object?>> contents = [];
+
+  @override
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    String? threadRootEventId,
+    String? threadLastEventId,
+    bool displayPendingEvent = true,
+  }) async {
+    contents.add(content);
+    return r'$sent:example.org';
+  }
 }
 
 class _OnlineConnectivity extends Fake implements Connectivity {

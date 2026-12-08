@@ -30,6 +30,7 @@ final class SendTextMessageInteractor {
     required String text,
     Event? inReplyTo,
     Event? editEvent,
+    Event? editVersion,
     ThreadSendTarget? thread,
     Map<String, Object?> extraContent = const {},
   }) => sendQueue.enqueue(
@@ -39,6 +40,7 @@ final class SendTextMessageInteractor {
       text: text,
       inReplyTo: inReplyTo,
       editEvent: editEvent,
+      editVersion: editVersion,
       thread: thread,
       extraContent: extraContent,
     ),
@@ -50,6 +52,7 @@ final class SendTextMessageInteractor {
     required Map<String, Object?> extraContent,
     Event? inReplyTo,
     Event? editEvent,
+    Event? editVersion,
     ThreadSendTarget? thread,
   }) async {
     if (editEvent != null && editEvent.hasAttachment) {
@@ -64,7 +67,10 @@ final class SendTextMessageInteractor {
     if (editEvent != null || isCommand) {
       await room.sendTextEventWithContent(
         text,
-        extraContent: {...?editEvent?.customContent, ...extraContent},
+        extraContent: {
+          ...?(editVersion ?? editEvent)?.customContent,
+          ...extraContent,
+        },
         inReplyTo: inReplyTo,
         editEventId: editEvent?.eventId,
         parseCommands: isCommand,

@@ -43,6 +43,7 @@ const _texts = [
   '@room @room',
   'hi @bob:example.org and @bob:example.org, not @admin:fakeServer',
   'hi @[Carol Doe] and @nobody',
+  '@bob:example.org @bob:example.org',
   r'a < b && c > d $x$',
 ];
 
