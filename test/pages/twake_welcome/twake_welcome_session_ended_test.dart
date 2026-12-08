@@ -9,6 +9,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/twake_welcome/twake_welcome.dart';
 import 'package:twake_chat/providers/login_sessions_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
@@ -100,6 +101,35 @@ void main() {
 
     expect(find.text('signed in'), findsOneWidget);
     expect(find.text(_said), findsNothing);
+  });
+
+  testWidgets('a later toast stays when the welcome screen goes away', (
+    tester,
+  ) async {
+    final onWelcome = ValueNotifier(true);
+    final endedLater = ValueNotifier(false);
+    addTearDown(onWelcome.dispose);
+    addTearDown(endedLater.dispose);
+    await _pumpWelcome(
+      tester,
+      ended: false,
+      onWelcome: onWelcome,
+      endedLater: endedLater,
+    );
+    BuildContext welcome() => tester.element(find.byType(TwakeWelcome));
+    TwakeSnackBar.show(welcome(), 'earlier');
+    await tester.pumpAndSettle();
+
+    // The notice queues behind the leaving toast, and the later one drops it.
+    endedLater.value = true;
+    await tester.pump();
+    await tester.pump();
+    TwakeSnackBar.show(welcome(), 'later');
+    onWelcome.value = false;
+    await tester.pumpAndSettle();
+
+    expect(find.text(_said), findsNothing);
+    expect(find.text('later'), findsOneWidget);
   });
 
   testWidgets('a welcome screen that stays is told the session ended', (
