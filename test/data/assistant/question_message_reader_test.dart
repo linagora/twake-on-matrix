@@ -197,4 +197,15 @@ void main() {
 
     expect(reader.read(timeline), isEmpty);
   });
+
+  test('tells which message asks a question', () {
+    final question = marked(r'$q', mark);
+    final plain = event(r'$plain');
+    final broken = marked(r'$broken', {'id': ''});
+    final timeline = timelineOf([question, plain, broken]);
+
+    expect(reader.marksQuestion(question, timeline), isTrue);
+    expect(reader.marksQuestion(plain, timeline), isFalse);
+    expect(reader.marksQuestion(broken, timeline), isFalse);
+  });
 }

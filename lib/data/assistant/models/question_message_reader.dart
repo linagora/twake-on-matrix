@@ -21,6 +21,9 @@ class QuestionMessageReader {
         .map((event) => _messageOf(event, timeline));
   }
 
+  bool marksQuestion(Event event, Timeline timeline) =>
+      _markOf(event, timeline) is AskedQuestionMark;
+
   bool _isMessage(Event event) =>
       _messageTypes.contains(event.type) &&
       (event.relationshipType != RelationshipTypes.edit ||
