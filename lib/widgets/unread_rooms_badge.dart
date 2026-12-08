@@ -1,3 +1,4 @@
+import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
@@ -48,6 +49,7 @@ class UnreadRoomsBadge extends ConsumerWidget {
         .where(
           (r) => (r.isUnreadWithThreads || r.membership == Membership.invite),
         )
+        .whereNot(client.hidesDeletedChat)
         .map(
           (element) =>
               element.isUnreadWithThreads ? element.unreadBadgeCount : 1,

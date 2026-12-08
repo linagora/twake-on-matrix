@@ -543,6 +543,11 @@ extension ChatScrollToEventMixin on ChatController {
       return index;
     }
 
+    if (client.deletedChatOf(roomId!) != null &&
+        (await _isDeletedTarget(request.eventId) || !_isJumpCurrent(request))) {
+      return null;
+    }
+
     Logs().d(
       'Chat::scrollToEventId(): [gen=${request.generation}] reloading '
       'timeline (index=$index eventCount=$eventCount)',
@@ -562,6 +567,15 @@ extension ChatScrollToEventMixin on ChatController {
       '(timelineEventCount=${timeline?.events.length})',
     );
     return resolved;
+  }
+
+  Future<bool> _isDeletedTarget(String eventId) async {
+    try {
+      return (await room?.getEventById(eventId))?.isDeletedByUser ?? false;
+    } on Exception catch (e, s) {
+      Logs().w('Chat::scrollToEventId(): unable to date the target', e, s);
+      return false;
+    }
   }
 
   ChatJumpSeekSession _seekSession(ChatJumpRequest request, int timelineIndex) {

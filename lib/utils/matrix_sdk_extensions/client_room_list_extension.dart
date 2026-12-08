@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stories_extension.dart';
 
 extension ClientRoomListExtension on Client {
@@ -9,7 +10,8 @@ extension ClientRoomListExtension on Client {
         (room) =>
             (room.membership == Membership.join ||
                 room.membership == Membership.invite) &&
-            !room.isStoryRoom,
+            !room.isStoryRoom &&
+            !hidesDeletedChat(room),
       )
       .toList();
 }
