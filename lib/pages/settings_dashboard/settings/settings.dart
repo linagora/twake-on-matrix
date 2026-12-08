@@ -116,49 +116,43 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     return;
   }
 
-  Future<void> _removePushers(Client client) => ref
-      .read(pushRemovalsControllerProvider.notifier)
-      .removeBeforeLogout(client);
-
   Future<void> _logoutActionsOnMobile() async {
     await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => _logoutClientAndLocalData('_logoutActionsOnMobile'),
+      future: () => _prepareLogout('_logoutActionsOnMobile')(),
     );
   }
 
-  Future<void> _logoutClientAndLocalData(String action) async {
-    // Read before the first await: the screen may be gone when a step fails.
+  /// Reads what the logout needs now: the screen may be gone when it runs or
+  /// when a step fails.
+  Future<void> Function() _prepareLogout(String action) {
     final report = ref.read(reportFailureProvider);
     final client = this.client;
     final twakeSupported = ref.read(twakeSupportedProvider);
-    try {
-      await _removePushers(client);
-      // Clearing the client also removes the recovery key
-      // (`TwakeClient.clear`).
-      await logoutAndCleanUp(client, twakeSupported: twakeSupported);
-    } catch (e, s) {
-      report(
-        e,
-        s,
-        'SettingsController()::$action - logout step failed, local cleanup '
-        'continues',
-      );
-    }
+    final pushRemovals = ref.read(pushRemovalsControllerProvider.notifier);
+    return () async {
+      try {
+        await pushRemovals.removeBeforeLogout(client);
+        // Clearing the client also removes the recovery key
+        // (`TwakeClient.clear`).
+        await logoutAndCleanUp(client, twakeSupported: twakeSupported);
+      } catch (e, s) {
+        report(
+          e,
+          s,
+          'SettingsController()::$action - logout step failed, local cleanup '
+          'continues',
+        );
+      }
+    };
   }
 
   Future<void> _logoutActions() async {
-    // Read before the logout, which changes the active account.
-    String? ssoLogoutUrl;
-    try {
-      ssoLogoutUrl = await ref.read(ssoLogoutUrlProvider.future);
-    } catch (e) {
-      // The logout goes on without the SSO sign-out.
-      Logs().e('SettingsController()::_logoutActions - SSO logout URL: $e');
-    }
-    if (!mounted) return;
+    Future<String?>? work;
+    // The dialog can go before its work ends: wait for the work.
     await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => _logoutClientAndLocalData('_logoutActions'),
+      future: () => work = _logOutKeepingSsoLogoutUrl(),
     );
+    final ssoLogoutUrl = await work;
     // The browser sign-out waits for the user: it must not keep the loading
     // dialog open over the welcome page.
     try {
@@ -166,6 +160,21 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     } catch (e) {
       Logs().e('SettingsController()::_logoutActions - error: $e');
     }
+  }
+
+  Future<String?> _logOutKeepingSsoLogoutUrl() async {
+    // Read before the logout, which changes the active account.
+    final url = ref.read(ssoLogoutUrlProvider.future);
+    final logout = _prepareLogout('_logoutActions');
+    String? ssoLogoutUrl;
+    try {
+      ssoLogoutUrl = await url;
+    } catch (e) {
+      // The logout goes on without the SSO sign-out.
+      Logs().e('SettingsController()::_logoutActions - SSO logout URL: $e');
+    }
+    await logout();
+    return ssoLogoutUrl;
   }
 
   Client get client => ref.read(matrixClientProvider);

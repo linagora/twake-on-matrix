@@ -225,6 +225,7 @@ class _LogoutFlow {
     String? loginType,
     String? authUrl,
     bool readFails = false,
+    bool leaveWhileReading = false,
   }) async {
     final configurations = ToMConfigurations(
       tomServerInformation: ToMServerInformation(),
@@ -276,6 +277,7 @@ class _LogoutFlow {
     );
     addTearDown(router.dispose);
     final client = _LastAccountClient(() => router.go('/home/twakeWelcome'));
+    final readGate = leaveWhileReading ? Completer<void>() : null;
 
     await tester.pumpWidget(
       ProviderScope(
@@ -290,9 +292,11 @@ class _LogoutFlow {
             (error, _, _) => failures.add(error),
           ),
           tomConfigurationsRepositoryProvider.overrideWithValue(
-            _FakeToMConfigurationsRepository({
-              '@a:x': configurations,
-            }, readFails: readFails),
+            _FakeToMConfigurationsRepository(
+              {'@a:x': configurations},
+              readFails: readFails,
+              readGate: readGate,
+            ),
           ),
         ],
         child: Provider<MatrixState>.value(
@@ -321,6 +325,17 @@ class _LogoutFlow {
       await tester.pump(const Duration(seconds: 1));
       // The confirmation dialog: its button carries the same label.
       await tester.tap(find.text(l10n.logout).last);
+      if (readGate != null) {
+        // The loading dialog is up and its work waits on the read.
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        router.go('/rooms');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(find.byType(Settings), findsNothing);
+        readGate.complete();
+      }
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -456,6 +471,20 @@ void main() {
       expect(flow.opened, isEmpty);
     });
 
+    testWidgets('logs out and signs out at the SSO when Settings is left '
+        'while the configuration is read', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        leaveWhileReading: true,
+      );
+
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, ['$authUrl?logout=1']);
+    });
+
     testWidgets('logs out without the SSO sign-out when the configuration '
         'cannot be read', (tester) async {
       final flow = _LogoutFlow(tester);
@@ -474,13 +503,19 @@ void main() {
 
 class _FakeToMConfigurationsRepository extends Fake
     implements ToMConfigurationsRepository {
-  _FakeToMConfigurationsRepository(this.stored, {this.readFails = false});
+  _FakeToMConfigurationsRepository(
+    this.stored, {
+    this.readFails = false,
+    this.readGate,
+  });
 
   final Map<String, ToMConfigurations> stored;
   final bool readFails;
+  final Completer<void>? readGate;
 
   @override
   Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    await readGate?.future;
     if (readFails) throw StateError('read failed');
     return stored[userId] ?? (throw ToMConfigurationNotFound());
   }
