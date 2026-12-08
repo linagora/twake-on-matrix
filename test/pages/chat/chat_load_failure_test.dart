@@ -265,6 +265,36 @@ void main() {
     await closeChat(tester);
   });
 
+  testWidgets('after Retry, the first load finishing late is dropped', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final firstHistory = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: firstHistory.future);
+    await openChat(tester);
+    await tester.pump(const Duration(seconds: 30));
+    final retryHistory = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: retryHistory.future);
+    await tester.tap(retryButton(tester));
+    await tester.pump();
+
+    firstHistory.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(ChatLoadingView), findsOneWidget);
+
+    retryHistory.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(ChatLoadingView), findsNothing);
+    expect(find.text('Hello'), findsOneWidget);
+    await closeChat(tester);
+  });
+
   testWidgets('a room that loads in time shows no Retry', (tester) async {
     await openChat(tester);
 

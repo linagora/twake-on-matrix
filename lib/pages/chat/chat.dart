@@ -1003,17 +1003,20 @@ class ChatController extends ConsumerState<Chat>
 
   int _loadTimelineAttempt = 0;
 
+  bool _isCurrentLoad(int attempt) =>
+      mounted && attempt == _loadTimelineAttempt;
+
   void _tryLoadTimeline() async {
     final attempt = ++_loadTimelineAttempt;
     _updateOpeningChatViewStateNotifier(ViewEventListLoading());
-    loadTimelineFuture = _getTimeline();
+    loadTimelineFuture = _getTimeline(loadAttempt: attempt);
     try {
       await loadTimelineFuture;
+      if (!_isCurrentLoad(attempt)) return;
       if (isThread) {
-        if (!mounted) return;
         await _loadThread();
         if (!_threadReady.isCompleted) _threadReady.complete();
-        if (!mounted) return;
+        if (!_isCurrentLoad(attempt)) return;
         _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -1027,11 +1030,12 @@ class ChatController extends ConsumerState<Chat>
           fullyRead.isNotEmpty &&
           room?.hasNewMessagesWithThreads == true;
       if (opensOnUnread) await _requestHistoryUntil(fullyRead);
-      if (!mounted) return;
+      if (!_isCurrentLoad(attempt)) return;
       // URL `?event=` jumps are scheduled from didChangeDependencies /
       // didUpdateWidget via `_scheduleJumpToUrlEventIfNeeded` — do not
       // start a second jump here (overlapping cacheExtent / scroll).
-      await _tryRequestHistory();
+      await _tryRequestHistory(loadAttempt: attempt);
+      if (!_isCurrentLoad(attempt)) return;
       if (opensOnUnread) {
         // Log only when lastEvent is absent — scrolling to fullyRead may push it out of view.
         final lastEventId = room?.lastEvent?.eventId;
@@ -1590,6 +1594,7 @@ class ChatController extends ConsumerState<Chat>
   Future<void> _getTimeline({
     String? eventContextId,
     int? commitOnlyIfJumpGeneration,
+    int? loadAttempt,
   }) async {
     await Matrix.of(context).client.roomsLoading;
     await Matrix.of(context).client.accountDataLoading;
@@ -1637,6 +1642,11 @@ class ChatController extends ConsumerState<Chat>
         commitOnlyIfJumpGeneration != _scrollGeneration) {
       // A newer jump superseded this load — discard without touching the
       // shared timeline the current jump may already own.
+      loaded?.cancelSubscriptions();
+      return;
+    }
+
+    if (loadAttempt != null && loadAttempt != _loadTimelineAttempt) {
       loaded?.cancelSubscriptions();
       return;
     }
@@ -2913,7 +2923,7 @@ class ChatController extends ConsumerState<Chat>
   List<String> get getEventTypeToFilterUnnecessaryEvent =>
       EventTypeRules.messageContentTypes.toList();
 
-  Future<void> _tryRequestHistory() async {
+  Future<void> _tryRequestHistory({int? loadAttempt}) async {
     if (timeline == null) return;
 
     // Jump-to-event owns the timeline window; do not expand history or keep
@@ -2974,7 +2984,8 @@ class ChatController extends ConsumerState<Chat>
         // Always unblock ChatEventList when history finishes, even if a
         // jump holds `_isProgrammaticScrolling` (otherwise the view can
         // stay on Loading while a small-timeline jump waits for Success).
-        if (mounted) {
+        if (mounted &&
+            (loadAttempt == null || loadAttempt == _loadTimelineAttempt)) {
           _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
         }
       }
