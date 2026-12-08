@@ -577,6 +577,48 @@ void main() {
       expect(datasource.hasOtherMembers(_room), isFalse);
     });
 
+    test('someone who left the room is not in the call', () {
+      client.room.states = {
+        _memberType: {'a': _member(_alice)},
+        EventTypes.RoomMember: {
+          _alice.user: StrippedStateEvent(
+            type: EventTypes.RoomMember,
+            senderId: _alice.user,
+            stateKey: _alice.user,
+            content: {'membership': 'leave'},
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
+    test('a membership of another application is not in the call', () {
+      client.room.states = {
+        _memberType: {
+          'a': _member(
+            _alice,
+            content: {'application': 'm.other', 'device_id': 'DEV'},
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
+    test('a membership without expires ends after four hours', () {
+      client.room.states = {
+        _memberType: {
+          'a': _memberEvent(
+            _alice,
+            at: DateTime.now().subtract(const Duration(hours: 5)),
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
     test('a membership past its expiry is not in the call', () {
       final longAgo = DateTime.now()
           .subtract(const Duration(hours: 5))
