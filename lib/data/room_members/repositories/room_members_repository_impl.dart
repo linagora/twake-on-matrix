@@ -34,4 +34,10 @@ final class RoomMembersRepositoryImpl implements RoomMembersRepository {
   @override
   Future<void> unbanMember({required String roomId, required String userId}) =>
       _datasource.unbanMember(roomId: roomId, userId: userId);
+
+  @override
+  Future<void> transferOwnership({
+    required String roomId,
+    required String userId,
+  }) => _datasource.transferOwnership(roomId: roomId, userId: userId);
 }

@@ -29,4 +29,10 @@ class FakeRoomMembersRepository implements RoomMembersRepository {
   @override
   Future<void> unbanMember({required String roomId, required String userId}) =>
       pending.future;
+
+  @override
+  Future<void> transferOwnership({
+    required String roomId,
+    required String userId,
+  }) => pending.future;
 }

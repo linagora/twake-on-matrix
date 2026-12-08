@@ -1,6 +1,7 @@
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/default_power_level_member.dart';
 import 'package:twake_chat/data/room_members/datasources/room_members_datasource.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 
 final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
@@ -63,6 +64,40 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
   @override
   Future<void> unbanMember({required String roomId, required String userId}) =>
       _guard(() => _room(roomId).unban(userId));
+
+  @override
+  Future<void> transferOwnership({
+    required String roomId,
+    required String userId,
+  }) => _guard(() async {
+    final room = _room(roomId);
+    final ownUserId = room.client.userID;
+    final powerLevels = room.getState(EventTypes.RoomPowerLevels)?.content;
+    // Writing a bare map would wipe every other power level of the room.
+    if (ownUserId == null || powerLevels == null) {
+      throw RoomMembersFailedException('No power levels in $roomId');
+    }
+    if (userId == ownUserId) {
+      throw const RoomMembersFailedException('Cannot transfer to oneself');
+    }
+    final users = powerLevels['users'];
+    if (users != null && users is! Map<String, Object?>) {
+      throw RoomMembersFailedException('Malformed power levels in $roomId');
+    }
+    await room.client.setRoomStateWithKey(
+      roomId,
+      EventTypes.RoomPowerLevels,
+      '',
+      {
+        ...powerLevels,
+        'users': {
+          ...?users as Map<String, Object?>?,
+          userId: room.ownPowerLevel.level,
+          ownUserId: room.getUserDefaultLevel(),
+        },
+      },
+    );
+  });
 
   Room _room(String roomId) {
     final client = _client;
