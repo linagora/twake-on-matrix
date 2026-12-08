@@ -20,6 +20,7 @@ class _SyncedClient extends TwakeClient {
 
   String? since = 's0';
   Future<void>? loading;
+  Object? echoError;
 
   @override
   Future<void>? get accountDataLoading => loading;
@@ -29,6 +30,14 @@ class _SyncedClient extends TwakeClient {
 
   @override
   String? get userID => '@me:example.org';
+
+  @override
+  Future<void> handleSync(SyncUpdate sync, {Direction? direction}) async {
+    if (sync.nextBatch.isEmpty && echoError != null) {
+      throw echoError!;
+    }
+    return super.handleSync(sync, direction: direction);
+  }
 }
 
 void main() {
@@ -124,6 +133,30 @@ void main() {
     await client.setReadMarker('!room:example.org', mRead: r'$event');
     return jsonDecode(requests.last.body) as Map<String, Object?>;
   }
+
+  test(
+    'a receipt stays private when the local echo fails after save',
+    () async {
+      await sync(false);
+      client.echoError = Exception('db');
+
+      await source.save(enabled: true);
+
+      expect(await markRead(), {'m.read.private': r'$event'});
+    },
+  );
+
+  test('watch stays off when stored account data cannot load', () async {
+    final loading = Completer<void>();
+    client.loading = loading.future;
+    final values = <bool>[];
+    final watching = source.watch().listen(values.add);
+    loading.completeError(Exception('db'));
+    await pumpEventQueue();
+
+    expect(values, [false]);
+    await watching.cancel();
+  });
 
   test('watch waits for the stored account data to load', () async {
     final loading = Completer<void>();

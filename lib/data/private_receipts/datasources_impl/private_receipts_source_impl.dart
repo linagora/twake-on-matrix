@@ -18,7 +18,7 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
   Stream<bool> _watch() async* {
     final client = _client;
     if (client == null) return;
-    await client.accountDataLoading;
+    await client.accountDataLoading?.then((_) {}, onError: (_) {});
     yield* client.onSync.stream
         .where(
           (update) =>
@@ -61,13 +61,21 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
       PrivateReceiptsContent.type,
       content,
     );
-    await client.handleSync(
-      SyncUpdate(
-        nextBatch: '',
-        accountData: [
-          BasicEvent(type: PrivateReceiptsContent.type, content: content),
-        ],
-      ),
-    );
+    try {
+      await client.handleSync(
+        SyncUpdate(
+          nextBatch: '',
+          accountData: [
+            BasicEvent(type: PrivateReceiptsContent.type, content: content),
+          ],
+        ),
+      );
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('PrivateReceiptsSourceImpl::save', exception, stackTrace);
+      client.accountData[PrivateReceiptsContent.type] = BasicEvent(
+        type: PrivateReceiptsContent.type,
+        content: content,
+      );
+    }
   }
 }

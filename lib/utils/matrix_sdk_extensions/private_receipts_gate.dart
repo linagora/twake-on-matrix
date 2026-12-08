@@ -73,6 +73,7 @@ class PrivateReceiptsGate {
   void reset() {
     if (!_synced.isCompleted) _synced.complete(false);
     _stopped = false;
+    _stops++;
     _rearm();
   }
 

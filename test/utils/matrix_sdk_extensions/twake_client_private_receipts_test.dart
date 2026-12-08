@@ -541,6 +541,25 @@ void main() {
       account.client.backgroundSync = false;
     }, timeout: const Timeout(Duration(seconds: 5)));
 
+    test('a sync asked before logout does not count', () async {
+      final answer = Completer<String>();
+      account.answerSync = () => answer.future;
+      final asked = account.client.sync(since: 's1');
+      await account.client.clear();
+      account.connect();
+      final pending = postRead(account);
+
+      answer.complete('{"next_batch":"s2"}');
+      await account.handle(asked);
+      expect(account.paths, isEmpty);
+
+      account.answerSync = () async => '{"next_batch":"s3"}';
+      await account.handle(account.client.sync(since: 's2'));
+      await pending;
+
+      expect(account.paths.single, receiptPath('m.read'));
+    });
+
     test('a sync asked before the stop does not count', () async {
       final answer = Completer<String>();
       account.answerSync = () => answer.future;
