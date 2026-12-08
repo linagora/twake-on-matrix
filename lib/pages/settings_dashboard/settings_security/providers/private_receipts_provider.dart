@@ -21,7 +21,10 @@ class PrivateReceiptsSaving extends _$PrivateReceiptsSaving {
     try {
       await source.save(enabled: enabled);
     } finally {
-      if (ref.mounted) state = null;
+      if (ref.mounted &&
+          identical(source, ref.read(privateReceiptsSourceProvider))) {
+        state = null;
+      }
     }
   }
 }

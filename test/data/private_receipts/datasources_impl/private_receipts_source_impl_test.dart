@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,6 +19,10 @@ class _SyncedClient extends TwakeClient {
     : super('testclient', database: MockDatabase());
 
   String? since = 's0';
+  Future<void>? loading;
+
+  @override
+  Future<void>? get accountDataLoading => loading;
 
   @override
   String? get prevBatch => since;
@@ -30,15 +36,20 @@ void main() {
 
   late List<http.Request> requests;
   late int status;
+  late Future<http.Response> Function()? answerSave;
   late _SyncedClient client;
   late PrivateReceiptsSourceImpl source;
 
   setUp(() {
     requests = [];
     status = 200;
+    answerSave = null;
     client = _SyncedClient(
       httpClient: http_testing.MockClient((request) async {
         requests.add(request);
+        if (request.url.path.contains('account_data') && answerSave != null) {
+          return answerSave!();
+        }
         return status == 200
             ? http.Response('{}', 200)
             : http.Response('{"errcode":"M_UNKNOWN","error":"no"}', status);
@@ -108,6 +119,97 @@ void main() {
 
     expect(client.accountData[_type], isNull);
   });
+
+  Future<Map<String, Object?>> markRead() async {
+    await client.setReadMarker('!room:example.org', mRead: r'$event');
+    return jsonDecode(requests.last.body) as Map<String, Object?>;
+  }
+
+  test('watch waits for the stored account data to load', () async {
+    final loading = Completer<void>();
+    client.loading = loading.future;
+    final values = <bool>[];
+    final watching = source.watch().listen(values.add);
+    await pumpEventQueue();
+    expect(values, isEmpty);
+
+    client.accountData[_type] = BasicEvent(
+      type: _type,
+      content: {'enabled': true},
+    );
+    loading.complete();
+    await pumpEventQueue();
+
+    expect(values, [true]);
+    await watching.cancel();
+  });
+
+  test('a receipt during a turn on is already private', () async {
+    await sync(false);
+    final answer = Completer<http.Response>();
+    answerSave = () => answer.future;
+    final saving = source.save(enabled: true);
+
+    expect(await markRead(), {'m.read.private': r'$event'});
+
+    answer.complete(http.Response('{}', 200));
+    await saving;
+  });
+
+  test('a turn off in flight changes nothing early', () async {
+    await sync(false);
+    final answer = Completer<http.Response>();
+    answerSave = () => answer.future;
+    final saving = source.save(enabled: false);
+
+    expect(await markRead(), {'m.read': r'$event'});
+
+    answer.complete(http.Response('{}', 200));
+    await saving;
+  });
+
+  test('one failed turn on keeps another one in flight private', () async {
+    await sync(false);
+    final first = Completer<http.Response>();
+    final second = Completer<http.Response>();
+    answerSave = () => first.future;
+    final failing = expectLater(
+      source.save(enabled: true),
+      throwsA(isA<PrivateReceiptsSaveFailed>()),
+    );
+    await pumpEventQueue();
+    answerSave = () => second.future;
+    final saving = source.save(enabled: true);
+
+    first.complete(http.Response('{"errcode":"M_UNKNOWN"}', 500));
+    await failing;
+
+    expect(await markRead(), {'m.read.private': r'$event'});
+    second.complete(http.Response('{}', 200));
+    await saving;
+  });
+
+  for (final MapEntry(key: name, value: failure)
+      in <String, Future<http.Response> Function()>{
+        'a rate limit': () async => http.Response(
+          '{"errcode":"M_LIMIT_EXCEEDED","retry_after_ms":1000}',
+          429,
+        ),
+        'a timeout': () async => throw TimeoutException('slow'),
+        'no network': () async => throw const SocketException('offline'),
+      }.entries) {
+    test('a turn on failed by $name goes back to public', () async {
+      await sync(false);
+      answerSave = failure;
+
+      await expectLater(
+        source.save(enabled: true),
+        throwsA(isA<PrivateReceiptsSaveFailed>()),
+      );
+
+      expect(await markRead(), {'m.read': r'$event'});
+    });
+  }
 
   test('save is refused before the first sync', () async {
     client.since = null;

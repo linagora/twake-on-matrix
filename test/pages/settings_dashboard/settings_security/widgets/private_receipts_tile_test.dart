@@ -105,6 +105,46 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a failure after leaving the screen is silent', (tester) async {
+    await pumpTile(tester);
+    source.values.add(false);
+    await tester.pump();
+    await tester.tap(find.byType(SwitchListTile));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    source.saving.completeError(const PrivateReceiptsSaveFailed());
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  test('a finished save keeps the next account pending', () async {
+    final first = _FakeSource();
+    final second = _FakeSource();
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [privateReceiptsSourceProvider.overrideWithValue(first)],
+    );
+    container.listen(privateReceiptsSavingProvider, (_, _) {});
+    final saving = container
+        .read(privateReceiptsSavingProvider.notifier)
+        .save(enabled: true);
+    container.updateOverrides([
+      privateReceiptsSourceProvider.overrideWithValue(second),
+    ]);
+    await container.pump();
+    unawaited(
+      container
+          .read(privateReceiptsSavingProvider.notifier)
+          .save(enabled: true),
+    );
+
+    first.saving.complete();
+    await saving;
+
+    expect(container.read(privateReceiptsSavingProvider), isTrue);
+  });
+
   test('another account does not show the pending choice', () async {
     final first = _FakeSource();
     final second = _FakeSource();
