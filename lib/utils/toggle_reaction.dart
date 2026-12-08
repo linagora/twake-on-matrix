@@ -39,23 +39,13 @@ Future<void> toggleReaction({
   if (myReactions.any((e) => e.status.isSending)) return;
   final sent = myReactions.where((e) => e.status.isSent).toList();
   final failed = myReactions.where((e) => e.status.isError).toList();
-  if (react != null && hasSentReaction(emoji, myReactions) == react) {
-    if (react) {
-      await Future.wait([
-        ...sent
-            .where((e) => !_isSameReaction(emoji, _keyOf(e)))
-            .map((e) => e.redactEvent()),
-        ...failed.map((e) => e.cancelSend()),
-      ]);
-    }
-    return;
+  final alreadyDone =
+      react != null && hasSentReaction(emoji, myReactions) == react;
+  if (alreadyDone && react == true) {
+    return _removeOthers(emoji, sent: sent, failed: failed);
   }
-  if (sent.isEmpty) {
-    if (await sendReaction()) {
-      await Future.wait(failed.map((e) => e.cancelSend()));
-    }
-    return;
-  }
+  if (alreadyDone) return;
+  if (sent.isEmpty) return _sendFirst(sendReaction, failed: failed);
   final same = sent.where((e) => _isSameReaction(emoji, _keyOf(e)));
   if (same.isNotEmpty) {
     await Future.wait(same.map((e) => e.redactEvent()));
@@ -67,4 +57,23 @@ Future<void> toggleReaction({
     ...sent.map((e) => e.redactEvent()),
     ...failed.map((e) => e.cancelSend()),
   ]);
+}
+
+Future<void> _removeOthers(
+  String emoji, {
+  required List<Event> sent,
+  required List<Event> failed,
+}) => Future.wait([
+  ...sent
+      .where((e) => !_isSameReaction(emoji, _keyOf(e)))
+      .map((e) => e.redactEvent()),
+  ...failed.map((e) => e.cancelSend()),
+]);
+
+Future<void> _sendFirst(
+  Future<bool> Function() sendReaction, {
+  required List<Event> failed,
+}) async {
+  if (!await sendReaction()) return;
+  await Future.wait(failed.map((e) => e.cancelSend()));
 }
