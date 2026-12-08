@@ -578,8 +578,10 @@ class ChatListController extends ConsumerState<ChatList>
     }
   }
 
-  Future<void> dehydrate() =>
-      SettingsSecurityController.dehydrateDevice(context);
+  Future<void> dehydrate() => SettingsSecurityController.dehydrateDevice(
+    context,
+    ref.read(matrixClientProvider),
+  );
 
   void onLongPressChatListItem(Room room) {
     if (!isSelectMode) {

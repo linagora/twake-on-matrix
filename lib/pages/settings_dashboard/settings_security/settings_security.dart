@@ -24,7 +24,6 @@ import 'package:intl/intl.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/config/setting_keys.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 import 'settings_security_view.dart';
 
 class SettingsSecurity extends ConsumerStatefulWidget {
@@ -180,9 +179,12 @@ class SettingsSecurityController extends ConsumerState<SettingsSecurity> {
     await BootstrapDialog(client: client).show();
   }
 
-  Future<void> dehydrateAction() => dehydrateDevice(context);
+  Future<void> dehydrateAction() => dehydrateDevice(context, client);
 
-  static Future<void> dehydrateDevice(BuildContext context) async {
+  static Future<void> dehydrateDevice(
+    BuildContext context,
+    Client client,
+  ) async {
     final l10n = L10n.of(context)!;
     final response = await showOkCancelAlertDialog(
       context: context,
@@ -194,7 +196,7 @@ class SettingsSecurityController extends ConsumerState<SettingsSecurity> {
 
     final file = await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () async {
-        final export = await Matrix.of(context).client.exportDump();
+        final export = await client.exportDump();
         if (export == null) throw Exception('Export data is null.');
 
         final exportBytes = Uint8List.fromList(
