@@ -62,6 +62,7 @@ class _Room extends Room {
 
   final List<String> typed = [];
   final List<Map<String, dynamic>> events = [];
+  final List<String?> replies = [];
 
   Completer<void>? loadGate;
 
@@ -117,6 +118,7 @@ class _Room extends Room {
     bool displayPendingEvent = true,
   }) async {
     events.add(content);
+    replies.add(inReplyTo?.eventId);
     return r'$sent:example.org';
   }
 }
@@ -362,10 +364,128 @@ void main() {
     await openChat(tester);
 
     await send(tester, '/status');
+
+    expect(room.events, hasLength(1));
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a failed lookup is tried again at a later "/"', (tester) async {
+    const helper = '@helper:example.org';
+    room.setState(
+      StrippedStateEvent(
+        type: 'org.matrix.msc4332.commands',
+        stateKey: helper,
+        senderId: helper,
+        content: {
+          'commands': [
+            {'syntax': 'summon'},
+          ],
+        },
+      ),
+    );
+    room.setState(User(helper, membership: 'join', room: room));
+    assistant = () async => throw const AssistantUnavailable();
+    await openChat(tester);
+    await tester.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), '/');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    assistant = () async => helper;
+    await tester.enterText(find.byType(TextField), '/summ');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('/summon'), findsOneWidget);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a chat closed before the lookup fails raises nothing', (
+    tester,
+  ) async {
+    final lookup = Completer<String?>();
+    assistant = () => lookup.future;
+    await openChat(tester);
     await send(tester, '/status');
 
-    expect(room.events, hasLength(2));
-    expect(lookups, 1);
+    await leaveTheApp(tester);
+    lookup.completeError(const AssistantUnavailable());
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    expect(room.events, isEmpty);
+  });
+
+  testWidgets('a command too long for one message goes out as typed, in '
+      'parts', (tester) async {
+    await openChat(tester);
+
+    await send(tester, '/status ${'a' * 5000}');
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Command invalid'), findsNothing);
+    expect(room.events, isEmpty);
+    expect(room.typed, hasLength(2));
+    expect(room.typed.first, startsWith('/status aaa'));
+    expect(room.typed.join(), '/status ${'a' * 5000}');
+    await leaveTheApp(tester);
+  });
+
+  Event message(String eventId) => Event(
+    type: EventTypes.Message,
+    content: {'msgtype': MessageTypes.Text, 'body': eventId},
+    eventId: eventId,
+    senderId: _bot,
+    originServerTs: DateTime.utc(2026, 12, 8),
+    room: room,
+  );
+
+  testWidgets('a reply changed while the assistant is looked up does not move '
+      'the command', (tester) async {
+    final lookup = Completer<String?>();
+    assistant = () => lookup.future;
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.replyAction(replyTo: message(r'$first'));
+    await send(tester, '/status');
+
+    final second = message(r'$second');
+    chat.replyAction(replyTo: second);
+    lookup.complete(null);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.replies, [r'$first']);
+    expect(chat.replyEventNotifier.value, second);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a reply closed while the assistant is looked up stays on the '
+      'command', (tester) async {
+    final lookup = Completer<String?>();
+    assistant = () => lookup.future;
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.replyAction(replyTo: message(r'$first'));
+    await send(tester, '/status');
+
+    chat.cancelReplyEventAction();
+    lookup.complete(null);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.replies, [r'$first']);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a reply is closed once its command is sent', (tester) async {
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.replyAction(replyTo: message(r'$first'));
+
+    await send(tester, '/status');
+
+    expect(room.replies, [r'$first']);
+    expect(chat.replyEventNotifier.value, isNull);
     await leaveTheApp(tester);
   });
 

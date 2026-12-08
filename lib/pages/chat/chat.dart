@@ -1205,6 +1205,7 @@ class ChatController extends ConsumerState<Chat>
     );
     final request = ++_sendRequests;
     final typedText = sendController.text;
+    final inReplyTo = replyEventNotifier.value;
     final botCommand = await _botCommandMessageOf(typedText.trim());
     if (!mounted ||
         request != _sendRequests ||
@@ -1238,7 +1239,7 @@ class ChatController extends ConsumerState<Chat>
       sendTextMessageInteractor.execute(
         room: room!,
         text: botCommand?.text ?? sendController.text.trim(),
-        inReplyTo: replyEventNotifier.value,
+        inReplyTo: inReplyTo,
         editEvent: editEventNotifier.value,
         editVersion: editVersion,
         thread: threadSendTarget,
@@ -1250,7 +1251,7 @@ class ChatController extends ConsumerState<Chat>
       selection: const TextSelection.collapsed(offset: 0),
     );
     inputText.value = pendingText;
-    _updateReplyEvent();
+    if (replyEventNotifier.value == inReplyTo) _updateReplyEvent();
     setState(() {
       editEventNotifier.value = null;
       pendingText = '';

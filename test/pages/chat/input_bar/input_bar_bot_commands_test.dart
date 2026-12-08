@@ -11,6 +11,7 @@ import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
 import 'package:twake_chat/pages/chat/input_bar/input_bar.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
@@ -70,16 +71,20 @@ _pumpInputBar(
   required bool isDirectChat,
   Future<List<BotCommand>> Function()? loadBotCommands,
   FocusSuggestionController? highlighted,
+  FocusNode? focusNode,
+  TextEditingController? textController,
 }) async {
   if (!getIt.isRegistered<SearchEngine>()) {
     getIt.registerSingleton(const SearchEngine());
   }
   final room = _FakeRoom(isDirectChat: isDirectChat);
-  final controller = TextEditingController();
+  final controller = textController ?? TextEditingController();
+  final showEmojiPicker = ValueNotifier(false);
   final suggestionsController = SuggestionsController<Map<String, String?>>();
+  if (textController == null) addTearDown(controller.dispose);
   addTearDown(() {
-    controller.dispose();
     suggestionsController.dispose();
+    showEmojiPicker.dispose();
   });
   await tester.pumpWidget(
     Provider<MatrixState>.value(
@@ -94,6 +99,8 @@ _pumpInputBar(
             child: InputBar(
               room: room,
               controller: controller,
+              typeAheadFocusNode: focusNode,
+              showEmojiPickerNotifier: showEmojiPicker,
               suggestionsController: suggestionsController,
               focusSuggestionController:
                   highlighted ?? FocusSuggestionController(),
@@ -220,6 +227,133 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(tester.takeException(), isNull);
-    expect(highlighted.suggestions, isEmpty);
+    expect(
+      [for (final suggestion in highlighted.suggestions) suggestion['name']],
+      ['me', 'leave'],
+    );
+  });
+
+  testWidgets('built-in commands show at once, bot commands join when they '
+      'arrive', (tester) async {
+    final commands = Completer<List<BotCommand>>();
+    final (_, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () => commands.future,
+    );
+    await _type(tester, '/');
+
+    expect(_names(suggestions), ['me', 'leave']);
+
+    commands.complete(_commands);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(_names(suggestions), ['status', 'set-home', 'me', 'leave']);
+  });
+
+  testWidgets('bot commands that arrive open the list when no built-in one '
+      'matched', (tester) async {
+    final commands = Completer<List<BotCommand>>();
+    await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () => commands.future,
+    );
+    await _type(tester, '/sta');
+
+    commands.complete(_commands);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+
+    expect(find.text('/status'), findsOneWidget);
+  });
+
+  testWidgets('members are suggested while the bot commands still load', (
+    tester,
+  ) async {
+    final (_, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: false,
+      loadBotCommands: () => Completer<List<BotCommand>>().future,
+    );
+    await _type(tester, '/');
+    await _type(tester, '');
+
+    await _type(tester, 'hi @al');
+
+    expect(
+      [
+        for (final suggestion in suggestions.suggestions ?? [])
+          suggestion['mxid'],
+      ],
+      ['@alice:example.org'],
+    );
+  });
+
+  for (final typed in ['/', '/sta']) {
+    testWidgets('commands that arrive after the keyboard is dismissed do not '
+        'bring it back, "$typed" typed', (tester) async {
+      PlatformInfos.isTestingForIOS = true;
+      addTearDown(() => PlatformInfos.isTestingForIOS = false);
+      final commands = Completer<List<BotCommand>>();
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      final (_, suggestions) = await _pumpInputBar(
+        tester,
+        isDirectChat: true,
+        loadBotCommands: () => commands.future,
+        focusNode: focusNode,
+      );
+      await _type(tester, typed);
+
+      focusNode.unfocus();
+      await tester.pump(const Duration(milliseconds: 200));
+      commands.complete(_commands);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(focusNode.hasFocus, isFalse);
+      expect(suggestions.isOpen, isFalse);
+    });
+  }
+
+  testWidgets('a lookup that fails leaves the built-in commands', (
+    tester,
+  ) async {
+    final (_, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () async => throw Exception('offline'),
+    );
+
+    await _type(tester, '/');
+
+    expect(tester.takeException(), isNull);
+    expect(_names(suggestions), ['me', 'leave']);
+  });
+
+  testWidgets('the bot commands of one room are not offered in another', (
+    tester,
+  ) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () async => _commands,
+      textController: controller,
+    );
+    await _type(tester, '/');
+
+    final (_, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () => Completer<List<BotCommand>>().future,
+      textController: controller,
+    );
+    await _type(tester, '/s');
+    await _type(tester, '/');
+
+    expect(_names(suggestions), ['me', 'leave']);
   });
 }

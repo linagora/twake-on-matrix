@@ -79,13 +79,20 @@ void main() {
     );
   });
 
-  test('a command longer than one message names nothing, so a bot does not '
-      'run it from a part', () {
+  test('a command longer than one message goes out as typed and names '
+      'nothing', () {
     final message = _policy.messageFor('/gif a cat', [
       _command('gif {search}'),
-    ], maxLength: 5);
+    ], maxLength: 9);
 
-    expect(message?.text, '!gif a cat');
+    expect(message?.text, '/gif a cat');
     expect(message?.content, isEmpty);
+  });
+
+  test('a command that fits one message exactly is still a command', () {
+    expect(
+      _sentCommand('/gif a cat', _command('gif {search}'), maxLength: 10),
+      isNotNull,
+    );
   });
 }

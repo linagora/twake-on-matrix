@@ -21,6 +21,7 @@ import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' as service;
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -91,6 +92,12 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
 
   SuggestionsController<Map<String, String?>> get _suggestionsController =>
       widget.suggestionsController ?? _ownSuggestionsController;
+
+  Room? _botCommandsRoom;
+  List<BotCommand> _botCommands = const [];
+
+  List<BotCommand> _knownBotCommands(Room room) =>
+      identical(room, _botCommandsRoom) ? _botCommands : const [];
 
   @override
   void dispose() {
@@ -495,6 +502,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
   // Returning null, not [], makes the box search again when a tap reopens it.
   List<Map<String, String?>>? _closeEmptySuggestions() {
     _suggestionsController.close(retainFocus: true);
+    widget.focusSuggestionController.suggestions = [];
     return null;
   }
 
@@ -504,7 +512,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     }
   }
 
-  FutureOr<List<Map<String, String?>>?> _suggest(String text) {
+  List<Map<String, String?>>? _suggest(String text) {
     final room = widget.room;
     final loadBotCommands = widget.loadBotCommands;
     final isCommand = loadBotCommands != null && _commandMatch() != null;
@@ -512,10 +520,26 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       return _closeEmptySuggestions();
     }
     if (!isCommand) return _showSuggestions(text);
-    return loadBotCommands().then(
-      (commands) =>
-          mounted ? _showSuggestions(text, botCommands: commands) : null,
-    );
+    unawaited(_loadBotCommands(room, loadBotCommands));
+    return _showSuggestions(text, botCommands: _knownBotCommands(room));
+  }
+
+  Future<void> _loadBotCommands(
+    Room room,
+    Future<List<BotCommand>> Function() load,
+  ) async {
+    try {
+      final commands = await load();
+      if (!mounted || listEquals(commands, _knownBotCommands(room))) return;
+      _botCommandsRoom = room;
+      _botCommands = commands;
+      _suggestionsController.refresh();
+      if (_suggestionsController.focusState.hasFocus) {
+        _suggestionsController.open();
+      }
+    } on Exception catch (error, stackTrace) {
+      Logs().w('InputBar: bot commands not loaded', error, stackTrace);
+    }
   }
 
   List<Map<String, String?>>? _showSuggestions(

@@ -26,14 +26,14 @@ class BotCommandPolicy {
     final name = typedName(text);
     for (final command in commands) {
       if (command.name.toLowerCase() != name) continue;
+      if (text.length > maxLength) return (text: text, content: const {});
       return (
         text: '!${text.substring(1)}',
         content: {
-          if (text.length <= maxLength)
-            contentKey: {
-              'syntax': command.syntax,
-              'arguments': _argumentsOf(command, text),
-            },
+          contentKey: {
+            'syntax': command.syntax,
+            'arguments': _argumentsOf(command, text),
+          },
         },
       );
     }
