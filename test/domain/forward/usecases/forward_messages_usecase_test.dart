@@ -134,17 +134,14 @@ void main() {
   });
 
   test('execute_always_marksTheCopyAsForwardedWithoutItsOrigin', () async {
-    // Arrange
     const received = {
       ...firstMessage,
       'm.forwarded': {'room_id': '!private:example.com'},
       'com.famedly.app.forwarded': {'sender': '@bob:example.com'},
     };
 
-    // Act
     await useCase.execute(messages: [received], roomIds: ['!a:example.com']);
 
-    // Assert
     final sent = verify(
       mockRepository.sendMessage(
         roomId: '!a:example.com',
