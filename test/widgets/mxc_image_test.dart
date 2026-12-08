@@ -30,6 +30,9 @@ class _CountingQueue implements ImageDownloadQueue {
   int get maxConcurrent => _queue.maxConcurrent;
 
   @override
+  Duration get slotTimeout => _queue.slotTimeout;
+
+  @override
   int get activeCount => _queue.activeCount;
 
   @override
@@ -230,6 +233,90 @@ void main() {
     expect(queue.acquired, 1);
     expect(queue.activeCount, 0);
     expect(find.byKey(const Key('placeholder')), findsOneWidget);
+  });
+
+  testWidgets('MxcImage_whenFourDownloadsHang_stillLoadsAFifthImage', (
+    tester,
+  ) async {
+    final httpClient = MockClient(
+      (request) => request.url.path.contains('hang')
+          ? Completer<http.Response>().future
+          : Future.value(http.Response.bytes(_pngBytes, 200)),
+    );
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: Column(
+              children: [
+                for (final id in ['hang1', 'hang2', 'hang3', 'hang4', 'ok'])
+                  MxcImage(
+                    uri: Uri.parse('mxc://localhost/$id'),
+                    isThumbnail: false,
+                    width: 40,
+                    height: 40,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(ClipRRect), findsNothing);
+
+      await tester.pump(const Duration(minutes: 1));
+      await tester.pump();
+
+      expect(find.byType(ClipRRect), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+    }, () => httpClient);
+  });
+
+  testWidgets('MxcImage_whenTheServerNeverAnswers_givesUpAfterOneRetry', (
+    tester,
+  ) async {
+    var requests = 0;
+    final httpClient = MockClient((_) {
+      requests++;
+      return Completer<http.Response>().future;
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: MxcImage(
+              uri: Uri.parse('mxc://localhost/hang'),
+              isThumbnail: false,
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(requests, 1);
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump();
+      expect(requests, 2);
+
+      await tester.pump(const Duration(minutes: 5));
+      expect(requests, 2);
+      expect(queue.activeCount, 0);
+
+      await tester.pumpWidget(const SizedBox());
+    }, () => httpClient);
   });
 
   group('MxcImage fade', () {

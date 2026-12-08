@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:twake_chat/utils/image_download_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -263,6 +264,34 @@ void main() {
 
       smallQueue.release(t2);
       expect(smallQueue.activeCount, 0);
+    });
+  });
+
+  group('slot timeout', () {
+    test('a slot held past slotTimeout goes to the next queued ticket', () {
+      fakeAsync((async) {
+        final queue = ImageDownloadQueue.forTesting(
+          maxConcurrent: 1,
+          slotTimeout: const Duration(seconds: 15),
+        );
+        final hung = queue.acquire();
+        final next = queue.acquire();
+        var nextGranted = false;
+        next.ready.then((granted) => nextGranted = granted);
+
+        async.elapse(const Duration(seconds: 14));
+        expect(nextGranted, isFalse);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(nextGranted, isTrue);
+        expect(hung.isActive, isFalse);
+
+        queue.release(hung);
+        expect(queue.activeCount, 1);
+
+        queue.release(next);
+        expect(queue.activeCount, 0);
+      });
     });
   });
 
