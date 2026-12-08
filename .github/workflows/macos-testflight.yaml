@@ -8,7 +8,7 @@ on:
         required: true
         default: "main"
       seed_match:
-        description: "Seed the macOS App Store profile and installer certificate in match first"
+        description: "Seed the macOS App Store profile and installer certificate in match, then stop: run again without it to release"
         type: boolean
         default: false
 
@@ -106,8 +106,9 @@ jobs:
         id: sentry_version
         run: echo "release=$(git describe --tags --abbrev=0 --exclude '*-nightly*' | sed 's/^v//')" >> "$GITHUB_OUTPUT"
 
+      # A seed revokes the installer certificates; secrets here keep their job-start values.
       - name: Release on TestFlight
-        if: steps.macos_signing.outputs.available == 'true'
+        if: ${{ !inputs.seed_match && steps.macos_signing.outputs.available == 'true' }}
         env:
           MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
           MACOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
