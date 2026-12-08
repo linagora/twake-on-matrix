@@ -588,6 +588,20 @@ extension LocalizedBody on Event {
     return null;
   }
 
+  Event latestVersion(Timeline timeline) {
+    if (redacted) return this;
+    final edits = aggregatedEvents(
+      timeline,
+      RelationshipTypes.edit,
+    ).where((e) => e.senderId == senderId);
+    if (edits.isEmpty) return this;
+    return edits.reduce(
+      (latest, current) => current.originServerTs.isAfter(latest.originServerTs)
+          ? current
+          : latest,
+    );
+  }
+
   Event getDisplayEventWithoutEditEvent(Timeline timeline) {
     if (redacted) {
       return this;

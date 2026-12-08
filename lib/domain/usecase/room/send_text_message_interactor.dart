@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 
 /// Sends a composer text, split into several messages when it is longer than
@@ -30,6 +31,7 @@ final class SendTextMessageInteractor {
     Event? inReplyTo,
     Event? editEvent,
     ThreadSendTarget? thread,
+    Map<String, Object?> extraContent = const {},
   }) => sendQueue.enqueue(
     room.id,
     () => _send(
@@ -38,12 +40,14 @@ final class SendTextMessageInteractor {
       inReplyTo: inReplyTo,
       editEvent: editEvent,
       thread: thread,
+      extraContent: extraContent,
     ),
   );
 
   Future<void> _send({
     required Room room,
     required String text,
+    required Map<String, Object?> extraContent,
     Event? inReplyTo,
     Event? editEvent,
     ThreadSendTarget? thread,
@@ -58,8 +62,9 @@ final class SendTextMessageInteractor {
 
     final bool isCommand = _isKnownCommand(room, text);
     if (editEvent != null || isCommand) {
-      await room.sendTextEvent(
+      await room.sendTextEventWithContent(
         text,
+        extraContent: {...?editEvent?.customContent, ...extraContent},
         inReplyTo: inReplyTo,
         editEventId: editEvent?.eventId,
         parseCommands: isCommand,
@@ -84,8 +89,9 @@ final class SendTextMessageInteractor {
         (inReplyTo == null ? null : ThreadRules.threadRootOf(inReplyTo));
     for (final (int index, String part) in parts.indexed) {
       try {
-        final String? sentId = await room.sendTextEvent(
+        final String? sentId = await room.sendTextEventWithContent(
           part,
+          extraContent: extraContent,
           inReplyTo: index == 0 ? inReplyTo : null,
           // A part starting with "/" is not a command.
           parseCommands: false,

@@ -67,8 +67,10 @@ class MessageContentBuilder extends ConsumerWidget
         );
         final stepWidth = sizeMessageBubble?.totalMessageWidth;
         final isNeedAddNewLine = sizeMessageBubble?.isNeedAddNewLine ?? false;
+        final latestVersion = event.latestVersion(timeline);
         final isTextMessageError =
-            event.status.isError && event.messageType == MessageTypes.Text;
+            latestVersion.status.isError &&
+            latestVersion.messageType == MessageTypes.Text;
         final videoCallBaseUrl = ref.watch(
           loginHomeserverSummaryProvider.select(
             (summary) => summary?.videoCallBaseUrl,
