@@ -1,8 +1,11 @@
 // ignore_for_file: deprecated_member_use
 // TODO: When changing from RawKeyboardListener to KeyboardListener, the keyboard up and down not working anymore. We will dive deeper into this issue later.
 
+import 'dart:async';
+
 import 'package:emojis/emoji.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/search/search_options.dart';
 import 'package:twake_chat/pages/chat/command_hints.dart';
@@ -47,6 +50,7 @@ class InputBar extends StatefulWidget {
   final SuggestionsController<Map<String, String?>>? suggestionsController;
   final bool isDraftChat;
   final ValueChanged<List<MatrixFile>>? onPasteImages;
+  final Future<List<BotCommand>> Function()? loadBotCommands;
 
   const InputBar({
     this.room,
@@ -68,6 +72,7 @@ class InputBar extends StatefulWidget {
     this.showEmojiPickerNotifier,
     this.isDraftChat = false,
     this.onPasteImages,
+    this.loadBotCommands,
     super.key,
   });
 
@@ -108,7 +113,20 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         'everyone',
       ].any((word) => word.startsWith(query.toLowerCase()));
 
-  List<Map<String, String?>> getSuggestions(String text) {
+  static final _commandQuery = RegExp(r'^/([-\w\p{L}]*)$', unicode: true);
+
+  RegExpMatch? _commandMatch() {
+    final selection = widget.controller!.selection;
+    if (!selection.isCollapsed || selection.baseOffset < 0) return null;
+    return _commandQuery.firstMatch(
+      widget.controller!.text.substring(0, selection.baseOffset),
+    );
+  }
+
+  List<Map<String, String?>> getSuggestions(
+    String text, {
+    List<BotCommand> botCommands = const [],
+  }) {
     if (widget.controller!.selection.baseOffset !=
             widget.controller!.selection.extentOffset ||
         widget.controller!.selection.baseOffset < 0) {
@@ -123,8 +141,21 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     final engine = getIt.get<SearchEngine>();
     const opts = SearchOptions(diacriticSensitive: false);
 
-    final commandMatch = RegExp(r'^/(\w*)$').firstMatch(searchText);
+    final commandMatch = _commandQuery.firstMatch(searchText);
     if (commandMatch != null && widget.room != null) {
+      for (final command in botCommands) {
+        if (engine.matchesText(commandMatch[1]!, command.name, options: opts)) {
+          ret.add({
+            'type': 'command',
+            'name': command.name,
+            'description': command.description.isEmpty
+                ? command.syntax
+                : command.description,
+          });
+        }
+
+        if (ret.length > maxResults) return ret;
+      }
       for (final command in widget.room!.client.commands.keys) {
         if (engine.matchesText(commandMatch[1]!, command, options: opts)) {
           ret.add({'type': 'command', 'name': command});
@@ -133,6 +164,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         if (ret.length > maxResults) return ret;
       }
     }
+    if (widget.room?.isDirectChat ?? false) return ret;
     final emojiMatch = RegExp(
       r'(?:\s|^):(?:([-\w\p{L}]+)~)?([-\w\p{L}]+)$',
       unicode: true,
@@ -301,7 +333,11 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
   }
 
   void insertSuggestion(Map<String, String?> suggestion) {
-    if (widget.room!.isDirectChat && !widget.isDraftChat) return;
+    if (widget.room!.isDirectChat &&
+        !widget.isDraftChat &&
+        suggestion['type'] != 'command') {
+      return;
+    }
     final text = widget.controller!.text;
     final cursor = widget.controller!.selection.baseOffset;
     final replaceText = text.substring(0, cursor);
@@ -313,7 +349,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     if (suggestion['type'] == 'command') {
       insertText = '${suggestion['name']!} ';
       startText = replaceText.replaceAllMapped(
-        RegExp(r'^(/\w*)$'),
+        _commandQuery,
         (Match m) => '/$insertText',
       );
     }
@@ -468,6 +504,37 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     }
   }
 
+  FutureOr<List<Map<String, String?>>?> _suggest(String text) {
+    final room = widget.room;
+    final loadBotCommands = widget.loadBotCommands;
+    final isCommand = loadBotCommands != null && _commandMatch() != null;
+    if (room == null || (room.isDirectChat && !isCommand)) {
+      return _closeEmptySuggestions();
+    }
+    if (!isCommand) return _showSuggestions(text);
+    return loadBotCommands().then(
+      (commands) =>
+          mounted ? _showSuggestions(text, botCommands: commands) : null,
+    );
+  }
+
+  List<Map<String, String?>>? _showSuggestions(
+    String text, {
+    List<BotCommand> botCommands = const [],
+  }) {
+    final suggestions = getSuggestions(text, botCommands: botCommands);
+    if (suggestions.isEmpty) _closeEmptySuggestions();
+    if (PlatformInfos.isMobile) {
+      _handleSuggestionsCallbackMobile();
+    }
+
+    if (PlatformInfos.isDesktop) {
+      _handleSuggestionsCallbackWeb(suggestions);
+    }
+    widget.focusSuggestionController.suggestions = suggestions;
+    return suggestions.isEmpty ? null : suggestions;
+  }
+
   @override
   Widget build(BuildContext context) {
     return InputBarShortcuts(
@@ -539,25 +606,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
               textCapitalization: TextCapitalization.sentences,
             ),
           ),
-          suggestionsCallback: (text) {
-            // In a draft chat the room does not exist yet, so there are no
-            // members to suggest. Guard the null room (web opens DMs as a draft
-            // and fires this callback, which would otherwise crash on `room!`).
-            if (widget.room?.isDirectChat ?? true) {
-              return _closeEmptySuggestions();
-            }
-            final suggestions = getSuggestions(text);
-            if (suggestions.isEmpty) _closeEmptySuggestions();
-            if (PlatformInfos.isMobile) {
-              _handleSuggestionsCallbackMobile();
-            }
-
-            if (PlatformInfos.isDesktop) {
-              _handleSuggestionsCallbackWeb(suggestions);
-            }
-            widget.focusSuggestionController.suggestions = suggestions;
-            return suggestions.isEmpty ? null : suggestions;
-          },
+          suggestionsCallback: _suggest,
           itemBuilder: (context, suggestion) => SuggestionTile(
             suggestion: suggestion,
             client: Matrix.of(context).client,
@@ -602,7 +651,8 @@ class SuggestionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     if (suggestion['type'] == 'command') {
       final command = suggestion['name']!;
-      final hint = commandHint(L10n.of(context)!, command);
+      final hint =
+          suggestion['description'] ?? commandHint(L10n.of(context)!, command);
       return Tooltip(
         height: InputBarStyle.suggestionSize,
         message: hint,

@@ -218,6 +218,29 @@ void main() {
     expect(content['m.relates_to'], containsPair('event_id', r'$original'));
   });
 
+  test(
+    'an edit of a bot command drops the command and its arguments',
+    () async {
+      await interactor.execute(
+        room: room,
+        text: '!gif a dog',
+        editEvent: message({
+          ..._custom,
+          'org.matrix.msc4332.command': {
+            'syntax': 'gif {search}',
+            'arguments': {'search': 'a cat'},
+          },
+        }),
+      );
+
+      expect(_sentMessages().single['m.new_content'], {
+        'msgtype': 'm.text',
+        'body': '!gif a dog',
+        ..._custom,
+      });
+    },
+  );
+
   test('a command runs as a command and takes no extra keys', () async {
     await interactor.execute(
       room: room,
