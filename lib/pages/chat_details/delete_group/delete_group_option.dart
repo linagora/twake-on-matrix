@@ -56,15 +56,20 @@ class DeleteGroupOption extends ConsumerWidget {
   Future<void> _run(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     final l10n = L10n.of(context)!;
-    TwakeDialog.showLoadingDialog(context);
+    final progress = ValueNotifier<String?>(null);
+    TwakeDialog.showLoadingDialog(context, title: progress);
     final DeleteGroupOutcome outcome;
     try {
       outcome = await ref
           .read(deleteGroupControllerProvider(roomId).notifier)
-          .delete();
+          .delete(
+            onRemovingMember: (current, total) =>
+                progress.value = l10n.deleteGroupRemovingMember(current, total),
+          );
     } finally {
       if (context.mounted) TwakeDialog.hideLoadingDialog(context);
     }
+    progress.dispose();
     if (!context.mounted) return;
     switch (outcome) {
       case DeleteGroupOutcome.deleted:

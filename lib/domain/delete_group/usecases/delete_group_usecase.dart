@@ -8,13 +8,18 @@ final class DeleteGroupUseCase {
 
   /// Stops before leaving when a member could not be removed, so that trying
   /// again removes the rest.
-  Future<void> execute(String roomId) async {
+  Future<void> execute(
+    String roomId, {
+    void Function(int current, int total)? onRemovingMember,
+  }) async {
     if (!_repository.canDelete(roomId)) {
       throw const DeleteGroupPermissionDeniedException();
     }
     await _repository.close(roomId);
     final notRemoved = <String>[];
-    for (final userId in await _repository.fetchOtherMemberIds(roomId)) {
+    final userIds = await _repository.fetchOtherMemberIds(roomId);
+    for (final (index, userId) in userIds.indexed) {
+      onRemovingMember?.call(index + 1, userIds.length);
       try {
         await _repository.kick(roomId: roomId, userId: userId);
       } on DeleteGroupException {

@@ -43,6 +43,23 @@ void main() {
     ]);
   });
 
+  test('execute_reportsEachMemberBeforeRemovingThem', () async {
+    // Arrange
+    final reported = <(int, int)>[];
+    when(
+      repository.kick(roomId: roomId, userId: anyNamed('userId')),
+    ).thenAnswer((invocation) async => reported.add((-1, -1)));
+
+    // Act
+    await useCase.execute(
+      roomId,
+      onRemovingMember: (current, total) => reported.add((current, total)),
+    );
+
+    // Assert
+    expect(reported, [(1, 2), (-1, -1), (2, 2), (-1, -1)]);
+  });
+
   test('execute_whenNotAllowed_throwsAndChangesNothing', () async {
     // Arrange
     when(repository.canDelete(roomId)).thenReturn(false);

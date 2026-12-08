@@ -9,6 +9,7 @@ import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:future_loading_dialog/future_loading_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -71,7 +72,10 @@ class TwakeDialog {
     );
   }
 
-  static void showLoadingDialog(BuildContext context) {
+  static void showLoadingDialog(
+    BuildContext context, {
+    ValueListenable<String?>? title,
+  }) {
     showGeneralDialog(
       barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
       useRootNavigator: PlatformInfos.isDesktop,
@@ -88,6 +92,7 @@ class TwakeDialog {
               lottieSize: PlatformInfos.isDesktop
                   ? lottieSizeWeb
                   : lottieSizeMobile,
+              title: title,
             ),
           ),
         );
@@ -233,7 +238,9 @@ class TwakeDialog {
 class ProgressDialog extends StatelessWidget {
   final double lottieSize;
 
-  const ProgressDialog({super.key, required this.lottieSize});
+  final ValueListenable<String?>? title;
+
+  const ProgressDialog({super.key, required this.lottieSize, this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -248,17 +255,25 @@ class ProgressDialog extends StatelessWidget {
             height: lottieSize,
           ),
           const SizedBox(height: 24),
-          Text(
-            L10n.of(context)!.loading,
-            style: PlatformInfos.isDesktop
-                ? Theme.of(context).textTheme.titleLarge
-                : Theme.of(context).textTheme.titleMedium,
-            overflow: TextOverflow.ellipsis,
-          ),
+          if (title case final title?)
+            ValueListenableBuilder<String?>(
+              valueListenable: title,
+              builder: (context, value, _) => _title(context, value),
+            )
+          else
+            _title(context, null),
         ],
       ),
     );
   }
+
+  Widget _title(BuildContext context, String? value) => Text(
+    value ?? L10n.of(context)!.loading,
+    style: PlatformInfos.isDesktop
+        ? Theme.of(context).textTheme.titleLarge
+        : Theme.of(context).textTheme.titleMedium,
+    overflow: TextOverflow.ellipsis,
+  );
 }
 
 enum ConfirmResult { ok, cancel }
