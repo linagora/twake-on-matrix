@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
+
+import '../lenient_database.dart';
 
 class _Change {
   _Change({this.refusals = 0});
@@ -28,6 +31,9 @@ class _Change {
 }
 
 void main() {
+  final client = Client('first', database: LenientDatabase());
+  final otherClient = Client('second', database: LenientDatabase());
+
   setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
   tearDown(() {
     resetOptimisticQueue();
@@ -55,10 +61,12 @@ void main() {
     final first = _Change();
     final second = _Change();
 
-    await runOptimistic(context, [
-      first.change,
-      second.change,
-    ], canRetry: () => true);
+    await runOptimistic(
+      context,
+      [first.change, second.change],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pumpAndSettle();
 
     expect(first.calls, ['apply', 'send']);
@@ -72,14 +80,19 @@ void main() {
     final context = await pumpApp(tester);
     final calls = <String>[];
 
-    await runOptimistic(context, [
-      for (final name in ['a', 'b'])
-        OptimisticChange(
-          apply: () async => calls.add('apply $name'),
-          send: () async => calls.add('send $name'),
-          rollback: () async {},
-        ),
-    ], canRetry: () => true);
+    await runOptimistic(
+      context,
+      [
+        for (final name in ['a', 'b'])
+          OptimisticChange(
+            apply: () async => calls.add('apply $name'),
+            send: () async => calls.add('send $name'),
+            rollback: () async {},
+          ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
 
     expect(calls, ['apply a', 'apply b', 'send a', 'send b']);
   });
@@ -91,10 +104,12 @@ void main() {
       final accepted = _Change();
       final refused = _Change(refusals: 1);
 
-      await runOptimistic(context, [
-        accepted.change,
-        refused.change,
-      ], canRetry: () => true);
+      await runOptimistic(
+        context,
+        [accepted.change, refused.change],
+        client: client,
+        canRetry: () => true,
+      );
       await tester.pumpAndSettle();
 
       expect(accepted.calls, ['apply', 'send']);
@@ -114,9 +129,12 @@ void main() {
   testWidgets('the error toast stays until it is closed', (tester) async {
     final context = await pumpApp(tester);
 
-    await runOptimistic(context, [
-      _Change(refusals: 1).change,
-    ], canRetry: () => true);
+    await runOptimistic(
+      context,
+      [_Change(refusals: 1).change],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 30));
 
@@ -139,12 +157,18 @@ void main() {
           rollback: () async {},
         );
 
-    final first = runOptimistic(context, [
-      change('pin', () => firstAnswer.future),
-    ], canRetry: () => true);
-    final second = runOptimistic(context, [
-      change('unpin', () async {}),
-    ], canRetry: () => true);
+    final first = runOptimistic(
+      context,
+      [change('pin', () => firstAnswer.future)],
+      client: client,
+      canRetry: () => true,
+    );
+    final second = runOptimistic(
+      context,
+      [change('unpin', () async {})],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pump();
 
     expect(calls, ['apply pin', 'apply unpin', 'send pin']);
@@ -160,7 +184,12 @@ void main() {
     final refused = _Change(refusals: 1);
     var canRetry = true;
 
-    await runOptimistic(context, [refused.change], canRetry: () => canRetry);
+    await runOptimistic(
+      context,
+      [refused.change],
+      client: client,
+      canRetry: () => canRetry,
+    );
     await tester.pumpAndSettle();
     canRetry = false;
     await tester.tap(find.byKey(TwakeToast.actionKey));
@@ -178,15 +207,20 @@ void main() {
     final calls = <String>[];
 
     await expectLater(
-      runOptimistic(context, [
-        applied.change,
-        OptimisticChange(
-          apply: () async => throw Exception('database'),
-          send: () async {},
-          rollback: () async => calls.add('rollback failing'),
-        ),
-        notSent.change,
-      ], canRetry: () => true),
+      runOptimistic(
+        context,
+        [
+          applied.change,
+          OptimisticChange(
+            apply: () async => throw Exception('database'),
+            send: () async {},
+            rollback: () async => calls.add('rollback failing'),
+          ),
+          notSent.change,
+        ],
+        client: client,
+        canRetry: () => true,
+      ),
       throwsException,
     );
 
@@ -201,14 +235,19 @@ void main() {
     final context = await pumpApp(tester);
     final later = _Change();
 
-    await runOptimistic(context, [
-      OptimisticChange(
-        apply: () async {},
-        send: () async => throw Exception('refused'),
-        rollback: () async => throw Exception('database'),
-      ),
-      later.change,
-    ], canRetry: () => true);
+    await runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async {},
+          send: () async => throw Exception('refused'),
+          rollback: () async => throw Exception('database'),
+        ),
+        later.change,
+      ],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pumpAndSettle();
 
     expect(later.calls, ['apply', 'send']);
@@ -222,20 +261,30 @@ void main() {
     final calls = <String>[];
     final slowApply = Completer<void>();
 
-    final first = runOptimistic(context, [
-      OptimisticChange(
-        apply: () => slowApply.future,
-        send: () async => calls.add('send pin'),
-        rollback: () async {},
-      ),
-    ], canRetry: () => true);
-    final second = runOptimistic(context, [
-      OptimisticChange(
-        apply: () async {},
-        send: () async => calls.add('send unpin'),
-        rollback: () async {},
-      ),
-    ], canRetry: () => true);
+    final first = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () => slowApply.future,
+          send: () async => calls.add('send pin'),
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
+    final second = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async {},
+          send: () async => calls.add('send unpin'),
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pump();
 
     expect(calls, isEmpty);
@@ -253,28 +302,43 @@ void main() {
     final calls = <String>[];
     final slowApply = Completer<void>();
 
-    final first = runOptimistic(context, [
-      OptimisticChange(
-        apply: () => slowApply.future,
-        send: () async => calls.add('send first'),
-        rollback: () async {},
-      ),
-    ], canRetry: () => true);
-    final failing = runOptimistic(context, [
-      OptimisticChange(
-        apply: () async => throw Exception('database'),
-        send: () async => calls.add('send failing'),
-        rollback: () async {},
-      ),
-    ], canRetry: () => true);
+    final first = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () => slowApply.future,
+          send: () async => calls.add('send first'),
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
+    final failing = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async => throw Exception('database'),
+          send: () async => calls.add('send failing'),
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
     await expectLater(failing, throwsException);
-    final third = runOptimistic(context, [
-      OptimisticChange(
-        apply: () async {},
-        send: () async => calls.add('send third'),
-        rollback: () async {},
-      ),
-    ], canRetry: () => true);
+    final third = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async {},
+          send: () async => calls.add('send third'),
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
     await tester.pump();
 
     expect(calls, isEmpty);
@@ -283,5 +347,43 @@ void main() {
     await Future.wait([first, third]);
 
     expect(calls, ['send first', 'send third']);
+  });
+
+  testWidgets('a run on another account does not wait for a hung send', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    final calls = <String>[];
+    final hungAnswer = Completer<void>();
+
+    final hung = runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async {},
+          send: () => hungAnswer.future,
+          rollback: () async {},
+        ),
+      ],
+      client: client,
+      canRetry: () => true,
+    );
+    await runOptimistic(
+      context,
+      [
+        OptimisticChange(
+          apply: () async {},
+          send: () async => calls.add('send other account'),
+          rollback: () async {},
+        ),
+      ],
+      client: otherClient,
+      canRetry: () => true,
+    );
+
+    expect(calls, ['send other account']);
+
+    hungAnswer.complete();
+    await hung;
   });
 }

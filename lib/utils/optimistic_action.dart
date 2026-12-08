@@ -19,38 +19,39 @@ class OptimisticChange {
   });
 }
 
-Future<void>? _sending;
+final Map<Client, Future<void>> _sending = {};
 
 @visibleForTesting
-void resetOptimisticQueue() => _sending = null;
+void resetOptimisticQueue() => _sending.clear();
 
-/// Shows [changes] at once, sends them after the runs started before, and
-/// undoes those the server refuses behind an error toast that offers Retry
-/// while [canRetry] holds (D43).
+/// Shows [changes] at once, sends them after the runs started before on
+/// [client], and undoes those the server refuses behind an error toast that
+/// offers Retry while [canRetry] holds (D43).
 Future<void> runOptimistic(
   BuildContext context,
   List<OptimisticChange> changes, {
+  required Client client,
   required bool Function() canRetry,
 }) async {
   final l10n = L10n.of(context)!;
-  final previous = _sending;
+  final previous = _sending[client];
   final done = Completer<void>();
-  _sending = done.future;
+  _sending[client] = done.future;
   try {
     await _applyAll(changes);
     await previous;
     final failed = await _send(changes);
     if (failed.isNotEmpty && context.mounted) {
-      _showRetryToast(context, l10n, failed, canRetry);
+      _showRetryToast(context, l10n, failed, client, canRetry);
     }
   } finally {
     done.complete(previous);
-    unawaited(done.future.then((_) => _releaseQueue(done.future)));
+    unawaited(done.future.then((_) => _releaseQueue(client, done.future)));
   }
 }
 
-void _releaseQueue(Future<void> marker) {
-  if (identical(_sending, marker)) _sending = null;
+void _releaseQueue(Client client, Future<void> marker) {
+  if (identical(_sending[client], marker)) _sending.remove(client);
 }
 
 Future<void> _applyAll(List<OptimisticChange> changes) async {
@@ -72,6 +73,7 @@ void _showRetryToast(
   BuildContext context,
   L10n l10n,
   List<OptimisticChange> failed,
+  Client client,
   bool Function() canRetry,
 ) {
   TwakeSnackBar.show(
@@ -82,7 +84,7 @@ void _showRetryToast(
       label: l10n.retry,
       onPressed: () {
         if (context.mounted && canRetry()) {
-          runOptimistic(context, failed, canRetry: canRetry);
+          runOptimistic(context, failed, client: client, canRetry: canRetry);
         }
       },
     ),

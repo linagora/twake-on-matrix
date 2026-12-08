@@ -102,12 +102,6 @@ extension RoomLocalEcho on Room {
     required PushRuleState from,
   }) async {
     if (state == from) return;
-    if (from == PushRuleState.dontNotify) {
-      await _deletePushRule(PushRuleKind.override);
-    }
-    if (from == PushRuleState.mentionsOnly) {
-      await _deletePushRule(PushRuleKind.room);
-    }
     switch (state) {
       case PushRuleState.notify:
         break;
@@ -120,6 +114,13 @@ extension RoomLocalEcho on Room {
           [],
           conditions: [_roomCondition],
         );
+    }
+    // Written before the old rule goes, so a refused write changes nothing.
+    if (from == PushRuleState.dontNotify) {
+      await _deletePushRule(PushRuleKind.override);
+    }
+    if (from == PushRuleState.mentionsOnly) {
+      await _deletePushRule(PushRuleKind.room);
     }
   }
 

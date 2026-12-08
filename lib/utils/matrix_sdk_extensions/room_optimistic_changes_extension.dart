@@ -16,13 +16,20 @@ typedef _ReadSnapshot = ({
 extension RoomOptimisticChanges on Room {
   OptimisticChange readChange() {
     late _ReadSnapshot before;
+    var receiptSent = false;
     return OptimisticChange(
       apply: () {
         before = _readSnapshot();
+        receiptSent = false;
         return _echoRead(before);
       },
-      send: () => _sendRead(before),
-      rollback: () => _rollbackRead(before),
+      send: () async {
+        if (before.hasUnreadMessages) {
+          receiptSent = await markRoomAndAllThreadsRead();
+        }
+        if (before.markedUnread) await sendMarkedUnread(false);
+      },
+      rollback: () => _rollbackRead(before, receiptSent: receiptSent),
     );
   }
 
@@ -38,13 +45,11 @@ extension RoomOptimisticChanges on Room {
     if (before.markedUnread) await echoMarkedUnread(false);
   }
 
-  Future<void> _sendRead(_ReadSnapshot before) async {
-    if (before.hasUnreadMessages) await markRoomAndAllThreadsRead();
-    if (before.markedUnread) await sendMarkedUnread(false);
-  }
-
-  Future<void> _rollbackRead(_ReadSnapshot before) async {
-    if (notificationCount == 0 && highlightCount == 0) {
+  Future<void> _rollbackRead(
+    _ReadSnapshot before, {
+    required bool receiptSent,
+  }) async {
+    if (!receiptSent && notificationCount == 0 && highlightCount == 0) {
       await echoNotificationCounts(
         notificationCount: before.notificationCount,
         highlightCount: before.highlightCount,

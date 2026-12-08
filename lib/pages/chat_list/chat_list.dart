@@ -253,6 +253,7 @@ class ChatListController extends ConsumerState<ChatList>
     return runOptimistic(
       context,
       changes,
+      client: client,
       canRetry: () => mounted && activeClient == client,
     );
   }

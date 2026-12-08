@@ -35,7 +35,7 @@ class _Server extends http.BaseClient {
     }
     final write = '${request.method} ${request.url.path}';
     writes.add(write);
-    if (refuse || write.startsWith(refuseOnly ?? '\u0000')) {
+    if (refuse || write.contains(refuseOnly ?? '\u0000')) {
       return _answer(500, '{"errcode":"M_UNKNOWN","error":"down"}');
     }
     if (request.method == 'DELETE' && !_deleted.add(request.url.path)) {
@@ -109,16 +109,21 @@ void main() {
   }) async {
     server.refuse = true;
     await tester.runAsync(
-      () => runOptimistic(context, [
-        OptimisticChange(
-          apply: change.apply,
-          send: () {
-            whileSending();
-            return change.send();
-          },
-          rollback: change.rollback,
-        ),
-      ], canRetry: () => true),
+      () => runOptimistic(
+        context,
+        [
+          OptimisticChange(
+            apply: change.apply,
+            send: () {
+              whileSending();
+              return change.send();
+            },
+            rollback: change.rollback,
+          ),
+        ],
+        client: client,
+        canRetry: () => true,
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -204,29 +209,65 @@ void main() {
       expect(server.writes.last, contains('/pushrules/global/override/'));
     });
 
-    testWidgets('Retry finishes a mute whose first step already landed', (
+    testWidgets('a refused new rule leaves the old one in place', (
       tester,
     ) async {
       final context = await pumpApp(tester);
       await tester.runAsync(
         () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
       );
-      final change = room.pushRuleChange(PushRuleState.mentionsOnly);
       server.refuseOnly = 'PUT';
 
       await tester.runAsync(
-        () => runOptimistic(context, [change], canRetry: () => true),
+        () => runOptimistic(
+          context,
+          [room.pushRuleChange(PushRuleState.mentionsOnly)],
+          client: client,
+          canRetry: () => true,
+        ),
       );
       await tester.pumpAndSettle();
+
       expect(room.pushRuleState, PushRuleState.dontNotify);
-      expect(server.writes.first, startsWith('DELETE'));
+      expect(server.writes, hasLength(1));
+      expect(server.writes.single, startsWith('PUT'));
 
       await retryAccepted(tester);
 
       expect(room.pushRuleState, PushRuleState.mentionsOnly);
       expect(errorToast(), findsNothing);
-      expect(server.writes.last, startsWith('PUT'));
-      expect(server.writes.last, contains('/pushrules/global/room/'));
+      expect(server.writes[1], startsWith('PUT'));
+      expect(server.writes[1], contains('/pushrules/global/room/'));
+      expect(server.writes.last, startsWith('DELETE'));
+      expect(server.writes.last, contains('/pushrules/global/override/'));
+    });
+
+    testWidgets('Retry finishes a mute whose new rule already landed', (
+      tester,
+    ) async {
+      final context = await pumpApp(tester);
+      await tester.runAsync(
+        () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
+      );
+      server.refuseOnly = 'DELETE';
+
+      await tester.runAsync(
+        () => runOptimistic(
+          context,
+          [room.pushRuleChange(PushRuleState.mentionsOnly)],
+          client: client,
+          canRetry: () => true,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(room.pushRuleState, PushRuleState.dontNotify);
+
+      await retryAccepted(tester);
+
+      expect(room.pushRuleState, PushRuleState.mentionsOnly);
+      expect(errorToast(), findsNothing);
+      expect(server.writes.last, startsWith('DELETE'));
+      expect(server.writes.last, contains('/pushrules/global/override/'));
     });
   });
 
@@ -308,6 +349,43 @@ void main() {
   });
 
   group('readChange', () {
+    testWidgets('keeps the counters cleared once the receipt landed', (
+      tester,
+    ) async {
+      final context = await pumpApp(tester);
+      room.lastEvent = Event(
+        content: {'msgtype': 'm.text', 'body': 'hi'},
+        type: EventTypes.Message,
+        eventId: r'$last',
+        senderId: '@bob:example.com',
+        originServerTs: DateTime.now(),
+        room: room,
+      );
+      await tester.runAsync(() async {
+        await room.unreadChange().apply();
+        room.notificationCount = 2;
+      });
+      server.refuseOnly = 'm.marked_unread';
+
+      await tester.runAsync(
+        () => runOptimistic(
+          context,
+          [room.readChange()],
+          client: client,
+          canRetry: () => true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        server.writes.where((write) => write.contains('/read_markers')),
+        hasLength(1),
+      );
+      expect(room.notificationCount, 0);
+      expect(room.markedUnread, isTrue);
+      expect(errorToast(), findsOneWidget);
+    });
+
     testWidgets('clears the counters at once, restores them when refused', (
       tester,
     ) async {
