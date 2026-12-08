@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
 import 'package:matrix/matrix.dart';
+import 'package:mockito/mockito.dart' as mockito;
 import 'package:twake_chat/pages/assistant/widgets/assistant_question_answers.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_event_list_item.dart';
+import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../lenient_database.dart';
+import 'chat_event_list_item_question_test.mocks.dart';
 
 class _FakeTimeline extends Fake implements Timeline {
   @override
@@ -36,6 +40,7 @@ class _Controller extends Fake implements ChatController {
       '_Controller';
 }
 
+@GenerateNiceMocks([MockSpec<ChatController>(), MockSpec<MatrixState>()])
 void main() {
   late Room room;
 
@@ -114,5 +119,31 @@ void main() {
     );
 
     expect(answers, findsNothing);
+  });
+
+  testWidgets('builds its row with the answers', (tester) async {
+    final event = message();
+    final controller = MockChatController();
+    mockito.when(controller.isEventVisible(event)).thenReturn(true);
+    mockito.when(controller.matrix).thenReturn(MockMatrixState());
+    mockito.when(controller.timeline).thenReturn(_FakeTimeline());
+    final item = ChatEventListItem(
+      controller: controller,
+      event: event,
+      index: 0,
+      constraints: const BoxConstraints(),
+    );
+    late Widget row;
+
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) {
+          row = item.build(context);
+          return const SizedBox();
+        },
+      ),
+    );
+
+    expect(row, isA<Consumer>());
   });
 }
