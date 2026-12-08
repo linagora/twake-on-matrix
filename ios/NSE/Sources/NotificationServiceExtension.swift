@@ -187,9 +187,11 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         cleanUp()
     }
 
-    /// Empty content: iOS shows nothing.
+    /// Without the notification filtering entitlement iOS shows a push anyway: keep the default one, silent.
     private func hide() {
-        handler?(UNMutableNotificationContent())
+        let content = modifiedContent ?? UNMutableNotificationContent()
+        content.sound = nil
+        handler?(content)
         cleanUp()
     }
 

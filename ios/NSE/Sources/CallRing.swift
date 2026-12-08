@@ -38,6 +38,12 @@ struct CallRing: Equatable {
         isVideo = content["m.call.intent"] as? String == "video"
     }
 
+    /// For a ring read by the SDK, which gives its expiry (ms) but not its lifetime.
+    static func isRinging(sentAt: UInt64, expirationTs: UInt64, now: Date = Date()) -> Bool {
+        let expiresAt = min(expirationTs, sentAt + UInt64(maxLifetime * 1000))
+        return Date(timeIntervalSince1970: TimeInterval(expiresAt) / 1000) > now
+    }
+
     private static func mentionsOnlyOthers(_ content: [String: Any], receiverID: String) -> Bool {
         guard let mentions = content["m.mentions"] as? [String: Any], mentions["room"] as? Bool != true,
               let userIDs = mentions["user_ids"] as? [String], !userIDs.isEmpty else {

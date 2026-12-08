@@ -79,9 +79,10 @@ struct NotificationContentBuilder {
         // The ring is sent in the clear, so it rings in an encrypted room too.
         if case .timeline(let event) = notificationItem.event,
            case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: let expirationTs, callIntent: _)) = try? event.content() {
-            let expiresAt = min(expirationTs, event.timestamp() + UInt64(CallRing.maxLifetime * 1000))
-            guard Date(timeIntervalSince1970: TimeInterval(expiresAt) / 1000) > Date() else {
-                return UNMutableNotificationContent()
+            guard CallRing.isRinging(sentAt: event.timestamp(), expirationTs: expirationTs) else {
+                let notification = processEmpty(notificationItem: notificationItem)
+                notification.sound = nil
+                return notification
             }
             return try await processCallRing(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
         }
