@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/utils/extension/basic_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -42,7 +43,7 @@ extension MovableMessageExtension on Event {
     if (status.isSynced) MovableMessageTrait.sent,
     if (_hasCopyableType) MovableMessageTrait.copyableType,
     if (canDelete) MovableMessageTrait.redactable,
-    if (room.canSendDefaultMessages) MovableMessageTrait.postable,
+    if (room.canPostMessages) MovableMessageTrait.postable,
   };
 
   Map<String, Object?> threadCopyContent(Timeline timeline) =>
