@@ -934,7 +934,8 @@ clear. No server change.
 
 - The ring follows the rules of the in-app ring (D21): someone else's, not
   lapsed (60 s, at most 120 s, from the server time of the event), not naming
-  other people only. Anything else that is a ring event shows nothing.
+  other people only. Any other ring event shows the default push, with no
+  sound: hiding it needs the notification filtering entitlement (#4009).
 - « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
   you in General » for a group, « is calling you » for a group with no name,
   with the avatar of a message notification.
