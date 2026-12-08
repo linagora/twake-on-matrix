@@ -171,7 +171,7 @@ void main() {
     await confirmDelete(tester);
 
     // Assert
-    expect(find.text('Failed to delete the group'), findsOneWidget);
+    expect(find.text('Failed to delete the group. Try again.'), findsOneWidget);
     verifyNever(repository.kick(roomId: roomId, userId: bob));
   });
 }

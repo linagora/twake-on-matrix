@@ -4540,7 +4540,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "deleteGroupFailed": "Failed to delete the group",
+  "deleteGroupFailed": "Failed to delete the group. Try again.",
   "@deleteGroupFailed": {
     "type": "text",
     "placeholders": {}
