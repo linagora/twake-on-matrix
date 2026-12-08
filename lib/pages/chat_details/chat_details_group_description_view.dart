@@ -8,10 +8,12 @@ class ChatDetailsGroupDescriptionView extends StatefulWidget {
     super.key,
     required this.topic,
     required this.onHeightCalculated,
+    this.above,
   });
 
   final String topic;
   final void Function(double height) onHeightCalculated;
+  final Widget? above;
 
   @override
   State<ChatDetailsGroupDescriptionView> createState() =>
@@ -69,34 +71,40 @@ class _ChatDetailsGroupDescriptionViewState
     final textTheme = Theme.of(context).textTheme;
     final displayText = description.isEmpty ? l10n.noDescription : description;
 
-    return Container(
+    return Column(
       key: key,
-      width: double.infinity,
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: sysColors.onPrimary,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.description,
-            style: textTheme.labelMedium?.copyWith(
-              color: refColors.neutral[40],
-            ),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?widget.above,
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: sysColors.onPrimary,
+            borderRadius: BorderRadius.circular(8),
           ),
-          const SizedBox(height: 4),
-          Text(
-            displayText,
-            style: textTheme.labelMedium?.copyWith(
-              color: refColors.tertiary[20],
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.description,
+                style: textTheme.labelMedium?.copyWith(
+                  color: refColors.neutral[40],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                displayText,
+                style: textTheme.labelMedium?.copyWith(
+                  color: refColors.tertiary[20],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -4563,5 +4563,10 @@
   "@peerNoLongerAvailable": {
     "type": "text",
     "placeholders": {}
+  },
+  "mobileNotifications": "Mobile notifications",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
   }
 }
