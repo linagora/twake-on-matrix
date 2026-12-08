@@ -31,12 +31,14 @@ void main() {
     String txid, {
     EventStatus status = EventStatus.sending,
     String msgtype = MessageTypes.Text,
+    String type = EventTypes.Message,
+    DateTime? sentAt,
   }) => Event(
     content: {'msgtype': msgtype, 'body': txid},
-    type: EventTypes.Message,
+    type: type,
     eventId: txid,
     senderId: me,
-    originServerTs: DateTime(2026),
+    originServerTs: sentAt ?? DateTime(2026),
     room: room,
     status: status,
     unsigned: {'transaction_id': txid},
@@ -146,4 +148,43 @@ void main() {
       expect(sentTxids, equals(['pending', 'typed']));
     },
   );
+
+  test('should fail the files and reactions a previous run left sending, '
+      'and only those', () async {
+    // Arrange
+    when(room.sendingQueueEventsByTxId).thenReturn(['inQueue']);
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('image', msgtype: MessageTypes.Image),
+        stored('reaction', type: EventTypes.Reaction),
+        stored(
+          'uploading',
+          msgtype: MessageTypes.File,
+          sentAt: DateTime.now().add(const Duration(hours: 1)),
+        ),
+        stored('inQueue', msgtype: MessageTypes.Video),
+        stored(
+          'refused',
+          status: EventStatus.error,
+          msgtype: MessageTypes.Audio,
+        ),
+      ],
+    );
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    final SyncUpdate update =
+        verify(client.handleSync(captureAny)).captured.single as SyncUpdate;
+    final List<MatrixEvent> failed =
+        update.rooms!.join!['!room:example.org']!.timeline!.events!;
+    expect(failed.map((event) => event.eventId), equals(['reaction', 'image']));
+    expect(
+      failed.map((event) => event.unsigned![messageSendingStatusKey]),
+      everyElement(EventStatus.error.intValue),
+    );
+    expect(sentTxids, isEmpty);
+  });
 }
