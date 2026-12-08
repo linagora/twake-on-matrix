@@ -52,7 +52,8 @@ String fixDoubleEncodedAutolinks(String html, {required String source}) {
   });
 }
 
-final _fenceLine = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,})');
+final _fenceLine = RegExp(r'^ {0,3}(`{3,}(?=[^`]*$)|~{3,}|\$\$)');
+final _mathsEnd = RegExp(r'\$\$\s*$');
 final _quotePrefix = RegExp(r'^(?: {0,3}>[ \t]?)*');
 final _lineBreak = RegExp(r'\r\n?|\n');
 final _leadingSpaces = RegExp(r'^ *');
@@ -186,8 +187,13 @@ String _dedent(String line, int indent) =>
     line.substring(_indentOf(line) < indent ? _indentOf(line) : indent);
 
 // Only a fence of the same character, at least as long, closes a code block.
+// A maths block ends on the first line ending in `$$`, even its own.
 String? _fenceAfter(String? open, String line) {
+  if (open == r'$$') return _mathsEnd.hasMatch(line) ? null : open;
   final marker = _fenceLine.firstMatch(line)?[1];
+  if (marker == r'$$' && open == null) {
+    return line.trim() == marker || !_mathsEnd.hasMatch(line) ? marker : null;
+  }
   if (open == null) return marker;
   final closes =
       marker != null &&

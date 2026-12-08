@@ -144,6 +144,17 @@ void main() {
     test('under an empty list item is still a divider', () {
       expect(htmlOf('-\n---'), '<ul><li></li></ul><hr />');
     });
+
+    test('inside a maths block is kept as written', () {
+      expect(
+        htmlOf('\$\$\na\n---\nb\n===\n\$\$\nbonjour\n---'),
+        '<div data-mx-maths="a---b==="><pre><code>a\n---\nb\n===</code></pre></div><p>bonjour<br/>---</p>',
+      );
+      expect(
+        htmlOf('\$\$x\$\$\nbonjour\n---'),
+        '<div data-mx-maths="x"><pre><code>x</code></pre></div><p>bonjour<br/>---</p>',
+      );
+    });
   });
 
   group('a line under a quote', () {
