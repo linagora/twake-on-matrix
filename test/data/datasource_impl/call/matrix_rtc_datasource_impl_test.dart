@@ -322,6 +322,35 @@ void main() {
     });
   });
 
+  test('joinMembership_whileTheLeaveOfAnotherRoomIsSent_doesNotWait', () {
+    fakeAsync((async) {
+      // Arrange
+      final client = _FakeClient();
+      final datasource = MatrixRtcDatasourceImpl(client);
+      datasource.joinMembership(_join);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 6));
+      client.holdDelayedSend = Completer<void>();
+      datasource.leaveMembership(_room).ignore();
+      async.flushMicrotasks();
+
+      // Act
+      datasource
+          .joinMembership(
+            const CallJoin(
+              room: CallRoom('!other:hs.test'),
+              serviceUrl: 'https://rtc.test',
+            ),
+          )
+          .ignore();
+      async.flushMicrotasks();
+
+      // Assert
+      expect(client.timeline.last, 'membership');
+      datasource.dispose();
+    });
+  });
+
   test(
     'leaveMembership_whenTheRoomIsJoinedAgainMeanwhile_keepsTheNewMembership',
     () {
