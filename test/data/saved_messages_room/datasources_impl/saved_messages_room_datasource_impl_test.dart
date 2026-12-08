@@ -130,6 +130,18 @@ void main() {
       expect(await datasource.isUsable(roomId), isTrue);
     });
 
+    test('isUsable_whenSyncedDuringTheMembershipCheck_isTrue', () async {
+      when(
+        client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
+      ).thenAnswer((_) async {
+        knownRooms[roomId] = roomWith(Membership.join);
+        return {'membership': Membership.join.name};
+      });
+
+      expect(await datasource.isUsable(roomId), isTrue);
+      verifyNever(client.waitForRoomInSync(any, join: anyNamed('join')));
+    });
+
     test(
       'isUsable_whenJoinedOnServerButNeverSynced_throwsATypedFailure',
       () async {

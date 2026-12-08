@@ -61,7 +61,9 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     final room = client.getRoomById(roomId);
     if (room != null) return room.membership == Membership.join;
     if (!await _isJoinedOnServer(client, roomId)) return false;
-    await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
+    if (client.getRoomById(roomId) == null) {
+      await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
+    }
     return client.getRoomById(roomId)?.membership == Membership.join;
   });
 
