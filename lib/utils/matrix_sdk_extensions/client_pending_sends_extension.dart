@@ -12,21 +12,25 @@ extension ClientPendingSendsExtension on Client {
 
   /// Sends again the texts a previous run left pending, oldest first and
   /// before any new send of their room. The transaction id stays: the server
-  /// keeps one copy of a text it already got.
+  /// keeps one copy of a text it already got. Other sends of a previous run
+  /// cannot resume and fail.
   Future<void> resumePendingSends(RoomSendQueueService sendQueue) async {
+    final DateTime startedAt = DateTime.now();
     await roomsLoading;
     await Future.wait([
-      for (final Room room in rooms) _resumePendingSends(room, sendQueue),
+      for (final Room room in rooms)
+        _resumePendingSends(room, sendQueue, startedAt),
     ]);
   }
 
   Future<void> _resumePendingSends(
     Room room,
     RoomSendQueueService sendQueue,
+    DateTime startedAt,
   ) async {
     final List<Future<String?>> sends = await sendQueue.enqueue(
       room.id,
-      () => _sendPending(room),
+      () => _sendPending(room, startedAt),
     );
     for (final Future<String?> send in sends) {
       try {
@@ -42,28 +46,68 @@ extension ClientPendingSendsExtension on Client {
     }
   }
 
-  Future<List<Future<String?>>> _sendPending(Room room) async {
+  Future<List<Future<String?>>> _sendPending(
+    Room room,
+    DateTime startedAt,
+  ) async {
     final List<Event> stored = await database.getEventList(
       room,
       onlySending: true,
     );
     final List<Future<String?>> sends = [];
+    final List<Event> orphans = [];
     // The store lists the newest first.
     for (final Event event in stored.reversed) {
       final String txid = event.transactionId ?? event.eventId;
-      if (!_isResendable(event, txid, room)) continue;
+      if (!_isLeftByPreviousRun(event, txid, room, startedAt)) continue;
+      if (!_isResendable(event)) {
+        orphans.add(event);
+        continue;
+      }
       final send = await room.startSend(
         () => room.sendEvent(event.content, type: event.type, txid: txid),
       );
       sends.add(send.done);
     }
+    if (orphans.isNotEmpty) await _markFailed(room, orphans);
     return sends;
   }
 
-  bool _isResendable(Event event, String txid, Room room) {
+  bool _isLeftByPreviousRun(
+    Event event,
+    String txid,
+    Room room,
+    DateTime startedAt,
+  ) {
     if (!event.status.isSending) return false;
-    if (event.type != EventTypes.Message) return false;
-    if (_files.contains(event.messageType)) return false;
+    if (!event.originServerTs.isBefore(startedAt)) return false;
     return !room.sendingQueueEventsByTxId.contains(txid);
   }
+
+  bool _isResendable(Event event) =>
+      event.type == EventTypes.Message && !_files.contains(event.messageType);
+
+  Future<void> _markFailed(Room room, List<Event> events) => handleSync(
+    SyncUpdate(
+      nextBatch: '',
+      rooms: RoomsUpdate(
+        join: {
+          room.id: JoinedRoomUpdate(
+            timeline: TimelineUpdate(
+              events: [
+                for (final Event event in events)
+                  MatrixEvent.fromJson(
+                    event.toJson()
+                      ..['unsigned'] = {
+                        ...?event.unsigned,
+                        messageSendingStatusKey: EventStatus.error.intValue,
+                      },
+                  ),
+              ],
+            ),
+          ),
+        },
+      ),
+    ),
+  );
 }
