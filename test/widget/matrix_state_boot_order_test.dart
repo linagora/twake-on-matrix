@@ -176,6 +176,9 @@ class _BootClient extends FakeAccountClient {
   @override
   http.Client get httpClient => _httpClient;
 
+  @override
+  DateTime? accessTokenExpiresAt;
+
   /// A client that has not synced yet. The real getter is a stored batch; the
   /// fake would throw, and on Linux that throw escapes the unawaited
   /// registration.
@@ -2360,6 +2363,56 @@ void main() {
         hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
         await _pumpUntil(
           hand.harness,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an account whose token can be refreshed stays through a '
+        'soft logout', (tester) async {
+      final hand = _activeAndNext(tester);
+      hand.next.accessTokenExpiresAt = DateTime(2026);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.next.onLoginStateChanged.add(LoginState.loggedIn);
+        await _pumpUntil(hand.harness, () => false);
+
+        expect(find.textContaining('has ended on the server'), findsNothing);
+        expect(
+          hand.harness.container
+              .read(accountsProvider)
+              .accounts
+              .singleWhere((account) => account.id == 'b')
+              .isLoggedIn,
+          isTrue,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an account whose token refresh fails is named', (
+      tester,
+    ) async {
+      final hand = _activeAndNext(tester);
+      hand.next.accessTokenExpiresAt = DateTime(2026);
+      const said =
+          'Your session for @b:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        hand.next.onSessionCleared.add(
+          SessionClearReason.softLogoutRefreshFailed,
+        );
+        await _logoutAndWait(
+          hand.harness,
+          hand.next,
           () => find.text(said).evaluate().isNotEmpty,
         );
         expect(find.text(said), findsOneWidget);

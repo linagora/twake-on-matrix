@@ -834,8 +834,14 @@ class MatrixState extends ConsumerState<Matrix>
   final Set<String> _unannouncedServerEnds = {};
 
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    // The SDK refreshes the token: `loggedIn` follows, or `loggedOut` once it
+    // clears the session. Without a refresh token it never clears it.
+    if (state == LoginState.softLoggedOut &&
+        client.accessTokenExpiresAt != null) {
+      return;
+    }
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
-    // The app leaves the account on a soft logout, refused token included.
+    // A soft logout here cannot be refreshed: the app leaves the account.
     final endedOnServer =
         state == LoginState.softLoggedOut ||
         (clearedByServer && state == LoginState.loggedOut);
