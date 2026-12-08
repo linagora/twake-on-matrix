@@ -11,6 +11,9 @@ import 'forward_messages_usecase_test.mocks.dart';
 void main() {
   const firstMessage = {'msgtype': 'm.text', 'body': 'first'};
   const secondMessage = {'msgtype': 'm.text', 'body': 'second'};
+  const mark = {'app.twake.chat.forwarded': <String, Object?>{}};
+  const firstCopy = {...firstMessage, ...mark};
+  const secondCopy = {...secondMessage, ...mark};
 
   late MockForwardRepository mockRepository;
   late ForwardMessagesUseCase useCase;
@@ -30,22 +33,10 @@ void main() {
 
     // Assert
     verifyInOrder([
-      mockRepository.sendMessage(
-        roomId: '!a:example.com',
-        content: firstMessage,
-      ),
-      mockRepository.sendMessage(
-        roomId: '!a:example.com',
-        content: secondMessage,
-      ),
-      mockRepository.sendMessage(
-        roomId: '!b:example.com',
-        content: firstMessage,
-      ),
-      mockRepository.sendMessage(
-        roomId: '!b:example.com',
-        content: secondMessage,
-      ),
+      mockRepository.sendMessage(roomId: '!a:example.com', content: firstCopy),
+      mockRepository.sendMessage(roomId: '!a:example.com', content: secondCopy),
+      mockRepository.sendMessage(roomId: '!b:example.com', content: firstCopy),
+      mockRepository.sendMessage(roomId: '!b:example.com', content: secondCopy),
     ]);
     expect(result.successCount, 2);
     expect(result.totalCount, 2);
@@ -89,10 +80,7 @@ void main() {
 
     // Assert
     verify(
-      mockRepository.sendMessage(
-        roomId: '!b:example.com',
-        content: firstMessage,
-      ),
+      mockRepository.sendMessage(roomId: '!b:example.com', content: firstCopy),
     ).called(1);
     expect(result.successCount, 1);
     expect(result.totalCount, 2);
@@ -129,10 +117,7 @@ void main() {
   test('execute_whenARoomFailsMidway_countsItAsPartial', () async {
     // Arrange
     when(
-      mockRepository.sendMessage(
-        roomId: '!a:example.com',
-        content: secondMessage,
-      ),
+      mockRepository.sendMessage(roomId: '!a:example.com', content: secondCopy),
     ).thenThrow(Exception('network'));
 
     // Act
@@ -146,5 +131,27 @@ void main() {
       result,
       const ForwardResult(successCount: 1, partialCount: 1, totalCount: 2),
     );
+  });
+
+  test('execute_always_marksTheCopyAsForwardedWithoutItsOrigin', () async {
+    // Arrange
+    const received = {
+      ...firstMessage,
+      'm.forwarded': {'room_id': '!private:example.com'},
+      'com.famedly.app.forwarded': {'sender': '@bob:example.com'},
+    };
+
+    // Act
+    await useCase.execute(messages: [received], roomIds: ['!a:example.com']);
+
+    // Assert
+    final sent = verify(
+      mockRepository.sendMessage(
+        roomId: '!a:example.com',
+        content: captureAnyNamed('content'),
+      ),
+    ).captured.single;
+    expect(sent, firstCopy);
+    expect(received.containsKey('app.twake.chat.forwarded'), isFalse);
   });
 }

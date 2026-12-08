@@ -16,6 +16,7 @@ void main() {
     bool isRedacted = false,
     bool inThread = false,
     bool isImage = true,
+    bool isForwarded = false,
     DateTime? ts,
   }) => MediaEventSnapshot(
     eventId: id,
@@ -27,6 +28,7 @@ void main() {
     inThread: inThread,
     isReply: isReply,
     hasCaption: hasCaption,
+    isForwarded: isForwarded,
     batchId: batch,
   );
 
@@ -64,6 +66,17 @@ void main() {
 
   test('a message in between ends the run', () {
     expect(ids([img('1'), img('t', isImage: false), img('2')]), isEmpty);
+  });
+
+  test('a forwarded image never joins one its sender wrote', () {
+    expect(ids([img('1', isForwarded: true), img('2')]), isEmpty);
+    expect(ids([img('1'), img('2', isForwarded: true)]), isEmpty);
+  });
+
+  test('forwarded images of one send are one album', () {
+    expect(ids([img('1', isForwarded: true), img('2', isForwarded: true)]), [
+      ['1', '2'],
+    ]);
   });
 
   test('run is capped at 10', () {

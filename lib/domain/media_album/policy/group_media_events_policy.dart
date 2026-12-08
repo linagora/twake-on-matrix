@@ -99,6 +99,7 @@ class GroupMediaEventsPolicy {
         run.length < maxAlbumSize &&
         last.senderId == next.senderId &&
         last.batchId == next.batchId &&
+        last.isForwarded == next.isForwarded &&
         !last.hasCaption &&
         !next.isReply &&
         _closeEnough(waiting.lastOrNull ?? last, next);
