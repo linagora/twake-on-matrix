@@ -2,6 +2,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/thread/datasources/thread_move_datasource.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 
@@ -38,7 +39,10 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
       final lastReplyId = root == null
           ? null
           : ThreadSummary.fromRoot(root)?.lastReply?.eventId;
-      final txid = room.client.generateUniqueTransactionId();
+      // Resent after a restart, the copy would leave the original in place.
+      final txid =
+          '${ClientPendingSendsExtension.notResentTxidPrefix}'
+          '${room.client.generateUniqueTransactionId()}';
       final sentId = await _nullWhenRefused(
         () => room.sendEvent(
           _copyOf(content),

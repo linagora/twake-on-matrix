@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/data/thread/datasources_impl/thread_move_datasource_impl.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
@@ -18,7 +19,9 @@ void main() {
   const roomId = '!room:example.com';
   const quotedId = r'$quoted';
   const rootId = r'$root';
-  const txid = 'txid-copy';
+  const generatedTxid = 'txid-copy';
+  const txid =
+      '${ClientPendingSendsExtension.notResentTxidPrefix}$generatedTxid';
   const reply = MovableMessage(
     roomId: roomId,
     eventId: r'$reply',
@@ -64,7 +67,7 @@ void main() {
     when(room.id).thenReturn(roomId);
     when(room.client).thenReturn(client);
     when(client.database).thenReturn(database);
-    when(client.generateUniqueTransactionId()).thenReturn(txid);
+    when(client.generateUniqueTransactionId()).thenReturn(generatedTxid);
     when(client.onCancelSendEvent).thenReturn(CachedStreamController());
     when(client.getRoomById(roomId)).thenReturn(room);
     datasource = ThreadMoveDatasourceImpl(client);

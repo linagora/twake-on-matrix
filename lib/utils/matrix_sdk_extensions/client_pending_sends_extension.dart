@@ -3,6 +3,9 @@ import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
 extension ClientPendingSendsExtension on Client {
+  /// Marks a send that only makes sense within the run that started it.
+  static const String notResentTxidPrefix = 'not-resent-';
+
   static const Set<String> _files = {
     MessageTypes.Image,
     MessageTypes.Video,
@@ -56,10 +59,15 @@ extension ClientPendingSendsExtension on Client {
     );
     final List<Future<String?>> sends = [];
     final List<Event> orphans = [];
+    final List<Event> dropped = [];
     // The store lists the newest first.
     for (final Event event in stored.reversed) {
       final String txid = event.transactionId ?? event.eventId;
       if (!_isWaiting(event, txid, room)) continue;
+      if (txid.startsWith(notResentTxidPrefix)) {
+        dropped.add(event);
+        continue;
+      }
       if (!_isResendable(event)) {
         // A file of this run is not in the SDK queue while it uploads.
         if (event.originServerTs.isBefore(startedAt)) orphans.add(event);
@@ -71,6 +79,9 @@ extension ClientPendingSendsExtension on Client {
       sends.add(send.done);
     }
     if (orphans.isNotEmpty) await _markFailed(room, orphans);
+    for (final Event event in dropped) {
+      await event.cancelSend();
+    }
     return sends;
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -467,6 +468,45 @@ void main() {
         expect(store.containsKey(_httpKey), isFalse);
       },
     );
+
+    test('a send still retrying at logout never reaches the next session, '
+        'a new send does', () async {
+      // Arrange
+      const String sendRoomId = '!1234:example.com';
+      await logIn(_ClearableDatabase());
+      final Room room = Room(id: sendRoomId, client: client);
+      client.rooms.add(room);
+      room.sendingQueueEventsByTxId.add('newresend');
+      await client.clear();
+      await client.init(
+        newToken: 'abcd',
+        newUserID: _userId,
+        newHomeserver: Uri.parse('https://fakeServer.notExisting'),
+        newDeviceName: 'Text Matrix Client',
+        newDeviceID: 'GHTYAJCE',
+      );
+
+      // Act
+      final Future<String> pending = client.sendMessage(
+        sendRoomId,
+        EventTypes.Message,
+        'newresend',
+        {'body': 'pending'},
+      );
+      final String sent = await client.sendMessage(
+        sendRoomId,
+        EventTypes.Message,
+        '1234',
+        {'body': 'new'},
+      );
+
+      // Assert
+      expect(sent, isNotEmpty);
+      await expectLater(
+        pending.timeout(const Duration(milliseconds: 100)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
 
     test('the entry is removed even when the SDK cleanup fails', () async {
       await logIn(_FailingDatabase(whileClearing: lateSyncCallback));
