@@ -102,6 +102,7 @@ class MxcImage extends ConsumerStatefulWidget {
 class _MxcImageState extends ConsumerState<MxcImage>
     with AutomaticKeepAliveClientMixin {
   static const String placeholderKey = 'placeholder';
+  static const _downloadTimeout = Duration(seconds: 30);
   ImageData? _imageDataNoCache;
   bool isLoadDone = false;
   String? filePath;
@@ -176,7 +177,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
         _isCached = false;
       }
 
-      final response = await http.get(httpUri);
+      final response = await http.get(httpUri).timeout(_downloadTimeout);
       if (response.statusCode != 200) {
         if (response.statusCode == 404) {
           return (imageData: null, filePath: null);

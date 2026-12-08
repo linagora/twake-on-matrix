@@ -278,6 +278,47 @@ void main() {
     }, () => httpClient);
   });
 
+  testWidgets('MxcImage_whenTheServerNeverAnswers_givesUpAfterOneRetry', (
+    tester,
+  ) async {
+    var requests = 0;
+    final httpClient = MockClient((_) {
+      requests++;
+      return Completer<http.Response>().future;
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: MxcImage(
+              uri: Uri.parse('mxc://localhost/hang'),
+              isThumbnail: false,
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(requests, 1);
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump();
+      expect(requests, 2);
+
+      await tester.pump(const Duration(minutes: 5));
+      expect(requests, 2);
+      expect(queue.activeCount, 0);
+
+      await tester.pumpWidget(const SizedBox());
+    }, () => httpClient);
+  });
+
   group('MxcImage fade', () {
     const cacheKey = 'mxc://localhost/cached';
 
