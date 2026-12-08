@@ -4494,5 +4494,10 @@
   "@offlineBannerServerUnreachable": {
     "type": "text",
     "placeholders": {}
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
+    "type": "text",
+    "placeholders": {}
   }
 }

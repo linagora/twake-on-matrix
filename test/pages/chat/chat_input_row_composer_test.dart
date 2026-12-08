@@ -15,6 +15,7 @@ import 'package:twake_chat/pages/chat/chat_input_row_mobile.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_send_btn.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_web.dart';
 import 'package:twake_chat/pages/chat/input_bar/focus_suggestion_controller.dart';
+import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
@@ -106,6 +107,12 @@ class _Chat extends Fake implements ChatController {
 
   @override
   void onInputBarSubmitted() {}
+
+  @override
+  List<SendMenuAction> sendMenuActions() => const [];
+
+  @override
+  void onSendMenuAction(SendMenuAction action) {}
 
   @override
   void onPasteImages(List<MatrixFile> images) {}
