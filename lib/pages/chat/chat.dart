@@ -1,6 +1,5 @@
 import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_read_marker.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/sync_update_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/domain/matrix_events/event_visibility_resolver.dart';
@@ -577,18 +576,8 @@ class ChatController extends ConsumerState<Chat>
       events.map((event) => event.eventId).toList(),
       readMarkerEventId: readMarkerEventId,
     );
-    final pushRules = client.inAppPushruleEvaluator;
     return policy.unreadMentionIds(
-      events
-          .take(unreadCount)
-          .map(
-            (event) => mapper.toEntry(
-              event,
-              pushRules: pushRules,
-              ownUserId: client.userID,
-            ),
-          )
-          .toList(),
+      mapper.toEntries(events.take(unreadCount), client: client),
     );
   }
 

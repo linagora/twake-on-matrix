@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/unread_mention/models/timeline_mention_entry_mapper.dart';
 import 'package:twake_chat/domain/unread_mention/entities/timeline_mention_entry.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
 
 import '../../../fake_client.dart';
 
@@ -109,5 +110,56 @@ void main() {
       ).isThreadReply,
       isTrue,
     );
+  });
+
+  test('a mention stays one while mobile notifications are off', () async {
+    final client = await getClient();
+    await client.handleSync(
+      SyncUpdate(
+        nextBatch: 'push-off',
+        accountData: [
+          BasicEvent(
+            type: EventTypes.PushRules,
+            content: {
+              'global': {
+                'override': [
+                  {
+                    'rule_id': pushOffRuleId(room.id),
+                    'default': false,
+                    'enabled': true,
+                    'actions': <Object?>[],
+                    'conditions': [
+                      {
+                        'kind': 'event_match',
+                        'key': 'room_id',
+                        'pattern': room.id,
+                      },
+                    ],
+                  },
+                ],
+                'content': [
+                  {
+                    'rule_id': 'admin',
+                    'default': false,
+                    'enabled': true,
+                    'pattern': 'admin',
+                    'actions': [
+                      'notify',
+                      {'set_tweak': 'highlight'},
+                    ],
+                  },
+                ],
+              },
+            },
+          ),
+        ],
+      ),
+    );
+
+    final entries = mapper.toEntries([
+      message(r'$a', 'hello admin'),
+    ], client: client);
+
+    expect(entries.single.mentionsUser, isTrue);
   });
 }
