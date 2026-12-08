@@ -77,6 +77,13 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
     if (ownUserId == null || powerLevels == null) {
       throw RoomMembersFailedException('No power levels in $roomId');
     }
+    if (userId == ownUserId) {
+      throw const RoomMembersFailedException('Cannot transfer to oneself');
+    }
+    final users = powerLevels['users'];
+    if (users != null && users is! Map<String, Object?>) {
+      throw RoomMembersFailedException('Malformed power levels in $roomId');
+    }
     await room.client.setRoomStateWithKey(
       roomId,
       EventTypes.RoomPowerLevels,
@@ -84,7 +91,7 @@ final class RoomMembersDatasourceImpl implements RoomMembersDatasource {
       {
         ...powerLevels,
         'users': {
-          ...?(powerLevels['users'] as Map?)?.cast<String, Object?>(),
+          ...?users as Map<String, Object?>?,
           userId: room.ownPowerLevel.level,
           ownUserId: room.getUserDefaultLevel(),
         },

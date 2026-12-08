@@ -312,6 +312,35 @@ void main() {
       verifyNever(client.setRoomStateWithKey(any, any, any, any));
     });
 
+    test('transferOwnership_toOneself_throwsWithoutWriting', () async {
+      // Arrange
+      stubPowerLevels({
+        'users': {bob: 100},
+      });
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: bob),
+        throwsA(isA<RoomMembersFailedException>()),
+      );
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
+
+    test(
+      'transferOwnership_whenUsersIsMalformed_throwsWithoutWriting',
+      () async {
+        // Arrange
+        stubPowerLevels({'users': 'not a map'});
+
+        // Act & Assert
+        await expectLater(
+          datasource.transferOwnership(roomId: roomId, userId: alice),
+          throwsA(isA<RoomMembersFailedException>()),
+        );
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
+
     test('transferOwnership_whenForbidden_throwsPermissionDenied', () async {
       // Arrange
       stubPowerLevels({

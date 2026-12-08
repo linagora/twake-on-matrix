@@ -75,6 +75,24 @@ void main() {
     );
   });
 
+  test('transfer_whenUnexpectedError_emitsFailedAndRethrows', () async {
+    // Arrange
+    when(
+      mockRepository.transferOwnership(roomId: roomId, userId: alice),
+    ).thenThrow(StateError('boom'));
+
+    // Act & Assert
+    await expectLater(controller().transfer(alice), throwsStateError);
+    expect(
+      states.last,
+      isA<TransferOwnershipFailed>().having(
+        (state) => state.error,
+        'error',
+        isA<RoomMembersFailedException>(),
+      ),
+    );
+  });
+
   test('transfer_whenBusy_ignoresTheSecondCall', () async {
     // Arrange
     final fake = FakeRoomMembersRepository();
