@@ -16,6 +16,8 @@ import 'package:twake_chat/pages/search/server_search_controller.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
+import 'package:twake_chat/utils/localized_exception_extension.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/scroll_controller_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
@@ -145,6 +147,8 @@ class SearchScreenState extends ConsumerState<Search>
             PresentationContactConstant.status: '',
           },
         ).go(context);
+      case SearchResultFailed(:final error):
+        TwakeSnackBar.show(context, error.toLocalizedString(context));
       case SearchResultIdle() || SearchResultOpening():
         break;
     }
