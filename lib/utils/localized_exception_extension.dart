@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
 
@@ -13,6 +14,12 @@ extension LocalizedExceptionExtension on Object {
   String toLocalizedString(BuildContext context) {
     final l10n = L10n.of(context)!;
     final self = this;
+    if (self is InvalidGroupNameException) {
+      return l10n.thisFieldCannotBeBlank;
+    }
+    if (self is GroupInfoException) {
+      return self.cause.toLocalizedString(context);
+    }
     if (self is FileTooBigMatrixException) {
       return l10n.fileIsTooBigForServer;
     }

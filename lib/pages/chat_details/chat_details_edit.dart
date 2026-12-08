@@ -250,11 +250,7 @@ class ChatDetailsEditScreenState extends ConsumerState<ChatDetailsEdit>
       isEditedGroupInfoNotifier.value = false;
     } on GroupInfoException catch (e) {
       if (!mounted) return;
-      TwakeSnackBar.show(context, switch (e) {
-        InvalidGroupNameException() => L10n.of(context)!.thisFieldCannotBeBlank,
-        SaveGroupInfoException() ||
-        EnableGroupEncryptionException() => e.cause.toLocalizedString(context),
-      });
+      TwakeSnackBar.show(context, e.toLocalizedString(context));
     } on ProfileException {
       if (mounted) {
         TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
