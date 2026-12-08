@@ -21,8 +21,8 @@ bool hasSentReaction(String emoji, List<Event> myReactions) => myReactions.any(
 ///
 /// - One of [myReactions] still sending: ignore the tap, its echo has no
 ///   event id to redact yet.
-/// - [react] already matches [hasSentReaction]: nothing to do, a Retry whose
-///   first request reached the server.
+/// - [react] already matches [hasSentReaction]: a Retry whose first request
+///   reached the server, so only my other reactions are removed.
 /// - No sent reaction: send [emoji].
 /// - Same emoji already reacted (ignoring variation selectors): remove it,
 ///   and keep my other reactions.
@@ -37,9 +37,19 @@ Future<void> toggleReaction({
   bool? react,
 }) async {
   if (myReactions.any((e) => e.status.isSending)) return;
-  if (react != null && hasSentReaction(emoji, myReactions) == react) return;
   final sent = myReactions.where((e) => e.status.isSent).toList();
   final failed = myReactions.where((e) => e.status.isError).toList();
+  if (react != null && hasSentReaction(emoji, myReactions) == react) {
+    if (react) {
+      await Future.wait([
+        ...sent
+            .where((e) => !_isSameReaction(emoji, _keyOf(e)))
+            .map((e) => e.redactEvent()),
+        ...failed.map((e) => e.cancelSend()),
+      ]);
+    }
+    return;
+  }
   if (sent.isEmpty) {
     if (await sendReaction()) {
       await Future.wait(failed.map((e) => e.cancelSend()));

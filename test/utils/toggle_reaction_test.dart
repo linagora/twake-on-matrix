@@ -212,6 +212,22 @@ void main() {
     expect(calls, isEmpty);
   });
 
+  test(
+    'a Retry to add removes the old reaction left by a failed redaction',
+    () async {
+      await run(
+        emoji: '😂',
+        mine: [
+          reaction('👍'),
+          reaction('😂'),
+          reaction('🎉', status: EventStatus.error),
+        ],
+        react: true,
+      );
+      expect(calls, ['redact 👍', 'cancel 🎉']);
+    },
+  );
+
   test('a Retry to remove does not send back a removed reaction', () async {
     await run(emoji: '👍', react: false);
     expect(calls, isEmpty);
