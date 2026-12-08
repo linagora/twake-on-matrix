@@ -290,6 +290,38 @@ void main() {
     );
   });
 
+  testWidgets(
+    'commands that arrive after the slash is gone stay off the list',
+    (tester) async {
+      final commands = Completer<List<BotCommand>>();
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      final (_, suggestions) = await _pumpInputBar(
+        tester,
+        isDirectChat: false,
+        loadBotCommands: () => commands.future,
+        focusNode: focusNode,
+      );
+      await _type(tester, '/');
+      await _type(tester, '');
+      await _type(tester, 'hi @al');
+
+      commands.complete(_commands);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+
+      expect(find.text('/status'), findsNothing);
+      expect(
+        [
+          for (final suggestion in suggestions.suggestions ?? [])
+            suggestion['mxid'],
+        ],
+        ['@alice:example.org'],
+      );
+      expect(focusNode.hasFocus, isTrue);
+    },
+  );
+
   for (final typed in ['/', '/sta']) {
     testWidgets('commands that arrive after the keyboard is dismissed do not '
         'bring it back, "$typed" typed', (tester) async {

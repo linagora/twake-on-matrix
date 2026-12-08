@@ -63,6 +63,7 @@ class _Room extends Room {
   final List<String> typed = [];
   final List<Map<String, dynamic>> events = [];
   final List<String?> replies = [];
+  final List<String?> edits = [];
 
   Completer<void>? loadGate;
 
@@ -103,6 +104,7 @@ class _Room extends Room {
     bool displayPendingEvent = true,
   }) async {
     typed.add(message);
+    edits.add(editEventId);
     return r'$sent:example.org';
   }
 
@@ -119,6 +121,7 @@ class _Room extends Room {
   }) async {
     events.add(content);
     replies.add(inReplyTo?.eventId);
+    edits.add(editEventId);
     return r'$sent:example.org';
   }
 }
@@ -476,6 +479,26 @@ void main() {
     expect(room.replies, [r'$first']);
     await leaveTheApp(tester);
   });
+
+  testWidgets(
+    'an edit started while the assistant is looked up does not take the '
+    'command',
+    (tester) async {
+      final lookup = Completer<String?>();
+      assistant = () => lookup.future;
+      await openChat(tester);
+      await send(tester, '/status');
+
+      final chat = tester.state<ChatController>(find.byType(Chat));
+      chat.editEventNotifier.value = message(r'$original');
+      lookup.complete(null);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(room.edits, [null]);
+      expect(chat.editEventNotifier.value?.eventId, r'$original');
+      await leaveTheApp(tester);
+    },
+  );
 
   testWidgets('a reply is closed once its command is sent', (tester) async {
     await openChat(tester);

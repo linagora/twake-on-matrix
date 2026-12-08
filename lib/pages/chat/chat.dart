@@ -1181,12 +1181,13 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
-  Future<BotCommandMessage?> _botCommandMessageOf(String text) async {
+  Future<BotCommandMessage?> _botCommandMessageOf(
+    String text, {
+    required bool editing,
+  }) async {
     final policy = ref.read(botCommandPolicyProvider);
     final name = policy.typedName(text);
-    if (name == null ||
-        editEventNotifier.value != null ||
-        room!.client.commands.containsKey(name)) {
+    if (name == null || editing || room!.client.commands.containsKey(name)) {
       return null;
     }
     return policy.messageFor(
@@ -1206,7 +1207,16 @@ class ChatController extends ConsumerState<Chat>
     final request = ++_sendRequests;
     final typedText = sendController.text;
     final inReplyTo = replyEventNotifier.value;
-    final botCommand = await _botCommandMessageOf(typedText.trim());
+    final editEvent = editEventNotifier.value;
+    final currentTimeline = timeline;
+    final editVersion = currentTimeline == null
+        ? null
+        : editEvent?.latestVersion(currentTimeline);
+    final policy = ref.read(botCommandPolicyProvider);
+    final botCommand = await _botCommandMessageOf(
+      typedText.trim(),
+      editing: editEvent != null,
+    );
     if (!mounted ||
         request != _sendRequests ||
         sendController.text != typedText) {
@@ -1215,32 +1225,28 @@ class ChatController extends ConsumerState<Chat>
     _storeInputTimeoutTimer?.cancel();
     await _clearDraft();
 
-    final commandMatch = RegExp(r'^/(\w+)').firstMatch(sendController.text);
+    final commandName = policy.typedName(sendController.text.trim());
     if (botCommand == null &&
-        commandMatch != null &&
-        !room!.client.commands.keys.contains(commandMatch[1]!.toLowerCase())) {
+        commandName != null &&
+        !room!.client.commands.keys.contains(commandName)) {
       final l10n = L10n.of(context)!;
       final dialogResult = await showOkCancelAlertDialog(
         context: context,
         useRootNavigator: false,
         title: l10n.commandInvalid,
-        message: l10n.commandMissing(commandMatch[0]!),
+        message: l10n.commandMissing('/$commandName'),
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
       if (dialogResult == OkCancelResult.cancel) return;
     }
 
-    final currentTimeline = timeline;
-    final editVersion = currentTimeline == null
-        ? null
-        : editEventNotifier.value?.latestVersion(currentTimeline);
     unawaited(
       sendTextMessageInteractor.execute(
         room: room!,
         text: botCommand?.text ?? sendController.text.trim(),
         inReplyTo: inReplyTo,
-        editEvent: editEventNotifier.value,
+        editEvent: editEvent,
         editVersion: editVersion,
         thread: threadSendTarget,
         extraContent: {...extraContent, ...?botCommand?.content},
@@ -1253,7 +1259,9 @@ class ChatController extends ConsumerState<Chat>
     inputText.value = pendingText;
     if (replyEventNotifier.value == inReplyTo) _updateReplyEvent();
     setState(() {
-      editEventNotifier.value = null;
+      if (editEventNotifier.value == editEvent) {
+        editEventNotifier.value = null;
+      }
       pendingText = '';
     });
     // Scroll after reply widget collapses and setState rebuilds the layout,

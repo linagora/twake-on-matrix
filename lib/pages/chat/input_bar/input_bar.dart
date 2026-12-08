@@ -534,7 +534,8 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
       _botCommandsRoom = room;
       _botCommands = commands;
       _suggestionsController.refresh();
-      if (_suggestionsController.focusState.hasFocus) {
+      if (_commandMatch() != null &&
+          _suggestionsController.focusState.hasFocus) {
         _suggestionsController.open();
       }
     } on Exception catch (error, stackTrace) {
