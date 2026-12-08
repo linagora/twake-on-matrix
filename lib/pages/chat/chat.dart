@@ -1766,15 +1766,18 @@ class ChatController extends ConsumerState<Chat>
     String? emojiId,
     required Event event,
     List<Event>? albumEvents,
+    bool? react,
   }) async {
     final timeline = this.timeline;
     final myReactions = timeline == null
         ? <Event>[]
         : (albumEvents ?? [event]).myReactionsIn(timeline);
+    final wanted = react ?? !hasSentReaction(emoji, myReactions);
     try {
       await toggleReaction(
         emoji: emoji,
         myReactions: myReactions,
+        react: wanted,
         sendReaction: () =>
             _sendEmojiAction(emoji: emoji, emojiId: emojiId, event: event),
       );
@@ -1789,6 +1792,7 @@ class ChatController extends ConsumerState<Chat>
           emojiId: emojiId,
           event: event,
           albumEvents: albumEvents,
+          react: wanted,
         ),
       );
     }

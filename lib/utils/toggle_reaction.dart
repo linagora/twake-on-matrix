@@ -13,10 +13,16 @@ String? _keyOf(Event reaction) => reaction.content
     .tryGetMap<String, Object?>('m.relates_to')
     ?.tryGet<String>('key');
 
+bool hasSentReaction(String emoji, List<Event> myReactions) => myReactions.any(
+  (e) => e.status.isSent && _isSameReaction(emoji, _keyOf(e)),
+);
+
 /// Toggles the current user's reaction on an event.
 ///
 /// - One of [myReactions] still sending: ignore the tap, its echo has no
 ///   event id to redact yet.
+/// - [react] already matches [hasSentReaction]: nothing to do, a Retry whose
+///   first request reached the server.
 /// - No sent reaction: send [emoji].
 /// - Same emoji already reacted (ignoring variation selectors): remove it,
 ///   and keep my other reactions.
@@ -28,8 +34,10 @@ Future<void> toggleReaction({
   required String emoji,
   required List<Event> myReactions,
   required Future<bool> Function() sendReaction,
+  bool? react,
 }) async {
   if (myReactions.any((e) => e.status.isSending)) return;
+  if (react != null && hasSentReaction(emoji, myReactions) == react) return;
   final sent = myReactions.where((e) => e.status.isSent).toList();
   final failed = myReactions.where((e) => e.status.isError).toList();
   if (sent.isEmpty) {
