@@ -66,8 +66,16 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
-          builder: (context, child) =>
-              MiniCallHost(navigatorKey: navigatorKey, child: child!),
+          // The counter sits outside the navigator, which a GlobalKey keeps.
+          builder: (context, child) => MiniCallHost(
+            navigatorKey: navigatorKey,
+            child: Column(
+              children: [
+                const _Counter(),
+                Expanded(child: child!),
+              ],
+            ),
+          ),
           home: Scaffold(
             body: Builder(
               builder: (context) => Column(
@@ -83,6 +91,12 @@ void main() {
                       title: 'Team',
                     ),
                     child: const Text('open'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(
+                      CallScreen.route(context, roomId: _roomId, title: 'Team'),
+                    ),
+                    child: const Text('push route'),
                   ),
                 ],
               ),
@@ -162,6 +176,46 @@ void main() {
     expect(find.byType(MiniCallBand), findsNothing);
   });
 
+  testWidgets('route_pushedWithoutOpen_hidesTheBand', (tester) async {
+    // Arrange
+    await minimizeACall(tester);
+
+    // Act
+    await tester.tap(find.text('push route'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(find.byType(MiniCallBand), findsNothing);
+  });
+
+  testWidgets('band_whenItShowsAndHides_keepsTheStateOfTheApp', (tester) async {
+    // Arrange
+    await pumpApp(tester);
+    await tester.tap(find.byKey(const Key('counter')));
+    await tester.pump();
+
+    // Act
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('call-start')));
+    await tester.pump();
+    repository.participants.add([
+      participant('@bob:hs.test:BOB', isLocal: true),
+    ]);
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('call-minimize')));
+    await settle(tester);
+    final whileShown = find.byType(MiniCallBand).evaluate().length;
+    await tester.tap(find.text('Hang up'));
+    await settle(tester);
+
+    // Assert
+    expect(whileShown, 1);
+    expect(find.byType(MiniCallBand), findsNothing);
+    expect(find.text('taps 1'), findsOneWidget);
+  });
+
   testWidgets('enter_onTheFocusedBand_bringsTheCallScreenBack', (tester) async {
     // Arrange
     await minimizeACall(tester);
@@ -226,4 +280,22 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+class _Counter extends StatefulWidget {
+  const _Counter();
+
+  @override
+  State<_Counter> createState() => _CounterState();
+}
+
+class _CounterState extends State<_Counter> {
+  var _taps = 0;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    key: const Key('counter'),
+    onTap: () => setState(() => _taps++),
+    child: Text('taps $_taps'),
+  );
 }

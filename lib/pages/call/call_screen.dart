@@ -33,25 +33,27 @@ class CallScreen extends ConsumerStatefulWidget {
     required String roomId,
     required String title,
     Uri? avatarUrl,
+  }) => Navigator.of(
+    context,
+  ).push(route(context, roomId: roomId, title: title, avatarUrl: avatarUrl));
+
+  /// Every way into the call screen hides the band of its call.
+  static Route<void> route(
+    BuildContext context, {
+    required String roomId,
+    required String title,
+    Uri? avatarUrl,
   }) {
     ProviderScope.containerOf(
       context,
       listen: false,
     ).read(miniCallControllerProvider.notifier).expand(roomId);
-    return Navigator.of(
-      context,
-    ).push(route(roomId: roomId, title: title, avatarUrl: avatarUrl));
+    return MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) =>
+          CallScreen(roomId: roomId, title: title, avatarUrl: avatarUrl),
+    );
   }
-
-  static Route<void> route({
-    required String roomId,
-    required String title,
-    Uri? avatarUrl,
-  }) => MaterialPageRoute<void>(
-    fullscreenDialog: true,
-    builder: (_) =>
-        CallScreen(roomId: roomId, title: title, avatarUrl: avatarUrl),
-  );
 
   @override
   ConsumerState<CallScreen> createState() => _CallScreenState();
