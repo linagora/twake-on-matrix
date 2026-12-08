@@ -56,22 +56,35 @@ void main() {
     verifyNever(repository.leaveAndForget(any));
   });
 
-  test('execute_whenClosingFails_removesNobody', () async {
-    // Arrange
-    when(
-      repository.close(roomId),
-    ).thenThrow(const DeleteGroupFailedException('boom'));
+  for (final (step, failStep) in [
+    (
+      'Closing',
+      () => when(
+        repository.close(roomId),
+      ).thenThrow(const DeleteGroupFailedException('boom')),
+    ),
+    (
+      'FetchingMembers',
+      () => when(
+        repository.fetchOtherMemberIds(roomId),
+      ).thenThrow(const DeleteGroupFailedException('offline')),
+    ),
+  ]) {
+    test('execute_when${step}Fails_removesNobodyAndStays', () async {
+      // Arrange
+      failStep();
 
-    // Act & Assert
-    await expectLater(
-      useCase.execute(roomId),
-      throwsA(isA<DeleteGroupFailedException>()),
-    );
-    verifyNever(
-      repository.kick(roomId: anyNamed('roomId'), userId: anyNamed('userId')),
-    );
-    verifyNever(repository.leaveAndForget(any));
-  });
+      // Act & Assert
+      await expectLater(
+        useCase.execute(roomId),
+        throwsA(isA<DeleteGroupFailedException>()),
+      );
+      verifyNever(
+        repository.kick(roomId: anyNamed('roomId'), userId: anyNamed('userId')),
+      );
+      verifyNever(repository.leaveAndForget(any));
+    });
+  }
 
   test('execute_whenOneKickFails_kicksTheOthersAndStaysInTheGroup', () async {
     // Arrange
@@ -106,24 +119,6 @@ void main() {
       repository.kick(roomId: anyNamed('roomId'), userId: anyNamed('userId')),
     );
     verify(repository.leaveAndForget(roomId)).called(1);
-  });
-
-  test('execute_whenFetchingMembersFails_removesNobodyAndStays', () async {
-    // Arrange
-    when(
-      repository.fetchOtherMemberIds(roomId),
-    ).thenThrow(const DeleteGroupFailedException('offline'));
-
-    // Act & Assert
-    await expectLater(
-      useCase.execute(roomId),
-      throwsA(isA<DeleteGroupFailedException>()),
-    );
-    verify(repository.close(roomId)).called(1);
-    verifyNever(
-      repository.kick(roomId: anyNamed('roomId'), userId: anyNamed('userId')),
-    );
-    verifyNever(repository.leaveAndForget(any));
   });
 
   test('execute_whenLeavingFailsAfterAllKicks_throwsFailed', () async {
