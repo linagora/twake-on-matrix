@@ -119,6 +119,9 @@ class _PersonalizeFlowState extends ConsumerState<PersonalizeFlow> {
                       Expanded(
                         child: OutlinedButton(
                           key: const ValueKey('personalize-back'),
+                          style: const ButtonStyle(
+                            shape: WidgetStatePropertyAll(StadiumBorder()),
+                          ),
                           onPressed: _back,
                           child: Text(l10n.back),
                         ),
