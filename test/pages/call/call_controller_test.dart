@@ -132,6 +132,47 @@ void main() {
     );
   });
 
+  test('leaveRoom_ofASwitchWaitingForACancelledJoin_dropsTheSwitch', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!x', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+    final switching = controller().switchTo('!y', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    await controller().leaveRoom('!y');
+    gate.complete();
+    await Future.wait([first, switching]);
+
+    // Assert
+    expect(state(), isA<CallIdle>());
+    expect(repository.calls, isNot(contains('join !y video=false')));
+  });
+
+  test('switchTo_aSecondTimeWhileTheFirstWaits_joinsOnlyTheLastRoom', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!x', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+    final toY = controller().switchTo('!y', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    final toZ = controller().switchTo('!z', isVideo: false);
+    gate.complete();
+    await Future.wait([first, toY, toZ]);
+
+    // Assert
+    expect(
+      state(),
+      isA<CallConnected>().having((s) => s.roomId, 'roomId', '!z'),
+    );
+    expect(repository.calls, isNot(contains('join !y video=false')));
+  });
+
   test('join_whenItFails_keepsTheTypedError', () async {
     // Arrange
     repository.fetchError = const CallTokenFailedException();
