@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/private_receipts_gate.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
@@ -69,6 +70,8 @@ class TwakeClient extends Client
   final _pendingThreadCounts =
       Expando<Map<String, Map<String, ThreadCounts>>>();
 
+  late final PrivateReceiptsGate _privateReceipts;
+
   TwakeClient(
     super.clientName, {
     required super.database,
@@ -96,6 +99,7 @@ class TwakeClient extends Client
     super.typingIndicatorTimeout,
     super.convertLinebreaksInFormatting,
   }) {
+    _privateReceipts = PrivateReceiptsGate(this);
     // Kept for a partial room: a thread resolved elsewhere shows at startup.
     importantStateEvents.add(threadResolvedStateType);
     unawaited(threadUnread.restore());
@@ -190,10 +194,45 @@ class TwakeClient extends Client
     try {
       return await super.clear(reason: reason);
     } finally {
+      _privateReceipts.reset();
       // After the SDK dropped the access token: a sync callback still running
       // cannot write the entry back (it reads the token from the client).
       if (id != null) await KeychainSharingManager.deleteHttpSession(id);
     }
+  }
+
+  @override
+  Future<void> postReceipt(
+    String roomId,
+    ReceiptType receiptType,
+    String eventId, {
+    String? threadId,
+  }) async {
+    final hidden =
+        receiptType == ReceiptType.mRead &&
+        !await _privateReceipts.allowsPublic();
+    return super.postReceipt(
+      roomId,
+      hidden ? ReceiptType.mReadPrivate : receiptType,
+      eventId,
+      threadId: threadId,
+    );
+  }
+
+  @override
+  Future<void> setReadMarker(
+    String roomId, {
+    String? mFullyRead,
+    String? mRead,
+    String? mReadPrivate,
+  }) async {
+    final hidden = mRead != null && !await _privateReceipts.allowsPublic();
+    return super.setReadMarker(
+      roomId,
+      mFullyRead: mFullyRead,
+      mRead: hidden ? null : mRead,
+      mReadPrivate: hidden ? mReadPrivate ?? mRead : mReadPrivate,
+    );
   }
 
   @override
