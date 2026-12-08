@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 
 import '../../../fake_client.dart';
 
@@ -26,14 +29,16 @@ const _deleted = {
   _roomId: {'before_ts': _beforeTs},
 };
 
-Event _message(Room room, int ts) => Event(
-  content: {'body': 'Hello', 'msgtype': MessageTypes.Text},
-  type: EventTypes.Message,
-  eventId: '\$$ts',
-  senderId: '@bob:example.org',
-  originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
-  room: room,
-);
+Event _message(Room room, int ts, {EventStatus status = EventStatus.synced}) =>
+    Event(
+      status: status,
+      content: {'body': 'Hello', 'msgtype': MessageTypes.Text},
+      type: EventTypes.Message,
+      eventId: '\$$ts',
+      senderId: '@bob:example.org',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
+      room: room,
+    );
 
 Room _room(
   Client client, {
@@ -45,7 +50,74 @@ Room _room(
   return room;
 }
 
+SyncUpdate _timeline(String id, String type, int ts) => SyncUpdate(
+  nextBatch: id,
+  rooms: RoomsUpdate(
+    join: {
+      _roomId: JoinedRoomUpdate(
+        timeline: TimelineUpdate(
+          events: [
+            MatrixEvent(
+              type: type,
+              content: {'msgtype': MessageTypes.Text, 'body': id},
+              eventId: id,
+              senderId: '@bob:example.org',
+              originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
+            ),
+          ],
+        ),
+      ),
+    },
+  ),
+);
+
 void main() {
+  setUpAll(sqfliteFfiInit);
+
+  for (final type in PollEventTypes.starts) {
+    test('a newer $type brings a deleted chat back', () async {
+      final database = await MatrixSdkDatabase.init(
+        'deleted-chats-$type',
+        database: await databaseFactoryFfi.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+        sqfliteFactory: databaseFactoryFfi,
+      );
+      addTearDown(database.close);
+      final client = TwakeClient('deleted-chats-poll', database: database);
+      await client.handleSync(_timeline(r'$a', EventTypes.Message, 500));
+      client.accountData[deletedChatsAccountDataType] = BasicEvent(
+        type: deletedChatsAccountDataType,
+        content: _deleted,
+      );
+      final room = client.getRoomById(_roomId)!;
+      expect(client.hidesDeletedChat(room), isTrue);
+
+      await client.handleSync(_timeline(r'$b', type, _beforeTs + 1));
+
+      expect(client.hidesDeletedChat(room), isFalse);
+    });
+  }
+
+  for (final status in [
+    EventStatus.error,
+    EventStatus.sending,
+    EventStatus.sent,
+  ]) {
+    test(
+      'a ${status.name} message dated before the deletion is not hidden',
+      () {
+        final room = _room(_client(_deleted));
+        final unsynced = _message(room, _beforeTs, status: status);
+        room.lastEvent = unsynced;
+
+        expect(unsynced.isDeletedByUser, isFalse);
+        expect(room.client.hidesDeletedChat(room), isFalse);
+      },
+    );
+  }
+
   group('hidesDeletedChat', () {
     test('a room with nothing newer than its deletion is hidden', () {
       final room = _room(_client(_deleted), lastEventTs: _beforeTs);

@@ -178,7 +178,9 @@ void main() {
     String id,
     int sentAt, {
     Map<String, Object?> relatesTo = const {},
+    EventStatus status = EventStatus.synced,
   }) => Event(
+    status: status,
     content: {
       'body': 'Hello',
       'msgtype': MessageTypes.Text,
@@ -248,6 +250,30 @@ void main() {
       expect(await previewOfDeletedChat(tester), preview);
     });
   }
+
+  testWidgets('the preview of a deleted chat keeps a message still to send', (
+    tester,
+  ) async {
+    client.database.events = [
+      message(r'$failed', 1000, status: EventStatus.error),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewFound>());
+  });
+
+  testWidgets('a newer reply in an old thread lists the chat with no preview', (
+    tester,
+  ) async {
+    room.lastEvent = message(
+      r'$reply',
+      2000,
+      relatesTo: {'rel_type': 'm.thread', 'event_id': r'$root'},
+    );
+    client.database.events = [room.lastEvent!, message(r'$root', 1000)];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewEmpty>());
+    expect(client.hidesDeletedChat(room), isFalse);
+  });
 
   testWidgets('a preview that cannot be dated is not shown', (tester) async {
     final threads = AppConfig.threadsEnabled;

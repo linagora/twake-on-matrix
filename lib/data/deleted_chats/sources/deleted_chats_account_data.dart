@@ -16,12 +16,14 @@ extension DeletedChatClientExtension on Client {
 
   bool hidesDeletedChat(Room room) =>
       room.membership == Membership.join &&
+      (room.lastEvent?.status.isSynced ?? true) &&
       (deletedChatOf(room.id)?.hides(room.realLatestEventTime) ?? false);
 }
 
 extension DeletedChatEventExtension on Event {
   bool get isDeletedByUser =>
-      room.client.deletedChatOf(room.id)?.hides(originServerTs) ?? false;
+      status.isSynced &&
+      (room.client.deletedChatOf(room.id)?.hides(originServerTs) ?? false);
 }
 
 extension DeletedChatPreviewExtension on RoomPreviewResult {
@@ -29,13 +31,12 @@ extension DeletedChatPreviewExtension on RoomPreviewResult {
     final preview = this;
     if (preview is! RoomPreviewFound) return preview;
     final event = preview.event;
-    final deleted = event.room.client.deletedChatOf(event.room.id);
-    if (deleted == null) return preview;
+    if (event.room.client.deletedChatOf(event.room.id) == null) return preview;
     try {
       final original = event.relationshipType == RelationshipTypes.edit
           ? await event.room.getEventById(event.relationshipEventId!)
           : null;
-      return deleted.hides((original ?? event).originServerTs)
+      return (original ?? event).isDeletedByUser
           ? const RoomPreviewEmpty()
           : preview;
     } on Exception catch (e, s) {

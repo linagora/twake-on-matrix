@@ -163,6 +163,45 @@ void main() {
       ]);
     });
 
+    test('whenRenamed_movesTheTagsOfTheUnlistedChatsToo', () {
+      final plan = planFolderEdit(
+        folder: const UserFolder('Job', include: [FolderChatType.direct]),
+        previous: const UserFolder('Work'),
+        picked: const {},
+        chats: const [],
+        unlisted: const [
+          RoomListEntry(id: '!hidden', folders: ['Work']),
+          RoomListEntry(
+            id: '!hiddenDm',
+            kind: RoomKind.direct,
+            folders: ['Work'],
+          ),
+          RoomListEntry(id: '!untagged'),
+        ],
+      );
+
+      expect(plan.changes, const [
+        FolderTagChange(roomId: '!hidden', folderName: 'Job', isIn: true),
+        FolderTagChange(roomId: '!hidden', folderName: 'Work', isIn: false),
+        FolderTagChange(roomId: '!hiddenDm', folderName: 'Work', isIn: false),
+      ]);
+      expect(plan.folder.exclude, isEmpty);
+    });
+
+    test('whenNotRenamed_leavesTheUnlistedChats', () {
+      final plan = planFolderEdit(
+        folder: directs,
+        previous: directs,
+        picked: const {},
+        chats: const [],
+        unlisted: const [
+          RoomListEntry(id: '!hidden', folders: ['Work']),
+        ],
+      );
+
+      expect(plan.changes, isEmpty);
+    });
+
     test('whenRenamed_movesTheTags', () {
       final plan = planFolderEdit(
         folder: const UserFolder('Job'),

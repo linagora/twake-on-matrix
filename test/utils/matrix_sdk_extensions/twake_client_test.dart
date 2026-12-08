@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
@@ -402,6 +403,12 @@ void main() {
     final client = TwakeClient('testclient', database: MockDatabase());
 
     expect(client.roomPreviewLastEvents, contains(CallEventTypes.callLine));
+  });
+
+  test('a poll start is a room preview', () {
+    final client = TwakeClient('testclient', database: MockDatabase());
+
+    expect(client.roomPreviewLastEvents, containsAll(PollEventTypes.starts));
   });
 
   group('logout and the HTTP session in the keychain', () {
