@@ -1009,6 +1009,23 @@ class _CountingSubscriptions extends ClientSubscriptions {
   }
 }
 
+HomeserverSummary _loginSummaryWith(String issuer) => HomeserverSummary(
+  discoveryInformation: DiscoveryInformation(
+    mHomeserver: HomeserverInformation(
+      baseUrl: Uri.parse('https://hs.example.com'),
+    ),
+    additionalProperties: {
+      ToMServerInformation.tomServerKey: {
+        'base_url': 'https://tom.example.com',
+        'server_name': 'example.com',
+      },
+      'm.authentication': {'issuer': issuer},
+    },
+  ),
+  versions: GetVersionsResponse(versions: ['r1.6.0']),
+  loginFlows: [],
+);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -1139,22 +1156,6 @@ void main() {
 
   testWidgets('the set-up of a login saves the authentication server of the '
       'summary it is given and the type of the login', (tester) async {
-    HomeserverSummary summaryWith(String issuer) => HomeserverSummary(
-      discoveryInformation: DiscoveryInformation(
-        mHomeserver: HomeserverInformation(
-          baseUrl: Uri.parse('https://hs.example.com'),
-        ),
-        additionalProperties: {
-          ToMServerInformation.tomServerKey: {
-            'base_url': 'https://tom.example.com',
-            'server_name': 'example.com',
-          },
-          'm.authentication': {'issuer': issuer},
-        },
-      ),
-      versions: GetVersionsResponse(versions: ['r1.6.0']),
-      loginFlows: [],
-    );
     final repository = _FakeToMConfigurationsRepository({});
     _registerToM(repository);
     final client = _ToMClient('a', userID: '@a:s');
@@ -1172,16 +1173,42 @@ void main() {
       await harness.mount();
       harness.container
           .read(loginHomeserverSummaryProvider.notifier)
-          .set(summaryWith('https://auth.picked'));
+          .set(_loginSummaryWith('https://auth.picked'));
       await harness.matrix.setUpToMServicesInLogin(
         client,
-        summaryWith('https://auth.of-the-login'),
+        _loginSummaryWith('https://auth.of-the-login'),
         LoginType.mLoginToken,
       );
     });
 
     expect(repository.saved['@a:s']?.authUrl, 'https://auth.of-the-login');
     expect(repository.saved['@a:s']?.loginType, LoginType.mLoginToken);
+  });
+
+  testWidgets('a login without its own summary saves no ToM configuration '
+      'of the active account', (tester) async {
+    final repository = _FakeToMConfigurationsRepository({});
+    _registerToM(repository);
+    final client = _ToMClient('a', userID: '@a:s');
+    final harness = _Harness(
+      tester,
+      [client],
+      overrides: [
+        federationConfigurationsRepositoryProvider.overrideWithValue(
+          _RecordingFederation(),
+        ),
+      ],
+    );
+
+    await harness.run(() async {
+      await harness.mount();
+      harness.container
+          .read(loginHomeserverSummaryProvider.notifier)
+          .set(_loginSummaryWith('https://auth.active'));
+      await harness.matrix.setUpToMServicesInLogin(client);
+    });
+
+    expect(repository.saved, isEmpty);
   });
 
   testWidgets('MatrixState starts on the boot accounts that main overrode', (

@@ -125,6 +125,30 @@ void main() {
       expect(host.setUpLoginTypes, [LoginType.mLoginToken]);
     });
 
+    test('two sessions each give the ToM set-up their own type', () async {
+      final first = await candidate();
+      unawaited(
+        first.trackLogin<void>(
+          () async => host.logIn('c1'),
+          loginType: LoginType.mLoginToken,
+        ),
+      );
+      await pumpEventQueue();
+      final second = await candidate();
+      unawaited(
+        second.trackLogin<void>(
+          () async => host.logIn('c2'),
+          loginType: LoginType.mLoginPassword,
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(host.setUpLoginTypes, [
+        LoginType.mLoginToken,
+        LoginType.mLoginPassword,
+      ]);
+    });
+
     test(
       'loggingIn -> registering -> active, in order, then reports',
       () async {
@@ -975,6 +999,25 @@ void main() {
 
       expect(host.calls, contains('tom:c1'));
       expect(host.setUpSummaries, [same(ofLogin)]);
+    });
+
+    test('a retried ToM set-up keeps the type of its login', () async {
+      final session = await candidate();
+      host.failing.add('tom:c1');
+      unawaited(
+        session.trackLogin<void>(
+          () async => host.logIn('c1'),
+          loginType: LoginType.mLoginToken,
+        ),
+      );
+      await pumpEventQueue();
+      host.failing.clear();
+      host.activeName = 'c1';
+      host.setUpLoginTypes.clear();
+
+      await session.retryCleanup();
+
+      expect(host.setUpLoginTypes, [LoginType.mLoginToken]);
     });
 
     test('a ToM set-up waits until its account is the active one', () async {
