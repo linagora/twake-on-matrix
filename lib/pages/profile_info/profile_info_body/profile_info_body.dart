@@ -166,10 +166,7 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
     final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: () => user!.ban(),
     );
-    if (result.error != null) {
-      if (!mounted) return;
-      return TwakeSnackBar.show(context, result.error!.message);
-    }
+    if (result.error != null) return;
     widget.onUpdatedMembers?.call();
   }
 

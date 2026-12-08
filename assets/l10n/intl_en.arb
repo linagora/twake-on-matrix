@@ -1271,6 +1271,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "serverNotResponding": "The server is not responding. Try again later.",
+  "@serverNotResponding": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountDeactivated": "This account has been deactivated.",
+  "@accountDeactivated": {
+    "type": "text",
+    "placeholders": {}
+  },
   "openAppToReadMessages": "Open app to read messages",
   "@openAppToReadMessages": {
     "type": "text",
