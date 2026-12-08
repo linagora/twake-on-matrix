@@ -106,11 +106,14 @@ final class SendTextMessageInteractor {
     }
 
     final List<String> parts = splitter.split(text);
-    var target = thread;
     // A reply to a message of a thread, sent from the room, goes there too.
     final String? rootId =
         thread?.rootEventId ??
         (inReplyTo == null ? null : ThreadRules.threadRootOf(inReplyTo));
+    // Every part follows the same event: none waits for the server's id of
+    // the previous one.
+    final String? lastEventId =
+        thread?.lastEventId ?? (rootId == null ? null : inReplyTo?.eventId);
     final List<Future<void>> sends = [];
     for (final (int index, String part) in parts.indexed) {
       final send = await room.startSend(
@@ -119,25 +122,10 @@ final class SendTextMessageInteractor {
           extraContent: extraContent,
           inReplyTo: index == 0 ? inReplyTo : null,
           threadRootEventId: rootId,
-          threadLastEventId: target?.lastEventId,
+          threadLastEventId: index == 0 ? thread?.lastEventId : lastEventId,
         ),
       );
-      final bool isFollowedInThread =
-          rootId != null && index < parts.length - 1;
-      if (!isFollowedInThread) {
-        sends.add(_logFailure(send.done, room, index, parts.length));
-        continue;
-      }
-      // The next part follows this one in the thread: it needs its id.
-      final String? sentId = await _logFailure(
-        send.done,
-        room,
-        index,
-        parts.length,
-      );
-      if (sentId != null) {
-        target = ThreadSendTarget(rootEventId: rootId, lastEventId: sentId);
-      }
+      sends.add(_logFailure(send.done, room, index, parts.length));
     }
     return (sent: Future.wait(sends));
   }
