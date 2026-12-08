@@ -76,7 +76,12 @@ class ScheduledMessageSourceImpl implements ScheduledMessageSource {
         ?.tryGet<String>('event_id');
     final replied = await _repliedEvent(room, repliedId);
     return _put(room, {
-      ..._writer.write(room, text, replied: replied),
+      ..._writer.write(
+        room,
+        text,
+        replied: replied,
+        keptMentions: message.content.tryGetMap<String, Object?>('m.mentions'),
+      ),
       'm.relates_to': ?relation,
     }, sendAt);
   });

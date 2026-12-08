@@ -80,6 +80,7 @@ class _Server {
       });
     }
     if (request.method == 'GET') {
+      if (requests.length > 5) return _json({'errcode': 'M_UNKNOWN'}, 500);
       final from = int.parse(request.url.queryParameters['from'] ?? '0');
       return _json(listPages[from]);
     }
@@ -296,6 +297,28 @@ void main() {
       expect(server.bodyOf(server.writes.single)['content'], {
         'msgtype': 'm.emote',
         'body': 'waves',
+      });
+    });
+
+    test('sends /me as an emote whatever its case', () async {
+      client.addCommand('me', (_, _) async => null);
+
+      await schedule(text: '/ME waves');
+
+      expect(server.bodyOf(server.writes.single)['content'], {
+        'msgtype': 'm.emote',
+        'body': 'waves',
+      });
+    });
+
+    test('does not take a text without a slash for a command', () async {
+      client.addCommand('me', (_, _) async => null);
+
+      await schedule(text: 'ame');
+
+      expect(server.bodyOf(server.writes.single)['content'], {
+        'msgtype': 'm.text',
+        'body': 'ame',
       });
     });
 
@@ -516,6 +539,50 @@ void main() {
           'm.in_reply_to': {'event_id': r'$replied'},
         },
       });
+    });
+
+    Future<Object?> mentionsAfterEdit(Object? mentions, String text) async {
+      await source.scheduleAgain(
+        _message(content: {...content, 'm.mentions': mentions}),
+        sendAt: _later,
+        text: text,
+      );
+      final written = server.bodyOf(server.writes.single)['content'];
+      return (written! as Map<String, Object?>)['m.mentions'];
+    }
+
+    test('keeps the mentions of an edited message and adds new ones', () async {
+      final mentions = await mentionsAfterEdit({
+        'room': true,
+        'user_ids': ['@alice:hs.test'],
+      }, 'bye @Bob');
+
+      expect(mentions, {
+        'room': true,
+        'user_ids': ['@alice:hs.test', _bob],
+      });
+    });
+
+    for (final malformed in <Object>[
+      'everyone',
+      {
+        'room': 'yes',
+        'user_ids': [1],
+      },
+    ]) {
+      test('drops malformed mentions $malformed of an edited one', () async {
+        expect(await mentionsAfterEdit(malformed, 'bye'), isNull);
+      });
+    }
+
+    test('is refused for a room the account does not know', () async {
+      client.rooms.clear();
+
+      await expectLater(
+        source.scheduleAgain(_message(), sendAt: _later),
+        throwsA(isA<ScheduledMessageRoomNotFound>()),
+      );
+      expect(server.writes, isEmpty);
     });
 
     test('is refused once the room is encrypted', () async {
