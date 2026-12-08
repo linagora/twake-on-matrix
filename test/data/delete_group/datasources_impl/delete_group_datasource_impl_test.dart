@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
@@ -238,6 +239,29 @@ void main() {
       ).called(1);
     });
 
+    test('close_whenRateLimited_retriesTheJoinRule', () async {
+      // Arrange
+      when(room.joinRules).thenReturn(JoinRules.public);
+      var calls = 0;
+      when(room.setJoinRules(any)).thenAnswer((_) async {
+        if (calls++ == 0) {
+          throw MatrixException(
+            http.Response(
+              '{"errcode":"M_LIMIT_EXCEEDED","error":"slow down"}',
+              429,
+              headers: {'retry-after': '0'},
+            ),
+          );
+        }
+      });
+
+      // Act
+      await datasource.close(roomId);
+
+      // Assert
+      verify(room.setJoinRules(JoinRules.invite)).called(2);
+    });
+
     test('close_whenAlreadyInviteOnly_keepsTheRule', () async {
       // Arrange
       when(room.joinRules).thenReturn(JoinRules.invite);
@@ -351,6 +375,48 @@ void main() {
       verify(room.kick(bob)).called(2);
     });
 
+    test('kick_whenRateLimitedWithOnlyTheHeader_retriesAfterTheWait', () async {
+      // Arrange
+      var calls = 0;
+      when(room.kick(any)).thenAnswer((_) async {
+        if (calls++ == 0) {
+          throw MatrixException(
+            http.Response(
+              '{"errcode":"M_LIMIT_EXCEEDED","error":"slow down"}',
+              429,
+              headers: {'retry-after': '0'},
+            ),
+          );
+        }
+      });
+
+      // Act
+      await datasource.kick(roomId: roomId, userId: bob);
+
+      // Assert
+      verify(room.kick(bob)).called(2);
+    });
+
+    test('kick_whenTheHeaderAsksTooLongAWait_throwsWithoutRetrying', () async {
+      // Arrange
+      when(room.kick(any)).thenThrow(
+        MatrixException(
+          http.Response(
+            '{"errcode":"M_LIMIT_EXCEEDED","error":"slow down","retry_after_ms":1}',
+            429,
+            headers: {'retry-after': '60'},
+          ),
+        ),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.kick(roomId: roomId, userId: bob),
+        throwsA(isA<DeleteGroupFailedException>()),
+      );
+      verify(room.kick(bob)).called(1);
+    });
+
     test('kick_whenOtherMatrixError_throwsFailed', () async {
       // Arrange
       when(room.kick(any)).thenThrow(
@@ -376,6 +442,30 @@ void main() {
 
       // Assert
       verifyInOrder([room.leave(), room.forget()]);
+    });
+
+    test('leaveAndForget_whenRateLimited_retriesThenForgets', () async {
+      // Arrange
+      var calls = 0;
+      when(room.leave()).thenAnswer((_) async {
+        if (calls++ == 0) {
+          throw MatrixException(
+            http.Response(
+              '{"errcode":"M_LIMIT_EXCEEDED","error":"slow down"}',
+              429,
+              headers: {'retry-after': '0'},
+            ),
+          );
+        }
+      });
+      when(room.forget()).thenAnswer((_) async {});
+
+      // Act
+      await datasource.leaveAndForget(roomId);
+
+      // Assert
+      verify(room.leave()).called(2);
+      verify(room.forget()).called(1);
     });
 
     test('leaveAndForget_whenForgettingFails_stillSucceeds', () async {

@@ -35,7 +35,9 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
   Future<void> close(String roomId) => _guard(() async {
     final room = _room(roomId);
     if (room.joinRules != JoinRules.invite) {
-      await room.setJoinRules(JoinRules.invite);
+      await _retryOnceWhenRateLimited(
+        () => room.setJoinRules(JoinRules.invite),
+      );
     }
     await room.client.setRoomVisibilityOnDirectory(
       roomId,
@@ -67,7 +69,7 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
   @override
   Future<void> leaveAndForget(String roomId) async {
     final room = _room(roomId);
-    await _guard(room.leave);
+    await _guard(() => _retryOnceWhenRateLimited(room.leave));
     try {
       await room.forget();
     } on Exception catch (e, s) {
@@ -129,15 +131,24 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     try {
       await action();
     } on MatrixException catch (e) {
-      final retryAfterMs = e.retryAfterMs;
-      if (e.error != MatrixError.M_LIMIT_EXCEEDED || retryAfterMs == null) {
+      final wait = _retryAfter(e);
+      if (e.error != MatrixError.M_LIMIT_EXCEEDED ||
+          wait == null ||
+          wait > _maxRateLimitWait) {
         rethrow;
       }
-      final wait = Duration(milliseconds: retryAfterMs);
-      if (wait > _maxRateLimitWait) rethrow;
       await Future.delayed(wait);
       await action();
     }
+  }
+
+  static Duration? _retryAfter(MatrixException e) {
+    final seconds = int.tryParse(
+      e.response?.headers['retry-after']?.trim() ?? '',
+    );
+    if (seconds != null) return Duration(seconds: seconds);
+    final retryAfterMs = e.retryAfterMs;
+    return retryAfterMs == null ? null : Duration(milliseconds: retryAfterMs);
   }
 
   static Future<T> _guard<T>(Future<T> Function() action) async {

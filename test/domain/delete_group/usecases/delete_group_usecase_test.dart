@@ -107,4 +107,62 @@ void main() {
     );
     verify(repository.leaveAndForget(roomId)).called(1);
   });
+
+  test('execute_whenFetchingMembersFails_removesNobodyAndStays', () async {
+    // Arrange
+    when(
+      repository.fetchOtherMemberIds(roomId),
+    ).thenThrow(const DeleteGroupFailedException('offline'));
+
+    // Act & Assert
+    await expectLater(
+      useCase.execute(roomId),
+      throwsA(isA<DeleteGroupFailedException>()),
+    );
+    verify(repository.close(roomId)).called(1);
+    verifyNever(
+      repository.kick(roomId: anyNamed('roomId'), userId: anyNamed('userId')),
+    );
+    verifyNever(repository.leaveAndForget(any));
+  });
+
+  test('execute_whenLeavingFailsAfterAllKicks_throwsFailed', () async {
+    // Arrange
+    when(
+      repository.leaveAndForget(roomId),
+    ).thenThrow(const DeleteGroupFailedException('offline'));
+
+    // Act & Assert
+    await expectLater(
+      useCase.execute(roomId),
+      throwsA(isA<DeleteGroupFailedException>()),
+    );
+    verify(repository.kick(roomId: roomId, userId: bob)).called(1);
+    verify(repository.kick(roomId: roomId, userId: charlie)).called(1);
+  });
+
+  test('execute_afterAPartialRun_removesOnlyWhoIsLeftThenLeaves', () async {
+    // Arrange
+    when(
+      repository.kick(roomId: roomId, userId: bob),
+    ).thenThrow(const DeleteGroupFailedException('rate limited'));
+    await expectLater(
+      useCase.execute(roomId),
+      throwsA(isA<DeleteGroupMembersNotRemovedException>()),
+    );
+    when(repository.kick(roomId: roomId, userId: bob)).thenAnswer((_) async {});
+    when(repository.fetchOtherMemberIds(roomId)).thenAnswer((_) async => [bob]);
+    clearInteractions(repository);
+
+    // Act
+    await useCase.execute(roomId);
+
+    // Assert
+    verifyInOrder([
+      repository.close(roomId),
+      repository.kick(roomId: roomId, userId: bob),
+      repository.leaveAndForget(roomId),
+    ]);
+    verifyNever(repository.kick(roomId: roomId, userId: charlie));
+  });
 }
