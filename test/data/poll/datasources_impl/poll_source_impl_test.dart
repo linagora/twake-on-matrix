@@ -136,6 +136,7 @@ void main() {
   test('sends a vote as a reference response', _sendsVote);
   test('sends an end as a reference end', _sendsEnd);
   test('throws a typed failure when sending fails', _sendFails);
+  test('neither votes nor ends once the peer left the chat', _peerGone);
   test('drops a vote redacted while watched', _liveRedaction);
   test('ignores a vote already redacted', _loadedRedaction);
   test('counts an encrypted vote once its key arrives', _lateKey);
@@ -273,6 +274,20 @@ Future<void> _sendFails() async {
   );
   h.answerSend(() => Future.error(Exception('offline')));
   await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
+}
+
+Future<void> _peerGone() async {
+  final h = _Harness();
+  when(h.room.isAbandonedDMRoom).thenReturn(true);
+  h.answerSend(() async => r'$sent');
+  final snapshot = (await h.firstSnapshots(1)).single;
+  expect(snapshot.userMayRespond, isFalse);
+  await expectLater(
+    h.source.vote(_poll, ['pizza']),
+    throwsA(isA<PollVoteFailed>()),
+  );
+  await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
+  verifyNever(h.room.sendEvent(any, type: anyNamed('type')));
 }
 
 Future<void> _liveRedaction() async {

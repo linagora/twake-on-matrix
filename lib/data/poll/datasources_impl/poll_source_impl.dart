@@ -154,7 +154,7 @@ class PollSourceImpl implements PollSource {
     required PollException failure,
   }) async {
     final room = _client.getRoomById(poll.roomId);
-    if (room == null) throw failure;
+    if (room == null || room.isAbandonedDMRoom) throw failure;
     String? eventId;
     try {
       eventId = await room.sendEvent(content, type: type);
@@ -227,7 +227,8 @@ class PollSourceImpl implements PollSource {
             event.originServerTs,
       ],
       userId: _client.userID ?? '',
-      userMayRespond: room.canSendEvent(_voteEventType(room)),
+      userMayRespond:
+          !room.isAbandonedDMRoom && room.canSendEvent(_voteEventType(room)),
       votesLoad: votesLoad,
     );
   }
