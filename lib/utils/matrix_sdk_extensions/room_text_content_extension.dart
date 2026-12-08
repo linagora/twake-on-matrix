@@ -2,22 +2,30 @@ import 'package:html_unescape/html_unescape.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/markdown.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/utils/voip/video_call_helper.dart';
 
 extension EventCustomContentExtension on Event {
-  static const Set<String> _textKeys = {
+  static const Set<String> _droppedKeys = {
     'msgtype',
     'body',
     'format',
     'formatted_body',
+    VideoCallHelper.callUrlKey,
+    CallEventTypes.callThreadKey,
   };
 
   static const List<String> _textNamespaces = ['m.', 'org.matrix.msc1767.'];
 
-  Map<String, Object?> get customContent => {
-    for (final MapEntry(:key, :value) in content.entries)
-      if (!_textKeys.contains(key) && !_textNamespaces.any(key.startsWith))
-        key: value,
-  };
+  Map<String, Object?> get customContent {
+    final Map<String, Object?> current =
+        content.tryGetMap<String, Object?>('m.new_content') ?? content;
+    return {
+      for (final MapEntry(:key, :value) in current.entries)
+        if (!_droppedKeys.contains(key) && !_textNamespaces.any(key.startsWith))
+          key: value,
+    };
+  }
 }
 
 extension RoomTextContentExtension on Room {

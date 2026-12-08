@@ -1227,6 +1227,7 @@ class ChatController extends ConsumerState<Chat>
         text: sendController.text.trim(),
         inReplyTo: replyEventNotifier.value,
         editEvent: editEventNotifier.value,
+        editVersion: editEventNotifier.value?.latestVersion(timeline!),
         thread: threadSendTarget,
       ),
     );
