@@ -285,6 +285,72 @@ void main() {
     expect(find.byIcon(Icons.done), findsNothing);
   });
 
+  Future<void> enterGroupName(
+    WidgetTester tester,
+    ChatDetailsEditScreenState controller,
+    String name,
+  ) async {
+    await tester.enterText(
+      find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.controller == controller.groupNameTextEditingController,
+      ),
+      name,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('save_whenTheServerRefusesTheName_showsWhyAndKeepsDone', (
+    tester,
+  ) async {
+    // Arrange
+    when(
+      client.setRoomStateWithKey(roomId, EventTypes.RoomName, '', any),
+    ).thenThrow(
+      MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+    );
+    final controller = await pumpEdit(tester);
+    await enterGroupName(tester, controller, 'Renamed');
+
+    // Act
+    await tester.tap(find.byIcon(Icons.done));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('No permission'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(ProgressDialog), findsNothing);
+    expect(find.byIcon(Icons.done), findsOneWidget);
+  });
+
+  testWidgets('save_blankName_showsWhyAndSendsNothing', (tester) async {
+    // Arrange
+    final controller = await pumpEdit(tester);
+    await enterGroupName(tester, controller, '   ');
+
+    // Act
+    await controller.handleSaveAction(controller.context);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text('This field cannot be blank'),
+      ),
+      findsOneWidget,
+    );
+    verifyNever(
+      client.setRoomStateWithKey(roomId, EventTypes.RoomName, any, any),
+    );
+  });
+
   testWidgets('build_supportChat_hidesLeave', (tester) async {
     // Arrange
     when(client.accountData).thenReturn({

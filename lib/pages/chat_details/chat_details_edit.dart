@@ -249,9 +249,12 @@ class ChatDetailsEditScreenState extends ConsumerState<ChatDetailsEdit>
       _clearImageInMemory();
       isEditedGroupInfoNotifier.value = false;
     } on GroupInfoException catch (e) {
-      if (mounted) {
-        TwakeSnackBar.show(context, e.cause.toLocalizedString(context));
-      }
+      if (!mounted) return;
+      TwakeSnackBar.show(context, switch (e) {
+        InvalidGroupNameException() => L10n.of(context)!.thisFieldCannotBeBlank,
+        SaveGroupInfoException() ||
+        EnableGroupEncryptionException() => e.cause.toLocalizedString(context),
+      });
     } on ProfileException {
       if (mounted) {
         TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);

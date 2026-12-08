@@ -76,7 +76,7 @@ final class GroupInfoDatasourceImpl implements GroupInfoDatasource {
   static Future<T> _guard<T>(String method, Future<T> Function() call) async {
     try {
       return await call();
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().e('GroupInfoDatasourceImpl::$method failed', e, s);
       rethrow;
     }
