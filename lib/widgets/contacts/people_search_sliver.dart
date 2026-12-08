@@ -73,19 +73,8 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         (person.displayName?.toLowerCase().contains(lower) ?? false);
   }
 
-  Widget _header(String text) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
-        child: Text(
-          text,
-          style: LinagoraTextStyle.material().bodyMedium2.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _header(String text) =>
+      SliverToBoxAdapter(child: PeopleSectionHeader(text));
 
   Widget _list(List<Person> people) {
     return SliverList.builder(
@@ -174,6 +163,25 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
             ),
           ),
       ],
+    );
+  }
+}
+
+class PeopleSectionHeader extends StatelessWidget {
+  const PeopleSectionHeader(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Text(
+        text,
+        style: LinagoraTextStyle.material().bodyMedium2.copyWith(
+          color: LinagoraRefColors.material().tertiary[30],
+        ),
+      ),
     );
   }
 }

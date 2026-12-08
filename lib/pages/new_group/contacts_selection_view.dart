@@ -411,7 +411,7 @@ class ContactsSelectionView extends StatelessWidget {
             if (success is PresentationContactsSuccess) {
               final contacts = success.contacts;
               if (controller.isFullScreen) {
-                return _phonebookPeople(contacts);
+                return _phonebookPeople(context, contacts);
               }
               return SliverExpandableList(
                 title: L10n.of(context)!.linagoraContactsCount(contacts.length),
@@ -448,10 +448,25 @@ class ContactsSelectionView extends StatelessWidget {
     );
   }
 
-  Widget _phonebookPeople(List<PresentationContact> contacts) {
+  Widget _phonebookPeople(
+    BuildContext context,
+    List<PresentationContact> contacts,
+  ) {
     final people = contacts
         .where((contact) => contact.matrixId?.isNotEmpty == true)
         .toList();
+    if (people.isEmpty) return const SliverToBoxAdapter();
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PeopleSectionHeader(L10n.of(context)!.contacts),
+        ),
+        _phonebookRows(people),
+      ],
+    );
+  }
+
+  Widget _phonebookRows(List<PresentationContact> people) {
     return ListenableBuilder(
       listenable: controller.selectedContactsMapNotifier,
       builder: (context, _) => SliverList.builder(

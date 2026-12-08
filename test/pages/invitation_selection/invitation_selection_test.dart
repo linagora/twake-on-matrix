@@ -22,7 +22,10 @@ import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.d
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/invitation_selection/invitation_selection.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact_success.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import 'invitation_selection_test.mocks.dart';
@@ -73,11 +76,14 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> openInvitationAndSubmit(WidgetTester tester) async {
+  Future<void> openInvitation(
+    WidgetTester tester, {
+    void Function(Room room)? setUpRoom,
+  }) async {
     final client = MockClient();
-    when(
-      client.getRoomById(_roomId),
-    ).thenReturn(Room(id: _roomId, client: client));
+    final room = Room(id: _roomId, client: client);
+    setUpRoom?.call(room);
+    when(client.getRoomById(_roomId)).thenReturn(room);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
@@ -116,6 +122,10 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openInvitationAndSubmit(WidgetTester tester) async {
+    await openInvitation(tester);
 
     final controller = tester.state<InvitationSelectionController>(
       find.byType(InvitationSelection),
@@ -209,6 +219,81 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('InvitationSelection phone contacts', () {
+    const banned = '@banned:server';
+    const member = '@member:server';
+
+    setUp(() => PlatformInfos.isTestingForIOS = true);
+    tearDown(() => PlatformInfos.isTestingForIOS = false);
+
+    void addMember(Room room, String userId, String membership) {
+      (room.states[EventTypes.RoomMember] ??= {})[userId] = Event(
+        type: EventTypes.RoomMember,
+        content: {'membership': membership},
+        stateKey: userId,
+        senderId: '@admin:server',
+        eventId: '\$$userId',
+        originServerTs: DateTime(2026),
+        room: room,
+      );
+    }
+
+    Future<InvitationSelectionController> showPhoneContact(
+      WidgetTester tester,
+      String matrixId,
+    ) async {
+      await openInvitation(
+        tester,
+        setUpRoom: (room) {
+          room.membership = Membership.invite;
+          addMember(room, banned, 'ban');
+          addMember(room, member, 'join');
+        },
+      );
+      final controller = tester.state<InvitationSelectionController>(
+        find.byType(InvitationSelection),
+      );
+      controller.presentationPhonebookContactNotifier.value = Right(
+        PresentationContactsSuccess(
+          contacts: [PresentationContact(matrixId: matrixId, displayName: 'X')],
+          keyword: '',
+        ),
+      );
+      await tester.pump();
+      return controller;
+    }
+
+    testWidgets('whenBannedIsTapped_explainsAndStaysUnselected', (
+      tester,
+    ) async {
+      final controller = await showPhoneContact(tester, banned);
+
+      await tester.tap(find.byType(PersonPickerRow));
+      await tester.pump();
+
+      expect(
+        find.textContaining('removed by an administrator'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
+    });
+
+    testWidgets('whenAlreadyInTheRoom_isDisabledAndCannotBeSelected', (
+      tester,
+    ) async {
+      final controller = await showPhoneContact(tester, member);
+
+      expect(
+        tester.widget<PersonPickerRow>(find.byType(PersonPickerRow)).enabled,
+        isFalse,
+      );
+      await tester.tap(find.byType(PersonPickerRow));
+      await tester.pump();
+
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
     });
   });
 }
