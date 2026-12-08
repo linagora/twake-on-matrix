@@ -11,6 +11,7 @@ import 'package:twake_chat/pages/chat/events/message_video_upload_content.dart';
 import 'package:twake_chat/pages/chat/events/sending_video_widget.dart';
 import 'package:twake_chat/pages/chat/events/unknown_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
+import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
 import 'package:twake_chat/pages/poll/poll_send_state.dart';
 import 'package:twake_chat/pages/poll/widgets/poll_content.dart';
 import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
@@ -385,6 +386,12 @@ class MessageContent extends StatelessWidget
               return Text(
                 event.callThreadRootText(L10n.of(context)!),
                 style: event.getMessageTextStyle(context),
+              );
+            }
+            if (event.meeting case final meeting?) {
+              return MeetingContent(
+                meeting: meeting,
+                meetBaseUrl: videoCallBaseUrl,
               );
             }
             final videoCallUrl = VideoCallHelper.extractUrl(

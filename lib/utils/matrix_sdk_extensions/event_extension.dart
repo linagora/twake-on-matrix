@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_line.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
+import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/presentation/extensions/call_line_extension.dart';
 import 'package:twake_chat/presentation/extensions/media_thumbnail_extension.dart';
@@ -451,6 +452,10 @@ extension LocalizedBody on Event {
 
   bool canEditEvents(MatrixState? matrix) {
     if (room.isAbandonedDMRoom) return false;
+    if (meeting != null) {
+      return false;
+    }
+
     final isAuthoredByCurrentClient = clientsInRoom(
       matrix,
     ).any((cl) => senderId == cl!.userID);
@@ -685,6 +690,17 @@ extension FutureEventExtension on Event {
   CallLine? get callLine => type == CallEventTypes.callLine && !redacted
       ? CallLine.fromContent(content, isOwn: senderId == room.client.userID)
       : null;
+
+  Meeting? get meeting =>
+      type == EventTypes.Message &&
+          messageType == MessageTypes.Text &&
+          !redacted
+      ? Meeting.fromContent(_latestContent[Meeting.contentKey])
+      : null;
+
+  Map<String, Object?> get _latestContent =>
+      content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
+      content;
 
   String? get fileCaption {
     final shownFilename = _shownContent.tryGet<String>('filename');

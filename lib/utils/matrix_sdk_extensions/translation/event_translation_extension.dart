@@ -11,7 +11,10 @@ extension EventTranslation on Event {
   );
 
   MessageTextKind get _textKind {
-    if (redacted || type != EventTypes.Message || isCallThreadRoot) {
+    if (redacted ||
+        type != EventTypes.Message ||
+        isCallThreadRoot ||
+        meeting != null) {
       return MessageTextKind.other;
     }
     return switch (messageType) {

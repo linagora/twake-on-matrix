@@ -4568,5 +4568,15 @@
   "@mobileNotifications": {
     "type": "text",
     "placeholders": {}
+  },
+  "meetingJoin": "Join",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "See in your Calendar",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
   }
 }

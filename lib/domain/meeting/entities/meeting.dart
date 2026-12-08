@@ -1,0 +1,70 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'meeting.freezed.dart';
+
+@freezed
+abstract class Meeting with _$Meeting {
+  const Meeting._();
+
+  const factory Meeting({
+    required String title,
+    required DateTime start,
+    required DateTime end,
+    required bool isAllDay,
+    Uri? videoConferenceUrl,
+    Uri? calendarUrl,
+  }) = _Meeting;
+
+  static const contentKey = 'app.twake.chat.meeting';
+
+  static const _maxTitleLength = 200;
+
+  static final _whitespace = RegExp(r'\s+');
+
+  static final _isoDate = RegExp(
+    r'^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])'
+    r'(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$',
+  );
+
+  static Meeting? fromContent(Object? content) {
+    if (content is! Map) return null;
+    final title = content['title'];
+    final isAllDay = content['all_day'] == true;
+    final start = _dateOf(content['start'], isAllDay: isAllDay);
+    final end = _dateOf(content['end'], isAllDay: isAllDay);
+    if (title is! String || start == null || end == null) return null;
+    if (start.isAfter(end)) return null;
+    return Meeting(
+      title: _oneLine(title),
+      start: start,
+      end: end,
+      isAllDay: isAllDay,
+      videoConferenceUrl: _webLinkOf(content['video_conference_url']),
+      calendarUrl: _webLinkOf(content['url']),
+    );
+  }
+
+  bool isJoinOnOrigin(String? baseUrl) {
+    final link = videoConferenceUrl;
+    final base = _webLinkOf(baseUrl);
+    return link != null && base != null && link.origin == base.origin;
+  }
+
+  static String _oneLine(String title) => String.fromCharCodes(
+    title.replaceAll(_whitespace, ' ').trim().runes.take(_maxTitleLength),
+  );
+
+  static DateTime? _dateOf(Object? value, {required bool isAllDay}) {
+    if (value is! String || !_isoDate.hasMatch(value)) return null;
+    final date = DateTime.tryParse(value);
+    if (date == null || !isAllDay || date.isUtc) return date;
+    return DateTime.utc(date.year, date.month, date.day);
+  }
+
+  static Uri? _webLinkOf(Object? value) {
+    if (value is! String) return null;
+    final link = Uri.tryParse(value);
+    if (link == null || link.host.isEmpty) return null;
+    return link.isScheme('https') || link.isScheme('http') ? link : null;
+  }
+}
