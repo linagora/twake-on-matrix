@@ -75,12 +75,18 @@ class _Room extends Room {
 
 /// One cached message; older ones come from [history], from the server.
 class _Timeline extends Timeline {
-  _Timeline(Room room, void Function()? onUpdate, {this.history})
-    : super(
-        room: room,
-        chunk: TimelineChunk(events: [_message(room, r'$first', 'Hello')]),
-        onUpdate: onUpdate,
-      );
+  _Timeline(
+    Room room,
+    void Function()? onUpdate, {
+    this.history,
+    bool cached = true,
+  }) : super(
+         room: room,
+         chunk: TimelineChunk(
+           events: [if (cached) _message(room, r'$first', 'Hello')],
+         ),
+         onUpdate: onUpdate,
+       );
 
   final Future<void>? history;
 
@@ -246,7 +252,8 @@ void main() {
     await closeChat(tester);
   });
 
-  testWidgets('a room still loading after 30 s offers Retry', (tester) async {
+  testWidgets('a room still loading after 30 s keeps its cached messages '
+      'under a Retry banner', (tester) async {
     final history = Completer<void>();
     client.room.load = (room, onUpdate) async =>
         _Timeline(room, onUpdate, history: history.future);
@@ -257,8 +264,32 @@ void main() {
     expect(retryButton(tester), findsNothing);
 
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
     expect(find.byType(ChatLoadingView), findsNothing);
-    expect(find.text(l10n(tester).chatLoadingTooLong), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text(l10n(tester).chatCouldNotBeRefreshed), findsOneWidget);
+    expect(retryButton(tester), findsOneWidget);
+    expect(find.text(l10n(tester).chatNeedsConnection), findsNothing);
+
+    history.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text(l10n(tester).chatCouldNotBeRefreshed), findsNothing);
+    await closeChat(tester);
+  });
+
+  testWidgets('a room with nothing cached still loading after 30 s shows the '
+      'failure view', (tester) async {
+    final history = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: history.future, cached: false);
+    await openChat(tester);
+
+    await tester.pump(const Duration(seconds: 30));
+
+    expect(find.byType(ChatLoadingView), findsNothing);
+    expect(find.text(l10n(tester).chatNeedsConnection), findsOneWidget);
+    expect(find.text(l10n(tester).chatCouldNotBeRefreshed), findsNothing);
     expect(retryButton(tester), findsOneWidget);
 
     history.complete();

@@ -109,9 +109,9 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                           valueListenable:
                               controller.openingChatViewStateNotifier,
                           builder: (context, viewState, __) {
-                            if (viewState is ViewEventListFailure) {
+                            if (viewState is ViewEventListFailure &&
+                                !viewState.hasCachedEvents) {
                               return ChatLoadFailureView(
-                                hasCachedEvents: viewState.hasCachedEvents,
                                 onRetry: controller.retryLoadTimeline,
                               );
                             }
@@ -119,9 +119,11 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                                 viewState is ViewEventListLoading ||
                                 controller.timeline == null;
                             final showsList =
-                                !isLoading && viewState is ViewEventListSuccess;
+                                !isLoading &&
+                                (viewState is ViewEventListSuccess ||
+                                    viewState is ViewEventListFailure);
                             // Keeps the same skeleton up while the list lays out hidden.
-                            return Stack(
+                            final content = Stack(
                               children: [
                                 if (showsList)
                                   Opacity(
@@ -146,6 +148,20 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                                     isDirectChat:
                                         controller.room?.isDirectChat == true,
                                   ),
+                              ],
+                            );
+                            if (viewState is! ViewEventListFailure) {
+                              return content;
+                            }
+                            final l10n = L10n.of(context)!;
+                            return Column(
+                              children: [
+                                LinagoraBanner(
+                                  message: l10n.chatCouldNotBeRefreshed,
+                                  actionLabel: l10n.retry,
+                                  onActionPressed: controller.retryLoadTimeline,
+                                ),
+                                Expanded(child: content),
                               ],
                             );
                           },
