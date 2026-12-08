@@ -113,6 +113,16 @@ void main() {
     });
   }
 
+  test('keeps only the days of an all-day meeting', () {
+    final meeting = read({
+      'all_day': true,
+      'start': '2026-11-21T00:00:00Z',
+      'end': '2026-11-22T00:00:01Z',
+    })!;
+
+    expect(meeting.end, DateTime.utc(2026, 11, 22));
+  });
+
   for (final link in <Object?>[
     null,
     3,

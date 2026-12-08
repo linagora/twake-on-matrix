@@ -389,9 +389,12 @@ class MessageContent extends StatelessWidget
               );
             }
             if (event.meeting case final meeting?) {
-              return MeetingContent(
-                meeting: meeting,
-                meetBaseUrl: videoCallBaseUrl,
+              return AbsorbPointer(
+                absorbing: onTapPreview == null && onTapSelectMode != null,
+                child: MeetingContent(
+                  meeting: meeting,
+                  meetBaseUrl: videoCallBaseUrl,
+                ),
               );
             }
             final videoCallUrl = VideoCallHelper.extractUrl(

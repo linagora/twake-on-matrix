@@ -13,6 +13,7 @@ import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/translation/entities/translatable_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
+import 'package:twake_chat/pages/chat/events/message/message_container.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message_content.dart';
 import 'package:twake_chat/pages/chat/events/message_time.dart';
@@ -110,6 +111,7 @@ void main() {
     String? meetBaseUrl = meetUrl,
     Locale locale = const Locale('en'),
     double width = 600,
+    bool use24Hour = false,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -117,6 +119,12 @@ void main() {
         locale: locale,
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(alwaysUse24HourFormat: use24Hour),
+          child: child!,
+        ),
         home: Scaffold(
           body: SingleChildScrollView(
             child: SizedBox(
@@ -200,6 +208,38 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('follows the 24-hour setting of the device', (tester) async {
+    await pump(
+      tester,
+      message(
+        key: meeting({'start': readerTime(12, 14), 'end': readerTime(12, 15)}),
+      ),
+      use24Hour: true,
+    );
+
+    expect(
+      find.text('Thursday, November 12, 2026 · 14:00 – 15:00'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('gives one date for an all-day meeting ending past midnight', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      message(
+        key: meeting({
+          'all_day': true,
+          'start': '2026-11-21T00:00:00Z',
+          'end': '2026-11-22T00:00:01Z',
+        }),
+      ),
+    );
+
+    expect(find.text('Saturday, November 21, 2026'), findsOneWidget);
   });
 
   testWidgets('gives one date for an all-day meeting of one day', (
@@ -405,6 +445,77 @@ void main() {
     await tester.pump(const Duration(minutes: 1));
   });
 
+  for (final selectMode in [true, false]) {
+    testWidgets(
+      'acts on a tap only out of selection (selecting: $selectMode)',
+      (tester) async {
+        final copied = <Object?>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') copied.add(call.arguments);
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        final event = message();
+        var selections = 0;
+        final content = MessageContentBuilder(
+          event: event,
+          selectMode: selectMode,
+          onSelect: (_) => selections++,
+          timeline: Timeline(
+            room: event.room,
+            chunk: TimelineChunk(events: [event]),
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData(
+                extensions: [LinagoraTextThemeExtension.material()],
+              ),
+              locale: const Locale('en'),
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: MessageContainer(
+                    event: event,
+                    selected: false,
+                    selectMode: selectMode,
+                    onSelect: (_) => selections++,
+                    row: Align(alignment: Alignment.centerLeft, child: content),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(find.text('Copy link'), warnIfMissed: false);
+        await tester.pump(const Duration(seconds: 5));
+
+        expect(copied, hasLength(selectMode ? 0 : 1));
+        expect(selections, selectMode ? 1 : 0);
+        for (final label in ['meet.example.com', 'See in your Calendar']) {
+          expect(
+            find.text(label).hitTestable().evaluate(),
+            hasLength(selectMode ? 0 : 1),
+          );
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(minutes: 1));
+      },
+    );
+  }
+
   group('is a meeting', () {
     test('only as an m.text', () {
       expect(message().meeting, isNotNull);
@@ -541,6 +652,56 @@ void main() {
     );
     expect(message().translatableMessage.isTranslatable, isFalse);
   });
+
+  for (final (change, newKey) in [
+    ('moved', {'title': 'Moved'}),
+    ('removed', null),
+  ]) {
+    test('forwards the latest edit of a reply, meeting $change', () {
+      final original = message(
+        extra: {
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': r'$other'},
+          },
+        },
+      );
+      final edit = Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': '* edited',
+          'm.new_content': {
+            'msgtype': MessageTypes.Text,
+            'body': 'edited',
+            if (newKey != null) Meeting.contentKey: meeting(newKey),
+          },
+          'm.relates_to': {
+            'rel_type': RelationshipTypes.edit,
+            'event_id': original.eventId,
+          },
+        },
+        eventId: r'$edit',
+        senderId: original.senderId,
+        originServerTs: DateTime.utc(2026, 11, 2),
+        room: original.room,
+      );
+
+      final forwarded = original
+          .getDisplayEventWithoutEditEvent(
+            Timeline(
+              room: original.room,
+              chunk: TimelineChunk(events: [edit, original]),
+            ),
+          )
+          .formatContentForwards();
+
+      expect(
+        forwarded[Meeting.contentKey],
+        newKey == null ? isNull : meeting(newKey),
+      );
+      expect(forwarded.containsKey(Meeting.contentKey), newKey != null);
+    });
+  }
 
   test('keeps its card when forwarded', () {
     final forwarded = message(

@@ -57,7 +57,7 @@ abstract class Meeting with _$Meeting {
   static DateTime? _dateOf(Object? value, {required bool isAllDay}) {
     if (value is! String || !_isoDate.hasMatch(value)) return null;
     final date = DateTime.tryParse(value);
-    if (date == null || !isAllDay || date.isUtc) return date;
+    if (date == null || !isAllDay) return date;
     return DateTime.utc(date.year, date.month, date.day);
   }
 
