@@ -23,9 +23,9 @@ final Map<String, MatrixFile> _globalSendingFilePlaceholders = {};
 extension RoomExtension on Room {
   static const _kRefreshingLastEventType = 'com.famedly.refreshing_last_event';
 
-  bool get isFeed =>
-      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type') ==
-      FeedConfig.roomType;
+  bool get isFeed => FeedConfig.roomTypes.contains(
+    getState(EventTypes.RoomCreate)?.content.tryGet<String>('type'),
+  );
 
   // ignore: library_private_types_in_public_api
   Map<String, MatrixFile> get sendingFilePlaceholders =>

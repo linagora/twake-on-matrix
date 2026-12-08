@@ -297,6 +297,18 @@ void main() {
       },
     );
 
+    test('fetchDirectory_whenWebBroadcast_isAFeed', () async {
+      stubDirectory({
+        null: QueryPublicRoomsResponse(
+          chunk: [chunk('!w', roomType: 'app.twake.chat.page')],
+        ),
+      });
+
+      final rooms = await datasource.fetchDirectory(limit: 1000).first;
+
+      expect(rooms.single.kind, PublicRoomKind.feed);
+    });
+
     test('fetchDirectory_always_mapsKindAccessAndName', () async {
       // Arrange
       stubDirectory({
