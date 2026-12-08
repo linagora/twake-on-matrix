@@ -72,6 +72,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
   String? _joinedRoomId;
   Future<void> Function()? _resendMembership;
   Future<void>? _restarting;
+  Future<void>? _leaving;
   var _session = 0;
   Timer? _restartTimer;
   CallMembershipExtender? _extender;
@@ -176,6 +177,8 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     _joinedRoomId = join.room.id;
     // A ring of an earlier call that left no line must not end this one.
     _outgoing.forget(join.room);
+    // A leave already sent may land after this membership otherwise.
+    await _leaving;
     await _scheduleDelayedLeave(slot);
     final String eventId;
     try {
@@ -310,7 +313,9 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     }
     if (delayId != null) {
       try {
-        await _client.manageDelayedEvent(delayId, DelayedEventAction.send);
+        await _sendingLeave(
+          _client.manageDelayedEvent(delayId, DelayedEventAction.send),
+        );
         return;
       } on Exception catch (error, stackTrace) {
         Logs().w('MatrixRtcDatasource: delayed leave', error, stackTrace);
@@ -319,10 +324,18 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     if (_joinedRoomId == call.id) return;
     final room = _room(call);
     try {
-      await _write(_ownSlot(room), {});
+      await _sendingLeave(_write(_ownSlot(room), {}));
     } on Exception catch (error) {
       throw CallMembershipFailedException(cause: error);
     }
+  }
+
+  Future<T> _sendingLeave<T>(Future<T> request) {
+    final leaving = _leaving = request.then<void>((_) {}, onError: (_) {});
+    leaving.whenComplete(() {
+      if (_leaving == leaving) _leaving = null;
+    }).ignore();
+    return request;
   }
 
   @override

@@ -296,6 +296,32 @@ void main() {
     },
   );
 
+  test('joinMembership_whileTheLeaveIsSent_writesTheMembershipAfterIt', () {
+    fakeAsync((async) {
+      // Arrange
+      final client = _FakeClient();
+      final datasource = MatrixRtcDatasourceImpl(client);
+      datasource.joinMembership(_join);
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 6));
+      final hold = client.holdDelayedSend = Completer<void>();
+      datasource.leaveMembership(_room).ignore();
+      async.flushMicrotasks();
+
+      // Act
+      datasource.joinMembership(_join).ignore();
+      async.flushMicrotasks();
+      final timelineDuringTheLeave = [...client.timeline];
+      hold.complete();
+      async.flushMicrotasks();
+
+      // Assert
+      expect(timelineDuringTheLeave.last, 'send delay-2');
+      expect(client.timeline.last, 'membership');
+      datasource.dispose();
+    });
+  });
+
   test(
     'leaveMembership_whenTheRoomIsJoinedAgainMeanwhile_keepsTheNewMembership',
     () {
