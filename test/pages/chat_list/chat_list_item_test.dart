@@ -26,12 +26,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show ListItemStyle, TwakeUiColors;
+    show LinagoraTextThemeExtension, TwakeUiColors;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
+import '../../utils/app_theme.dart';
 import 'chat_list_item_test.mocks.dart';
 
 MockRoom buildRoom({required String name, String id = '!room:server.tld'}) {
@@ -391,28 +392,43 @@ void main() {
       });
     }
 
-    testWidgets('the summary is grey like the subtitle of the other rows', (
-      tester,
-    ) async {
-      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('the summary is in the secondary text colour of the $mode '
+          'theme, in the body size of the other rows', (tester) async {
+        final theme = await appThemeOf(tester, brightness);
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4),
+          brightness: brightness,
+        );
 
-      final subtitle = ListItemStyle.subtitleTextStyle();
-      final rooms = _paintedStyleOf(tester, '4 rooms');
-      expect(rooms?.color, subtitle.color);
-      expect(rooms?.fontWeight, subtitle.fontWeight);
-      expect(rooms?.fontSize, subtitle.fontSize);
-    });
+        final rooms = _paintedStyleOf(tester, '4 rooms');
+        expect(rooms?.color, tokens.text.secondary);
+        expect(rooms?.fontWeight, theme.textTheme.bodyMedium?.fontWeight);
+        expect(rooms?.fontSize, theme.textTheme.bodyMedium?.fontSize);
+      });
 
-    testWidgets('the name of a space is drawn like the title of the other '
-        'rows', (tester) async {
-      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+      testWidgets('the name of a space is in the primary text colour of the '
+          '$mode theme, in the title size of the other rows', (tester) async {
+        final theme = await appThemeOf(tester, brightness);
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4),
+          brightness: brightness,
+        );
 
-      final title = ListItemStyle.titleTextStyle();
-      final name = _paintedStyleOf(tester, 'Team');
-      expect(name?.color, title.color);
-      expect(name?.fontWeight, title.fontWeight);
-      expect(name?.fontSize, title.fontSize);
-    });
+        final title = theme
+            .extension<LinagoraTextThemeExtension>()!
+            .bodyMedium2;
+        final name = _paintedStyleOf(tester, 'Team');
+        expect(name?.color, tokens.text.primary);
+        expect(name?.fontWeight, title.fontWeight);
+        expect(name?.fontSize, title.fontSize);
+      });
+    }
 
     testWidgets('a pinned space shows its pin just after its name, with the '
         'gap of the read icon', (tester) async {
