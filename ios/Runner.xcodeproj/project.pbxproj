@@ -83,9 +83,11 @@
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		78A318222AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A318212AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		7A1E0C0B2EC00A0000A1B2C3 /* NSEHTTPSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E0C0A2EC00A0000A1B2C3 /* NSEHTTPSession.swift */; };
+		7A1E0C0D2EC00A0000A1B2C3 /* CallRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1E0C0C2EC00A0000A1B2C3 /* CallRing.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		A17B5E012F0A000100C0FFEE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A17B5E002F0A000100C0FFEE /* PrivacyInfo.xcprivacy */; };
+		A17B5E032F0A000100C0FFEE /* call_ring.caf in Resources */ = {isa = PBXBuildFile; fileRef = A17B5E022F0A000100C0FFEE /* call_ring.caf */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		9DD3C77FE6E5BC93EBB74B9B /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9E56EDEFDF5E80EC249CC3D1 /* Pods_Runner.framework */; };
 		BFAFBF10F46278BD299EF140 /* Pods_TwakeShareExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EBBBA252C72E678A22B7A13B /* Pods_TwakeShareExtension.framework */; };
@@ -295,6 +297,7 @@
 		7837EAD849F49A2EB4BE40E7 /* Pods-Runner-RunnerUITests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner-RunnerUITests.profile.xcconfig"; path = "Target Support Files/Pods-Runner-RunnerUITests/Pods-Runner-RunnerUITests.profile.xcconfig"; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7A1E0C0A2EC00A0000A1B2C3 /* NSEHTTPSession.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = NSEHTTPSession.swift; sourceTree = "<group>"; };
+		7A1E0C0C2EC00A0000A1B2C3 /* CallRing.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CallRing.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		8FF85FAFBCD5A68C48793DEA /* Pods-TwakeShareExtension.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TwakeShareExtension.profile.xcconfig"; path = "Target Support Files/Pods-TwakeShareExtension/Pods-TwakeShareExtension.profile.xcconfig"; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
@@ -303,6 +306,7 @@
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A17B5E002F0A000100C0FFEE /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A17B5E022F0A000100C0FFEE /* call_ring.caf */ = {isa = PBXFileReference; lastKnownFileType = audio.caf; path = call_ring.caf; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9E56EDEFDF5E80EC249CC3D1 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -461,6 +465,7 @@
 				06EA9C542B21CF0100351529 /* Other */,
 				06EA9C5A2B21CF0100351529 /* NotificationServiceExtension.swift */,
 				06EA9C5B2B21CF0100351529 /* NotificationContentBuilder.swift */,
+				7A1E0C0C2EC00A0000A1B2C3 /* CallRing.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -541,6 +546,7 @@
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				A17B5E002F0A000100C0FFEE /* PrivacyInfo.xcprivacy */,
+				A17B5E022F0A000100C0FFEE /* call_ring.caf */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
@@ -805,6 +811,7 @@
 				C149567C25C7274F00A16396 /* GoogleService-Info.plist in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				A17B5E012F0A000100C0FFEE /* PrivacyInfo.xcprivacy in Resources */,
+				A17B5E032F0A000100C0FFEE /* call_ring.caf in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1007,6 +1014,7 @@
 				06EA9C672B21CF0100351529 /* Assets.swift in Sources */,
 				06EA9C9D2B21CF0100351529 /* MXLogger.swift in Sources */,
 				06EA9C962B21CF0100351529 /* NotificationContentBuilder.swift in Sources */,
+				7A1E0C0D2EC00A0000A1B2C3 /* CallRing.swift in Sources */,
 				06EA9C832B21CF0100351529 /* RoomMessageEventStringBuilder.swift in Sources */,
 				06EA9C802B21CF0100351529 /* AttributedStringBuilder.swift in Sources */,
 				06EA9C942B21CF0100351529 /* NSELogger.swift in Sources */,

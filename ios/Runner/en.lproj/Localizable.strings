@@ -1,5 +1,7 @@
 "newMessageInTwake" = "You have a new message";
 "newEncryptedMessageInTwake" = "You have a new encrypted message";
+"callIsCallingYou" = "is calling you";
+"callIsCallingYouIn" = "is calling you in %@";
 "Notification" = "Notification";
 "a11y_delete" = "Delete";
 "a11y_hide_password" = "Hide password";
