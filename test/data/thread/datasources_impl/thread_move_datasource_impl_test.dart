@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
@@ -69,6 +71,7 @@ void main() {
     when(client.database).thenReturn(database);
     when(client.generateUniqueTransactionId()).thenReturn(generatedTxid);
     when(client.onCancelSendEvent).thenReturn(CachedStreamController());
+    when(client.onSyncStatus).thenReturn(CachedStreamController());
     when(client.getRoomById(roomId)).thenReturn(room);
     datasource = ThreadMoveDatasourceImpl(client);
   });
@@ -170,6 +173,71 @@ void main() {
   group('sendCopyToThread', () {
     Future<void> send(Map<String, Object?> content) => datasource
         .sendCopyToThread(reply, threadRootId: rootId, content: content);
+
+    test(
+      'sendCopyToThread_whenTheServerCannotBeReached_failsWithoutSending',
+      () async {
+        when(client.onSyncStatus).thenReturn(
+          CachedStreamController(
+            SyncStatusUpdate(
+              SyncStatus.error,
+              error: SdkError(
+                exception: SyncConnectionException(
+                  const SocketException('Network is unreachable'),
+                ),
+              ),
+            ),
+          ),
+        );
+        givenEvent(eventOf(rootId));
+        givenSendReturns(r'$copy');
+
+        await expectLater(
+          send({'msgtype': 'm.text', 'body': 'hi'}),
+          throwsA(isA<ThreadMessageNotSentException>()),
+        );
+        verifyNever(
+          room.sendEvent(
+            any,
+            txid: anyNamed('txid'),
+            threadRootEventId: anyNamed('threadRootEventId'),
+            threadLastEventId: anyNamed('threadLastEventId'),
+          ),
+        );
+      },
+    );
+
+    test(
+      'sendCopyToThread_whenTheLastSyncFailedOnTheServer_stillSends',
+      () async {
+        when(client.onSyncStatus).thenReturn(
+          CachedStreamController(
+            SyncStatusUpdate(
+              SyncStatus.error,
+              error: SdkError(
+                exception: MatrixException.fromJson({
+                  'errcode': 'M_UNKNOWN',
+                  'error': 'boom',
+                }),
+              ),
+            ),
+          ),
+        );
+        givenEvent(eventOf(rootId));
+        givenSendReturns(r'$copy');
+
+        await send({'msgtype': 'm.text', 'body': 'hi'});
+
+        verify(
+          room.sendEvent(
+            any,
+            txid: txid,
+            threadRootEventId: rootId,
+            threadLastEventId: rootId,
+          ),
+        );
+      },
+    );
 
     test('sendCopyToThread_sendsTheMessageAsItReadsIntoTheThread', () async {
       givenEvent(eventOf(rootId));
