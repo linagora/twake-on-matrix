@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
@@ -44,7 +46,12 @@ class TwakeSnackBar {
     ScaffoldMessengerState messenger,
     ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast,
   ) {
-    if (identical(toast, _latest)) messenger.clearSnackBars();
+    // Without animations this rebuilds at once, which a locked tree refuses.
+    scheduleMicrotask(() {
+      if (messenger.mounted && identical(toast, _latest)) {
+        messenger.clearSnackBars();
+      }
+    });
   }
 
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(

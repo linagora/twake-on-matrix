@@ -103,6 +103,24 @@ void main() {
     expect(find.text(_said), findsNothing);
   });
 
+  testWidgets('the explanation goes away with the welcome screen when '
+      'animations are off', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final onWelcome = ValueNotifier(true);
+    addTearDown(onWelcome.dispose);
+    await _pumpWelcome(tester, ended: true, onWelcome: onWelcome);
+    expect(find.text(_said), findsOneWidget);
+
+    onWelcome.value = false;
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('signed in'), findsOneWidget);
+    expect(find.text(_said), findsNothing);
+  });
+
   testWidgets('a later toast stays when the welcome screen goes away', (
     tester,
   ) async {
