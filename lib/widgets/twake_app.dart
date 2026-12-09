@@ -86,21 +86,15 @@ class TwakeAppState extends State<TwakeApp> {
       builder: (context, themeMode, primaryColor) => ValueListenableBuilder(
         valueListenable: LocalizationService.currentLocale,
         builder: (context, local, _) {
+          final themes = TwakeThemes.buildThemes(context, primaryColor);
           return MaterialApp.router(
             restorationScopeId: 'Twake',
             title: AppConfig.applicationName,
             debugShowCheckedModeBanner: false,
             themeMode: themeMode,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
-            darkTheme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: themes.light,
+            darkTheme:
+                themes.light, // dark goes live in the theme-choice commit
             scrollBehavior: CustomScrollBehavior(),
             localizationsDelegates: const [
               LocaleNamesLocalizationsDelegate(),
