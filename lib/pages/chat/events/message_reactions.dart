@@ -149,12 +149,14 @@ class ReactionsList extends StatelessWidget {
                 image: r.customEmojiImage,
                 count: count,
                 semanticLabel: semanticLabel,
+                selected: r.reacted,
                 onTap: onTap,
               )
             : LinagoraReactionChip(
                 emoji: r.key,
                 count: count,
                 semanticLabel: semanticLabel,
+                selected: r.reacted,
                 onTap: onTap,
               );
       }).toList(),
