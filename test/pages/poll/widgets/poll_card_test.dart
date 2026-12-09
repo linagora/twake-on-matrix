@@ -12,7 +12,8 @@ import 'poll_test_app.dart';
 
 const _f = PollFixtures();
 const _tally = PollTally();
-final _rows = PollStyle.light;
+PollStyle _rows(WidgetTester tester) =>
+    PollStyle.of(tester.element(find.byType(PollCard)));
 
 Future<List<String>> _pump(
   WidgetTester tester,
@@ -140,8 +141,8 @@ Future<void> _cannotVote(WidgetTester tester) async {
 Future<void> _chosenColors(WidgetTester tester) async {
   await _pump(tester, _read(responses: _myVote('sushi')));
   await tester.pumpAndSettle();
-  expect(_optionColor(tester, 'sushi'), _rows.rows.chosen.background);
-  expect(_optionColor(tester, 'pizza'), _rows.rows.idle.background);
+  expect(_optionColor(tester, 'sushi'), _rows(tester).rows.chosen.background);
+  expect(_optionColor(tester, 'pizza'), _rows(tester).rows.idle.background);
 }
 
 Future<void> _check(WidgetTester tester) async {
@@ -181,7 +182,7 @@ Future<void> _reduced(WidgetTester tester) async {
   await _pump(tester, _read(), reduceMotion: true);
   await _pump(tester, _read(responses: _myVote('sushi')), reduceMotion: true);
   await tester.pump();
-  expect(_optionColor(tester, 'sushi'), _rows.rows.chosen.background);
+  expect(_optionColor(tester, 'sushi'), _rows(tester).rows.chosen.background);
 }
 
 Poll _withVotesLoad(PollVotesLoad votesLoad) => _tally.read(
