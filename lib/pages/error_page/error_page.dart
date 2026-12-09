@@ -11,11 +11,7 @@ class ErrorPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       // Add invisible appbar to make status bar on Android tablets bright.
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        elevation: 0,
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      ),
+      appBar: AppBar(automaticallyImplyLeading: false, elevation: 0),
       extendBodyBehindAppBar: true,
       body: Center(
         child: Column(

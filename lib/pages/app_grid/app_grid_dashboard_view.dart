@@ -8,6 +8,7 @@ import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class AppGridDashboardView extends StatelessWidget {
@@ -37,7 +38,7 @@ class AppGridDashboardView extends StatelessWidget {
               child: MouseRegion(
                 cursor: SystemMouseCursors.click,
                 onEnter: (_) => controller.hoverColorAppHelp.value =
-                    AppGridDashboardViewStyle.hoverColor,
+                    TwakeUiColors.of(context).action.hover,
                 onExit: (_) {
                   controller.hoverColorAppHelp.value = Colors.transparent;
                 },
@@ -87,7 +88,7 @@ class AppGridDashboardView extends StatelessWidget {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.click,
                   onEnter: (_) => controller.hoverColorAppGrid.value =
-                      AppGridDashboardViewStyle.hoverColor,
+                      TwakeUiColors.of(context).action.hover,
                   onExit: (_) {
                     if (!isOpenAppGridDashboard) {
                       controller.hoverColorAppGrid.value = Colors.transparent;

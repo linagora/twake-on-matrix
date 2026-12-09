@@ -11,13 +11,11 @@ class KeyVerificationSasStyle {
 
   static const double spinnerSize = 68;
   static Color spinnerColor(BuildContext context) =>
-      LinagoraSysColors.material().outlineVariant;
+      Theme.of(context).colorScheme.outlineVariant;
 
   static const EdgeInsets headingPadding = EdgeInsets.all(LinagoraSpacing.base);
 
   static const double emojiFontSize = 32;
-
-  static Color get titleColor => LinagoraSysColors.material().onSurface;
 
   static Color primaryColor(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
@@ -52,6 +50,6 @@ class KeyVerificationSasStyle {
 
   static TextStyle recoveryKeyLabelStyle(BuildContext context) =>
       LinagoraTextTheme.material().labelSmall!.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       );
 }

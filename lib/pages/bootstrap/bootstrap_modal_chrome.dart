@@ -2,7 +2,6 @@ import 'package:twake_chat/pages/bootstrap/verify_device_view_style.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 /// Wraps [content] in the web centered-modal chrome on wide screens and the
 /// mobile bottom-sheet chrome on narrow ones — shared by every step of the
@@ -244,9 +243,7 @@ class _DragHandle extends StatelessWidget {
       width: VerifyDeviceViewStyle.dragHandleWidth,
       height: VerifyDeviceViewStyle.dragHandleHeight,
       decoration: BoxDecoration(
-        color: LinagoraStateLayer(
-          Theme.of(context).colorScheme.surfaceTint,
-        ).opacityLayer3,
+        color: Theme.of(context).colorScheme.outlineVariant,
         borderRadius: BorderRadius.circular(
           VerifyDeviceViewStyle.dragHandleHeight,
         ),
