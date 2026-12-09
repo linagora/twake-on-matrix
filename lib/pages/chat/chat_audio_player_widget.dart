@@ -7,7 +7,9 @@ import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/exception/logged_out_during_download_exception.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/audio_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -105,6 +107,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                     '',
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Row(
                               children: [
                                 InkWell(
@@ -285,7 +288,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
   }
 }
 
-/// Private widget to display sender name and audio duration.
+/// The file name for an audio file, the sender for a voice message.
 class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
   final Event event;
   final String duration;
@@ -297,6 +300,24 @@ class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: LinagoraRefColors.material().neutral[50],
+    );
+    if (!event.showsWaveform) {
+      return Row(
+        children: [
+          Flexible(
+            child: Text(
+              event.filename,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text('  $duration', style: style),
+        ],
+      );
+    }
     return FutureBuilder<User?>(
       future: event.fetchSenderUser(),
       builder: (context, snapshot) {
@@ -305,9 +326,7 @@ class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
             event.senderFromMemoryOrFallback.calcDisplayname();
         return Text(
           "${displayName.shortenDisplayName(maxCharacters: DisplayNameWidget.maxCharactersDisplayNameBubble)}  $duration",
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: LinagoraRefColors.material().neutral[50],
-          ),
+          style: style,
           maxLines: 1,
           overflow: TextOverflow.clip,
         );
