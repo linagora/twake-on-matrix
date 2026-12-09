@@ -4,7 +4,6 @@ import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_mut
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_search_action.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_share_action.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class ChatDetailsGroupActionsView extends StatelessWidget {
@@ -28,13 +27,12 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
     final textTheme = Theme.of(context).textTheme;
 
     // When there is no mute notifier (e.g. DMs) build the action list
     // directly; otherwise listen to the notifier so the mute icon updates.
     if (muteNotifier == null) {
-      return _buildActions(context, sysColor, textTheme, [
+      return _buildActions(context, textTheme, [
         ?_messageAction,
         ?_searchAction,
         ?_shareAction,
@@ -54,7 +52,7 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
           ?_shareAction,
         ];
 
-        return _buildActions(context, sysColor, textTheme, actions);
+        return _buildActions(context, textTheme, actions);
       },
     );
   }
@@ -80,7 +78,6 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
 
   Widget _buildActions(
     BuildContext context,
-    LinagoraSysColors sysColor,
     TextTheme textTheme,
     List<ChatDetailsGroupAction> actions,
   ) {
@@ -101,9 +98,8 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
               padding: padding,
               child: Material(
                 borderRadius: BorderRadius.circular(8),
-                color: sysColor.onPrimary.withValues(
-                  alpha: 1 - animationController.value * 0.8,
-                ),
+                color: Theme.of(context).colorScheme.surfaceContainerLowest
+                    .withValues(alpha: 1 - animationController.value * 0.8),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
                   onTap: actions[index].onTap,
@@ -119,8 +115,8 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
                           actions[index].icon,
                           size: 24,
                           color: ColorTween(
-                            begin: sysColor.primary,
-                            end: sysColor.onPrimary,
+                            begin: Theme.of(context).colorScheme.primary,
+                            end: Colors.white,
                           ).transform(animationController.value),
                         ),
                         const SizedBox(height: 8),
@@ -128,8 +124,8 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
                           actions[index].getTitle(context),
                           style: textTheme.labelSmall?.copyWith(
                             color: ColorTween(
-                              begin: sysColor.onSurface,
-                              end: sysColor.onPrimary,
+                              begin: Theme.of(context).colorScheme.onSurface,
+                              end: Colors.white,
                             ).transform(animationController.value),
                           ),
                         ),

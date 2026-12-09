@@ -5,7 +5,6 @@ import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_
 import 'package:twake_chat/presentation/model/chat/downloading_state_presentation_model.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatDetailsFilesView extends StatelessWidget {
   const ChatDetailsFilesView({super.key, required this.controller});
@@ -45,7 +44,7 @@ class ChatDetailsFilesView extends StatelessWidget {
               );
             },
             trailingIcon: Icons.folder_outlined,
-            iconColor: LinagoraSysColors.material().primary,
+            iconColor: Theme.of(context).colorScheme.primary,
             filename: filename,
             mimeType: controller.event.mimeType,
             fileType: filetype,
@@ -60,7 +59,7 @@ class ChatDetailsFilesView extends StatelessWidget {
           sizeString: sizeString,
           sentDate: controller.event.originServerTs,
           trailingIcon: Icons.download_outlined,
-          iconColor: LinagoraSysColors.material().tertiary,
+          iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
         );
       },
     );

@@ -25,9 +25,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: isDialog
-          ? Colors.transparent
-          : LinagoraSysColors.material().onPrimary,
+      backgroundColor: isDialog ? Colors.transparent : null,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.assignRoles,
@@ -84,7 +82,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                       child: Text(
                         L10n.of(context)!.selectRole,
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: LinagoraRefColors.material().neutral[40],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -212,7 +210,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                   controller.widget.rolePickerType.assignRoles[index]
                       .displayName(context),
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: LinagoraSysColors.material().onSurface,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
                 Text(
@@ -220,7 +218,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                     controller.widget.rolePickerType.assignRoles[index],
                   ),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: LinagoraRefColors.material().tertiary[20],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -285,7 +283,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                               .extension<LinagoraTextThemeExtension>()!
                               .bodyMedium2
                               .copyWith(
-                                color: LinagoraSysColors.material().onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -296,7 +294,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                   Text(
                     users.first.id,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -325,9 +323,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
             children: users.map((member) {
               return Container(
                 decoration: BoxDecoration(
-                  color: LinagoraStateLayer(
-                    LinagoraSysColors.material().surfaceTint,
-                  ).opacityLayer3,
+                  color: TwakeUiColors.of(context).action.focus,
                   borderRadius: BorderRadius.circular(
                     AssignRolesRolePickerStyle.avatarChipSize,
                   ),
@@ -349,7 +345,7 @@ class AssignRolesRolePickerView extends StatelessWidget {
                           member.calcDisplayname(),
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                color: LinagoraSysColors.material().onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,

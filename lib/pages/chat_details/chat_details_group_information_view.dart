@@ -1,7 +1,5 @@
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ChatDetailsGroupInformationView extends StatefulWidget {
   const ChatDetailsGroupInformationView({
@@ -28,17 +26,8 @@ class ChatDetailsGroupInformationView extends StatefulWidget {
 
 class _ChatDetailsGroupInformationViewState
     extends State<ChatDetailsGroupInformationView> {
-  late final LinagoraRefColors refColors;
-  late final LinagoraSysColors sysColors;
   bool isTextSelected = false;
   final GlobalKey _displayNameKey = GlobalKey();
-
-  @override
-  void initState() {
-    super.initState();
-    refColors = LinagoraRefColors.material();
-    sysColors = LinagoraSysColors.material();
-  }
 
   /// Taps on the group name are left to the [SelectionArea] so the name can
   /// be selected and copied without toggling the avatar.
@@ -98,8 +87,8 @@ class _ChatDetailsGroupInformationViewState
                   key: _displayNameKey,
                   style: textTheme.titleLarge?.copyWith(
                     color: ColorTween(
-                      begin: sysColors.onSurface,
-                      end: sysColors.onPrimary,
+                      begin: Theme.of(context).colorScheme.onSurface,
+                      end: Colors.white,
                     ).transform(widget.animationController.value),
                   ),
                   maxLines: 2,
@@ -117,8 +106,8 @@ class _ChatDetailsGroupInformationViewState
                     widget.subTitle!,
                     style: textTheme.bodyMedium?.copyWith(
                       color: ColorTween(
-                        begin: refColors.tertiary[30],
-                        end: sysColors.onPrimary,
+                        begin: Theme.of(context).colorScheme.onSurfaceVariant,
+                        end: Colors.white,
                       ).transform(widget.animationController.value),
                     ),
                     maxLines: 2,

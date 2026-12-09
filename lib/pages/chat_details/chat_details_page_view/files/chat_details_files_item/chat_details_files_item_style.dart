@@ -1,6 +1,5 @@
 import 'package:twake_chat/widgets/file_widget/file_tile_widget_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ChatDetailsFileTileStyle extends FileTileWidgetStyle {
   ChatDetailsFileTileStyle();
@@ -29,7 +28,7 @@ class ChatDetailsFileTileStyle extends FileTileWidgetStyle {
 
   static TextStyle? downloadedFileTextStyle(BuildContext context) =>
       Theme.of(context).textTheme.titleMedium?.copyWith(
-        color: LinagoraSysColors.material().primary,
+        color: Theme.of(context).colorScheme.primary,
       );
   static const int downloadedFilenameMaxLines = 3;
 

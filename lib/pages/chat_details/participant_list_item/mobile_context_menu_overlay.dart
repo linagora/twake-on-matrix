@@ -65,7 +65,9 @@ class _MobileContextMenuOverlayState extends State<MobileContextMenuOverlay>
             opacity: widget.animation,
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-              child: Container(color: Colors.black.withOpacity(0.3)),
+              child: Container(
+                color: Theme.of(context).colorScheme.scrim.withOpacity(0.3),
+              ),
             ),
           ),
           // Floating participant item with Hero animation
@@ -116,13 +118,13 @@ class _MobileContextMenuOverlayState extends State<MobileContextMenuOverlay>
                   style: Theme.of(context)
                       .extension<LinagoraTextThemeExtension>()!
                       .bodyMedium2
-                      .copyWith(color: LinagoraSysColors.material().onSurface),
+                      .copyWith(color: Theme.of(context).colorScheme.onSurface),
                 ),
                 const SizedBox(height: 4.0),
                 Text(
                   widget.member.id,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: LinagoraRefColors.material().tertiary[30],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,

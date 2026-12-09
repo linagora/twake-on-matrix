@@ -6,7 +6,6 @@ import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatDetailsView extends StatelessWidget {
   final ChatDetailsController controller;
@@ -18,11 +17,7 @@ class ChatDetailsView extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     if (controller.room == null) {
       return Scaffold(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
-        appBar: AppBar(
-          backgroundColor: LinagoraSysColors.material().onPrimary,
-          title: Text(L10n.of(context)!.oopsSomethingWentWrong),
-        ),
+        appBar: AppBar(title: Text(L10n.of(context)!.oopsSomethingWentWrong)),
         body: Center(
           child: Text(L10n.of(context)!.youAreNoLongerParticipatingInThisChat),
         ),
@@ -44,7 +39,6 @@ class ChatDetailsView extends StatelessWidget {
               return _RemoveMembersButton(controller: controller);
             },
           ),
-          backgroundColor: LinagoraSysColors.material().onPrimary,
           appBar: TwakeAppBar(
             title: controller.room?.isSpace == true
                 ? L10n.of(context)!.spaceInfoTitle
@@ -151,7 +145,7 @@ class _RemoveMembersButton extends StatelessWidget {
       borderRadius: ChatDetailViewStyle.borderRadiusButton,
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xffffd2d7),
+          color: theme.colorScheme.errorContainer,
           borderRadius: ChatDetailViewStyle.borderRadiusButton,
         ),
         padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 24, 12),
@@ -161,14 +155,14 @@ class _RemoveMembersButton extends StatelessWidget {
             Icon(
               Icons.person_remove_outlined,
               size: 18.0,
-              color: theme.colorScheme.onSecondaryContainer,
+              color: theme.colorScheme.onErrorContainer,
             ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 L10n.of(context)!.removeMember,
                 style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onSecondaryContainer,
+                  color: theme.colorScheme.onErrorContainer,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

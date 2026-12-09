@@ -86,7 +86,7 @@ class _ParticipantListItemState extends State<ParticipantListItem>
             hidden: [DefaultPowerLevelMember.member],
           ),
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ),
@@ -145,8 +145,9 @@ class _ParticipantListItemState extends State<ParticipantListItem>
                                       .extension<LinagoraTextThemeExtension>()!
                                       .bodyMedium2
                                       .copyWith(
-                                        color: LinagoraSysColors.material()
-                                            .onSurface,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
                                       ),
                                 ),
                               ),
@@ -158,8 +159,9 @@ class _ParticipantListItemState extends State<ParticipantListItem>
                             widget.member.id,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
-                                  color:
-                                      LinagoraRefColors.material().tertiary[30],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                             overflow: TextOverflow.ellipsis,
                             maxLines: 1,
@@ -176,8 +178,7 @@ class _ParticipantListItemState extends State<ParticipantListItem>
                         return Padding(
                           padding: const EdgeInsets.only(right: 20),
                           child: InkWell(
-                            splashColor:
-                                LinagoraHoverStyle.material().hoverColor,
+                            splashColor: TwakeUiColors.of(context).action.hover,
                             borderRadius: const BorderRadius.all(
                               Radius.circular(32),
                             ),
@@ -195,8 +196,9 @@ class _ParticipantListItemState extends State<ParticipantListItem>
                               child: Icon(
                                 Icons.delete_outlined,
                                 size: 18,
-                                color:
-                                    LinagoraRefColors.material().tertiary[30],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                           ),
@@ -232,7 +234,7 @@ class _ParticipantListItemState extends State<ParticipantListItem>
       child = Hero(
         tag: 'participant_context_menu_${widget.member.id}',
         child: ColoredBox(
-          color: LinagoraSysColors.material().onPrimary,
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
           child: child,
         ),
       );
@@ -308,8 +310,7 @@ class _ParticipantListItemState extends State<ParticipantListItem>
     bool isDestructive = false,
   }) {
     final textTheme = Theme.of(context).textTheme;
-    final refColor = LinagoraRefColors.material();
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return ChatParticipantContextMenuItem(
       name: name,
@@ -317,9 +318,9 @@ class _ParticipantListItemState extends State<ParticipantListItem>
       styleName: textTheme.bodyLarge?.copyWith(
         fontSize: 17,
         height: 24 / 17,
-        color: isDestructive ? sysColor.error : refColor.neutral[30],
+        color: isDestructive ? colorScheme.error : colorScheme.onSurface,
       ),
-      colorIcon: isDestructive ? sysColor.error : refColor.neutral[30],
+      colorIcon: isDestructive ? colorScheme.error : colorScheme.onSurface,
       onTap: onTap,
     );
   }
@@ -497,7 +498,7 @@ class _ParticipantSelectionToggleButton extends StatelessWidget {
         side: BorderSide(
           color: selectionMode == SelectionModeEnum.selected
               ? Theme.of(context).colorScheme.primary
-              : LinagoraRefColors.material().tertiary[30]!,
+              : Theme.of(context).colorScheme.onSurfaceVariant,
           width: 2,
         ),
         onChanged: (_) => onTap(),
@@ -538,7 +539,7 @@ class _ParticipantBanAction extends StatelessWidget {
       label: L10n.of(context)!.remove,
       icon: Icon(
         Icons.person_remove_outlined,
-        color: LinagoraSysColors.material().onPrimary,
+        color: Theme.of(context).colorScheme.onError,
       ),
       onPressed: (context) async {
         if (!member.canBan) {
@@ -556,8 +557,8 @@ class _ParticipantBanAction extends StatelessWidget {
 
         onDone?.call();
       },
-      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-      backgroundColor: LinagoraSysColors.material().error,
+      foregroundColor: Theme.of(context).colorScheme.onError,
+      backgroundColor: Theme.of(context).colorScheme.error,
     );
   }
 }

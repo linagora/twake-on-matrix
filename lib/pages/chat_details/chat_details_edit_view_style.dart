@@ -57,13 +57,15 @@ class ChatDetailEditViewStyle {
         color: Theme.of(context).colorScheme.outline,
       );
 
-  static TextStyle? textFieldStyle(BuildContext context) => Theme.of(
-    context,
-  ).textTheme.bodyMedium?.copyWith(letterSpacing: -0.15, color: Colors.black);
+  static TextStyle? textFieldStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium?.copyWith(
+        letterSpacing: -0.15,
+        color: Theme.of(context).colorScheme.onSurface,
+      );
 
   static TextStyle? textChatDetailsEditCategoryStyle(BuildContext context) =>
       Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.tertiary,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
         fontSize: 14.0,
       );
 
