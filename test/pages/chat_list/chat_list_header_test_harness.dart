@@ -5,7 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' as provider;
@@ -28,6 +27,7 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../fake_client.dart';
+import '../../utils/app_theme.dart';
 import '../../providers/fake_active_account.dart';
 
 // Shared by the collapsing header tests and the status bar tests.
@@ -177,10 +177,12 @@ class HeaderHarness {
     WidgetTester tester,
     HeaderView view, {
     Widget Function(FakeChatListController controller)? buildView,
+    Brightness brightness = Brightness.light,
   }) async {
     final rooms = view.roomCount;
     final skeleton = view.skeleton;
     _setView(tester, view);
+    final theme = await appThemeOf(tester, brightness);
 
     final client = (await tester.runAsync(
       () => _syncedClient(synced: !skeleton),
@@ -193,6 +195,7 @@ class HeaderHarness {
 
     await tester.pumpWidget(
       _screen(
+        theme,
         matrix,
         client,
         rooms,
@@ -238,6 +241,7 @@ Future<void> _settle(WidgetTester tester, {required bool skeleton}) async {
 }
 
 Widget _screen(
+  ThemeData theme,
   FakeMatrixState matrix,
   Client client,
   int roomCount,
@@ -252,7 +256,7 @@ Widget _screen(
       child: RepaintBoundary(
         key: _screenKey,
         child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          theme: theme,
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,

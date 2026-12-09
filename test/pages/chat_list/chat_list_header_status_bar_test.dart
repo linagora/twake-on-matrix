@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 
@@ -232,13 +233,17 @@ void _bandOnEmptyViews() {
       if (e.value.roomCount == 0) e.key: e.value,
   };
   for (final entry in emptyViews.entries) {
-    testWidgets('GIVEN ${entry.key} with a status bar\n'
-        'THEN the band is opaque and the colour of the header', (tester) async {
-      await _pumpPhone(tester, branch: entry.value);
+    for (final brightness in Brightness.values) {
+      testWidgets('GIVEN ${entry.key} with a status bar, ${brightness.name}\n'
+          'THEN the band is opaque and the colour of the header', (
+        tester,
+      ) async {
+        await HeaderHarness.pump(tester, entry.value, brightness: brightness);
 
-      final band = await bandColor(tester);
-      expect(band.a, 1.0);
-      expect(band, await backgroundColor(tester));
-    });
+        final band = await bandColor(tester);
+        expect(band.a, 1.0);
+        expect(band, await backgroundColor(tester));
+      });
+    }
   }
 }
