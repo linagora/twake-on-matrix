@@ -2,7 +2,6 @@ import 'package:twake_chat/presentation/model/contact/presentation_contact.dart'
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/widgets/contacts/person_list_item.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ExpansionParticipantsList extends StatefulWidget {
@@ -52,7 +51,7 @@ class _ExpansionParticipantsListState extends State<ExpansionParticipantsList> {
                       context,
                     )!.participantsCount(widget.contactsList.length),
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: LinagoraRefColors.material().neutral[40],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

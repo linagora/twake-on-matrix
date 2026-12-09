@@ -8,7 +8,6 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class ProfileInfoContactRows extends StatelessWidget {
@@ -26,11 +25,9 @@ class ProfileInfoContactRows extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: LinagoraRefColors.material().neutral[90] ?? Colors.black,
-        ),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
         borderRadius: BorderRadius.circular(16),
-        color: LinagoraSysColors.material().onPrimary,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
       ),
       child: ValueListenableBuilder(
         valueListenable: userInfoNotifier,
@@ -134,9 +131,9 @@ class _ShimmerRowState extends State<_ShimmerRow>
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
               colors: [
-                Colors.grey.shade300,
-                Colors.grey.shade100,
-                Colors.grey.shade300,
+                Theme.of(context).colorScheme.surfaceContainerHighest,
+                Theme.of(context).colorScheme.surface,
+                Theme.of(context).colorScheme.surfaceContainerHighest,
               ],
               stops: [
                 _controller.value - 0.3,

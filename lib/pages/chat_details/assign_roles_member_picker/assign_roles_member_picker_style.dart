@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class AssignRolesMemberPickerStyle {
   static const double avatarChipSize = 28;
@@ -18,5 +17,5 @@ class AssignRolesMemberPickerStyle {
   static TextStyle? roleNameTextStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .labelMedium
-      ?.copyWith(color: LinagoraRefColors.material().tertiary[30]);
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 }

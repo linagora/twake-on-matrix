@@ -36,7 +36,6 @@ class NewGroupChatInfoView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: _buildAppBar(context),
       body: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
@@ -66,7 +65,7 @@ class NewGroupChatInfoView extends StatelessWidget {
                             .toInt(),
                       ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: LinagoraRefColors.material().neutral[40],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const SizedBox(height: 32),
@@ -159,7 +158,7 @@ class NewGroupChatInfoView extends StatelessWidget {
         width: NewGroupChatInfoStyle.profileSize(context),
         height: NewGroupChatInfoStyle.profileSize(context),
         decoration: BoxDecoration(
-          color: LinagoraRefColors.material().tertiary[60],
+          color: Theme.of(context).colorScheme.outlineVariant,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
@@ -320,7 +319,7 @@ class _AvatarForWebBuilder extends StatelessWidget {
       ),
       child: Icon(
         Icons.add_a_photo_outlined,
-        color: LinagoraSysColors.material().onPrimary,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
   }

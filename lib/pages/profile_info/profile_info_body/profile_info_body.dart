@@ -28,7 +28,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class ProfileInfoBody extends ConsumerStatefulWidget {
@@ -212,12 +211,7 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
   Widget buildProfileInfoActions(BuildContext context) {
     return Column(
       children: [
-        Divider(
-          thickness: ProfileInfoBodyViewStyle.bigDividerThickness,
-          color: LinagoraStateLayer(
-            LinagoraSysColors.material().surfaceTint,
-          ).opacityLayer3,
-        ),
+        const Divider(thickness: ProfileInfoBodyViewStyle.bigDividerThickness),
         Column(
           children: profileInfoActions().map((action) {
             return Column(

@@ -10,6 +10,7 @@ import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dar
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
@@ -149,7 +150,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
           name: userInfoModel?.displayName ?? displayName,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
-          presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+          presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
           animationController: animationController,
         );
       },
@@ -161,7 +162,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
             child: Center(
               child: CupertinoActivityIndicator(
                 animating: true,
-                color: LinagoraSysColors.material().onSurfaceVariant,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           );
@@ -174,7 +175,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
             name: userInfoModel?.displayName ?? displayName,
             fontSize: ChatProfileInfoStyle.avatarFontSize,
             presence: presence,
-            presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+            presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
             animationController: animationController,
           );
         }
@@ -183,7 +184,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
           name: userInfoModel?.displayName ?? displayName,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
-          presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+          presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
           animationController: animationController,
         );
       },

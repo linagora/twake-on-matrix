@@ -41,11 +41,7 @@ class ChatDetailsEditView extends ConsumerWidget {
         .value;
     if (controller.room == null) {
       return Scaffold(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
-        appBar: AppBar(
-          backgroundColor: LinagoraSysColors.material().onPrimary,
-          title: Text(L10n.of(context)!.oopsSomethingWentWrong),
-        ),
+        appBar: AppBar(title: Text(L10n.of(context)!.oopsSomethingWentWrong)),
         body: Center(
           child: Text(L10n.of(context)!.youAreNoLongerParticipatingInThisChat),
         ),
@@ -53,7 +49,6 @@ class ChatDetailsEditView extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.edit,
@@ -272,7 +267,9 @@ class ChatDetailsEditView extends ConsumerWidget {
                               : l10n.yourDataIsEncryptedForSecurity,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
-                                color: LinagoraSysColors.material().tertiary,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                         ),
                         trailing: SizedBox(
@@ -282,9 +279,7 @@ class ChatDetailsEditView extends ConsumerWidget {
                             fit: BoxFit.fill,
                             child: Switch(
                               activeTrackColor: !canEnableEncryption
-                                  ? LinagoraStateLayer(
-                                      LinagoraSysColors.material().onSurface,
-                                    ).opacityLayer3
+                                  ? TwakeUiColors.of(context).action.focus
                                   : Theme.of(context).colorScheme.primary,
                               value: isRoomEnabledEncryption,
                               onChanged: canEnableEncryption
@@ -319,8 +314,9 @@ class ChatDetailsEditView extends ConsumerWidget {
                         title: L10n.of(context)!.assignRoles,
                         counterText:
                             '${controller.room?.getAssignRolesMember().length}',
-                        subtitleColor:
-                            LinagoraRefColors.material().tertiary[30],
+                        subtitleColor: Theme.of(
+                          context,
+                        ).colorScheme.onSurfaceVariant,
                         leading: Icons.admin_panel_settings_outlined,
                         titleColor: Theme.of(context).colorScheme.onSurface,
                         leadingIconColor: Theme.of(
@@ -334,8 +330,9 @@ class ChatDetailsEditView extends ConsumerWidget {
                           title: L10n.of(context)!.exceptions,
                           counterText:
                               '${controller.room?.getExceptionsMember().length}',
-                          subtitleColor:
-                              LinagoraRefColors.material().tertiary[30],
+                          subtitleColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant,
                           leading: Icons.people_outlined,
                           titleColor: Theme.of(context).colorScheme.onSurface,
                           leadingIconColor: Theme.of(
@@ -349,8 +346,9 @@ class ChatDetailsEditView extends ConsumerWidget {
                           title: L10n.of(context)!.removedUsers,
                           counterText:
                               '${controller.room?.getBannedMembers().length}',
-                          subtitleColor:
-                              LinagoraRefColors.material().tertiary[30],
+                          subtitleColor: Theme.of(
+                            context,
+                          ).colorScheme.onSurfaceVariant,
                           leading: Icons.block,
                           titleColor: Theme.of(context).colorScheme.onSurface,
                           leadingIconColor: Theme.of(
