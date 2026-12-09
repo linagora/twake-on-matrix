@@ -32,14 +32,14 @@ void main() {
 
 final _primary = LinagoraSysColors.material().primary;
 
-/// The colours [MessageBubble] of linagora_design_flutter paints: own
-/// messages on the light blue, received ones on white.
-final _ownBubble = LinagoraRefColors.material().primary[95]!;
-final _receivedBubble = LinagoraSysColors.material().onPrimary;
-
 final _theme = ThemeData(
   colorScheme: ColorScheme.fromSeed(seedColor: _primary, primary: _primary),
 );
+
+/// The colours of the bubbles in the theme: own messages on the secondary
+/// container, received ones on paper.
+final _ownBubble = _theme.colorScheme.secondaryContainer;
+final _receivedBubble = _theme.colorScheme.surfaceContainerLowest;
 
 const _ana = ThreadReplier(userId: '@ana:example.org', displayName: 'Ana');
 const _ben = ThreadReplier(userId: '@ben:example.org', displayName: 'Ben');
