@@ -19,13 +19,17 @@ ALLOWED=(
   ':!lib/config/themes.dart' ':!lib/pages/add_story/' ':!lib/pages/personal_qr/' ':!lib/pages/call/'
 )
 
-DS_PATTERN='Linagora(Sys|Ref)Colors\.material\(\)|LinagoraStateLayer\(|LinagoraHoverStyle\.material\(\)'
+# Style classes of the design system that bake light colours (`ListItemStyle.titleTextStyle()`
+# painted room titles near-black in dark mode). Read the theme instead.
+BAKED_STYLES='ListItemStyle|Linagora(Divider|SearchBar|Sidebar|SidebarConfirmPopover|AccountSwitcher|Dialog|EmptyCard|FileTransfer|PersonTile|SegmentedTabs|StatusBadge|DismissibleChip)Style|TwakeWelcomeScreenStyle'
+DS_PATTERN="Linagora(Sys|Ref)Colors\\.material\\(\\)|LinagoraStateLayer\\(|LinagoraHoverStyle\\.material\\(\\)|(^|[^A-Za-z])($BAKED_STYLES)\\."
+
 
 METRICS=(design_system_colors hard_coded_colors)
 
 label() {
   case "$1" in
-    design_system_colors) echo '`LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` reads' ;;
+    design_system_colors) echo '`LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` reads, and baked-colour style classes (`ListItemStyle`…)' ;;
     hard_coded_colors) echo '`Colors.white` or `Colors.black`, `Color(0x…)`, `Color.fromARGB` or `fromRGBO`' ;;
   esac
 }
@@ -54,7 +58,7 @@ check() {
   local base="$1" failed=0 name before after
   # Strict: every design-system read is gone, whatever the base had.
   if [ "$(metric "" design_system_colors)" -gt 0 ]; then
-    echo '❌ Static `LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` read found:'
+    echo '❌ Static `LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` read or baked-colour style class (`ListItemStyle`…) found:'
     git grep -nE "$DS_PATTERN" -- lib "${EXCLUDES[@]}"
     echo 'Read colours from Theme.of(context).colorScheme or TwakeUiColors.of(context).'
     return 1
