@@ -56,33 +56,47 @@ extension ClientPendingSendsExtension on Client {
       room,
       onlySending: true,
     );
+    // The store lists the newest first. Sorted before any send: a resend
+    // enters the SDK queue.
+    final List<({Event event, _PendingAction action})> sorted = [
+      for (final Event event in stored.reversed)
+        (event: event, action: _actionFor(event, room)),
+    ];
+    List<Event> having(_PendingAction action) => [
+      for (final entry in sorted)
+        if (entry.action == action) entry.event,
+    ];
     final List<Future<String?>> sends = [];
-    final List<Event> orphans = [];
-    final List<Event> dropped = [];
-    // The store lists the newest first.
-    for (final Event event in stored.reversed) {
-      final String txid = event.transactionId ?? event.eventId;
-      if (!_isWaiting(event, txid, room)) continue;
-      if (txid.startsWith(notResentTxidPrefix)) {
-        dropped.add(event);
-        continue;
-      }
-      if (!_isResendable(event)) {
-        // A file of this run is not in the SDK queue while it uploads.
-        if (!_isOfThisRun(txid)) orphans.add(event);
-        continue;
-      }
-      final send = await room.startSend(
-        () => room.sendEvent(event.content, type: event.type, txid: txid),
-      );
-      sends.add(send.done);
+    for (final Event event in having(_PendingAction.resend)) {
+      sends.add((await _resend(room, event)).done);
     }
+    final List<Event> orphans = having(_PendingAction.fail);
     if (orphans.isNotEmpty) await _markFailed(room, orphans);
-    for (final Event event in dropped) {
+    for (final Event event in having(_PendingAction.drop)) {
       await event.cancelSend();
     }
     return sends;
   }
+
+  _PendingAction _actionFor(Event event, Room room) {
+    final String txid = _txidOf(event);
+    if (!_isWaiting(event, txid, room)) return _PendingAction.skip;
+    if (txid.startsWith(notResentTxidPrefix)) return _PendingAction.drop;
+    if (_isResendable(event)) return _PendingAction.resend;
+    // A file of this run is not in the SDK queue while it uploads.
+    return _isOfThisRun(txid) ? _PendingAction.skip : _PendingAction.fail;
+  }
+
+  Future<({Future<String?> done})> _resend(Room room, Event event) =>
+      room.startSend(
+        () => room.sendEvent(
+          event.content,
+          type: event.type,
+          txid: _txidOf(event),
+        ),
+      );
+
+  String _txidOf(Event event) => event.transactionId ?? event.eventId;
 
   bool _isOfThisRun(String txid) {
     final Object self = this;
@@ -119,3 +133,5 @@ extension ClientPendingSendsExtension on Client {
     ),
   );
 }
+
+enum _PendingAction { skip, resend, fail, drop }
