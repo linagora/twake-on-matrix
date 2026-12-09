@@ -109,27 +109,41 @@ extension ClientPendingSendsExtension on Client {
   bool _isResendable(Event event) =>
       event.type == EventTypes.Message && !_files.contains(event.messageType);
 
-  Future<void> _markFailed(Room room, List<Event> events) => handleSync(
-    SyncUpdate(
-      nextBatch: '',
-      rooms: RoomsUpdate(
-        join: {
-          room.id: JoinedRoomUpdate(
-            timeline: TimelineUpdate(
-              events: [
-                for (final Event event in events)
-                  MatrixEvent.fromJson(
-                    event.toJson()
-                      ..['unsigned'] = {
-                        ...?event.unsigned,
-                        messageSendingStatusKey: EventStatus.error.intValue,
-                      },
-                  ),
-              ],
-            ),
+  // A sync may have stored the server's copy meanwhile: that one stays.
+  Future<void> _markFailed(Room room, List<Event> events) =>
+      database.transaction(() async {
+        final List<Event> stillSending = [
+          for (final Event event in events)
+            if ((await database.getEventById(
+                  event.eventId,
+                  room,
+                ))?.status.isSending ??
+                false)
+              event,
+        ];
+        if (stillSending.isEmpty) return;
+        await handleSync(_failedUpdate(room, stillSending));
+      });
+
+  SyncUpdate _failedUpdate(Room room, List<Event> events) => SyncUpdate(
+    nextBatch: '',
+    rooms: RoomsUpdate(
+      join: {
+        room.id: JoinedRoomUpdate(
+          timeline: TimelineUpdate(
+            events: [
+              for (final Event event in events)
+                MatrixEvent.fromJson(
+                  event.toJson()
+                    ..['unsigned'] = {
+                      ...?event.unsigned,
+                      messageSendingStatusKey: EventStatus.error.intValue,
+                    },
+                ),
+            ],
           ),
-        },
-      ),
+        ),
+      },
     ),
   );
 }
