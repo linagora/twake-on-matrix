@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/poll/entities/poll.dart';
 import 'package:twake_chat/domain/poll/entities/poll_response.dart';
 import 'package:twake_chat/domain/poll/entities/poll_votes_load.dart';
@@ -8,6 +9,7 @@ import 'package:twake_chat/pages/poll/widgets/poll_card.dart';
 import 'package:twake_chat/pages/poll/widgets/poll_style.dart';
 
 import '../../../domain/poll/poll_fixtures.dart';
+import '../../../utils/app_theme.dart';
 import 'poll_test_app.dart';
 
 const _f = PollFixtures();
@@ -19,10 +21,13 @@ Future<List<String>> _pump(
   WidgetTester tester,
   Poll poll, {
   bool reduceMotion = false,
+  Brightness brightness = Brightness.light,
 }) async {
   final chosen = <String>[];
+  final theme = await appThemeOf(tester, brightness);
   await tester.pumpWidget(
     PollTestApp(
+      theme: theme,
       child: Builder(
         builder: (context) => MediaQuery(
           data: MediaQuery.of(
@@ -139,10 +144,23 @@ Future<void> _cannotVote(WidgetTester tester) async {
 }
 
 Future<void> _chosenColors(WidgetTester tester) async {
-  await _pump(tester, _read(responses: _myVote('sushi')));
-  await tester.pumpAndSettle();
-  expect(_optionColor(tester, 'sushi'), _rows(tester).rows.chosen.background);
-  expect(_optionColor(tester, 'pizza'), _rows(tester).rows.idle.background);
+  for (final (brightness, tokens) in [
+    (Brightness.light, TwakeUiColors.light),
+    (Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    await _pump(
+      tester,
+      _read(responses: _myVote('sushi')),
+      brightness: brightness,
+    );
+    await tester.pumpAndSettle();
+    // An option I did not choose stays on the paper of the mode.
+    expect(_optionColor(tester, 'pizza'), tokens.background.paper);
+    // The one I chose is tinted: neither paper nor the idle colour.
+    final chosen = _optionColor(tester, 'sushi');
+    expect(chosen, _rows(tester).rows.chosen.background);
+    expect(chosen, isNot(tokens.background.paper));
+  }
 }
 
 Future<void> _check(WidgetTester tester) async {

@@ -3,7 +3,6 @@ import 'package:twake_chat/config/feed_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/pages/chat/events/message_time_style.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
@@ -64,11 +63,11 @@ class _FakeUser extends Fake implements User {}
 
 /// [child] in the app's theme, under a provider scope (the display
 /// preferences of the device are read through Riverpod).
-Widget wrap(Widget child) {
-  return ProviderScope(child: _themed(child));
+Widget wrap(Widget child, {Brightness brightness = Brightness.light}) {
+  return ProviderScope(child: _themed(child, brightness));
 }
 
-Widget _themed(Widget child) {
+Widget _themed(Widget child, [Brightness brightness = Brightness.light]) {
   return ThemeBuilder(
     builder: (context, themeMode, primaryColor) => MaterialApp(
       locale: const Locale('en'),
@@ -81,7 +80,7 @@ Widget _themed(Widget child) {
         GlobalWidgetsLocalizations.delegate,
       ],
       supportedLocales: LocalizationService.supportedLocales,
-      theme: TwakeThemes.buildTheme(context, Brightness.light, primaryColor),
+      theme: TwakeThemes.buildTheme(context, brightness, primaryColor),
       home: Scaffold(body: child),
     ),
   );
@@ -275,37 +274,45 @@ void main() {
     expect(find.text('Invited'), findsNothing);
   });
 
-  testWidgets('shows the seen status computed with the preview', (
-    tester,
-  ) async {
-    final room = buildRoom(name: 'Project Apollo');
-    when(room.receiptState).thenReturn(LatestReceiptState.empty());
-    when(room.typingUsers).thenReturn([]);
-    final event = Event(
-      eventId: r'$own',
-      senderId: '@me:server.tld',
-      type: EventTypes.Message,
-      content: {'msgtype': 'm.text', 'body': 'hello'},
-      originServerTs: DateTime(2020, 1, 1),
-      status: EventStatus.synced,
-      room: room,
-    );
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('shows the seen status computed with the preview, in $mode '
+        'primary', (tester) async {
+      final room = buildRoom(name: 'Project Apollo');
+      when(room.receiptState).thenReturn(LatestReceiptState.empty());
+      when(room.typingUsers).thenReturn([]);
+      final event = Event(
+        eventId: r'$own',
+        senderId: '@me:server.tld',
+        type: EventTypes.Message,
+        content: {'msgtype': 'm.text', 'body': 'hello'},
+        originServerTs: DateTime(2020, 1, 1),
+        status: EventStatus.synced,
+        room: room,
+      );
 
-    await tester.pumpWidget(
-      wrap(
-        ChatListItem(
-          room,
-          previewResult: RoomPreviewFound(event, seenByUsers: [_FakeUser()]),
+      await tester.pumpWidget(
+        wrap(
+          ChatListItem(
+            room,
+            previewResult: RoomPreviewFound(event, seenByUsers: [_FakeUser()]),
+          ),
+          brightness: brightness,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final icon = tester.widget<Icon>(
-      find.descendant(of: find.byType(SeenByRow), matching: find.byType(Icon)),
-    );
-    expect(icon.color, MessageTimeStyle.seenByRowIconPrimaryColor(false));
-  });
+      final icon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(SeenByRow),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(icon.color, tokens.primary.main);
+    });
+  }
 
   group('space row', () {
     MockRoom buildSpace({String name = 'Team'}) {
@@ -319,9 +326,13 @@ void main() {
       WidgetTester tester,
       SpaceRowData space, {
       MockRoom? room,
+      Brightness brightness = Brightness.light,
     }) async {
       await tester.pumpWidget(
-        wrap(ChatListItem(room ?? buildSpace(), space: space)),
+        wrap(
+          ChatListItem(room ?? buildSpace(), space: space),
+          brightness: brightness,
+        ),
       );
       await tester.pump();
     }
@@ -358,22 +369,27 @@ void main() {
       expect(says('2 unread'), findsOneWidget);
     });
 
-    testWidgets('only the unread part is in the primary colour, same weight', (
-      tester,
-    ) async {
-      await pumpSpace(
-        tester,
-        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
-      );
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('only the unread part is in the $mode primary colour, '
+          'same weight', (tester) async {
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
+          brightness: brightness,
+        );
 
-      final primary = TwakeUiColors.light.primary.main;
-      final unread = _paintedStyleOf(tester, '2 unread');
-      final rooms = _paintedStyleOf(tester, '4 rooms');
-      expect(rooms, isNotNull);
-      expect(unread?.color, primary);
-      expect(rooms?.color, isNot(primary));
-      expect(unread?.fontWeight, rooms?.fontWeight);
-    });
+        final primary = tokens.primary.main;
+        final unread = _paintedStyleOf(tester, '2 unread');
+        final rooms = _paintedStyleOf(tester, '4 rooms');
+        expect(rooms, isNotNull);
+        expect(unread?.color, primary);
+        expect(rooms?.color, isNot(primary));
+        expect(unread?.fontWeight, rooms?.fontWeight);
+      });
+    }
 
     testWidgets('the summary is grey like the subtitle of the other rows', (
       tester,
@@ -613,30 +629,36 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     });
 
-    testWidgets('build_whenMutedWithMention_greysTheAtAndTheCounter', (
-      tester,
-    ) async {
-      // Arrange
-      final room = unreadRoomWithMention(
-        pushRuleState: PushRuleState.mentionsOnly,
-      );
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('build_whenMutedWithMention_greysTheAtAndTheCounter_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention(
+          pushRuleState: PushRuleState.mentionsOnly,
+        );
 
-      // Act
-      await tester.pumpWidget(
-        wrap(
-          ChatListItem(
-            room,
-            previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Assert
-      final grey = TwakeUiColors.light.action.disabledBackground;
-      expect(badgeColor(tester, find.text('@')), grey);
-      expect(badgeColor(tester, find.text('3')), grey);
-    });
+        // Assert
+        final grey = tokens.action.disabledBackground;
+        expect(badgeColor(tester, find.text('@')), grey);
+        expect(badgeColor(tester, find.text('3')), grey);
+      });
+    }
   });
 
   group('kind badge', () {

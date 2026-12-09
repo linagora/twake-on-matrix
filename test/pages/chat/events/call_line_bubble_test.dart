@@ -11,6 +11,7 @@ Future<void> _pump(
   WidgetTester tester,
   CallLine line, {
   TextScaler textScaler = TextScaler.noScaling,
+  TwakeUiColors? tokens,
 }) => tester.pumpWidget(
   MaterialApp(
     builder: (context, child) => MediaQuery(
@@ -18,7 +19,13 @@ Future<void> _pump(
       child: child!,
     ),
     theme: ThemeData(
-      extensions: [LinagoraTextThemeExtension.material(), TwakeUiColors.light],
+      brightness: identical(tokens, TwakeUiColors.dark)
+          ? Brightness.dark
+          : Brightness.light,
+      extensions: [
+        LinagoraTextThemeExtension.material(),
+        tokens ?? TwakeUiColors.light,
+      ],
     ),
     locale: const Locale('en'),
     localizationsDelegates: L10n.localizationsDelegates,
@@ -32,46 +39,54 @@ Future<void> _pump(
 Color? _colorOf(WidgetTester tester, String text) =>
     tester.widget<Text>(find.text(text)).style?.color;
 
-void _missedCallTest() {
-  testWidgets('a missed call is red, with the missed arrow and its time', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CallLine(
-        isOutgoing: false,
-        isVideo: false,
-        outcome: CallLineOutcome.missed,
-      ),
-    );
+final _modes = {'light': TwakeUiColors.light, 'dark': TwakeUiColors.dark};
 
-    expect(find.text('Incoming call'), findsOneWidget);
-    expect(find.text('14:32'), findsOneWidget);
-    expect(find.byIcon(Icons.call), findsOneWidget);
-    expect(find.byIcon(Icons.call_missed), findsOneWidget);
-    expect(_colorOf(tester, 'Missed'), TwakeUiColors.light.error.main);
-  });
+void _missedCallTest() {
+  for (final MapEntry(key: mode, value: tokens) in _modes.entries) {
+    testWidgets('a missed call is red in $mode, with the arrow and its time', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const CallLine(
+          isOutgoing: false,
+          isVideo: false,
+          outcome: CallLineOutcome.missed,
+        ),
+        tokens: tokens,
+      );
+
+      expect(find.text('Incoming call'), findsOneWidget);
+      expect(find.text('14:32'), findsOneWidget);
+      expect(find.byIcon(Icons.call), findsOneWidget);
+      expect(find.byIcon(Icons.call_missed), findsOneWidget);
+      expect(_colorOf(tester, 'Missed'), tokens.error.main);
+    });
+  }
 }
 
 void _answeredCallTests() {
-  testWidgets('an answered video call shows its duration in green', (
-    tester,
-  ) async {
-    await _pump(
+  for (final MapEntry(key: mode, value: tokens) in _modes.entries) {
+    testWidgets('an answered video call shows its duration in $mode green', (
       tester,
-      const CallLine(
-        isOutgoing: false,
-        isVideo: true,
-        outcome: CallLineOutcome.answered,
-        duration: Duration(minutes: 1, seconds: 5),
-      ),
-    );
+    ) async {
+      await _pump(
+        tester,
+        const CallLine(
+          isOutgoing: false,
+          isVideo: true,
+          outcome: CallLineOutcome.answered,
+          duration: Duration(minutes: 1, seconds: 5),
+        ),
+        tokens: tokens,
+      );
 
-    expect(find.text('Incoming video call'), findsOneWidget);
-    expect(find.byIcon(Icons.videocam), findsOneWidget);
-    expect(find.byIcon(Icons.call_received), findsOneWidget);
-    expect(_colorOf(tester, '01:05'), TwakeUiColors.light.success.main);
-  });
+      expect(find.text('Incoming video call'), findsOneWidget);
+      expect(find.byIcon(Icons.videocam), findsOneWidget);
+      expect(find.byIcon(Icons.call_received), findsOneWidget);
+      expect(_colorOf(tester, '01:05'), tokens.success.main);
+    });
+  }
 
   testWidgets('a call of more than an hour shows its hours', (tester) async {
     await _pump(
@@ -89,26 +104,30 @@ void _answeredCallTests() {
 }
 
 void _canceledCallTest() {
-  testWidgets('a call of the user nobody answered is canceled, as own', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      const CallLine(
-        isOutgoing: true,
-        isVideo: false,
-        outcome: CallLineOutcome.canceled,
-      ),
-    );
+  for (final MapEntry(key: mode, value: tokens) in _modes.entries) {
+    testWidgets(
+      'a call of the user nobody answered is canceled, as own, in $mode',
+      (tester) async {
+        await _pump(
+          tester,
+          const CallLine(
+            isOutgoing: true,
+            isVideo: false,
+            outcome: CallLineOutcome.canceled,
+          ),
+          tokens: tokens,
+        );
 
-    expect(find.text('Outgoing call'), findsOneWidget);
-    expect(find.byIcon(Icons.call_made), findsOneWidget);
-    expect(_colorOf(tester, 'Canceled'), TwakeUiColors.light.error.main);
-    expect(
-      tester.widget<MessageBubble>(find.byType(MessageBubble)).isOwnMessage,
-      isTrue,
+        expect(find.text('Outgoing call'), findsOneWidget);
+        expect(find.byIcon(Icons.call_made), findsOneWidget);
+        expect(_colorOf(tester, 'Canceled'), tokens.error.main);
+        expect(
+          tester.widget<MessageBubble>(find.byType(MessageBubble)).isOwnMessage,
+          isTrue,
+        );
+      },
     );
-  });
+  }
 }
 
 void _largeTextTest() {
