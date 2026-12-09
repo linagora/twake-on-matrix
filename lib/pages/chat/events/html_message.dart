@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_matrix_html/flutter_html.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart'
+    show TwakeUiColors;
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:linkfy_text/linkfy_text.dart';
 import 'package:matrix/matrix.dart';
@@ -50,6 +52,7 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
     final matrix = Matrix.of(context);
 
     final themeData = Theme.of(context);
+    final tw = TwakeUiColors.of(context);
 
     final linkTap = linkTapHandlers(context);
 
@@ -78,6 +81,13 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
           ? WidgetSpan(child: bottomWidgetSpan!)
           : null,
       linkStyle: effectiveLinkStyle,
+      inlineCodeTextColor: tw.warning.main,
+      inlineCodeBackgroundColor: tw.warning.main.withValues(alpha: 0.12),
+      codeBlockBackgroundColor: tw.text.primary.withValues(alpha: 0.06),
+      codeBlockBorderColor: tw.divider,
+      codeBlockTextColor: tw.text.primary,
+      blockquoteBorderColor: tw.divider,
+      blockquoteTextColor: tw.text.secondary,
       linkTypes: const [LinkType.url, LinkType.phone],
       shrinkToFit: true,
       maxLines: maxLines,
