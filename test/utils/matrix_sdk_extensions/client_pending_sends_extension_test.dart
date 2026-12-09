@@ -68,6 +68,10 @@ void main() {
     when(room.id).thenReturn('!room:example.org');
     when(room.client).thenReturn(client);
     when(room.sendingQueueEventsByTxId).thenReturn([]);
+    when(database.transaction(any)).thenAnswer(
+      (invocation) =>
+          (invocation.positionalArguments.first as Future<void> Function())(),
+    );
     // The SDK shows the text at once; the server never answers.
     when(
       room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
@@ -116,6 +120,22 @@ void main() {
 
     // Assert
     expect(sentTxids, equals(['ahead']));
+  });
+
+  test('should leave a file the server confirmed while the pending sends '
+      'were sorted', () async {
+    // Arrange: the sync replaced the echo before it could be failed.
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('image', msgtype: MessageTypes.Image)]);
+    when(database.getEventById('image', room)).thenAnswer((_) async => null);
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    verifyNever(client.handleSync(any));
   });
 
   test('should drop, not resend, a pending send of a previous run that '
@@ -197,6 +217,9 @@ void main() {
     // Arrange
     when(room.sendingQueueEventsByTxId).thenReturn(['inQueue']);
     client.ofThisRun.add('uploading');
+    when(database.getEventById(any, room)).thenAnswer(
+      (invocation) async => stored(invocation.positionalArguments.first),
+    );
     when(database.getEventList(room, onlySending: true)).thenAnswer(
       (_) async => [
         // The clock went back since this file was sent.
