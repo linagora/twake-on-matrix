@@ -19,6 +19,8 @@ ALLOWED=(
   ':!lib/config/themes.dart' ':!lib/pages/add_story/' ':!lib/pages/personal_qr/' ':!lib/pages/call/'
 )
 
+DS_PATTERN='Linagora(Sys|Ref)Colors\.material\(\)|LinagoraStateLayer\(|LinagoraHoverStyle\.material\(\)'
+
 METRICS=(design_system_colors hard_coded_colors)
 
 label() {
@@ -43,13 +45,20 @@ count() {
 metric() {
   local ref="$1"
   case "$2" in
-    design_system_colors) count "$ref" 'Linagora(Sys|Ref)Colors\.material\(\)|LinagoraStateLayer\(|LinagoraHoverStyle\.material\(\)' lib "${EXCLUDES[@]}" | wc -l | tr -d ' ' ;;
+    design_system_colors) count "$ref" "$DS_PATTERN" lib "${EXCLUDES[@]}" | wc -l | tr -d ' ' ;;
     hard_coded_colors) count "$ref" 'Colors\.(white|black)[0-9]*|Color\(0x|Color\.from(ARGB|RGBO)\(' lib "${EXCLUDES[@]}" "${ALLOWED[@]}" | wc -l | tr -d ' ' ;;
   esac
 }
 
 check() {
   local base="$1" failed=0 name before after
+  # Strict: every design-system read is gone, whatever the base had.
+  if [ "$(metric "" design_system_colors)" -gt 0 ]; then
+    echo '❌ Static `LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` read found:'
+    git grep -nE "$DS_PATTERN" -- lib "${EXCLUDES[@]}"
+    echo 'Read colours from Theme.of(context).colorScheme or TwakeUiColors.of(context).'
+    return 1
+  fi
   echo "| Metric | Base | This branch | |"
   echo '|---|---:|---:|---|'
   for name in "${METRICS[@]}"; do
