@@ -991,6 +991,8 @@ class MatrixState extends ConsumerState<Matrix>
     final account = _contactOwners[loggedOut.clientName];
     await _clearContactsOf(loggedOut);
     if (!mounted) return;
+    // The last logout finished meanwhile: the welcome screen speaks now.
+    if (ref.read(accountsProvider) case LastLoggedOut() || NoAccount()) return;
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
       TwakeApp.routerKey.currentContext!,

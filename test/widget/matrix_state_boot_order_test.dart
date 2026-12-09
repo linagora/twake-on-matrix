@@ -30,6 +30,7 @@ import 'package:twake_chat/data/local/localizations/language_cache_manager.dart'
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
+import 'package:twake_chat/domain/contact/services/contact_sync_service.dart';
 import 'package:twake_chat/domain/contact/sources/phonebook_resolver.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
@@ -683,6 +684,18 @@ class _ClientReaderState extends ConsumerState<_ClientReader> {
 class _NoopPhonebookResolver extends Fake implements PhonebookResolver {
   @override
   Future<void> cancel() async {}
+}
+
+class _HeldContactSync extends Fake implements ContactSyncService {
+  _HeldContactSync([this.held]);
+
+  final Completer<void>? held;
+
+  @override
+  Future<void> clear() => held?.future ?? Future.value();
+
+  @override
+  Future<void> refresh({bool resolvePhonebook = false}) async {}
 }
 
 // The launch sweep runs in an isolate, which a widget test never lets finish.
@@ -2034,6 +2047,47 @@ void main() {
           hand.active,
         );
         await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an account announced after the last logout says nothing', (
+      tester,
+    ) async {
+      final active = _BootClient('a', userID: '@a:s');
+      final next = _BootClient('b', userID: '@b:s');
+      final heldClear = Completer<void>();
+      final harness = _Harness(
+        tester,
+        [active, next],
+        overrides: [
+          phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+          contactSyncServiceProvider.overrideWith(
+            (ref, owner) =>
+                _HeldContactSync(owner == '@b:s' ? heldClear : null),
+          ),
+        ],
+      );
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        next.onSessionCleared.add(SessionClearReason.unknownToken);
+        next.onLoginStateChanged.add(LoginState.loggedOut);
+        await _pumpUntil(
+          harness,
+          () => harness.container.read(accountsProvider).accounts.length == 1,
+        );
+        await _logoutAndWait(
+          harness,
+          active,
+          () => harness.container.read(accountsProvider) is! Active,
+        );
+        heldClear.complete();
+        await _pumpUntil(
+          harness,
+          () => find.textContaining('@b:s').evaluate().isNotEmpty,
+        );
+        expect(find.textContaining('has ended on the server'), findsNothing);
+        await harness.unmount();
       });
     });
 
