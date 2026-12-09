@@ -39,7 +39,7 @@ class FolderEmojiButton extends StatelessWidget {
       icon: emoji == null
           ? Icon(
               Icons.add_reaction_outlined,
-              color: LinagoraSysColors.material().tertiary,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             )
           : Text(emoji, style: Theme.of(context).textTheme.titleLarge),
     );

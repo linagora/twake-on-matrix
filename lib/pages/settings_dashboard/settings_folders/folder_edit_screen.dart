@@ -446,7 +446,7 @@ class _TypePicker extends StatelessWidget {
           padding: SettingsFoldersStyle.helpPadding,
           child: Text(
             l10n.folderIncludedHelp,
-            style: SettingsFoldersStyle.helpText,
+            style: SettingsFoldersStyle.helpText(context),
           ),
         ),
         for (final type in FolderChatType.values)

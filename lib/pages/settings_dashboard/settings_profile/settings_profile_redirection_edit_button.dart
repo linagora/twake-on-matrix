@@ -7,7 +7,6 @@ import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/utils/web_link_generator.dart';
 import 'package:matrix/matrix.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -55,13 +54,10 @@ class SettingsProfileRedirectionEditButton extends ConsumerWidget {
       child: TextButton(
         style: TextButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          overlayColor: LinagoraSysColors.material().shadow.withValues(
-            alpha: 0.2,
-          ),
           textStyle: textTheme.labelLarge?.copyWith(
             fontSize: 14,
             height: 20 / 14,
-            color: LinagoraSysColors.material().primary,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
         onPressed: () async {

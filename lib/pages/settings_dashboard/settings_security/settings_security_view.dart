@@ -16,7 +16,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 import 'settings_security.dart';
 
@@ -31,12 +30,10 @@ class SettingsSecurityView extends ConsumerWidget {
     final client = ref.watch(matrixClientProvider);
     final l10n = L10n.of(context)!;
     final colorScheme = Theme.of(context).colorScheme;
-    final refColorTertiary30 = LinagoraRefColors.material().tertiary[30];
-    final sysColor = LinagoraSysColors.material();
+    final refColorTertiary30 = Theme.of(context).colorScheme.onSurfaceVariant;
     final linagoraTextStyleBodyMedium = Theme.of(context).textTheme.bodyMedium!;
 
     return Scaffold(
-      backgroundColor: sysColor.onPrimary,
       appBar: TwakeAppBar(
         title: l10n.security,
         context: context,
@@ -79,10 +76,7 @@ class SettingsSecurityView extends ConsumerWidget {
                   ),
                   Padding(
                     padding: SettingsViewStyle.settingsItemDividerPadding(),
-                    child: Divider(
-                      color: LinagoraStateLayer(
-                        sysColor.surfaceTint,
-                      ).opacityLayer3,
+                    child: const Divider(
                       thickness: SettingsViewStyle.settingsItemDividerThickness,
                       height: SettingsViewStyle.settingsItemDividerHeight,
                     ),
@@ -101,7 +95,7 @@ class SettingsSecurityView extends ConsumerWidget {
                           leadingWidget: SvgPicture.asset(
                             Assets.images.icFrontHand.path,
                             colorFilter: ColorFilter.mode(
-                              refColorTertiary30 ?? sysColor.onSurface,
+                              refColorTertiary30,
                               BlendMode.srcIn,
                             ),
                           ),
@@ -116,10 +110,7 @@ class SettingsSecurityView extends ConsumerWidget {
                   ),
                   Padding(
                     padding: SettingsViewStyle.settingsItemDividerPadding(),
-                    child: Divider(
-                      color: LinagoraStateLayer(
-                        sysColor.surfaceTint,
-                      ).opacityLayer3,
+                    child: const Divider(
                       thickness: SettingsViewStyle.settingsItemDividerThickness,
                       height: SettingsViewStyle.settingsItemDividerHeight,
                     ),
@@ -154,7 +145,7 @@ class SettingsSecurityView extends ConsumerWidget {
                           leadingWidget: SvgPicture.asset(
                             Assets.images.icRecoveryKey.path,
                             colorFilter: ColorFilter.mode(
-                              refColorTertiary30 ?? sysColor.onSurface,
+                              refColorTertiary30,
                               BlendMode.srcIn,
                             ),
                           ),
@@ -168,10 +159,7 @@ class SettingsSecurityView extends ConsumerWidget {
                       ),
                       Padding(
                         padding: SettingsViewStyle.settingsItemDividerPadding(),
-                        child: Divider(
-                          color: LinagoraStateLayer(
-                            sysColor.surfaceTint,
-                          ).opacityLayer3,
+                        child: const Divider(
                           thickness:
                               SettingsViewStyle.settingsItemDividerThickness,
                           height: SettingsViewStyle.settingsItemDividerHeight,
@@ -197,10 +185,7 @@ class SettingsSecurityView extends ConsumerWidget {
                       ),
                       Padding(
                         padding: SettingsViewStyle.settingsItemDividerPadding(),
-                        child: Divider(
-                          color: LinagoraStateLayer(
-                            sysColor.surfaceTint,
-                          ).opacityLayer3,
+                        child: const Divider(
                           thickness:
                               SettingsViewStyle.settingsItemDividerThickness,
                           height: SettingsViewStyle.settingsItemDividerHeight,

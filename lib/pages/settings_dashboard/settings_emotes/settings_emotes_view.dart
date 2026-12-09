@@ -24,7 +24,6 @@ class EmotesSettingsView extends ConsumerWidget {
     final client = ref.watch(matrixClientProvider);
     final imageKeys = controller.pack!.images.keys.toList();
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.emoteSettings,
         context: context,
@@ -32,7 +31,7 @@ class EmotesSettingsView extends ConsumerWidget {
       floatingActionButton: controller.showSave
           ? FloatingActionButton(
               onPressed: controller.saveAction,
-              child: const Icon(Icons.save_outlined, color: Colors.white),
+              child: const Icon(Icons.save_outlined),
             )
           : null,
       body: MaxWidthBody(
@@ -48,7 +47,9 @@ class EmotesSettingsView extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       borderRadius: const BorderRadius.all(Radius.circular(10)),
-                      color: Theme.of(context).secondaryHeaderColor,
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerHighest,
                     ),
                     child: TextField(
                       controller: controller.newImageCodeController,
@@ -61,11 +62,11 @@ class EmotesSettingsView extends ConsumerWidget {
                         prefixText: ': ',
                         suffixText: ':',
                         prefixStyle: TextStyle(
-                          color: Theme.of(context).colorScheme.secondary,
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.bold,
                         ),
                         suffixStyle: TextStyle(
-                          color: Theme.of(context).colorScheme.secondary,
+                          color: Theme.of(context).colorScheme.primary,
                           fontWeight: FontWeight.bold,
                         ),
                         border: InputBorder.none,
@@ -78,9 +79,9 @@ class EmotesSettingsView extends ConsumerWidget {
                   ),
                   trailing: InkWell(
                     onTap: controller.addImageAction,
-                    child: const Icon(
+                    child: Icon(
                       Icons.add_outlined,
-                      color: Colors.green,
+                      color: TwakeUiColors.of(context).success.main,
                       size: 32.0,
                     ),
                   ),
@@ -131,7 +132,9 @@ class EmotesSettingsView extends ConsumerWidget {
                               borderRadius: const BorderRadius.all(
                                 Radius.circular(10),
                               ),
-                              color: Theme.of(context).secondaryHeaderColor,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
                             ),
                             child: Shortcuts(
                               shortcuts: !useShortCuts
@@ -171,13 +174,13 @@ class EmotesSettingsView extends ConsumerWidget {
                                     prefixStyle: TextStyle(
                                       color: Theme.of(
                                         context,
-                                      ).colorScheme.secondary,
+                                      ).colorScheme.primary,
                                       fontWeight: FontWeight.bold,
                                     ),
                                     suffixStyle: TextStyle(
                                       color: Theme.of(
                                         context,
-                                      ).colorScheme.secondary,
+                                      ).colorScheme.primary,
                                       fontWeight: FontWeight.bold,
                                     ),
                                     border: InputBorder.none,
@@ -199,9 +202,9 @@ class EmotesSettingsView extends ConsumerWidget {
                               : InkWell(
                                   onTap: () =>
                                       controller.removeImageAction(imageCode),
-                                  child: const Icon(
+                                  child: Icon(
                                     Icons.delete_outlined,
-                                    color: Colors.red,
+                                    color: Theme.of(context).colorScheme.error,
                                     size: 32.0,
                                   ),
                                 ),
