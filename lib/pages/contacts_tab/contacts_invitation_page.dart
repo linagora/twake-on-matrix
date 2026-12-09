@@ -3,7 +3,6 @@ import 'package:twake_chat/pages/contacts_tab/contacts_invitation_style.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ContactsInvitationPage extends StatelessWidget {
@@ -37,7 +36,7 @@ class ContactsInvitationPage extends StatelessWidget {
                   height: 4,
                   margin: ContactsInvitationStyle.verticalPadding,
                   decoration: BoxDecoration(
-                    color: LinagoraSysColors.material().outline,
+                    color: Theme.of(context).colorScheme.outline,
                     borderRadius: ContactsInvitationStyle.borderRadius,
                   ),
                 ),
@@ -46,7 +45,7 @@ class ContactsInvitationPage extends StatelessWidget {
                     context,
                   )!.selectAnEmailOrPhoneYouWantSendTheInvitationTo,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: LinagoraSysColors.material().onSurface,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -67,14 +66,14 @@ class ContactsInvitationPage extends StatelessWidget {
                           L10n.of(context)!.shareInvitationLink,
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
-                                color: LinagoraSysColors.material().primary,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(width: 8),
                         Icon(
                           Icons.share_outlined,
-                          color: LinagoraSysColors.material().primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ],
                     ),
@@ -141,7 +140,7 @@ class ContactsInvitationPage extends StatelessWidget {
                         width: double.infinity,
                         height: ContactsInvitationStyle.heightSendButton,
                         decoration: BoxDecoration(
-                          color: LinagoraSysColors.material().primary,
+                          color: Theme.of(context).colorScheme.primary,
                           borderRadius: ContactsInvitationStyle.borderRadius,
                         ),
                         child: state.sendInvitationState.isLoading
@@ -153,8 +152,9 @@ class ContactsInvitationPage extends StatelessWidget {
                                     height: 28,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: LinagoraSysColors.material()
-                                          .onPrimary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onPrimary,
                                     ),
                                   ),
                                 ],
@@ -207,7 +207,7 @@ class _InvitationContactItem extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 24,
-                color: LinagoraSysColors.material().tertiary,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 16),
@@ -225,8 +225,9 @@ class _InvitationContactItem extends StatelessWidget {
                               label,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
-                                    color: LinagoraRefColors.material()
-                                        .neutral[50],
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                             Text(
@@ -234,9 +235,10 @@ class _InvitationContactItem extends StatelessWidget {
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
                                     color: isSelected
-                                        ? LinagoraSysColors.material().primary
-                                        : LinagoraSysColors.material()
-                                              .onSurface,
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(
+                                            context,
+                                          ).colorScheme.onSurface,
                                   ),
                             ),
                           ],
@@ -245,7 +247,7 @@ class _InvitationContactItem extends StatelessWidget {
                       if (isSelected)
                         Icon(
                           Icons.check_circle,
-                          color: LinagoraSysColors.material().primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                     ],
                   ),
@@ -254,16 +256,12 @@ class _InvitationContactItem extends StatelessWidget {
                     Text(
                       selectedDescription,
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: LinagoraRefColors.material().tertiary[30],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
                   const SizedBox(height: 12),
-                  Divider(
-                    color: LinagoraStateLayer(
-                      LinagoraSysColors.material().surfaceTint,
-                    ).opacityLayer3,
-                  ),
+                  const Divider(),
                 ],
               ),
             ),
@@ -283,13 +281,13 @@ class _SendInvitationButtonContent extends StatelessWidget {
         Text(
           L10n.of(context)!.sendInvitation,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: LinagoraSysColors.material().onPrimary,
+            color: Theme.of(context).colorScheme.onPrimary,
           ),
         ),
         const SizedBox(width: 8),
         Icon(
           Icons.send_outlined,
-          color: LinagoraSysColors.material().onPrimary,
+          color: Theme.of(context).colorScheme.onPrimary,
         ),
       ],
     );
