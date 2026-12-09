@@ -13,6 +13,7 @@ import 'package:twake_chat/domain/poll/entities/poll_start.dart';
 import 'package:twake_chat/domain/poll/entities/poll_votes_load.dart';
 import 'package:twake_chat/domain/poll/exceptions/poll_exception.dart';
 import 'package:twake_chat/domain/poll/sources/poll_source.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
 class PollSourceImpl implements PollSource {
   PollSourceImpl(
@@ -155,13 +156,28 @@ class PollSourceImpl implements PollSource {
   }) async {
     final room = _client.getRoomById(poll.roomId);
     if (room == null || room.isAbandonedDMRoom) throw failure;
+    var ended = false;
     String? eventId;
+    // Offline, the vote stays pending like a typed text.
+    final send = await room.startSend(() async {
+      try {
+        return eventId = await room.sendEvent(content, type: type);
+      } finally {
+        ended = true;
+      }
+    });
+    unawaited(_logFailure(send.done, type));
+    if (ended && eventId == null) throw failure;
+  }
+
+  Future<void> _logFailure(Future<String?> done, String type) async {
     try {
-      eventId = await room.sendEvent(content, type: type);
+      if (await done == null) {
+        Logs().w('PollSourceImpl::_send() $type: not sent');
+      }
     } on Exception catch (e, s) {
       Logs().e('PollSourceImpl::_send() $type failed', e, s);
     }
-    if (eventId == null) throw failure;
   }
 
   bool _applyLive(PollRelatedEvents related, PollRef poll, Event event) {
