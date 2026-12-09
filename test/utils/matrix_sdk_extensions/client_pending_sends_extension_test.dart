@@ -18,10 +18,17 @@ import 'client_pending_sends_extension_test.mocks.dart';
   MockSpec<Room>(),
   MockSpec<DatabaseApi>(),
 ])
+class _Client extends MockClient implements TransactionIdsOfThisRun {
+  final Set<String> ofThisRun = {};
+
+  @override
+  bool isOfThisRun(String txid) => ofThisRun.contains(txid);
+}
+
 void main() {
   const String me = '@alice:example.org';
   late RoomSendQueueService sendQueue;
-  late MockClient client;
+  late _Client client;
   late MockRoom room;
   late MockDatabaseApi database;
   late CachedStreamController<Event> timelineEvents;
@@ -46,7 +53,7 @@ void main() {
 
   setUp(() {
     sendQueue = RoomSendQueueService();
-    client = MockClient();
+    client = _Client();
     room = MockRoom();
     database = MockDatabaseApi();
     timelineEvents = CachedStreamController<Event>();
@@ -189,15 +196,18 @@ void main() {
       'and only those', () async {
     // Arrange
     when(room.sendingQueueEventsByTxId).thenReturn(['inQueue']);
+    client.ofThisRun.add('uploading');
     when(database.getEventList(room, onlySending: true)).thenAnswer(
       (_) async => [
+        // The clock went back since this file was sent.
+        stored(
+          'clockBack',
+          msgtype: MessageTypes.Image,
+          sentAt: DateTime.now().add(const Duration(days: 1)),
+        ),
         stored('image', msgtype: MessageTypes.Image),
         stored('reaction', type: EventTypes.Reaction),
-        stored(
-          'uploading',
-          msgtype: MessageTypes.File,
-          sentAt: DateTime.now().add(const Duration(hours: 1)),
-        ),
+        stored('uploading', msgtype: MessageTypes.File),
         stored('inQueue', msgtype: MessageTypes.Video),
         stored(
           'refused',
@@ -216,7 +226,10 @@ void main() {
         verify(client.handleSync(captureAny)).captured.single as SyncUpdate;
     final List<MatrixEvent> failed =
         update.rooms!.join!['!room:example.org']!.timeline!.events!;
-    expect(failed.map((event) => event.eventId), equals(['reaction', 'image']));
+    expect(
+      failed.map((event) => event.eventId),
+      equals(['reaction', 'image', 'clockBack']),
+    );
     expect(
       failed.map((event) => event.unsigned![messageSendingStatusKey]),
       everyElement(EventStatus.error.intValue),

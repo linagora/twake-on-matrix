@@ -10,6 +10,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/data/private_receipts/models/private_receipts_content.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
@@ -47,7 +48,10 @@ import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 /// implementation.
 // Validated against matrix SDK 13.0.0 (Api.sync signature unchanged)
 class TwakeClient extends Client
-    implements ThreadUnreadStoreOwner, ActivityReactionsStoreOwner {
+    implements
+        ThreadUnreadStoreOwner,
+        ActivityReactionsStoreOwner,
+        TransactionIdsOfThisRun {
   // TODO: [transitional] #3599
   @override
   late final ThreadUnreadStore threadUnread = ThreadUnreadStore(
@@ -69,6 +73,8 @@ class TwakeClient extends Client
   /// Sends of a cleared session: the SDK keeps retrying them, and the next
   /// login reuses this client.
   final Set<String> _txidsOfClearedSessions = {};
+
+  final Set<String> _txidsOfThisRun = {};
 
   /// Thread counters parsed with a sync, held until the SDK has handled it.
   final _pendingThreadCounts =
@@ -239,6 +245,16 @@ class TwakeClient extends Client
       mReadPrivate: hidden ? mReadPrivate ?? mRead : mReadPrivate,
     );
   }
+
+  @override
+  String generateUniqueTransactionId() {
+    final String txid = super.generateUniqueTransactionId();
+    _txidsOfThisRun.add(txid);
+    return txid;
+  }
+
+  @override
+  bool isOfThisRun(String txid) => _txidsOfThisRun.contains(txid);
 
   @override
   Future<String> sendMessage(
