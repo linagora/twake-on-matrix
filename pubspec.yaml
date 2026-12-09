@@ -239,6 +239,7 @@ flutter_native_splash:
   branding_ios: "assets/branding.png"
   color_android: "#ffffff"
   color_dark: "#4E5052"
+  branding_dark: "assets/branding_dark.png"
 
 flutter:
   generate: true
