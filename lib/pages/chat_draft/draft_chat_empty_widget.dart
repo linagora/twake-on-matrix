@@ -23,7 +23,7 @@ class DraftChatEmpty extends StatelessWidget {
             maxWidth: DraftChatEmptyWidgetStyle.maxWidth(context),
           ),
           decoration: BoxDecoration(
-            color: DraftChatEmptyWidgetStyle.greetingButtonBackground,
+            color: DraftChatEmptyWidgetStyle.greetingButtonBackground(context),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(

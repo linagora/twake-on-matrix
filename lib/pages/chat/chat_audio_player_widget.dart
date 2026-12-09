@@ -66,13 +66,13 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                 return Container(
                   constraints: const BoxConstraints(maxHeight: 40),
                   decoration: BoxDecoration(
-                    color: LinagoraSysColors.material().onPrimary,
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
                     border: enableBorder
                         ? Border(
                             top: BorderSide(
-                              color: LinagoraStateLayer(
-                                LinagoraSysColors.material().surfaceTint,
-                              ).opacityLayer3,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outlineVariant,
                             ),
                           )
                         : null,
@@ -89,7 +89,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                               size: 20,
                               onTap: () async =>
                                   _handlePlayOrPauseAudioPlayer(context),
-                              iconColor: LinagoraSysColors.material().primary,
+                              iconColor: Theme.of(context).colorScheme.primary,
                               icon:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
@@ -121,8 +121,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                 TwakeIconButton(
                                   onTap: () async => _handleCloseAudioPlayer(),
                                   icon: Icons.close,
-                                  iconColor:
-                                      LinagoraRefColors.material().tertiary[30],
+                                  iconColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                               ],
                             ),
@@ -132,11 +133,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                       LinearProgressIndicator(
                         value: progress,
                         minHeight: 2,
-                        backgroundColor: LinagoraStateLayer(
-                          LinagoraSysColors.material().surfaceTint,
-                        ).opacityLayer3,
+                        backgroundColor: TwakeUiColors.of(context).action.focus,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          LinagoraSysColors.material().primary,
+                          Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -306,7 +305,7 @@ class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
         return Text(
           "${displayName.shortenDisplayName(maxCharacters: DisplayNameWidget.maxCharactersDisplayNameBubble)}  $duration",
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: LinagoraRefColors.material().neutral[50],
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           maxLines: 1,
           overflow: TextOverflow.clip,

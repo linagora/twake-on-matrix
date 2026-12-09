@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 enum PickerType {
   gallery,
@@ -37,40 +36,40 @@ enum PickerType {
     }
   }
 
-  Color getIconColor() {
+  Color getIconColor(BuildContext context) {
     switch (this) {
       case PickerType.gallery:
-        return ChatActionsStyle.colorGalleryIcon;
+        return ChatActionsStyle.colorGalleryIcon(context);
       case PickerType.documents:
-        return ChatActionsStyle.colorDocumentIcon;
+        return ChatActionsStyle.colorDocumentIcon(context);
       case PickerType.location:
-        return ChatActionsStyle.colorLocationIcon;
+        return ChatActionsStyle.colorLocationIcon(context);
       case PickerType.contact:
-        return ChatActionsStyle.colorContactIcon;
+        return ChatActionsStyle.colorContactIcon(context);
     }
   }
 
-  Color getBackgroundColor() {
+  Color getBackgroundColor(BuildContext context) {
     switch (this) {
       case PickerType.gallery:
       case PickerType.documents:
-        return ChatActionsStyle.colorBackgroundGalleryBottom;
+        return ChatActionsStyle.colorBackgroundGalleryBottom(context);
       case PickerType.location:
-        return ChatActionsStyle.colorBackgroundLocationBottom;
+        return ChatActionsStyle.colorBackgroundLocationBottom(context);
       case PickerType.contact:
-        return ChatActionsStyle.colorBackgroundContactBottom;
+        return ChatActionsStyle.colorBackgroundContactBottom(context);
     }
   }
 
   Color? getTextColor(BuildContext context) {
     switch (this) {
       case PickerType.gallery:
-        return LinagoraSysColors.material().primary;
+        return Theme.of(context).colorScheme.primary;
       case PickerType.documents:
-        return LinagoraSysColors.material().tertiary;
+        return Theme.of(context).colorScheme.onSurfaceVariant;
       case PickerType.location:
       case PickerType.contact:
-        return LinagoraSysColors.material().onBackground;
+        return Theme.of(context).colorScheme.onSurface;
     }
   }
 }

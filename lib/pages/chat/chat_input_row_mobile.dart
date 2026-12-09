@@ -1,6 +1,5 @@
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 typedef OnTapEmojiAction = void Function();
 
@@ -20,9 +19,9 @@ class ChatInputRowMobile extends StatelessWidget {
         padding: ChatInputRowStyle.chatInputRowPaddingMobile,
         decoration: BoxDecoration(
           borderRadius: ChatInputRowStyle.chatInputRowBorderRadius,
-          color: LinagoraSysColors.material().onPrimary,
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
           border: Border.all(
-            color: LinagoraRefColors.material().tertiary,
+            color: Theme.of(context).colorScheme.outlineVariant,
             width: 1,
           ),
         ),
