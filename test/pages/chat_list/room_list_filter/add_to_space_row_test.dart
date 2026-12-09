@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/add_to_space_row.dart';
 
@@ -50,7 +49,10 @@ void _appearance() {
     final style = DefaultTextStyle.of(
       tester.element(find.text(label)),
     ).style.merge(text.style);
-    expect(style.color, LinagoraSysColors.material().primary);
+    expect(
+      style.color,
+      Theme.of(tester.element(find.text(label))).colorScheme.primary,
+    );
   });
 
   testWidgets('shows a « + » where the avatars are', (tester) async {

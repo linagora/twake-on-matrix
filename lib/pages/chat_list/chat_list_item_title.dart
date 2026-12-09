@@ -59,7 +59,7 @@ class ChatListItemTitle extends StatelessWidget with ChatListItemMixin {
                       child: Icon(
                         Icons.push_pin_outlined,
                         size: ChatListItemStyle.readIconSize,
-                        color: ChatListItemStyle.pinnedIconColor,
+                        color: ChatListItemStyle.pinnedIconColor(context),
                       ),
                     ),
                   if (room.isMuted)
@@ -68,7 +68,7 @@ class ChatListItemTitle extends StatelessWidget with ChatListItemMixin {
                       child: Icon(
                         Icons.volume_off_outlined,
                         size: ChatListItemStyle.readIconSize,
-                        color: ChatListItemStyle.pinnedIconColor,
+                        color: ChatListItemStyle.pinnedIconColor(context),
                       ),
                     ),
                 ],
@@ -83,7 +83,7 @@ class ChatListItemTitle extends StatelessWidget with ChatListItemMixin {
               if (room.isTypingText(context)) ...[
                 Icon(
                   Icons.schedule,
-                  color: LinagoraRefColors.material().tertiary[30],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   size: ChatListItemTitleStyle.iconScheduleSize,
                 ),
               ],
@@ -93,7 +93,7 @@ class ChatListItemTitle extends StatelessWidget with ChatListItemMixin {
                   (originServerTs ?? room.realLatestEventTime)
                       .localizedTimeShort(context),
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: LinagoraRefColors.material().tertiary[30],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),

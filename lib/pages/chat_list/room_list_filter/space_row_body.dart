@@ -49,7 +49,7 @@ class SpaceRowBody extends StatelessWidget {
                       child: Icon(
                         Icons.push_pin_outlined,
                         size: ChatListItemStyle.readIconSize,
-                        color: ChatListItemStyle.pinnedIconColor,
+                        color: ChatListItemStyle.pinnedIconColor(context),
                       ),
                     ),
                 ],
@@ -58,7 +58,7 @@ class SpaceRowBody extends StatelessWidget {
                 Text(
                   l10n.invited,
                   style: ListItemStyle.subtitleTextStyle().copyWith(
-                    color: LinagoraSysColors.material().primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                 )
               else
@@ -71,7 +71,7 @@ class SpaceRowBody extends StatelessWidget {
                         TextSpan(
                           text: l10n.spaceUnreadCount(space.unreadCount),
                           style: TextStyle(
-                            color: LinagoraSysColors.material().primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ],
@@ -89,7 +89,7 @@ class SpaceRowBody extends StatelessWidget {
             icon: space.fold == SpaceFold.open
                 ? Icons.expand_less
                 : Icons.expand_more,
-            color: ChatListItemStyle.pinnedIconColor,
+            color: ChatListItemStyle.pinnedIconColor(context),
             tooltip: space.fold == SpaceFold.open
                 ? l10n.hideRoomsOf(name)
                 : l10n.showRoomsOf(name),

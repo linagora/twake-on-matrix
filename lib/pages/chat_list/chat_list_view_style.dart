@@ -45,22 +45,33 @@ class ChatListViewStyle {
 
   static const double slidableIconSize = 24.0;
 
-  static Color? pinSlidableColor(bool isFavourite) {
+  /// The action that undoes a state is neutral, the one that sets it is
+  /// coloured; the text takes the contrast colour of its background.
+  static ({Color background, Color foreground}) pinSlidableColors(
+    BuildContext context,
+    bool isFavourite,
+  ) {
+    final tw = TwakeUiColors.of(context);
     return isFavourite
-        ? LinagoraRefColors.material().tertiary[40]
-        : Colors.tealAccent[700];
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.success.main, foreground: tw.success.contrastText);
   }
 
-  static Color? readSlidableColor(bool isUnread) {
+  static ({Color background, Color foreground}) readSlidableColors(
+    BuildContext context,
+    bool isUnread,
+  ) {
+    final tw = TwakeUiColors.of(context);
     return isUnread
-        ? LinagoraRefColors.material().tertiary[40]
-        : Colors.deepPurpleAccent[200];
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.info.main, foreground: tw.info.contrastText);
   }
 
-  static Color? muteSlidableColor(bool isMuted) {
-    return isMuted
-        ? LinagoraRefColors.material().primary[50]
-        : LinagoraRefColors.material().primary[40];
+  static ({Color background, Color foreground}) muteSlidableColors(
+    BuildContext context,
+  ) {
+    final tw = TwakeUiColors.of(context);
+    return (background: tw.primary.main, foreground: tw.primary.contrastText);
   }
 
   static double dividerHeight = 1.0;
