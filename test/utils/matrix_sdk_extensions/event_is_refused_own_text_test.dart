@@ -11,10 +11,11 @@ Future<void> main() async {
   Event event({
     required EventStatus status,
     String msgtype = MessageTypes.Text,
+    String type = EventTypes.Message,
     String? senderId,
   }) => Event(
     content: {'body': 'Hello', 'msgtype': msgtype},
-    type: EventTypes.Message,
+    type: type,
     eventId: 'txn',
     senderId: senderId ?? client.userID!,
     originServerTs: DateTime.now(),
@@ -35,6 +36,16 @@ Future<void> main() async {
       event(
         status: EventStatus.error,
         msgtype: MessageTypes.Image,
+      ).isRefusedOwnText,
+      isFalse,
+    );
+  });
+
+  test('a failed poll is not a refused text', () {
+    expect(
+      event(
+        status: EventStatus.error,
+        type: PollEventContent.startType,
       ).isRefusedOwnText,
       isFalse,
     );

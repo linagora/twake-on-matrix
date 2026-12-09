@@ -2,6 +2,11 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
+/// Knows the transaction ids generated since the app started.
+abstract interface class TransactionIdsOfThisRun {
+  bool isOfThisRun(String txid);
+}
+
 extension ClientPendingSendsExtension on Client {
   /// Marks a send that only makes sense within the run that started it.
   static const String notResentTxidPrefix = 'not-resent-';
@@ -18,22 +23,19 @@ extension ClientPendingSendsExtension on Client {
   /// keeps one copy of a text it already got. Other sends of a previous run
   /// cannot resume and fail.
   Future<void> resumePendingSends(RoomSendQueueService sendQueue) async {
-    final DateTime startedAt = DateTime.now();
     await roomsLoading;
     await Future.wait([
-      for (final Room room in rooms)
-        _resumePendingSends(room, sendQueue, startedAt),
+      for (final Room room in rooms) _resumePendingSends(room, sendQueue),
     ]);
   }
 
   Future<void> _resumePendingSends(
     Room room,
     RoomSendQueueService sendQueue,
-    DateTime startedAt,
   ) async {
     final List<Future<String?>> sends = await sendQueue.enqueue(
       room.id,
-      () => _sendPending(room, startedAt),
+      () => _sendPending(room),
     );
     for (final Future<String?> send in sends) {
       try {
@@ -49,10 +51,7 @@ extension ClientPendingSendsExtension on Client {
     }
   }
 
-  Future<List<Future<String?>>> _sendPending(
-    Room room,
-    DateTime startedAt,
-  ) async {
+  Future<List<Future<String?>>> _sendPending(Room room) async {
     final List<Event> stored = await database.getEventList(
       room,
       onlySending: true,
@@ -70,7 +69,7 @@ extension ClientPendingSendsExtension on Client {
       }
       if (!_isResendable(event)) {
         // A file of this run is not in the SDK queue while it uploads.
-        if (event.originServerTs.isBefore(startedAt)) orphans.add(event);
+        if (!_isOfThisRun(txid)) orphans.add(event);
         continue;
       }
       final send = await room.startSend(
@@ -83,6 +82,11 @@ extension ClientPendingSendsExtension on Client {
       await event.cancelSend();
     }
     return sends;
+  }
+
+  bool _isOfThisRun(String txid) {
+    final Object self = this;
+    return self is TransactionIdsOfThisRun && self.isOfThisRun(txid);
   }
 
   bool _isWaiting(Event event, String txid, Room room) =>

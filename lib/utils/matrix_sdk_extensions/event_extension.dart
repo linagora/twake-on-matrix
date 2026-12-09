@@ -217,7 +217,10 @@ extension LocalizedBody on Event {
   /// A text waiting for the connection stays pending, so a failed one was
   /// refused by the server.
   bool get isRefusedOwnText =>
-      status.isError && isOwnMessage && messageType == MessageTypes.Text;
+      status.isError &&
+      isOwnMessage &&
+      type == EventTypes.Message &&
+      messageType == MessageTypes.Text;
 
   /// An own message drawn on the other side, when [alignOwnRight] (the
   /// preference `alignOwnMessagesRightProvider`).

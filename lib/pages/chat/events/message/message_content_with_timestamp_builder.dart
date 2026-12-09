@@ -1125,6 +1125,7 @@ class _MessageContentWithTimestampBuilderState
           alignEnd: alignOwnMessageRight,
         ),
         alignEnd: alignOwnMessageRight,
+        maxWidth: bubbleConstraints.maxWidth,
       );
     }
     final bubble = _withNotSentReason(
@@ -1143,6 +1144,7 @@ class _MessageContentWithTimestampBuilderState
         alignEnd: alignOwnMessageRight,
       ),
       alignEnd: alignOwnMessageRight,
+      maxWidth: bubbleConstraints.maxWidth,
     );
     if (!widget.event.isReplyEvent()) return bubble;
 
@@ -1167,7 +1169,11 @@ class _MessageContentWithTimestampBuilderState
   }
 
   /// [bubble], with under it why this own text was not sent.
-  Widget _withNotSentReason(Widget bubble, {required bool alignEnd}) {
+  Widget _withNotSentReason(
+    Widget bubble, {
+    required bool alignEnd,
+    required double maxWidth,
+  }) {
     if (!widget.event.isRefusedOwnText) return bubble;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1176,9 +1182,9 @@ class _MessageContentWithTimestampBuilderState
           : CrossAxisAlignment.start,
       children: [
         bubble,
-        const Padding(
+        Padding(
           padding: MessageStyle.paddingSeenReaders,
-          child: MessageNotSentReason(),
+          child: MessageNotSentReason(maxWidth: maxWidth),
         ),
       ],
     );
