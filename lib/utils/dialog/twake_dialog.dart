@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:future_loading_dialog/future_loading_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 
@@ -49,7 +48,7 @@ class TwakeDialog {
 
   static void showLoadingTwakeWelcomeDialog(BuildContext context) {
     showGeneralDialog(
-      barrierColor: LinagoraSysColors.material().onPrimary,
+      barrierColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       useRootNavigator: false,
       transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -73,7 +72,9 @@ class TwakeDialog {
 
   static void showLoadingDialog(BuildContext context) {
     showGeneralDialog(
-      barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
+      barrierColor: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
       useRootNavigator: PlatformInfos.isDesktop,
       transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -156,7 +157,9 @@ class TwakeDialog {
         width: lottieSizeWeb,
         height: lottieSizeWeb,
       ),
-      barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
+      barrierColor: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
       loadingTitle: L10n.of(context)!.loading,
       loadingTitleStyle: Theme.of(context).textTheme.titleLarge,
       maxWidth: maxWidthLoadingDialogWeb,
@@ -177,7 +180,9 @@ class TwakeDialog {
         width: lottieSizeMobile,
         height: lottieSizeMobile,
       ),
-      barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
+      barrierColor: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
       loadingTitle: L10n.of(context)!.loading,
       loadingTitleStyle: Theme.of(context).textTheme.titleMedium,
       errorTitle: L10n.of(context)!.errorDialogTitle,
