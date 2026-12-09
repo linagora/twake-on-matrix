@@ -13,9 +13,9 @@ class ForwardWebView extends StatelessWidget {
       child: Container(
         width: ForwardWebViewStyle.dialogWidth,
         height: ForwardWebViewStyle.dialogHeight,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          borderRadius: const BorderRadius.all(
             Radius.circular(ForwardWebViewStyle.dialogBorderRadius),
           ),
         ),
