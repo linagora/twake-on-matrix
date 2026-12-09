@@ -14,11 +14,12 @@ class FindDirectChatUseCase {
     if (liveRoomId != null) return liveRoomId;
     final goneRoomId = _repository.findGoneDirectChat(contactMxId: contactMxId);
     if (goneRoomId == null) return null;
-    if (_repository.isIgnoredUser(contactMxId: contactMxId)) return goneRoomId;
     // Synapse accepts an invite to a deactivated account: ask the profile first.
     if (await _repository.isUnknownUser(contactMxId: contactMxId)) {
       return goneRoomId;
     }
+    // Read after the lookup: they may have been blocked meanwhile.
+    if (_repository.isIgnoredUser(contactMxId: contactMxId)) return goneRoomId;
     final invited = await _repository.inviteBack(
       roomId: goneRoomId,
       contactMxId: contactMxId,

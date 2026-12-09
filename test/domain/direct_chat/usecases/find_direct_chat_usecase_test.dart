@@ -13,6 +13,7 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
     this.unknown = false,
     this.offline = false,
     this.ignored = false,
+    this.ignoredDuringLookup = false,
   });
 
   final String? liveRoomId;
@@ -20,7 +21,8 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
   final bool invites;
   final bool unknown;
   final bool offline;
-  final bool ignored;
+  bool ignored;
+  final bool ignoredDuringLookup;
   final invitedBack = <String>[];
   var profileAsked = false;
 
@@ -46,6 +48,7 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
   @override
   Future<bool> isUnknownUser({required String contactMxId}) async {
     profileAsked = true;
+    if (ignoredDuringLookup) ignored = true;
     return unknown;
   }
 }
@@ -123,6 +126,24 @@ void main() {
       goneRoomId: '!gone:server',
       invites: true,
       ignored: true,
+    );
+
+    // Act
+    final roomId = await FindDirectChatUseCase(
+      repository,
+    ).execute(contactMxId: _contact);
+
+    // Assert
+    expect(roomId, '!gone:server');
+    expect(repository.invitedBack, isEmpty);
+  });
+
+  test('execute_whenBlockedDuringTheLookup_invitesNobody', () async {
+    // Arrange
+    final repository = _FakeDirectChatRepository(
+      goneRoomId: '!gone:server',
+      invites: true,
+      ignoredDuringLookup: true,
     );
 
     // Act
