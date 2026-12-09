@@ -79,6 +79,7 @@ class _SettingsContactsVisibilityScreenState
     Future<void> Function(SettingsContactsVisibilityController controller)
     update,
   ) async {
+    if (!mounted) return;
     _showLoadingDialog();
     try {
       await update(
@@ -86,9 +87,10 @@ class _SettingsContactsVisibilityScreenState
       );
     } on UpdateUserInfoVisibilityException {
       if (!mounted) return;
-      TwakeSnackBar.show(
+      TwakeSnackBar.showError(
         context,
         L10n.of(context)!.failedToChangeContactsVisibility,
+        onRetry: () => _update(update),
       );
     } finally {
       if (mounted) _hideLoadingDialog();
@@ -105,7 +107,16 @@ class _SettingsContactsVisibilityScreenState
   }
 
   void _onUpdateVisibleFields(VisibleEnum field) {
-    _update((controller) => controller.toggleVisibleField(field));
+    final visible =
+        !(ref
+                .read(settingsContactsVisibilityControllerProvider)
+                .value
+                ?.visibleFields
+                .contains(field) ??
+            false);
+    _update(
+      (controller) => controller.setVisibleField(field, visible: visible),
+    );
   }
 
   @override

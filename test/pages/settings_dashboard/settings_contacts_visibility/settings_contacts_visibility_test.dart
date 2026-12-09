@@ -40,7 +40,7 @@ class _FakeController extends SettingsContactsVisibilityController {
   Completer<SettingsContactsVisibilityState>? _pendingLoad;
   final Future<void> Function(_FakeController controller)? onSelect;
   final List<SettingsContactsVisibilityEnum> selected = [];
-  final List<VisibleEnum> toggled = [];
+  final List<(VisibleEnum, bool)> fieldChanges = [];
 
   @override
   Future<SettingsContactsVisibilityState> build() async =>
@@ -54,8 +54,11 @@ class _FakeController extends SettingsContactsVisibilityController {
   }
 
   @override
-  Future<void> toggleVisibleField(VisibleEnum field) async {
-    toggled.add(field);
+  Future<void> setVisibleField(
+    VisibleEnum field, {
+    required bool visible,
+  }) async {
+    fieldChanges.add((field, visible));
     if (failUpdate) throw UpdateUserInfoVisibilityException(Exception('mock'));
   }
 
@@ -214,9 +217,50 @@ void main() {
     await tester.tap(find.byKey(const Key('visible_field_option_phone')));
     await tester.pumpAndSettle();
 
-    expect(controller.toggled, [VisibleEnum.phone]);
+    expect(controller.fieldChanges, [(VisibleEnum.phone, true)]);
     expect(find.text('Failed to change contacts visibility'), findsOneWidget);
     expect(loadingDialog, findsNothing);
+  });
+
+  testWidgets('Retry on a failed update sends the same update again', (
+    tester,
+  ) async {
+    final controller = _FakeController(failUpdate: true);
+    await pumpScreen(tester, withController(controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('visible_field_option_phone')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(controller.fieldChanges, [
+      (VisibleEnum.phone, true),
+      (VisibleEnum.phone, true),
+    ]);
+    expect(find.text('Failed to change contacts visibility'), findsOneWidget);
+  });
+
+  testWidgets('Retry on a failed field update keeps the value asked for', (
+    tester,
+  ) async {
+    final controller = _FakeController(failUpdate: true);
+    await pumpScreen(tester, withController(controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('visible_field_option_phone')));
+    await tester.pumpAndSettle();
+    controller.state = const AsyncData(
+      SettingsContactsVisibilityState(
+        visibility: SettingsContactsVisibilityEnum.public,
+        visibleFields: [VisibleEnum.email, VisibleEnum.phone],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(controller.fieldChanges.last, (VisibleEnum.phone, true));
   });
 
   testWidgets('selecting an option with the real controller sends the update', (

@@ -386,5 +386,33 @@ void main() {
       expect(find.text('Failed to start the call'), findsOneWidget);
       expect(find.byType(TwakeIconButton), findsOneWidget);
     });
+
+    testWidgets('onRetry_afterTheCallFailedToStart_startsItAgain', (
+      tester,
+    ) async {
+      // Arrange
+      whenExecute().thenAnswer(
+        (_) => Future.error(
+          VideoCallRoomCreationFailedException(cause: Exception('502')),
+        ),
+      );
+      await pumpButton(tester);
+      await tester.tap(find.byType(TwakeIconButton));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+
+      // Assert
+      verify(
+        mockUseCase.execute(
+          roomId: anyNamed('roomId'),
+          baseUrl: anyNamed('baseUrl'),
+          startedTitle: anyNamed('startedTitle'),
+        ),
+      ).called(2);
+    });
   });
 }

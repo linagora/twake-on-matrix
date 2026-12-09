@@ -2,12 +2,10 @@ import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:twake_chat/pages/chat/chat_app_bar_title_style.dart';
 import 'package:twake_chat/pages/chat/typing_timer_wrapper.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/utils/common_helper.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
@@ -28,7 +26,6 @@ class ChatAppBarTitle extends StatelessWidget {
   final List<Event> selectedEvents;
   final bool isArchived;
   final TextEditingController sendController;
-  final Stream<ConnectivityResult> connectivityResultStream;
   final VoidCallback onPushDetails;
   final String? roomName;
 
@@ -40,7 +37,6 @@ class ChatAppBarTitle extends StatelessWidget {
     required this.selectedEvents,
     required this.isArchived,
     required this.sendController,
-    required this.connectivityResultStream,
     required this.onPushDetails,
   });
 
@@ -81,10 +77,7 @@ class ChatAppBarTitle extends StatelessWidget {
       // when the contacts notifier emits.
       child: Consumer(
         child: ConnectionStatusHeader(
-          connectedWidget: _ChatAppBarStatusContent(
-            connectivityResultStream: connectivityResultStream,
-            room: room!,
-          ),
+          connectedWidget: _ChatAppBarStatusContent(room: room!),
         ),
         builder: (context, ref, statusContent) {
           final contacts =
@@ -144,29 +137,18 @@ class ChatAppBarTitle extends StatelessWidget {
 }
 
 class _ChatAppBarStatusContent extends StatelessWidget {
-  const _ChatAppBarStatusContent({
-    required this.connectivityResultStream,
-    required this.room,
-  });
+  const _ChatAppBarStatusContent({required this.room});
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
 
   @override
   Widget build(BuildContext context) {
     final peerId = room.directChatMatrixID;
     if (peerId != null) {
-      return DirectChatAppBarStatusContent(
-        connectivityResultStream: connectivityResultStream,
-        room: room,
-        peerId: peerId,
-      );
+      return DirectChatAppBarStatusContent(room: room, peerId: peerId);
     }
 
-    return _GroupChatAppBarStatusContent(
-      connectivityResultStream: connectivityResultStream,
-      room: room,
-    );
+    return _GroupChatAppBarStatusContent(room: room);
   }
 }
 
@@ -220,12 +202,10 @@ class ChatAppBarPresenceBadge extends ConsumerWidget {
 class DirectChatAppBarStatusContent extends ConsumerWidget {
   const DirectChatAppBarStatusContent({
     super.key,
-    required this.connectivityResultStream,
     required this.room,
     required this.peerId,
   });
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
   final String peerId;
 
@@ -233,65 +213,38 @@ class DirectChatAppBarStatusContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final presence = ref.watch(personPresenceProvider(peerId));
-    return StreamBuilder(
-      stream: connectivityResultStream,
-      builder: (context, connectivitySnapshot) {
-        if (connectivitySnapshot.data == ConnectivityResult.none) {
-          return ChatAppBarTitleText(text: l10n.noConnection);
-        }
-        if (presence.isLoading) {
-          return ChatAppBarTitleText(text: l10n.loadingStatus);
-        }
-        final subtitle =
-            presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
-        return TypingTimerWrapper(
-          room: room,
-          l10n: l10n,
-          typingWidget: _ChatAppBarTitleTyping(
-            typingText: room.getLocalizedTypingText(l10n),
-          ),
-          notTypingWidget: ChatAppBarTitleText(
-            text: subtitle.capitalize(context),
-          ),
-        );
-      },
+    if (presence.isLoading) {
+      return ChatAppBarTitleText(text: l10n.loadingStatus);
+    }
+    final subtitle = presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
+    return TypingTimerWrapper(
+      room: room,
+      l10n: l10n,
+      typingWidget: _ChatAppBarTitleTyping(
+        typingText: room.getLocalizedTypingText(l10n),
+      ),
+      notTypingWidget: ChatAppBarTitleText(text: subtitle.capitalize(context)),
     );
   }
 }
 
 class _GroupChatAppBarStatusContent extends StatelessWidget {
-  const _GroupChatAppBarStatusContent({
-    required this.connectivityResultStream,
-    required this.room,
-  });
+  const _GroupChatAppBarStatusContent({required this.room});
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<ConnectivityResult>(
-      stream: connectivityResultStream,
-      builder: (context, snapshot) {
-        final connectivityResult = tryCast<ConnectivityResult>(
-          snapshot.data,
-          fallback: ConnectivityResult.none,
-        );
-
-        if (snapshot.hasData && connectivityResult == ConnectivityResult.none) {
-          return ChatAppBarTitleText(text: L10n.of(context)!.noConnection);
-        }
-        return TypingTimerWrapper(
-          room: room,
-          l10n: L10n.of(context)!,
-          typingWidget: _ChatAppBarTitleTyping(
-            typingText: room.getLocalizedTypingText(L10n.of(context)!),
-          ),
-          notTypingWidget: ChatAppBarTitleText(
-            text: room.getLocalizedStatus(context).capitalize(context),
-          ),
-        );
-      },
+    final l10n = L10n.of(context)!;
+    return TypingTimerWrapper(
+      room: room,
+      l10n: l10n,
+      typingWidget: _ChatAppBarTitleTyping(
+        typingText: room.getLocalizedTypingText(l10n),
+      ),
+      notTypingWidget: ChatAppBarTitleText(
+        text: room.getLocalizedStatus(context).capitalize(context),
+      ),
     );
   }
 }

@@ -924,6 +924,32 @@ The tabs always leave room for the round search button of D37, which only the
 Chats tab shows, so they are as wide on Contacts, Activity and Settings as on
 Chats, whether the button is shown or not.
 
+## D49. iOS: a call rings as a notification from its push (proposed by Johann, 2026-12-02; the roadmap decided by Johann, 2026-11-23: mobile behaves as the web, step by step towards CallKit)
+
+With the app in the background or closed, the push of a ring (D21) shows as a
+call notification. The push carries the ids of the event only
+(`event_id_only`); the notification extension reads the event with the app
+token, which works in an encrypted room too since the ring is sent in the
+clear. No server change.
+
+- The ring follows the rules of the in-app ring (D21): someone else's, not
+  lapsed (60 s, at most 120 s, from the server time of the event), not naming
+  other people only. Any other ring event shows the default push, with no
+  sound: hiding it needs the notification filtering entitlement (#4009).
+- « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
+  you in General » for a group, « is calling you » for a group with no name,
+  with the avatar of a message notification.
+- It rings with the ringtone of D21, 28 s once: iOS plays a notification sound
+  of less than 30 s, and does not loop it.
+- No « Answer » or « Decline » on the notification: a tap opens the room, where
+  the ring of D21 takes over while it still rings. In the foreground the app
+  rings it itself, as before.
+
+Not yet: removing the notification once the ring lapses or another device
+answers, the Time Sensitive level (an entitlement of the app), CallKit.
+
+Completes D21.
+
 ## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
 
 With the app lock on, a call rings above the app's PIN screen, like the

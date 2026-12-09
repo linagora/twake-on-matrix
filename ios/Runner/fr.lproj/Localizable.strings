@@ -1,5 +1,7 @@
 "newMessageInTwake" = "Vous avez un nouveau message";
 "newEncryptedMessageInTwake" = "Vous avez un nouveau message chiffré";
+"callIsCallingYou" = "vous appelle";
+"callIsCallingYouIn" = "vous appelle dans %@";
 "Notification" = "Notification";
 "a11y_delete" = "Supprimer";
 "a11y_hide_password" = "Masquer le mot de passe";

@@ -28,9 +28,16 @@ class PinsRoom extends Room {
   @override
   Future<Event?> getEventById(String eventID) async => _events[eventID];
 
+  /// Makes the next write of the pins fail, as a lost connection would.
+  bool failNextPinWrite = false;
+
   /// The new `m.room.pinned_events`, as the server would store it.
   @override
   Future<String> setPinnedEvents(List<String> pinnedEventIds) async {
+    if (failNextPinWrite) {
+      failNextPinWrite = false;
+      throw Exception('connection lost');
+    }
     pinned = List.of(pinnedEventIds);
     return r'$pinned-state:example.org';
   }

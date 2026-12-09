@@ -9,6 +9,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/connection/entities/connection_loss.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list.dart';
@@ -18,6 +19,7 @@ import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_sty
 import 'package:twake_chat/presentation/enum/chat_list/chat_list_enum.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills_style.dart';
 import 'package:twake_chat/presentation/model/chat_list/chat_selection_actions.dart';
+import 'package:twake_chat/providers/connection_loss_provider.dart';
 import 'package:twake_chat/providers/room_list/folded_spaces_controller.dart';
 import 'package:twake_chat/providers/room_list/folders_controller.dart';
 import 'package:twake_chat/providers/room_list/room_list_providers.dart';
@@ -273,6 +275,9 @@ List<Override> _overrides(Client client, int roomCount) {
       RoomListEntry(id: '!room$i:fakeServer', name: 'Room $i'),
   ];
   return [
+    connectionLossProvider.overrideWith(
+      (_) => Stream.value(ConnectionLoss.none),
+    ),
     ...activeAccountOverrides(client),
     roomListContentProvider.overrideWith(
       (ref, _) => RoomListContent(

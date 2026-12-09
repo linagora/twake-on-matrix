@@ -36,6 +36,9 @@ struct HTTPNotificationItem: NotificationItemProxyProtocol {
     let isNoisy: Bool
     let isNeutral: Bool
     let threadRootID: String?
+    var callRing: CallRing?
+    /// The `m.room.name` of the room of a ring, nil when it has none.
+    var callRoomName: String?
 
     var event: NotificationEvent? { nil }
     var roomCanonicalAlias: String? { nil }
@@ -50,6 +53,12 @@ private enum RoomEncryption {
     case clear, encrypted, unknown
 }
 
+/// `hidden`: a ring that no longer rings for the receiver, nothing shows.
+enum HTTPNotification {
+    case item(HTTPNotificationItem)
+    case hidden
+}
+
 private struct ClassifiedEvent {
     var body: String?
     var isInvite = false
@@ -62,12 +71,47 @@ struct NSEHTTPSession: MediaProviderProtocol {
     // MARK: - Notification
 
     /// Returns nil when the notification must stay neutral (redacted, other event type, any HTTP failure).
-    func notificationItem(roomID: String, eventID: String) async -> HTTPNotificationItem? {
+    func notification(roomID: String, eventID: String) async -> HTTPNotification? {
         guard let event = await fetchEvent(roomID: roomID, eventID: eventID),
               let sender = event["sender"] as? String,
               (event["unsigned"] as? [String: Any])?["redacted_because"] == nil else {
             return nil
         }
+        if CallRing.isRingType(event["type"] as? String) {
+            guard let ring = CallRing(event: event, receiverID: credentials.userId) else { return .hidden }
+            return .item(await callRingItem(ring, roomID: roomID, eventID: eventID, sender: sender))
+        }
+        return await notificationItem(event, roomID: roomID, eventID: eventID, sender: sender).map { .item($0) }
+    }
+
+    /// The ring is sent in the clear (DECISION.md D21), also in an encrypted room: it holds no message.
+    private func callRingItem(_ ring: CallRing, roomID: String, eventID: String, sender: String) async -> HTTPNotificationItem {
+        async let member = state(roomID, "m.room.member", sender)
+        async let avatar = state(roomID, "m.room.avatar")
+        async let name = state(roomID, "m.room.name")
+        async let direct = isDirectRoom(roomID)
+        let (memberContent, avatarContent, nameContent, isDirect) = await (member, avatar, name, direct)
+        let senderName = memberContent?["displayname"] as? String
+        let roomName = (nameContent?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return HTTPNotificationItem(eventID: eventID,
+                                    roomID: roomID,
+                                    receiverID: credentials.userId,
+                                    senderID: sender,
+                                    senderDisplayName: senderName,
+                                    senderAvatarMediaSource: (memberContent?["avatar_url"] as? String).flatMap(mediaSource),
+                                    roomDisplayName: roomName ?? senderName ?? sender,
+                                    roomAvatarMediaSource: (avatarContent?["url"] as? String).flatMap(mediaSource),
+                                    isRoomDirect: isDirect,
+                                    body: nil,
+                                    isInvite: false,
+                                    isNoisy: true,
+                                    isNeutral: false,
+                                    threadRootID: nil,
+                                    callRing: ring,
+                                    callRoomName: roomName)
+    }
+
+    private func notificationItem(_ event: [String: Any], roomID: String, eventID: String, sender: String) async -> HTTPNotificationItem? {
         let content = event["content"] as? [String: Any]
         guard let classified = await classify(event, content: content, roomID: roomID) else { return nil }
         let body = classified.body

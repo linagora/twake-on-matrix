@@ -13,10 +13,16 @@ String? _keyOf(Event reaction) => reaction.content
     .tryGetMap<String, Object?>('m.relates_to')
     ?.tryGet<String>('key');
 
+bool hasSentReaction(String emoji, List<Event> myReactions) => myReactions.any(
+  (e) => e.status.isSent && _isSameReaction(emoji, _keyOf(e)),
+);
+
 /// Toggles the current user's reaction on an event.
 ///
 /// - One of [myReactions] still sending: ignore the tap, its echo has no
 ///   event id to redact yet.
+/// - [react] already matches [hasSentReaction]: a Retry whose first request
+///   reached the server, so only my other reactions are removed.
 /// - No sent reaction: send [emoji].
 /// - Same emoji already reacted (ignoring variation selectors): remove it,
 ///   and keep my other reactions.
@@ -28,16 +34,18 @@ Future<void> toggleReaction({
   required String emoji,
   required List<Event> myReactions,
   required Future<bool> Function() sendReaction,
+  bool? react,
 }) async {
   if (myReactions.any((e) => e.status.isSending)) return;
   final sent = myReactions.where((e) => e.status.isSent).toList();
   final failed = myReactions.where((e) => e.status.isError).toList();
-  if (sent.isEmpty) {
-    if (await sendReaction()) {
-      await Future.wait(failed.map((e) => e.cancelSend()));
-    }
-    return;
+  final alreadyDone =
+      react != null && hasSentReaction(emoji, myReactions) == react;
+  if (alreadyDone && react == true) {
+    return _removeOthers(emoji, sent: sent, failed: failed);
   }
+  if (alreadyDone) return;
+  if (sent.isEmpty) return _sendFirst(sendReaction, failed: failed);
   final same = sent.where((e) => _isSameReaction(emoji, _keyOf(e)));
   if (same.isNotEmpty) {
     await Future.wait(same.map((e) => e.redactEvent()));
@@ -49,4 +57,23 @@ Future<void> toggleReaction({
     ...sent.map((e) => e.redactEvent()),
     ...failed.map((e) => e.cancelSend()),
   ]);
+}
+
+Future<void> _removeOthers(
+  String emoji, {
+  required List<Event> sent,
+  required List<Event> failed,
+}) => Future.wait([
+  ...sent
+      .where((e) => !_isSameReaction(emoji, _keyOf(e)))
+      .map((e) => e.redactEvent()),
+  ...failed.map((e) => e.cancelSend()),
+]);
+
+Future<void> _sendFirst(
+  Future<bool> Function() sendReaction, {
+  required List<Event> failed,
+}) async {
+  if (!await sendReaction()) return;
+  await Future.wait(failed.map((e) => e.cancelSend()));
 }

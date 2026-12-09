@@ -1,3 +1,4 @@
+import 'package:twake_chat/widgets/offline_banner/offline_banner.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
 import 'package:twake_chat/pages/chat/thread/unread_thread_banner.dart';
@@ -88,6 +89,13 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    // Room for the banner drawn over the timeline below.
+                    const ExcludeSemantics(
+                      child: Visibility.maintain(
+                        visible: false,
+                        child: OfflineBanner(),
+                      ),
+                    ),
                     WhilePinnedBarShows(
                       controller: controller,
                       child: const SizedBox(
@@ -210,6 +218,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 TombstoneDisplay(controller),
                 Column(
                   children: [
+                    const OfflineBanner(),
                     ValueListenableBuilder(
                       valueListenable: controller.isBlockedUserNotifier,
                       builder: (context, isBlockedUser, _) {

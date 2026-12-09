@@ -4504,5 +4504,15 @@
   "@chatNeedsConnection": {
     "type": "text",
     "placeholders": {}
+  },
+  "offlineBannerNoNetwork": "You are offline. The chat will update when the connection is back.",
+  "@offlineBannerNoNetwork": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerServerUnreachable": "The server cannot be reached. The chat will update when it is back.",
+  "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
   }
 }

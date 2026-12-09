@@ -31,6 +31,12 @@ enum NotificationConstants {
         static let discard = "discard"
         static let message = "message"
         static let invite = "invite"
+        static let call = "call"
+    }
+
+    enum Sound {
+        /// 28 s: iOS plays the default sound instead of one of 30 s or more.
+        static let callRing = "call_ring.caf"
     }
 
     enum Action {

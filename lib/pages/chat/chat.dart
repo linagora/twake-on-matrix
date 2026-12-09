@@ -116,8 +116,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extensi
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_member_count_reconciliation_extension.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/album_timeline_index.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -223,14 +221,6 @@ class ChatController extends ConsumerState<Chat>
         ChatTimelineJumpMixin {
   emoji_mart.EmojiData get emojiData =>
       ref.read(emojiDataProvider).requireValue;
-
-  final NetworkConnectionService networkConnectionService = getIt
-      .get<NetworkConnectionService>();
-
-  late final Stream<ConnectivityResult> connectivityResultStream =
-      networkConnectionService.connectivity.onConnectivityChanged.map(
-        (results) => results.primary,
-      );
 
   /// Flag to prevent auto-loading history/future during programmatic scrolling
   bool _isProgrammaticScrolling = false;
@@ -1776,22 +1766,35 @@ class ChatController extends ConsumerState<Chat>
     String? emojiId,
     required Event event,
     List<Event>? albumEvents,
+    bool? react,
   }) async {
     final timeline = this.timeline;
     final myReactions = timeline == null
         ? <Event>[]
         : (albumEvents ?? [event]).myReactionsIn(timeline);
+    final wanted = react ?? !hasSentReaction(emoji, myReactions);
     try {
       await toggleReaction(
         emoji: emoji,
         myReactions: myReactions,
+        react: wanted,
         sendReaction: () =>
             _sendEmojiAction(emoji: emoji, emojiId: emojiId, event: event),
       );
     } catch (e, s) {
       Logs().e('Failed to toggle reaction $emoji', e, s);
       if (!mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => toggleReactionAction(
+          emoji: emoji,
+          emojiId: emojiId,
+          event: event,
+          albumEvents: albumEvents,
+          react: wanted,
+        ),
+      );
     }
   }
 

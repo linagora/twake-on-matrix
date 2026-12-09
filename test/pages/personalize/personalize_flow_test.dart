@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
@@ -219,9 +220,10 @@ GoRouter _router(_Device device, List<PersonalizeStep> steps) => GoRouter(
 
 /// The flow, opened full screen over the page of the [_Device].
 class _Flow {
-  _Flow(this.tester);
+  _Flow(this.tester, {this.brightness});
 
   final WidgetTester tester;
+  final Brightness? brightness;
   late final ProviderContainer container;
 
   Future<void> open(
@@ -253,9 +255,12 @@ class _Flow {
           builder: (context, themeMode, _) => MaterialApp.router(
             routerConfig: router,
             themeMode: themeMode,
-            theme: ThemeData(
-              extensions: [LinagoraTextThemeExtension.material()],
-            ),
+            theme: switch (brightness) {
+              final brightness? => TwakeThemes.buildTheme(context, brightness),
+              null => ThemeData(
+                extensions: [LinagoraTextThemeExtension.material()],
+              ),
+            },
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
@@ -429,6 +434,7 @@ void main() {
   _pendingAtStartTests();
   _phoneFlowTests();
   _phoneButtonsTests();
+  _navigationShapeTests();
   _wideFlowTests();
   _fixedStepsTests();
   _choiceTests();
@@ -438,6 +444,46 @@ void main() {
   _orderPreviewTests();
   _searchBarTests();
   _searchBarPreviewTests();
+}
+
+void _navigationShapeTests() {
+  for (final brightness in Brightness.values) {
+    for (final (layout, device, steps) in [
+      ('phone', const _Device(), _phoneAll),
+      ('wide screen', _onWide, _wideAll),
+    ]) {
+      testWidgets('navigation buttons are capsules in ${brightness.name} '
+          'theme on a $layout', (tester) async {
+        final flow = _Flow(tester, brightness: brightness);
+        await flow.open(steps, device);
+
+        Material buttonMaterial(Key key) => tester.widget<Material>(
+          find.descendant(of: find.byKey(key), matching: find.byType(Material)),
+        );
+
+        await flow.walkThrough(steps, (index, _) {
+          final primary = index == steps.length - 1 ? _done : _next;
+          expect(tester.widget(find.byKey(primary)), isA<FilledButton>());
+          expect(buttonMaterial(primary).shape, isA<StadiumBorder>());
+          if (index > 0) {
+            expect(tester.widget(find.byKey(_back)), isA<OutlinedButton>());
+            expect(
+              buttonMaterial(_back).shape,
+              isA<StadiumBorder>().having(
+                (shape) => shape.side.style,
+                'outline',
+                BorderStyle.solid,
+              ),
+            );
+            expect(
+              tester.getSize(find.byKey(_back)),
+              tester.getSize(find.byKey(primary)),
+            );
+          }
+        });
+      });
+    }
+  }
 }
 
 void _searchBarTests() {

@@ -45,6 +45,9 @@ struct NotificationContentBuilder {
         if item.isInvite {
             return try await processInvited(notificationItem: item, mediaProvider: mediaProvider)
         }
+        if item.callRing != nil {
+            return try await processCallRing(notificationItem: item, roomName: item.callRoomName, mediaProvider: mediaProvider)
+        }
         guard let body = item.body else {
             return processEmpty(notificationItem: item, body: encryptedBody)
         }
@@ -73,6 +76,16 @@ struct NotificationContentBuilder {
     }
     
     private func processTimeline(notificationItem: NotificationItemProxyProtocol, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
+        // The ring is sent in the clear, so it rings in an encrypted room too.
+        if case .timeline(let event) = notificationItem.event,
+           case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: let expirationTs, callIntent: _)) = try? event.content() {
+            guard CallRing.isRinging(sentAt: event.timestamp(), expirationTs: expirationTs) else {
+                let notification = processEmpty(notificationItem: notificationItem)
+                notification.sound = nil
+                return notification
+            }
+            return try await processCallRing(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
+        }
         // Encrypted rooms never show content, even when the extension could decrypt it.
         if notificationItem.isRoomEncrypted || notificationItem.isEncrypted {
             return processEmpty(notificationItem: notificationItem, body: encryptedBody)
@@ -82,6 +95,25 @@ struct NotificationContentBuilder {
             return processEmpty(notificationItem: notificationItem)
         }
         return try await processRoomMessage(notificationItem: notificationItem, messageType: messageType, mediaProvider: mediaProvider)
+    }
+
+    /// « Pierre is calling you », or « Clément · is calling you in General » for a group (DECISION.md D21).
+    private func processCallRing(notificationItem: NotificationItemProxyProtocol, roomName: String?, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
+        var notification = baseMutableContent(for: notificationItem)
+        let callerName = notificationItem.senderDisplayName ?? notificationItem.senderID
+        notification = try await notification.addSenderIcon(using: mediaProvider,
+                                                            senderID: notificationItem.senderID,
+                                                            senderName: callerName,
+                                                            icon: icon(for: notificationItem))
+        notification.title = callerName
+        notification.categoryIdentifier = NotificationConstants.Category.call
+        notification.sound = UNNotificationSound(named: UNNotificationSoundName(rawValue: NotificationConstants.Sound.callRing))
+        if let roomName, !notificationItem.isDM {
+            notification.body = L10n.tr("Localizable", "callIsCallingYouIn", roomName)
+        } else {
+            notification.body = L10n.tr("Localizable", "callIsCallingYou")
+        }
+        return notification
     }
 
     private func processEmpty(notificationItem: NotificationItemProxyProtocol, body: String = L10n.notification) -> UNMutableNotificationContent {
