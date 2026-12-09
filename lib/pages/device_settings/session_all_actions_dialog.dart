@@ -47,8 +47,7 @@ class SessionAllActionsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
-    final dividerStyle = LinagoraDividerStyle.material();
+    final colors = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -69,14 +68,14 @@ class SessionAllActionsView extends StatelessWidget {
                 children: [
                   Text(
                     session.deviceName,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: colors.onBackground,
-                    ),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodyMedium?.copyWith(color: colors.onSurface),
                   ),
                   Text(
                     session.lastActiveText,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: colors.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -85,11 +84,7 @@ class SessionAllActionsView extends StatelessWidget {
           ],
         ),
         const SizedBox(height: _gapHeaderToDivider),
-        Divider(
-          height: dividerStyle.thickness,
-          thickness: dividerStyle.thickness,
-          color: dividerStyle.color,
-        ),
+        const Divider(height: 1, thickness: 1),
         const SizedBox(height: _gapHeaderToActions),
         LinagoraSettingItem(
           leadingIcon: Icons.edit,

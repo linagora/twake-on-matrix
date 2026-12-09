@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class SearchViewStyle {
   static double get toolbarHeightSearch => 56.0;
@@ -19,5 +18,5 @@ class SearchViewStyle {
   static TextStyle? headerTextStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .labelLarge
-      ?.copyWith(color: LinagoraRefColors.material().neutral[40]);
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 }
