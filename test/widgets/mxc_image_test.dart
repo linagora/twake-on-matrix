@@ -319,6 +319,55 @@ void main() {
     }, () => httpClient);
   });
 
+  testWidgets('MxcImage_whenADownloadTimesOut_abortsItBeforeTheRetry', (
+    tester,
+  ) async {
+    final events = <String>[];
+    final httpClient = MockClient.streaming((request, _) {
+      final attempt = events.where((e) => e.startsWith('send')).length + 1;
+      events.add('send $attempt');
+      final response = Completer<http.StreamedResponse>();
+      if (request case http.Abortable(:final abortTrigger?)) {
+        abortTrigger.whenComplete(() {
+          events.add('abort $attempt');
+          response.completeError(http.RequestAbortedException(request.url));
+        });
+      }
+      return response.future;
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: MxcImage(
+              uri: Uri.parse('mxc://localhost/hang'),
+              isThumbnail: false,
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(events, ['send 1']);
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump();
+      expect(events, ['send 1', 'abort 1', 'send 2']);
+
+      await tester.pump(const Duration(seconds: 31));
+      await tester.pump();
+      expect(events, ['send 1', 'abort 1', 'send 2', 'abort 2']);
+
+      await tester.pumpWidget(const SizedBox());
+    }, () => httpClient);
+  });
+
   group('MxcImage fade', () {
     const cacheKey = 'mxc://localhost/cached';
 

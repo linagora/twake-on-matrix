@@ -177,7 +177,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
         _isCached = false;
       }
 
-      final response = await http.get(httpUri).timeout(_downloadTimeout);
+      final response = await _get(httpUri);
       if (response.statusCode != 200) {
         if (response.statusCode == 404) {
           return (imageData: null, filePath: null);
@@ -223,6 +223,28 @@ class _MxcImageState extends ConsumerState<MxcImage>
     }
 
     return (imageData: null, filePath: null);
+  }
+
+  // A timeout only stops waiting: the abort closes the stalled connection.
+  static Future<http.Response> _get(Uri uri) async {
+    final abort = Completer<void>();
+    final client = http.Client();
+    try {
+      final request = http.AbortableRequest(
+        'GET',
+        uri,
+        abortTrigger: abort.future,
+      );
+      return await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_downloadTimeout);
+    } on TimeoutException {
+      abort.complete();
+      rethrow;
+    } finally {
+      client.close();
+    }
   }
 
   bool _notImageOrVideo(MatrixFile matrixFile, Event event) =>
