@@ -39,6 +39,13 @@ class ThemeController extends State<ThemeBuilder> {
   static ThemeController of(BuildContext context) =>
       Provider.of<ThemeController>(context, listen: false);
 
+  /// The mode of the app, rebuilding [context] when it changes.
+  static ThemeMode watchMode(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_ThemeModeScope>()
+          ?.themeMode ??
+      ThemeMode.system;
+
   void _loadData(_) async {
     final preferences = _sharedPreferences ??=
         await SharedPreferences.getInstance();
@@ -89,10 +96,26 @@ class ThemeController extends State<ThemeBuilder> {
   Widget build(BuildContext context) {
     return Provider(
       create: (_) => this,
-      child: DynamicColorBuilder(
-        builder: (light, _) =>
-            widget.builder(context, themeMode, primaryColor ?? light?.primary),
+      child: _ThemeModeScope(
+        themeMode: themeMode,
+        child: DynamicColorBuilder(
+          builder: (light, _) => widget.builder(
+            context,
+            themeMode,
+            primaryColor ?? light?.primary,
+          ),
+        ),
       ),
     );
   }
+}
+
+class _ThemeModeScope extends InheritedWidget {
+  const _ThemeModeScope({required this.themeMode, required super.child});
+
+  final ThemeMode themeMode;
+
+  @override
+  bool updateShouldNotify(_ThemeModeScope oldWidget) =>
+      themeMode != oldWidget.themeMode;
 }

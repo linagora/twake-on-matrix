@@ -93,8 +93,7 @@ class TwakeAppState extends State<TwakeApp> {
             debugShowCheckedModeBanner: false,
             themeMode: themeMode,
             theme: themes.light,
-            darkTheme:
-                themes.light, // dark goes live in the theme-choice commit
+            darkTheme: themes.dark,
             scrollBehavior: CustomScrollBehavior(),
             localizationsDelegates: const [
               LocaleNamesLocalizationsDelegate(),

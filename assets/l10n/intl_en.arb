@@ -3976,6 +3976,26 @@
       }
     }
   },
+  "personalizeThemeQuestion": "Theme",
+  "@personalizeThemeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "type": "text",
+    "placeholders": {}
+  },
   "personalizeDensityQuestion": "How should the chat list look?",
   "@personalizeDensityQuestion": {
     "type": "text",
