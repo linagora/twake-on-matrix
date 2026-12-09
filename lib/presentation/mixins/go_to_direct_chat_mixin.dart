@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
@@ -8,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:go_router/go_router.dart';
-import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
 mixin GoToDraftChatMixin {
@@ -32,16 +32,23 @@ mixin GoToDraftChatMixin {
     }
   }
 
-  void onContactTap({
+  Future<void> onContactTap({
     required BuildContext context,
     required String path,
     required ContactPresentationSearch contactPresentationSearch,
     bool isInvitationLink = false,
   }) async {
-    final roomId = await ProviderScope.containerOf(context, listen: false)
-        .read(findDirectChatUseCaseProvider)
-        .execute(contactMxId: contactPresentationSearch.matrixId!);
-    if (!context.mounted) return;
+    final matrixId = contactPresentationSearch.matrixId;
+    if (matrixId == null || matrixId.isEmpty) return;
+    final findDirectChat = ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(findDirectChatUseCaseProvider);
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => findDirectChat.execute(contactMxId: matrixId),
+    );
+    if (!context.mounted || found.error != null) return;
+    final roomId = found.result;
     if (roomId == null) {
       goToDraftChat(
         context: context,
@@ -50,19 +57,7 @@ mixin GoToDraftChatMixin {
         isInvitationLink: isInvitationLink,
       );
     } else {
-      TwakeDialog.showFutureLoadingDialogFullScreen(
-        future: () async {
-          if (contactPresentationSearch.matrixId != null &&
-              contactPresentationSearch.matrixId!.isNotEmpty) {
-            // Defer navigation to after the current frame to avoid
-            // calling setState during build
-            await Future.microtask(() {});
-            if (context.mounted) {
-              context.go('/$path/$roomId');
-            }
-          }
-        },
-      );
+      context.go('/$path/$roomId');
     }
   }
 

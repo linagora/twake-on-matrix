@@ -7,6 +7,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:provider/provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
@@ -60,6 +61,7 @@ void main() {
       overrides: [
         matrixClientProvider.overrideWithValue(client),
         activeUserIdProvider.overrideWithValue('@me:server'),
+        activeMatrixClientProvider.overrideWithValue(null),
       ],
     );
     await tester.pumpWidget(

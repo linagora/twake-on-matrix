@@ -16,4 +16,6 @@ sealed class SearchResultState with _$SearchResultState {
     required String matrixId,
     String? displayName,
   }) = SearchResultDraft;
+
+  const factory SearchResultState.failed(Object error) = SearchResultFailed;
 }
