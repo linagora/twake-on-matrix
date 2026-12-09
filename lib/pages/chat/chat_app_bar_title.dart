@@ -347,6 +347,13 @@ class _ChatAppBarTitleTyping extends StatelessWidget {
                 'assets/typing-indicator.zip',
                 fit: BoxFit.fitWidth,
                 width: 32,
+                delegates: LottieDelegates(
+                  values: [
+                    ValueDelegate.color(const [
+                      '**',
+                    ], value: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ],
+                ),
               ),
             ),
           ),

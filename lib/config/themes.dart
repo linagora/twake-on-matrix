@@ -41,6 +41,26 @@ abstract class TwakeThemes {
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
 
+  /// Name and block colours of a mention pill (`mentionPill.ts` in Twake Space
+  /// Chat): blue, or orange for a mention of the reader and `@room`.
+  static ({Color name, Color block}) mentionPillColors(
+    BuildContext context, {
+    required bool own,
+  }) {
+    final tw = TwakeUiColors.of(context);
+    final isLight = Theme.of(context).brightness == Brightness.light;
+    final (name, main) = own
+        ? (
+            isLight ? const Color(0xFF915223) : const Color(0xFFFFF8E1),
+            tw.warning.main,
+          )
+        : (
+            isLight ? const Color(0xFF0157AD) : const Color(0xFFE3F1FF),
+            tw.primary.main,
+          );
+    return (name: name, block: main.withValues(alpha: 0.12));
+  }
+
   /// The two themes handed to the `MaterialApp`.
   static ({ThemeData light, ThemeData dark}) buildThemes(
     BuildContext context, [
