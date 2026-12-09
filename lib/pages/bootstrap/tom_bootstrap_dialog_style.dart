@@ -1,7 +1,6 @@
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class TomBootstrapDialogStyle {
   static ResponsiveUtils responsiveUtils = ResponsiveUtils();
@@ -10,7 +9,7 @@ class TomBootstrapDialogStyle {
 
   static Color? barrierColor(BuildContext context) =>
       responsiveUtils.isMobile(context)
-      ? LinagoraSysColors.material().onPrimary
+      ? Theme.of(context).colorScheme.surfaceContainerLowest
       : Colors.transparent;
 
   static double? sizedDialogWeb = PlatformInfos.isMobile ? null : 400;

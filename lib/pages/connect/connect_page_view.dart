@@ -3,7 +3,6 @@ import 'package:twake_chat/widgets/identity_provider_icon.dart';
 import 'package:flutter/material.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 import 'package:twake_chat/pages/connect/connect_page.dart';
 import 'package:twake_chat/widgets/layouts/login_scaffold.dart';
@@ -37,8 +36,7 @@ class ConnectPageView extends StatelessWidget {
       body: Center(
         child: identityProviders == null
             ? CircularProgressIndicator.adaptive(
-                backgroundColor:
-                    LinagoraSysColors.material().onTertiaryContainer,
+                backgroundColor: Theme.of(context).colorScheme.onSurface,
               )
             : identityProviders.length == 1
             ? Container(

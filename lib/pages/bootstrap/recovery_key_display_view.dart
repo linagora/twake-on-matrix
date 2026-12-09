@@ -74,9 +74,7 @@ class RecoveryKeyDisplayView extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: LinagoraStateLayer(
-              Theme.of(context).colorScheme.surfaceTint,
-            ).opacityLayer1,
+            color: TwakeUiColors.of(context).action.hover,
             borderRadius: BorderRadius.circular(12),
           ),
           child: SelectableText(

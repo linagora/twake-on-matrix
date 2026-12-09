@@ -109,7 +109,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     final shown = _isThisRoom(state) ? state : const CallState.idle();
     final l10n = L10n.of(context)!;
     final textStyle = LinagoraTextStyle.material();
-    final onDark = LinagoraSysColors.material().onPrimary;
+    const onDark = Colors.white;
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) return;
@@ -117,11 +117,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
         unawaited(_calls.leaveRoom(widget.roomId));
       },
       child: Scaffold(
-        backgroundColor: LinagoraRefColors.material().neutral[10],
+        backgroundColor: const Color(0xFF1C1B1F),
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           foregroundColor: onDark,
-          leading: CloseButton(color: onDark),
+          leading: const CloseButton(color: onDark),
           systemOverlayStyle: SystemUiOverlayStyle.light,
           // The lobby shows the room under its avatar.
           title: shown is CallIdle
@@ -142,13 +142,17 @@ class _CallScreenState extends ConsumerState<CallScreen> {
             ),
             CallConnecting() => _CallMessage(
               text: l10n.callConnecting,
-              action: const CircularProgressIndicator(),
+              action: const CircularProgressIndicator(color: Colors.white),
             ),
             CallFailed(:final error) => _CallMessage(
               text: _describe(l10n, error),
               action: FilledButton(
                 key: const Key('call-retry'),
                 onPressed: _join,
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0A84FF),
+                  foregroundColor: Colors.white,
+                ),
                 child: Text(l10n.callRetry),
               ),
             ),
@@ -194,7 +198,7 @@ class _CallMessage extends StatelessWidget {
                 text,
                 textAlign: TextAlign.center,
                 style: LinagoraTextStyle.material().bodyLarge.copyWith(
-                  color: LinagoraSysColors.material().onPrimary,
+                  color: Colors.white,
                 ),
               ),
               const SizedBox(height: 24),
@@ -230,7 +234,7 @@ class _CallStage extends ConsumerWidget {
     final local = participants.where((participant) => participant.isLocal);
     final isMicrophoneOn = local.any((p) => p.isMicrophoneOn);
     final isCameraOn = local.any((p) => p.isCameraOn);
-    final danger = LinagoraSysColors.material().error;
+    const danger = Color(0xFFFF3347);
     return Column(
       children: [
         Expanded(
@@ -289,9 +293,7 @@ class _CallStage extends ConsumerWidget {
                 key: const Key('call-speaker'),
                 label: l10n.callSpeaker,
                 icon: Icons.volume_up,
-                color: isSpeakerOn
-                    ? LinagoraSysColors.material().primary
-                    : null,
+                color: isSpeakerOn ? const Color(0xFF0A84FF) : null,
                 isSelected: isSpeakerOn,
                 onPressed: () => unawaited(
                   ref
