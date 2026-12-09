@@ -72,7 +72,8 @@ class ChatListBodyView extends StatelessWidget {
             key: ValueKey(controller.activeClient.userID.toString()),
             future: controller.activeClient.roomsLoading,
             builder: (context, roomsLoading) =>
-                roomsLoading.connectionState == ConnectionState.waiting
+                roomsLoading.connectionState == ConnectionState.waiting &&
+                    controller.activeClient.listedRooms.isEmpty
                 ? _withHeader(
                     const Column(
                       children: [

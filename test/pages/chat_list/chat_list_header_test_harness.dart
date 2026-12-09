@@ -187,6 +187,7 @@ class HeaderHarness {
     final client = (await tester.runAsync(
       () => _syncedClient(synced: !skeleton),
     ))!;
+    client.roomsLoading = null;
     for (var i = 0; i < rooms; i++) {
       client.rooms.add(Room(id: '!room$i:fakeServer', client: client));
     }
