@@ -28,6 +28,19 @@ abstract class TwakeThemes {
   static Color backgroundColor(BuildContext context) =>
       TwakeUiColors.of(context).background.defaultColor;
 
+  /// Title of a list row: semibold body, text colour of the theme.
+  static TextStyle listItemTitleStyle(BuildContext context) =>
+      (Theme.of(context).extension<LinagoraTextThemeExtension>() ??
+              LinagoraTextThemeExtension.material())
+          .bodyMedium2
+          .copyWith(color: Theme.of(context).colorScheme.onSurface);
+
+  /// Subtitle of a list row: body, secondary text colour of the theme.
+  static TextStyle listItemSubtitleStyle(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium!.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
+
   /// The two themes handed to the `MaterialApp`.
   static ({ThemeData light, ThemeData dark}) buildThemes(
     BuildContext context, [

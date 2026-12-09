@@ -1,3 +1,5 @@
+import 'package:twake_chat/config/themes.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -75,9 +77,9 @@ class AddToSpaceRow extends StatelessWidget {
                       child: Text(
                         l10n.spaceAddRoom,
                         overflow: TextOverflow.ellipsis,
-                        style: ListItemStyle.titleTextStyle().copyWith(
-                          color: primary,
-                        ),
+                        style: TwakeThemes.listItemTitleStyle(
+                          context,
+                        ).copyWith(color: primary),
                       ),
                     ),
                   ),

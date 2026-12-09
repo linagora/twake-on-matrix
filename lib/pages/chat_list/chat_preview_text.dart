@@ -1,8 +1,8 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class ChatPreviewText extends StatelessWidget {
@@ -32,18 +32,18 @@ class ChatPreviewText extends StatelessWidget {
       ),
       RoomPreviewUnavailable() => Text(
         l10n.chatPreviewUnavailable,
-        style: ListItemStyle.subtitleTextStyle().copyWith(
-          fontStyle: FontStyle.italic,
-        ),
+        style: TwakeThemes.listItemSubtitleStyle(
+          context,
+        ).copyWith(fontStyle: FontStyle.italic),
         softWrap: false,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
       RoomPreviewEmpty() || RoomPreviewFound() => Text(
         l10n.thisIsANewChat,
-        style: ListItemStyle.subtitleTextStyle().copyWith(
-          fontStyle: FontStyle.italic,
-        ),
+        style: TwakeThemes.listItemSubtitleStyle(
+          context,
+        ).copyWith(fontStyle: FontStyle.italic),
         softWrap: false,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,

@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/app_config.dart';
@@ -215,7 +216,7 @@ class _SearchItem extends ConsumerWidget {
                                     ? L10n.of(context)!.you
                                     : user.calcDisplayname(),
                                 maxLines: 1,
-                                style: ListItemStyle.titleTextStyle(),
+                                style: TwakeThemes.listItemTitleStyle(context),
                               ),
                             ),
                             Text(
