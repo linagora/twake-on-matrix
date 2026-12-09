@@ -108,7 +108,6 @@ TwakeHeader _header(
   VoidCallback onClickAvatar,
 ) => TwakeHeader(
   onClearSelection: () {},
-  client: client,
   selectModeNotifier: selectMode,
   conversationSelectionNotifier: selection,
   onClickAvatar: onClickAvatar,

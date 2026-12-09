@@ -75,7 +75,6 @@ Future<_Harness> _pumpHeader(
           home: Scaffold(
             appBar: TwakeHeader(
               onClearSelection: () {},
-              client: client,
               selectModeNotifier: harness.selectMode,
               conversationSelectionNotifier: selection,
               onClickAvatar: () {},
