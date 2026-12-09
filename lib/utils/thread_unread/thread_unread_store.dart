@@ -644,15 +644,17 @@ extension MarkRoomAndThreadsRead on Room {
 
   /// "Mark as read": ONE unthreaded receipt on the newest event of the room
   /// (MSC3771: it covers the main timeline and every thread up to it);
-  /// `m.fully_read` stays on the newest main timeline event.
-  Future<void> markRoomAndAllThreadsRead() async {
+  /// `m.fully_read` stays on the newest main timeline event. Returns whether a
+  /// receipt was sent.
+  Future<bool> markRoomAndAllThreadsRead() async {
     if (!AppConfig.threadsEnabled) {
       final last = lastEvent;
-      if (last == null) return;
-      return setReadMarker(last.eventId, mRead: last.eventId);
+      if (last == null) return false;
+      await setReadMarker(last.eventId, mRead: last.eventId);
+      return true;
     }
     final newest = await _newestSyncedEvent();
-    if (newest == null) return;
+    if (newest == null) return false;
     final main = await _newestMainTimelineEvent();
     final public = client.receiptsPublicByDefault;
     await client.setReadMarker(
@@ -661,6 +663,7 @@ extension MarkRoomAndThreadsRead on Room {
       mRead: public ? newest.eventId : null,
       mReadPrivate: public ? null : newest.eventId,
     );
+    return true;
   }
 }
 
