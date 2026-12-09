@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_state_layer.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 
@@ -22,7 +21,7 @@ class TwakeAppBarAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onSurface = LinagoraSysColors.material().onSurface;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
     return SizedBox.square(
       dimension: TwakeAppBarStyle.capsuleSize,
       child: FloatingCapsule(

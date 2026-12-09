@@ -72,13 +72,7 @@ class _ExpandableWidgetState extends State<ExpandableWidget> {
             if (isExpanded) child!,
             Padding(
               padding: widget.dividerPadding ?? EdgeInsets.zero,
-              child: Divider(
-                color: LinagoraStateLayer(
-                  LinagoraSysColors.material().surfaceTint,
-                ).opacityLayer3,
-                height: 1,
-                thickness: 1,
-              ),
+              child: const Divider(height: 1, thickness: 1),
             ),
           ],
         );

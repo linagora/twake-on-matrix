@@ -56,8 +56,8 @@ class _TwakeLinkPreviewItemState extends ConsumerState<TwakeLinkPreviewItem>
           height: TwakeLinkPreviewItemStyle.maxHeightPreviewItem,
           decoration: ShapeDecoration(
             color: widget.ownMessage
-                ? LinagoraSysColors.material().primaryContainer
-                : LinagoraSysColors.material().onSurface.withOpacity(0.08),
+                ? Theme.of(context).colorScheme.primaryContainer
+                : TwakeUiColors.of(context).action.selected,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(
                 TwakeLinkPreviewItemStyle.radiusBorder,
@@ -82,10 +82,8 @@ class _TwakeLinkPreviewItemState extends ConsumerState<TwakeLinkPreviewItem>
         height: TwakeLinkPreviewItemStyle.maxHeightPreviewItem,
         decoration: ShapeDecoration(
           color: widget.ownMessage
-              ? LinagoraRefColors.material().primary[95]
-              : LinagoraStateLayer(
-                  LinagoraSysColors.material().surfaceTint,
-                ).opacityLayer1,
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : TwakeUiColors.of(context).action.hover,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(
               TwakeLinkPreviewItemStyle.radiusBorder,
@@ -274,7 +272,9 @@ class LinkPreviewBuilder extends StatelessWidget {
                           .extension<LinagoraTextThemeExtension>()!
                           .titleSmall2
                           .copyWith(
-                            color: LinagoraRefColors.material().tertiary[20],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -308,7 +308,7 @@ class LinkPreviewBuilder extends StatelessWidget {
                         .extension<LinagoraTextThemeExtension>()!
                         .titleSmall2
                         .copyWith(
-                          color: LinagoraRefColors.material().tertiary[20],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                     maxLines: TwakeLinkPreviewItemStyle.descriptionMaxLines(
                       withSiteName: siteName != null,
