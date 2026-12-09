@@ -12,6 +12,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_exten
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -162,8 +163,9 @@ class ChatEventListItem extends StatelessWidget {
       onPin: (event) {
         controller.pinEventAction(event);
       },
-      onSaveToDownload: (event) =>
-          controller.saveSelectedEventToDownloadAndroid(context, event),
+      onSaveToDownload: (event) => PlatformInfos.isIOS
+          ? event.shareFile(context)
+          : controller.saveSelectedEventToDownloadAndroid(context, event),
       onSaveToGallery: (event) =>
           controller.saveSelectedEventToGallery(context, event),
       onForwardAlbum: (events) =>

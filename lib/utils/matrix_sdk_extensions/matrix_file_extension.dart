@@ -73,9 +73,12 @@ extension MatrixFileExtension on MatrixFile {
   void share(BuildContext context) async {
     // Workaround for iPad from
     // https://github.com/fluttercommunity/plus_plugins/tree/main/packages/share_plus/share_plus#ipad
-    await Share.shareXFiles([
-      XFile.fromData(bytes, name: name, mimeType: mimeType),
-    ], sharePositionOrigin: context.sharePositionOrigin);
+    await Share.shareXFiles(
+      [XFile.fromData(bytes, name: name, mimeType: mimeType)],
+      // XFile.fromData drops its name on mobile.
+      fileNameOverrides: [name],
+      sharePositionOrigin: context.sharePositionOrigin,
+    );
     return;
   }
 
