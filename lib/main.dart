@@ -66,10 +66,13 @@ Future<void> initializeApp() async {
 
   GetItInitializer().setUp();
 
-  await LegacySettingsMigrationManager.migrateLegacySettingKeys();
-
   Logs().nativeColors = !PlatformInfos.isIOS;
-  final clients = await ClientManager.getClients();
+  // The migration only moves setting keys; getClients reads the client names
+  // and opens the databases, which it does not touch: they run together.
+  final (_, clients) = await (
+    LegacySettingsMigrationManager.migrateLegacySettingKeys(),
+    ClientManager.getClients(),
+  ).wait;
   // The account state is built from these: they are known before the
   // container is, so they are overridden when it is created.
   final bootSnapshot = await AccountBootSnapshotSource(Store()).read();
@@ -86,8 +89,6 @@ Future<void> initializeApp() async {
   // Preload the first account that can be used; a logged-out client kept for
   // its pending removal is not one.
   final firstClient = ClientManager.loggedIn(clients).firstOrNull;
-  await firstClient?.roomsLoading;
-  await firstClient?.accountDataLoading;
 
   // If the app starts in detached mode, we assume that it is in
   // background fetch mode for processing push notifications. This is
@@ -97,6 +98,10 @@ Future<void> initializeApp() async {
     // In the background fetch mode we do not want to waste ressources with
     // starting the Flutter engine but process incoming push notifications.
     if (firstClient != null) {
+      // The foreground app reads its rooms when it needs them: a push served
+      // without a GUI needs them now.
+      await firstClient.roomsLoading;
+      await firstClient.accountDataLoading;
       BackgroundPush.clientOnly(firstClient);
     } else {
       Logs().w('No logged-in client to serve push in background-fetch mode.');
