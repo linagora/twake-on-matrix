@@ -54,69 +54,79 @@ void main() {
     ('dark', Brightness.dark, TwakeUiColors.dark),
   ]) {
     group('the $name theme', () {
-      testWidgets('is $name', (tester) async {
-        final theme = await _build(tester, brightness);
-
-        expect(theme.brightness, brightness);
-        expect(theme.colorScheme.brightness, brightness);
-      });
-
-      testWidgets('carries the Twake UI colours of the $name mode', (
-        tester,
-      ) async {
-        final theme = await _build(tester, brightness);
-
-        final carried = theme.extension<TwakeUiColors>();
-        expect(carried, isNotNull);
-        expect(carried!.primary.main, tokens.primary.main);
-        expect(carried.background.paper, tokens.background.paper);
-        expect(carried.background.defaultColor, tokens.background.defaultColor);
-        expect(carried.text.primary, tokens.text.primary);
-        expect(carried.error.main, tokens.error.main);
-        expect(carried.divider, tokens.divider);
-      });
-
-      testWidgets('paints the scaffold with background.paper', (tester) async {
-        final theme = await _build(tester, brightness);
-
-        expect(theme.scaffoldBackgroundColor, tokens.background.paper);
-      });
-
-      testWidgets('maps the colour scheme on the tokens: primary, surface, '
-          'surfaceContainerLowest, text on surface, error', (tester) async {
-        final scheme = (await _build(tester, brightness)).colorScheme;
-
-        expect(scheme.primary, tokens.primary.main);
-        expect(scheme.surface, tokens.background.defaultColor);
-        expect(scheme.surfaceContainerLowest, tokens.background.paper);
-        expect(scheme.onSurface, tokens.text.primary);
-        expect(scheme.error, tokens.error.main);
-      });
-
-      testWidgets('the page background of the app is background.default', (
-        tester,
-      ) async {
-        final theme = await _build(tester, brightness);
-        late Color background;
-        await tester.pumpWidget(
-          MaterialApp(
-            theme: theme,
-            home: Builder(
-              builder: (context) {
-                background = TwakeThemes.backgroundColor(context);
-                return const SizedBox();
-              },
-            ),
-          ),
-        );
-        // The theme animates from the one built before: read the last frame.
-        await tester.pumpAndSettle();
-
-        expect(background, tokens.background.defaultColor);
-      });
+      _modeTests(name, brightness, tokens);
+      _modeColourTests(brightness, tokens);
     });
   }
 
+  _lightVersusDarkTests();
+  _pairTests();
+}
+
+void _modeTests(String name, Brightness brightness, TwakeUiColors tokens) {
+  testWidgets('is $name', (tester) async {
+    final theme = await _build(tester, brightness);
+
+    expect(theme.brightness, brightness);
+    expect(theme.colorScheme.brightness, brightness);
+  });
+
+  testWidgets('carries the Twake UI colours of the $name mode', (tester) async {
+    final theme = await _build(tester, brightness);
+
+    final carried = theme.extension<TwakeUiColors>();
+    expect(carried, isNotNull);
+    expect(carried!.primary.main, tokens.primary.main);
+    expect(carried.background.paper, tokens.background.paper);
+    expect(carried.background.defaultColor, tokens.background.defaultColor);
+    expect(carried.text.primary, tokens.text.primary);
+    expect(carried.error.main, tokens.error.main);
+    expect(carried.divider, tokens.divider);
+  });
+}
+
+void _modeColourTests(Brightness brightness, TwakeUiColors tokens) {
+  testWidgets('paints the scaffold with background.paper', (tester) async {
+    final theme = await _build(tester, brightness);
+
+    expect(theme.scaffoldBackgroundColor, tokens.background.paper);
+  });
+
+  testWidgets('maps the colour scheme on the tokens: primary, surface, '
+      'surfaceContainerLowest, text on surface, error', (tester) async {
+    final scheme = (await _build(tester, brightness)).colorScheme;
+
+    expect(scheme.primary, tokens.primary.main);
+    expect(scheme.surface, tokens.background.defaultColor);
+    expect(scheme.surfaceContainerLowest, tokens.background.paper);
+    expect(scheme.onSurface, tokens.text.primary);
+    expect(scheme.error, tokens.error.main);
+  });
+
+  testWidgets('the page background of the app is background.default', (
+    tester,
+  ) async {
+    final theme = await _build(tester, brightness);
+    late Color background;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Builder(
+          builder: (context) {
+            background = TwakeThemes.backgroundColor(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    // The theme animates from the one built before: read the last frame.
+    await tester.pumpAndSettle();
+
+    expect(background, tokens.background.defaultColor);
+  });
+}
+
+void _lightVersusDarkTests() {
   testWidgets('the light and the dark themes do not paint the same', (
     tester,
   ) async {
@@ -126,10 +136,12 @@ void main() {
     expect(light.scaffoldBackgroundColor, isNot(dark.scaffoldBackgroundColor));
     expect(light.colorScheme.onSurface, isNot(dark.colorScheme.onSurface));
   });
+}
 
-  // Bug: the app handed `Brightness.light` as its darkTheme, so the dark mode
-  // never showed. The pair the MaterialApp receives is one function, so that
-  // this can be pinned without the whole app.
+// Bug: the app handed `Brightness.light` as its darkTheme, so the dark mode
+// never showed. The pair the MaterialApp receives is one function, so that
+// this can be pinned without the whole app.
+void _pairTests() {
   group('the pair of themes handed to the MaterialApp', () {
     testWidgets('theme is light, darkTheme is dark', (tester) async {
       final themes = await _buildBoth(tester);

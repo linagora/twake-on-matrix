@@ -86,102 +86,112 @@ void main() {
     ('a wide screen', const Size(1200, 6000)),
   ]) {
     group('Settings › Personalization, the theme, on $name', () {
-      testWidgets('has a « Theme » section with System, Light and Dark', (
-        tester,
-      ) async {
-        await _pump(tester, size: size);
-
-        expect(find.text('Theme'), findsOneWidget);
-        for (final (choice, word) in [
-          ('system', 'system'),
-          ('light', 'light'),
-          ('dark', 'dark'),
-        ]) {
-          expect(
-            find.descendant(
-              of: find.byKey(_card(choice)),
-              matching: find.textContaining(RegExp(word, caseSensitive: false)),
-            ),
-            findsWidgets,
-            reason: choice,
-          );
-        }
-        expect(tester.takeException(), isNull);
-      });
-
-      testWidgets('comes first, above the density', (tester) async {
-        await _pump(tester, size: size);
-
-        final theme = tester.getRect(find.byKey(_card('system'))).top;
-        final density = tester
-            .getRect(find.byKey(const ValueKey('option-density-comfortable')))
-            .top;
-        expect(theme, lessThan(density));
-      });
-
-      testWidgets('a device never asked follows the system, shown as chosen', (
-        tester,
-      ) async {
-        final themeMode = await _pump(tester, size: size);
-
-        expect(themeMode(), ThemeMode.system);
-        _expectOnlyChosen(tester, 'system');
-      });
-
-      for (final choice in ['light', 'dark']) {
-        testWidgets('shows the $choice theme the device stored as chosen', (
-          tester,
-        ) async {
-          final themeMode = await _pump(
-            tester,
-            size: size,
-            stored: {'theme_mode': choice},
-          );
-
-          expect(themeMode().name, choice);
-          _expectOnlyChosen(tester, choice);
-        });
-
-        testWidgets('a tap on « $choice » applies it at once and keeps it on '
-            'the device', (tester) async {
-          final themeMode = await _pump(tester, size: size);
-
-          await _tap(tester, choice);
-
-          expect(themeMode().name, choice);
-          _expectOnlyChosen(tester, choice);
-          final prefs = await SharedPreferences.getInstance();
-          expect(prefs.getString('theme_mode'), choice);
-        });
-      }
-
-      testWidgets('a choice can be taken back to the system', (tester) async {
-        final themeMode = await _pump(
-          tester,
-          size: size,
-          stored: {'theme_mode': 'dark'},
-        );
-
-        await _tap(tester, 'system');
-
-        expect(themeMode(), ThemeMode.system);
-        _expectOnlyChosen(tester, 'system');
-        final prefs = await SharedPreferences.getInstance();
-        expect(prefs.getString('theme_mode'), 'system');
-      });
-
-      testWidgets('an unknown stored value falls back to the system', (
-        tester,
-      ) async {
-        final themeMode = await _pump(
-          tester,
-          size: size,
-          stored: {'theme_mode': 'sepia'},
-        );
-
-        expect(themeMode(), ThemeMode.system);
-        _expectOnlyChosen(tester, 'system');
-      });
+      _sectionTests(size);
+      _storedChoiceTests(size);
+      _changeTests(size);
     });
   }
+}
+
+void _sectionTests(Size size) {
+  testWidgets('has a « Theme » section with System, Light and Dark', (
+    tester,
+  ) async {
+    await _pump(tester, size: size);
+
+    expect(find.text('Theme'), findsOneWidget);
+    for (final (choice, word) in [
+      ('system', 'system'),
+      ('light', 'light'),
+      ('dark', 'dark'),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.byKey(_card(choice)),
+          matching: find.textContaining(RegExp(word, caseSensitive: false)),
+        ),
+        findsWidgets,
+        reason: choice,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('comes first, above the density', (tester) async {
+    await _pump(tester, size: size);
+
+    final theme = tester.getRect(find.byKey(_card('system'))).top;
+    final density = tester
+        .getRect(find.byKey(const ValueKey('option-density-comfortable')))
+        .top;
+    expect(theme, lessThan(density));
+  });
+}
+
+void _storedChoiceTests(Size size) {
+  testWidgets('a device never asked follows the system, shown as chosen', (
+    tester,
+  ) async {
+    final themeMode = await _pump(tester, size: size);
+
+    expect(themeMode(), ThemeMode.system);
+    _expectOnlyChosen(tester, 'system');
+  });
+
+  for (final choice in ['light', 'dark']) {
+    testWidgets('shows the $choice theme the device stored as chosen', (
+      tester,
+    ) async {
+      final themeMode = await _pump(
+        tester,
+        size: size,
+        stored: {'theme_mode': choice},
+      );
+
+      expect(themeMode().name, choice);
+      _expectOnlyChosen(tester, choice);
+    });
+
+    testWidgets('a tap on « $choice » applies it at once and keeps it on '
+        'the device', (tester) async {
+      final themeMode = await _pump(tester, size: size);
+
+      await _tap(tester, choice);
+
+      expect(themeMode().name, choice);
+      _expectOnlyChosen(tester, choice);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('theme_mode'), choice);
+    });
+  }
+}
+
+void _changeTests(Size size) {
+  testWidgets('a choice can be taken back to the system', (tester) async {
+    final themeMode = await _pump(
+      tester,
+      size: size,
+      stored: {'theme_mode': 'dark'},
+    );
+
+    await _tap(tester, 'system');
+
+    expect(themeMode(), ThemeMode.system);
+    _expectOnlyChosen(tester, 'system');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('theme_mode'), 'system');
+  });
+
+  testWidgets('an unknown stored value falls back to the system', (
+    tester,
+  ) async {
+    final themeMode = await _pump(
+      tester,
+      size: size,
+      stored: {'theme_mode': 'sepia'},
+    );
+
+    expect(themeMode(), ThemeMode.system);
+    _expectOnlyChosen(tester, 'system');
+  });
 }
