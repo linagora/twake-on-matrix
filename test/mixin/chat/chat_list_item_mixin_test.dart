@@ -7,11 +7,33 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 
+import '../../utils/app_theme.dart';
 import '../../domain/usecase/room/send_text_message_interactor_test.mocks.dart'
     show MockClient;
 import 'chat_list_item_mixin_test.mocks.dart';
 
 class ChatListItemMixinTest with ChatListItemMixin {}
+
+TwakeUiColors _tokens(Brightness b) =>
+    b == Brightness.dark ? TwakeUiColors.dark : TwakeUiColors.light;
+
+/// A real context under the app theme in [brightness].
+Future<BuildContext> _contextUnder(WidgetTester tester, Brightness b) async {
+  final theme = await appThemeOf(tester, b);
+  late BuildContext ctx;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
+      home: Builder(
+        builder: (c) {
+          ctx = c;
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  return ctx;
+}
 
 @GenerateNiceMocks([MockSpec<BuildContext>(), MockSpec<Room>()])
 void main() {
@@ -105,17 +127,22 @@ void main() {
       testWidgets('WHEN has new message with mention\n'
           'AND highlight count is greater than zero\n'
           'AND pushRuleState is mentionsOnly\n'
-          'THEN color should be tertiary 30\n', (WidgetTester tester) async {
-        when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
-        when(room.highlightCount).thenReturn(1);
-        when(room.notificationCount).thenReturn(1);
+          'THEN color should be the secondary text colour\n', (
+        WidgetTester tester,
+      ) async {
+        for (final brightness in Brightness.values) {
+          final ctx = await _contextUnder(tester, brightness);
+          when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
+          when(room.highlightCount).thenReturn(1);
+          when(room.notificationCount).thenReturn(1);
 
-        final color = chatListItemMixinTest.notificationColor(
-          context: context,
-          room: room,
-        );
+          final color = chatListItemMixinTest.notificationColor(
+            context: ctx,
+            room: room,
+          );
 
-        expect(color, LinagoraRefColors.material().tertiary[30]);
+          expect(color, _tokens(brightness).text.secondary);
+        }
       });
     });
 
@@ -150,34 +177,44 @@ void main() {
 
       testWidgets('WHEN notification count is greater than zero\n'
           'AND pushRuleState is mentionsOnly\n'
-          'THEN color should be tertiary[30]\n', (WidgetTester tester) async {
-        when(room.notificationCount).thenReturn(5);
-        when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
+          'THEN color should be the secondary text colour\n', (
+        WidgetTester tester,
+      ) async {
+        for (final brightness in Brightness.values) {
+          final ctx = await _contextUnder(tester, brightness);
+          when(room.notificationCount).thenReturn(5);
+          when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
 
-        final color = chatListItemMixinTest.notificationColor(
-          context: context,
-          room: room,
-        );
+          final color = chatListItemMixinTest.notificationColor(
+            context: ctx,
+            room: room,
+          );
 
-        expect(color, LinagoraRefColors.material().tertiary[30]);
+          expect(color, _tokens(brightness).text.secondary);
+        }
       });
 
       testWidgets('WHEN has new message \n'
           'AND pushRuleState is mentionsOnly\n'
-          'THEN color should be tertiary[30]\n', (WidgetTester tester) async {
-        when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
-        lastMessageFromBob(readAtMinute: 1);
-        when(room.notificationCount).thenReturn(0);
-        when(room.highlightCount).thenReturn(0);
-        when(room.markedUnread).thenReturn(false);
-        when(room.membership).thenReturn(Membership.join);
+          'THEN color should be the secondary text colour\n', (
+        WidgetTester tester,
+      ) async {
+        for (final brightness in Brightness.values) {
+          final ctx = await _contextUnder(tester, brightness);
+          when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
+          lastMessageFromBob(readAtMinute: 1);
+          when(room.notificationCount).thenReturn(0);
+          when(room.highlightCount).thenReturn(0);
+          when(room.markedUnread).thenReturn(false);
+          when(room.membership).thenReturn(Membership.join);
 
-        final color = chatListItemMixinTest.notificationColor(
-          context: context,
-          room: room,
-        );
+          final color = chatListItemMixinTest.notificationColor(
+            context: ctx,
+            room: room,
+          );
 
-        expect(color, LinagoraRefColors.material().tertiary[30]);
+          expect(color, _tokens(brightness).text.secondary);
+        }
       });
 
       testWidgets('WHEN the last message is already read\n'
@@ -235,16 +272,21 @@ void main() {
 
       testWidgets('WHEN marked unread for room\n'
           'AND pushRuleState is mentionsOnly\n'
-          'THEN color should be primary]\n', (WidgetTester tester) async {
-        when(room.markedUnread).thenReturn(true);
-        when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
+          'THEN color should be the secondary text colour\n', (
+        WidgetTester tester,
+      ) async {
+        for (final brightness in Brightness.values) {
+          final ctx = await _contextUnder(tester, brightness);
+          when(room.markedUnread).thenReturn(true);
+          when(room.pushRuleState).thenReturn(PushRuleState.mentionsOnly);
 
-        final color = chatListItemMixinTest.notificationColor(
-          context: context,
-          room: room,
-        );
+          final color = chatListItemMixinTest.notificationColor(
+            context: ctx,
+            room: room,
+          );
 
-        expect(color, LinagoraRefColors.material().tertiary[30]);
+          expect(color, _tokens(brightness).text.secondary);
+        }
       });
     });
   });
