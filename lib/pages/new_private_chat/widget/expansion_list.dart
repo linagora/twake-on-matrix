@@ -147,7 +147,7 @@ class _IconTextTileButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     return LinagoraAvatarListItem(
       avatar: Container(
         width: AvatarStyle.defaultSize,

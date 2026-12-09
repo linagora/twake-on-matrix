@@ -328,7 +328,7 @@ class _ExpansionContactListTileState
         child: Icon(
           Icons.person_add_alt_rounded,
           color: isExpired
-              ? LinagoraRefColors.material().primary
+              ? Theme.of(context).colorScheme.primary
               : const Color(0XFF00C853),
         ),
       ),
