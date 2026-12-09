@@ -19,7 +19,10 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
 
+    // Well before the old 2 s pause. The pushed route needs one more frame
+    // to leave its first, offstage, frame.
     await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 16));
 
     expect(find.text('the app'), findsOneWidget);
     // Whatever the splash still had pending must not outlive the test.

@@ -147,6 +147,7 @@ void main() {
     await _pump(tester);
 
     expect(find.byType(ChatListSkeleton), findsOneWidget);
+    expect(headerVisible(tester), isTrue);
     expect(tester.takeException(), isNull);
   });
 
