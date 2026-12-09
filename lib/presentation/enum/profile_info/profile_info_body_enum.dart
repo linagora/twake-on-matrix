@@ -1,7 +1,6 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 enum ProfileInfoActions {
   sendMessage,
@@ -106,30 +105,6 @@ enum ProfileInfoActions {
         return Icon(
           Icons.flag_outlined,
           color: Theme.of(context).colorScheme.primary,
-        );
-      case ProfileInfoActions.downgradeToReadOnly:
-      case ProfileInfoActions.transferOwnership:
-        return null;
-    }
-  }
-
-  Icon? icon() {
-    switch (this) {
-      case ProfileInfoActions.sendMessage:
-        return Icon(
-          Icons.chat_bubble,
-          size: 15,
-          color: LinagoraSysColors.material().onPrimary,
-        );
-      case ProfileInfoActions.removeFromGroup:
-        return Icon(
-          Icons.delete_outline_outlined,
-          color: LinagoraSysColors.material().error,
-        );
-      case ProfileInfoActions.reportUser:
-        return Icon(
-          Icons.flag_outlined,
-          color: LinagoraSysColors.material().primary,
         );
       case ProfileInfoActions.downgradeToReadOnly:
       case ProfileInfoActions.transferOwnership:

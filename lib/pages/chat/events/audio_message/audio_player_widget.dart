@@ -40,7 +40,7 @@ class AudioPlayerWidget extends ConsumerStatefulWidget {
 
   const AudioPlayerWidget(
     this.event, {
-    this.color = Colors.black,
+    required this.color,
     super.key,
     required this.timeline,
     this.threadRootId,

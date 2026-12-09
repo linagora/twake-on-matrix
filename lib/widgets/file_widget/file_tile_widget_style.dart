@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_matrix_html/color_extension.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 
@@ -24,8 +23,6 @@ class FileTileWidgetStyle {
   double get iconSize => 48;
 
   double get imageSize => 40;
-
-  Color? get fileInfoColor => LinagoraRefColors.material().tertiary[20];
 
   Color? fileInfoColorOf(BuildContext context) =>
       Theme.of(context).colorScheme.onSurfaceVariant;

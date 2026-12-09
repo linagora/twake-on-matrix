@@ -31,7 +31,7 @@ class MaterialReportFlowDialogs implements ReportFlowDialogs {
           (reason) => LinagoraDialogOption(
             name: reason.getReason(_l10n),
             value: reason,
-            trailingIcon: reason.getTrailingIcon(),
+            trailingIcon: reason.getTrailingIconOf(_context),
           ),
         )
         .toList();
