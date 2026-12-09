@@ -1,3 +1,58 @@
+## [3.0.0] - 2026-12-07
+### Added
+- #3878: Save messages and find them in Activity, synced with the web
+- #3903, #3924: Translate received messages with Scribe, on in Settings › Chat
+- #3906: Choose the text size
+- #3904: Show who has read a message
+- #3872: Jump to a date or to the start of a chat
+- #3960: Jump to unread mentions
+- #3858: Quote reply inside a thread
+- #3871: Show the edit history of a message
+- #3879: Show why an encrypted message cannot be read
+- #3838, #3919: Offer and show @room mentions in groups
+- #3893: Ring a call full screen on Android from its push
+- #3905: Share a link to a group or space
+- #3870: Link an upgraded chat back to its older chat
+- #3884: Remind the user to turn notifications on from the chat list
+- #3829: Open the settings from the account avatar
+- #3834: Presence dot on the message avatar in groups
+- #3855: Space row summary and Add a room line in the chat list
+- #3950: Site name and play button on YouTube link previews
+- #3850: Delete cached files older than 7 days at launch
+
+### Changed
+- #3961: Redesign new chat and new group
+- #3896, #3895, #3932, #3909, #3940: One page header, search bar and skeleton
+- #3876: Report messages through the shared report flow
+- #3949, #3959, #3951: Faster room updates, thumbnails and fades
+- #3910, #3933, #3875, #3874, #3873, #3863, #3877, #3837, #3953: Riverpod
+- #3852: Remove the unreachable sign-up screen
+- #3939, #3963, #3944, #3930: Nightly builds for testers, CI checks
+
+### Fixed
+- #3938: Show the incoming call above the app lock
+- #3891: Align the call line with the other message bubbles
+- #3962: Restore every chat display setting at startup
+- #3968: Mark refused uploads as failed
+- #3964: Delete the file picker copy once the file is sent
+- #3957: Keep the timeline pinned to the bottom until the user scrolls
+- #3883: Keep the message context menu on screen with a More page
+- #3916: Keep the phone tab bar one length on every tab
+- #3861: Keep the profile and backup state across tab switches
+- #3860: Search bar, message menu, contacts and compact settings on phone
+- #3854: Separator from the chat title to the read status
+- #3839: Delete several selected messages at once
+- #3889: Keep the character after the cursor when inserting a mention
+- #3890: Reserve the pinned bar space only once the bar shows
+- #3851: Let short iOS flicks scroll Settings
+- #3862: Use the React thread icon on mobile
+- #3835: Build only the visible contacts on the New chat screen
+- #3830: Cancel client subscriptions when MatrixState is disposed
+
+### Tests
+- #3970, #3926, #3923, #3911, #3836, #3846: E2E for share, media, Group info
+- #3917, #3922, #3921, #3894: Mentions, search, queue and harness tests
+
 ## [2.30.0] - 2026-11-28
 ### Added
 - #3825, #3841, #3842, #3843, #3844, #3859: Personalization settings
