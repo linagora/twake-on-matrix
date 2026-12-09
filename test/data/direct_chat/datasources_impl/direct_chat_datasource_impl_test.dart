@@ -561,6 +561,15 @@ void main() {
       expect(gone.roomIds, {'!gone:server'});
     });
 
+    test('goneDirectChats_whenTheOtherChatBecameAGroup_hidesThePerson', () {
+      knowRooms({
+        '!gone:server': _FakeRoom(id: '!gone:server', abandoned: true),
+        '!group:server': _FakeRoom(id: '!group:server', joinedCount: 3),
+      });
+
+      expect(datasource.goneDirectChats().peerIds, {contact});
+    });
+
     test('goneDirectChats_whenTheMemberIsNotLoaded_keepsThePerson', () {
       // The SDK does not call a chat abandoned until the member is loaded.
       knowRooms({'!dm:server': _FakeRoom(id: '!dm:server')});

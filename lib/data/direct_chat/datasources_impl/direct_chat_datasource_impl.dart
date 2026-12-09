@@ -164,9 +164,10 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
           gone.add(userId);
           goneRooms.add(room.id);
         } else if ({
-          Membership.join,
-          Membership.invite,
-        }.contains(room.membership)) {
+              Membership.join,
+              Membership.invite,
+            }.contains(room.membership) &&
+            _isLiveWith(room, userId)) {
           live.add(userId);
         }
       }
