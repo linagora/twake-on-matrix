@@ -87,6 +87,8 @@ class CallController extends _$CallController {
     await join(roomId, isVideo: isVideo);
   }
 
+  bool isSwitchingTo(String roomId) => _switch?.roomId == roomId;
+
   Future<void> _join(String roomId, {required bool isVideo}) async {
     _start(roomId);
     try {

@@ -154,6 +154,40 @@ void main() {
     expect(repository.calls, contains('join $_roomId video=false'));
   });
 
+  testWidgets('answer_whileACancelledJoinOfTheRoomEnds_staysOpenAndJoins', (
+    tester,
+  ) async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    await pumpScreen(tester);
+    await tester.tap(find.byKey(const Key('call-start')));
+    await tester.pump();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('open'));
+    await tester.pump(const Duration(seconds: 1));
+    final answered = container
+        .read(callControllerProvider.notifier)
+        .switchTo(_roomId, isVideo: false);
+    await tester.pump();
+
+    // Act
+    gate.complete();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    await answered;
+
+    // Assert
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(container.read(callControllerProvider), isA<CallConnected>());
+    expect(
+      repository.calls.where((call) => call == 'join $_roomId video=false'),
+      hasLength(2),
+    );
+  });
+
   testWidgets('build_inTheCall_showsEachDeviceAndWhoIsMuted', (tester) async {
     // Arrange
     await pumpScreen(tester);

@@ -117,7 +117,11 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(callControllerProvider, (previous, next) {
-      if (_wasInThisCall(previous) && next is CallIdle && !_isClosing) {
+      // An answer queued behind the cancelled join keeps the screen.
+      if (_wasInThisCall(previous) &&
+          next is CallIdle &&
+          !_isClosing &&
+          !_calls.isSwitchingTo(widget.roomId)) {
         _isClosing = true;
         _close();
       }
