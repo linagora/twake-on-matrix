@@ -5,7 +5,7 @@ import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/domain/model/app_grid/app_grid_configuration_parser.dart';
 import 'package:twake_chat/domain/model/app_grid/linagora_applications.dart';
 
-class AppGridDatasourceImpl implements AppGridDatasource {
+final class AppGridDatasourceImpl implements AppGridDatasource {
   const AppGridDatasourceImpl(this._appConfigLoader);
 
   final AppConfigLoader _appConfigLoader;
@@ -17,8 +17,8 @@ class AppGridDatasourceImpl implements AppGridDatasource {
         AppConfig.appGridConfigurationPath,
         AppGridConfigurationParser(),
       );
-    } catch (e) {
-      Logs().e('AppGridDatasourceImpl::getApplications(): $e');
+    } catch (e, s) {
+      Logs().e('AppGridDatasourceImpl::getApplications() failed', e, s);
       rethrow;
     }
   }

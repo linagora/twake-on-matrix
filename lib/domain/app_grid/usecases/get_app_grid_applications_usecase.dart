@@ -1,8 +1,8 @@
-import 'package:twake_chat/domain/app_grid/exceptions/get_app_grid_applications_exception.dart';
+import 'package:twake_chat/domain/app_grid/exceptions/app_grid_exception.dart';
 import 'package:twake_chat/domain/model/app_grid/linagora_applications.dart';
-import 'package:twake_chat/domain/repository/app_grid/app_grid_repository.dart';
+import 'package:twake_chat/domain/app_grid/repositories/app_grid_repository.dart';
 
-class GetAppGridApplicationsUseCase {
+final class GetAppGridApplicationsUseCase {
   const GetAppGridApplicationsUseCase(this._repository);
 
   final AppGridRepository _repository;

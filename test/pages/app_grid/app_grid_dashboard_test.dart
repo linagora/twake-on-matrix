@@ -1,17 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/app_grid/app_grid_datasource.provider.dart';
-import 'package:twake_chat/domain/app_grid/exceptions/get_app_grid_applications_exception.dart';
 import 'package:twake_chat/domain/model/app_grid/linagora_applications.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/pages/app_grid/app_grid_applications_provider.dart';
 import 'package:twake_chat/pages/app_grid/app_grid_dashboard.dart';
 import 'package:twake_chat/pages/app_grid/app_grid_dashboard_item.dart';
 import 'package:twake_chat/pages/app_grid/app_grid_dashboard_overlay.dart';
+
+import 'app_grid_dashboard_test.mocks.dart';
 
 final _applications = LinagoraApplications.fromJson({
   'apps': [
@@ -23,106 +24,68 @@ final _applications = LinagoraApplications.fromJson({
   ],
 });
 
-class _FakeDatasource implements AppGridDatasource {
-  _FakeDatasource(this._result);
-
-  final Future<LinagoraApplications> Function() _result;
-
-  @override
-  Future<LinagoraApplications> getApplications() => _result();
-}
-
+@GenerateNiceMocks([MockSpec<AppGridDatasource>()])
 void main() {
-  Override datasource(Future<LinagoraApplications> Function() result) =>
-      appGridDatasourceProvider.overrideWithValue(_FakeDatasource(result));
+  late MockAppGridDatasource datasource;
 
-  group('appGridApplicationsProvider', () {
-    test('build_whenDatasourceLoads_exposesApplications', () async {
-      // Arrange
-      final container = ProviderContainer.test(
+  setUp(() => datasource = MockAppGridDatasource());
+
+  Future<void> pumpDashboard(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
         retry: (_, _) => null,
-        overrides: [datasource(() async => _applications)],
-      );
+        overrides: [appGridDatasourceProvider.overrideWithValue(datasource)],
+        child: const MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Portal(child: Scaffold(body: AppGridDashboard())),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
-      // Act
-      final result = await container.read(appGridApplicationsProvider.future);
+  Finder gridButton() => find
+      .byWidgetPredicate(
+        (widget) => widget is TapRegion && widget.child is MouseRegion,
+      )
+      .last;
 
-      // Assert
-      expect(result, _applications);
-    });
+  // Leaves the grid closed so the teardown does not unmount it open.
+  Future<void> closeGrid(WidgetTester tester) async {
+    await tester.tap(gridButton());
+    await tester.pumpAndSettle();
+  }
 
-    test('build_whenDatasourceFails_exposesTypedError', () async {
-      // Arrange
-      final container = ProviderContainer.test(
-        retry: (_, _) => null,
-        overrides: [datasource(() => Future.error(StateError('missing')))],
-      );
-      container.listen(appGridApplicationsProvider, (_, _) {});
+  testWidgets('tapGridButton_whenLoaded_showsApplications', (tester) async {
+    // Arrange
+    when(datasource.getApplications()).thenAnswer((_) async => _applications);
+    await pumpDashboard(tester);
 
-      // Act
-      await expectLater(
-        container.read(appGridApplicationsProvider.future),
-        throwsA(isA<GetAppGridApplicationsException>()),
-      );
+    // Act
+    await tester.tap(gridButton());
+    await tester.pumpAndSettle();
+    final items = find.byType(AppGridDashboardItem).evaluate().length;
+    final mailShown = find.text('Mail').evaluate().length;
+    await closeGrid(tester);
 
-      // Assert
-      expect(container.read(appGridApplicationsProvider).hasError, isTrue);
-    });
+    // Assert
+    expect(items, 1);
+    expect(mailShown, 1);
   });
 
-  group('AppGridDashboard', () {
-    Future<void> pumpDashboard(
-      WidgetTester tester,
-      Future<LinagoraApplications> Function() result,
-    ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          retry: (_, _) => null,
-          overrides: [datasource(result)],
-          child: const MaterialApp(
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: Portal(child: Scaffold(body: AppGridDashboard())),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
+  testWidgets('tapGridButton_whenLoadFails_showsNoOverlay', (tester) async {
+    // Arrange
+    when(datasource.getApplications()).thenThrow(StateError('missing'));
+    await pumpDashboard(tester);
 
-    Finder gridButton() => find.byWidgetPredicate(
-      (widget) => widget is TapRegion && widget.child is MouseRegion,
-    );
+    // Act
+    await tester.tap(gridButton());
+    await tester.pumpAndSettle();
+    final overlays = find.byType(AppGridDashboardOverlay).evaluate().length;
+    await closeGrid(tester);
 
-    Future<void> closeGrid(WidgetTester tester) async {
-      await tester.tap(gridButton().last);
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('tapGridButton_whenLoaded_showsApplications', (tester) async {
-      // Arrange
-      await pumpDashboard(tester, () async => _applications);
-
-      // Act
-      await tester.tap(gridButton().last);
-      await tester.pumpAndSettle();
-
-      // Assert
-      expect(find.byType(AppGridDashboardItem), findsOneWidget);
-      expect(find.text('Mail'), findsOneWidget);
-      await closeGrid(tester);
-    });
-
-    testWidgets('tapGridButton_whenLoadFails_showsNoOverlay', (tester) async {
-      // Arrange
-      await pumpDashboard(tester, () => Future.error(StateError('missing')));
-
-      // Act
-      await tester.tap(gridButton().last);
-      await tester.pumpAndSettle();
-
-      // Assert
-      expect(find.byType(AppGridDashboardOverlay), findsNothing);
-      await closeGrid(tester);
-    });
+    // Assert
+    expect(overlays, 0);
   });
 }

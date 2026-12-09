@@ -1,18 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/app_grid/app_grid_datasource.provider.dart';
-import 'package:twake_chat/domain/app_grid/exceptions/get_app_grid_applications_exception.dart';
+import 'package:twake_chat/domain/app_grid/exceptions/app_grid_exception.dart';
 import 'package:twake_chat/domain/app_grid/usecases/get_app_grid_applications_usecase.provider.dart';
-import 'package:twake_chat/domain/model/app_grid/linagora_applications.dart';
 
-class _FailingDatasource implements AppGridDatasource {
-  @override
-  Future<LinagoraApplications> getApplications() =>
-      Future.error(StateError('missing asset'));
-}
+import 'get_app_grid_applications_usecase_test.mocks.dart';
 
+@GenerateNiceMocks([MockSpec<AppGridDatasource>()])
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -43,10 +41,10 @@ void main() {
     'execute_whenDatasourceFails_throwsGetAppGridApplicationsException',
     () async {
       // Arrange
+      final datasource = MockAppGridDatasource();
+      when(datasource.getApplications()).thenThrow(StateError('missing'));
       final container = createContainer(
-        overrides: [
-          appGridDatasourceProvider.overrideWithValue(_FailingDatasource()),
-        ],
+        overrides: [appGridDatasourceProvider.overrideWithValue(datasource)],
       );
 
       // Act

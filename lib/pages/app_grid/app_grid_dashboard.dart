@@ -38,6 +38,6 @@ class AppGridDashboardState extends State<AppGridDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return AppGridDashboardView(controller: this);
+    return AppGridDashboardView(dashboard: this);
   }
 }
