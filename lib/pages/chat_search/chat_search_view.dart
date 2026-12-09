@@ -36,10 +36,8 @@ class ChatSearchView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: AppBar(
         toolbarHeight: AppConfig.toolbarHeight(context),
-        backgroundColor: LinagoraSysColors.material().onPrimary,
         automaticallyImplyLeading: false,
         title: _ChatSearchAppBar(controller),
       ),
@@ -224,8 +222,9 @@ class _SearchItem extends ConsumerWidget {
                               event.originServerTs.localizedTimeShort(context),
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
-                                    color: LinagoraRefColors.material()
-                                        .tertiary[30],
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                           ],
@@ -276,7 +275,7 @@ class _MessageContent extends StatelessWidget {
           style: Theme.of(context)
               .extension<LinagoraTextThemeExtension>()!
               .bodyMedium3
-              .copyWith(color: LinagoraSysColors.material().onSurface),
+              .copyWith(color: Theme.of(context).colorScheme.onSurface),
         );
     }
   }

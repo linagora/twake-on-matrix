@@ -7,7 +7,6 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatInvitationBody extends StatelessWidget with MessageContentMixin {
   final ChatController controller;
@@ -54,7 +53,7 @@ class ChatInvitationBody extends StatelessWidget with MessageContentMixin {
           maxWidth: ChatInvitationBodyStyle.maxWidth(context),
         ),
         decoration: BoxDecoration(
-          color: ChatInvitationBodyStyle.backgroundColor,
+          color: ChatInvitationBodyStyle.backgroundColor(context),
           borderRadius: BorderRadius.circular(
             ChatInvitationBodyStyle.dialogBorderRadius,
           ),
@@ -201,7 +200,7 @@ class InvitationBottomBar extends StatelessWidget {
             Icon(
               Icons.info_outline,
               size: ChatInvitationBodyStyle.chatInvitationBottomBarIconSize,
-              color: LinagoraRefColors.material().tertiary[30],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             const SizedBox(
               width: ChatInvitationBodyStyle.chatInvitationBottomBarIconSpacing,
@@ -212,7 +211,7 @@ class InvitationBottomBar extends StatelessWidget {
                 maxLines: 2,
                 textAlign: TextAlign.start,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: LinagoraRefColors.material().tertiary[30],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

@@ -1,7 +1,6 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class GroupChatEmptyViewStyle {
   static final ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
@@ -21,11 +20,11 @@ class GroupChatEmptyViewStyle {
   static TextStyle? titleStyle(BuildContext context) {
     if (responsiveUtils.isMobile(context)) {
       return Theme.of(context).textTheme.headlineSmall?.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       );
     } else {
       return Theme.of(context).textTheme.headlineLarge?.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       );
     }
   }
@@ -33,11 +32,11 @@ class GroupChatEmptyViewStyle {
   static TextStyle? ruleStyle(BuildContext context) {
     if (responsiveUtils.isMobile(context)) {
       return Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     } else {
       return Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     }
   }

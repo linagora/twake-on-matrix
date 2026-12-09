@@ -47,27 +47,15 @@ class _ChatReportMessageAdditionalReasonDialogState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.textTheme;
-    final materialRefsColors = LinagoraRefColors.material();
+    final colorScheme = theme.colorScheme;
     Widget body = const SizedBox();
 
     final dialogDecoration = BoxDecoration(
-      color: materialRefsColors.primary[100],
+      color: colorScheme.surfaceContainerLowest,
       borderRadius: BorderRadius.all(
         Radius.circular(widget.isMobile ? 24 : 16),
       ),
-      boxShadow: [
-        BoxShadow(
-          offset: const Offset(0, 4),
-          blurRadius: 8,
-          spreadRadius: 3,
-          color: materialRefsColors.primary[0]!.withValues(alpha: 0.15),
-        ),
-        BoxShadow(
-          offset: const Offset(0, 1),
-          blurRadius: 3,
-          color: materialRefsColors.primary[0]!.withValues(alpha: 0.30),
-        ),
-      ],
+      boxShadow: TwakeUiShadows.elevation(8, brightness: theme.brightness),
     );
 
     final backButton = IconButton(
@@ -86,13 +74,13 @@ class _ChatReportMessageAdditionalReasonDialogState
               fontSize: 17,
               height: 24 / 17,
               fontWeight: FontWeight.w600,
-              color: materialRefsColors.neutral[10],
+              color: colorScheme.onSurface,
             )
           : textTheme.headlineSmall?.copyWith(
               fontSize: 24,
               height: 32 / 24,
               letterSpacing: 0,
-              color: materialRefsColors.neutral[10],
+              color: colorScheme.onSurface,
             ),
     );
 
@@ -105,7 +93,7 @@ class _ChatReportMessageAdditionalReasonDialogState
             vertical: 8,
           ),
           decoration: BoxDecoration(
-            border: Border.all(color: LinagoraSysColors.material().outline),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: BorderRadius.circular(4),
           ),
           child: TextField(
@@ -115,7 +103,7 @@ class _ChatReportMessageAdditionalReasonDialogState
               hintStyle: textTheme.bodyLarge?.copyWith(
                 fontSize: 17,
                 height: 24 / 17,
-                color: materialRefsColors.tertiary[50],
+                color: colorScheme.onSurfaceVariant,
               ),
               counterText: '',
             ),
@@ -125,7 +113,7 @@ class _ChatReportMessageAdditionalReasonDialogState
         Positioned(
           left: 12,
           child: Container(
-            color: materialRefsColors.primary[100],
+            color: colorScheme.surfaceContainerLowest,
             padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
             child: ValueListenableBuilder(
               valueListenable: characterCount,
@@ -134,7 +122,7 @@ class _ChatReportMessageAdditionalReasonDialogState
                 style: textTheme.bodySmall?.copyWith(
                   fontSize: 12,
                   height: 16 / 12,
-                  color: materialRefsColors.neutral[10],
+                  color: colorScheme.onSurface,
                 ),
               ),
             ),
@@ -151,7 +139,7 @@ class _ChatReportMessageAdditionalReasonDialogState
           width: widget.isMobile ? 160 : 193,
           padding: const EdgeInsetsDirectional.symmetric(vertical: 14),
           decoration: BoxDecoration(
-            color: LinagoraSysColors.material().primary,
+            color: Theme.of(context).colorScheme.primary,
             borderRadius: BorderRadius.circular(100),
           ),
           alignment: Alignment.center,
@@ -160,7 +148,7 @@ class _ChatReportMessageAdditionalReasonDialogState
             style: textTheme.labelLarge?.copyWith(
               fontSize: 14,
               height: 20 / 14,
-              color: materialRefsColors.primary[100],
+              color: colorScheme.onPrimary,
             ),
           ),
         ),

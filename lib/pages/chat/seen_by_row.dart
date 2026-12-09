@@ -45,10 +45,10 @@ class SeenByRow extends StatelessWidget {
     List<User> seenByUsers, {
     EventStatus? eventStatus,
   }) {
-    final Color secondaryColor = MessageTimeStyle.seenByRowIconSecondaryColor(
-      timelineOverlayMessage,
-      colorScheme,
-    );
+    // Over media the ticks stay white in both modes.
+    final Color secondaryColor = timelineOverlayMessage
+        ? Colors.white
+        : colorScheme.onSurfaceVariant;
     final (IconData icon, Color color) = switch (getMessageStatus(
       seenByUsers,
       eventStatus: eventStatus,
@@ -57,7 +57,7 @@ class SeenByRow extends StatelessWidget {
       MessageStatus.sent => (Icons.done_all, secondaryColor),
       MessageStatus.hasBeenSeen => (
         Icons.done_all,
-        MessageTimeStyle.seenByRowIconPrimaryColor(timelineOverlayMessage),
+        timelineOverlayMessage ? Colors.white : colorScheme.primary,
       ),
       MessageStatus.error => (Icons.error, colorScheme.error),
     };

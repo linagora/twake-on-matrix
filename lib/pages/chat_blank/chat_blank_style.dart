@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatBlankStyle {
   static const double minWidth = 200;
@@ -21,6 +20,6 @@ class ChatBlankStyle {
       Theme.of(context).textTheme.bodyLarge?.copyWith(
         fontSize: ChatBlankStyle.textFontSize,
         fontWeight: ChatBlankStyle.textFontWeight,
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
 }

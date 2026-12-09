@@ -14,9 +14,7 @@ class ChatAppBarTitleStyle {
   /// The ring takes the colour of the app bar behind the avatar.
   static LinagoraPresenceBadgeStyle presenceBadgeStyle(BuildContext context) =>
       LinagoraPresenceBadgeStyle.material().copyWith(
-        ringColor: responsive.isMobile(context)
-            ? LinagoraSysColors.material().surface
-            : LinagoraSysColors.material().onPrimary,
+        ringColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       );
 
   static double get letterSpacingRoomName => 0.15;
@@ -32,22 +30,22 @@ class ChatAppBarTitleStyle {
   static TextStyle? offlineStatusTextStyle(BuildContext context) =>
       responsive.isMobile(context)
       ? Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: LinagoraRefColors.material().tertiary[30],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           letterSpacing: ChatAppBarTitleStyle.letterSpacingStatusContent,
         )
       : Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: LinagoraRefColors.material().neutral[50],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           letterSpacing: ChatAppBarTitleStyle.letterSpacingRoomName,
         );
 
   static TextStyle? onlineStatusTextStyle(BuildContext context) =>
       responsive.isMobile(context)
       ? Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: LinagoraRefColors.material().secondary[40],
+          color: Theme.of(context).colorScheme.primary,
           letterSpacing: ChatAppBarTitleStyle.letterSpacingStatusContent,
         )
       : Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: LinagoraRefColors.material().secondary[40],
+          color: Theme.of(context).colorScheme.primary,
           letterSpacing: ChatAppBarTitleStyle.letterSpacingRoomName,
         );
   static const avatarPadding = EdgeInsetsDirectional.only(end: 8);
