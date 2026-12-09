@@ -1,7 +1,6 @@
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class TwakeTextButton extends StatelessWidget {
   final BoxDecoration? buttonDecoration;
@@ -54,7 +53,7 @@ class TwakeTextButton extends StatelessWidget {
       style:
           styleMessage ??
           Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: LinagoraSysColors.material().onPrimary,
+            color: Theme.of(context).colorScheme.onPrimary,
           ),
       overflow: TextOverflow.ellipsis,
     );

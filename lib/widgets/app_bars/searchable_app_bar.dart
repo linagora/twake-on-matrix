@@ -47,13 +47,10 @@ class SearchableAppBar extends StatelessWidget {
           : PreferredSize(
               preferredSize: const Size(double.infinity, 4),
               child: Container(
-                color: LinagoraStateLayer(
-                  LinagoraSysColors.material().surfaceTint,
-                ).opacityLayer1,
+                color: Theme.of(context).colorScheme.outlineVariant,
                 height: 1,
               ),
             ),
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       title: Align(
         alignment: Alignment.centerLeft,
         child: Column(
@@ -149,13 +146,7 @@ class SearchableAppBar extends StatelessWidget {
                 ],
               ],
             ),
-            if (!isFullScreen)
-              Divider(
-                height: 1,
-                color: LinagoraStateLayer(
-                  LinagoraSysColors.material().surfaceTint,
-                ).opacityLayer3,
-              ),
+            if (!isFullScreen) const Divider(height: 1),
             if (!isFullScreen)
               Padding(
                 padding: SearchableAppBarStyle.textFieldWebPadding,

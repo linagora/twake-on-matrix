@@ -26,7 +26,7 @@ class ContactsWarningBannerView extends StatelessWidget {
       builder: (context, state, child) {
         if (state == WarningContactsBannerState.display) {
           final l10n = L10n.of(context)!;
-          final colors = LinagoraSysColors.material();
+          final colors = Theme.of(context).colorScheme;
           return Container(
             margin: isShowMargin
                 ? ContactsWarningBannerStyle.marginWarningBanner

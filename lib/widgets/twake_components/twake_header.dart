@@ -17,7 +17,6 @@ import 'package:twake_chat/widgets/twake_components/twake_header_account_avatar.
 import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class TwakeHeader extends ConsumerStatefulWidget
@@ -119,7 +118,6 @@ class _TwakeHeaderState extends ConsumerState<TwakeHeader>
       builder: (context, selectMode, _) {
         return selectMode == SelectMode.normal
             ? TwakeAppBar(
-                backgroundColor: LinagoraSysColors.material().onPrimary,
                 title: L10n.of(context)!.chats,
                 context: context,
                 connectionStatusHeaderWidget:
@@ -152,7 +150,6 @@ class _TwakeHeaderState extends ConsumerState<TwakeHeader>
                 capsuleActions: widget.capsuleActions,
               )
             : AppBar(
-                backgroundColor: LinagoraSysColors.material().onPrimary,
                 toolbarHeight: TwakeHeaderStyle.toolbarHeight,
                 automaticallyImplyLeading: false,
                 leadingWidth: TwakeHeaderStyle.leadingWidth,

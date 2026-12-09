@@ -5,7 +5,6 @@ import 'package:twake_chat/widgets/layouts/adaptive_layout/adaptive_scaffold_rou
 import 'package:flutter/material.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
 import 'package:flutter_portal/flutter_portal.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class AppAdaptiveScaffold extends StatelessWidget {
   final Widget body;
@@ -97,7 +96,7 @@ class AppAdaptiveScaffold extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(
-              color: LinagoraSysColors.material().surface,
+              color: Theme.of(context).colorScheme.outlineVariant,
               width: 1.0,
             ),
           ),

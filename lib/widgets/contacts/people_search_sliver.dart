@@ -80,7 +80,7 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         child: Text(
           text,
           style: LinagoraTextStyle.material().bodyMedium2.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ),
@@ -168,7 +168,7 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
               child: Text(
                 l10n.couldNotSearchServer,
                 style: LinagoraTextStyle.material().bodyMedium2.copyWith(
-                  color: LinagoraSysColors.material().error,
+                  color: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),

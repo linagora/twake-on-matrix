@@ -3,7 +3,6 @@ import 'package:twake_chat/widgets/search/empty_search_widget_style.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class EmptySearchWidget extends StatelessWidget {
   const EmptySearchWidget({super.key});
@@ -24,7 +23,7 @@ class EmptySearchWidget extends StatelessWidget {
             child: Text(
               L10n.of(context)!.noResults,
               style: Theme.of(context).textTheme.titleLarge!.copyWith(
-                color: LinagoraRefColors.material().neutral[40],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

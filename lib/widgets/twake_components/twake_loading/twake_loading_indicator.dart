@@ -1,17 +1,20 @@
 import 'package:twake_chat/widgets/twake_components/twake_loading/status_loading_widget.dart';
-import 'package:flutter/widgets.dart';
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 
 class TwakeLoadingIndicator extends StatefulWidget {
   final bool showIndicator;
-  final Color flashingCircleDarkColor;
-  final Color flashingCircleBrightColor;
+
+  /// Null takes the theme primary.
+  final Color? flashingCircleDarkColor;
+
+  /// Null takes the theme primary container.
+  final Color? flashingCircleBrightColor;
 
   const TwakeLoadingIndicator({
     super.key,
     this.showIndicator = false,
-    this.flashingCircleDarkColor = const Color(0xFF0A84FF),
-    this.flashingCircleBrightColor = const Color(0xFFaec1dd),
+    this.flashingCircleDarkColor,
+    this.flashingCircleBrightColor,
   });
 
   @override
@@ -88,8 +91,12 @@ class _TwakeLoadingIndicatorState extends State<TwakeLoadingIndicator>
       child: StatusLoading(
         repeatingController: _repeatingController,
         dotIntervals: _dotIntervals,
-        flashingCircleDarkColor: widget.flashingCircleDarkColor,
-        flashingCircleBrightColor: widget.flashingCircleBrightColor,
+        flashingCircleDarkColor:
+            widget.flashingCircleDarkColor ??
+            Theme.of(context).colorScheme.primary,
+        flashingCircleBrightColor:
+            widget.flashingCircleBrightColor ??
+            Theme.of(context).colorScheme.primaryContainer,
       ),
     );
   }

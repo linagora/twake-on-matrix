@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_matrix_html/color_extension.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 
 class FileTileWidgetStyle {
@@ -12,8 +12,8 @@ class FileTileWidgetStyle {
 
   Color backgroundColor(BuildContext context, {bool ownMessage = false}) =>
       ownMessage
-      ? LinagoraSysColors.material().primaryContainer
-      : LinagoraSysColors.material().onSurface.withOpacity(0.08);
+      ? Theme.of(context).colorScheme.primaryContainer
+      : TwakeUiColors.of(context).action.selected;
 
   BorderRadiusGeometry get borderRadius => BorderRadius.circular(8.0);
 
@@ -26,6 +26,9 @@ class FileTileWidgetStyle {
   double get imageSize => 40;
 
   Color? get fileInfoColor => LinagoraRefColors.material().tertiary[20];
+
+  Color? fileInfoColorOf(BuildContext context) =>
+      Theme.of(context).colorScheme.onSurfaceVariant;
 
   TextStyle highlightTextStyle(BuildContext context) {
     return TextStyle(
@@ -45,7 +48,7 @@ class FileTileWidgetStyle {
   TextStyle textInformationStyle(BuildContext context) {
     return Theme.of(
       context,
-    ).textTheme.bodySmall!.copyWith(color: fileInfoColor);
+    ).textTheme.bodySmall!.copyWith(color: fileInfoColorOf(context));
   }
 
   EdgeInsets get imagePadding => const EdgeInsets.all(4.0);

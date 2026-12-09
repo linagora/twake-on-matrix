@@ -7,10 +7,14 @@ class FileErrorTileWidgetStyle extends FileTileWidgetStyle {
   Color? get fileInfoColor => LinagoraSysColors.material().error;
 
   @override
+  Color? fileInfoColorOf(BuildContext context) =>
+      Theme.of(context).colorScheme.error;
+
+  @override
   TextStyle textInformationStyle(BuildContext context) {
     return Theme.of(
       context,
-    ).textTheme.bodySmall!.copyWith(color: fileInfoColor);
+    ).textTheme.bodySmall!.copyWith(color: fileInfoColorOf(context));
   }
 
   @override

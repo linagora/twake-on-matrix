@@ -1,6 +1,5 @@
 import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_navigation_icon_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class TwakeNavigationIcon extends StatelessWidget {
   final IconData icon;
@@ -31,7 +30,7 @@ class TwakeNavigationIcon extends StatelessWidget {
       child: Icon(
         icon,
         color: isSelected
-            ? LinagoraSysColors.material().primary
+            ? Theme.of(context).colorScheme.primary
             : color ?? Theme.of(context).iconTheme.color,
       ),
     );
