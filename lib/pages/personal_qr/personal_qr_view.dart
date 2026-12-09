@@ -16,8 +16,6 @@ import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers
 import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
@@ -29,7 +27,7 @@ class PersonalQrView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final client = ref.watch(activeMatrixClientProvider);
     if (client == null) return const SizedBox.shrink();
     final userId = client.userID ?? '';
@@ -44,7 +42,7 @@ class PersonalQrView extends ConsumerWidget {
         ),
         context: context,
       ),
-      backgroundColor: sysColor.surface,
+      backgroundColor: colorScheme.surface,
       body: SafeArea(
         child: Column(
           children: [
@@ -82,8 +80,7 @@ class _QrCodeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
-    final refColor = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final l10n = L10n.of(context)!;
 
@@ -136,7 +133,7 @@ class _QrCodeCard extends StatelessWidget {
                     right: 16,
                   ),
                   decoration: BoxDecoration(
-                    color: sysColor.onPrimary,
+                    color: colorScheme.surfaceContainerLowest,
                     borderRadius: const BorderRadius.all(Radius.circular(20)),
                   ),
                   child: Column(
@@ -162,7 +159,7 @@ class _QrCodeCard extends StatelessWidget {
                         style: textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.15,
-                          color: sysColor.onSurface,
+                          color: colorScheme.onSurface,
                         ),
                       ),
                       SizedBox(height: userIdToDescriptionSpacing),
@@ -172,7 +169,7 @@ class _QrCodeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         maxLines: 3,
                         style: textTheme.bodyMedium?.copyWith(
-                          color: refColor.neutral[60],
+                          color: colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -245,24 +242,24 @@ class _ActionButtonsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return Column(
       children: [
         _ShareQrButton(
           iconData: Icons.send_rounded,
           label: l10n.shareQrCode,
-          color: sysColor.onPrimary,
-          backgroundColor: sysColor.primary,
+          color: colorScheme.onPrimary,
+          backgroundColor: colorScheme.primary,
           onTap: () => controller.shareQrCode(context),
           rotatePiAngle: -0.25,
         ),
         _ShareQrButton(
           iconData: Icons.copy,
           label: l10n.copyLink,
-          color: sysColor.primary,
+          color: colorScheme.primary,
           backgroundColor: Colors.transparent,
-          borderColor: sysColor.primary,
+          borderColor: colorScheme.primary,
           onTap: () {
             Clipboard.setData(ClipboardData(text: qrData));
             TwakeSnackBar.show(context, l10n.copiedToClipboard);
@@ -271,9 +268,9 @@ class _ActionButtonsSection extends StatelessWidget {
         _ShareQrButton(
           iconData: Icons.download_outlined,
           label: l10n.downloadQrCode,
-          color: sysColor.primary,
+          color: colorScheme.primary,
           backgroundColor: Colors.transparent,
-          borderColor: sysColor.primary,
+          borderColor: colorScheme.primary,
           onTap: () => controller.downloadQrCode(context),
         ),
         const SizedBox(height: 8),

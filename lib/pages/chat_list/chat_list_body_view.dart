@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class ChatListBodyView extends StatelessWidget {
@@ -60,7 +59,7 @@ class ChatListBodyView extends StatelessWidget {
                 animation: primaryAnimation,
                 secondaryAnimation: secondaryAnimation,
                 transitionType: SharedAxisTransitionType.vertical,
-                fillColor: LinagoraSysColors.material().onPrimary,
+                fillColor: Theme.of(context).colorScheme.surfaceContainerLowest,
                 child: child,
               );
             },
@@ -152,8 +151,6 @@ class ChatListBodyView extends StatelessWidget {
                           elevation: 0,
                           scrolledUnderElevation: 0,
                           surfaceTintColor: Colors.transparent,
-                          backgroundColor:
-                              LinagoraSysColors.material().onPrimary,
                           // The AppBar inside the header would otherwise take the
                           // SliverAppBar's isScrolledUnder (overlapsContent).
                           flexibleSpace: FlexibleSpaceBar.createSettings(
@@ -212,7 +209,7 @@ class ExpandableTitleBuilder extends StatelessWidget {
             Text(
               title,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: LinagoraRefColors.material().neutral[40],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             Padding(

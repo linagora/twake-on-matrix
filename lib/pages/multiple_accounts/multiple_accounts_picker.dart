@@ -56,16 +56,16 @@ class MultipleAccountsPickerController {
         ),
       ),
       accountNameStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       ),
       accountIdStyle: Theme.of(context).textTheme.bodyMedium!.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       addAnotherAccountStyle: Theme.of(context).textTheme.labelLarge!.copyWith(
-        color: LinagoraSysColors.material().onPrimary,
+        color: Theme.of(context).colorScheme.onPrimary,
       ),
       titleAccountSettingsStyle: Theme.of(context).textTheme.labelLarge!
-          .copyWith(color: LinagoraSysColors.material().primary),
+          .copyWith(color: Theme.of(context).colorScheme.primary),
     );
   }
 

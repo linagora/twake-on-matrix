@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show LinagoraDividerStyle;
+    show TwakeUiColors;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,14 +21,15 @@ import 'chat_list_item_test.mocks.dart';
 
 /// The need (Clément): the line between two rows of the chat list starts
 /// after the avatar, at the left edge of the title, and stops before the
-/// read-status icon at the end of the row. It keeps its colour and thickness.
-final _divider = LinagoraDividerStyle.material();
+/// read-status icon at the end of the row. It takes the divider colour of the
+/// theme and is one pixel thick.
+final _dividerColor = TwakeUiColors.light.divider;
 
 /// The lines of the design-system colour drawn by the rows' dividers.
 final _lines = find.descendant(
   of: find.byType(ChatListRowDivider),
   matching: find.byWidgetPredicate(
-    (widget) => widget is ColoredBox && widget.color == _divider.color,
+    (widget) => widget is ColoredBox && widget.color == _dividerColor,
   ),
 );
 
@@ -83,7 +84,7 @@ void main() {
   group('separator of a chat row', () {
     _startsAtTheTitle();
     _stopsBeforeTheReadStatus();
-    _looksLikeTheDesignSystemDivider();
+    _looksLikeTheThemeDivider();
     _keepsTheSpaceBadgeAbove();
   });
 
@@ -150,14 +151,14 @@ void _stopsBeforeTheReadStatus() {
   });
 }
 
-void _looksLikeTheDesignSystemDivider() {
-  testWidgets('keeps the colour and the thickness of the design system '
+void _looksLikeTheThemeDivider() {
+  testWidgets('has the divider colour and the thickness of the theme '
       'divider', (tester) async {
     await _pumpRows(tester, [ChatListItem(_chat('Project Apollo'))]);
 
-    // Only lines of the LinagoraDividerStyle colour are found.
+    // Only lines of the theme divider colour are found.
     final line = _separators(tester).single;
-    expect(line.height, _divider.thickness);
+    expect(line.height, 1);
   });
 
   testWidgets('draws exactly one line per row, under the row', (tester) async {

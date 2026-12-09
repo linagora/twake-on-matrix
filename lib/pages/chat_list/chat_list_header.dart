@@ -14,7 +14,6 @@ import 'package:twake_chat/widgets/twake_components/twake_header.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 
 class ChatListHeader extends StatelessWidget {
@@ -85,7 +84,7 @@ class ChatListHeader extends StatelessWidget {
     );
     if (!isMobile) return header;
     return ColoredBox(
-      color: LinagoraSysColors.material().onPrimary,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: header,
     );
   }

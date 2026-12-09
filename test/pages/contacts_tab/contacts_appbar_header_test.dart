@@ -79,7 +79,7 @@ void main() {
     expect(find.byType(FloatingCapsule), findsNothing);
     expect(
       tester.widget<Icon>(addContact).color,
-      LinagoraSysColors.material().primary,
+      Theme.of(tester.element(addContact)).colorScheme.primary,
     );
     expect(find.byType(Divider), findsNothing);
   });

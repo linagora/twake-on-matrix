@@ -27,7 +27,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show LinagoraRefColors, LinagoraSysColors, ListItemStyle;
+    show ListItemStyle, TwakeUiColors;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -366,7 +366,7 @@ void main() {
         spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
       );
 
-      final primary = LinagoraSysColors.material().primary;
+      final primary = TwakeUiColors.light.primary.main;
       final unread = _paintedStyleOf(tester, '2 unread');
       final rooms = _paintedStyleOf(tester, '4 rooms');
       expect(rooms, isNotNull);
@@ -633,7 +633,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert
-      final grey = LinagoraRefColors.material().tertiary[30];
+      final grey = TwakeUiColors.light.action.disabledBackground;
       expect(badgeColor(tester, find.text('@')), grey);
       expect(badgeColor(tester, find.text('3')), grey);
     });

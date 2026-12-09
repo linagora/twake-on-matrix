@@ -10,7 +10,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -56,10 +55,10 @@ class _InviteFriendButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Material(
-      color: sysColor.onPrimary,
+      color: colorScheme.surfaceContainerLowest,
       child: InkWell(
         onTap: () async {
           final url = ref.read(matrixClientProvider).personalInviteUrl;
@@ -84,9 +83,7 @@ class _InviteFriendButton extends ConsumerWidget {
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             border: Border.symmetric(
-              horizontal: BorderSide(
-                color: sysColor.surfaceTint.withValues(alpha: 0.16),
-              ),
+              horizontal: BorderSide(color: colorScheme.outlineVariant),
             ),
           ),
           child: Row(
@@ -98,7 +95,7 @@ class _InviteFriendButton extends ConsumerWidget {
                   width: 24,
                   height: 24,
                   colorFilter: ColorFilter.mode(
-                    sysColor.primary,
+                    colorScheme.primary,
                     BlendMode.srcIn,
                   ),
                 ),
@@ -109,7 +106,7 @@ class _InviteFriendButton extends ConsumerWidget {
                   style: textTheme.bodyLarge?.copyWith(
                     fontSize: 17,
                     height: 24 / 17,
-                    color: sysColor.primary,
+                    color: colorScheme.primary,
                   ),
                 ),
               ),

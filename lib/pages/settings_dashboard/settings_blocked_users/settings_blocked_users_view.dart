@@ -24,7 +24,6 @@ class SettingsBlockedUsersView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: l10n.blockedUsers,
@@ -156,7 +155,7 @@ class SettingsBlockedUsersView extends StatelessWidget {
                               .extension<LinagoraTextThemeExtension>()!
                               .bodyMedium2
                               .copyWith(
-                                color: LinagoraSysColors.material().onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -167,7 +166,7 @@ class SettingsBlockedUsersView extends StatelessWidget {
                   Text(
                     profile.userId,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,

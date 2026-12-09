@@ -9,7 +9,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -168,12 +167,11 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
               decoration: BoxDecoration(
                 borderRadius: const BorderRadius.all(Radius.circular(8)),
                 border: Border.all(
-                  color:
-                      LinagoraRefColors.material().neutral[90] ?? Colors.black,
+                  color: Theme.of(context).colorScheme.outlineVariant,
                 ),
                 color: widget.responsive.isDesktopPlatformWide(context)
                     ? Theme.of(context).colorScheme.surface
-                    : LinagoraSysColors.material().onPrimary,
+                    : Theme.of(context).colorScheme.surfaceContainerLowest,
               ),
               child: widget.settingsProfileOptions,
             ),
@@ -204,7 +202,7 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
   }
 
   Widget _buildGradientOverlay(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
+    final scrim = Theme.of(context).colorScheme.scrim;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -212,9 +210,7 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            sysColor.onTertiaryContainer.withValues(
-              alpha: widget.animationController.value,
-            ),
+            scrim.withValues(alpha: widget.animationController.value),
           ],
         ),
       ),
@@ -227,7 +223,7 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
         profile?.displayName ??
         widget.client.mxid(context).localpart ??
         widget.client.mxid(context);
-    final sysColors = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return SelectionArea(
       onSelectionChanged: (value) {
@@ -269,8 +265,9 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
                   displayName,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: ColorTween(
-                      begin: sysColors.onSurface,
-                      end: sysColors.onPrimary,
+                      begin: colorScheme.onSurface,
+                      // Over the avatar, under the scrim: white in both modes.
+                      end: Colors.white,
                     ).transform(widget.animationController.value),
                     fontWeight: FontWeight.bold,
                   ),

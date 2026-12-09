@@ -24,7 +24,7 @@ class AddToSpaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final primary = LinagoraSysColors.material().primary;
+    final primary = Theme.of(context).colorScheme.primary;
     final itemStyle = PopupMenuWidgetStyle.defaultItemTextStyle(context);
     return MenuAnchor(
       menuChildren: [

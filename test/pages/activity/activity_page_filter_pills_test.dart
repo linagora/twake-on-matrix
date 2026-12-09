@@ -101,13 +101,14 @@ void _touchTargetTests() {
 }
 
 void _pageTests() {
-  testWidgets('the page is white, so the grey pills and search stand out', (
+  testWidgets('the page is paper, so the grey pills and search stand out', (
     tester,
   ) async {
     await _pumpPage(tester);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.backgroundColor, LinagoraSysColors.material().onPrimary);
+    // No colour of its own: the page takes the paper of the theme.
+    expect(scaffold.backgroundColor, isNull);
   });
 
   testWidgets('the search field is the shared search bar', (tester) async {

@@ -4,8 +4,7 @@ import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_di
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/widgets/add_contact_info.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class AddContactDialogView extends StatelessWidget {
@@ -15,8 +14,8 @@ class AddContactDialogView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
-    final refColor = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
+    final tw = TwakeUiColors.of(context);
     final textTheme = Theme.of(context).textTheme;
     final l10n = L10n.of(context)!;
     final saveButton = ValueListenableBuilder(
@@ -34,8 +33,8 @@ class AddContactDialogView extends StatelessWidget {
               fontSize: 14,
               height: 20 / 14,
               color: userName.isValidMatrixId
-                  ? sysColor.primary
-                  : refColor.neutral[70],
+                  ? colorScheme.primary
+                  : tw.text.disabled,
             ),
           ),
         );
@@ -48,7 +47,7 @@ class AddContactDialogView extends StatelessWidget {
         style: textTheme.labelLarge?.copyWith(
           fontSize: 14,
           height: 20 / 14,
-          color: sysColor.primary,
+          color: colorScheme.primary,
         ),
       ),
     );

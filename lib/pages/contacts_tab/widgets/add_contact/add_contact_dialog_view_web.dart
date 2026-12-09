@@ -4,8 +4,7 @@ import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_di
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/widgets/add_contact_info.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class AddContactDialogViewWeb extends StatelessWidget {
@@ -17,8 +16,8 @@ class AddContactDialogViewWeb extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final textTheme = Theme.of(context).textTheme;
-    final sysColor = LinagoraSysColors.material();
-    final refColor = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
+    final tw = TwakeUiColors.of(context);
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 459),
@@ -38,7 +37,7 @@ class AddContactDialogViewWeb extends StatelessWidget {
                       style: textTheme.headlineSmall?.copyWith(
                         fontSize: 24,
                         height: 32 / 24,
-                        color: sysColor.onSurfaceVariant,
+                        color: colorScheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -52,7 +51,7 @@ class AddContactDialogViewWeb extends StatelessWidget {
                     icon: Icon(
                       Icons.close,
                       size: 24,
-                      color: sysColor.onSurfaceVariant,
+                      color: colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -105,7 +104,7 @@ class AddContactDialogViewWeb extends StatelessWidget {
                       textStyle: textTheme.labelLarge?.copyWith(
                         fontSize: 14,
                         height: 20 / 14,
-                        color: sysColor.primary,
+                        color: colorScheme.primary,
                       ),
                     ),
                     onPressed: () => Navigator.pop(context),
@@ -127,8 +126,8 @@ class AddContactDialogViewWeb extends StatelessWidget {
                             horizontal: 24,
                           ),
                           backgroundColor: userName.isValidMatrixId
-                              ? sysColor.primary
-                              : refColor.neutral[70],
+                              ? colorScheme.primary
+                              : tw.text.disabled,
                           shape: const RoundedRectangleBorder(
                             borderRadius: BorderRadius.all(
                               Radius.circular(100),
@@ -141,7 +140,7 @@ class AddContactDialogViewWeb extends StatelessWidget {
                           style: textTheme.labelLarge?.copyWith(
                             fontSize: 14,
                             height: 20 / 14,
-                            color: sysColor.onPrimary,
+                            color: colorScheme.onPrimary,
                           ),
                         ),
                       );

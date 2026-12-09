@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 
@@ -76,8 +76,10 @@ class SettingsFoldersStyle {
     LinagoraSpacing.base * 2,
     LinagoraSpacing.base * 2,
   );
-  static TextStyle get helpText => LinagoraTextStyle.material().bodySmall
-      .copyWith(color: LinagoraSysColors.material().tertiary);
+  static TextStyle helpText(BuildContext context) =>
+      LinagoraTextStyle.material().bodySmall.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
 
   static const double sectionGap = LinagoraSpacing.base * 2;
   static const double rowGap = LinagoraSpacing.base * 1.5;

@@ -30,7 +30,6 @@ import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -273,10 +272,10 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
               message: L10n.of(context)!.deleteAccountMessage,
               okLabel: L10n.of(context)!.continueProcess,
               okLabelButtonColor: Colors.transparent,
-              okTextColor: LinagoraSysColors.material().primary,
+              okTextColor: Theme.of(context).colorScheme.primary,
               cancelLabel: L10n.of(context)!.deleteLater,
-              cancelLabelButtonColor: LinagoraSysColors.material().primary,
-              cancelTextColor: LinagoraSysColors.material().onPrimary,
+              cancelLabelButtonColor: Theme.of(context).colorScheme.primary,
+              cancelTextColor: Theme.of(context).colorScheme.onPrimary,
             ) ==
             ConfirmResult.cancel) {
           return;

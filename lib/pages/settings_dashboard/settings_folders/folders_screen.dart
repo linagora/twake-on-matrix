@@ -42,14 +42,14 @@ class FoldersScreen extends ConsumerWidget {
               padding: SettingsFoldersStyle.introPadding,
               child: Text(
                 l10n.foldersIntro,
-                style: SettingsFoldersStyle.helpText,
+                style: SettingsFoldersStyle.helpText(context),
               ),
             ),
             LinagoraSettingItem(
               key: const ValueKey('folder_new'),
               leadingIcon: Icons.create_new_folder_outlined,
-              iconColor: LinagoraSysColors.material().primary,
-              titleColor: LinagoraSysColors.material().primary,
+              iconColor: Theme.of(context).colorScheme.primary,
+              titleColor: Theme.of(context).colorScheme.primary,
               title: l10n.folderNew,
               padding: SettingsFoldersStyle.rowPadding,
               trailing: const SizedBox.shrink(),
@@ -127,7 +127,7 @@ class _FolderRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final subtitle = switch (folder) {
       BuiltinFolderEntry(:final kind) => kind.rule(l10n),
       UserFolder() => null,
@@ -157,7 +157,7 @@ class _FolderRow extends ConsumerWidget {
                     Text(
                       subtitle,
                       style: LinagoraTextStyle.material().bodyMedium.copyWith(
-                        color: LinagoraRefColors.material().tertiary[30],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -169,7 +169,7 @@ class _FolderRow extends ConsumerWidget {
               key: const ValueKey('folder_delete'),
               icon: Icons.delete_outline,
               iconSize: SettingsFoldersStyle.deleteIconSize,
-              color: colors.tertiary,
+              color: colors.onSurfaceVariant,
               padding: SettingsFoldersStyle.deletePadding,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               visualDensity: VisualDensity.standard,
@@ -193,7 +193,7 @@ class FolderBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = folder.color;
     final tint = color == null
-        ? LinagoraSysColors.material().tertiary
+        ? Theme.of(context).colorScheme.onSurfaceVariant
         : Color(color.argb);
     return Container(
       width: SettingsFoldersStyle.badgeSize,

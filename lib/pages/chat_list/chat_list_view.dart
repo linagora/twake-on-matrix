@@ -11,7 +11,6 @@ import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart' hide Notification;
 
 class ChatListView extends StatefulWidget {
@@ -100,7 +99,6 @@ class _ChatListViewState extends State<ChatListView> {
         );
         return Scaffold(
           extendBody: true,
-          backgroundColor: LinagoraSysColors.material().onPrimary,
           appBar: collapsing
               ? null
               : PreferredSize(preferredSize: headerSize, child: header),
@@ -156,7 +154,9 @@ class _ChatListViewState extends State<ChatListView> {
                     height: MediaQuery.paddingOf(context).top,
                     child: IgnorePointer(
                       child: ColoredBox(
-                        color: LinagoraSysColors.material().onPrimary,
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerLowest,
                       ),
                     ),
                   ),

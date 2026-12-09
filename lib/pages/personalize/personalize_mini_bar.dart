@@ -105,7 +105,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
 
   Widget _tabs(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final labelStyle = LinagoraTextStyle.material().labelMedium;
     return FloatingCapsule(
       padding: const EdgeInsets.all(FloatingNavigationBar.innerPadding),
@@ -127,7 +127,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
   Widget _tab(
     AdaptiveDestinationEnum destination,
     String label,
-    LinagoraSysColors colors,
+    ColorScheme colors,
     TextStyle labelStyle,
   ) {
     final selected = destination == AdaptiveDestinationEnum.rooms;
@@ -186,7 +186,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
                 : Icon(
                     Icons.search,
                     key: const ValueKey('personalize-mini-search-button'),
-                    color: LinagoraSysColors.material().onSurface,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
           ),
         ),
@@ -201,7 +201,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
                 dimension: height,
                 child: Icon(
                   Icons.close,
-                  color: LinagoraSysColors.material().onSurface,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -231,7 +231,7 @@ class _MiniTabBarState extends State<_MiniTabBar>
   );
 
   Widget _searchField(BuildContext context, double fieldWidth) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     return OverflowBox(
       alignment: AlignmentDirectional.centerStart,
       minWidth: fieldWidth,
