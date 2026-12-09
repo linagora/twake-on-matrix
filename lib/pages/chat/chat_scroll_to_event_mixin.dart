@@ -259,17 +259,17 @@ extension ChatScrollToEventMixin on ChatController {
   Future<bool> _waitUntilRowBuilt(ChatJumpRequest request) async {
     for (var frame = 0; frame < _maxMountFrames; frame++) {
       if (!_isJumpCurrent(request)) return false;
-      if (!_isChatEventListReady) {
-        if (frame % 15 == 0) {
-          Logs().d(
-            'Chat::scrollToEventId(): [gen=${request.generation}] waiting '
-            'for list (openingState='
-            '${openingChatViewStateNotifier.value.runtimeType}, '
-            'timelineNull=${timeline == null})',
-          );
-        }
-      } else if (_rowKey(request.eventId).currentContext != null) {
+      if (_isChatEventListReady &&
+          _rowKey(request.eventId).currentContext != null) {
         return true;
+      }
+      if (!_isChatEventListReady && frame % 15 == 0) {
+        Logs().d(
+          'Chat::scrollToEventId(): [gen=${request.generation}] waiting '
+          'for list (openingState='
+          '${openingChatViewStateNotifier.value.runtimeType}, '
+          'timelineNull=${timeline == null})',
+        );
       }
       await SchedulerBinding.instance.endOfFrame;
     }
