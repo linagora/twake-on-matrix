@@ -4,6 +4,7 @@ import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
+import 'package:twake_chat/utils/offline_failure.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 
 class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
@@ -35,6 +36,8 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
   }) async {
     try {
       final room = _roomOf(message);
+      // Offline, the copy would wait for the server while the original stays.
+      if (_isOffline(room.client)) throw ThreadMessageNotSentException(room.id);
       final root = await _eventOrNull(room, threadRootId);
       final lastReplyId = root == null
           ? null
@@ -72,6 +75,14 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
       Logs().e('ThreadMoveDatasourceImpl::redact() failed', e, s);
       rethrow;
     }
+  }
+
+  bool _isOffline(Client client) {
+    final sync = client.onSyncStatus.value;
+    final error = sync?.error?.exception;
+    return sync?.status == SyncStatus.error &&
+        error != null &&
+        isOfflineFailure(error);
   }
 
   Room _roomOf(MovableMessage message) {
