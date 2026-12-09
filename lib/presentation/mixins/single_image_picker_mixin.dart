@@ -3,8 +3,6 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/images_picker/asset_counter.dart';
 import 'package:linagora_design_flutter/images_picker/images_picker.dart'
     as linagora_image_picker;
@@ -34,7 +32,9 @@ mixin SingleImagePickerMixin on CommonMediaPickerMixin {
         backgroundImageCamera: const AssetImage("assets/verification.png"),
         initialChildSize: MediaPickerStyle.initialChildSize,
         permissionStatus: permissionStatusPhotos,
-        assetBackgroundColor: LinagoraSysColors.material().background,
+        assetBackgroundColor: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerLowest,
         expandedWidget: const SizedBox(
           height: MediaPickerStyle.expandedWidgetHeight,
         ),
@@ -50,7 +50,7 @@ mixin SingleImagePickerMixin on CommonMediaPickerMixin {
             Text(
               L10n.of(context)!.tapToAllowAccessToYourGallery,
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: LinagoraRefColors.material().neutral,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
                 fontWeight: MediaPickerStyle.photoPermissionFontWeight,
                 fontSize: MediaPickerStyle.photoPermissionFontSize,
               ),

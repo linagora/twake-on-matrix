@@ -2,7 +2,6 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_text_style_decorator/subtitle_text_style_component.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 abstract class ChatListSubtitleTextStyleDecorator
@@ -32,7 +31,7 @@ class ReadChatListSubtitleTextStyleDecorator
   @override
   TextStyle textStyle(Room room, BuildContext context) {
     return Theme.of(context).textTheme.bodyMedium!.copyWith(
-      color: LinagoraSysColors.material().onSurface,
+      color: Theme.of(context).colorScheme.onSurface,
     );
   }
 }
@@ -50,7 +49,7 @@ class UnreadChatListSubtitleTextStyleDecorator
           .textStyle(room, context)
           .merge(
             Theme.of(context).textTheme.bodyMedium!.copyWith(
-              color: LinagoraSysColors.material().onSurface,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           );
     } else {
@@ -74,7 +73,7 @@ class MuteChatListSubtitleTextStyleDecorator
     if (room.isMuted) {
       return _interfaceTextStyleComponent
           .textStyle(room, context)
-          .copyWith(color: LinagoraSysColors.material().onSurface);
+          .copyWith(color: Theme.of(context).colorScheme.onSurface);
     } else {
       return _interfaceTextStyleComponent.textStyle(room, context);
     }

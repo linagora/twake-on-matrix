@@ -44,4 +44,17 @@ extension MessageReportReasonExtension on MessageReportReason {
         return null;
     }
   }
+
+  Widget? getTrailingIconOf(BuildContext context) {
+    switch (this) {
+      case MessageReportReason.other:
+        return Icon(
+          Icons.arrow_forward_ios_outlined,
+          size: 12,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        );
+      default:
+        return null;
+    }
+  }
 }
