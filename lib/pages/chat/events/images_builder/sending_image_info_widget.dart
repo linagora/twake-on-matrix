@@ -12,7 +12,6 @@ import 'package:twake_chat/widgets/hero_page_route.dart';
 import 'package:twake_chat/widgets/mixins/upload_file_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/widgets/blur_hash_background.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart' hide Visibility;
 
 class SendingImageInfoWidget extends StatefulWidget {
@@ -74,7 +73,7 @@ class _SendingImageInfoWidgetState extends State<SendingImageInfoWidget>
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final imageWidth = MessageContentStyle.imageBubbleWidth(
       widget.displayImageInfo.size.width,
     );
@@ -104,28 +103,31 @@ class _SendingImageInfoWidgetState extends State<SendingImageInfoWidget>
               child!,
               if (progress != 1 || hasError) ...[
                 if (!hasError && progress != 1)
-                  CircularProgressIndicator(
+                  const CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: sysColor.onPrimary,
+                    color: MessageContentStyle.onMediaColor,
                   ),
                 if (hasError)
                   IconButton(
                     onPressed: onRetryUpload,
                     icon: Icon(
                       Icons.refresh,
-                      color: sysColor.primary,
+                      color: colorScheme.primary,
                       size: 24,
                     ),
                     padding: const EdgeInsets.all(4),
                     style: IconButton.styleFrom(
-                      backgroundColor: sysColor.onPrimary,
+                      backgroundColor: colorScheme.surfaceContainerLowest,
                       shape: const CircleBorder(),
                     ),
                   )
                 else if (uploadState is! UploadFileSuccessUIState &&
                     progress != 1)
                   InkWell(
-                    child: Icon(Icons.close, color: sysColor.onPrimary),
+                    child: const Icon(
+                      Icons.close,
+                      color: MessageContentStyle.onMediaColor,
+                    ),
                     onTap: () {
                       uploadManager.cancelUpload(widget.event);
                     },

@@ -472,12 +472,7 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
         widget.markedUnreadLocation == widget.event.eventId) ...[
       Padding(
         padding: MessageStyle.paddingDividerUnreadMessage,
-        child: Divider(
-          height: MessageStyle.heightDivider,
-          color: LinagoraStateLayer(
-            LinagoraSysColors.material().surfaceTint,
-          ).opacityLayer3,
-        ),
+        child: const Divider(height: MessageStyle.heightDivider),
       ),
       OptionalSelectionContainerDisabled(
         isEnabled: PlatformInfos.isDesktop,

@@ -11,7 +11,6 @@ import 'package:twake_chat/widgets/mixins/upload_file_mixin.dart';
 import 'package:twake_chat/widgets/twake_components/twake_preview_link/twake_link_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class MessageUploadingContent extends StatefulWidget {
@@ -33,7 +32,7 @@ class _MessageUploadingContentState extends State<MessageUploadingContent>
     with UploadFileMixin<MessageUploadingContent> {
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -84,12 +83,12 @@ class _MessageUploadingContentState extends State<MessageUploadingContent>
                           onPressed: onRetryUpload,
                           icon: Icon(
                             Icons.refresh,
-                            color: sysColor.primary,
+                            color: colorScheme.primary,
                             size: 24,
                           ),
                           padding: const EdgeInsets.all(4),
                           style: IconButton.styleFrom(
-                            backgroundColor: sysColor.onPrimary,
+                            backgroundColor: colorScheme.surfaceContainerLowest,
                             shape: const CircleBorder(),
                           ),
                         )

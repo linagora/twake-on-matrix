@@ -10,7 +10,6 @@ import 'package:twake_chat/pages/chat/optional_padding.dart';
 import 'package:twake_chat/utils/extension/event_status_custom_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class MessageContainer extends StatelessWidget {
@@ -110,7 +109,7 @@ class MessageContainer extends StatelessWidget {
         key: ValueKey(event.eventId),
         index: scrollIdx,
         controller: controller,
-        highlightColor: MessageStyle.jumpHighlightTint,
+        highlightColor: MessageStyle.jumpHighlightTint(context),
         child: highlighted,
       );
     }
@@ -132,14 +131,16 @@ class _MessageBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (selected) {
-      return ColoredBox(color: LinagoraSysColors.material().secondaryContainer);
+      return ColoredBox(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
+      );
     }
     final highlightedEventIdNotifier = this.highlightedEventIdNotifier;
     if (highlightedEventIdNotifier == null) return const SizedBox.shrink();
     return ValueListenableBuilder<String?>(
       valueListenable: highlightedEventIdNotifier,
       builder: (context, highlightedEventId, _) => highlightedEventId == eventId
-          ? ColoredBox(color: MessageStyle.jumpHighlightTint)
+          ? ColoredBox(color: MessageStyle.jumpHighlightTint(context))
           : const SizedBox.shrink(),
     );
   }

@@ -25,7 +25,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:just_audio/just_audio.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:opus_caf_converter_dart/opus_caf_converter_dart.dart';
 
@@ -421,7 +420,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
           Text(
             duration,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: LinagoraRefColors.material().tertiary[30],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ] else ...[
@@ -447,7 +446,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                     size: MessageStyle.pushpinIconSize,
                     paddingAll: MessageStyle.paddingAllPushpin,
                     margin: EdgeInsets.zero,
-                    iconColor: LinagoraRefColors.material().neutral[50],
+                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4.0),
                 ],
@@ -456,7 +455,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                   textScaler: const TextScaler.linear(1.0),
                   style: Theme.of(context).textTheme.bodySmall?.merge(
                     TextStyle(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -490,8 +489,8 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: index < wavePosition
-            ? LinagoraSysColors.material().primary
-            : LinagoraSysColors.material().primary.withAlpha(70),
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.primary.withAlpha(70),
         borderRadius: BorderRadius.circular(64),
       ),
     );

@@ -5,8 +5,6 @@ import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/presentation/model/chat/upload_file_ui_state.dart';
 import 'package:twake_chat/widgets/mixins/upload_file_mixin.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
@@ -83,7 +81,7 @@ class _MessageVideoUploadContentState extends State<MessageVideoUploadContent>
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return ValueListenableBuilder(
       valueListenable: uploadFileStateNotifier,
@@ -129,13 +127,13 @@ class _MessageVideoUploadContentState extends State<MessageVideoUploadContent>
                   ] else if (hasError)
                     Container(
                       padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: colorScheme.surfaceContainerLowest,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         Icons.refresh,
-                        color: sysColor.primary,
+                        color: colorScheme.primary,
                         size: 24,
                       ),
                     )
@@ -152,7 +150,7 @@ class _MessageVideoUploadContentState extends State<MessageVideoUploadContent>
                         value: uploadState is UploadingFileUIState
                             ? progress
                             : null,
-                        color: LinagoraRefColors.material().primary[100],
+                        color: MessageContentStyle.onMediaColor,
                         strokeWidth: MessageContentStyle.strokeVideoWidth,
                       ),
                     ),

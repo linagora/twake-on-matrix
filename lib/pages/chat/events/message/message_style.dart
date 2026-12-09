@@ -10,8 +10,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
-import 'package:linagora_design_flutter/spacings/linagora_spacing.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class MessageStyle {
@@ -25,27 +24,21 @@ class MessageStyle {
 
   static const double buttonHeight = 66;
 
-  static List<BoxShadow> boxShadow(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.light
-        ? const [
-            BoxShadow(
-              color: Color.fromRGBO(0, 0, 0, 0.12),
-              offset: Offset(0, 0),
-              blurRadius: 2,
-            ),
-            BoxShadow(
-              color: Color.fromRGBO(0, 0, 0, 0.16),
-              offset: Offset(0, 0),
-              blurRadius: 96,
-            ),
-          ]
-        : [];
-  }
+  // 0 1px 1px black at 10 % in both modes, as MessageBubble.tsx.
+  static List<BoxShadow> boxShadow(BuildContext context) => [
+    BoxShadow(
+      color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.1),
+      offset: const Offset(0, 1),
+      blurRadius: 1,
+    ),
+  ];
 
-  static Color backgroundColor(BuildContext context) {
-    return Theme.of(context).brightness == Brightness.light
-        ? Colors.white
-        : const Color.fromARGB(239, 36, 36, 36);
+  /// Own bubble, then paper (MessageBubble.tsx).
+  static Color bubbleColor(BuildContext context, bool isOwnMessage) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return isOwnMessage
+        ? colorScheme.secondaryContainer
+        : colorScheme.surfaceContainerLowest;
   }
 
   static int get messageFlexMobile => 7;
@@ -63,10 +56,10 @@ class MessageStyle {
   static double get forwardContainerSize => 40.0;
 
   static Color? forwardColorBackground(context) =>
-      Theme.of(context).colorScheme.surfaceTint.withOpacity(0.08);
+      TwakeUiColors.of(context).action.hover;
 
-  static final jumpHighlightTint = LinagoraSysColors.material().warning
-      .withValues(alpha: 0.12);
+  static Color jumpHighlightTint(BuildContext context) =>
+      TwakeUiColors.of(context).warning.main.withValues(alpha: 0.12);
 
   static const double messageBubbleDesktopMaxWidth = 520.0;
   static const double messageBubbleMobileRatioMaxWidth = 0.88;

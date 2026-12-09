@@ -81,7 +81,7 @@ class _ReaderTile extends StatelessWidget {
       title: Text(reader.displayName),
       subtitle: Text(
         L10n.of(context)!.seenByLastSeen(reader.readAt.localizedTime(context)),
-        style: SeenBySheetStyle.lastSeenTextStyle,
+        style: SeenBySheetStyle.lastSeenTextStyle(context),
       ),
     );
   }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/thread/unread_thread_banner.dart';
@@ -32,7 +31,10 @@ void main() {
     expect(icon, findsOneWidget);
     expect(
       tester.widget<SvgPicture>(icon).colorFilter,
-      ColorFilter.mode(LinagoraSysColors.material().primary, BlendMode.srcIn),
+      ColorFilter.mode(
+        Theme.of(tester.element(icon)).colorScheme.primary,
+        BlendMode.srcIn,
+      ),
     );
   });
 }
