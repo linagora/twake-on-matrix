@@ -687,12 +687,16 @@ class _NoopPhonebookResolver extends Fake implements PhonebookResolver {
 }
 
 class _HeldContactSync extends Fake implements ContactSyncService {
-  _HeldContactSync([this.held]);
+  _HeldContactSync(this.held);
 
-  final Completer<void>? held;
+  final Completer<void> held;
+  bool clearing = false;
 
   @override
-  Future<void> clear() => held?.future ?? Future.value();
+  Future<void> clear() {
+    clearing = true;
+    return held.future;
+  }
 
   @override
   Future<void> refresh({bool resolvePhonebook = false}) async {}
@@ -2050,20 +2054,22 @@ void main() {
       });
     });
 
-    testWidgets('an account announced after the last logout says nothing', (
+    testWidgets('an account announced during the last logout says nothing', (
       tester,
     ) async {
       final active = _BootClient('a', userID: '@a:s');
       final next = _BootClient('b', userID: '@b:s');
-      final heldClear = Completer<void>();
+      final contacts = {
+        '@a:s': _HeldContactSync(Completer<void>()),
+        '@b:s': _HeldContactSync(Completer<void>()),
+      };
       final harness = _Harness(
         tester,
         [active, next],
         overrides: [
           phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
           contactSyncServiceProvider.overrideWith(
-            (ref, owner) =>
-                _HeldContactSync(owner == '@b:s' ? heldClear : null),
+            (ref, owner) => contacts[owner]!,
           ),
         ],
       );
@@ -2076,15 +2082,20 @@ void main() {
           harness,
           () => harness.container.read(accountsProvider).accounts.length == 1,
         );
-        await _logoutAndWait(
-          harness,
-          active,
-          () => harness.container.read(accountsProvider) is! Active,
-        );
-        heldClear.complete();
+        // The last logout has started and still lists its account as active.
+        await _logoutAndWait(harness, active, () => contacts['@a:s']!.clearing);
+        expect(harness.container.read(accountsProvider), isA<Active>());
+        contacts['@b:s']!.held.complete();
         await _pumpUntil(
           harness,
           () => find.textContaining('@b:s').evaluate().isNotEmpty,
+        );
+        expect(find.textContaining('has ended on the server'), findsNothing);
+
+        contacts['@a:s']!.held.complete();
+        await _pumpUntil(
+          harness,
+          () => harness.container.read(accountsProvider) is! Active,
         );
         expect(find.textContaining('has ended on the server'), findsNothing);
         await harness.unmount();

@@ -831,12 +831,16 @@ class MatrixState extends ConsumerState<Matrix>
   /// logout is handled.
   final Set<String> _sessionsEndedOnServer = {};
 
+  // From the last logout's start until a login, welcome owns the notice.
+  bool _lastLogoutStarted = false;
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
     // The app leaves the account on a soft logout, refused token included.
     final endedOnServer =
         state == LoginState.softLoggedOut ||
         (clearedByServer && state == LoginState.loggedOut);
+    if (state == LoginState.loggedIn) _lastLogoutStarted = false;
     if (state != LoginState.loggedIn) _homeserverCheckLog.forget(client);
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
@@ -991,8 +995,7 @@ class MatrixState extends ConsumerState<Matrix>
     final account = _contactOwners[loggedOut.clientName];
     await _clearContactsOf(loggedOut);
     if (!mounted) return;
-    // The last logout finished meanwhile: the welcome screen speaks now.
-    if (ref.read(accountsProvider) case LastLoggedOut() || NoAccount()) return;
+    if (_lastLogoutStarted) return;
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
       TwakeApp.routerKey.currentContext!,
@@ -1840,6 +1843,7 @@ class MatrixState extends ConsumerState<Matrix>
     bool endedOnServer = false,
   }) async {
     waitForFirstSync = false;
+    _lastLogoutStarted = true;
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
     await _clearContactsOf(loggedOut);
