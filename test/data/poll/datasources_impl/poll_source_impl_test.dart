@@ -137,6 +137,8 @@ void main() {
   test('sends an end as a reference end', _sendsEnd);
   test('throws a typed failure when sending fails', _sendFails);
   test('neither votes nor ends once the peer left the chat', _peerGone);
+  test('a vote returns once shown, offline too', _voteShownOffline);
+  test('an end returns once shown, offline too', _endShownOffline);
   test('drops a vote redacted while watched', _liveRedaction);
   test('ignores a vote already redacted', _loadedRedaction);
   test('counts an encrypted vote once its key arrives', _lateKey);
@@ -291,6 +293,26 @@ Future<void> _peerGone() async {
   );
   await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
   verifyNever(h.room.sendEvent(any, type: anyNamed('type')));
+}
+
+Future<void> _voteShownOffline() =>
+    _returnsOnceShown((source) => source.vote(_poll, ['pizza']));
+
+Future<void> _endShownOffline() =>
+    _returnsOnceShown((source) => source.end(_poll));
+
+Future<void> _returnsOnceShown(
+  Future<void> Function(PollSourceImpl source) send,
+) async {
+  final h = _Harness();
+  final echo = h.fixtures.response('txn1', PollEventFixtures.bob, ['pizza'], 1);
+  h.answerSend(() {
+    h.timeline.add(
+      Event.fromMatrixEvent(echo, h.room, status: EventStatus.sending),
+    );
+    return Completer<String?>().future;
+  });
+  await send(h.source).timeout(const Duration(seconds: 1));
 }
 
 Future<void> _liveRedaction() async {
