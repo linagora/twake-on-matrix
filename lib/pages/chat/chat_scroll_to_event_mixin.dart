@@ -109,18 +109,23 @@ bool jumpToRowTop(ScrollController controller, BuildContext? rowContext) {
   if (item is! RenderBox || !item.hasSize || !controller.hasClients) {
     return false;
   }
-  controller.jumpTo(offsetToTop(item, controller.position));
+  final offset = offsetToTop(item, controller.position);
+  if (!offset.isFinite) return false;
+  controller.jumpTo(offset);
   return true;
 }
 
 /// `animateTo` completes before its last frame is laid out: wait for it.
+/// Skips a non-finite offset: the viewport asserts `correctedOffset.isFinite`.
 Future<void> scrollAndLayOut(
   ScrollController controller,
   double offset, {
   required Duration duration,
   Curve curve = Curves.easeInOut,
 }) async {
-  await controller.animateTo(offset, duration: duration, curve: curve);
+  if (offset.isFinite) {
+    await controller.animateTo(offset, duration: duration, curve: curve);
+  }
   await SchedulerBinding.instance.endOfFrame;
 }
 
