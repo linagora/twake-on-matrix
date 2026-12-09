@@ -166,7 +166,10 @@ class PollSourceImpl implements PollSource {
 
   bool _applyLive(PollRelatedEvents related, PollRef poll, Event event) {
     if (event.roomId != poll.roomId) return false;
-    if (event.type == EventTypes.RoomPowerLevels) return true;
+    if (event.type == EventTypes.RoomPowerLevels ||
+        event.type == EventTypes.RoomMember) {
+      return true;
+    }
     if (event.type == EventTypes.Redaction) {
       return related.remove(
         event.redacts ?? event.content.tryGet<String>('redacts'),
@@ -227,16 +230,19 @@ class PollSourceImpl implements PollSource {
             event.originServerTs,
       ],
       userId: _client.userID ?? '',
-      userMayRespond:
-          !room.isAbandonedDMRoom && room.canSendEvent(_voteEventType(room)),
+      userMayRespond: _maySend(room, PollEventContent.responseType),
+      userMayEnd: _maySend(room, PollEventContent.endType),
       votesLoad: votesLoad,
     );
   }
 
-  String _voteEventType(Room room) =>
-      room.encrypted && _client.encryptionEnabled
-      ? EventTypes.Encrypted
-      : PollEventContent.responseType;
+  bool _maySend(Room room, String type) =>
+      !room.isAbandonedDMRoom &&
+      room.canSendEvent(
+        room.encrypted && _client.encryptionEnabled
+            ? EventTypes.Encrypted
+            : type,
+      );
 
   bool _mayEnd(Room room, PollStart start, String senderId) =>
       senderId == start.creatorId ||

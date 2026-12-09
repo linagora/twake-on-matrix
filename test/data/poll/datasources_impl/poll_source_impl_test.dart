@@ -151,6 +151,8 @@ void main() {
   test('drops a vote redacted while the votes load', _redactedWhileLoading);
   test('counts a vote whose key arrives while the votes load', _keyOnLoad);
   test('reads the right to vote again when power levels change', _levels);
+  test('reads the right to vote again when the peer leaves', _peerLeaves);
+  test('may end with the end level only', _endLevel);
   test('loads the votes again after a sync with a gap', _gap);
   test('drops a vote whose redaction comes with the history', _oldRedaction);
   test('keeps a redacted vote out when history brings it back', _lateVote);
@@ -282,6 +284,7 @@ Future<void> _peerGone() async {
   h.answerSend(() async => r'$sent');
   final snapshot = (await h.firstSnapshots(1)).single;
   expect(snapshot.userMayRespond, isFalse);
+  expect(snapshot.userMayEnd, isFalse);
   await expectLater(
     h.source.vote(_poll, ['pizza']),
     throwsA(isA<PollVoteFailed>()),
@@ -493,6 +496,37 @@ Future<void> _levels() async {
   final all = await snapshots;
   expect(all.first.userMayRespond, isTrue);
   expect(all.last.userMayRespond, isFalse);
+}
+
+Future<void> _peerLeaves() async {
+  final h = _Harness();
+  final snapshots = h.firstSnapshots(2);
+  await pumpEventQueue();
+  when(h.room.isAbandonedDMRoom).thenReturn(true);
+  h.timeline.add(
+    Event(
+      type: EventTypes.RoomMember,
+      content: const {'membership': 'leave'},
+      eventId: r'$leave',
+      senderId: PollEventFixtures.alice,
+      stateKey: PollEventFixtures.alice,
+      originServerTs: h.fixtures.at(3),
+      room: h.room,
+    ),
+  );
+  final all = await snapshots;
+  expect(all.first.userMayRespond, isTrue);
+  expect(all.last.userMayRespond, isFalse);
+  expect(all.last.userMayEnd, isFalse);
+}
+
+Future<void> _endLevel() async {
+  final h = _Harness();
+  when(h.room.canSendEvent(any)).thenReturn(false);
+  when(h.room.canSendEvent(PollEventContent.endType)).thenReturn(true);
+  final snapshot = (await h.firstSnapshots(1)).single;
+  expect(snapshot.userMayRespond, isFalse);
+  expect(snapshot.userMayEnd, isTrue);
 }
 
 SyncUpdate _sync({required bool limited}) => SyncUpdate(

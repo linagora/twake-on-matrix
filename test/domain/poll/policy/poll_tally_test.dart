@@ -117,9 +117,12 @@ void _openPermissions() {
   expect(asAuthor.canEnd, isTrue);
   expect(asOther.canVote, isTrue);
   expect(asOther.canEnd, isFalse);
-  final closedRoom = _tally.read(_f.snapshot().copyWith(userMayRespond: false));
-  expect(closedRoom.canVote, isFalse);
-  expect(closedRoom.canEnd, isFalse);
+  final noVote = _tally.read(_f.snapshot().copyWith(userMayRespond: false));
+  expect(noVote.canVote, isFalse);
+  expect(noVote.canEnd, isTrue);
+  final noEnd = _tally.read(_f.snapshot().copyWith(userMayEnd: false));
+  expect(noEnd.canVote, isTrue);
+  expect(noEnd.canEnd, isFalse);
 }
 
 void _endedPermissions() {

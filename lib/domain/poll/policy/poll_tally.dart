@@ -31,9 +31,7 @@ class PollTally {
       ownOptionIds: count.own,
       canVote: mayAct && snapshot.userMayRespond,
       canEnd:
-          mayAct &&
-          snapshot.userMayRespond &&
-          start.creatorId == snapshot.userId,
+          mayAct && snapshot.userMayEnd && start.creatorId == snapshot.userId,
       votesLoad: snapshot.votesLoad,
     );
   }
