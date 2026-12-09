@@ -40,8 +40,12 @@ List<Rect> _separators(WidgetTester tester) => [
 ];
 
 /// A row without preview animates its placeholder for ever: no pumpAndSettle.
-Future<void> _pumpRows(WidgetTester tester, List<Widget> rows) async {
-  await tester.pumpWidget(wrap(Column(children: rows)));
+Future<void> _pumpRows(
+  WidgetTester tester,
+  List<Widget> rows, {
+  Brightness brightness = Brightness.light,
+}) async {
+  await tester.pumpWidget(wrap(Column(children: rows), brightness: brightness));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }
@@ -159,6 +163,25 @@ void _looksLikeTheThemeDivider() {
     // Only lines of the theme divider colour are found.
     final line = _separators(tester).single;
     expect(line.height, 1);
+  });
+
+  testWidgets('takes the divider colour of the dark theme in dark mode', (
+    tester,
+  ) async {
+    await _pumpRows(tester, [
+      ChatListItem(_chat('Project Apollo')),
+    ], brightness: Brightness.dark);
+
+    final dark = find.descendant(
+      of: find.byType(ChatListRowDivider),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is ColoredBox && widget.color == TwakeUiColors.dark.divider,
+      ),
+    );
+    expect(dark, findsOneWidget);
+    expect(tester.getRect(dark).height, 1);
+    expect(_lines, findsNothing);
   });
 
   testWidgets('draws exactly one line per row, under the row', (tester) async {

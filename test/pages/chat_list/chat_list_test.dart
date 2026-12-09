@@ -29,7 +29,10 @@ void main() {
     room = MockRoom();
   });
 
-  Future<List<Widget>> makeTestable(WidgetTester tester) async {
+  Future<List<Widget>> makeTestable(
+    WidgetTester tester, [
+    Brightness brightness = Brightness.light,
+  ]) async {
     late List<Widget> slideActions;
     await tester.pumpWidget(
       ThemeBuilder(
@@ -44,11 +47,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: LocalizationService.supportedLocales,
-          theme: TwakeThemes.buildTheme(
-            context,
-            Brightness.light,
-            primaryColor,
-          ),
+          theme: TwakeThemes.buildTheme(context, brightness, primaryColor),
           home: Scaffold(
             body: Builder(
               builder: (context) {
@@ -254,6 +253,25 @@ void main() {
             equals(TwakeUiColors.light.success.main),
           );
         });
+      });
+
+      testWidgets('GIVEN dark mode\n'
+          'THEN the actions take the colours of the dark theme', (
+        WidgetTester tester,
+      ) async {
+        when(room.membership).thenReturn(Membership.join);
+        when(room.isUnread).thenReturn(false);
+        when(room.pushRuleState).thenReturn(PushRuleState.notify);
+        when(room.isFavourite).thenReturn(false);
+
+        final actions = (await makeTestable(
+          tester,
+          Brightness.dark,
+        )).cast<ChatCustomSlidableAction>();
+
+        expect(actions[0].backgroundColor, TwakeUiColors.dark.info.main);
+        expect(actions[1].backgroundColor, TwakeUiColors.dark.primary.main);
+        expect(actions[2].backgroundColor, TwakeUiColors.dark.success.main);
       });
     });
   });

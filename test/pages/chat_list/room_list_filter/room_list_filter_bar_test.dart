@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_filter.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_bar.dart';
@@ -11,6 +11,7 @@ import 'package:twake_chat/providers/room_list/folders_controller.dart';
 import 'package:twake_chat/providers/room_list/room_list_filter_controller.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
+import '../../../utils/app_theme.dart';
 import '../../../utils/pump_localized.dart';
 import '../../../providers/fake_active_account.dart';
 
@@ -27,6 +28,7 @@ Future<void> _pump(
   List<Folder> folders, {
   bool enabled = true,
   double textScale = 1,
+  Brightness brightness = Brightness.light,
 }) async {
   _container = ProviderContainer.test(
     retry: (_, _) => null,
@@ -42,6 +44,7 @@ Future<void> _pump(
       data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
       child: Scaffold(body: RoomListFilterBar(enabled: enabled)),
     ),
+    theme: await appThemeOf(tester, brightness),
   );
 }
 
@@ -239,23 +242,29 @@ void _roomListFilterBarScrollTests() {
       );
     });
 
-    testWidgets('always_showsThePillsOfThePhone', (tester) async {
-      await _pump(tester, const [Folder.user('Work')]);
-      final colors = LinagoraSysColors.material();
-      Material pill(String label) => tester.widget<Material>(
-        find
-            .descendant(
-              of: find.widgetWithText(FilterPill, label),
-              matching: find.byType(Material),
-            )
-            .first,
-      );
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('always_showsThePillsOfThePhone_$mode', (tester) async {
+        await _pump(tester, const [
+          Folder.user('Work'),
+        ], brightness: brightness);
+        Material pill(String label) => tester.widget<Material>(
+          find
+              .descendant(
+                of: find.widgetWithText(FilterPill, label),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
 
-      expect(find.byType(FilterChip), findsNothing);
-      expect(pill('All').color, colors.primary);
-      expect(pill('Work').color, colors.surface);
-      expect(pill('Work').shape, const StadiumBorder());
-    });
+        expect(find.byType(FilterChip), findsNothing);
+        expect(pill('All').color, tokens.primary.main);
+        expect(pill('Work').color, tokens.background.defaultColor);
+        expect(pill('Work').shape, const StadiumBorder());
+      });
+    }
 
     testWidgets('whenTextIsVeryLarge_capsItLikeThePhone', (tester) async {
       await _pump(tester, const [Folder.user('Work')], textScale: 2);

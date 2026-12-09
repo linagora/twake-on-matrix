@@ -538,17 +538,19 @@ void main() {
       quotedEvent: quoted(),
       wrap: (row) => RepaintBoundary(
         key: screen,
-        child: ColoredBox(
-          color: ChatViewBodyStyle.backgroundColor,
-          child: MessageContainer(
-            event: event,
-            row: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: row,
+        child: Builder(
+          builder: (context) => ColoredBox(
+            color: ChatViewBodyStyle.backgroundColorOf(context),
+            child: MessageContainer(
+              event: event,
+              row: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: row,
+              ),
+              selected: selected,
+              selectMode: false,
+              highlightedEventIdNotifier: highlightedId,
             ),
-            selected: selected,
-            selectMode: false,
-            highlightedEventIdNotifier: highlightedId,
           ),
         ),
       ),
@@ -579,6 +581,10 @@ void main() {
   }
 
   /// The same colour, give or take rounding and the faint bubble shadow.
+  Color wallpaperOf(WidgetTester tester) => ChatViewBodyStyle.backgroundColorOf(
+    tester.element(find.byType(MessageContainer)),
+  );
+
   Matcher looksLike(Color expected) => predicate<Color>(
     (actual) => [
       actual.r - expected.r,
@@ -605,7 +611,7 @@ void main() {
       // The row itself, clear of the bubble and of its quote.
       final row = colorAt(Offset(398, y));
       if (selected || highlighted) {
-        expect(row, isNot(looksLike(ChatViewBodyStyle.backgroundColor)));
+        expect(row, isNot(looksLike(wallpaperOf(tester))));
       }
 
       // Second pixel out, where only the 2px ring could paint.
@@ -632,7 +638,7 @@ void main() {
       final quoteColor = colorAt(Offset(x, bubble.top - 5));
       expect(ring, isNot(looksLike(quoteColor)));
       if (!selected && !highlighted) {
-        expect(ring, looksLike(ChatViewBodyStyle.backgroundColor));
+        expect(ring, looksLike(wallpaperOf(tester)));
       }
     });
   }
