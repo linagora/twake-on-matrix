@@ -59,7 +59,7 @@ class PinnedEventsView extends StatelessWidget {
           switch (success) {
             case final ChatGetPinnedEventsSuccess data:
               return Material(
-                color: LinagoraSysColors.material().onPrimary,
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
                 child: InkWell(
                   onTap: () => controller.pinnedEventsController
                       .jumpToPinnedMessageAction(
@@ -108,8 +108,9 @@ class PinnedEventsView extends StatelessWidget {
                                             currentEvent: currentEvent,
                                             scrollController: controller
                                                 .pinnedMessageScrollController,
-                                            color: LinagoraSysColors.material()
-                                                .secondary
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary
                                                 .withOpacity(
                                                   isCurrentPinnedEvent
                                                       ? 1
@@ -233,7 +234,7 @@ class _PinnedEventsContentWidget extends StatelessWidget {
             Text(
               L10n.of(context)!.countPinnedMessage(countPinnedEvents),
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: LinagoraSysColors.material().secondary,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
             FutureBuilder<String>(

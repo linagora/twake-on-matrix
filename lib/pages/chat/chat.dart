@@ -2487,7 +2487,7 @@ class ChatController extends ConsumerState<Chat>
         styleName: action == ChatContextMenuActions.delete
             ? PopupMenuWidgetStyle.defaultItemTextStyle(
                 context,
-              )?.merge(TextStyle(color: LinagoraSysColors.material().error))
+              )?.merge(TextStyle(color: Theme.of(context).colorScheme.error))
             : null,
       );
     }).toList();
@@ -2640,27 +2640,14 @@ class ChatController extends ConsumerState<Chat>
                                 width: defaultMaxWidthReactionPicker,
                                 height: defaultMaxHeightReactionPicker,
                                 decoration: BoxDecoration(
-                                  color:
-                                      LinagoraRefColors.material().primary[100],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLowest,
                                   borderRadius: BorderRadius.circular(24),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0x0000004D,
-                                      ).withOpacity(0.15),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 8,
-                                      spreadRadius: 3,
-                                    ),
-                                    BoxShadow(
-                                      color: const Color(
-                                        0x00000026,
-                                      ).withOpacity(0.3),
-                                      offset: const Offset(0, 1),
-                                      blurRadius: 3,
-                                      spreadRadius: 0,
-                                    ),
-                                  ],
+                                  boxShadow: TwakeUiShadows.elevation(
+                                    8,
+                                    brightness: Theme.of(context).brightness,
+                                  ),
                                 ),
                                 child: emoji_mart.EmojiPicker(
                                   emojiData: emojiData,
@@ -2675,9 +2662,9 @@ class ChatController extends ConsumerState<Chat>
                                             .textTheme
                                             .labelMedium!
                                             .copyWith(
-                                              color:
-                                                  LinagoraRefColors.material()
-                                                      .tertiary[30],
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
                                             ),
                                         searchEmptyWidget: SvgPicture.asset(
                                           Assets.images.searchEmojiEmpty.path,
@@ -3323,27 +3310,16 @@ class ChatController extends ConsumerState<Chat>
                                     width: 326,
                                     height: 360,
                                     decoration: BoxDecoration(
-                                      color: LinagoraRefColors.material()
-                                          .primary[100],
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.surfaceContainerLowest,
                                       borderRadius: BorderRadius.circular(24),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(
-                                            0x0000004D,
-                                          ).withOpacity(0.15),
-                                          offset: const Offset(0, 4),
-                                          blurRadius: 8,
-                                          spreadRadius: 3,
-                                        ),
-                                        BoxShadow(
-                                          color: const Color(
-                                            0x00000026,
-                                          ).withOpacity(0.3),
-                                          offset: const Offset(0, 1),
-                                          blurRadius: 3,
-                                          spreadRadius: 0,
-                                        ),
-                                      ],
+                                      boxShadow: TwakeUiShadows.elevation(
+                                        8,
+                                        brightness: Theme.of(
+                                          context,
+                                        ).brightness,
+                                      ),
                                     ),
                                     child: emoji_mart.EmojiPicker(
                                       emojiData: emojiData,
@@ -3355,13 +3331,14 @@ class ChatController extends ConsumerState<Chat>
                                               context,
                                             ).textTheme.headlineLarge!,
                                             searchEmptyTextStyle:
-                                                Theme.of(
-                                                  context,
-                                                ).textTheme.labelMedium!.copyWith(
-                                                  color:
-                                                      LinagoraRefColors.material()
-                                                          .tertiary[30],
-                                                ),
+                                                Theme.of(context)
+                                                    .textTheme
+                                                    .labelMedium!
+                                                    .copyWith(
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
                                             searchEmptyWidget: SvgPicture.asset(
                                               Assets
                                                   .images

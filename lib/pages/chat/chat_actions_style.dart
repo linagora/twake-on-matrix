@@ -1,14 +1,34 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatActionsStyle {
-  static const Color colorBackgroundGalleryBottom = Colors.transparent;
-  static const Color colorBackgroundDocumentBottom = Color(0xFFEDE7F6);
-  static const Color colorBackgroundLocationBottom = Color(0xFFE0F2F1);
-  static const Color colorBackgroundContactBottom = Color(0xFFFCE4EC);
+  /// A status colour at 12 % over the paper, as React tints its chips.
+  static Color tint(BuildContext context, Color color) => Color.alphaBlend(
+    color.withValues(alpha: 0.12),
+    Theme.of(context).colorScheme.surfaceContainerLowest,
+  );
 
-  static Color colorGalleryIcon = LinagoraSysColors.material().primary;
-  static Color colorDocumentIcon = LinagoraSysColors.material().tertiary;
-  static const Color colorLocationIcon = Color(0xFF00BFA5);
-  static const Color colorContactIcon = Color(0xFF880E4F);
+  static Color colorBackgroundGalleryBottom(BuildContext context) =>
+      Colors.transparent;
+
+  static Color colorBackgroundDocumentBottom(BuildContext context) =>
+      tint(context, TwakeUiColors.of(context).warning.main);
+
+  static Color colorBackgroundLocationBottom(BuildContext context) =>
+      tint(context, TwakeUiColors.of(context).info.main);
+
+  static Color colorBackgroundContactBottom(BuildContext context) =>
+      tint(context, TwakeUiColors.of(context).error.main);
+
+  static Color colorGalleryIcon(BuildContext context) =>
+      Theme.of(context).colorScheme.primary;
+
+  static Color colorDocumentIcon(BuildContext context) =>
+      TwakeUiColors.of(context).warning.main;
+
+  static Color colorLocationIcon(BuildContext context) =>
+      TwakeUiColors.of(context).info.main;
+
+  static Color colorContactIcon(BuildContext context) =>
+      TwakeUiColors.of(context).error.main;
 }

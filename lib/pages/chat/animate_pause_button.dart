@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class AnimatedPauseButton extends StatefulWidget {
   const AnimatedPauseButton({super.key});
@@ -52,15 +51,15 @@ class _AnimatedPauseButtonState extends State<AnimatedPauseButton>
               width: 32,
               height: 32,
               decoration: BoxDecoration(
-                color: LinagoraSysColors.material().surface,
+                color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(32),
                 border: Border.all(
-                  color: LinagoraSysColors.material().onPrimary,
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
                   width: 1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: LinagoraSysColors.material().primary.withOpacity(
+                    color: Theme.of(context).colorScheme.primary.withOpacity(
                       0.3 * _opacityAnimation.value,
                     ),
                     blurRadius: 8 * _opacityAnimation.value,
@@ -71,7 +70,7 @@ class _AnimatedPauseButtonState extends State<AnimatedPauseButton>
               child: Icon(
                 Icons.pause,
                 size: 20,
-                color: LinagoraRefColors.material().neutral[50],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

@@ -4,7 +4,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -101,7 +100,7 @@ class _ChatQrCodeState extends State<ChatQrCode> {
             child: Text(
               L10n.of(context)!.scanQrCodeToJoin,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: LinagoraSysColors.material().onSurface,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
               textAlign: TextAlign.center,
             ),

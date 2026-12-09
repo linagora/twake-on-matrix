@@ -23,7 +23,6 @@ import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:social_media_recorder/audio_encoder_type.dart';
 import 'package:social_media_recorder/screen/social_media_recorder.dart';
@@ -142,11 +141,13 @@ class ChatInputRow extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         borderRadius: ChatInputRowStyle
                                             .chatInputRowBorderRadius,
-                                        color: LinagoraSysColors.material()
-                                            .onPrimary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerLowest,
                                         border: Border.all(
-                                          color: LinagoraRefColors.material()
-                                              .tertiary,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
                                           width: 1,
                                         ),
                                       ),
@@ -208,23 +209,31 @@ class ChatInputRow extends StatelessWidget {
                                 102 + (isKeyboardVisible ? bottomInset : 16),
                             pauseRightPositioned: 16,
                             resumeDecoration: BoxDecoration(
-                              color: LinagoraSysColors.material().surface,
+                              color: Theme.of(context).colorScheme.surface,
                             ),
                             soundRecorderWhenLockedDecoration: BoxDecoration(
                               borderRadius:
                                   ChatInputRowStyle.chatInputRowBorderRadius,
-                              color: LinagoraSysColors.material().onPrimary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerLowest,
                               border: Border.all(
-                                color: LinagoraRefColors.material().tertiary,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
                                 width: 1,
                               ),
                             ),
                             decoration: BoxDecoration(
                               borderRadius:
                                   ChatInputRowStyle.chatInputRowBorderRadius,
-                              color: LinagoraSysColors.material().onPrimary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerLowest,
                               border: Border.all(
-                                color: LinagoraRefColors.material().tertiary,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.outlineVariant,
                                 width: 1,
                               ),
                             ),
@@ -292,29 +301,33 @@ class ChatInputRow extends StatelessWidget {
                                 .textTheme
                                 .bodySmall
                                 ?.copyWith(
-                                  color: LinagoraSysColors.material().primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                             slideToCancelText: L10n.of(context)!.slideToCancel,
                             slideToCancelTextStyle: Theme.of(context)
                                 .textTheme
                                 .bodySmall
                                 ?.copyWith(
-                                  color:
-                                      LinagoraRefColors.material().neutral[30],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
                                 ),
                             counterTextStyle: Theme.of(context)
                                 .textTheme
                                 .bodySmall
                                 ?.copyWith(
-                                  color:
-                                      LinagoraRefColors.material().neutral[50],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                             slideToCancelPadding: const EdgeInsets.only(
                               right: 24,
                             ),
                             recordIcon: Icon(
                               Icons.keyboard_voice_outlined,
-                              color: LinagoraSysColors.material().tertiary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                             soundRecorderWhenLockedWidth:
                                 MediaQuery.of(context).size.width - 16,
@@ -324,15 +337,15 @@ class ChatInputRow extends StatelessWidget {
                               height: 12,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: LinagoraSysColors.material().error,
+                                color: Theme.of(context).colorScheme.error,
                               ),
                             ),
-                            pauseSplashColor: LinagoraSysColors.material()
-                                .primary
-                                .withOpacity(0.5),
-                            pauseHighlightColor: LinagoraSysColors.material()
-                                .primary
-                                .withOpacity(0.2),
+                            pauseSplashColor: Theme.of(
+                              context,
+                            ).colorScheme.primary.withOpacity(0.5),
+                            pauseHighlightColor: Theme.of(
+                              context,
+                            ).colorScheme.primary.withOpacity(0.2),
                             pauseWidget: const AnimatedPauseButton(),
                           ),
                         ),
@@ -364,7 +377,7 @@ class ChatInputRow extends StatelessWidget {
                 height: 12,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: LinagoraSysColors.material().error,
+                  color: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
@@ -376,19 +389,19 @@ class ChatInputRow extends StatelessWidget {
                 Text(
                   (duration ~/ 60).formatNumberAudioDuration(),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
                   " : ",
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
                   (duration % 60).formatNumberAudioDuration(),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ],
@@ -488,7 +501,7 @@ class ChatInputRow extends StatelessWidget {
             PlatformInfos.isMobile && ref.watch(driveConfigProvider).isEnabled
             ? AttachmentMenuButton(
                 allowsPoll: !controller.isThread,
-                iconColor: LinagoraSysColors.material().tertiary,
+                iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 onSelected: (action) =>
                     controller.onAttachmentMenuSelected(context, action),
               )
@@ -524,8 +537,8 @@ class ChatInputRow extends StatelessWidget {
         hintMaxLines: 1,
         hintStyle: InputBarStyle.getTypeAheadTextStyle(context).copyWith(
           color: controller.responsive.isMobile(context)
-              ? LinagoraRefColors.material().tertiary[50]
-              : LinagoraRefColors.material().tertiary[30],
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
       onChanged: controller.onInputBarChanged,
