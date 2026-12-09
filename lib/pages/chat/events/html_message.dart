@@ -188,11 +188,8 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
               : displayName,
           url: url,
           onTap: !room.isDirectChat ? onTap : null,
-          textStyle: !room.isDirectChat
-              ? defaultTextStyle?.copyWith(color: themeData.colorScheme.primary)
-              : defaultTextStyle?.copyWith(
-                  color: themeData.colorScheme.onSurface,
-                ),
+          textStyle: defaultTextStyle,
+          own: identifier == room.client.userID || identifier == '@room',
         );
       },
     );
