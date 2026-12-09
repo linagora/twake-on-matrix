@@ -1068,6 +1068,8 @@ class BackgroundPush {
     if (!pushClient.isLogged()) return;
     try {
       _clearingPushLock = true;
+      // The rooms are read from the database after the first frame.
+      await pushClient.roomsLoading;
       late Iterable<String> emptyRooms;
       if (getFromServer) {
         Logs().v('[Push] Got new clearing push');
