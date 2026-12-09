@@ -1004,3 +1004,18 @@ A link in an end-to-end encrypted chat shows no preview card, in the chat and in
 the chat details' Links tab, which keeps the link as its title. Asking the
 homeserver for a preview would send the link in clear and undo the encryption
 for it (#3974). Unencrypted chats keep their previews.
+
+## D48. The call screen shows the call before joining it (proposed by Johann, 2026-12-03; completes D15 and D26)
+
+Before the user is in the call of a room, the call screen shows the room,
+not a bare button.
+
+- The room's avatar and name are in the middle of the screen; the header
+  keeps only the close button.
+- When a call already runs in the room, the line under the name says how
+  many people are in it, their avatars follow (five at most, then a count),
+  and the button says « Join the call (n people) ». The count leaves out
+  this device, not the other devices of the same account.
+- When no call runs, the line says the call starts with the microphone on
+  and the camera off (D26), and the button stays « Start call ».
+- Joining a running call is audio-only too, like starting one.

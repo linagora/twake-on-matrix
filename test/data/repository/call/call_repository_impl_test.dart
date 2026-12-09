@@ -10,6 +10,7 @@ import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_media_key.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 const _server = CallServer(url: 'wss://lk.test', token: 'jwt');
@@ -68,6 +69,11 @@ class _FakeRtc implements MatrixRtcDatasource {
 
   @override
   bool hasOtherMembers(CallRoom room) => room.id == '!busy';
+
+  @override
+  Stream<List<CallPerson>> watchPeople(CallRoom room) => Stream.value([
+    CallPerson(userId: '@alice:hs', displayName: 'Alice in ${room.id}'),
+  ]);
 
   @override
   Future<void> sendRing(
@@ -280,6 +286,16 @@ void main() {
       'ensureCallRingPushRules',
     ]);
     expect(media.calls, isEmpty);
+  });
+
+  test('watchPeople_always_isTheOneOfTheRtcDatasource', () async {
+    // Act
+    final people = await repository.watchPeople(_room).first;
+
+    // Assert
+    expect(people, [
+      CallPerson(userId: '@alice:hs', displayName: 'Alice in ${_room.id}'),
+    ]);
   });
 
   test('the rings and the missed calls come from the datasource', () async {

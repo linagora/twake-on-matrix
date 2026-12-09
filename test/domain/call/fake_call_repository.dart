@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/domain/repository/call/call_repository.dart';
 
@@ -110,6 +111,12 @@ class FakeCallRepository implements CallRepository {
     return othersInCall;
   }
 
+  /// What `watchPeople` emits.
+  final people = StreamController<List<CallPerson>>.broadcast();
+
+  @override
+  Stream<List<CallPerson>> watchPeople(CallRoom room) => people.stream;
+
   @override
   Future<void> sendRing(
     CallJoin join, {
@@ -178,9 +185,13 @@ class FakeCallRepository implements CallRepository {
   @override
   Future<void> stopMediaKeys() async => calls.add('stopKeys');
 
+  /// The media disconnects only once this completes.
+  Completer<void>? disconnectGate;
+
   @override
   Future<void> disconnectMedia() async {
     calls.add('disconnect');
+    await disconnectGate?.future;
     if (disconnectError case final error?) throw error;
   }
 

@@ -8,6 +8,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_datasource_impl.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 const _room = CallRoom('!room:hs.test');
@@ -576,6 +577,48 @@ void main() {
       expect(datasource.hasOtherMembers(_room), isFalse);
     });
 
+    test('someone who left the room is not in the call', () {
+      client.room.states = {
+        _memberType: {'a': _member(_alice)},
+        EventTypes.RoomMember: {
+          _alice.user: StrippedStateEvent(
+            type: EventTypes.RoomMember,
+            senderId: _alice.user,
+            stateKey: _alice.user,
+            content: {'membership': 'leave'},
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
+    test('a membership of another application is not in the call', () {
+      client.room.states = {
+        _memberType: {
+          'a': _member(
+            _alice,
+            content: {'application': 'm.other', 'device_id': 'DEV'},
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
+    test('a membership without expires ends after four hours', () {
+      client.room.states = {
+        _memberType: {
+          'a': _memberEvent(
+            _alice,
+            at: DateTime.now().subtract(const Duration(hours: 5)),
+          ),
+        },
+      };
+
+      expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+
     test('a membership past its expiry is not in the call', () {
       final longAgo = DateTime.now()
           .subtract(const Duration(hours: 5))
@@ -595,6 +638,72 @@ void main() {
       };
 
       expect(datasource.hasOtherMembers(_room), isFalse);
+    });
+  });
+
+  group('watchPeople', () {
+    test(
+      'watchPeople_withSeveralDevices_emitsEachPersonOnceWithoutThisDevice',
+      () async {
+        // Arrange
+        client.room.states = _callMembers([
+          _member(_alice),
+          _member((user: _alice.user, device: 'TABLET')),
+          _member(_bobThisDevice),
+          _member(_bobPhone),
+        ]);
+
+        // Act
+        final people = await datasource.watchPeople(_room).first;
+
+        // Assert
+        expect(people, [
+          CallPerson(
+            userId: _alice.user,
+            displayName: 'Name of ${_alice.user}',
+            avatarUrl: Uri.parse('mxc://hs.test/alice'),
+          ),
+          CallPerson(
+            userId: _bobHere.user,
+            displayName: 'Name of ${_bobHere.user}',
+            avatarUrl: Uri.parse('mxc://hs.test/bob'),
+          ),
+        ]);
+      },
+    );
+
+    test('watchPeople_whenTheRoomIsPartial_loadsItFirst', () async {
+      // Arrange
+      client.room.notLoaded = _callMembers([_member(_alice)]);
+
+      // Act
+      final people = await datasource.watchPeople(_room).first;
+
+      // Assert
+      expect(people.map((person) => person.userId), [_alice.user]);
+    });
+
+    test('watchPeople_whenASyncChangesTheCall_emitsAgain', () async {
+      // Arrange
+      final emitted = <List<String>>[];
+      final subscription = datasource
+          .watchPeople(_room)
+          .listen((people) => emitted.add([for (final p in people) p.userId]));
+      await pumpEventQueue();
+
+      // Act
+      client.onSync.add(SyncUpdate(nextBatch: 'same'));
+      await pumpEventQueue();
+      client.room.states = _callMembers([_member(_alice)]);
+      client.onSync.add(SyncUpdate(nextBatch: 'joined'));
+      await pumpEventQueue();
+      await subscription.cancel();
+
+      // Assert
+      expect(emitted, [
+        <String>[],
+        [_alice.user],
+      ]);
     });
   });
 

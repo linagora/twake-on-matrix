@@ -2,6 +2,7 @@ import 'package:twake_chat/data/model/call/sfu_token_request.dart';
 import 'package:twake_chat/domain/model/call/call_media_key.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 abstract class MatrixRtcDatasource {
@@ -23,6 +24,9 @@ abstract class MatrixRtcDatasource {
 
   /// Whether someone else than this account is in the call of [room].
   bool hasOtherMembers(CallRoom room);
+
+  /// The people in the call of [room] but this device, on each change.
+  Stream<List<CallPerson>> watchPeople(CallRoom room);
 
   /// Rings the others of the room (MSC4075), in the clear, for the call
   /// joined with the membership [membershipEventId].
