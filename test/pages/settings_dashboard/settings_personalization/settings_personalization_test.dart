@@ -11,6 +11,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_personalization/settings_personalization.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../../utils/option_card_semantics.dart';
 
@@ -136,12 +137,15 @@ Future<ProviderContainer> _pump(
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-        locale: const Locale('en'),
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const SettingsPersonalization(),
+      child: ThemeBuilder(
+        builder: (context, themeMode, _) => MaterialApp(
+          themeMode: themeMode,
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: const SettingsPersonalization(),
+        ),
       ),
     ),
   );
@@ -289,10 +293,12 @@ void _screenTests(String name, Size size, List<_Section> sections) {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('offers no theme: the app stays light', (tester) async {
+    testWidgets('offers the theme, its choices in theme_choice_settings_test', (
+      tester,
+    ) async {
       await _pump(tester, size: size);
 
-      expect(_anyCardOf('theme'), findsNothing);
+      expect(_anyCardOf('theme'), findsNWidgets(3));
     });
 
     testWidgets('the options come in the order of the start flow', (
@@ -565,7 +571,11 @@ void _orderPreviewTests() {
 // unseen (review of #3841).
 void _everyStepLayoutTests() {
   group('Settings › Personalization, the layout of each step', () {
-    for (final step in PersonalizeStep.values) {
+    // The theme is held by the ThemeBuilder, not the display preferences: its
+    // cards are specified in theme_choice_settings_test.
+    for (final step in PersonalizeStep.values.where(
+      (step) => step != PersonalizeStep.theme,
+    )) {
       test('${step.id} has its layout chosen', () {
         expect(
           _allSections.map((section) => section.id),

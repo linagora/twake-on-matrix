@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/local/personalization/display_preferences_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_launch.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../providers/personalization/fake_display_preferences_repository.dart';
 
@@ -30,6 +32,7 @@ const _wide = Size(1200, 900);
 const _aChat = 'a chat';
 
 const _allIds = {
+  'theme',
   'density',
   'order',
   'search-bar',
@@ -40,7 +43,7 @@ const _allIds = {
 
 /// What a device stored once it went through the release before the search
 /// bar step.
-final _idsBeforeSearchBar = _allIds.difference({'search-bar'});
+final _idsBeforeSearchBar = _allIds.difference({'theme', 'search-bar'});
 
 /// The chat list of a started app, its first sync done, over a device that
 /// saw [seen], on a screen of [size]. [launch] runs the trigger, as the chat
@@ -53,6 +56,7 @@ class _ChatList {
   late BuildContext _context;
 
   Future<void> show({Set<String> seen = const {}, Size size = _phone}) async {
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -67,17 +71,23 @@ class _ChatList {
       UncontrolledProviderScope(
         key: UniqueKey(),
         container: container,
-        child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                _context = context;
-                return const Text('the chat list');
-              },
+        // The theme step reads and writes the ThemeBuilder of the app.
+        child: ThemeBuilder(
+          builder: (context, themeMode, _) => MaterialApp(
+            themeMode: themeMode,
+            theme: ThemeData(
+              extensions: [LinagoraTextThemeExtension.material()],
+            ),
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  _context = context;
+                  return const Text('the chat list');
+                },
+              ),
             ),
           ),
         ),
@@ -168,7 +178,7 @@ void main() {
 // screen when the flow opens, not when the storage was asked.
 void _resizedWhileLoadingTests() {
   group('the screen turned from wide to phone before the storage answered', () {
-    testWidgets('the flow opens with the five phone steps, no composer', (
+    testWidgets('the flow opens with the six phone steps, no composer', (
       tester,
     ) async {
       final chatList = _ChatList(tester);
@@ -182,10 +192,10 @@ void _resizedWhileLoadingTests() {
       await chatList.settle();
 
       expect(chatList.flowIsOpen, isTrue);
-      await chatList.expectNoComposerIn(5);
+      await chatList.expectNoComposerIn(6);
     });
 
-    testWidgets('a chat on top: waits for the chat list, then the five phone '
+    testWidgets('a chat on top: waits for the chat list, then the six phone '
         'steps, no composer', (tester) async {
       final chatList = _ChatList(tester);
       await chatList.show(size: _wide);
@@ -203,7 +213,7 @@ void _resizedWhileLoadingTests() {
 
       await chatList.back();
 
-      await chatList.expectNoComposerIn(5);
+      await chatList.expectNoComposerIn(6);
     });
   });
 }
@@ -220,45 +230,44 @@ void _whenAndWhatTests() {
       expect(chatList.flowIsOpen, isTrue);
     });
 
-    testWidgets('a phone: the five steps, the search bar, no composer', (
-      tester,
-    ) async {
-      final chatList = _ChatList(tester);
-      await chatList.show();
+    testWidgets(
+      'a phone: the six steps, the theme first, the search bar, no composer',
+      (tester) async {
+        final chatList = _ChatList(tester);
+        await chatList.show();
 
-      chatList.launch();
-      await chatList.settle();
+        chatList.launch();
+        await chatList.settle();
 
-      expect(chatList.counter, _saysStep(1, 5));
-    });
+        expect(chatList.counter, _saysStep(1, 6));
+      },
+    );
 
-    testWidgets('a phone that went through the release before: the search '
-        'bar alone, once', (tester) async {
+    testWidgets('a phone that went through the release before: the theme and '
+        'the search bar, once', (tester) async {
       final chatList = _ChatList(tester);
       await chatList.show(seen: _idsBeforeSearchBar);
 
       chatList.launch();
       await chatList.settle();
 
-      expect(chatList.counter, _saysStep(1, 1));
-      expect(
-        find.byKey(const ValueKey('option-search-bar-bottomBar')),
-        findsOneWidget,
-      );
+      expect(chatList.counter, _saysStep(1, 2));
+      expect(find.byKey(const ValueKey('option-theme-system')), findsOneWidget);
     });
 
-    testWidgets('a wide screen that went through the release before: nothing '
-        'opens, a wide screen has no search bar step', (tester) async {
+    testWidgets('a wide screen that went through the release before: the theme '
+        'alone, a wide screen has no search bar step', (tester) async {
       final chatList = _ChatList(tester);
       await chatList.show(seen: _idsBeforeSearchBar, size: _wide);
 
       chatList.launch();
       await chatList.settle();
 
-      expect(chatList.flowIsOpen, isFalse);
+      expect(chatList.counter, _saysStep(1, 1));
+      expect(find.byKey(const ValueKey('option-theme-system')), findsOneWidget);
     });
 
-    testWidgets('a wide screen: the five steps, composer included, no search '
+    testWidgets('a wide screen: the six steps, composer included, no search '
         'bar', (tester) async {
       final chatList = _ChatList(tester);
       await chatList.show(size: _wide);
@@ -266,10 +275,10 @@ void _whenAndWhatTests() {
       chatList.launch();
       await chatList.settle();
 
-      expect(chatList.counter, _saysStep(1, 5));
+      expect(chatList.counter, _saysStep(1, 6));
     });
 
-    testWidgets('a phone that saw its five steps: nothing opens, though a '
+    testWidgets('a phone that saw its six steps: nothing opens, though a '
         'wide screen would ask the composer', (tester) async {
       final chatList = _ChatList(tester);
       await chatList.show(seen: _allIds.difference({'composer'}));
@@ -376,7 +385,7 @@ void _overAChatTests() {
         await chatList.back();
 
         expect(find.byKey(_counter), findsOneWidget);
-        expect(chatList.counter, _saysStep(1, 5));
+        expect(chatList.counter, _saysStep(1, 6));
       });
 
       testWidgets('once only: closed, then a chat opened and left again, it '
