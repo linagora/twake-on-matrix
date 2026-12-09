@@ -238,10 +238,10 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
                           decoration: action.decoration(context),
                           child: Row(
                             children: [
-                              if (action.icon() != null)
+                              if (action.iconOf(context) != null)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
-                                  child: action.icon()!,
+                                  child: action.iconOf(context)!,
                                 ),
                               Text(
                                 action.label(context),

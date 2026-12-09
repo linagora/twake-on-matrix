@@ -42,7 +42,7 @@ class ChatDetailsFileTileStyle extends FileTileWidgetStyle {
 
   static TextStyle? downloadSizeFileTextStyle(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: const FileTileWidgetStyle().fileInfoColor,
+        color: const FileTileWidgetStyle().fileInfoColorOf(context),
       );
 
   static double get tileHeight => 56;

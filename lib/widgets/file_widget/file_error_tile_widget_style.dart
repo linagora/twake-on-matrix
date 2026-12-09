@@ -1,11 +1,7 @@
 import 'package:twake_chat/widgets/file_widget/file_tile_widget_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class FileErrorTileWidgetStyle extends FileTileWidgetStyle {
-  @override
-  Color? get fileInfoColor => LinagoraSysColors.material().error;
-
   @override
   Color? fileInfoColorOf(BuildContext context) =>
       Theme.of(context).colorScheme.error;
