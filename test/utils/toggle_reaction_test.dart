@@ -36,9 +36,11 @@ void main() {
     required String emoji,
     List<Event> mine = const [],
     bool sent = true,
+    bool? react,
   }) => toggleReaction(
     emoji: emoji,
     myReactions: mine,
+    react: react,
     sendReaction: () async {
       calls.add('send $emoji');
       return sent;
@@ -203,5 +205,36 @@ void main() {
   test('only removes the matching reaction when tapping one I hold', () async {
     await run(emoji: '😂', mine: [reaction('👍'), reaction('😂')]);
     expect(calls, ['redact 😂']);
+  });
+
+  test('a Retry to add does not remove a reaction that went through', () async {
+    await run(emoji: '👍', mine: [reaction('👍')], react: true);
+    expect(calls, isEmpty);
+  });
+
+  test(
+    'a Retry to add removes the old reaction left by a failed redaction',
+    () async {
+      await run(
+        emoji: '😂',
+        mine: [
+          reaction('👍'),
+          reaction('😂'),
+          reaction('🎉', status: EventStatus.error),
+        ],
+        react: true,
+      );
+      expect(calls, ['redact 👍', 'cancel 🎉']);
+    },
+  );
+
+  test('a Retry to remove does not send back a removed reaction', () async {
+    await run(emoji: '👍', react: false);
+    expect(calls, isEmpty);
+  });
+
+  test('a Retry still sends a reaction that did not go through', () async {
+    await run(emoji: '👍', react: true);
+    expect(calls, ['send 👍']);
   });
 }

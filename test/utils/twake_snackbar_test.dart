@@ -114,4 +114,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TwakeToast), findsNothing);
   });
+
+  testWidgets('showError with a retry keeps an error toast and runs it once', (
+    tester,
+  ) async {
+    var retries = 0;
+    await _pumpAndShow(
+      tester,
+      (context) => TwakeSnackBar.showError(
+        context,
+        'Failed to unpin',
+        onRetry: () => retries++,
+      ),
+    );
+
+    final toast = tester.widget<TwakeToast>(find.byType(TwakeToast));
+    expect(toast.kind, TwakeToastKind.error);
+    expect(toast.isPersistent, isTrue);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(retries, 1);
+    expect(find.byType(TwakeToast), findsNothing);
+  });
+
+  testWidgets('showError without a retry offers no action', (tester) async {
+    await _pumpAndShow(
+      tester,
+      (context) => TwakeSnackBar.showError(context, 'Something went wrong'),
+    );
+
+    final toast = tester.widget<TwakeToast>(find.byType(TwakeToast));
+    expect(toast.kind, TwakeToastKind.error);
+    expect(toast.action, isNull);
+    expect(find.text('Retry'), findsNothing);
+  });
 }

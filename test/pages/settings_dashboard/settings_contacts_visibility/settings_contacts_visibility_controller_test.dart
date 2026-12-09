@@ -206,14 +206,14 @@ void main() {
     await expectLater(update, completes);
   });
 
-  group('toggleVisibleField', () {
-    test('removes a selected field', () async {
+  group('setVisibleField', () {
+    test('hides a field', () async {
       await load(
         visibility: 'public',
         visibleFields: [VisibleEnum.phone, VisibleEnum.email],
       );
 
-      await controller().toggleVisibleField(VisibleEnum.phone);
+      await controller().setVisibleField(VisibleEnum.phone, visible: false);
 
       expect(sentRequest().visibility, 'public');
       expect(sentRequest().visibleFields, [VisibleEnum.email]);
@@ -224,9 +224,17 @@ void main() {
       await expectLater(load(), throwsException);
       repository.error = null;
 
-      await controller().toggleVisibleField(VisibleEnum.email);
+      await controller().setVisibleField(VisibleEnum.email, visible: true);
 
       expect(sentRequest().visibility, 'contacts');
+      expect(sentRequest().visibleFields, [VisibleEnum.email]);
+    });
+
+    test('showing a field already shown keeps it once', () async {
+      await load(visibility: 'public', visibleFields: [VisibleEnum.email]);
+
+      await controller().setVisibleField(VisibleEnum.email, visible: true);
+
       expect(sentRequest().visibleFields, [VisibleEnum.email]);
     });
 
@@ -234,7 +242,7 @@ void main() {
       await load(loggedIn: false);
 
       await expectLater(
-        controller().toggleVisibleField(VisibleEnum.email),
+        controller().setVisibleField(VisibleEnum.email, visible: true),
         throwsA(isA<UpdateUserInfoVisibilityException>()),
       );
       expect(repository.updateCalls, isEmpty);

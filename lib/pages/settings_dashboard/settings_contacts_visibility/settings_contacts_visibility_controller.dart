@@ -37,16 +37,15 @@ class SettingsContactsVisibilityController
     );
   }
 
-  Future<void> toggleVisibleField(VisibleEnum field) {
+  Future<void> setVisibleField(VisibleEnum field, {required bool visible}) {
     final current = _current;
+    final others = current.visibleFields.where((f) => f != field);
     return _update(
       UserInfoVisibilityRequest(
         visibility:
             (current.visibility ?? SettingsContactsVisibilityEnum.contacts)
                 .name,
-        visibleFields: current.visibleFields.contains(field)
-            ? current.visibleFields.where((f) => f != field).toList()
-            : [...current.visibleFields, field],
+        visibleFields: [...others, if (visible) field],
       ),
     );
   }

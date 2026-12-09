@@ -402,6 +402,7 @@ class _MessageContentWithTimestampBuilderState
     Event event, {
     required bool isSaved,
   }) async {
+    if (!mounted) return;
     final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
     try {
       await setMessageSaved.execute(
@@ -411,7 +412,11 @@ class _MessageContentWithTimestampBuilderState
       );
     } on SavedMessagesException {
       if (!context.mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => _setSaved(context, event, isSaved: isSaved),
+      );
     }
   }
 

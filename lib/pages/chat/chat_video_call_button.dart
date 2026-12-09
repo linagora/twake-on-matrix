@@ -27,6 +27,7 @@ class ChatVideoCallButton extends ConsumerStatefulWidget {
 
 class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
   Future<void> _start(String baseUrl) async {
+    if (!mounted) return;
     final room = widget.controller.room;
     final userId = room?.client.userID;
     if (room == null || userId == null) return;
@@ -40,7 +41,12 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
             startedTitle: l10n.videoCallStartedTitle,
           );
     } on VideoCallException {
-      if (mounted) TwakeSnackBar.show(context, l10n.failedToStartVideoCall);
+      if (!mounted) return;
+      TwakeSnackBar.showError(
+        context,
+        l10n.failedToStartVideoCall,
+        onRetry: () => _start(baseUrl),
+      );
     }
   }
 

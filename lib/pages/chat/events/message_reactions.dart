@@ -188,7 +188,11 @@ class ReactionsList extends StatelessWidget {
     } catch (e, s) {
       Logs().e('Failed to toggle reaction ${reaction.key}', e, s);
       if (!context.mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => _toggleReaction(context, reaction),
+      );
     }
   }
 
