@@ -1217,8 +1217,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: "70a33d6db7b9685a391d63d155021b7b4482f5fc"
+      ref: "50cc1894b3c93c882017ba498696a4a34af53d0f"
+      resolved-ref: "50cc1894b3c93c882017ba498696a4a34af53d0f"
       url: "https://github.com/linagora/flutter_matrix_html.git"
     source: git
     version: "1.2.0"
@@ -1850,8 +1850,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: e994b781649fb361e8a858fc1124c9b20742b2e9
-      resolved-ref: e994b781649fb361e8a858fc1124c9b20742b2e9
+      ref: "067d97223ef1ffbc64d9f357583eb3275cb0a5d8"
+      resolved-ref: "067d97223ef1ffbc64d9f357583eb3275cb0a5d8"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"

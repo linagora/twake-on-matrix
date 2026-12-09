@@ -71,7 +71,8 @@ dependencies:
   flutter_matrix_html:
     git:
       url: https://github.com/linagora/flutter_matrix_html.git
-      ref: master
+      # PR #31 (code and quote colours), back to master once it ships
+      ref: 50cc1894b3c93c882017ba498696a4a34af53d0f
   flutter_portal: 1.1.4
   flutter_riverpod: 3.4.3
   flutter_secure_storage: 9.2.4
@@ -121,7 +122,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: e994b781649fb361e8a858fc1124c9b20742b2e9
+      ref: 067d97223ef1ffbc64d9f357583eb3275cb0a5d8
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -305,13 +306,13 @@ dependency_overrides:
       # HTTPS so CI runners work without an SSH key (public repo)
       url: https://github.com/zhouzhuo810/keyboard_shortcuts.git
       ref: master
-  # Twake UI tokens (design system PR #154, not merged yet): flutter_emoji_mart
-  # pins the design system, so the override applies to it too.
-  # Back to a release tag once #154 ships.
+  # Twake UI tokens and dark widgets (design system PRs #154 and #156, not
+  # merged yet): flutter_emoji_mart pins the design system, so the override
+  # applies to it too. Back to a release tag once #154 and #156 ship.
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: e994b781649fb361e8a858fc1124c9b20742b2e9
+      ref: 067d97223ef1ffbc64d9f357583eb3275cb0a5d8
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:
