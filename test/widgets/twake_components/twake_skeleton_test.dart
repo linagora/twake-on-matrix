@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_skeleton/twake_skeleton.dart';
-import 'package:twake_chat/widgets/twake_components/twake_skeleton/twake_skeleton_style.dart';
 
 const _row = Row(
   children: [
@@ -12,13 +14,23 @@ const _row = Row(
   ],
 );
 
-Future<void> _pump(WidgetTester tester, Widget skeleton, {bool still = false}) {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget skeleton, {
+  bool still = false,
+  Brightness brightness = Brightness.light,
+}) {
   return tester.pumpWidget(
     MediaQuery(
       data: MediaQueryData(disableAnimations: still),
       child: MaterialApp(
-        home: Scaffold(
-          body: Padding(padding: const EdgeInsets.all(16), child: skeleton),
+        home: Builder(
+          builder: (context) => Theme(
+            data: TwakeThemes.buildTheme(context, brightness),
+            child: Scaffold(
+              body: Padding(padding: const EdgeInsets.all(16), child: skeleton),
+            ),
+          ),
         ),
       ),
     ),
@@ -30,30 +42,58 @@ PaintingEffect? _effect(WidgetTester tester) => tester
     .effect;
 
 void main() {
-  testWidgets('sweeps our bone colours every 1.5 s', (tester) async {
-    await _pump(tester, const TwakeSkeleton(child: _row));
+  setUpAll(() {
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
+  });
 
-    expect(
-      _effect(tester),
-      const ShimmerEffect(
-        baseColor: TwakeSkeletonStyle.boneColor,
-        highlightColor: TwakeSkeletonStyle.highlightColor,
-        duration: Duration(milliseconds: 1500),
-      ),
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'sweeps the ${brightness.name} theme bone colours every 1.5 s',
+      (tester) async {
+        await _pump(
+          tester,
+          const TwakeSkeleton(child: _row),
+          brightness: brightness,
+        );
+
+        final scheme = Theme.of(
+          tester.element(find.byType(Scaffold)),
+        ).colorScheme;
+        expect(
+          _effect(tester),
+          ShimmerEffect(
+            baseColor: scheme.surfaceContainerHighest,
+            highlightColor: scheme.surface,
+            duration: const Duration(milliseconds: 1500),
+          ),
+        );
+        expect(tester.hasRunningAnimations, isTrue);
+      },
     );
-    expect(tester.hasRunningAnimations, isTrue);
-  });
 
-  testWidgets('stands still in the bone colour under reduce motion', (
-    tester,
-  ) async {
-    await _pump(tester, const TwakeSkeleton(child: _row), still: true);
+    testWidgets('stands still in the ${brightness.name} bone colour under '
+        'reduce motion', (tester) async {
+      await _pump(
+        tester,
+        const TwakeSkeleton(child: _row),
+        still: true,
+        brightness: brightness,
+      );
 
-    final effect = _effect(tester);
-    expect(effect, isA<SolidColorEffect>());
-    expect((effect! as SolidColorEffect).color, TwakeSkeletonStyle.boneColor);
-    expect(tester.hasRunningAnimations, isFalse);
-  });
+      final scheme = Theme.of(
+        tester.element(find.byType(Scaffold)),
+      ).colorScheme;
+      final effect = _effect(tester);
+      expect(effect, isA<SolidColorEffect>());
+      expect(
+        (effect! as SolidColorEffect).color,
+        scheme.surfaceContainerHighest,
+      );
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+  }
 
   testWidgets('reads one label instead of the bones', (tester) async {
     final handle = tester.ensureSemantics();

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 class TwakeSkeletonStyle {
-  static const Color boneColor = Color(0xFFEDEEF0);
+  static Color boneColor(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerHighest;
 
-  static const Color highlightColor = Color(0xFFF7F7F8);
+  static Color highlightColor(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
 
   static const Duration period = Duration(milliseconds: 1500);
 

@@ -1,21 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 
 class TwakeToastStyle {
-  static Color get backgroundColor =>
-      LinagoraSysColors.material().inverseSurface;
+  static Color backgroundColor(BuildContext context) =>
+      Theme.of(context).colorScheme.inverseSurface;
 
-  static Color get foregroundColor =>
-      LinagoraSysColors.material().onInverseSurface;
+  static Color foregroundColor(BuildContext context) =>
+      Theme.of(context).colorScheme.onInverseSurface;
 
-  static const Color actionColor = Color(0xFF9BC8FF);
+  static Color actionColor(BuildContext context) =>
+      Theme.of(context).colorScheme.inversePrimary;
 
-  static const Color infoIconColor = Color(0xFF9BC8FF);
+  // The toast is dark in a light theme and light in a dark one, so its status
+  // icons come from the opposite palette.
+  static TwakeUiColors _oppositeColors(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+      ? TwakeUiColors.dark
+      : TwakeUiColors.light;
 
-  static const Color successIconColor = Color(0xFF6DD58C);
+  static Color infoIconColor(BuildContext context) =>
+      _oppositeColors(context).info.main;
 
-  static const Color errorIconColor = Color(0xFFFF8A80);
+  static Color successIconColor(BuildContext context) =>
+      _oppositeColors(context).success.main;
+
+  static Color errorIconColor(BuildContext context) =>
+      _oppositeColors(context).error.main;
 
   static const double radius = 12;
 
@@ -50,11 +61,14 @@ class TwakeToastStyle {
   static TextStyle messageTextStyle(BuildContext context) => _themed(
     context,
     LinagoraTextStyle.material().bodyMedium3,
-    foregroundColor,
+    foregroundColor(context),
   );
 
-  static TextStyle actionTextStyle(BuildContext context) =>
-      _themed(context, LinagoraTextStyle.material().labelLarge, actionColor);
+  static TextStyle actionTextStyle(BuildContext context) => _themed(
+    context,
+    LinagoraTextStyle.material().labelLarge,
+    actionColor(context),
+  );
 
   // Keeps the app font family, which the token styles do not carry.
   static TextStyle _themed(BuildContext context, TextStyle token, Color color) {
