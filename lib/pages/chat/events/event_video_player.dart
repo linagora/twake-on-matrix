@@ -11,7 +11,6 @@ import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 
 import 'package:twake_chat/widgets/blur_hash_background.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/pages/chat/events/images_builder/image_bubble.dart';
@@ -164,7 +163,7 @@ class CenterVideoButton extends StatelessWidget {
       alignment: Alignment.center,
       child: Icon(
         icon,
-        color: LinagoraRefColors.material().primary[100],
+        color: MessageContentStyle.onMediaColor,
         size: iconSize ?? MessageContentStyle.iconInsideVideoButtonSize,
       ),
     );
