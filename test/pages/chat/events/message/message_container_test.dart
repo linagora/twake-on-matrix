@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -24,10 +23,12 @@ class _FakeClient extends Client {
   String? get userID => '@alice:example.org';
 }
 
+Color _highlightTint(WidgetTester tester) =>
+    MessageStyle.jumpHighlightTint(tester.element(find.byType(AutoScrollTag)));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final client = _FakeClient();
-  final highlightTint = MessageStyle.jumpHighlightTint;
   const rowWidth = 400.0;
 
   late Event event;
@@ -93,7 +94,7 @@ void main() {
     highlightedEventId.value = event.eventId;
     await pumpContainer(tester);
 
-    final tint = tintFinder(highlightTint);
+    final tint = tintFinder(_highlightTint(tester));
     expect(tint, findsOneWidget);
     expect(tester.getSize(tint).width, rowWidth);
   });
@@ -106,7 +107,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
 
-    expect(tintFinder(highlightTint), findsOneWidget);
+    expect(tintFinder(_highlightTint(tester)), findsOneWidget);
   });
 
   testWidgets('drops the tint once the highlight is cleared', (tester) async {
@@ -116,31 +117,31 @@ void main() {
     highlightedEventId.value = null;
     await tester.pump();
 
-    expect(tintFinder(highlightTint), findsNothing);
+    expect(tintFinder(_highlightTint(tester)), findsNothing);
   });
 
   testWidgets('leaves another message untinted', (tester) async {
     highlightedEventId.value = r'$other:example.org';
     await pumpContainer(tester);
 
-    expect(tintFinder(highlightTint), findsNothing);
+    expect(tintFinder(_highlightTint(tester)), findsNothing);
   });
 
   testWidgets('shows the selection colour over the highlight', (tester) async {
     highlightedEventId.value = event.eventId;
     await pumpContainer(tester, selected: true);
 
-    expect(
-      tintFinder(LinagoraSysColors.material().secondaryContainer),
-      findsOneWidget,
-    );
-    expect(tintFinder(highlightTint), findsNothing);
+    final scheme = Theme.of(
+      tester.element(find.byType(AutoScrollTag)),
+    ).colorScheme;
+    expect(tintFinder(scheme.primary.withValues(alpha: 0.08)), findsOneWidget);
+    expect(tintFinder(_highlightTint(tester)), findsNothing);
   });
 
   testWidgets('flashes with the same soft tint', (tester) async {
     await pumpContainer(tester);
 
     final tag = tester.widget<AutoScrollTag>(find.byType(AutoScrollTag));
-    expect(tag.highlightColor, highlightTint);
+    expect(tag.highlightColor, _highlightTint(tester));
   });
 }

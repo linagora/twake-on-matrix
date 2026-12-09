@@ -65,9 +65,9 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
               .extension<LinagoraTextThemeExtension>()!
               .bodyMedium4
               .copyWith(
-                color: themeData.colorScheme.secondary,
+                color: themeData.colorScheme.onPrimaryContainer,
                 decoration: TextDecoration.underline,
-                decorationColor: themeData.colorScheme.secondary,
+                decorationColor: themeData.colorScheme.onPrimaryContainer,
               ),
     );
     final content = Html(

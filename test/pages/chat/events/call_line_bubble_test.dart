@@ -17,7 +17,9 @@ Future<void> _pump(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: child!,
     ),
-    theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+    theme: ThemeData(
+      extensions: [LinagoraTextThemeExtension.material(), TwakeUiColors.light],
+    ),
     locale: const Locale('en'),
     localizationsDelegates: L10n.localizationsDelegates,
     supportedLocales: L10n.supportedLocales,
@@ -47,7 +49,7 @@ void _missedCallTest() {
     expect(find.text('14:32'), findsOneWidget);
     expect(find.byIcon(Icons.call), findsOneWidget);
     expect(find.byIcon(Icons.call_missed), findsOneWidget);
-    expect(_colorOf(tester, 'Missed'), LinagoraSysColors.material().error);
+    expect(_colorOf(tester, 'Missed'), TwakeUiColors.light.error.main);
   });
 }
 
@@ -68,7 +70,7 @@ void _answeredCallTests() {
     expect(find.text('Incoming video call'), findsOneWidget);
     expect(find.byIcon(Icons.videocam), findsOneWidget);
     expect(find.byIcon(Icons.call_received), findsOneWidget);
-    expect(_colorOf(tester, '01:05'), LinagoraSysColors.material().success);
+    expect(_colorOf(tester, '01:05'), TwakeUiColors.light.success.main);
   });
 
   testWidgets('a call of more than an hour shows its hours', (tester) async {
@@ -101,7 +103,7 @@ void _canceledCallTest() {
 
     expect(find.text('Outgoing call'), findsOneWidget);
     expect(find.byIcon(Icons.call_made), findsOneWidget);
-    expect(_colorOf(tester, 'Canceled'), LinagoraSysColors.material().error);
+    expect(_colorOf(tester, 'Canceled'), TwakeUiColors.light.error.main);
     expect(
       tester.widget<MessageBubble>(find.byType(MessageBubble)).isOwnMessage,
       isTrue,

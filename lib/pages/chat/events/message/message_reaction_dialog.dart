@@ -85,7 +85,11 @@ class MessageReactionDialog extends ConsumerWidget {
           Positioned.fill(
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 80, sigmaY: 80),
-              child: Container(color: const Color(0xFF636363).withOpacity(0.2)),
+              child: Container(
+                color: Theme.of(
+                  context,
+                ).colorScheme.scrim.withValues(alpha: 0.2),
+              ),
             ),
           ),
           SafeArea(
@@ -194,7 +198,7 @@ class _PagedContextMenuState extends State<_PagedContextMenu> {
     final page = _showsMorePage && hasMorePage ? pages.last : pages.first;
     return PullDownMenu(
       routeTheme: PullDownMenuRouteTheme(
-        backgroundColor: LinagoraRefColors.material().primary[100],
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: .circular(20),
       ),
       items: [
