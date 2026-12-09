@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ChatProfileInfoStyle {
-  static Color get presenceRingColor =>
-      LinagoraSysColors.material().surfaceVariant;
+  static Color presenceRingColor(BuildContext context) =>
+      Theme.of(context).colorScheme.surface;
 
   static const double iconPadding = 8;
   static const double iconSize = 24;
@@ -45,7 +43,7 @@ class ChatProfileInfoStyle {
   static const EdgeInsetsGeometry titleSharedMediaAndFilesPadding =
       EdgeInsets.only(top: 30);
 
-  static Decoration tabViewDecoration = BoxDecoration(
-    color: LinagoraRefColors.material().primary[100],
+  static Decoration tabViewDecoration(BuildContext context) => BoxDecoration(
+    color: Theme.of(context).colorScheme.surfaceContainerLowest,
   );
 }

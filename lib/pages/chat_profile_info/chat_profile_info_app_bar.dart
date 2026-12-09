@@ -15,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/extensions/contact/unified_contact_extension.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/presentation/extensions/contact/matrix_user_profile_extension.dart';
@@ -165,7 +164,7 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                         (ChatProfileInfoStyle.maxAvatarHeight -
                             ChatProfileInfoStyle.toolbarHeightSliverAppBar);
               return CollapsingTabsSliverAppBar(
-                backgroundColor: LinagoraSysColors.material().surfaceVariant,
+                backgroundColor: Theme.of(context).colorScheme.surface,
                 headerHeight: totalHeight,
                 tabTitles: widget.tabList
                     .map((page) => page.getTitle(context))
