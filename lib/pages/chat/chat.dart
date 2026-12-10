@@ -1206,10 +1206,6 @@ class ChatController extends ConsumerState<Chat>
       sendTextMessageInteractorProvider,
     );
     _storeInputTimeoutTimer?.cancel();
-    final currentTimeline = timeline;
-    final editVersion = currentTimeline == null
-        ? null
-        : editEventNotifier.value?.latestVersion(currentTimeline);
     await _clearDraft();
 
     final commandMatch = RegExp(r'^/(\w+)').firstMatch(sendController.text);
@@ -1227,6 +1223,10 @@ class ChatController extends ConsumerState<Chat>
       if (dialogResult == OkCancelResult.cancel) return;
     }
 
+    final currentTimeline = timeline;
+    final editVersion = currentTimeline == null
+        ? null
+        : editEventNotifier.value?.latestVersion(currentTimeline);
     unawaited(
       sendTextMessageInteractor.execute(
         room: room!,
