@@ -59,6 +59,12 @@ dependencies:
     git:
       url: https://github.com/linagora/emoji_mart.git
       ref: master
+  # Highlight themes for code blocks; same fork and ref as flutter_matrix_html
+  flutter_highlight:
+    git:
+      url: https://github.com/linagora/highlight.dart.git
+      path: flutter_highlight
+      ref: master
   flutter_image_compress: ^2.4.0
   flutter_inappwebview: 6.1.0
   flutter_keyboard_visibility: ^6.0.0
@@ -71,7 +77,7 @@ dependencies:
     git:
       url: https://github.com/linagora/flutter_matrix_html.git
       # PR #31 (code and quote colours), back to master once it ships
-      ref: 50cc1894b3c93c882017ba498696a4a34af53d0f
+      ref: 01207c03ff01f812ca904bf8b6043d91a3fecc87
   flutter_portal: 1.1.4
   flutter_riverpod: 3.4.3
   flutter_secure_storage: 9.2.4
