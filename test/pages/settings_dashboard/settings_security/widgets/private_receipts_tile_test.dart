@@ -28,154 +28,166 @@ class _FakeSource implements PrivateReceiptsSource {
   }
 }
 
-void main() {
-  late _FakeSource source;
+late _FakeSource _source;
 
+Future<void> _pumpTile(WidgetTester tester, {_FakeSource? account}) async {
+  _source = account ?? _FakeSource();
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [privateReceiptsSourceProvider.overrideWithValue(_source)],
+      child: MaterialApp(
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const Scaffold(body: PrivateReceiptsTile()),
+      ),
+    ),
+  );
+}
+
+Switch _tile(WidgetTester tester) => tester.widget<Switch>(find.byType(Switch));
+
+void main() {
   setUpAll(
     () => GetIt.instance.registerSingleton<ResponsiveUtils>(ResponsiveUtils()),
   );
   tearDownAll(GetIt.instance.reset);
 
-  Future<void> pumpTile(WidgetTester tester, {_FakeSource? account}) async {
-    source = account ?? _FakeSource();
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: [privateReceiptsSourceProvider.overrideWithValue(source)],
-        child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const Scaffold(body: PrivateReceiptsTile()),
-        ),
-      ),
-    );
-  }
+  _rowShapeTests();
+  _savingTests();
+  _accountSwitchTests();
+  _leavingTests();
+}
 
-  Switch tile(WidgetTester tester) =>
-      tester.widget<Switch>(find.byType(Switch));
-
+void _rowShapeTests() {
   testWidgets('is off and locked until the value is known', (tester) async {
-    await pumpTile(tester);
+    await _pumpTile(tester);
 
-    expect(tile(tester).value, isFalse);
-    expect(tile(tester).onChanged, isNull);
+    expect(_tile(tester).value, isFalse);
+    expect(_tile(tester).onChanged, isNull);
   });
 
   testWidgets('is a settings row with an icon', (tester) async {
-    await pumpTile(tester);
+    await _pumpTile(tester);
 
     expect(find.byType(SettingsItemBuilder), findsOneWidget);
     expect(find.byIcon(Icons.done_all), findsOneWidget);
   });
 
   testWidgets('shows the stored value and its changes', (tester) async {
-    await pumpTile(tester);
+    await _pumpTile(tester);
 
-    source.values.add(true);
+    _source.values.add(true);
     await tester.pump();
-    expect(tile(tester).value, isTrue);
+    expect(_tile(tester).value, isTrue);
 
-    source.values.add(false);
+    _source.values.add(false);
     await tester.pump();
-    expect(tile(tester).value, isFalse);
+    expect(_tile(tester).value, isFalse);
   });
+}
 
+void _savingTests() {
   testWidgets('shows the wanted value and locks while saving', (tester) async {
-    await pumpTile(tester);
-    source.values.add(false);
+    await _pumpTile(tester);
+    _source.values.add(false);
     await tester.pump();
 
     await tester.tap(find.byType(Switch));
     await tester.pump();
 
-    expect(source.saves, [true]);
-    expect(tile(tester).value, isTrue);
-    expect(tile(tester).onChanged, isNull);
+    expect(_source.saves, [true]);
+    expect(_tile(tester).value, isTrue);
+    expect(_tile(tester).onChanged, isNull);
 
-    source.values.add(true);
-    source.saving.complete();
+    _source.values.add(true);
+    _source.saving.complete();
     await tester.pumpAndSettle();
 
-    expect(tile(tester).value, isTrue);
-    expect(tile(tester).onChanged, isNotNull);
+    expect(_tile(tester).value, isTrue);
+    expect(_tile(tester).onChanged, isNotNull);
   });
 
   testWidgets('a saved value stays shown when its echo never arrives', (
     tester,
   ) async {
-    await pumpTile(tester);
-    source.values.add(false);
+    await _pumpTile(tester);
+    _source.values.add(false);
     await tester.pump();
 
     await tester.tap(find.byType(Switch));
-    source.saving.complete();
+    _source.saving.complete();
     await tester.pump();
 
-    expect(tile(tester).value, isTrue);
-    expect(tile(tester).onChanged, isNotNull);
+    expect(_tile(tester).value, isTrue);
+    expect(_tile(tester).onChanged, isNotNull);
   });
 
+  testWidgets('a failed save goes back and says so', (tester) async {
+    await _pumpTile(tester);
+    _source.values.add(false);
+    await tester.pump();
+
+    await tester.tap(find.byType(Switch));
+    _source.saving.completeError(const PrivateReceiptsSaveFailed());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(_tile(tester).value, isFalse);
+    expect(_tile(tester).onChanged, isNotNull);
+    expect(
+      find.text("Couldn't change private read receipts. Try again."),
+      findsOneWidget,
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+}
+
+void _accountSwitchTests() {
   testWidgets('after an account switch it is locked until the new account '
       'value arrives', (tester) async {
-    await pumpTile(tester);
-    source.values.add(true);
+    await _pumpTile(tester);
+    _source.values.add(true);
     await tester.pump();
 
-    await pumpTile(tester, account: _FakeSource());
+    await _pumpTile(tester, account: _FakeSource());
     await tester.pump();
 
-    expect(tile(tester).value, isFalse);
-    expect(tile(tester).onChanged, isNull);
+    expect(_tile(tester).value, isFalse);
+    expect(_tile(tester).onChanged, isNull);
 
-    source.values.add(false);
+    _source.values.add(false);
     await tester.pumpAndSettle();
-    expect(tile(tester).value, isFalse);
-    expect(tile(tester).onChanged, isNotNull);
+    expect(_tile(tester).value, isFalse);
+    expect(_tile(tester).onChanged, isNotNull);
   });
+}
 
+void _leavingTests() {
   testWidgets('leaving the screen while saving is safe', (tester) async {
-    await pumpTile(tester);
-    source.values.add(false);
+    await _pumpTile(tester);
+    _source.values.add(false);
     await tester.pump();
     await tester.tap(find.byType(Switch));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    source.saving.complete();
+    _source.saving.complete();
     await tester.pump();
 
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('a failure after leaving the screen is silent', (tester) async {
-    await pumpTile(tester);
-    source.values.add(false);
+    await _pumpTile(tester);
+    _source.values.add(false);
     await tester.pump();
     await tester.tap(find.byType(Switch));
 
     await tester.pumpWidget(const SizedBox.shrink());
-    source.saving.completeError(const PrivateReceiptsSaveFailed());
+    _source.saving.completeError(const PrivateReceiptsSaveFailed());
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a failed save goes back and says so', (tester) async {
-    await pumpTile(tester);
-    source.values.add(false);
-    await tester.pump();
-
-    await tester.tap(find.byType(Switch));
-    source.saving.completeError(const PrivateReceiptsSaveFailed());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
-
-    expect(tile(tester).value, isFalse);
-    expect(tile(tester).onChanged, isNotNull);
-    expect(
-      find.text("Couldn't change private read receipts. Try again."),
-      findsOneWidget,
-    );
-    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }
