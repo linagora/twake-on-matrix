@@ -1,4 +1,5 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:flutter_highlight/themes/github.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -76,6 +77,11 @@ abstract class TwakeThemes {
       Theme.of(context).brightness == Brightness.light
       ? const Color(0xFF8A4B00)
       : TwakeUiColors.of(context).warning.main;
+
+  /// Syntax colours of code blocks: monokai is built for a dark background, so
+  /// light mode uses github. Twake Space Chat has no syntax highlighting.
+  static Map<String, TextStyle>? codeBlockTheme(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light ? githubTheme : null;
 
   // Opaque mixes of a token over paper, as `color-mix(in srgb, X n%, paper)`
   // in Twake Space Chat. `n` is the share of the token; the highest surface is
