@@ -258,6 +258,42 @@ void main() {
     },
   );
 
+  test('should still wait for the resends of the other rooms when the '
+      'pending sends of one room cannot be sorted', () async {
+    // Arrange
+    final MockRoom broken = MockRoom();
+    when(broken.id).thenReturn('!broken:example.org');
+    when(broken.client).thenReturn(client);
+    when(client.rooms).thenReturn([broken, room]);
+    when(
+      database.getEventList(broken, onlySending: true),
+    ).thenThrow(Exception('store unavailable'));
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('pending')]);
+    final Completer<String?> serverAnswer = Completer();
+    when(
+      room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
+    ).thenAnswer((invocation) {
+      timelineEvents.add(stored(invocation.namedArguments[#txid] as String));
+      return serverAnswer.future;
+    });
+    bool resumed = false;
+
+    // Act
+    final Future<void> resume = client
+        .resumePendingSends(sendQueue)
+        .then((_) => resumed = true);
+    await pumpEventQueue();
+    final bool resumedBeforeAnswer = resumed;
+    serverAnswer.complete(r'$sent');
+    await resume;
+
+    // Assert
+    expect(resumedBeforeAnswer, isFalse);
+    expect(resumed, isTrue);
+  });
+
   test('should fail the files and reactions a previous run left sending, '
       'and only those', () async {
     // Arrange
