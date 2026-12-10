@@ -1,13 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' hide Provider;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
-import 'package:provider/provider.dart' show Provider;
 import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -15,11 +14,10 @@ import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers
 import 'package:twake_chat/presentation/enum/chat_list/chat_list_enum.dart';
 import 'package:twake_chat/presentation/model/chat_list/chat_selection_actions.dart';
 import 'package:twake_chat/presentation/widget_keys/navigation_keys.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
-import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_account_avatar.dart';
 
@@ -27,20 +25,6 @@ class _FakeClient extends Fake implements Client {
   @override
   final CachedStreamController<BasicEvent> onAccountData =
       CachedStreamController();
-}
-
-class _FakeMatrix extends Fake implements MatrixState {
-  _FakeMatrix(this.client);
-
-  @override
-  final Client client;
-
-  @override
-  bool get isValidActiveClient => true;
-
-  @override
-  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
-      '_FakeMatrix';
 }
 
 const _me = '@alice:example.org';
@@ -81,7 +65,7 @@ Future<List<String>> _pumpHeader(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        matrixClientProvider.overrideWithValue(client),
+        activeMatrixClientProvider.overrideWithValue(client),
         activeUserIdProvider.overrideWithValue(_me),
         matrixUserProfileProvider(_me).overrideWith(
           (ref) async =>
@@ -91,10 +75,7 @@ Future<List<String>> _pumpHeader(
           _me,
         ).overrideWith((ref) => Stream.value(header.presence)),
       ],
-      child: _app(
-        client,
-        _header(client, selectMode, selection, () => taps.add('settings')),
-      ),
+      child: _app(_header(selectMode, selection, () => taps.add('settings'))),
     ),
   );
   await tester.pumpAndSettle();
@@ -102,7 +83,6 @@ Future<List<String>> _pumpHeader(
 }
 
 TwakeHeader _header(
-  Client client,
   ValueNotifier<SelectMode> selectMode,
   ValueNotifier<List<ConversationSelectionPresentation>> selection,
   VoidCallback onClickAvatar,
@@ -113,15 +93,12 @@ TwakeHeader _header(
   onClickAvatar: onClickAvatar,
 );
 
-Widget _app(Client client, TwakeHeader header) => Provider<MatrixState>.value(
-  value: _FakeMatrix(client),
-  child: MaterialApp(
-    theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-    locale: const Locale('en'),
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: Scaffold(appBar: header),
-  ),
+Widget _app(TwakeHeader header) => MaterialApp(
+  theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+  locale: const Locale('en'),
+  localizationsDelegates: L10n.localizationsDelegates,
+  supportedLocales: L10n.supportedLocales,
+  home: Scaffold(appBar: header),
 );
 
 void main() {
@@ -234,7 +211,7 @@ void _accountSwitchTests() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            matrixClientProvider.overrideWithValue(client),
+            activeMatrixClientProvider.overrideWithValue(client),
             activeUserIdProvider.overrideWithValue(userId),
             matrixUserProfileProvider(_me).overrideWith((ref) => alice.future),
             matrixUserProfileProvider(_bob).overrideWith((ref) => bob.future),
@@ -245,7 +222,7 @@ void _accountSwitchTests() {
               _bob,
             ).overrideWith((ref) => Stream.value(null)),
           ],
-          child: _app(client, _header(client, selectMode, selection, () {})),
+          child: _app(_header(selectMode, selection, () {})),
         ),
       );
     }
@@ -280,7 +257,7 @@ void _lateAccountTests() {
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
-        matrixClientProvider.overrideWithValue(client),
+        activeMatrixClientProvider.overrideWithValue(client),
         activeUserIdProvider.overrideWith((ref) => activeUserId),
         matrixUserProfileProvider(_me).overrideWith(
           (ref) async => const MatrixUserProfile(
@@ -294,7 +271,7 @@ void _lateAccountTests() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: _app(client, _header(client, selectMode, selection, () {})),
+        child: _app(_header(selectMode, selection, () {})),
       ),
     );
     await tester.pumpAndSettle();
