@@ -63,7 +63,7 @@ final class SendTextMessageInteractor {
       return;
     }
 
-    final bool isCommand = _isKnownCommand(room, text);
+    final bool isCommand = room.isKnownCommand(text);
     if (editEvent != null || isCommand) {
       await room.sendTextEventWithContent(
         text,
@@ -141,11 +141,5 @@ final class SendTextMessageInteractor {
       'filename': media.content['filename'] ?? media.body,
       ...content,
     };
-  }
-
-  bool _isKnownCommand(Room room, String text) {
-    if (!text.startsWith('/')) return false;
-    final String name = text.substring(1).split(' ').first.toLowerCase();
-    return room.client.commands.containsKey(name);
   }
 }

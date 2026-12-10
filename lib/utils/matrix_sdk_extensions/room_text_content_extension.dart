@@ -5,6 +5,8 @@ import 'package:matrix/src/utils/markdown.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/utils/voip/video_call_helper.dart';
 
+const String silentContentKey = 'app.twake.chat.silent';
+
 extension EventCustomContentExtension on Event {
   static const Set<String> _droppedKeys = {
     'msgtype',
@@ -26,9 +28,17 @@ extension EventCustomContentExtension on Event {
           key: value,
     };
   }
+
+  bool get isSilent => content[silentContentKey] == true;
 }
 
 extension RoomTextContentExtension on Room {
+  bool isKnownCommand(String text) {
+    if (!text.startsWith('/')) return false;
+    final String name = text.substring(1).split(' ').first.toLowerCase();
+    return client.commands.containsKey(name);
+  }
+
   Future<String?> sendTextEventWithContent(
     String message, {
     required Map<String, Object?> extraContent,

@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -413,6 +414,24 @@ void main() {
     expect(room.sent, [
       (text: 'hello', rootId: _rootId, lastEventId: _r1, quotedId: null),
     ]);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('the Send button of a thread does not offer to send without '
+      'sound', (tester) async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+
+    expect(
+      tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
+      isEmpty,
+    );
     await leaveTheApp(tester);
   });
 
