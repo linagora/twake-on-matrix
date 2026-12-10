@@ -29,10 +29,11 @@ abstract class Meeting with _$Meeting {
   static Meeting? fromContent(Object? content) {
     if (content is! Map) return null;
     final title = content['title'];
+    if (title is! String) return null;
     final isAllDay = content['all_day'] == true;
     final start = _dateOf(content['start'], isAllDay: isAllDay);
     final end = _dateOf(content['end'], isAllDay: isAllDay);
-    if (title is! String || start == null || end == null) return null;
+    if (start == null || end == null) return null;
     if (start.isAfter(end)) return null;
     return Meeting(
       title: _oneLine(title),
