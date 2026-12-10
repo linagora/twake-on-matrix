@@ -160,6 +160,28 @@ void main() {
     verifyNever(repository.leaveAndForget(roomId));
   });
 
+  testWidgets('retry_afterAMemberStayed_resumesWithoutAskingAgain', (
+    tester,
+  ) async {
+    // Arrange
+    var kicks = 0;
+    when(repository.kick(roomId: roomId, userId: bob)).thenAnswer((_) async {
+      if (kicks++ == 0) throw const DeleteGroupFailedException('boom');
+    });
+    await pumpOption(tester, canDelete: true);
+    await confirmDelete(tester);
+
+    // Act
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('Delete this group?'), findsNothing);
+    verify(repository.kick(roomId: roomId, userId: bob)).called(2);
+    verify(repository.leaveAndForget(roomId)).called(1);
+    expect(find.text('Chat list'), findsOneWidget);
+  });
+
   testWidgets('confirm_whenClosingFails_saysItFailed', (tester) async {
     // Arrange
     when(
@@ -172,6 +194,7 @@ void main() {
 
     // Assert
     expect(find.text('Failed to delete the group. Try again.'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
     verifyNever(repository.kick(roomId: roomId, userId: bob));
   });
 }

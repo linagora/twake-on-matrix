@@ -49,7 +49,13 @@ class DeleteGroupOption extends ConsumerWidget {
       okTextColor: LinagoraSysColors.material().onError,
       showCloseButton: PlatformInfos.isDesktop,
     );
-    if (confirmResult != ConfirmResult.ok || !context.mounted) return;
+    if (confirmResult != ConfirmResult.ok) return;
+    await _run(context, ref);
+  }
+
+  Future<void> _run(BuildContext context, WidgetRef ref) async {
+    if (!context.mounted) return;
+    final l10n = L10n.of(context)!;
     final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
       future: ref.read(deleteGroupControllerProvider(roomId).notifier).delete,
     );
@@ -58,12 +64,20 @@ class DeleteGroupOption extends ConsumerWidget {
       case DeleteGroupOutcome.deleted:
         const RoomsRoute().go(context);
       case DeleteGroupOutcome.membersNotRemoved:
-        TwakeSnackBar.show(context, l10n.deleteGroupMembersNotRemoved);
+        _showFailure(context, ref, l10n.deleteGroupMembersNotRemoved);
       case DeleteGroupOutcome.failed:
-        TwakeSnackBar.show(context, l10n.deleteGroupFailed);
+        _showFailure(context, ref, l10n.deleteGroupFailed);
       case null:
         // The loading dialog already showed the unexpected error.
         return;
     }
+  }
+
+  void _showFailure(BuildContext context, WidgetRef ref, String message) {
+    TwakeSnackBar.showError(
+      context,
+      message,
+      onRetry: () => _run(context, ref),
+    );
   }
 }
