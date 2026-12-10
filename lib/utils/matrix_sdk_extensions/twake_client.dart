@@ -75,6 +75,7 @@ class TwakeClient extends Client
   final Set<String> _txidsOfClearedSessions = {};
 
   final Set<String> _txidsOfThisRun = {};
+  bool _recordsTxidsOfThisRun = true;
 
   /// Thread counters parsed with a sync, held until the SDK has handled it.
   final _pendingThreadCounts =
@@ -191,6 +192,8 @@ class TwakeClient extends Client
     _txidsOfClearedSessions.addAll(
       rooms.expand((room) => room.sendingQueueEventsByTxId),
     );
+    // The next login resumes its pending sends again.
+    _recordsTxidsOfThisRun = true;
     // Never let the notification cleanup keep the app session alive.
     await KeychainSharingManager.logoutNotificationSession(this)
         .timeout(const Duration(seconds: 10))
@@ -249,12 +252,18 @@ class TwakeClient extends Client
   @override
   String generateUniqueTransactionId() {
     final String txid = super.generateUniqueTransactionId();
-    _txidsOfThisRun.add(txid);
+    if (_recordsTxidsOfThisRun) _txidsOfThisRun.add(txid);
     return txid;
   }
 
   @override
   bool isOfThisRun(String txid) => _txidsOfThisRun.contains(txid);
+
+  @override
+  void forgetTransactionIdsOfThisRun() {
+    _recordsTxidsOfThisRun = false;
+    _txidsOfThisRun.clear();
+  }
 
   @override
   Future<String> sendMessage(
