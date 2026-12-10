@@ -122,6 +122,48 @@ void main() {
       );
     });
 
+    test('sendMessage_whenTheSendHasABug_doesNotLogItAsAFailure', () async {
+      // Arrange
+      final mockRoom = joinedRoom();
+      when(mockRoom.sendEvent(testContent)).thenThrow(StateError('bug'));
+      Logs().outputEvents.clear();
+
+      // Act & Assert
+      await expectLater(
+        datasource.sendMessage(roomId: testRoomId, content: testContent),
+        throwsStateError,
+      );
+      expect(Logs().outputEvents, isEmpty);
+    });
+
+    for (final (name, Future<String?> Function() done, level) in [
+      ('Refused', () async => null, Level.warning),
+      ('Throws', () async => throw Exception('network'), Level.error),
+    ]) {
+      test('sendMessage_whenTheSendIs${name}Later_logsIt', () async {
+        // Arrange
+        final mockRoom = joinedRoom();
+        when(mockRoom.sendEvent(testContent)).thenAnswer((_) {
+          timelineEvents.add(echo(mockRoom));
+          return done();
+        });
+        Logs().outputEvents.clear();
+
+        // Act
+        await datasource.sendMessage(roomId: testRoomId, content: testContent);
+        await pumpEventQueue();
+
+        // Assert
+        expect(
+          Logs().outputEvents.map((event) => (event.level, event.title)),
+          contains((
+            level,
+            'ForwardDatasourceImpl::sendMessage(): not sent in $testRoomId',
+          )),
+        );
+      });
+    }
+
     test(
       'sendMessage_whileTheServerCannotBeReached_completesOnceShown',
       () async {

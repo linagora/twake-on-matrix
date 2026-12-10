@@ -25,7 +25,7 @@ class ForwardDatasourceImpl implements ForwardDatasource {
       // Offline, the message stays pending in the room like a typed text.
       final send = await room.startSend(() => room.sendEvent(content));
       unawaited(_logFailure(send.done, roomId));
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().e('ForwardDatasourceImpl::sendMessage() failed', e, s);
       rethrow;
     }
@@ -36,7 +36,7 @@ class ForwardDatasourceImpl implements ForwardDatasource {
       if (await done == null) {
         Logs().w('ForwardDatasourceImpl::sendMessage(): not sent in $roomId');
       }
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().e(
         'ForwardDatasourceImpl::sendMessage(): not sent in $roomId',
         e,
