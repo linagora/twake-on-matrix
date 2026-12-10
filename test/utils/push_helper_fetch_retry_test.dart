@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -13,21 +14,32 @@ import 'package:twake_chat/utils/push_helper.dart';
 import '../fake_client.dart';
 
 /// Answers the event of a push like a homeserver, after [failures] network
-/// errors.
+/// errors, or a 404 when [notFound].
 class _FlakyEventApi extends http.BaseClient {
   final inner = FakeMatrixApi();
   int failures = 0;
+  bool notFound = false;
+  bool notificationsHang = false;
+  int eventRequests = 0;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = Uri.decodeFull(request.url.path);
+    if (path.endsWith('/notifications')) {
+      if (notificationsHang) return Completer<http.StreamedResponse>().future;
+      return _json(200, {'notifications': []});
+    }
     if (path.contains('/event/')) {
+      eventRequests++;
+      if (notFound) {
+        return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
+      }
       if (failures > 0) {
         failures--;
         throw http.ClientException('Software caused connection abort');
       }
       final eventId = path.split('/event/').last;
-      final body = jsonEncode({
+      return _json(200, {
         'event_id': eventId,
         'room_id': _roomId,
         'sender': '@alice:example.com',
@@ -35,17 +47,23 @@ class _FlakyEventApi extends http.BaseClient {
         'origin_server_ts': DateTime.now().millisecondsSinceEpoch,
         'content': {'msgtype': 'm.text', 'body': 'hello'},
       });
-      return http.StreamedResponse(
-        Stream.value(utf8.encode(body)),
-        200,
-        headers: {'content-type': 'application/json'},
-      );
     }
     return inner.send(request);
   }
+
+  http.StreamedResponse _json(int status, Map<String, Object?> body) =>
+      http.StreamedResponse(
+        Stream.value(utf8.encode(jsonEncode(body))),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
 }
 
 const _roomId = '!team:example.com';
+const _otherRoomId = '!other:example.com';
+
+const _budget = Duration(milliseconds: 900);
+const _timeout = Duration(milliseconds: 300);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +72,22 @@ void main() {
   late Client client;
   final shown = <Map<Object?, Object?>>[];
   final l10n = lookupL10n(const Locale('en'));
+
+  void addRoom(String id, String name) {
+    final room = Room(id: id, client: client, membership: Membership.join);
+    room.setState(
+      Event(
+        eventId: '\$name$id',
+        stateKey: '',
+        type: EventTypes.RoomName,
+        content: {'name': name},
+        room: room,
+        senderId: '@alice:example.com',
+        originServerTs: DateTime.now(),
+      ),
+    );
+    client.rooms.add(room);
+  }
 
   setUpAll(() async {
     sqfliteFfiInit();
@@ -69,23 +103,22 @@ void main() {
       ),
     );
     FakeMatrixApi.client = client;
-    final room = Room(id: _roomId, client: client, membership: Membership.join);
-    room.setState(
-      Event(
-        eventId: r'$name',
-        stateKey: '',
-        type: EventTypes.RoomName,
-        content: {'name': 'Team chat'},
-        room: room,
-        senderId: '@alice:example.com',
-        originServerTs: DateTime.now(),
-      ),
+    addRoom(_roomId, 'Team chat');
+    addRoom(_otherRoomId, 'Other chat');
+    pushFetchTiming = (
+      budget: _budget,
+      timeout: _timeout,
+      retryDelay: const Duration(milliseconds: 50),
     );
-    client.rooms.add(room);
   });
 
   setUp(() {
     shown.clear();
+    api
+      ..failures = 0
+      ..notFound = false
+      ..notificationsHang = false
+      ..eventRequests = 0;
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -119,6 +152,7 @@ void main() {
 
     await push();
 
+    expect(api.eventRequests, 2);
     expect(shown.single['title'], 'Team chat');
     expect(shown.single['body'], 'hello');
   });
@@ -131,8 +165,7 @@ void main() {
 
     expect(shown.single['title'], 'Team chat');
     expect(shown.single['body'], l10n.openAppToReadMessages);
-    api.failures = 0;
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  });
 
   test('the fallback of a room unknown here says "New message"', () async {
     api.failures = 100;
@@ -140,6 +173,47 @@ void main() {
     await push(roomId: '!unknown:example.com');
 
     expect(shown.single['title'], l10n.newMessage);
-    api.failures = 0;
-  }, timeout: const Timeout(Duration(seconds: 30)));
+  });
+
+  test('an event the server does not find is not retried', () async {
+    api.notFound = true;
+    final elapsed = Stopwatch()..start();
+
+    await push();
+
+    expect(api.eventRequests, 1);
+    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(elapsed.elapsed, lessThan(_timeout));
+  });
+
+  test('a fetch that never answers stops at the budget', () async {
+    api
+      ..notFound = true
+      ..notificationsHang = true;
+    final elapsed = Stopwatch()..start();
+
+    await push();
+
+    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(elapsed.elapsed, lessThan(_budget + _timeout));
+  });
+
+  test('the fallbacks of two rooms are two notifications', () async {
+    api.failures = 100;
+
+    await push();
+    await push(roomId: _otherRoomId);
+
+    expect(shown, hasLength(2));
+    expect(shown.first['id'], isNot(shown.last['id']));
+  });
+
+  test('the fallback of a room replaces its message notification', () async {
+    await push();
+    api.failures = 100;
+    await push();
+
+    expect(shown.last['body'], l10n.openAppToReadMessages);
+    expect(shown.first['id'], shown.last['id']);
+  });
 }

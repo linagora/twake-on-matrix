@@ -15,6 +15,7 @@ import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -87,7 +88,7 @@ Future<void> _showFallbackNotification(
     }
   }
   await flutterLocalNotificationsPlugin.show(
-    0,
+    hasRoom ? await mapRoomIdToInt(roomId) : 0,
     room?.getLocalizedDisplayname(MatrixLocals(l10n)) ?? l10n.newMessage,
     l10n.openAppToReadMessages,
     NotificationDetails(
@@ -115,9 +116,12 @@ Future<void> _showFallbackNotification(
 }
 
 // FCM gives a push "several seconds" (10 s in its samples): two short fetches fit.
-const _fetchBudget = Duration(seconds: 9);
-const _fetchTimeout = Duration(seconds: 4);
-const _fetchRetryDelay = Duration(seconds: 1);
+@visibleForTesting
+({Duration budget, Duration timeout, Duration retryDelay}) pushFetchTiming = (
+  budget: const Duration(seconds: 9),
+  timeout: const Duration(seconds: 4),
+  retryDelay: const Duration(seconds: 1),
+);
 
 /// Each attempt reads the local store first: a sync may have brought the event.
 Future<Event?> _fetchPushEvent(
@@ -125,25 +129,28 @@ Future<Event?> _fetchPushEvent(
   PushNotification notification, {
   required bool storeInDatabase,
 }) async {
+  final (:budget, :timeout, :retryDelay) = pushFetchTiming;
   final elapsed = Stopwatch()..start();
   while (true) {
     try {
-      return await client.getEventByPushNotification(
-        notification,
-        storeInDatabase: storeInDatabase,
-        timeoutForServerRequests: _fetchTimeout,
-      );
+      // An attempt chains several requests, some without a timeout.
+      return await client
+          .getEventByPushNotification(
+            notification,
+            storeInDatabase: storeInDatabase,
+            timeoutForServerRequests: timeout,
+          )
+          .timeout(budget - elapsed.elapsed);
     } catch (e) {
       final isNetworkError =
           e is TimeoutException ||
           e is http.ClientException ||
           e is IOException;
-      if (!isNetworkError ||
-          elapsed.elapsed + _fetchRetryDelay + _fetchTimeout > _fetchBudget) {
+      if (!isNetworkError || elapsed.elapsed + retryDelay + timeout > budget) {
         rethrow;
       }
       Logs().w('[Push] Unable to fetch the event, retrying', e);
-      await Future.delayed(_fetchRetryDelay);
+      await Future.delayed(retryDelay);
     }
   }
 }
