@@ -12,6 +12,7 @@ struct CallRing: Equatable {
         "org.matrix.msc4075.call.notify": "notify_type"
     ]
 
+    let callerID: String
     let isVideo: Bool
     let expiresAt: Date
 
@@ -35,6 +36,7 @@ struct CallRing: Equatable {
         let expiresAt = Date(timeIntervalSince1970: TimeInterval(sentAt) / 1000 + lifetime)
         guard expiresAt > now else { return nil }
         self.expiresAt = expiresAt
+        callerID = sender
         isVideo = content["m.call.intent"] as? String == "video"
     }
 
@@ -44,12 +46,17 @@ struct CallRing: Equatable {
     /// The `/context` filter of a ring: its call members as state, the declines after it.
     static let contextFilter = #"{"types":["org.matrix.msc3401.call.member","org.matrix.msc4310.rtc.decline","m.rtc.decline"]}"#
 
-    /// From the `/context` of the ring, as `CallRingTracker` does: someone is still in the call,
-    /// and no device of the receiver joined it or declined the ring. Without the state, it rings.
-    static func stillRings(context: [String: Any], ringID: String, receiverID: String, now: Date = Date()) -> Bool {
+    /// From the `/context` of the ring, as `CallRingTracker` does: the caller did not leave an empty
+    /// call, and no device of the receiver joined it or declined the ring. Without the state, it rings.
+    static func stillRings(context: [String: Any], ringID: String, callerID: String, receiverID: String, now: Date = Date()) -> Bool {
         guard let state = context["state"] as? [[String: Any]] else { return true }
-        let live = state.filter { $0["type"] as? String == memberType && isLive($0, now: now) }
-        if live.isEmpty || live.contains(where: { $0["sender"] as? String == receiverID }) {
+        let members = state.filter { $0["type"] as? String == memberType }
+        let live = members.filter { isLive($0, now: now) }
+        if live.contains(where: { $0["sender"] as? String == receiverID }) {
+            return false
+        }
+        // A call with no member of the caller may use another membership format: it rings.
+        if live.isEmpty && members.contains(where: { $0["sender"] as? String == callerID }) {
             return false
         }
         let after = context["events_after"] as? [[String: Any]] ?? []

@@ -28,7 +28,6 @@ struct NotificationItemProxy: NotificationItemProxyProtocol {
         notificationItem.event
     }
 
-    /// The raw ring: the SDK content has neither its mentions nor its lifetime.
     var callRingEvent: [String: Any]? {
         guard let data = notificationItem.rawEvent.data(using: .utf8),
               let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

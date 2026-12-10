@@ -103,9 +103,9 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
                 return false
             }
 
-            if let ringEvent = (itemProxy as? NotificationItemProxy)?.callRingEvent {
-                guard CallRing(event: ringEvent, receiverID: credentials.userID) != nil,
-                      await userSession.callStillRings(roomID: roomId, ringID: eventId) else {
+            if let ringEvent = itemProxy.callRingEvent {
+                guard let ring = CallRing(event: ringEvent, receiverID: credentials.userID),
+                      await userSession.callStillRings(ring, roomID: roomId, ringID: eventId) else {
                     MXLog.info("\(tag) ring no longer rings")
                     hide()
                     return true
