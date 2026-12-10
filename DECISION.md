@@ -934,9 +934,11 @@ clear. No server change.
 
 - The ring follows the rules of the in-app ring (D21): someone else's, not
   lapsed (60 s, at most 120 s, from the server time of the event), not naming
-  other people only. Its call must still ring when the push arrives: someone
-  is in it, and no other device of the account joined it or declined the
-  ring. Any other ring event shows the default push, with no sound: hiding it
+  other people only. Its call must still ring when the push arrives: the
+  caller did not leave an empty call, and no other device of the account
+  joined it or declined the ring. The extension reads the call without
+  decrypting it: a decline sent encrypted (by another client) does not stop
+  the ring; Twake sends its declines in the clear. Any other ring event shows the default push, with no sound: hiding it
   needs the notification filtering entitlement (#4009).
 - « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
   you in General » for a group, « is calling you » for a group with no name,
