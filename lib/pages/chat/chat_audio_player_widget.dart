@@ -7,9 +7,9 @@ import 'package:twake_chat/pages/chat/events/message/display_name_widget.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/exception/logged_out_during_download_exception.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/audio_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/voice_message_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -303,7 +303,7 @@ class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
       color: LinagoraRefColors.material().neutral[50],
     );
-    if (!event.showsWaveform) {
+    if (!event.isVoiceMessage) {
       return Row(
         children: [
           Flexible(
