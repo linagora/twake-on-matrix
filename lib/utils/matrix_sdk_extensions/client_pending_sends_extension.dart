@@ -106,8 +106,11 @@ extension ClientPendingSendsExtension on Client {
   bool _isWaiting(Event event, String txid, Room room) =>
       event.status.isSending && !room.sendingQueueEventsByTxId.contains(txid);
 
+  // A caption edit keeps the media msgtype but has no file to upload.
   bool _isResendable(Event event) =>
-      event.type == EventTypes.Message && !_files.contains(event.messageType);
+      event.type == EventTypes.Message &&
+      (!_files.contains(event.messageType) ||
+          event.relationshipType == RelationshipTypes.edit);
 
   // A sync may have stored the server's copy meanwhile: that one stays.
   Future<void> _markFailed(Room room, List<Event> events) =>
