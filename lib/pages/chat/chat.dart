@@ -14,7 +14,7 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'dart:async';
 
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/data/drive/datasources_impl/drive_upload_limit_source.provider.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';

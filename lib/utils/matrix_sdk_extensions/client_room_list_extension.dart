@@ -1,7 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stories_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 
 extension ClientRoomListExtension on Client {
   /// The rooms the room list may show: left rooms are synced too, stories

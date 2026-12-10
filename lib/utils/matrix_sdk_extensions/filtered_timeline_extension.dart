@@ -1,4 +1,4 @@
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/domain/matrix_events/event_visibility_resolver.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';

@@ -57,8 +57,9 @@ class FoldersController extends _$FoldersController {
       );
     });
     // Once no entry holds a tag any more, the name is free again.
-    ref.listen(roomListEntriesProvider, (_, entries) {
-      final held = entries.expand((entry) => entry.folders).toSet();
+    ref.listen(roomListEntriesProvider, (_, _) {
+      if (state.leavingTags.isEmpty) return;
+      final held = _entriesWithDeleted.expand((entry) => entry.folders).toSet();
       final leaving = state.leavingTags.intersection(held);
       if (leaving.length != state.leavingTags.length) {
         state = state.copyWith(leavingTags: leaving);

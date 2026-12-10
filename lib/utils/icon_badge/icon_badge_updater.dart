@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';

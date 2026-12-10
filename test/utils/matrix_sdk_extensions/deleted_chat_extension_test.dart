@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 
-import '../../../fake_client.dart';
+import '../../fake_client.dart';
 
 const _roomId = '!room:example.org';
 const _beforeTs = 1000;

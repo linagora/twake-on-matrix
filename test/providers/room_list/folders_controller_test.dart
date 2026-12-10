@@ -212,18 +212,7 @@ void _foldersControllerTagOnlyTests() {
           RoomListEntry(id: '!tagged', folders: ['Work']),
         ],
       );
-      final live = ProviderContainer.test(
-        retry: (_, _) => null,
-        overrides: [
-          ...activeAccountOverridesFollowing(),
-          foldersRepositoryProvider.overrideWithValue(_repository),
-          roomListEntriesProvider.overrideWith((ref) => ref.watch(entries)),
-        ],
-      );
-      live.listen(foldersControllerProvider, (_, _) {});
-      live.listen(roomListFoldersProvider, (_, _) {});
-      await pumpEventQueue();
-      await _emit(const [_work, _spaces, _unread, ..._others]);
+      final live = await _liveContainer(entries);
 
       await live.read(foldersControllerProvider.notifier).remove(_work);
       live.read(entries.notifier).state = const [RoomListEntry(id: '!tagged')];
@@ -235,7 +224,55 @@ void _foldersControllerTagOnlyTests() {
 
       expect(live.read(roomListFoldersProvider), contains(_work));
     });
+
+    test(
+      'remove_whenADeletedChatComesBackBeforeItsTagIsOff_keepsTheNameAway',
+      () async {
+        final entries = StateProvider<List<RoomListEntry>>((_) => const []);
+        final live = await _liveContainer(
+          entries,
+          hidden: const [
+            RoomListEntry(id: '!deleted', folders: ['Work']),
+          ],
+        );
+
+        await live.read(foldersControllerProvider.notifier).remove(_work);
+        live.read(entries.notifier).state = const [RoomListEntry(id: '!other')];
+        await pumpEventQueue();
+        live.read(entries.notifier).state = const [
+          RoomListEntry(id: '!deleted', folders: ['Work']),
+        ];
+        await pumpEventQueue();
+
+        expect(live.read(roomListFoldersProvider), isNot(contains(_work)));
+      },
+    );
   });
+}
+
+Future<ProviderContainer> _liveContainer(
+  StateProvider<List<RoomListEntry>> entries, {
+  List<RoomListEntry> hidden = const [],
+}) async {
+  late final ProviderContainer live;
+  final spaces = MockSpaceRepository();
+  when(
+    spaces.getRoomListEntries(includeDeleted: true),
+  ).thenAnswer((_) => [...live.read(entries), ...hidden]);
+  live = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: [
+      ...activeAccountOverridesFollowing(),
+      foldersRepositoryProvider.overrideWithValue(_repository),
+      spaceRepositoryProvider.overrideWithValue(spaces),
+      roomListEntriesProvider.overrideWith((ref) => ref.watch(entries)),
+    ],
+  );
+  live.listen(foldersControllerProvider, (_, _) {});
+  live.listen(roomListFoldersProvider, (_, _) {});
+  await pumpEventQueue();
+  await _emit(const [_work, _spaces, _unread, ..._others]);
+  return live;
 }
 
 void _foldersControllerSavesTests() {

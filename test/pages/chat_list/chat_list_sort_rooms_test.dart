@@ -8,10 +8,10 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/config/app_config.dart';
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_sort_rooms.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 class _Client extends Fake implements Client {
@@ -40,6 +40,13 @@ class _Client extends Fake implements Client {
 
   @override
   final _Database database = _Database();
+
+  @override
+  Future<MatrixEvent> getOneRoomEvent(String roomId, String eventId) async =>
+      throw MatrixException.fromJson({
+        'errcode': 'M_NOT_FOUND',
+        'error': 'Event not found',
+      });
 }
 
 class _Database extends Fake implements DatabaseApi {
@@ -250,6 +257,30 @@ void main() {
       expect(await previewOfDeletedChat(tester), preview);
     });
   }
+
+  testWidgets('an edit with no target leaves the preview unavailable and the '
+      'list sorted', (tester) async {
+    client.database.events = [
+      message(r'$edit', 2000, relatesTo: {'rel_type': RelationshipTypes.edit}),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
+    expect(tester.takeException(), isNull);
+    expect(sortingRoomsNotifier.value, isFalse);
+  });
+
+  testWidgets('a newer edit of a message the server no longer has is not '
+      'shown', (tester) async {
+    client.database.events = [
+      message(
+        r'$edit',
+        2000,
+        relatesTo: {'rel_type': RelationshipTypes.edit, 'event_id': r'$gone'},
+      ),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
+  });
 
   testWidgets('the preview of a deleted chat keeps a message still to send', (
     tester,

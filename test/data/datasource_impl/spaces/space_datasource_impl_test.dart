@@ -7,9 +7,9 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_datasource_impl.dart';
-import 'package:twake_chat/data/deleted_chats/sources/deleted_chats_account_data.dart';
 import 'package:twake_chat/domain/exception/spaces/space_exception.dart';
 import 'package:twake_chat/domain/spaces/new_space.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 
 import 'space_datasource_impl_test.mocks.dart';
 

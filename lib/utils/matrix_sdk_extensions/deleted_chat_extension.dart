@@ -33,16 +33,20 @@ extension DeletedChatPreviewExtension on RoomPreviewResult {
     final event = preview.event;
     if (event.room.client.deletedChatOf(event.room.id) == null) return preview;
     try {
-      final original = event.relationshipType == RelationshipTypes.edit
-          ? await event.room.getEventById(event.relationshipEventId!)
-          : null;
-      return (original ?? event).isDeletedByUser
-          ? const RoomPreviewEmpty()
-          : preview;
+      final dated = await _datedBy(event);
+      if (dated == null) return const RoomPreviewUnavailable();
+      return dated.isDeletedByUser ? const RoomPreviewEmpty() : preview;
     } on Exception catch (e, s) {
       Logs().w('Unable to date the preview of a deleted chat', e, s);
       return const RoomPreviewUnavailable();
     }
+  }
+
+  static Future<Event?> _datedBy(Event event) async {
+    if (event.relationshipType != RelationshipTypes.edit) return event;
+    final originalId = event.relationshipEventId;
+    if (originalId == null) return null;
+    return event.room.getEventById(originalId);
   }
 }
 
