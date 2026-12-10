@@ -155,13 +155,13 @@ extension RoomLocalEcho on Room {
         .listen((_) {
           if (!shown.isCompleted) shown.complete();
         });
-    final Future<T> done = send();
     try {
+      final Future<T> done = send();
       await Future.any([shown.future, done.then((_) {}, onError: (_) {})]);
+      return (done: done);
     } finally {
       await echoes.cancel();
     }
-    return (done: done);
   }
 
   // A joined-room update would turn an invite into a joined room.
