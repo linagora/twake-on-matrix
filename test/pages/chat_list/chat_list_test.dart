@@ -36,7 +36,7 @@ void main() {
     late List<Widget> slideActions;
     await tester.pumpWidget(
       ThemeBuilder(
-        builder: (context, themeMode, primaryColor) => MaterialApp(
+        builder: (context, themeMode) => MaterialApp(
           locale: const Locale('en'),
           scrollBehavior: CustomScrollBehavior(),
           localizationsDelegates: const [
@@ -47,7 +47,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: LocalizationService.supportedLocales,
-          theme: TwakeThemes.buildTheme(context, brightness, primaryColor),
+          theme: TwakeThemes.buildTheme(context, brightness),
           home: Scaffold(
             body: Builder(
               builder: (context) {
@@ -91,7 +91,7 @@ void main() {
           expect(unmuteAction.backgroundColor, isA<Color>());
           expect(
             unmuteAction.backgroundColor,
-            equals(TwakeUiColors.light.primary.main),
+            equals(TwakeUiColors.light.secondary.main),
           );
         });
 
@@ -170,7 +170,7 @@ void main() {
           expect(unmuteAction.backgroundColor, isA<Color>());
           expect(
             unmuteAction.backgroundColor,
-            equals(TwakeUiColors.light.primary.main),
+            equals(TwakeUiColors.light.secondary.main),
           );
 
           final unpinAction = slideActions[2] as ChatCustomSlidableAction;

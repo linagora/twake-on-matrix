@@ -252,7 +252,7 @@ class _Flow {
         container: container,
         // The theme step reads and writes the ThemeBuilder of the app.
         child: ThemeBuilder(
-          builder: (context, themeMode, _) => MaterialApp.router(
+          builder: (context, themeMode) => MaterialApp.router(
             routerConfig: router,
             themeMode: themeMode,
             theme: switch (brightness) {

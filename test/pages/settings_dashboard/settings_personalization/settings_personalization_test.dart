@@ -138,7 +138,7 @@ Future<ProviderContainer> _pump(
     UncontrolledProviderScope(
       container: container,
       child: ThemeBuilder(
-        builder: (context, themeMode, _) => MaterialApp(
+        builder: (context, themeMode) => MaterialApp(
           themeMode: themeMode,
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           locale: const Locale('en'),

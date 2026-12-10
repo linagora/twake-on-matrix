@@ -25,14 +25,6 @@ Future<BuildContext> _contextUnder(WidgetTester tester, Brightness b) async {
   return ctx;
 }
 
-// Called through Function.apply so that this compiles before the `isMuted`
-// parameter exists (the pre-commit analysis refuses a red that does not
-// compile). Once muteSlidableColors(context, isMuted) is there, replace
-// `_mute(ctx, x)` by a direct call.
-({Color background, Color foreground}) _mute(BuildContext ctx, bool isMuted) =>
-    Function.apply(ChatListViewStyle.muteSlidableColors, [ctx, isMuted])
-        as ({Color background, Color foreground});
-
 void main() {
   for (final (name, brightness, tw) in [
     ('light', Brightness.light, TwakeUiColors.light),
@@ -44,7 +36,7 @@ void main() {
       ) async {
         final ctx = await _contextUnder(tester, brightness);
 
-        final colors = _mute(ctx, true);
+        final colors = ChatListViewStyle.muteSlidableColors(ctx, true);
 
         expect(colors.background, tw.secondary.main);
         expect(colors.foreground, tw.secondary.contrastText);
@@ -53,7 +45,7 @@ void main() {
       testWidgets('muting a room is coloured (primary)', (tester) async {
         final ctx = await _contextUnder(tester, brightness);
 
-        final colors = _mute(ctx, false);
+        final colors = ChatListViewStyle.muteSlidableColors(ctx, false);
 
         expect(colors.background, tw.primary.main);
         expect(colors.foreground, tw.primary.contrastText);

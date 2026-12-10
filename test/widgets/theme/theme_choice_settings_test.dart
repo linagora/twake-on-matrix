@@ -33,7 +33,7 @@ Future<ThemeMode Function()> _pump(
   await tester.pumpWidget(
     ProviderScope(
       child: ThemeBuilder(
-        builder: (context, themeMode, primaryColor) => MaterialApp(
+        builder: (context, themeMode) => MaterialApp(
           themeMode: themeMode,
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           darkTheme: ThemeData(

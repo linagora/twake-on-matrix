@@ -149,7 +149,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(context, Brightness.light, null),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             home: Provider<MatrixState>.value(
               value: _FakeMatrixState(client),
               child: const Scaffold(body: ChatDetailsEdit(roomId: roomId)),

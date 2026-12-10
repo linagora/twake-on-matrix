@@ -88,15 +88,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         child: ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => MaterialApp(
+          builder: (context, themeMode) => MaterialApp(
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             home: MediaQuery.withClampedTextScaling(
               minScaleFactor: textScaler.scale(1),
               maxScaleFactor: textScaler.scale(1),

@@ -40,7 +40,7 @@ Future<void> _pumpBanner(
 }) {
   return tester.pumpWidget(
     ThemeBuilder(
-      builder: (context, themeMode, primaryColor) => MaterialApp(
+      builder: (context, themeMode) => MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: const [
           L10n.delegate,
@@ -49,7 +49,7 @@ Future<void> _pumpBanner(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: LocalizationService.supportedLocales,
-        theme: TwakeThemes.buildTheme(context, Brightness.light, primaryColor),
+        theme: TwakeThemes.buildTheme(context, Brightness.light),
         home: MediaQuery.withClampedTextScaling(
           minScaleFactor: textScaler.scale(1),
           maxScaleFactor: textScaler.scale(1),

@@ -4,6 +4,8 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 // The colours of the app come from Twake Space Chat (React): the light and
 // the dark `TwakeUiColors`. Each ThemeData carries the tokens of its mode.
@@ -62,6 +64,8 @@ void main() {
   _lightVersusDarkTests();
   _pairTests();
   _containerMixTests();
+  _inlineCodeTextColorTests();
+  group('ThemeBuilder.storedThemeMode', themeBuilderStoredModeTests);
 }
 
 void _modeTests(String name, Brightness brightness, TwakeUiColors tokens) {
@@ -214,4 +218,95 @@ void _expectWithinOne(Color actual, int expected) {
     );
   }
   expect(actual.a, 1.0);
+}
+
+double _contrast(Color a, Color b) {
+  final (hi, lo) = a.computeLuminance() > b.computeLuminance()
+      ? (a, b)
+      : (b, a);
+  return (hi.computeLuminance() + 0.05) / (lo.computeLuminance() + 0.05);
+}
+
+// Inline code: warning.main text on a 12 % warning.main tint has only 1.7 to
+// 2.1:1 in light mode, so light mode uses a darker orange.
+void _inlineCodeTextColorTests() {
+  for (final (name, brightness) in [
+    ('light', Brightness.light),
+    ('dark', Brightness.dark),
+  ]) {
+    group('the inline code text, $name', () {
+      late Color text;
+      late TwakeUiColors tw;
+      late ColorScheme scheme;
+
+      setUp(() => text = Colors.transparent);
+
+      Future<void> pump(WidgetTester tester) async {
+        final theme = await _build(tester, brightness);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Builder(
+              builder: (context) {
+                text = TwakeThemes.inlineCodeTextColor(context);
+                tw = TwakeUiColors.of(context);
+                scheme = Theme.of(context).colorScheme;
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('uses the expected colour', (tester) async {
+        await pump(tester);
+
+        expect(
+          text,
+          brightness == Brightness.light
+              ? const Color(0xFF8A4B00)
+              : tw.warning.main,
+        );
+      });
+
+      // Dark mode keeps warning.main (Twake Space Chat); it reads 4.2:1 on an
+      // own bubble, so the 4.5:1 bar is asserted for light mode only.
+      if (brightness == Brightness.light) {
+        testWidgets('reads at 4.5:1 on a received and on an own bubble', (
+          tester,
+        ) async {
+          await pump(tester);
+          final tint = tw.warning.main.withValues(alpha: 0.12);
+
+          for (final bubble in [tw.background.paper, scheme.primaryContainer]) {
+            final background = Color.alphaBlend(tint, bubble);
+            expect(_contrast(text, background), greaterThanOrEqualTo(4.5));
+          }
+        });
+      }
+    });
+  }
+}
+
+// The mode stored by the user is read before runApp.
+void themeBuilderStoredModeTests() {
+  Future<ThemeMode?> stored(Map<String, Object> values) async {
+    SharedPreferences.setMockInitialValues(values);
+    return ThemeBuilder.storedThemeMode(await SharedPreferences.getInstance());
+  }
+
+  test('reads light, dark and system', () async {
+    expect(await stored({'theme_mode': 'light'}), ThemeMode.light);
+    expect(await stored({'theme_mode': 'dark'}), ThemeMode.dark);
+    expect(await stored({'theme_mode': 'system'}), ThemeMode.system);
+  });
+
+  test('is null when nothing is stored', () async {
+    expect(await stored({}), isNull);
+  });
+
+  test('is null when the stored value is unknown', () async {
+    expect(await stored({'theme_mode': 'sepia'}), isNull);
+  });
 }

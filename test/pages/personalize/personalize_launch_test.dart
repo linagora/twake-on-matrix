@@ -73,7 +73,7 @@ class _ChatList {
         container: container,
         // The theme step reads and writes the ThemeBuilder of the app.
         child: ThemeBuilder(
-          builder: (context, themeMode, _) => MaterialApp(
+          builder: (context, themeMode) => MaterialApp(
             themeMode: themeMode,
             theme: ThemeData(
               extensions: [LinagoraTextThemeExtension.material()],

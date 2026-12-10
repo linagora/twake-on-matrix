@@ -100,7 +100,7 @@ void main() {
           ),
         ],
         child: ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => MaterialApp(
+          builder: (context, themeMode) => MaterialApp(
             locale: const Locale('en'),
             scrollBehavior: CustomScrollBehavior(),
             localizationsDelegates: const [
@@ -110,11 +110,7 @@ void main() {
               GlobalWidgetsLocalizations.delegate,
             ],
             supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             home: Scaffold(
               body: Align(
                 alignment: Alignment.bottomLeft,

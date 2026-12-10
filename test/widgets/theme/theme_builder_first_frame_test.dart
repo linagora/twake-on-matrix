@@ -17,18 +17,13 @@ void main() {
     final modes = <ThemeMode>[];
 
     await tester.pumpWidget(
-      // Function.apply: compiles before `initialThemeMode` exists (the
-      // pre-commit analysis refuses a red that does not compile). Once the
-      // parameter is there, call `ThemeBuilder(initialThemeMode: ...)`.
-      Function.apply(ThemeBuilder.new, [], {
-            #initialThemeMode: ThemeMode.light,
-            #builder:
-                (BuildContext context, ThemeMode themeMode, Color? color) {
-                  modes.add(themeMode);
-                  return const SizedBox();
-                },
-          })
-          as Widget,
+      ThemeBuilder(
+        initialThemeMode: ThemeMode.light,
+        builder: (context, themeMode) {
+          modes.add(themeMode);
+          return const SizedBox();
+        },
+      ),
     );
 
     expect(modes.first, ThemeMode.light);

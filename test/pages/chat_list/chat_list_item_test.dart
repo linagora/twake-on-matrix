@@ -70,7 +70,7 @@ Widget wrap(Widget child, {Brightness brightness = Brightness.light}) {
 
 Widget _themed(Widget child, [Brightness brightness = Brightness.light]) {
   return ThemeBuilder(
-    builder: (context, themeMode, primaryColor) => MaterialApp(
+    builder: (context, themeMode) => MaterialApp(
       locale: const Locale('en'),
       scrollBehavior: CustomScrollBehavior(),
       localizationsDelegates: const [
@@ -81,7 +81,7 @@ Widget _themed(Widget child, [Brightness brightness = Brightness.light]) {
         GlobalWidgetsLocalizations.delegate,
       ],
       supportedLocales: LocalizationService.supportedLocales,
-      theme: TwakeThemes.buildTheme(context, brightness, primaryColor),
+      theme: TwakeThemes.buildTheme(context, brightness),
       home: Scaffold(body: child),
     ),
   );
