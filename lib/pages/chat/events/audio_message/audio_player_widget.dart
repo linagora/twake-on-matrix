@@ -604,6 +604,13 @@ class _SeekArea extends StatefulWidget {
 class _SeekAreaState extends State<_SeekArea> {
   double? _dragFraction;
 
+  @override
+  void didUpdateWidget(_SeekArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Removing the drag recognizer mid-drag calls neither end nor cancel.
+    if (widget.onSeek == null) _dragFraction = null;
+  }
+
   double? _fractionAt(Offset position) {
     final width = context.size?.width ?? 0;
     if (width <= 0) return null;

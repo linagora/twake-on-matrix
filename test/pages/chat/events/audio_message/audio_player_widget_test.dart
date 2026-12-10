@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
@@ -316,5 +317,42 @@ void main() {
     await tester.pump();
 
     expect(find.textContaining('05:00'), findsNothing);
+  });
+
+  testWidgets('a drag cut by the end of playback leaves no progress behind', (
+    tester,
+  ) async {
+    final event = _voice(room);
+    play(
+      event,
+      _Player(duration: const Duration(seconds: 12), position: Duration.zero),
+    );
+    await pump(tester, event);
+
+    final waveform = find.byKey(AudioPlayerWidget.waveformKey);
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(waveform) + const Offset(1, 5),
+    );
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(Offset(tester.getSize(waveform).width / 10, 0));
+      await tester.pump();
+    }
+    matrix
+      ..voiceMessageEvent.value = null
+      ..currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    final played = tester
+        .widgetList<Container>(
+          find.descendant(of: waveform, matching: find.byType(Container)),
+        )
+        .where(
+          (bar) =>
+              (bar.decoration as BoxDecoration?)?.color ==
+              LinagoraSysColors.material().primary,
+        );
+    expect(played, isEmpty);
   });
 }
