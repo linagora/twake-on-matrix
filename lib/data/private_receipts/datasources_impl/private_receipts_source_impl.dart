@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:matrix/matrix.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:twake_chat/data/private_receipts/models/private_receipts_content.dart';
@@ -5,9 +7,11 @@ import 'package:twake_chat/domain/private_receipts/exceptions/private_receipts_e
 import 'package:twake_chat/domain/private_receipts/sources/private_receipts_source.dart';
 
 class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
-  const PrivateReceiptsSourceImpl(this._client);
+  PrivateReceiptsSourceImpl(this._client);
 
   final Client? _client;
+
+  final _unechoedSaves = StreamController<bool>.broadcast(sync: true);
 
   static const _content = PrivateReceiptsContent();
 
@@ -27,7 +31,8 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
               false,
         )
         .map((_) => _saved(client))
-        .startWith(_saved(client));
+        .startWith(_saved(client))
+        .mergeWith([_unechoedSaves.stream]);
   }
 
   bool _saved(Client client) =>
@@ -69,6 +74,7 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
         type: PrivateReceiptsContent.type,
         content: content,
       );
+      _unechoedSaves.add(enabled);
     }
   }
 }

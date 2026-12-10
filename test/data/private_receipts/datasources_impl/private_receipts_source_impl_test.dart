@@ -95,7 +95,7 @@ void main() {
   });
 
   test('watch gives nothing without an account', () async {
-    expect(await const PrivateReceiptsSourceImpl(null).watch().toList(), []);
+    expect(await PrivateReceiptsSourceImpl(null).watch().toList(), []);
   });
 
   test('save writes the account data of this account', () async {
@@ -145,6 +145,21 @@ void main() {
       expect(await markRead(), {'m.read.private': r'$event'});
     },
   );
+
+  test('watch gives a saved value when its local echo fails', () async {
+    final values = <bool>[];
+    final watching = source.watch().listen(values.add);
+    await pumpEventQueue();
+    client.echoError = Exception('db');
+
+    await source.save(enabled: true);
+    await pumpEventQueue();
+    await sync(false);
+    await pumpEventQueue();
+
+    expect(values, [false, true, false]);
+    await watching.cancel();
+  });
 
   test('watch stays off when stored account data cannot load', () async {
     final loading = Completer<void>();
@@ -224,7 +239,7 @@ void main() {
 
   test('save is refused without an account', () async {
     await expectLater(
-      const PrivateReceiptsSourceImpl(null).save(enabled: true),
+      PrivateReceiptsSourceImpl(null).save(enabled: true),
       throwsA(isA<PrivateReceiptsSaveFailed>()),
     );
   });
