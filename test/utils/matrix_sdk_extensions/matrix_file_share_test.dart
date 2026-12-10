@@ -2,7 +2,6 @@
 // it must not lead out of the folder share_plus writes it to.
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
