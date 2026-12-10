@@ -645,6 +645,61 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     });
 
+    for (final brightness in Brightness.values) {
+      final mode = brightness.name;
+
+      testWidgets('build_whenMention_paintsTheAtAndTheCounterRed_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention();
+
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Assert
+        final scheme = Theme.of(tester.element(find.text('@'))).colorScheme;
+        expect(badgeColor(tester, find.text('@')), scheme.error);
+        expect(badgeColor(tester, find.text('3')), scheme.error);
+        expect(_paintedStyleOf(tester, '@')?.color, scheme.onError);
+      });
+
+      testWidgets('build_whenPlainUnreadCount_paintsTheCounterPrimary_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention();
+        when(room.highlightCount).thenReturn(0);
+        when(room.notificationCount).thenReturn(3);
+
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Assert
+        final scheme = Theme.of(tester.element(find.text('3'))).colorScheme;
+        expect(badgeColor(tester, find.text('3')), scheme.primary);
+        expect(_paintedStyleOf(tester, '3')?.color, scheme.onPrimary);
+      });
+    }
+
     for (final (mode, brightness, tokens) in [
       ('light', Brightness.light, TwakeUiColors.light),
       ('dark', Brightness.dark, TwakeUiColors.dark),

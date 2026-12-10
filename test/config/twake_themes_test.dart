@@ -61,6 +61,7 @@ void main() {
 
   _lightVersusDarkTests();
   _pairTests();
+  _containerMixTests();
 }
 
 void _modeTests(String name, Brightness brightness, TwakeUiColors tokens) {
@@ -163,4 +164,54 @@ void _pairTests() {
       );
     });
   });
+}
+
+// The container colours are the token blended on the paper; pinned on the
+// values the app shows today (±1 per channel: alphaBlend rounds).
+void _containerMixTests() {
+  for (final (name, brightness, mixes) in [
+    (
+      'light',
+      Brightness.light,
+      [0xD2E9FF, 0xE2F0FF, 0xE0F7F4, 0xFFE7E9, 0xF7F7F8],
+    ),
+    (
+      'dark',
+      Brightness.dark,
+      [0x55616E, 0x535D67, 0x4E6264, 0x635558, 0x5C5E60],
+    ),
+  ]) {
+    testWidgets('the $name container colours keep their values', (
+      tester,
+    ) async {
+      final s = (await _build(tester, brightness)).colorScheme;
+
+      final actual = [
+        s.primaryContainer,
+        s.secondaryContainer,
+        s.tertiaryContainer,
+        s.errorContainer,
+        s.surfaceContainerHighest,
+      ];
+      for (var i = 0; i < actual.length; i++) {
+        _expectWithinOne(actual[i], 0xFF000000 | mixes[i]);
+      }
+    });
+  }
+}
+
+void _expectWithinOne(Color actual, int expected) {
+  final want = Color(expected);
+  for (final (channel, a, w) in [
+    ('red', actual.r, want.r),
+    ('green', actual.g, want.g),
+    ('blue', actual.b, want.b),
+  ]) {
+    expect(
+      (a * 255 - w * 255).abs(),
+      lessThanOrEqualTo(1.0 + 1e-6),
+      reason: '$channel of $actual, expected $want',
+    );
+  }
+  expect(actual.a, 1.0);
 }
