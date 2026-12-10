@@ -1206,6 +1206,10 @@ class ChatController extends ConsumerState<Chat>
       sendTextMessageInteractorProvider,
     );
     _storeInputTimeoutTimer?.cancel();
+    final currentTimeline = timeline;
+    final editVersion = currentTimeline == null
+        ? null
+        : editEventNotifier.value?.latestVersion(currentTimeline);
     await _clearDraft();
 
     final commandMatch = RegExp(r'^/(\w+)').firstMatch(sendController.text);
@@ -1229,7 +1233,7 @@ class ChatController extends ConsumerState<Chat>
         text: sendController.text.trim(),
         inReplyTo: replyEventNotifier.value,
         editEvent: editEventNotifier.value,
-        editVersion: editEventNotifier.value?.latestVersion(timeline!),
+        editVersion: editVersion,
         thread: threadSendTarget,
         extraContent: extraContent,
       ),
