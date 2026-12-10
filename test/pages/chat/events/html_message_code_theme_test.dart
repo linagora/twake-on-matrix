@@ -52,6 +52,77 @@ double _contrast(Color a, Color b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+Html _htmlOf(WidgetTester tester) => tester.widget<Html>(find.byType(Html));
+
+const _minContrast = 4.5;
+
+bool _isCheckedToken(MapEntry<String, TextStyle> token) =>
+    token.key != 'root' && token.value.color != null;
+
+String? _lowContrast(
+  String bubble,
+  MapEntry<String, TextStyle> token,
+  Color bg,
+) {
+  final color = token.value.color!;
+  final ratio = _contrast(color, bg);
+  if (ratio >= _minContrast) return null;
+  return '$bubble bubble: ${token.key} '
+      '${color.toARGB32().toRadixString(16)} '
+      '= ${ratio.toStringAsFixed(2)}:1 (< 4.5)';
+}
+
+List<String> _lowContrastOnBubble(
+  String bubble,
+  Color bubbleColor,
+  Color block,
+  Map<String, TextStyle> tokens,
+) {
+  final bg = Color.alphaBlend(block, bubbleColor);
+  return tokens.entries
+      .where(_isCheckedToken)
+      .map((token) => _lowContrast(bubble, token, bg))
+      .whereType<String>()
+      .toList();
+}
+
+/// Tokens under 4.5:1 on either bubble, once the block colour is blended on it.
+List<String> _lowContrastTokens(ThemeData theme, Html html) {
+  final scheme = theme.colorScheme;
+  final bubbles = {
+    'received': scheme.surfaceContainerLowest,
+    'own': scheme.secondaryContainer,
+  };
+  return bubbles.entries
+      .expand(
+        (b) => _lowContrastOnBubble(
+          b.key,
+          b.value,
+          html.codeBlockBackgroundColor!,
+          html.codeBlockTheme!,
+        ),
+      )
+      .toList();
+}
+
+Future<void> _expectEveryTokenReads(
+  WidgetTester tester,
+  Room room,
+  Brightness brightness,
+) async {
+  final theme = await appThemeOf(tester, brightness);
+  await _pump(tester, room, theme);
+  final html = _htmlOf(tester);
+  expect(html.codeBlockTheme, isNotNull, reason: 'no codeBlockTheme passed');
+  expect(
+    html.codeBlockBackgroundColor,
+    isNotNull,
+    reason: 'no codeBlockBackgroundColor passed',
+  );
+  final failures = _lowContrastTokens(theme, html);
+  expect(failures, isEmpty, reason: failures.join('\n'));
+}
+
 void main() {
   late Room room;
 
@@ -60,15 +131,13 @@ void main() {
     room = Room(id: '!group:example.org', client: client);
   });
 
-  Html htmlOf(WidgetTester tester) => tester.widget<Html>(find.byType(Html));
-
   group('HtmlMessage code block colours', () {
     testWidgets('in the light theme, code tokens use the brown-paper colours', (
       tester,
     ) async {
       await _pump(tester, room, ThemeData.light());
 
-      expect(htmlOf(tester).codeBlockTheme, brownPaperTheme);
+      expect(_htmlOf(tester).codeBlockTheme, brownPaperTheme);
     });
 
     testWidgets('in the dark theme, code tokens use the a11y-dark colours', (
@@ -76,7 +145,7 @@ void main() {
     ) async {
       await _pump(tester, room, ThemeData.dark());
 
-      expect(htmlOf(tester).codeBlockTheme, a11yDarkTheme);
+      expect(_htmlOf(tester).codeBlockTheme, a11yDarkTheme);
     });
 
     testWidgets('in the dark theme, the code block is opaque #2C3039', (
@@ -85,7 +154,7 @@ void main() {
       await _pump(tester, room, ThemeData.dark());
 
       expect(
-        htmlOf(tester).codeBlockBackgroundColor,
+        _htmlOf(tester).codeBlockBackgroundColor,
         TwakeUiColors.dark.background.defaultColor,
       );
     });
@@ -96,7 +165,7 @@ void main() {
         await _pump(tester, room, ThemeData.light());
 
         expect(
-          htmlOf(tester).codeBlockBackgroundColor,
+          _htmlOf(tester).codeBlockBackgroundColor,
           TwakeUiColors.light.text.primary.withValues(alpha: 0.06),
         );
       },
@@ -104,42 +173,14 @@ void main() {
   });
 
   group('code token contrast', () {
-    // Reads the theme and the block colour the widget really passes, over
-    // each bubble of the real app theme.
-    for (final brightness in Brightness.values) {
-      testWidgets('${brightness.name}: every token reads on both bubbles '
-          '(4.5:1)', (tester) async {
-        final theme = await appThemeOf(tester, brightness);
-        await _pump(tester, room, theme);
-        final html = htmlOf(tester);
-        final tokens = html.codeBlockTheme;
-        final block = html.codeBlockBackgroundColor;
-        expect(tokens, isNotNull, reason: 'no codeBlockTheme passed');
-        expect(block, isNotNull, reason: 'no codeBlockBackgroundColor passed');
+    testWidgets(
+      'light: every token reads on both bubbles (4.5:1)',
+      (tester) => _expectEveryTokenReads(tester, room, Brightness.light),
+    );
 
-        final scheme = theme.colorScheme;
-        final bubbles = {
-          'received': scheme.surfaceContainerLowest,
-          'own': scheme.secondaryContainer,
-        };
-        final failures = <String>[];
-        for (final bubble in bubbles.entries) {
-          final bg = Color.alphaBlend(block!, bubble.value);
-          for (final token in tokens!.entries) {
-            final color = token.value.color;
-            if (token.key == 'root' || color == null) continue;
-            final ratio = _contrast(color, bg);
-            if (ratio < 4.5) {
-              failures.add(
-                '${bubble.key} bubble: ${token.key} '
-                '${color.toARGB32().toRadixString(16)} '
-                '= ${ratio.toStringAsFixed(2)}:1 (< 4.5)',
-              );
-            }
-          }
-        }
-        expect(failures, isEmpty, reason: failures.join('\n'));
-      });
-    }
+    testWidgets(
+      'dark: every token reads on both bubbles (4.5:1)',
+      (tester) => _expectEveryTokenReads(tester, room, Brightness.dark),
+    );
   });
 }
