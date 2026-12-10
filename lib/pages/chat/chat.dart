@@ -996,9 +996,11 @@ class ChatController extends ConsumerState<Chat>
   bool _isCurrentLoad(int attempt) =>
       mounted && attempt == _loadTimelineAttempt;
 
-  void _tryLoadTimeline() async {
+  void _tryLoadTimeline({bool keepsCachedEvents = false}) async {
     final attempt = ++_loadTimelineAttempt;
-    _updateOpeningChatViewStateNotifier(ViewEventListLoading());
+    _updateOpeningChatViewStateNotifier(
+      ViewEventListLoading(keepsCachedEvents: keepsCachedEvents),
+    );
     loadTimelineFuture = _getTimeline(loadAttempt: attempt);
     try {
       await loadTimelineFuture;
@@ -1026,7 +1028,8 @@ class ChatController extends ConsumerState<Chat>
       // start a second jump here (overlapping cacheExtent / scroll).
       await _tryRequestHistory(loadAttempt: attempt);
       if (!_isCurrentLoad(attempt)) return;
-      if (opensOnUnread) {
+      // Do not move a list the user has been reading under the banner.
+      if (opensOnUnread && !_showedCachedEvents) {
         // Log only when lastEvent is absent — scrolling to fullyRead may push it out of view.
         final lastEventId = room?.lastEvent?.eventId;
         final lastEventInTimeline =
@@ -1058,15 +1061,32 @@ class ChatController extends ConsumerState<Chat>
     }
   }
 
-  void retryLoadTimeline() => _tryLoadTimeline();
+  void retryLoadTimeline() {
+    final state = openingChatViewStateNotifier.value;
+    _tryLoadTimeline(
+      keepsCachedEvents: state is ViewEventListFailure && state.hasCachedEvents,
+    );
+  }
+
+  bool _showedCachedEvents = false;
+
+  bool get showsEventList {
+    if (timeline == null) return false;
+    return switch (openingChatViewStateNotifier.value) {
+      ViewEventListSuccess() => true,
+      ViewEventListFailure(:final hasCachedEvents) => hasCachedEvents,
+      ViewEventListLoading(:final keepsCachedEvents) => keepsCachedEvents,
+      _ => false,
+    };
+  }
 
   void _showLoadTimelineFailure() {
     if (!mounted) return;
+    final hasCachedEvents =
+        timeline?.events.any((event) => event.isVisibleInGui) ?? false;
+    if (hasCachedEvents) _showedCachedEvents = true;
     _updateOpeningChatViewStateNotifier(
-      ViewEventListFailure(
-        hasCachedEvents:
-            timeline?.events.any((event) => event.isVisibleInGui) ?? false,
-      ),
+      ViewEventListFailure(hasCachedEvents: hasCachedEvents),
     );
   }
 

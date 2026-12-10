@@ -29,9 +29,14 @@ import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 /// THR-M-12: the tab that gathers what happened in the rooms of the user.
 class ActivityPage extends ConsumerStatefulWidget {
-  const ActivityPage({super.key, this.bottomNavigationBar});
+  const ActivityPage({
+    super.key,
+    this.bottomNavigationBar,
+    this.onOpenSettings,
+  });
 
   final Widget? bottomNavigationBar;
+  final VoidCallback? onOpenSettings;
 
   @override
   ConsumerState<ActivityPage> createState() => _ActivityPageState();
@@ -163,6 +168,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       appBar: TwakeAppBar(
         title: l10n.activity,
         context: context,
+        onOpenSettings: widget.onOpenSettings,
         titleTrailing: count > 0 ? _CountBadge(count: count) : null,
         capsuleActions: [
           if (isMobile)

@@ -1,4 +1,6 @@
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
+import 'package:twake_chat/widgets/twake_components/twake_header_account_button.dart';
+import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
 import 'package:flutter/material.dart';
 
 import '../../pages/contacts_tab/contacts_appbar_style.dart';
@@ -26,6 +28,10 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// After the title, such as a count.
   final Widget? titleTrailing;
 
+  /// Set on the root tabs: the account avatar leads the bar, except on
+  /// desktop, where the rail has its own settings destination.
+  final VoidCallback? onOpenSettings;
+
   const TwakeAppBar({
     super.key,
     required this.title,
@@ -41,18 +47,27 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.isDialog = false,
     this.connectionStatusHeaderWidget,
     this.titleTrailing,
+    this.onOpenSettings,
   });
 
   @override
   Widget build(BuildContext context) {
     final isMobile = TwakeAppBarStyle.responsiveUtils.isMobile(context);
+    final openSettings = onOpenSettings;
+    final accountButton =
+        openSettings == null ||
+            TwakeAppBarStyle.responsiveUtils.isDesktop(context)
+        ? null
+        : TwakeHeaderAccountButton(onTap: openSettings);
     final appBar = AppBar(
       backgroundColor: isMobile ? null : backgroundColor,
       toolbarHeight: TwakeAppBarStyle.toolbarHeight(context),
       centerTitle: centerTitle ?? isMobile,
       automaticallyImplyLeading: false,
-      leading: leading,
-      leadingWidth: leadingWidth,
+      leading: accountButton ?? leading,
+      leadingWidth: accountButton != null
+          ? TwakeHeaderStyle.accountAvatarLeadingWidth
+          : leadingWidth,
       title: isDialog || isMobile
           ? Column(
               children: [

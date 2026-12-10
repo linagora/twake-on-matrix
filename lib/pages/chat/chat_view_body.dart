@@ -18,6 +18,7 @@ import 'package:twake_chat/pages/chat/chat_device_verifycation_banner/chat_devic
 import 'package:twake_chat/pages/chat/chat_event_list.dart';
 import 'package:twake_chat/pages/chat/chat_load_failure_view.dart';
 import 'package:twake_chat/pages/chat/chat_loading_view.dart';
+import 'package:twake_chat/pages/chat/chat_refresh_failure_banner.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/chat_view_style.dart';
 import 'package:twake_chat/pages/chat/disabled_chat_input_row.dart';
@@ -89,11 +90,16 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    // Room for the banner drawn over the timeline below.
-                    const ExcludeSemantics(
+                    // Room for the banners drawn over the timeline below.
+                    ExcludeSemantics(
                       child: Visibility.maintain(
                         visible: false,
-                        child: OfflineBanner(),
+                        child: Column(
+                          children: [
+                            const OfflineBanner(),
+                            _refreshFailureBanner(),
+                          ],
+                        ),
                       ),
                     ),
                     WhilePinnedBarShows(
@@ -109,17 +115,17 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                           valueListenable:
                               controller.openingChatViewStateNotifier,
                           builder: (context, viewState, __) {
-                            if (viewState is ViewEventListFailure) {
+                            if (viewState is ViewEventListFailure &&
+                                !viewState.hasCachedEvents) {
                               return ChatLoadFailureView(
-                                hasCachedEvents: viewState.hasCachedEvents,
                                 onRetry: controller.retryLoadTimeline,
                               );
                             }
+                            final showsList = controller.showsEventList;
                             final isLoading =
-                                viewState is ViewEventListLoading ||
-                                controller.timeline == null;
-                            final showsList =
-                                !isLoading && viewState is ViewEventListSuccess;
+                                !showsList &&
+                                (viewState is ViewEventListLoading ||
+                                    controller.timeline == null);
                             // Keeps the same skeleton up while the list lays out hidden.
                             return Stack(
                               children: [
@@ -219,6 +225,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 Column(
                   children: [
                     const OfflineBanner(),
+                    _refreshFailureBanner(),
                     ValueListenableBuilder(
                       valueListenable: controller.isBlockedUserNotifier,
                       builder: (context, isBlockedUser, _) {
@@ -399,6 +406,11 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
       ),
     );
   }
+
+  Widget _refreshFailureBanner() => ChatRefreshFailureBanner(
+    viewState: controller.openingChatViewStateNotifier,
+    onRetry: controller.retryLoadTimeline,
+  );
 
   Widget _unreadThreadBanner(BuildContext context) {
     final store = controller.threadUnreadStore;

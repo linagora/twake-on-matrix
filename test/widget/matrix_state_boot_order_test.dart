@@ -30,6 +30,7 @@ import 'package:twake_chat/data/local/localizations/language_cache_manager.dart'
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
+import 'package:twake_chat/domain/contact/services/contact_sync_service.dart';
 import 'package:twake_chat/domain/contact/sources/phonebook_resolver.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
@@ -130,7 +131,12 @@ class _BootClient extends FakeAccountClient {
   final _onSyncStatus = _ListenedController<SyncStatusUpdate>();
   final _onToDeviceEvent = CachedStreamController<ToDeviceEvent>();
   final _onSync = CachedStreamController<SyncUpdate>();
+  final _onSessionCleared = CachedStreamController<SessionClearReason>();
   final _httpClient = http.Client();
+
+  @override
+  CachedStreamController<SessionClearReason> get onSessionCleared =>
+      _onSessionCleared;
 
   @override
   set backgroundSync(bool _) {}
@@ -678,6 +684,22 @@ class _ClientReaderState extends ConsumerState<_ClientReader> {
 class _NoopPhonebookResolver extends Fake implements PhonebookResolver {
   @override
   Future<void> cancel() async {}
+}
+
+class _HeldContactSync extends Fake implements ContactSyncService {
+  _HeldContactSync(this.held);
+
+  final Completer<void> held;
+  bool clearing = false;
+
+  @override
+  Future<void> clear() {
+    clearing = true;
+    return held.future;
+  }
+
+  @override
+  Future<void> refresh({bool resolvePhonebook = false}) async {}
 }
 
 // The launch sweep runs in an isolate, which a widget test never lets finish.
@@ -1956,6 +1978,181 @@ void main() {
       expect(effects.applied, isEmpty);
     });
 
+    for (final (reason, ended) in [
+      (SessionClearReason.unknownToken, true),
+      (SessionClearReason.softLogoutRefreshFailed, true),
+      (SessionClearReason.logout, false),
+    ]) {
+      testWidgets('the last logout after a ${reason.name} clear tells the '
+          'welcome screen whether the server ended the session', (
+        tester,
+      ) async {
+        final last = _BootClient('a', userID: '@a:s');
+        final harness = _handoverHarness(tester, [last]);
+
+        await harness.run(() async {
+          await _recordedSwitch(harness);
+          last.onSessionCleared.add(reason);
+          await _logoutAndWait(
+            harness,
+            last,
+            () => harness.container.read(accountsProvider) is! Active,
+          );
+        });
+
+        final uri = TwakeApp.router.routeInformationProvider.value.uri;
+        expect(uri.path, '/home/twakeWelcome');
+        expect(uri.queryParameters['session-ended'], ended ? 'true' : isNull);
+      });
+    }
+
+    testWidgets('an account whose session the server ended is named in the '
+        'logout toast', (tester) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @a:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness);
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () => recorded.coordinator.isAppliedTo(hand.next),
+        );
+        await _pumpUntil(
+          hand.harness,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an inactive account whose session the server ended is named '
+        'and the active one stays', (tester) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @b:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.next,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.active,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets(
+      'an account the server ended during the last logout is told by the welcome screen',
+      (tester) async {
+        final active = _BootClient('a', userID: '@a:s');
+        final next = _BootClient('b', userID: '@b:s');
+        final contacts = {
+          '@a:s': _HeldContactSync(Completer<void>()),
+          '@b:s': _HeldContactSync(Completer<void>()),
+        };
+        final harness = _Harness(
+          tester,
+          [active, next],
+          overrides: [
+            phonebookResolverProvider.overrideWithValue(
+              _NoopPhonebookResolver(),
+            ),
+            contactSyncServiceProvider.overrideWith(
+              (ref, owner) => contacts[owner]!,
+            ),
+          ],
+        );
+
+        await harness.run(() async {
+          await _recordedSwitch(harness);
+          next.onSessionCleared.add(SessionClearReason.unknownToken);
+          next.onLoginStateChanged.add(LoginState.loggedOut);
+          await _pumpUntil(
+            harness,
+            () => harness.container.read(accountsProvider).accounts.length == 1,
+          );
+          // The last logout has started and still lists its account as active.
+          await _logoutAndWait(
+            harness,
+            active,
+            () => contacts['@a:s']!.clearing,
+          );
+          expect(harness.container.read(accountsProvider), isA<Active>());
+          contacts['@b:s']!.held.complete();
+          await tester.pump();
+          await tester.pump();
+          expect(find.textContaining('has ended on the server'), findsNothing);
+
+          contacts['@a:s']!.held.complete();
+          await _pumpUntil(
+            harness,
+            () => harness.container.read(accountsProvider) is! Active,
+          );
+          expect(find.textContaining('has ended on the server'), findsNothing);
+          final welcome = TwakeApp.router.routeInformationProvider.value.uri;
+          expect(welcome.path, '/home/twakeWelcome');
+          expect(welcome.queryParameters['session-ended'], 'true');
+          await harness.unmount();
+        });
+      },
+    );
+
+    testWidgets('an account the server soft-logged out is named', (
+      tester,
+    ) async {
+      final hand = _activeAndNext(tester);
+      const said =
+          'Your session for @b:s has ended on the server. Sign in again to '
+          'continue.';
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(
+          hand.harness,
+          () => find.text(said).evaluate().isNotEmpty,
+        );
+        expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('a quiet logout after a server clear stays silent', (
+      tester,
+    ) async {
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.harness.container.read(quietLogoutsProvider).announce('a');
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(hand.harness, hand.active, () => false);
+        expect(find.textContaining('has ended on the server'), findsNothing);
+        expect(
+          find.text('One of your clients has been logged out'),
+          findsNothing,
+        );
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.active,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
     testWidgets('the last logout deletes the downloaded files', (tester) async {
       final files = _downloadedFiles();
       final tom = _CountingToMDatabase();
@@ -2166,6 +2363,57 @@ void main() {
     expect(accounts.accounts.map((a) => a.id), ['b']);
     expect((accounts as Active).activeId, 'b');
     expect(tom.clears, 0);
+  });
+
+  testWidgets('after a login during the wait of the last logout, a session '
+      'the server ends is announced again', (tester) async {
+    final last = _BootClient('a', userID: '@a:s');
+    final kept = _BootClient('b', userID: '@b:s');
+    final ended = _BootClient('c', userID: '@c:s');
+    getIt.registerSingleton<HiveCollectionToMDatabase>(_CountingToMDatabase());
+    final harness = _handoverHarness(tester, [last]);
+    final endless = PageRouteBuilder<void>(
+      transitionDuration: const Duration(hours: 1),
+      pageBuilder: (_, _, _) => const SizedBox(),
+    );
+    Future<void> logIn(_BootClient client) async {
+      harness.container.read(accountClientRegistryProvider).add(client);
+      await harness.tester.runAsync(() async {
+        await harness.container
+            .read(accountsProvider.notifier)
+            .addAccount(AccountId(client.clientName));
+        await harness.matrix.loginHost.registerSubscriptions(
+          AccountId(client.clientName),
+        );
+      });
+    }
+
+    await harness.run(() async {
+      await _recordedSwitch(harness);
+      unawaited(TwakeApp.routerKey.currentState!.push(endless));
+      last.onLoginStateChanged.add(LoginState.loggedOut);
+      await _pumpUntil(
+        harness,
+        () => TwakeApp.router.routeInformationProvider.value.uri.path
+            .startsWith('/home'),
+      );
+      await logIn(kept);
+      await _pumpUntil(
+        harness,
+        () => false,
+        frame: const Duration(milliseconds: 500),
+      );
+
+      await logIn(ended);
+      ended.onSessionCleared.add(SessionClearReason.unknownToken);
+      await _logoutAndWait(
+        harness,
+        ended,
+        () => find.textContaining('has ended').evaluate().isNotEmpty,
+      );
+      expect(find.textContaining('has ended on the server'), findsOneWidget);
+      await harness.unmount();
+    });
   });
 
   testWidgets('logging in again during the deletion of the downloaded files '

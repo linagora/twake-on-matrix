@@ -1,5 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -23,6 +25,8 @@ class _Server extends http.BaseClient {
   String? refuseOnly;
   final List<String> writes = [];
   final Set<String> _deleted = {};
+  Completer<void>? holdNext;
+  final Completer<void> held = Completer();
 
   static final _writePaths = RegExp(
     r'/(tags|pushrules|account_data|read_markers|receipt)(/|$)',
@@ -35,6 +39,12 @@ class _Server extends http.BaseClient {
     }
     final write = '${request.method} ${request.url.path}';
     writes.add(write);
+    final hold = holdNext;
+    if (hold != null) {
+      holdNext = null;
+      held.complete();
+      await hold.future;
+    }
     if (refuse || write.contains(refuseOnly ?? '\u0000')) {
       return _answer(500, '{"errcode":"M_UNKNOWN","error":"down"}');
     }
@@ -57,10 +67,29 @@ extension on OptimisticChange {
     await apply();
     await send();
   }
+
+  Future<void> sendRefused() async {
+    try {
+      await send();
+    } catch (_) {
+      await rollback();
+      return;
+    }
+    fail('The server accepted the change');
+  }
+}
+
+class _FailingEchoDatabase extends LenientDatabase {
+  bool failEchoes = false;
+
+  @override
+  Future<void> transaction(Future<void> Function() action) =>
+      failEchoes ? Future.error(StateError('store closed')) : action();
 }
 
 void main() {
   late _Server server;
+  late _FailingEchoDatabase database;
   late Client client;
   late Room room;
   late bool threadsBefore;
@@ -80,7 +109,8 @@ void main() {
   Future<BuildContext> pumpApp(WidgetTester tester) async {
     await tester.runAsync(() async {
       server = _Server();
-      client = await getClient(database: LenientDatabase(), httpClient: server);
+      database = _FailingEchoDatabase();
+      client = await getClient(database: database, httpClient: server);
       room = Room(
         id: '!optimistic:example.com',
         membership: Membership.join,
@@ -195,8 +225,9 @@ void main() {
     testWidgets('unmutes a room that notified nothing at all', (tester) async {
       final context = await pumpApp(tester);
       await tester.runAsync(
-        () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
+        () => room.pushRuleChange(PushRuleState.dontNotify).applyAndSend(),
       );
+      server.writes.clear();
       expect(room.pushRuleState, PushRuleState.dontNotify);
       final change = room.pushRuleChange(PushRuleState.notify);
 
@@ -214,8 +245,9 @@ void main() {
     ) async {
       final context = await pumpApp(tester);
       await tester.runAsync(
-        () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
+        () => room.pushRuleChange(PushRuleState.dontNotify).applyAndSend(),
       );
+      server.writes.clear();
       server.refuseOnly = 'PUT';
 
       await tester.runAsync(
@@ -247,8 +279,9 @@ void main() {
     ) async {
       final context = await pumpApp(tester);
       await tester.runAsync(
-        () => room.pushRuleChange(PushRuleState.dontNotify).apply(),
+        () => room.pushRuleChange(PushRuleState.dontNotify).applyAndSend(),
       );
+      server.writes.clear();
       server.refuseOnly = 'DELETE';
 
       await tester.runAsync(
@@ -362,7 +395,7 @@ void main() {
         room: room,
       );
       await tester.runAsync(() async {
-        await room.unreadChange().apply();
+        await room.unreadChange().applyAndSend();
         room.notificationCount = 2;
       });
       server.refuseOnly = 'm.marked_unread';
@@ -391,7 +424,7 @@ void main() {
     ) async {
       final context = await pumpApp(tester);
       await tester.runAsync(() async {
-        await room.unreadChange().apply();
+        await room.unreadChange().applyAndSend();
         room.notificationCount = 3;
         room.highlightCount = 1;
       });
@@ -415,6 +448,115 @@ void main() {
       expect(room.isUnread, isFalse);
       expect(server.writes.last, contains('/account_data/m.marked_unread'));
     });
+  });
+
+  group('three changes in flight', () {
+    testWidgets('pin, unpin, pin: first refused, rest accepted, stays pinned', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final changes = [
+        room.favouriteChange(true),
+        room.favouriteChange(false),
+        room.favouriteChange(true),
+      ];
+
+      await tester.runAsync(() async {
+        for (final change in changes) {
+          await change.apply();
+        }
+        server.refuse = true;
+        await changes[0].sendRefused();
+        server.refuse = false;
+        await changes[1].send();
+        await changes[2].send();
+      });
+
+      expect(room.isFavourite, isTrue);
+    });
+
+    testWidgets('unread, read, unread: first refused, rest accepted, unread', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final changes = [
+        room.unreadChange(),
+        room.readChange(),
+        room.unreadChange(),
+      ];
+
+      await tester.runAsync(() async {
+        for (final change in changes) {
+          await change.apply();
+        }
+        server.refuse = true;
+        await changes[0].sendRefused();
+        server.refuse = false;
+        await changes[1].send();
+        await changes[2].send();
+      });
+
+      expect(room.markedUnread, isTrue);
+    });
+  });
+
+  testWidgets('a read whose rollback echo failed lets the next one roll back', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.runAsync(() => room.unreadChange().applyAndSend());
+    room.notificationCount = 2;
+    final read = room.readChange();
+    final nextRead = room.readChange();
+
+    await tester.runAsync(() async {
+      await read.apply();
+      server.refuse = true;
+      await expectLater(read.send(), throwsA(anything));
+      database.failEchoes = true;
+      await expectLater(read.rollback(), throwsA(anything));
+      database.failEchoes = false;
+      server.refuse = false;
+      await room.unreadChange().applyAndSend();
+      await nextRead.apply();
+      server.refuse = true;
+      await nextRead.sendRefused();
+    });
+
+    expect(room.markedUnread, isTrue);
+  });
+
+  testWidgets('runOptimistic answers a second run only after the first one', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    server.refuseOnly = 'PUT';
+
+    await tester.runAsync(() async {
+      final release = server.holdNext = Completer<void>();
+      final first = runOptimistic(
+        context,
+        [room.favouriteChange(true)],
+        client: client,
+        canRetry: () => true,
+      );
+      await server.held.future;
+      final second = runOptimistic(
+        context,
+        [room.favouriteChange(false)],
+        client: client,
+        canRetry: () => true,
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(server.writes, hasLength(1));
+      release.complete();
+      await Future.wait([first, second]);
+    });
+    await tester.pumpAndSettle();
+
+    expect(server.writes, [startsWith('PUT'), startsWith('DELETE')]);
+    expect(room.isFavourite, isFalse);
+    expect(errorToast(), findsOneWidget);
   });
 
   testWidgets('a retried read rolls back to the counts of the retry', (
@@ -451,6 +593,103 @@ void main() {
     });
 
     expect(room.markedUnread, isTrue);
+  });
+
+  group('two changes in flight', () {
+    Future<void> applyBoth(
+      WidgetTester tester,
+      OptimisticChange first,
+      OptimisticChange second,
+    ) => tester.runAsync(() async {
+      await first.apply();
+      await second.apply();
+    });
+
+    testWidgets('pin then unpin, both refused, leaves the room unpinned', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final pin = room.favouriteChange(true);
+      final unpin = room.favouriteChange(false);
+      await applyBoth(tester, pin, unpin);
+      server.refuse = true;
+
+      await tester.runAsync(() async {
+        await pin.sendRefused();
+        await unpin.sendRefused();
+      });
+
+      expect(room.isFavourite, isFalse);
+    });
+
+    testWidgets('pin lands, unpin refused, leaves the room pinned', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final pin = room.favouriteChange(true);
+      final unpin = room.favouriteChange(false);
+      await applyBoth(tester, pin, unpin);
+
+      await tester.runAsync(() async {
+        await pin.send();
+        server.refuse = true;
+        await unpin.sendRefused();
+      });
+
+      expect(room.isFavourite, isTrue);
+    });
+
+    testWidgets('mute then unmute, both refused, leaves the room notifying', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final mute = room.pushRuleChange(PushRuleState.mentionsOnly);
+      final unmute = room.pushRuleChange(PushRuleState.notify);
+      await applyBoth(tester, mute, unmute);
+      server.refuse = true;
+
+      await tester.runAsync(() async {
+        await mute.sendRefused();
+        await unmute.sendRefused();
+      });
+
+      expect(room.pushRuleState, PushRuleState.notify);
+    });
+
+    testWidgets('read then unread, both refused, leaves the room unread', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.runAsync(() => room.unreadChange().applyAndSend());
+      final read = room.readChange();
+      final unread = room.unreadChange();
+      await applyBoth(tester, read, unread);
+      server.refuse = true;
+
+      await tester.runAsync(() async {
+        await read.sendRefused();
+        await unread.sendRefused();
+      });
+
+      expect(room.markedUnread, isTrue);
+    });
+
+    testWidgets('unread then read, both refused, leaves the room read', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final unread = room.unreadChange();
+      final read = room.readChange();
+      await applyBoth(tester, unread, read);
+      server.refuse = true;
+
+      await tester.runAsync(() async {
+        await unread.sendRefused();
+        await read.sendRefused();
+      });
+
+      expect(room.markedUnread, isFalse);
+    });
   });
 
   testWidgets('an invite is not turned into a joined room by the echo', (

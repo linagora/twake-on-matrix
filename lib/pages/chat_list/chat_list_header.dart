@@ -41,7 +41,6 @@ class ChatListHeader extends StatelessWidget {
     final isMobile = ChatListHeaderStyle.responsive.isMobile(context);
     final appBar = TwakeHeader(
       onClearSelection: controller.onClickClearSelection,
-      client: controller.activeClient,
       selectModeNotifier: controller.selectModeNotifier,
       conversationSelectionNotifier: controller.conversationSelectionNotifier,
       onClickAvatar: controller.onClickAvatar,

@@ -15,6 +15,7 @@ class ContactsAppBar extends StatelessWidget {
   final FocusNode searchFocusNode;
   final TextEditingController textEditingController;
   final Function()? clearSearchBar;
+  final VoidCallback? onOpenSettings;
   static ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
 
   const ContactsAppBar({
@@ -23,6 +24,7 @@ class ContactsAppBar extends StatelessWidget {
     required this.searchFocusNode,
     required this.textEditingController,
     this.clearSearchBar,
+    this.onOpenSettings,
   });
 
   @override
@@ -35,6 +37,7 @@ class ContactsAppBar extends StatelessWidget {
         TwakeAppBar(
           title: l10n.contacts,
           context: context,
+          onOpenSettings: onOpenSettings,
           capsuleActions: [
             if (isPhone)
               TwakeAppBarAction(
