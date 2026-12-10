@@ -11,7 +11,7 @@ import 'package:twake_chat/pages/contacts_tab/contacts_appbar.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/presentation/widget_keys/navigation_keys.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
-import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
@@ -45,7 +45,7 @@ Future<void> _pump(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        matrixClientProvider.overrideWithValue(_FakeClient()),
+        activeMatrixClientProvider.overrideWithValue(_FakeClient()),
         activeUserIdProvider.overrideWithValue(_me),
         matrixUserProfileProvider(_me).overrideWith(
           (ref) async =>

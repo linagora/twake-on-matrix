@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/presentation/extensions/contact/matrix_user_profile_extension.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
-import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/widgets/mixins/on_account_data_listen_mixin.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_account_avatar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
@@ -36,8 +36,11 @@ class _TwakeHeaderAccountButtonState
     _profile.value = data.toProfile(userId);
   }
 
-  void _listenProfileChanges(Client client) {
+  void _listenProfileChanges(Client? client) {
     onAccountDataSubscription?.cancel();
+    onAccountDataSubscription = null;
+    // Null once the last account logged out.
+    if (client == null) return;
     listenOnProfileChangeStream(
       client: client,
       currentProfile: _profile.value,
@@ -49,7 +52,7 @@ class _TwakeHeaderAccountButtonState
   void initState() {
     super.initState();
     unawaited(_loadProfile());
-    _listenProfileChanges(ref.read(matrixClientProvider));
+    _listenProfileChanges(ref.read(activeMatrixClientProvider));
   }
 
   @override
@@ -61,7 +64,7 @@ class _TwakeHeaderAccountButtonState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(matrixClientProvider, (previous, next) {
+    ref.listen(activeMatrixClientProvider, (previous, next) {
       if (next == previous) return;
       unawaited(_loadProfile());
       _listenProfileChanges(next);
