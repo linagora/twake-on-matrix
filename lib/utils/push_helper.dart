@@ -7,6 +7,7 @@ import 'dart:ui';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
+import 'package:twake_chat/data/model/push/twake_local_notification_payload.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/extensions/push/push_notification_extension.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
@@ -56,9 +57,11 @@ Future<void> pushHelper(
     );
 
     l10n ??= lookupL10n(const Locale('en'));
+    final roomId = notification.roomId;
     flutterLocalNotificationsPlugin.show(
       0,
-      l10n.newMessageInTwake,
+      // The event could not be read: it may not be encrypted.
+      l10n.newMessage,
       l10n.openAppToReadMessages,
       NotificationDetails(
         iOS: const DarwinNotificationDetails(),
@@ -72,6 +75,15 @@ Future<void> pushHelper(
           priority: Priority.high,
         ),
       ),
+      payload: roomId != null && roomId.startsWith('!')
+          ? jsonEncode(
+              TwakeLocalNotificationPayload(
+                roomId: roomId,
+                receiverId: client?.userID,
+                eventId: notification.eventId,
+              ).toJson(),
+            )
+          : null,
     );
     rethrow;
   }
