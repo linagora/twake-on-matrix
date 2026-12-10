@@ -11,8 +11,12 @@ class ViewEventListInitial extends ViewEventListUIState {
 }
 
 class ViewEventListLoading extends ViewEventListUIState {
+  final bool keepsCachedEvents;
+
+  ViewEventListLoading({this.keepsCachedEvents = false});
+
   @override
-  List<Object?> get props => [];
+  List<Object?> get props => [keepsCachedEvents];
 }
 
 class ViewEventListSuccess extends ViewEventListUIState {
