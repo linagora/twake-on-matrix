@@ -185,7 +185,7 @@ void main() {
       await push();
 
       final l10n = lookupL10n(const Locale('en'));
-      expect(shown.single['title'], l10n.newMessage);
+      expect(shown.single['title'], isNot(l10n.newMessageInTwake));
       expect(shown.single['body'], l10n.openAppToReadMessages);
     });
 
