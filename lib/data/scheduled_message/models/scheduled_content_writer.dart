@@ -6,6 +6,7 @@ class ScheduledContentWriter {
   const ScheduledContentWriter();
 
   static const _emoteCommand = '/me ';
+  static final _bracketedMention = RegExp(r'^\[[^\]]*\](?:#\w+)?');
 
   Map<String, Object?> write(Room room, String text, {Event? replied}) {
     final isEmote = text.toLowerCase().startsWith(_emoteCommand);
@@ -33,11 +34,14 @@ class ScheduledContentWriter {
     return client.commands.containsKey(name);
   }
 
+  String _bracketed(String part) =>
+      _bracketedMention.stringMatch(part) ?? '${part.split(']').first}]';
+
   Map<String, Object?> _mentions(Room room, String body, Event? replied) {
     final fragments = [
       for (final part in body.split('@').skip(1))
         part.startsWith('[')
-            ? '@${part.split(']').first}]'
+            ? '@${_bracketed(part)}'
             : '@${part.split(RegExp(r'\s+')).first}',
     ];
     final mentionsRoom = fragments.remove('@room');

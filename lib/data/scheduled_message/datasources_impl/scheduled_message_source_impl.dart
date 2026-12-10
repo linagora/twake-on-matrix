@@ -121,8 +121,7 @@ class ScheduledMessageSourceImpl implements ScheduledMessageSource {
     Map<String, Object?> content,
     DateTime sendAt,
   ) async {
-    final delay = sendAt.difference(_clock()).inMilliseconds;
-    if (delay <= 0) throw const ScheduledMessageTimeInPast();
+    _delayUntil(sendAt);
     final versions = await _client.getVersions(cacheLifetime: Duration.zero);
     if (!_hasDelayedEvents(versions)) {
       throw const ScheduledMessagesUnsupported();
@@ -137,7 +136,7 @@ class ScheduledMessageSourceImpl implements ScheduledMessageSource {
       response = await _client.request(
         RequestType.PUT,
         '$_unstable/rooms/$roomPath/delayed_event/$event',
-        data: {'delay_ms': delay, 'content': content},
+        data: {'delay_ms': _delayUntil(sendAt), 'content': content},
       );
     } on MatrixException catch (exception) {
       if (exception.error != MatrixError.M_UNRECOGNIZED) rethrow;
@@ -145,13 +144,19 @@ class ScheduledMessageSourceImpl implements ScheduledMessageSource {
       response = await _client.request(
         RequestType.PUT,
         '/client/v3/rooms/$roomPath/send/$event',
-        query: {'$_feature.delay': '$delay'},
+        query: {'$_feature.delay': '${_delayUntil(sendAt)}'},
         data: content,
       );
     }
     final delayId = response['delay_id'];
     if (delayId is! String) throw const ScheduledMessageRequestFailed();
     return delayId;
+  }
+
+  int _delayUntil(DateTime sendAt) {
+    final delay = sendAt.difference(_clock()).inMilliseconds;
+    if (delay <= 0) throw const ScheduledMessageTimeInPast();
+    return delay;
   }
 
   Future<T> _guard<T>(

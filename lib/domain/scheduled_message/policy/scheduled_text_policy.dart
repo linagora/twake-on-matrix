@@ -6,8 +6,12 @@ class ScheduledTextPolicy {
 
   final MessageSplitter _splitter;
 
+  static final _emoteCommand = RegExp('^/me ', caseSensitive: false);
+
   void check(String text) {
-    if (text.trim().isEmpty) throw const ScheduledMessageTextEmpty();
+    if (text.replaceFirst(_emoteCommand, '').trim().isEmpty) {
+      throw const ScheduledMessageTextEmpty();
+    }
     if (_splitter.split(text).length > 1) {
       throw const ScheduledMessageTextTooLong();
     }

@@ -136,8 +136,10 @@ void main() {
   late _Database database;
   late Room room;
   late ScheduledMessageSourceImpl source;
+  late DateTime now;
 
   setUp(() {
+    now = _now;
     server = _Server();
     database = _Database();
     client =
@@ -159,7 +161,7 @@ void main() {
       ),
     );
     client.rooms.add(room);
-    source = ScheduledMessageSourceImpl(client, clock: () => _now);
+    source = ScheduledMessageSourceImpl(client, clock: () => now);
   });
 
   void encrypt() => room.setState(
@@ -258,6 +260,34 @@ void main() {
         'room': true,
         'user_ids': [_bob],
       });
+    });
+
+    test('mentions the member a hashed mention names', () async {
+      for (final id in ['@bob1:hs.test', '@bob2:hs.test']) {
+        room.setState(
+          StrippedStateEvent(
+            type: EventTypes.RoomMember,
+            senderId: id,
+            stateKey: id,
+            content: {'membership': 'join', 'displayname': 'Bob Smith'},
+          ),
+        );
+      }
+      final first = room.getMention('@[Bob Smith]');
+      final other = room.getParticipants().firstWhere(
+        (user) => user.displayName == 'Bob Smith' && user.id != first,
+      );
+
+      await schedule(text: 'hi ${other.mention} there');
+
+      final content =
+          server.bodyOf(server.writes.single)['content']!
+              as Map<String, Object?>;
+      expect(other.mention, startsWith('@[Bob Smith]#'));
+      expect(content['m.mentions'], {
+        'user_ids': [other.id],
+      });
+      expect(content['formatted_body'], contains(other.id));
     });
 
     test('keeps the reply and mentions its sender', () async {
@@ -425,6 +455,40 @@ void main() {
         throwsA(isA<ScheduledMessageTimeInPast>()),
       );
       expect(server.writes, isEmpty);
+    });
+
+    test('counts the delay from after the support check', () async {
+      server.onVersions = () => now = now.add(const Duration(seconds: 2));
+
+      await schedule();
+
+      expect(server.bodyOf(server.writes.single)['delay_ms'], 3598000);
+    });
+
+    test('refuses a time that passed during the support check', () async {
+      server.onVersions = () => now = _later;
+
+      await expectLater(schedule(), throwsA(isA<ScheduledMessageTimeInPast>()));
+      expect(server.writes, isEmpty);
+    });
+
+    test('counts the delay again before the send endpoint', () async {
+      server.knowsDelayedEventEndpoint = false;
+      server.onUnrecognized = () => now = now.add(const Duration(seconds: 3));
+
+      await schedule();
+
+      expect(server.writes.last.url.queryParameters, {
+        'org.matrix.msc4140.delay': '3597000',
+      });
+    });
+
+    test('refuses a time that passed before the send endpoint', () async {
+      server.knowsDelayedEventEndpoint = false;
+      server.onUnrecognized = () => now = _later;
+
+      await expectLater(schedule(), throwsA(isA<ScheduledMessageTimeInPast>()));
+      expect(server.writes, hasLength(1));
     });
 
     test('fails when the server answers without a delay id', () async {

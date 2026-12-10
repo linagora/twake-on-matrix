@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/policy/scheduled_text_policy.dart';
@@ -44,5 +46,20 @@ void main() {
       throwsA(isA<ScheduledMessageTextEmpty>()),
     );
     expect(source.calls, isEmpty);
+  });
+
+  for (final text in ['/me ', '/me   ', '/ME \n']) {
+    test('refuses the emote ${jsonEncode(text)} with a blank text', () async {
+      await expectLater(
+        execute(text),
+        throwsA(isA<ScheduledMessageTextEmpty>()),
+      );
+      expect(source.calls, isEmpty);
+    });
+  }
+
+  test('schedules an emote with a text', () async {
+    await execute('/me a');
+    expect(source.calls, [r'schedule /me a $replied']);
   });
 }
