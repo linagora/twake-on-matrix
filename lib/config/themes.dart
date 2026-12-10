@@ -63,53 +63,48 @@ abstract class TwakeThemes {
 
   /// The two themes handed to the `MaterialApp`.
   static ({ThemeData light, ThemeData dark}) buildThemes(
-    BuildContext context, [
-    Color? seed,
-  ]) => (
-    light: buildTheme(context, Brightness.light, seed),
-    dark: buildTheme(context, Brightness.dark, seed),
+    BuildContext context,
+  ) => (
+    light: buildTheme(context, Brightness.light),
+    dark: buildTheme(context, Brightness.dark),
   );
 
-  // Opaque mixes of a colour over paper, as `color-mix(in srgb, X n%, paper)`
-  // in Twake Space Chat. They are not tokens of Twake UI.
-  static const _lightMixes = (
-    primaryContainer: Color(0xFFD2E9FF),
-    secondaryContainer: Color(0xFFE2F0FF),
-    tertiaryContainer: Color(0xFFE0F7F4),
-    errorContainer: Color(0xFFFFE7E9),
-    surfaceHighest: Color(0xFFF7F7F8),
-  );
-  static const _darkMixes = (
-    primaryContainer: Color(0xFF55616E),
-    secondaryContainer: Color(0xFF535D67),
-    tertiaryContainer: Color(0xFF4E6264),
-    errorContainer: Color(0xFF635558),
-    surfaceHighest: Color(0xFF5C5E60),
-  );
+  /// Text of inline code: `warning.main` is 1.7 to 2.1:1 on a bubble in light
+  /// mode, so light mode uses a darker orange (6.2:1 on a received bubble, 5.0:1
+  /// on an own one). Twake Space Chat (`MessageBubble.tsx`) keeps `warning.main`.
+  static Color inlineCodeTextColor(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.light
+      ? const Color(0xFF8A4B00)
+      : TwakeUiColors.of(context).warning.main;
+
+  // Opaque mixes of a token over paper, as `color-mix(in srgb, X n%, paper)`
+  // in Twake Space Chat. `n` is the share of the token; the highest surface is
+  // the hover state layer over paper.
+  static Color _mix(Color token, double percent, Color paper) =>
+      Color.alphaBlend(token.withValues(alpha: percent / 100), paper);
 
   static ColorScheme _colorScheme(Brightness brightness, TwakeUiColors tw) {
     final isLight = brightness == Brightness.light;
-    final mixes = isLight ? _lightMixes : _darkMixes;
     final other = isLight ? TwakeUiColors.dark : TwakeUiColors.light;
     final paper = tw.background.paper;
     return ColorScheme(
       brightness: brightness,
       primary: tw.primary.main,
       onPrimary: tw.primary.contrastText,
-      primaryContainer: mixes.primaryContainer,
+      primaryContainer: _mix(tw.primary.main, isLight ? 18 : 16, paper),
       onPrimaryContainer: isLight ? tw.primary.dark : tw.primary.light,
       inversePrimary: other.primary.main,
       secondary: tw.secondary.main,
       onSecondary: tw.secondary.contrastText,
-      secondaryContainer: mixes.secondaryContainer,
+      secondaryContainer: _mix(tw.primary.main, 12, paper),
       onSecondaryContainer: tw.text.primary,
       tertiary: tw.info.main,
       onTertiary: tw.info.contrastText,
-      tertiaryContainer: mixes.tertiaryContainer,
+      tertiaryContainer: _mix(tw.info.main, 12, paper),
       onTertiaryContainer: tw.text.primary,
       error: tw.error.main,
       onError: tw.error.contrastText,
-      errorContainer: mixes.errorContainer,
+      errorContainer: _mix(tw.error.main, 12, paper),
       onErrorContainer: tw.text.primary,
       surface: tw.background.defaultColor,
       onSurface: tw.text.primary,
@@ -119,7 +114,7 @@ abstract class TwakeThemes {
       surfaceContainerLow: paper,
       surfaceContainer: paper,
       surfaceContainerHigh: paper,
-      surfaceContainerHighest: mixes.surfaceHighest,
+      surfaceContainerHighest: Color.alphaBlend(tw.action.hover, paper),
       onSurfaceVariant: tw.text.secondary,
       outline: tw.border.main,
       outlineVariant: tw.divider,
@@ -131,12 +126,7 @@ abstract class TwakeThemes {
     );
   }
 
-  static ThemeData buildTheme(
-    BuildContext context,
-    Brightness brightness, [
-    Color? seed,
-  ]) {
-    // The user seed of ThemeBuilder is dropped (mapping decision 5).
+  static ThemeData buildTheme(BuildContext context, Brightness brightness) {
     final tw = brightness == Brightness.light
         ? TwakeUiColors.light
         : TwakeUiColors.dark;

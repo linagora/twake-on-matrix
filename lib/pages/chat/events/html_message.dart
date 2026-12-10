@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
@@ -81,7 +82,7 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
           ? WidgetSpan(child: bottomWidgetSpan!)
           : null,
       linkStyle: effectiveLinkStyle,
-      inlineCodeTextColor: tw.warning.main,
+      inlineCodeTextColor: TwakeThemes.inlineCodeTextColor(context),
       inlineCodeBackgroundColor: tw.warning.main.withValues(alpha: 0.12),
       codeBlockBackgroundColor: tw.text.primary.withValues(alpha: 0.06),
       codeBlockBorderColor: tw.divider,
