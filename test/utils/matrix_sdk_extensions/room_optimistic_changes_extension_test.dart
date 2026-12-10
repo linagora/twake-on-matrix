@@ -1,5 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -23,6 +25,8 @@ class _Server extends http.BaseClient {
   String? refuseOnly;
   final List<String> writes = [];
   final Set<String> _deleted = {};
+  Completer<void>? holdNext;
+  final Completer<void> held = Completer();
 
   static final _writePaths = RegExp(
     r'/(tags|pushrules|account_data|read_markers|receipt)(/|$)',
@@ -35,6 +39,12 @@ class _Server extends http.BaseClient {
     }
     final write = '${request.method} ${request.url.path}';
     writes.add(write);
+    final hold = holdNext;
+    if (hold != null) {
+      holdNext = null;
+      held.complete();
+      await hold.future;
+    }
     if (refuse || write.contains(refuseOnly ?? '\u0000')) {
       return _answer(500, '{"errcode":"M_UNKNOWN","error":"down"}');
     }
@@ -440,6 +450,56 @@ void main() {
     });
   });
 
+  group('three changes in flight', () {
+    testWidgets('pin, unpin, pin: first refused, rest accepted, stays pinned', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final changes = [
+        room.favouriteChange(true),
+        room.favouriteChange(false),
+        room.favouriteChange(true),
+      ];
+
+      await tester.runAsync(() async {
+        for (final change in changes) {
+          await change.apply();
+        }
+        server.refuse = true;
+        await changes[0].sendRefused();
+        server.refuse = false;
+        await changes[1].send();
+        await changes[2].send();
+      });
+
+      expect(room.isFavourite, isTrue);
+    });
+
+    testWidgets('unread, read, unread: first refused, rest accepted, unread', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      final changes = [
+        room.unreadChange(),
+        room.readChange(),
+        room.unreadChange(),
+      ];
+
+      await tester.runAsync(() async {
+        for (final change in changes) {
+          await change.apply();
+        }
+        server.refuse = true;
+        await changes[0].sendRefused();
+        server.refuse = false;
+        await changes[1].send();
+        await changes[2].send();
+      });
+
+      expect(room.markedUnread, isTrue);
+    });
+  });
+
   testWidgets('a read whose rollback echo failed lets the next one roll back', (
     tester,
   ) async {
@@ -464,6 +524,39 @@ void main() {
     });
 
     expect(room.markedUnread, isTrue);
+  });
+
+  testWidgets('runOptimistic answers a second run only after the first one', (
+    tester,
+  ) async {
+    final context = await pumpApp(tester);
+    server.refuseOnly = 'PUT';
+
+    await tester.runAsync(() async {
+      final release = server.holdNext = Completer<void>();
+      final first = runOptimistic(
+        context,
+        [room.favouriteChange(true)],
+        client: client,
+        canRetry: () => true,
+      );
+      await server.held.future;
+      final second = runOptimistic(
+        context,
+        [room.favouriteChange(false)],
+        client: client,
+        canRetry: () => true,
+      );
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(server.writes, hasLength(1));
+      release.complete();
+      await Future.wait([first, second]);
+    });
+    await tester.pumpAndSettle();
+
+    expect(server.writes, [startsWith('PUT'), startsWith('DELETE')]);
+    expect(room.isFavourite, isFalse);
+    expect(errorToast(), findsOneWidget);
   });
 
   testWidgets('a retried read rolls back to the counts of the retry', (
