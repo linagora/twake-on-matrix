@@ -241,6 +241,8 @@ void main() {
       );
     }
 
+    late Room shownRoom;
+
     Future<InvitationSelectionController> showPhoneContact(
       WidgetTester tester,
       String matrixId,
@@ -248,6 +250,7 @@ void main() {
       await openInvitation(
         tester,
         setUpRoom: (room) {
+          shownRoom = room;
           room.membership = Membership.invite;
           addMember(room, banned, 'ban');
           addMember(room, member, 'join');
@@ -270,6 +273,23 @@ void main() {
       tester,
     ) async {
       final controller = await showPhoneContact(tester, banned);
+
+      await tester.tap(find.byType(PersonPickerRow));
+      await tester.pump();
+
+      expect(
+        find.textContaining('removed by an administrator'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
+    });
+
+    testWidgets('whenBannedAfterShown_tapExplainsAndStaysUnselected', (
+      tester,
+    ) async {
+      const bannedLater = '@later:server';
+      final controller = await showPhoneContact(tester, bannedLater);
+      addMember(shownRoom, bannedLater, 'ban');
 
       await tester.tap(find.byType(PersonPickerRow));
       await tester.pump();

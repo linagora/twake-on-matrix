@@ -485,7 +485,7 @@ class ContactsSelectionView extends StatelessWidget {
             ),
             enabled: !controller.disabledContactIds.contains(matrixId),
             onTap: () {
-              if (banned) {
+              if (bannedHighlight && !room.canSelectToInvite(matrixId)) {
                 TwakeSnackBar.show(
                   context,
                   L10n.of(context)!.cannotInviteBannedMember,
