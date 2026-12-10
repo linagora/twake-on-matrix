@@ -32,7 +32,7 @@ extension ClientPendingSendsExtension on Client {
       resumed = await Future.wait([
         for (final Room room in rooms)
           sendQueue
-              .enqueue(room.id, () => _sendPending(room))
+              .enqueue(room.id, () => _sendPendingOrLog(room))
               .then((sends) => (roomId: room.id, sends: sends)),
       ]);
     } finally {
@@ -61,7 +61,23 @@ extension ClientPendingSendsExtension on Client {
     }
   }
 
-  Future<List<Future<String?>>> _sendPending(Room room) async {
+  // One room that cannot be sorted must not stop the others.
+  Future<List<Future<String?>>> _sendPendingOrLog(Room room) async {
+    final List<Future<String?>> sends = [];
+    try {
+      await _sendPending(room, sends);
+    } on Exception catch (error, stackTrace) {
+      Logs().e(
+        'ClientPendingSendsExtension::resumePendingSends(): sort failed in '
+        'room ${room.id}',
+        error,
+        stackTrace,
+      );
+    }
+    return sends;
+  }
+
+  Future<void> _sendPending(Room room, List<Future<String?>> sends) async {
     final List<Event> stored = await database.getEventList(
       room,
       onlySending: true,
@@ -76,7 +92,6 @@ extension ClientPendingSendsExtension on Client {
       for (final entry in sorted)
         if (entry.action == action) entry.event,
     ];
-    final List<Future<String?>> sends = [];
     for (final Event event in having(_PendingAction.resend)) {
       sends.add((await _resend(room, event)).done);
     }
@@ -85,7 +100,6 @@ extension ClientPendingSendsExtension on Client {
     for (final Event event in having(_PendingAction.drop)) {
       await event.cancelSend();
     }
-    return sends;
   }
 
   _PendingAction _actionFor(Event event, Room room) {
