@@ -9,6 +9,7 @@ import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_datasource_impl.dart';
 import 'package:twake_chat/domain/exception/spaces/space_exception.dart';
 import 'package:twake_chat/domain/spaces/new_space.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 
 import 'space_datasource_impl_test.mocks.dart';
 
@@ -336,6 +337,41 @@ void main() {
       expect(none.getRoomListEntries(), isEmpty);
       expect(none.getAddableSpaces(), isEmpty);
     });
+  });
+
+  test('getRoomListEntries_whenAChatIsDeleted_keepsItForFolderActionsOnly', () {
+    final room = MockRoom();
+    when(room.id).thenReturn('!deleted:own.org');
+    when(room.membership).thenReturn(Membership.join);
+    when(room.client).thenReturn(client);
+    when(room.summary).thenReturn(RoomSummary.fromJson({}));
+    when(room.getLocalizedDisplayname()).thenReturn('Deleted');
+    when(room.lastEvent).thenReturn(
+      Event(
+        content: {},
+        type: EventTypes.Message,
+        eventId: r'$last',
+        senderId: '@bob:own.org',
+        originServerTs: DateTime.fromMillisecondsSinceEpoch(1),
+        room: Room(id: '!deleted:own.org', client: client),
+      ),
+    );
+    when(client.rooms).thenReturn([room]);
+    when(client.directChats).thenReturn({});
+    when(client.accountData).thenReturn({
+      deletedChatsAccountDataType: BasicEvent(
+        type: deletedChatsAccountDataType,
+        content: {
+          '!deleted:own.org': {'before_ts': 1000},
+        },
+      ),
+    });
+
+    expect(datasource.getRoomListEntries(), isEmpty);
+    expect(
+      datasource.getRoomListEntries(includeDeleted: true).map((e) => e.id),
+      ['!deleted:own.org'],
+    );
   });
 
   group('getAddableSpaces', () {

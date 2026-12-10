@@ -16,6 +16,7 @@ import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
 import 'package:twake_chat/utils/activity/activity_reactions_store.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 
 /// Top-level function for native isolate-based sync response parsing.
 /// Returns a fully constructed [SyncUpdate] since Dart isolates can
@@ -158,7 +159,8 @@ class TwakeClient extends Client
     // room unread.
     roomPreviewLastEvents
       ..removeWhere(CallEventTypes.isCallEvent)
-      ..add(CallEventTypes.callLine);
+      ..add(CallEventTypes.callLine)
+      ..addAll(PollEventTypes.starts);
   }
 
   static bool _hasThreadPrefs(SyncUpdate update) =>

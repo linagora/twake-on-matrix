@@ -6,5 +6,6 @@ class GetRoomListEntriesUseCase {
 
   final SpaceRepository _repository;
 
-  List<RoomListEntry> execute() => _repository.getRoomListEntries();
+  List<RoomListEntry> execute({bool includeDeleted = false}) =>
+      _repository.getRoomListEntries(includeDeleted: includeDeleted);
 }

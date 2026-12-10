@@ -13,7 +13,8 @@ class SpaceRepositoryImpl implements SpaceRepository {
   Stream<int> watchRoomChanges() => _datasource.watchRoomChanges();
 
   @override
-  List<RoomListEntry> getRoomListEntries() => _datasource.getRoomListEntries();
+  List<RoomListEntry> getRoomListEntries({bool includeDeleted = false}) =>
+      _datasource.getRoomListEntries(includeDeleted: includeDeleted);
 
   @override
   SpaceSummary? getSpace(String roomId) => _datasource.getSpace(roomId);
