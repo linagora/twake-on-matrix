@@ -13,6 +13,8 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/sentry_init.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
 import 'package:go_router/go_router.dart';
@@ -150,7 +152,12 @@ Future<void> startGui(ProviderContainer container) async {
     runApp: runApp,
     app: UncontrolledProviderScope(
       container: container,
-      child: TwakeApp(appLockEnabled: pin?.isNotEmpty ?? false),
+      child: TwakeApp(
+        appLockEnabled: pin?.isNotEmpty ?? false,
+        initialThemeMode: ThemeBuilder.storedThemeMode(
+          await SharedPreferences.getInstance(),
+        ),
+      ),
     ),
   );
 }
