@@ -2054,51 +2054,61 @@ void main() {
       });
     });
 
-    testWidgets('an account announced during the last logout says nothing', (
-      tester,
-    ) async {
-      final active = _BootClient('a', userID: '@a:s');
-      final next = _BootClient('b', userID: '@b:s');
-      final contacts = {
-        '@a:s': _HeldContactSync(Completer<void>()),
-        '@b:s': _HeldContactSync(Completer<void>()),
-      };
-      final harness = _Harness(
-        tester,
-        [active, next],
-        overrides: [
-          phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
-          contactSyncServiceProvider.overrideWith(
-            (ref, owner) => contacts[owner]!,
-          ),
-        ],
-      );
-
-      await harness.run(() async {
-        await _recordedSwitch(harness);
-        next.onSessionCleared.add(SessionClearReason.unknownToken);
-        next.onLoginStateChanged.add(LoginState.loggedOut);
-        await _pumpUntil(
-          harness,
-          () => harness.container.read(accountsProvider).accounts.length == 1,
+    testWidgets(
+      'an account the server ended during the last logout is told by the welcome screen',
+      (tester) async {
+        final active = _BootClient('a', userID: '@a:s');
+        final next = _BootClient('b', userID: '@b:s');
+        final contacts = {
+          '@a:s': _HeldContactSync(Completer<void>()),
+          '@b:s': _HeldContactSync(Completer<void>()),
+        };
+        final harness = _Harness(
+          tester,
+          [active, next],
+          overrides: [
+            phonebookResolverProvider.overrideWithValue(
+              _NoopPhonebookResolver(),
+            ),
+            contactSyncServiceProvider.overrideWith(
+              (ref, owner) => contacts[owner]!,
+            ),
+          ],
         );
-        // The last logout has started and still lists its account as active.
-        await _logoutAndWait(harness, active, () => contacts['@a:s']!.clearing);
-        expect(harness.container.read(accountsProvider), isA<Active>());
-        contacts['@b:s']!.held.complete();
-        await tester.pump();
-        await tester.pump();
-        expect(find.textContaining('has ended on the server'), findsNothing);
 
-        contacts['@a:s']!.held.complete();
-        await _pumpUntil(
-          harness,
-          () => harness.container.read(accountsProvider) is! Active,
-        );
-        expect(find.textContaining('has ended on the server'), findsNothing);
-        await harness.unmount();
-      });
-    });
+        await harness.run(() async {
+          await _recordedSwitch(harness);
+          next.onSessionCleared.add(SessionClearReason.unknownToken);
+          next.onLoginStateChanged.add(LoginState.loggedOut);
+          await _pumpUntil(
+            harness,
+            () => harness.container.read(accountsProvider).accounts.length == 1,
+          );
+          // The last logout has started and still lists its account as active.
+          await _logoutAndWait(
+            harness,
+            active,
+            () => contacts['@a:s']!.clearing,
+          );
+          expect(harness.container.read(accountsProvider), isA<Active>());
+          contacts['@b:s']!.held.complete();
+          await tester.pump();
+          await tester.pump();
+          expect(find.textContaining('has ended on the server'), findsNothing);
+
+          contacts['@a:s']!.held.complete();
+          await _pumpUntil(
+            harness,
+            () => harness.container.read(accountsProvider) is! Active,
+          );
+          expect(find.textContaining('has ended on the server'), findsNothing);
+          final welcome = TwakeApp.router.routeInformationProvider.value.uri;
+          expect(welcome.path, '/home/twakeWelcome');
+          expect(welcome.queryParameters['session-ended'], 'true');
+          await harness.unmount();
+        });
+      },
+    );
 
     testWidgets('an account the server soft-logged out is named', (
       tester,

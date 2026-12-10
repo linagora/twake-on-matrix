@@ -834,6 +834,9 @@ class MatrixState extends ConsumerState<Matrix>
   // From the last logout's start until a login, welcome owns the notice.
   bool _lastLogoutStarted = false;
 
+  // Accounts the server ended whose toast is not shown yet.
+  final Set<String> _unannouncedServerEnds = {};
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
     // The app leaves the account on a soft logout, refused token included.
@@ -941,6 +944,9 @@ class MatrixState extends ConsumerState<Matrix>
     bool announce = true,
     bool endedOnServer = false,
   }) async {
+    if (announce && endedOnServer) {
+      _unannouncedServerEnds.add(currentClient.clientName);
+    }
     await _logoutRemovals.remove(
       currentClient.clientName,
       LogoutRemovalPlan(
@@ -996,6 +1002,7 @@ class MatrixState extends ConsumerState<Matrix>
     await _clearContactsOf(loggedOut);
     if (!mounted) return;
     if (_lastLogoutStarted) return;
+    _unannouncedServerEnds.remove(loggedOut.clientName);
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
       TwakeApp.routerKey.currentContext!,
@@ -1858,8 +1865,10 @@ class MatrixState extends ConsumerState<Matrix>
     }
     Sentry.configureScope((scope) => scope.setUser(null));
     await _deletePersistActiveAccount();
+    final sessionEnded = endedOnServer || _unannouncedServerEnds.isNotEmpty;
+    _unannouncedServerEnds.clear();
     await _leaveLoggedInScreens(
-      HomeTwakeWelcomeRoute(sessionEnded: endedOnServer).location,
+      HomeTwakeWelcomeRoute(sessionEnded: sessionEnded).location,
     );
     final accounts = ref.read(accountsProvider);
     if (accounts is Active && accounts.accounts.length == 1) {
