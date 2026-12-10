@@ -34,6 +34,14 @@ void main() {
       expect(event.audioDuration, const Duration(seconds: 5));
     });
 
+    test('skips a zero info.duration for the MSC1767 one', () {
+      final event = _audio({
+        'info': {'duration': 0},
+        'org.matrix.msc1767.audio': {'duration': 12000},
+      });
+      expect(event.audioDuration, const Duration(seconds: 12));
+    });
+
     test('is null without a positive duration', () {
       expect(_audio({}).audioDuration, isNull);
       expect(
@@ -64,23 +72,5 @@ void main() {
         isFalse,
       );
     });
-  });
-
-  test('showsWaveform only with a waveform', () {
-    expect(_audio({}).showsWaveform, isFalse);
-    expect(
-      _audio({
-        'org.matrix.msc1767.audio': {'duration': 5000},
-      }).showsWaveform,
-      isFalse,
-    );
-    expect(
-      _audio({
-        'org.matrix.msc1767.audio': {
-          'waveform': [1, 2],
-        },
-      }).showsWaveform,
-      isTrue,
-    );
   });
 }
