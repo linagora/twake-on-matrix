@@ -357,6 +357,26 @@ void main() {
     }, () => httpClient);
   });
 
+  testWidgets('MxcImage_whenDisposedMidDownload_abortsIt', (tester) async {
+    final events = <String>[];
+    final httpClient = _neverAnsweringClient(events);
+
+    await http.runWithClient(() async {
+      await _pumpHangingImage(tester);
+      await tester.pump();
+      await tester.pump();
+      expect(events, ['send 1']);
+
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(events, ['send 1', 'abort 1']);
+
+      await tester.pump(const Duration(minutes: 1));
+      expect(events, ['send 1', 'abort 1']);
+      expect(queue.activeCount, 0);
+    }, () => httpClient);
+  });
+
   group('MxcImage fade', () {
     const cacheKey = 'mxc://localhost/cached';
 

@@ -107,6 +107,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
   bool isLoadDone = false;
   String? filePath;
   ImageDownloadTicket? _downloadTicket;
+  Completer<void>? _abortDownload;
 
   ImageData? get _imageData {
     final cacheKey = widget.cacheKey;
@@ -226,8 +227,8 @@ class _MxcImageState extends ConsumerState<MxcImage>
   }
 
   // A timeout only stops waiting: the abort closes the stalled connection.
-  static Future<http.Response> _get(Uri uri) async {
-    final abort = Completer<void>();
+  Future<http.Response> _get(Uri uri) async {
+    final abort = _abortDownload = Completer<void>();
     final client = http.Client();
     try {
       final request = http.AbortableRequest(
@@ -240,11 +241,15 @@ class _MxcImageState extends ConsumerState<MxcImage>
           .then(http.Response.fromStream)
           .timeout(_downloadTimeout);
     } on TimeoutException {
-      abort.complete();
+      _abort(abort);
       rethrow;
     } finally {
       client.close();
     }
+  }
+
+  static void _abort(Completer<void>? abort) {
+    if (abort != null && !abort.isCompleted) abort.complete();
   }
 
   bool _notImageOrVideo(MatrixFile matrixFile, Event event) =>
@@ -356,6 +361,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
   @override
   void dispose() {
+    _abort(_abortDownload);
     _releaseDownloadTicket();
     _imageDataNoCache = null;
     super.dispose();
