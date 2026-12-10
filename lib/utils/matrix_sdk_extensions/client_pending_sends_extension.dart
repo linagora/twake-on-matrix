@@ -5,6 +5,9 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension
 /// Knows the transaction ids generated since the app started.
 abstract interface class TransactionIdsOfThisRun {
   bool isOfThisRun(String txid);
+
+  /// Only the resume of pending sends needs them.
+  void forgetTransactionIdsOfThisRun();
 }
 
 extension ClientPendingSendsExtension on Client {
@@ -23,27 +26,34 @@ extension ClientPendingSendsExtension on Client {
   /// keeps one copy of a text it already got. Other sends of a previous run
   /// cannot resume and fail.
   Future<void> resumePendingSends(RoomSendQueueService sendQueue) async {
-    await roomsLoading;
+    final List<({String roomId, List<Future<String?>> sends})> resumed;
+    try {
+      await roomsLoading;
+      resumed = await Future.wait([
+        for (final Room room in rooms)
+          sendQueue
+              .enqueue(room.id, () => _sendPending(room))
+              .then((sends) => (roomId: room.id, sends: sends)),
+      ]);
+    } finally {
+      final Object self = this;
+      if (self is TransactionIdsOfThisRun) {
+        self.forgetTransactionIdsOfThisRun();
+      }
+    }
     await Future.wait([
-      for (final Room room in rooms) _resumePendingSends(room, sendQueue),
+      for (final room in resumed) _awaitSends(room.roomId, room.sends),
     ]);
   }
 
-  Future<void> _resumePendingSends(
-    Room room,
-    RoomSendQueueService sendQueue,
-  ) async {
-    final List<Future<String?>> sends = await sendQueue.enqueue(
-      room.id,
-      () => _sendPending(room),
-    );
+  Future<void> _awaitSends(String roomId, List<Future<String?>> sends) async {
     for (final Future<String?> send in sends) {
       try {
         await send;
       } on Exception catch (error, stackTrace) {
         Logs().e(
           'ClientPendingSendsExtension::resumePendingSends(): send failed in '
-          'room ${room.id}',
+          'room $roomId',
           error,
           stackTrace,
         );

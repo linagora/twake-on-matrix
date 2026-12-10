@@ -421,6 +421,17 @@ void main() {
     expect(client.isOfThisRun('from-a-previous-run'), isFalse);
   });
 
+  test('stops keeping the transaction ids of this run once told to', () {
+    final TwakeClient client = _OwnClient();
+    final String before = client.generateUniqueTransactionId();
+
+    client.forgetTransactionIdsOfThisRun();
+    final String after = client.generateUniqueTransactionId();
+
+    expect(client.isOfThisRun(before), isFalse);
+    expect(client.isOfThisRun(after), isFalse);
+  });
+
   group('logout and the HTTP session in the keychain', () {
     late Map<String, String> store;
     late TwakeClient client;

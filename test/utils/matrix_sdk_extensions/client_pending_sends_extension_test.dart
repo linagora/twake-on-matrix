@@ -20,9 +20,13 @@ import 'client_pending_sends_extension_test.mocks.dart';
 ])
 class _Client extends MockClient implements TransactionIdsOfThisRun {
   final Set<String> ofThisRun = {};
+  bool forgotten = false;
 
   @override
-  bool isOfThisRun(String txid) => ofThisRun.contains(txid);
+  bool isOfThisRun(String txid) => !forgotten && ofThisRun.contains(txid);
+
+  @override
+  void forgetTransactionIdsOfThisRun() => forgotten = true;
 }
 
 void main() {
@@ -162,6 +166,22 @@ void main() {
     // Assert
     expect(sentTxids, equals(['captionEdit']));
     verifyNever(client.handleSync(any));
+  });
+
+  test('should forget the transaction ids of this run once the pending '
+      'sends are sorted, while the resent texts still wait', () async {
+    // Arrange
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('pending')]);
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, equals(['pending']));
+    expect(client.forgotten, isTrue);
   });
 
   test('should drop, not resend, a pending send of a previous run that '
