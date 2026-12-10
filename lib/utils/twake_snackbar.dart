@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
@@ -18,6 +20,8 @@ class TwakeSnackBarStyle {
 }
 
 class TwakeSnackBar {
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _latest;
+
   static void showError(
     BuildContext context,
     String message, {
@@ -36,7 +40,21 @@ class TwakeSnackBar {
     );
   }
 
-  static void show(
+  /// Takes [toast] off the screen or out of the queue, unless a later toast
+  /// already replaced it.
+  static void dismiss(
+    ScaffoldMessengerState messenger,
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast,
+  ) {
+    // Without animations this rebuilds at once, which a locked tree refuses.
+    scheduleMicrotask(() {
+      if (messenger.mounted && identical(toast, _latest)) {
+        messenger.clearSnackBars();
+      }
+    });
+  }
+
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(
     BuildContext context,
     String message, {
     Duration? duration,
@@ -61,7 +79,7 @@ class TwakeSnackBar {
     );
 
     messenger.clearSnackBars();
-    messenger.showSnackBar(
+    return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
         padding: EdgeInsets.zero,

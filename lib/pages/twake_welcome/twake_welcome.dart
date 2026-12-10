@@ -10,6 +10,7 @@ import 'package:twake_chat/pages/twake_welcome/twake_welcome_view.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
@@ -37,7 +38,9 @@ class TwakeWelcomeArg extends Equatable {
 class TwakeWelcome extends ConsumerStatefulWidget {
   final TwakeWelcomeArg? arg;
 
-  const TwakeWelcome({super.key, this.arg});
+  final bool sessionEnded;
+
+  const TwakeWelcome({super.key, this.arg, this.sessionEnded = false});
 
   @override
   ConsumerState<TwakeWelcome> createState() => TwakeWelcomeController();
@@ -73,10 +76,57 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
   void initState() {
     super.initState();
     _sessions = ref.read(loginSessionsProvider);
+    if (widget.sessionEnded) _showSessionEndedAfterFrame();
+  }
+
+  @override
+  void didUpdateWidget(TwakeWelcome oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sessionEnded && !oldWidget.sessionEnded) {
+      _showSessionEndedAfterFrame();
+    }
+  }
+
+  void _showSessionEndedAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showSessionEnded();
+    });
+  }
+
+  late ScaffoldMessengerState _messenger;
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _sessionEndedToast;
+
+  void _showSessionEnded() {
+    final l10n = L10n.of(context)!;
+    final toast = TwakeSnackBar.show(
+      context,
+      l10n.sessionEndedOnServer,
+      kind: TwakeToastKind.error,
+      action: TwakeToastAction(
+        label: l10n.signIn,
+        onPressed: () {
+          if (!mounted) return;
+          if (AppConfig.isSaasPlatForm) {
+            onClickSignIn();
+          } else {
+            goToHomeserverPicker();
+          }
+        },
+      ),
+    );
+    _messenger = ScaffoldMessenger.of(context);
+    _sessionEndedToast = toast;
+    unawaited(
+      toast.closed.then((_) {
+        if (identical(_sessionEndedToast, toast)) _sessionEndedToast = null;
+      }),
+    );
   }
 
   @override
   void dispose() {
+    final toast = _sessionEndedToast;
+    if (toast != null) TwakeSnackBar.dismiss(_messenger, toast);
     // Leaving the welcome screen drops a login client that did not log in.
     unawaited(_sessions.discardPending());
     super.dispose();
