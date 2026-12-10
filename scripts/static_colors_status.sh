@@ -50,7 +50,7 @@ metric() {
   local ref="$1"
   case "$2" in
     design_system_colors) count "$ref" "$DS_PATTERN" lib "${EXCLUDES[@]}" | wc -l | tr -d ' ' ;;
-    hard_coded_colors) count "$ref" 'Colors\.(?!transparent\b)[a-z][A-Za-z0-9]*|Color\(0x|Color\.from(ARGB|RGBO)\(' lib "${EXCLUDES[@]}" "${ALLOWED[@]}" | wc -l | tr -d ' ' ;;
+    hard_coded_colors) count "$ref" '\bColors\.(?!transparent\b)[a-z][A-Za-z0-9]*|Color\(0x|Color\.from(ARGB|RGBO)\(' lib "${EXCLUDES[@]}" "${ALLOWED[@]}" | wc -l | tr -d ' ' ;;
   esac
 }
 
