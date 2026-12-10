@@ -195,4 +195,11 @@ void main() {
     expect(find.text('Saved messages'), findsOneWidget);
     expect(find.byIcon(Icons.bookmark_outline), findsOneWidget);
   });
+
+  test('openSavedMessages_afterDispose_doesNothing', () {
+    final controller = NewPrivateChatScreenState();
+    addTearDown(controller.disposeContactsMixin);
+
+    expect(controller.openSavedMessages, returnsNormally);
+  });
 }
