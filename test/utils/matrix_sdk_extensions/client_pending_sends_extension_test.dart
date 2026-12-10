@@ -40,8 +40,9 @@ void main() {
     String msgtype = MessageTypes.Text,
     String type = EventTypes.Message,
     DateTime? sentAt,
+    Map<String, Object?>? relatesTo,
   }) => Event(
-    content: {'msgtype': msgtype, 'body': txid},
+    content: {'msgtype': msgtype, 'body': txid, 'm.relates_to': ?relatesTo},
     type: type,
     eventId: txid,
     senderId: me,
@@ -135,6 +136,31 @@ void main() {
     await pumpEventQueue();
 
     // Assert
+    verifyNever(client.handleSync(any));
+  });
+
+  test('should send a pending caption edit again: it has no file to '
+      'upload', () async {
+    // Arrange
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored(
+          'captionEdit',
+          msgtype: MessageTypes.Image,
+          relatesTo: {
+            'rel_type': RelationshipTypes.edit,
+            'event_id': r'$image',
+          },
+        ),
+      ],
+    );
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, equals(['captionEdit']));
     verifyNever(client.handleSync(any));
   });
 
