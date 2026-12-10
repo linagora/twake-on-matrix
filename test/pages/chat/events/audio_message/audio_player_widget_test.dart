@@ -1,5 +1,7 @@
 // #1590: an audio file shows its name, duration and size, and a seekable bar
 // while it is the current audio; a voice message seeks from its waveform.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -55,6 +57,14 @@ class _Player extends Fake implements AudioPlayer {
   Duration position;
 
   final seeks = <Duration?>[];
+
+  final stopped = Completer<void>();
+
+  @override
+  Future<void> stop() => stopped.future;
+
+  @override
+  Future<void> dispose() async {}
 
   Duration? get seekedTo => seeks.lastOrNull;
 
@@ -279,6 +289,31 @@ void main() {
       ..voiceMessageEvent.value = event
       ..currentAudioStatus.value = AudioPlayerStatus.downloading;
     await pump(tester, event);
+
+    expect(find.textContaining('05:00'), findsNothing);
+  });
+
+  testWidgets('starting another audio does not show the previous duration', (
+    tester,
+  ) async {
+    final event = _audio(room, 'nodur', {
+      'body': 'no_duration.mp3',
+      'info': {'mimetype': 'audio/mpeg', 'size': _size},
+    });
+    play(
+      _file(room),
+      _Player(duration: const Duration(minutes: 5), position: Duration.zero),
+    );
+    await pump(tester, event);
+
+    unawaited(
+      playVoiceMessage(
+        tester.element(find.byType(AudioPlayerWidget)),
+        matrix,
+        event,
+      ),
+    );
+    await tester.pump();
 
     expect(find.textContaining('05:00'), findsNothing);
   });

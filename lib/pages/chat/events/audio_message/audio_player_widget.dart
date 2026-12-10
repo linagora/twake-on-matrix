@@ -71,12 +71,12 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
   await matrix.audioPlayer.dispose();
   late File file;
 
-  matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   try {
     final matrixFile = await event.downloadAndDecryptAttachment();
 
