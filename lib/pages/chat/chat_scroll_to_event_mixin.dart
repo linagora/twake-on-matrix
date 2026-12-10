@@ -196,10 +196,7 @@ extension ChatScrollToEventMixin on ChatController {
     return _rowKey(request.eventId).currentContext != null;
   }
 
-  bool get _isChatEventListReady {
-    return timeline != null &&
-        openingChatViewStateNotifier.value is ViewEventListSuccess;
-  }
+  bool get _isChatEventListReady => showsEventList;
 
   /// Finite [localToGlobal] dy relative to the scroll viewport.
   ///
@@ -276,10 +273,13 @@ extension ChatScrollToEventMixin on ChatController {
     rebuildChatForJump();
     await loadTimelineFuture;
     if (!mounted || !_isJumpCurrent(request)) return;
-    // ChatEventList is gated on ViewEventListSuccess. Opening-room
+    // ChatEventList is gated on showsEventList. Opening-room
     // `_tryRequestHistory` may still be Loading — force Success so rows
-    // (and GlobalObjectKeys) can mount for the jump.
-    _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
+    // (and GlobalObjectKeys) can mount for the jump. A room that could not
+    // refresh keeps its banner.
+    if (openingChatViewStateNotifier.value is! ViewEventListFailure) {
+      _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
+    }
     rebuildChatForJump();
     await SchedulerBinding.instance.endOfFrame;
     await SchedulerBinding.instance.endOfFrame;

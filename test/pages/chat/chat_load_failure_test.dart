@@ -3,7 +3,8 @@ import 'dart:io' show File;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncData, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
@@ -23,6 +24,8 @@ import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_loading_view.dart';
+import 'package:twake_chat/domain/connection/entities/connection_loss.dart';
+import 'package:twake_chat/providers/connection_loss_provider.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -61,6 +64,15 @@ class _Room extends Room {
   @override
   Membership get membership => Membership.join;
 
+  String unreadFrom = '';
+
+  @override
+  String get fullyRead => unreadFrom;
+
+  @override
+  Event? get lastEvent =>
+      unreadFrom.isEmpty ? super.lastEvent : _message(this, r'$first', 'Hello');
+
   @override
   Future<Timeline> getTimeline({
     void Function(int index)? onChange,
@@ -73,14 +85,21 @@ class _Room extends Room {
   }) => load(this, onUpdate);
 }
 
-/// One cached message; older ones come from [history], from the server.
+/// Older messages come from [history], from the server.
 class _Timeline extends Timeline {
-  _Timeline(Room room, void Function()? onUpdate, {this.history})
-    : super(
-        room: room,
-        chunk: TimelineChunk(events: [_message(room, r'$first', 'Hello')]),
-        onUpdate: onUpdate,
-      );
+  _Timeline(
+    Room room,
+    void Function()? onUpdate, {
+    this.history,
+    bool cached = true,
+    List<Event>? events,
+  }) : super(
+         room: room,
+         chunk: TimelineChunk(
+           events: events ?? [if (cached) _message(room, r'$first', 'Hello')],
+         ),
+         onUpdate: onUpdate,
+       );
 
   final Future<void>? history;
 
@@ -180,7 +199,10 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> openChat(WidgetTester tester) async {
+  Future<void> openChat(
+    WidgetTester tester, {
+    ConnectionLoss loss = ConnectionLoss.none,
+  }) async {
     final router = GoRouter(
       routes: [
         GoRoute(
@@ -192,7 +214,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [activeMatrixClientProvider.overrideWithValue(client)],
+        overrides: [
+          activeMatrixClientProvider.overrideWithValue(client),
+          connectionLossProvider.overrideWithValue(AsyncData(loss)),
+        ],
         child: Provider<MatrixState>.value(
           value: _FakeMatrix(client),
           child: Builder(
@@ -218,7 +243,26 @@ void main() {
   L10n l10n(WidgetTester tester) => L10n.of(tester.element(find.byType(Chat)))!;
 
   Finder retryButton(WidgetTester tester) =>
-      find.widgetWithText(LinagoraButton, l10n(tester).retry);
+      find.widgetWithText(LinagoraButton, l10n(tester).retry).hitTestable();
+
+  Finder refreshBanner(WidgetTester tester) =>
+      find.text(l10n(tester).chatCouldNotBeRefreshed).hitTestable();
+
+  ChatController controller(WidgetTester tester) =>
+      tester.state<ChatController>(find.byType(Chat));
+
+  Future<Completer<void>> openStuckOnHistory(
+    WidgetTester tester, {
+    ConnectionLoss loss = ConnectionLoss.none,
+  }) async {
+    final history = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: history.future);
+    await openChat(tester, loss: loss);
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    return history;
+  }
 
   testWidgets('a room that cannot load says a connection is needed and offers '
       'Retry', (tester) async {
@@ -246,7 +290,8 @@ void main() {
     await closeChat(tester);
   });
 
-  testWidgets('a room still loading after 30 s offers Retry', (tester) async {
+  testWidgets('a room still loading after 30 s keeps its cached messages '
+      'under a Retry banner', (tester) async {
     final history = Completer<void>();
     client.room.load = (room, onUpdate) async =>
         _Timeline(room, onUpdate, history: history.future);
@@ -257,8 +302,140 @@ void main() {
     expect(retryButton(tester), findsNothing);
 
     await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
     expect(find.byType(ChatLoadingView), findsNothing);
-    expect(find.text(l10n(tester).chatLoadingTooLong), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(refreshBanner(tester), findsOneWidget);
+    expect(retryButton(tester), findsOneWidget);
+    expect(find.text(l10n(tester).chatNeedsConnection), findsNothing);
+
+    history.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(refreshBanner(tester), findsNothing);
+    await closeChat(tester);
+  });
+
+  testWidgets('Retry from the banner keeps the cached messages while it '
+      'reloads', (tester) async {
+    final firstHistory = await openStuckOnHistory(tester);
+    final retryHistory = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: retryHistory.future);
+
+    await tester.tap(retryButton(tester));
+    await tester.pump();
+    await tester.pump();
+
+    expect(refreshBanner(tester), findsNothing);
+    expect(find.byType(ChatLoadingView), findsNothing);
+    expect(find.text('Hello'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    expect(refreshBanner(tester), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+
+    firstHistory.complete();
+    retryHistory.complete();
+    await closeChat(tester);
+  });
+
+  testWidgets('the banner stays hidden while the connection is lost', (
+    tester,
+  ) async {
+    final history = await openStuckOnHistory(
+      tester,
+      loss: ConnectionLoss.server,
+    );
+
+    expect(find.text('Hello'), findsOneWidget);
+    expect(refreshBanner(tester), findsNothing);
+
+    history.complete();
+    await closeChat(tester);
+  });
+
+  testWidgets('a jump to an off-screen cached message works under the '
+      'banner', (tester) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final history = Completer<void>();
+    client.room.load = (room, onUpdate) async => _Timeline(
+      room,
+      onUpdate,
+      history: history.future,
+      events: [
+        for (var i = 0; i < 25; i++) _message(room, '\$m$i', 'Message $i'),
+      ],
+    );
+    await openChat(tester);
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump();
+    expect(refreshBanner(tester), findsOneWidget);
+    expect(find.text('Message 24'), findsNothing);
+
+    unawaited(controller(tester).scrollToEventIdAndHighlight(r'$m24'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(controller(tester).highlightedEventIdNotifier.value, r'$m24');
+    expect(refreshBanner(tester), findsOneWidget);
+
+    history.complete();
+    await closeChat(tester);
+  });
+
+  testWidgets('a jump that reloads around a message keeps the banner', (
+    tester,
+  ) async {
+    final history = await openStuckOnHistory(tester);
+    client.room.load = (room, onUpdate) async => _Timeline(
+      room,
+      onUpdate,
+      history: history.future,
+      events: [_message(room, r'$far', 'Far away')],
+    );
+
+    unawaited(controller(tester).scrollToEventIdAndHighlight(r'$far'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.text('Far away'), findsOneWidget);
+    expect(refreshBanner(tester), findsOneWidget);
+
+    history.complete();
+    await closeChat(tester);
+  });
+
+  testWidgets('a room opened on unread does not move the cached list when '
+      'history arrives after the banner', (tester) async {
+    client.room.unreadFrom = r'$older';
+    final history = await openStuckOnHistory(tester);
+    expect(refreshBanner(tester), findsOneWidget);
+
+    history.complete();
+    await tester.idle();
+
+    expect(controller(tester).isOpeningOnUnread, isFalse);
+    await closeChat(tester);
+  });
+
+  testWidgets('a room with nothing cached still loading after 30 s shows the '
+      'failure view', (tester) async {
+    final history = Completer<void>();
+    client.room.load = (room, onUpdate) async =>
+        _Timeline(room, onUpdate, history: history.future, cached: false);
+    await openChat(tester);
+
+    await tester.pump(const Duration(seconds: 30));
+
+    expect(find.byType(ChatLoadingView), findsNothing);
+    expect(find.text(l10n(tester).chatNeedsConnection), findsOneWidget);
+    expect(refreshBanner(tester), findsNothing);
     expect(retryButton(tester), findsOneWidget);
 
     history.complete();
@@ -273,12 +450,12 @@ void main() {
     addTearDown(tester.view.reset);
     final firstHistory = Completer<void>();
     client.room.load = (room, onUpdate) async =>
-        _Timeline(room, onUpdate, history: firstHistory.future);
+        _Timeline(room, onUpdate, history: firstHistory.future, cached: false);
     await openChat(tester);
     await tester.pump(const Duration(seconds: 30));
     final retryHistory = Completer<void>();
     client.room.load = (room, onUpdate) async =>
-        _Timeline(room, onUpdate, history: retryHistory.future);
+        _Timeline(room, onUpdate, history: retryHistory.future, cached: false);
     await tester.tap(retryButton(tester));
     await tester.pump();
 
@@ -291,7 +468,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byType(ChatLoadingView), findsNothing);
-    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text(l10n(tester).chatNeedsConnection), findsNothing);
     await closeChat(tester);
   });
 
