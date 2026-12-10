@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:twake_chat/data/drive/datasources_impl/drive_file_download_source_impl.dart';
 import 'package:twake_chat/utils/stream_list_int_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
@@ -76,7 +77,7 @@ extension MatrixFileExtension on MatrixFile {
     await Share.shareXFiles(
       [XFile.fromData(bytes, name: name, mimeType: mimeType)],
       // XFile.fromData drops its name on mobile.
-      fileNameOverrides: [name],
+      fileNameOverrides: [DriveFileDownloadSourceImpl.safeName(name)],
       sharePositionOrigin: context.sharePositionOrigin,
     );
     return;
