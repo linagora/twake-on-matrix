@@ -76,22 +76,6 @@ class _Client extends Client {
 
   @override
   Room? getRoomById(String id) => id == _roomId ? room : null;
-
-  @override
-  Future<void> postReceipt(
-    String roomId,
-    ReceiptType receiptType,
-    String eventId, {
-    String? threadId,
-  }) async {}
-
-  @override
-  Future<void> setReadMarker(
-    String roomId, {
-    String? mFullyRead,
-    String? mRead,
-    String? mReadPrivate,
-  }) async {}
 }
 
 class _Room extends Room {
@@ -106,23 +90,15 @@ class _Room extends Room {
   final slowLookup = Completer<void>();
 
   @override
-  Future<void> setReadMarker(
-    String? eventId, {
-    String? mRead,
-    bool? public,
-  }) async {}
-
-  @override
   Future<Event?> getEventById(String eventID) async {
     lookedUp.add(eventID);
     if (eventID.startsWith(r'$gone')) throw Exception('offline');
     if (eventID.startsWith(r'$slow')) await slowLookup.future;
-    return _message(
-      this,
+    return _Message(
       eventID,
       'Elsewhere',
       eventID.startsWith(r'$old') ? _beforeTs - 1 : _beforeTs + 1,
-    );
+    ).toEvent(this);
   }
 
   @override
@@ -140,9 +116,13 @@ class _Room extends Room {
       room: this,
       chunk: TimelineChunk(
         events: [
-          _message(this, r'$new', _after, _beforeTs + 1),
-          _message(this, r'$old', _before, _beforeTs),
-          _message(this, r'$marker', 'Read up to here', _beforeTs - 2),
+          const _Message(r'$new', _after, _beforeTs + 1).toEvent(this),
+          const _Message(r'$old', _before, _beforeTs).toEvent(this),
+          const _Message(
+            r'$marker',
+            'Read up to here',
+            _beforeTs - 2,
+          ).toEvent(this),
         ],
       ),
       onUpdate: onUpdate,
@@ -163,14 +143,24 @@ class _Timeline extends Timeline {
   }) async => (room as _Room).historyRequests++;
 }
 
-Event _message(Room room, String id, String body, int ts) => Event(
-  content: {'body': body, 'msgtype': MessageTypes.Text},
-  type: EventTypes.Message,
-  eventId: id,
-  senderId: '@bob:example.org',
-  originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
-  room: room,
-);
+class _Message {
+  const _Message(this.id, this.body, this.ts);
+
+  final String id;
+
+  final String body;
+
+  final int ts;
+
+  Event toEvent(Room room) => Event(
+    content: {'body': body, 'msgtype': MessageTypes.Text},
+    type: EventTypes.Message,
+    eventId: id,
+    senderId: '@bob:example.org',
+    originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
+    room: room,
+  );
+}
 
 class _FakeMatrix extends Fake implements MatrixState {
   _FakeMatrix(this.client);
