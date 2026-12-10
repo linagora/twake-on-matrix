@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/config/app_grid_config/app_grid_errors.dart';
 import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/app_grid/app_grid_datasource.provider.dart';
 import 'package:twake_chat/domain/app_grid/exceptions/app_grid_exception.dart';
@@ -42,7 +43,9 @@ void main() {
     () async {
       // Arrange
       final datasource = MockAppGridDatasource();
-      when(datasource.getApplications()).thenThrow(StateError('missing'));
+      when(
+        datasource.getApplications(),
+      ).thenThrow(ConfigurationNotFoundError());
       final container = createContainer(
         overrides: [appGridDatasourceProvider.overrideWithValue(datasource)],
       );
@@ -59,4 +62,21 @@ void main() {
       );
     },
   );
+
+  test('execute_whenDatasourceThrowsError_letsTheErrorThrough', () async {
+    // Arrange
+    final datasource = MockAppGridDatasource();
+    when(datasource.getApplications()).thenThrow(TypeError());
+    final container = createContainer(
+      overrides: [appGridDatasourceProvider.overrideWithValue(datasource)],
+    );
+
+    // Act
+    final result = container
+        .read(getAppGridApplicationsUseCaseProvider)
+        .execute();
+
+    // Assert
+    await expectLater(result, throwsA(isA<TypeError>()));
+  });
 }

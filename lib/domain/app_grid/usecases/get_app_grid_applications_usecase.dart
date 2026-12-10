@@ -10,7 +10,7 @@ final class GetAppGridApplicationsUseCase {
   Future<LinagoraApplications> execute() async {
     try {
       return await _repository.getApplications();
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Error.throwWithStackTrace(GetAppGridApplicationsException(e), s);
     }
   }

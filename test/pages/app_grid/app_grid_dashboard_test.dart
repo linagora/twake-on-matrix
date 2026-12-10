@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/config/app_grid_config/app_grid_errors.dart';
 import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/app_grid/app_grid_datasource.provider.dart';
 import 'package:twake_chat/domain/model/app_grid/linagora_applications.dart';
@@ -76,7 +77,7 @@ void main() {
 
   testWidgets('tapGridButton_whenLoadFails_showsNoOverlay', (tester) async {
     // Arrange
-    when(datasource.getApplications()).thenThrow(StateError('missing'));
+    when(datasource.getApplications()).thenThrow(ConfigurationNotFoundError());
     await pumpDashboard(tester);
 
     // Act

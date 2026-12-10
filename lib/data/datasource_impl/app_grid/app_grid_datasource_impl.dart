@@ -17,7 +17,7 @@ final class AppGridDatasourceImpl implements AppGridDatasource {
         AppConfig.appGridConfigurationPath,
         AppGridConfigurationParser(),
       );
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().e('AppGridDatasourceImpl::getApplications() failed', e, s);
       rethrow;
     }

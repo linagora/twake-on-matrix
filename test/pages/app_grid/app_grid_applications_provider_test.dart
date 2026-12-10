@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/config/app_grid_config/app_grid_errors.dart';
 import 'package:twake_chat/data/datasource/app_grid/app_grid_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/app_grid/app_grid_datasource.provider.dart';
 import 'package:twake_chat/domain/app_grid/exceptions/app_grid_exception.dart';
@@ -37,7 +38,7 @@ void main() {
 
   test('build_whenDatasourceFails_exposesTypedError', () async {
     // Arrange
-    when(datasource.getApplications()).thenThrow(StateError('missing'));
+    when(datasource.getApplications()).thenThrow(ConfigurationNotFoundError());
     container.listen(appGridApplicationsProvider, (_, _) {});
 
     // Act
