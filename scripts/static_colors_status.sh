@@ -30,18 +30,18 @@ METRICS=(design_system_colors hard_coded_colors)
 label() {
   case "$1" in
     design_system_colors) echo '`LinagoraSysColors` / `LinagoraRefColors` / `LinagoraStateLayer` / `LinagoraHoverStyle` reads, and baked-colour style classes (`ListItemStyle`…)' ;;
-    hard_coded_colors) echo '`Colors.white` or `Colors.black`, `Color(0x…)`, `Color.fromARGB` or `fromRGBO`' ;;
+    hard_coded_colors) echo 'named `Colors.…` (not `transparent`), `Color(0x…)`, `Color.fromARGB` or `fromRGBO`' ;;
   esac
 }
 
-# `git grep` exits 1 when nothing matches: that is a count of zero.
+# Perl patterns (`-P`) for the lookahead. `git grep` exits 1 when nothing matches: that is a count of zero.
 count() {
   local ref="$1" pattern="$2" status=0
   shift 2
   if [ -n "$ref" ]; then
-    git grep -hE "$pattern" "$ref" -- "$@" || status=$?
+    git grep -hP "$pattern" "$ref" -- "$@" || status=$?
   else
-    git grep -hE "$pattern" -- "$@" || status=$?
+    git grep -hP "$pattern" -- "$@" || status=$?
   fi
   [ "$status" -le 1 ]
 }
@@ -50,7 +50,7 @@ metric() {
   local ref="$1"
   case "$2" in
     design_system_colors) count "$ref" "$DS_PATTERN" lib "${EXCLUDES[@]}" | wc -l | tr -d ' ' ;;
-    hard_coded_colors) count "$ref" 'Colors\.(white|black)[0-9]*|Color\(0x|Color\.from(ARGB|RGBO)\(' lib "${EXCLUDES[@]}" "${ALLOWED[@]}" | wc -l | tr -d ' ' ;;
+    hard_coded_colors) count "$ref" 'Colors\.(?!transparent\b)[a-z][A-Za-z0-9]*|Color\(0x|Color\.from(ARGB|RGBO)\(' lib "${EXCLUDES[@]}" "${ALLOWED[@]}" | wc -l | tr -d ' ' ;;
   esac
 }
 
