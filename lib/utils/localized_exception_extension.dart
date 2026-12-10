@@ -14,11 +14,12 @@ extension LocalizedExceptionExtension on Object {
   String toLocalizedString(BuildContext context) {
     final l10n = L10n.of(context)!;
     final self = this;
-    if (self is InvalidGroupNameException) {
-      return l10n.thisFieldCannotBeBlank;
-    }
     if (self is GroupInfoException) {
-      return self.cause.toLocalizedString(context);
+      return switch (self) {
+        InvalidGroupNameException() => l10n.thisFieldCannotBeBlank,
+        SaveGroupInfoException() || EnableGroupEncryptionException() =>
+          self.cause.toLocalizedString(context),
+      };
     }
     if (self is FileTooBigMatrixException) {
       return l10n.fileIsTooBigForServer;
