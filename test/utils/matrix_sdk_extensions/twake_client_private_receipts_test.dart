@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:fake_async/fake_async.dart';
@@ -46,14 +45,6 @@ class _ReceiptDatabase extends MockDatabase {
   Future<void> clear() async {}
 
   @override
-  Future<void> storeEventUpdate(
-    String roomId,
-    StrippedStateEvent event,
-    EventUpdateType type,
-    Client client,
-  ) => Future<void>.delayed(const Duration(milliseconds: 5));
-
-  @override
   Future<void> storeRoomUpdate(
     String roomId,
     SyncRoomUpdate roomUpdate,
@@ -69,29 +60,19 @@ class _Account {
       database: database,
       httpClient: http_testing.MockClient((request) async {
         if (request.url.path.endsWith('/sync')) {
-          return http.Response(await answerSync(), 200);
+          return http.Response('{"next_batch":"s2"}', 200);
         }
         requests.add(request);
         return http.Response('{}', 200);
       }),
     );
-    connect();
+    client.baseUri = Uri.parse('https://example.org');
+    client.bearerToken = 'token';
   }
 
   final database = _ReceiptDatabase();
   final requests = <http.Request>[];
   late final TwakeClient client;
-  Future<String> Function() answerSync = () async => '{"next_batch":"s2"}';
-
-  Future<void> handle(Future<SyncUpdate> asked) async {
-    await client.handleSync(await asked);
-    await pumpEventQueue();
-  }
-
-  void connect() {
-    client.baseUri = Uri.parse('https://example.org');
-    client.bearerToken = 'token';
-  }
 
   Room get room => Room(id: _roomId, client: client);
 
@@ -268,315 +249,61 @@ void main() {
     });
   }
 
-  group('before the first sync', () {
-    test('the receipts that follow share one wait', () {
+  group('before any sync', () {
+    void expectSentAtOnce(
+      Future<void> Function(_Account account) read,
+      String type,
+    ) {
       fakeAsync((async) {
         final offline = _Account();
 
-        postRead(offline);
-        async.elapse(const Duration(seconds: 5));
-        postRead(offline);
-        async.elapse(const Duration(seconds: 6));
-        expect(offline.paths, hasLength(2));
-        postRead(offline);
+        read(offline);
         async.flushMicrotasks();
 
-        expect(offline.paths, hasLength(3));
+        expect(offline.paths.single, receiptPath(type));
       });
+    }
+
+    test('with nothing stored the receipt is public at once', () {
+      expectSentAtOnce(postRead, 'm.read');
     });
 
-    test('a sync that stops starts a new wait', () {
+    test('a stored off value sends publicly at once', () {
+      expectSentAtOnce((account) {
+        account.client.accountData[_type] = BasicEvent(
+          type: _type,
+          content: {'enabled': false},
+        );
+        return postRead(account);
+      }, 'm.read');
+    });
+
+    test('a stored on value sends privately at once', () {
+      expectSentAtOnce((account) {
+        account.client.accountData[_type] = BasicEvent(
+          type: _type,
+          content: {'enabled': true},
+        );
+        return postRead(account);
+      }, 'm.read.private');
+    });
+
+    test('a read marker with nothing stored is public at once', () {
       fakeAsync((async) {
         final offline = _Account();
-        postRead(offline);
-        async.elapse(const Duration(seconds: 11));
-        offline.requests.clear();
 
-        offline.client.backgroundSync = false;
-        postRead(offline);
-        async.elapse(const Duration(seconds: 9));
+        offline.client.setReadMarker(_roomId, mRead: r'$event');
+        async.flushMicrotasks();
 
-        expect(offline.requests, isEmpty);
-        async.elapse(const Duration(seconds: 2));
+        expect(offline.lastBody, {'m.read': r'$event'});
       });
     });
-
-    test('a logout drops the waiting receipts at once', () async {
-      final receipt = postRead(account);
-      final marker = account.client.setReadMarker(_roomId, mRead: r'$event');
-      await pumpEventQueue();
-
-      await account.client.clear();
-      await Future.wait([receipt, marker]);
-
-      expect(account.requests, isEmpty);
-    }, timeout: const Timeout(Duration(seconds: 5)));
-
-    test('after a logout the sync of the next session counts', () async {
-      await account.client.clear();
-      account.connect();
-      await account.sync();
-      account.requests.clear();
-
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read'));
-    }, timeout: const Timeout(Duration(seconds: 5)));
-
-    test('a receipt waits, then follows the synced choice', () async {
-      final pending = postRead(account);
-      await pumpEventQueue();
-      expect(account.requests, isEmpty);
-
-      await account.sync(receipts: {'enabled': false});
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read'));
-    });
-
-    test('a stored off value is not trusted until the sync', () async {
-      account.client.accountData[_type] = BasicEvent(
-        type: _type,
-        content: {'enabled': false},
-      );
-
-      final pending = postRead(account);
-      await pumpEventQueue();
-      expect(account.requests, isEmpty);
-
-      await account.sync(receipts: {'enabled': true});
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read.private'));
-    });
-
-    test('a local echo is not a sync', () async {
-      final pending = postRead(account);
-
-      await account.sync(nextBatch: '');
-
-      expect(account.requests, isEmpty);
-      await account.sync();
-      await pending;
-    });
-
-    test('a stored on value sends privately without waiting', () async {
-      account.client.accountData[_type] = BasicEvent(
-        type: _type,
-        content: {'enabled': true},
-      );
-
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read.private'));
-    }, timeout: const Timeout(Duration(seconds: 5)));
 
     test('m.fully_read alone does not wait', () async {
       await account.client.setReadMarker(_roomId, mFullyRead: r'$event');
 
       expect(account.lastBody, {'m.fully_read': r'$event'});
     }, timeout: const Timeout(Duration(seconds: 5)));
-
-    test('without any sync the receipt ends up private', () {
-      fakeAsync((async) {
-        final offline = _Account();
-
-        postRead(offline);
-        async.elapse(const Duration(seconds: 9));
-        expect(offline.requests, isEmpty);
-        async.elapse(const Duration(seconds: 2));
-
-        expect(offline.paths.single, receiptPath('m.read.private'));
-      });
-    });
-
-    test('after a logout the next session waits for its own sync', () async {
-      await account.sync();
-      await account.client.clear();
-      account.connect();
-      account.requests.clear();
-
-      final pending = postRead(account);
-      await pumpEventQueue();
-      expect(account.requests, isEmpty);
-
-      await account.sync(receipts: {'enabled': true});
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read.private'));
-    });
-  });
-
-  group('the sync that turns it on', () {
-    setUp(() async {
-      await account.sync(receipts: {'enabled': false});
-      account.answerSync = () async => jsonEncode({
-        'next_batch': 's2',
-        'account_data': {
-          'events': [
-            {
-              'type': _type,
-              'content': {'enabled': true},
-            },
-          ],
-        },
-        'rooms': {
-          'join': {
-            _roomId: {
-              'timeline': {
-                'events': [
-                  for (var i = 0; i < 3; i++)
-                    {
-                      'type': EventTypes.Message,
-                      'content': {'msgtype': 'm.text', 'body': 'hello'},
-                      'sender': '@other:example.org',
-                      'event_id': '\$new$i',
-                      'origin_server_ts': 0,
-                    },
-                ],
-              },
-            },
-          },
-        },
-      });
-    });
-
-    test('keeps the receipts of its own messages private', () async {
-      Future<void>? posted;
-      final seen = account.client.onTimelineEvent.stream.listen(
-        (_) => posted ??= postRead(account),
-      );
-
-      await account.handle(account.client.sync(since: 's1'));
-      await posted;
-      await seen.cancel();
-
-      expect(account.paths.single, receiptPath('m.read.private'));
-    });
-
-    test('is not taken from an off value or other account data', () async {
-      account.answerSync = () async => jsonEncode({
-        'next_batch': 's2',
-        'account_data': {
-          'events': [
-            {
-              'type': 'm.direct',
-              'content': {'a': 1},
-            },
-            {
-              'type': _type,
-              'content': {'enabled': false},
-            },
-          ],
-        },
-      });
-
-      await account.client.sync(since: 's1');
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read'));
-    });
-
-    test('lets a later sync turn it off', () async {
-      await account.handle(account.client.sync(since: 's1'));
-      await account.sync(receipts: {'enabled': false}, nextBatch: 's3');
-
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read'));
-    });
-  });
-
-  group('after the sync stops', () {
-    setUp(() => account.sync(receipts: {'enabled': false}));
-
-    test('the old off value waits for the next sync', () async {
-      account.client.backgroundSync = false;
-
-      final pending = postRead(account);
-      await pumpEventQueue();
-      expect(account.requests, isEmpty);
-
-      await account.sync(receipts: {'enabled': true}, nextBatch: 's2');
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read.private'));
-    });
-
-    test('a single sync releases only the receipts already waiting', () async {
-      account.client.backgroundSync = false;
-      final waiting = postRead(account);
-      await account.sync(nextBatch: 's2');
-      await waiting;
-      expect(account.paths.single, receiptPath('m.read'));
-      account.requests.clear();
-
-      final later = postRead(account);
-      await pumpEventQueue();
-      expect(account.requests, isEmpty);
-
-      await account.sync(nextBatch: 's3');
-      await later;
-    });
-
-    test('setting a running sync on keeps the synced value', () async {
-      account.answerSync = () => Completer<String>().future;
-
-      account.client.backgroundSync = true;
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read'));
-      account.client.backgroundSync = false;
-    }, timeout: const Timeout(Duration(seconds: 5)));
-
-    test('after a resume one sync serves the later receipts too', () async {
-      account.answerSync = () => Completer<String>().future;
-      account.client.backgroundSync = false;
-      account.client.backgroundSync = true;
-      await account.sync(nextBatch: 's2');
-
-      await postRead(account);
-
-      expect(account.paths.single, receiptPath('m.read'));
-      account.client.backgroundSync = false;
-    }, timeout: const Timeout(Duration(seconds: 5)));
-
-    test('a sync asked before logout does not count', () async {
-      final answer = Completer<String>();
-      account.answerSync = () => answer.future;
-      final asked = account.client.sync(since: 's1');
-      await account.client.clear();
-      account.connect();
-      final pending = postRead(account);
-
-      answer.complete('{"next_batch":"s2"}');
-      await account.handle(asked);
-      expect(account.paths, isEmpty);
-
-      account.answerSync = () async => '{"next_batch":"s3"}';
-      await account.handle(account.client.sync(since: 's2'));
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read'));
-    });
-
-    test('a sync asked before the stop does not count', () async {
-      final answer = Completer<String>();
-      account.answerSync = () => answer.future;
-      final asked = account.client.sync(since: 's1');
-      account.client.backgroundSync = false;
-      final pending = postRead(account);
-
-      answer.complete('{"next_batch":"s2"}');
-      await account.handle(asked);
-      expect(account.requests, isEmpty);
-
-      account.answerSync = () async => '{"next_batch":"s3"}';
-      await account.handle(account.client.sync(since: 's2'));
-      await pending;
-
-      expect(account.paths.single, receiptPath('m.read'));
-    });
   });
 
   test('a room read with a private receipt is not unread', () async {

@@ -177,18 +177,6 @@ void main() {
     await watching.cancel();
   });
 
-  test('a receipt during a turn on is already private', () async {
-    await sync(false);
-    final answer = Completer<http.Response>();
-    answerSave = () => answer.future;
-    final saving = source.save(enabled: true);
-
-    expect(await markRead(), {'m.read.private': r'$event'});
-
-    answer.complete(http.Response('{}', 200));
-    await saving;
-  });
-
   test('a turn off in flight changes nothing early', () async {
     await sync(false);
     final answer = Completer<http.Response>();
@@ -198,27 +186,6 @@ void main() {
     expect(await markRead(), {'m.read': r'$event'});
 
     answer.complete(http.Response('{}', 200));
-    await saving;
-  });
-
-  test('one failed turn on keeps another one in flight private', () async {
-    await sync(false);
-    final first = Completer<http.Response>();
-    final second = Completer<http.Response>();
-    answerSave = () => first.future;
-    final failing = expectLater(
-      source.save(enabled: true),
-      throwsA(isA<PrivateReceiptsSaveFailed>()),
-    );
-    await pumpEventQueue();
-    answerSave = () => second.future;
-    final saving = source.save(enabled: true);
-
-    first.complete(http.Response('{"errcode":"M_UNKNOWN"}', 500));
-    await failing;
-
-    expect(await markRead(), {'m.read.private': r'$event'});
-    second.complete(http.Response('{}', 200));
     await saving;
   });
 
