@@ -541,9 +541,19 @@ void main() {
       });
     });
 
-    Future<Object?> mentionsAfterEdit(Object? mentions, String text) async {
+    Future<Object?> mentionsAfterEdit(
+      Object? mentions,
+      String text, {
+      Map<String, Object?>? relation,
+    }) async {
       await source.scheduleAgain(
-        _message(content: {...content, 'm.mentions': mentions}),
+        _message(
+          content: {
+            ...content,
+            'm.mentions': mentions,
+            'm.relates_to': ?relation,
+          },
+        ),
         sendAt: _later,
         text: text,
       );
@@ -551,15 +561,40 @@ void main() {
       return (written! as Map<String, Object?>)['m.mentions'];
     }
 
-    test('keeps the mentions of an edited message and adds new ones', () async {
+    test('mentions only who the edited text names', () async {
       final mentions = await mentionsAfterEdit({
         'room': true,
         'user_ids': ['@alice:hs.test'],
       }, 'bye @Bob');
 
       expect(mentions, {
+        'user_ids': [_bob],
+      });
+    });
+
+    test('drops a user and @room the edited text no longer names', () async {
+      final mentions = await mentionsAfterEdit({
         'room': true,
-        'user_ids': ['@alice:hs.test', _bob],
+        'user_ids': ['@alice:hs.test'],
+      }, 'bye');
+
+      expect(mentions, isNull);
+    });
+
+    test('still mentions the replied sender after an edit', () async {
+      final mentions = await mentionsAfterEdit(
+        {
+          'room': true,
+          'user_ids': ['@alice:hs.test', _bob],
+        },
+        'bye',
+        relation: {
+          'm.in_reply_to': {'event_id': r'$replied'},
+        },
+      );
+
+      expect(mentions, {
+        'user_ids': [_bob],
       });
     });
 

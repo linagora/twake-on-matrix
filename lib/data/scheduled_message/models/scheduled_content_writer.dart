@@ -7,18 +7,13 @@ class ScheduledContentWriter {
 
   static const _emoteCommand = '/me ';
 
-  Map<String, Object?> write(
-    Room room,
-    String text, {
-    Event? replied,
-    Map<String, Object?>? keptMentions,
-  }) {
+  Map<String, Object?> write(Room room, String text, {Event? replied}) {
     final isEmote = text.toLowerCase().startsWith(_emoteCommand);
     if (!isEmote && _isCommand(room.client, text)) {
       throw const ScheduledMessageCommandNotSupported();
     }
     final body = isEmote ? text.substring(_emoteCommand.length) : text;
-    final mentions = _mentions(room, body, replied, keptMentions);
+    final mentions = _mentions(room, body, replied);
     return {
       ...room.getEventContentFromMsgText(
         message: body,
@@ -38,21 +33,15 @@ class ScheduledContentWriter {
     return client.commands.containsKey(name);
   }
 
-  Map<String, Object?> _mentions(
-    Room room,
-    String body,
-    Event? replied,
-    Map<String, Object?>? kept,
-  ) {
+  Map<String, Object?> _mentions(Room room, String body, Event? replied) {
     final fragments = [
       for (final part in body.split('@').skip(1))
         part.startsWith('[')
             ? '@${part.split(']').first}]'
             : '@${part.split(RegExp(r'\s+')).first}',
     ];
-    final mentionsRoom = fragments.remove('@room') || kept?['room'] == true;
+    final mentionsRoom = fragments.remove('@room');
     final userIds = {
-      ...?kept?.tryGetList<String>('user_ids'),
       for (final fragment in fragments)
         fragment.isValidMatrixIdStrict() ? fragment : room.getMention(fragment),
       replied?.senderId,

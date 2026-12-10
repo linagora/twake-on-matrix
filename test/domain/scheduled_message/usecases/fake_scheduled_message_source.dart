@@ -6,12 +6,18 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   final calls = <String>[];
   ScheduledMessageException? scheduleError;
   final cancelErrors = <String, ScheduledMessageException>{};
+  ScheduledMessageException? sendNowError;
+  bool supported = true;
+  List<ScheduledMessage> messages = const [];
 
   @override
-  Future<bool> isSupported() async => true;
+  Future<bool> isSupported() async => supported;
 
   @override
-  Future<List<ScheduledMessage>> list(String roomId) async => const [];
+  Future<List<ScheduledMessage>> list(String roomId) async {
+    calls.add('list $roomId');
+    return messages;
+  }
 
   @override
   Future<String> schedule({
@@ -43,5 +49,8 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   }
 
   @override
-  Future<void> sendNow(ScheduledMessage message) async {}
+  Future<void> sendNow(ScheduledMessage message) async {
+    calls.add('send now ${message.id}');
+    if (sendNowError case final error?) throw error;
+  }
 }
