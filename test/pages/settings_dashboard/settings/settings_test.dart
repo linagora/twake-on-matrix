@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +14,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
+import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/tom_configurations.dart';
 import 'package:twake_chat/domain/model/tom_server_information.dart';
@@ -226,6 +228,7 @@ class _LogoutFlow {
     String? authUrl,
     bool readFails = false,
     bool leaveWhileReading = false,
+    bool dropActiveClientBeforeDialog = false,
   }) async {
     final configurations = ToMConfigurations(
       tomServerInformation: ToMServerInformation(),
@@ -255,8 +258,17 @@ class _LogoutFlow {
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     );
+    late final ProviderContainer container;
+    Client? active;
+    // The logout's loading dialog comes after the key backup's: drop the
+    // active account when it is pushed, before it builds.
+    final dropOnLoading = _OnSecondLoadingDialog(() {
+      active = null;
+      container.invalidate(activeMatrixClientProvider);
+    });
     final router = GoRouter(
       navigatorKey: TwakeApp.routerKey,
+      observers: [if (dropActiveClientBeforeDialog) dropOnLoading],
       initialLocation: '/rooms/settings',
       routes: [
         GoRoute(
@@ -277,12 +289,13 @@ class _LogoutFlow {
     );
     addTearDown(router.dispose);
     final client = _LastAccountClient(() => router.go('/home/twakeWelcome'));
+    active = client;
     final readGate = leaveWhileReading ? Completer<void>() : null;
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          activeMatrixClientProvider.overrideWith((ref) => client),
+          activeMatrixClientProvider.overrideWith((ref) => active),
           activeUserIdProvider.overrideWith(
             (ref) =>
                 ref.watch(activeMatrixClientProvider) == null ? null : '@a:x',
@@ -315,6 +328,9 @@ class _LogoutFlow {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(Settings)),
+    );
     final l10n = L10n.of(tester.element(find.byType(Settings)))!;
     // The logout is an `async void` started by the tap, and the loading
     // dialog starts its own work while a frame builds: their errors reach
@@ -485,6 +501,21 @@ void main() {
       expect(flow.opened, ['$authUrl?logout=1']);
     });
 
+    testWidgets('logs out the account it started on when the active one '
+        'goes before the dialog runs', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        dropActiveClientBeforeDialog: true,
+      );
+
+      expect(flow.uncaught, isNot(contains(isA<NoActiveClientException>())));
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, ['$authUrl?logout=1']);
+    });
+
     testWidgets('logs out without the SSO sign-out when the configuration '
         'cannot be read', (tester) async {
       final flow = _LogoutFlow(tester);
@@ -499,6 +530,18 @@ void main() {
       expect(flow.opened, isEmpty);
     });
   });
+}
+
+class _OnSecondLoadingDialog extends NavigatorObserver {
+  _OnSecondLoadingDialog(this.onPush);
+
+  final void Function() onPush;
+  var _dialogs = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute && ++_dialogs == 2) onPush();
+  }
 }
 
 class _FakeToMConfigurationsRepository extends Fake

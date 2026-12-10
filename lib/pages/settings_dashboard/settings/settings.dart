@@ -147,10 +147,18 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
   }
 
   Future<void> _logoutActions() async {
+    // Read before the dialog: it runs the work a frame later, when Settings
+    // or the active account may be gone.
+    final url = _ssoLogoutUrl();
+    final logout = _prepareLogout('_logoutActions');
     Future<String?>? work;
     // The dialog can go before its work ends: wait for the work.
     await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => work = _logOutKeepingSsoLogoutUrl(),
+      future: () => work = () async {
+        final ssoLogoutUrl = await url;
+        await logout();
+        return ssoLogoutUrl;
+      }(),
     );
     final ssoLogoutUrl = await work;
     // The browser sign-out waits for the user: it must not keep the loading
@@ -162,19 +170,15 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
   }
 
-  Future<String?> _logOutKeepingSsoLogoutUrl() async {
-    // Read before the logout, which changes the active account.
-    final url = ref.read(ssoLogoutUrlProvider.future);
-    final logout = _prepareLogout('_logoutActions');
-    String? ssoLogoutUrl;
+  /// Read before the logout, which changes the active account. A failure
+  /// leaves the logout without the SSO sign-out.
+  Future<String?> _ssoLogoutUrl() async {
     try {
-      ssoLogoutUrl = await url;
+      return await ref.read(ssoLogoutUrlProvider.future);
     } catch (e) {
-      // The logout goes on without the SSO sign-out.
       Logs().e('SettingsController()::_logoutActions - SSO logout URL: $e');
+      return null;
     }
-    await logout();
-    return ssoLogoutUrl;
   }
 
   Client get client => ref.read(matrixClientProvider);
