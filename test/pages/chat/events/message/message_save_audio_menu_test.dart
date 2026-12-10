@@ -9,13 +9,17 @@ import '../../../../lenient_database.dart';
 
 late Room _room;
 
-Event _attachment(String msgtype) => Event(
+Event _attachment(String msgtype, {bool uploaded = true}) => Event(
   senderId: '@bob:example.com',
   type: EventTypes.Message,
   room: _room,
   eventId: '\$$msgtype',
   status: EventStatus.synced,
-  content: {'msgtype': msgtype, 'body': 'a.mp3', 'url': 'mxc://example.com/a'},
+  content: {
+    'msgtype': msgtype,
+    'body': 'a.mp3',
+    if (uploaded) 'url': 'mxc://example.com/a',
+  },
   originServerTs: DateTime.utc(2026, 12, 9),
 );
 
@@ -43,6 +47,13 @@ void main() {
     expect(
       _menuOf(_attachment(MessageTypes.Audio)),
       contains(MessageContextMenuAction.saveToDownload),
+    );
+  });
+
+  test('an audio still uploading does not offer to be saved on iOS', () {
+    expect(
+      _menuOf(_attachment(MessageTypes.Audio, uploaded: false)),
+      isNot(contains(MessageContextMenuAction.saveToDownload)),
     );
   });
 
