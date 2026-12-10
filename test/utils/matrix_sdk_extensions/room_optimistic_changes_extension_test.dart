@@ -69,8 +69,17 @@ extension on OptimisticChange {
   }
 }
 
+class _FailingEchoDatabase extends LenientDatabase {
+  bool failEchoes = false;
+
+  @override
+  Future<void> transaction(Future<void> Function() action) =>
+      failEchoes ? Future.error(StateError('store closed')) : action();
+}
+
 void main() {
   late _Server server;
+  late _FailingEchoDatabase database;
   late Client client;
   late Room room;
   late bool threadsBefore;
@@ -90,7 +99,8 @@ void main() {
   Future<BuildContext> pumpApp(WidgetTester tester) async {
     await tester.runAsync(() async {
       server = _Server();
-      client = await getClient(database: LenientDatabase(), httpClient: server);
+      database = _FailingEchoDatabase();
+      client = await getClient(database: database, httpClient: server);
       room = Room(
         id: '!optimistic:example.com',
         membership: Membership.join,
@@ -428,6 +438,32 @@ void main() {
       expect(room.isUnread, isFalse);
       expect(server.writes.last, contains('/account_data/m.marked_unread'));
     });
+  });
+
+  testWidgets('a read whose rollback echo failed lets the next one roll back', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.runAsync(() => room.unreadChange().applyAndSend());
+    room.notificationCount = 2;
+    final read = room.readChange();
+    final nextRead = room.readChange();
+
+    await tester.runAsync(() async {
+      await read.apply();
+      server.refuse = true;
+      await expectLater(read.send(), throwsA(anything));
+      database.failEchoes = true;
+      await expectLater(read.rollback(), throwsA(anything));
+      database.failEchoes = false;
+      server.refuse = false;
+      await room.unreadChange().applyAndSend();
+      await nextRead.apply();
+      server.refuse = true;
+      await nextRead.sendRefused();
+    });
+
+    expect(room.markedUnread, isTrue);
   });
 
   testWidgets('a retried read rolls back to the counts of the retry', (

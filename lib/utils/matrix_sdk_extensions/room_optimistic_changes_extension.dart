@@ -66,10 +66,12 @@ extension RoomOptimisticChanges on Room {
         unread.settle();
       },
       rollback: () async {
-        if (counts.settle() && _counts == _noCounts) {
+        final countsSettled = counts.settle();
+        final unreadSettled = unread.settle();
+        if (countsSettled && _counts == _noCounts) {
           await _echoCounts(counts.value);
         }
-        if (unread.settle() && !markedUnread && unread.value) {
+        if (unreadSettled && !markedUnread && unread.value) {
           await echoMarkedUnread(true);
         }
       },
