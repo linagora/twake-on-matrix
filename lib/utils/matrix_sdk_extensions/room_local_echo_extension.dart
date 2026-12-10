@@ -140,21 +140,6 @@ extension RoomLocalEcho on Room {
     pattern: id,
   );
 
-  // A joined-room update would turn an invite into a joined room.
-  Future<void> _echo(JoinedRoomUpdate update) async {
-    if (membership != Membership.join) return;
-    await client.database.transaction(
-      () => client.handleSync(
-        SyncUpdate(
-          nextBatch: '',
-          rooms: RoomsUpdate(join: {id: update}),
-        ),
-      ),
-    );
-  }
-}
-
-extension RoomLocalEchoExtension on Room {
   /// Starts [send] and completes once the SDK shows its message in the
   /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
   /// it waits for the server, and the next message must not wait with it.
@@ -177,5 +162,18 @@ extension RoomLocalEchoExtension on Room {
       await echoes.cancel();
     }
     return (done: done);
+  }
+
+  // A joined-room update would turn an invite into a joined room.
+  Future<void> _echo(JoinedRoomUpdate update) async {
+    if (membership != Membership.join) return;
+    await client.database.transaction(
+      () => client.handleSync(
+        SyncUpdate(
+          nextBatch: '',
+          rooms: RoomsUpdate(join: {id: update}),
+        ),
+      ),
+    );
   }
 }
