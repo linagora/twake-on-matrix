@@ -558,6 +558,27 @@ void main() {
     });
   });
 
+  group('watchRoomChanges and account data', () {
+    test('whenAccountDataIsStillLoading_doesNotTickUntilItIs', () async {
+      // m.direct decides direct vs group: a tick before it would list a
+      // direct chat as a group.
+      final accountData = Completer<void>();
+      when(client.roomsLoading).thenAnswer((_) async {});
+      when(client.accountDataLoading).thenAnswer((_) => accountData.future);
+      when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
+      final ticks = <int>[];
+      final subscription = datasource.watchRoomChanges().listen(ticks.add);
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(ticks, isEmpty);
+
+      accountData.complete();
+      await pumpEventQueue();
+
+      expect(ticks, [1]);
+    });
+  });
+
   group('watchRoomChanges on sync', () {
     late CachedStreamController<SyncUpdate> syncs;
     late List<int> ticks;

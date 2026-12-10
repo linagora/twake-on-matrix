@@ -95,24 +95,7 @@ Future<void> initializeApp() async {
   // currently only supported on Android.
   if (PlatformInfos.isAndroid &&
       AppLifecycleState.detached == WidgetsBinding.instance.lifecycleState) {
-    // In the background fetch mode we do not want to waste ressources with
-    // starting the Flutter engine but process incoming push notifications.
-    if (firstClient != null) {
-      // The foreground app reads its rooms when it needs them: a push served
-      // without a GUI needs them now.
-      await firstClient.roomsLoading;
-      await firstClient.accountDataLoading;
-      BackgroundPush.clientOnly(firstClient);
-    } else {
-      Logs().w('No logged-in client to serve push in background-fetch mode.');
-    }
-    // To start the flutter engine afterwards we add an custom observer.
-    WidgetsBinding.instance.addObserver(
-      AppStarter(clients, () => startGui(container))..stopBackgroundSync(),
-    );
-    Logs().i(
-      '${AppConfig.applicationName} started in background-fetch mode. No GUI will be created unless the app is no longer detached.',
-    );
+    await serveBackgroundFetch(clients, firstClient, () => startGui(container));
     return;
   }
 
@@ -162,6 +145,35 @@ Future<void> startGui(ProviderContainer container) async {
 
 /// Watches the lifecycle changes to start the application when it
 /// is no longer detached.
+/// Serves push without a GUI (Android background fetch). The GUI starts once
+/// the app is no longer detached.
+@visibleForTesting
+Future<void> serveBackgroundFetch(
+  List<Client> clients,
+  Client? firstClient,
+  Future<void> Function() startGui,
+) async {
+  // Registered before the rooms load: a resume during the load must not be
+  // missed, the binding does not replay it.
+  WidgetsBinding.instance.addObserver(
+    AppStarter(clients, startGui)..stopBackgroundSync(),
+  );
+  Logs().i(
+    '${AppConfig.applicationName} started in background-fetch mode. No GUI will be created unless the app is no longer detached.',
+  );
+  // In the background fetch mode we do not want to waste ressources with
+  // starting the Flutter engine but process incoming push notifications.
+  if (firstClient == null) {
+    Logs().w('No logged-in client to serve push in background-fetch mode.');
+    return;
+  }
+  // The foreground app reads its rooms when it needs them: a push served
+  // without a GUI needs them now.
+  await firstClient.roomsLoading;
+  await firstClient.accountDataLoading;
+  BackgroundPush.clientOnly(firstClient);
+}
+
 class AppStarter with WidgetsBindingObserver {
   final List<Client> clients;
   final Future<void> Function() startGui;
