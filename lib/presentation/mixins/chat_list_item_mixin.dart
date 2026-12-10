@@ -1,5 +1,4 @@
 import 'package:twake_chat/config/themes.dart';
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/image_placeholder.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_file_preview.dart';
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_image_preview_style.dart';
@@ -10,7 +9,6 @@ import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 
 mixin ChatListItemMixin {
   Widget textContentWidget(
@@ -185,67 +183,5 @@ mixin ChatListItemMixin {
         ),
       ],
     );
-  }
-
-  Color? notificationColor({
-    required BuildContext context,
-    required Room room,
-  }) {
-    if (room.membership == Membership.invite) {
-      return Theme.of(context).colorScheme.primary;
-    }
-
-    if (room.highlightCountWithThreads > 0) {
-      return _handleNotificationColorHasNewMessage(room, context);
-    }
-
-    if (hasNewMessage(room)) {
-      return _handleNotificationColorHasNewMessage(room, context);
-    }
-
-    if (room.markedUnread) {
-      return _handleNotificationColorMarkedUnread(context: context, room: room);
-    }
-    return Colors.transparent;
-  }
-
-  bool hasNewMessage(Room room) {
-    // If there's a notification count, definitely has new messages
-    if (room.unreadBadgeCount > 0) {
-      return true;
-    }
-
-    // For mentions-only rooms, check hasNewMessages
-    // This is important because they won't increment notificationCount for regular messages
-    if (room.pushRuleState == PushRuleState.mentionsOnly &&
-        room.hasNewMessagesWithThreads) {
-      return true;
-    }
-
-    // For notify rooms, only trust notificationCount to avoid race conditions
-    // Don't use hasNewMessages as it can lag behind the actual read state
-    return false;
-  }
-
-  Color? _handleNotificationColorHasNewMessage(
-    Room room,
-    BuildContext context,
-  ) {
-    if (room.pushRuleState == PushRuleState.mentionsOnly) {
-      return Theme.of(context).colorScheme.onSurfaceVariant;
-    } else {
-      return Theme.of(context).colorScheme.primary;
-    }
-  }
-
-  Color? _handleNotificationColorMarkedUnread({
-    required BuildContext context,
-    required Room room,
-  }) {
-    if (room.pushRuleState == PushRuleState.mentionsOnly) {
-      return Theme.of(context).colorScheme.onSurfaceVariant;
-    } else {
-      return Theme.of(context).colorScheme.primary;
-    }
   }
 }

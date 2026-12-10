@@ -69,9 +69,12 @@ class ChatListViewStyle {
 
   static ({Color background, Color foreground}) muteSlidableColors(
     BuildContext context,
+    bool isMuted,
   ) {
     final tw = TwakeUiColors.of(context);
-    return (background: tw.primary.main, foreground: tw.primary.contrastText);
+    return isMuted
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.primary.main, foreground: tw.primary.contrastText);
   }
 
   static double dividerHeight = 1.0;

@@ -585,7 +585,10 @@ class ChatListController extends ConsumerState<ChatList>
       context,
       room.isUnreadWithThreads,
     );
-    final muteColors = ChatListViewStyle.muteSlidableColors(context);
+    final muteColors = ChatListViewStyle.muteSlidableColors(
+      context,
+      room.isMuted,
+    );
     final pinColors = ChatListViewStyle.pinSlidableColors(
       context,
       room.isFavourite,
