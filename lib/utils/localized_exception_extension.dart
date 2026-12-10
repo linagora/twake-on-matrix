@@ -15,11 +15,7 @@ extension LocalizedExceptionExtension on Object {
     final l10n = L10n.of(context)!;
     final self = this;
     if (self is GroupInfoException) {
-      return switch (self) {
-        InvalidGroupNameException() => l10n.thisFieldCannotBeBlank,
-        SaveGroupInfoException() || EnableGroupEncryptionException() =>
-          self.cause.toLocalizedString(context),
-      };
+      return _groupInfoMessage(self, context);
     }
     if (self is FileTooBigMatrixException) {
       return l10n.fileIsTooBigForServer;
@@ -76,3 +72,10 @@ extension LocalizedExceptionExtension on Object {
     return l10n.oopsSomethingWentWrong;
   }
 }
+
+String _groupInfoMessage(GroupInfoException error, BuildContext context) =>
+    switch (error) {
+      InvalidGroupNameException() => L10n.of(context)!.thisFieldCannotBeBlank,
+      SaveGroupInfoException() || EnableGroupEncryptionException() =>
+        error.cause.toLocalizedString(context),
+    };
