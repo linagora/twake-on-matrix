@@ -39,7 +39,12 @@ class _SplashState extends State<Splash> {
           Positioned(
             bottom: 40,
             child: SafeArea(
-              child: Image.asset(Assets.branding.path, width: 210),
+              child: Image.asset(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Assets.brandingDark.path
+                    : Assets.branding.path,
+                width: 210,
+              ),
             ),
           ),
         ],
