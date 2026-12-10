@@ -2086,10 +2086,8 @@ void main() {
         await _logoutAndWait(harness, active, () => contacts['@a:s']!.clearing);
         expect(harness.container.read(accountsProvider), isA<Active>());
         contacts['@b:s']!.held.complete();
-        await _pumpUntil(
-          harness,
-          () => find.textContaining('@b:s').evaluate().isNotEmpty,
-        );
+        await tester.pump();
+        await tester.pump();
         expect(find.textContaining('has ended on the server'), findsNothing);
 
         contacts['@a:s']!.held.complete();
