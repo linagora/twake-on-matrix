@@ -2740,5 +2740,30 @@
         "type": "int"
       }
     }
+  },
+  "analyticsBannerText": "Twake Chat mesure son usage, de façon anonyme, pour s'améliorer. Rien n'est envoyé avant votre accord.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Autoriser",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "Non merci",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Mesure d'usage",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Anonyme : aucun message, nom ni identifiant n'est envoyé.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
   }
 }

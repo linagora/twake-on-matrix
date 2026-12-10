@@ -4494,5 +4494,30 @@
   "@offlineBannerServerUnreachable": {
     "type": "text",
     "placeholders": {}
+  },
+  "analyticsBannerText": "Twake Chat measures how it is used, anonymously, to improve it. Nothing is sent before you say yes.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Allow",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "No thanks",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Usage measurement",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Anonymous: no message, name or identifier is sent.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
   }
 }
