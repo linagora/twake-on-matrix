@@ -72,4 +72,8 @@ void main() {
   testWidgets('names a file called ..', (tester) async {
     expect(await sharedPath(tester, '..'), endsWith('/file'));
   });
+
+  testWidgets('names a file called only backslashes', (tester) async {
+    expect(await sharedPath(tester, r'\\'), endsWith('/file'));
+  });
 }

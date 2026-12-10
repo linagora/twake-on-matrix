@@ -517,6 +517,7 @@ void main() {
       '..': 'file',
       '.': 'file',
       '   ': 'file',
+      r'\\': 'file',
     };
     for (final entry in cases.entries) {
       test('"${entry.key}" becomes "${entry.value}"', () {
