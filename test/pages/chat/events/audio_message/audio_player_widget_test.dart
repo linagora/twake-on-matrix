@@ -54,7 +54,9 @@ class _Player extends Fake implements AudioPlayer {
   @override
   Duration position;
 
-  Duration? seekedTo;
+  final seeks = <Duration?>[];
+
+  Duration? get seekedTo => seeks.lastOrNull;
 
   @override
   bool get playing => true;
@@ -70,7 +72,7 @@ class _Player extends Fake implements AudioPlayer {
 
   @override
   Future<void> seek(Duration? position, {int? index}) async {
-    seekedTo = position;
+    seeks.add(position);
   }
 }
 
@@ -131,7 +133,11 @@ void main() {
                   matrix.context = context;
                   return Scaffold(
                     body: Center(
-                      child: AudioPlayerWidget(event, timeline: timeline),
+                      // The bubble opens its menu on a long press.
+                      child: GestureDetector(
+                        onLongPress: () {},
+                        child: AudioPlayerWidget(event, timeline: timeline),
+                      ),
                     ),
                   );
                 },
@@ -216,5 +222,64 @@ void main() {
     await pump(tester, _voice(room));
 
     expect(matrix.currentAudioStatus.value, AudioPlayerStatus.downloading);
+  });
+
+  testWidgets('a long press on the seek bar does not seek', (tester) async {
+    final event = _file(room);
+    final player = _Player(
+      duration: const Duration(seconds: 120),
+      position: const Duration(seconds: 30),
+    );
+    play(event, player);
+    await pump(tester, event);
+
+    await tester.longPress(find.byKey(AudioPlayerWidget.seekBarKey));
+    expect(player.seeks, isEmpty);
+  });
+
+  testWidgets('a drag on the seek bar seeks once, where it ends', (
+    tester,
+  ) async {
+    final event = _file(room);
+    final player = _Player(
+      duration: const Duration(seconds: 120),
+      position: Duration.zero,
+    );
+    play(event, player);
+    await pump(tester, event);
+
+    final bar = find.byKey(AudioPlayerWidget.seekBarKey);
+    final width = tester.getSize(bar).width;
+    final gesture = await tester.startGesture(
+      tester.getTopLeft(bar) + Offset(1, tester.getSize(bar).height / 2),
+    );
+    for (var i = 1; i <= 10; i++) {
+      await gesture.moveBy(Offset(width * 0.075, 0));
+      await tester.pump();
+    }
+    await gesture.up();
+    await tester.pump();
+
+    expect(player.seeks, hasLength(1));
+    expect(player.seekedTo!.inSeconds, closeTo(90, 4));
+  });
+
+  testWidgets('a download in progress does not show the previous duration', (
+    tester,
+  ) async {
+    final event = _audio(room, 'nodur', {
+      'body': 'no_duration.mp3',
+      'info': {'mimetype': 'audio/mpeg', 'size': _size},
+    });
+    matrix
+      ..audioPlayer = _Player(
+        duration: const Duration(minutes: 5),
+        position: Duration.zero,
+      )
+      ..voiceMessageEvent.value = event
+      ..currentAudioStatus.value = AudioPlayerStatus.downloading;
+    await pump(tester, event);
+
+    expect(find.textContaining('05:00'), findsNothing);
   });
 }

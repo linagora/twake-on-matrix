@@ -299,8 +299,13 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                       audioPlayer.playerStateStream.asBroadcastStream(),
                     ]),
               builder: (context, snapshot) {
-                _playerDuration = audioPlayer?.duration ?? _playerDuration;
-                final maxPosition = audioPlayer?.duration?.inMilliseconds ?? 0;
+                // The previous player keeps its duration until the download
+                // ends.
+                final playerDuration = status == AudioPlayerStatus.downloaded
+                    ? audioPlayer?.duration
+                    : null;
+                _playerDuration = playerDuration ?? _playerDuration;
+                final maxPosition = playerDuration?.inMilliseconds ?? 0;
                 final position = status == AudioPlayerStatus.downloading
                     ? Duration.zero
                     : audioPlayer?.position ?? Duration.zero;
@@ -338,16 +343,18 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                               if (_calculatedWaveform.isEmpty)
                                 ..._fileInfoBuilder(
                                   audioPlayer: audioPlayer,
+                                  playerDuration: playerDuration,
                                   position: position,
                                   progress: progress,
                                 )
                               else
                                 _SeekArea(
                                   key: AudioPlayerWidget.waveformKey,
+                                  progress: progress,
                                   onSeek: audioPlayer == null
                                       ? null
                                       : (f) => _seek(audioPlayer, f),
-                                  child: Row(
+                                  builder: (progress) => Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: List.generate(
                                       _calculatedWaveform.length,
@@ -390,6 +397,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
 
   List<Widget> _fileInfoBuilder({
     required AudioPlayer? audioPlayer,
+    required Duration? playerDuration,
     required Duration position,
     required double progress,
   }) {
@@ -408,8 +416,9 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       ] else ...[
         _SeekArea(
           key: AudioPlayerWidget.seekBarKey,
+          progress: progress,
           onSeek: (f) => _seek(audioPlayer, f),
-          child: Padding(
+          builder: (progress) => Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
             child: LinearProgressIndicator(
               value: progress,
@@ -424,7 +433,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
           ),
         ),
         Text(
-          '${position.minuteSecondString} / ${(audioPlayer.duration ?? _duration ?? Duration.zero).minuteSecondString}',
+          '${position.minuteSecondString} / ${(playerDuration ?? _duration ?? Duration.zero).minuteSecondString}',
           style: infoStyle,
         ),
       ],
@@ -573,30 +582,65 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
   bool get wantKeepAlive => true;
 }
 
-class _SeekArea extends StatelessWidget {
-  const _SeekArea({super.key, required this.onSeek, required this.child});
+/// Seeks on a tap, or once at the end of a drag that it previews.
+class _SeekArea extends StatefulWidget {
+  const _SeekArea({
+    super.key,
+    required this.progress,
+    required this.onSeek,
+    required this.builder,
+  });
+
+  final double progress;
 
   final ValueChanged<double>? onSeek;
 
-  final Widget child;
+  final Widget Function(double progress) builder;
 
-  void _seekAt(BuildContext context, Offset position) {
+  @override
+  State<_SeekArea> createState() => _SeekAreaState();
+}
+
+class _SeekAreaState extends State<_SeekArea> {
+  double? _dragFraction;
+
+  double? _fractionAt(Offset position) {
     final width = context.size?.width ?? 0;
-    if (width <= 0) return;
-    onSeek?.call((position.dx / width).clamp(0.0, 1.0));
+    if (width <= 0) return null;
+    return (position.dx / width).clamp(0.0, 1.0);
+  }
+
+  void _drag(Offset position) =>
+      setState(() => _dragFraction = _fractionAt(position));
+
+  void _endDrag() {
+    final fraction = _dragFraction;
+    setState(() => _dragFraction = null);
+    if (fraction != null) widget.onSeek?.call(fraction);
   }
 
   @override
   Widget build(BuildContext context) {
+    final onSeek = widget.onSeek;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTapDown: onSeek == null
+      onTapUp: onSeek == null
           ? null
-          : (details) => _seekAt(context, details.localPosition),
+          : (details) {
+              final fraction = _fractionAt(details.localPosition);
+              if (fraction != null) onSeek(fraction);
+            },
+      onHorizontalDragStart: onSeek == null
+          ? null
+          : (details) => _drag(details.localPosition),
       onHorizontalDragUpdate: onSeek == null
           ? null
-          : (details) => _seekAt(context, details.localPosition),
-      child: child,
+          : (details) => _drag(details.localPosition),
+      onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
+      onHorizontalDragCancel: onSeek == null
+          ? null
+          : () => setState(() => _dragFraction = null),
+      child: widget.builder(_dragFraction ?? widget.progress),
     );
   }
 }
