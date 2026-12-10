@@ -197,6 +197,34 @@ MxcImage _animatedImage({
   placeholder: (_) => const SizedBox(key: _FadeRobot.placeholderKey),
 );
 
+Future<void> _pumpHangingImage(WidgetTester tester) => tester.pumpWidget(
+  ProviderScope(
+    overrides: [activeMatrixClientProvider.overrideWithValue(_FakeClient())],
+    child: MaterialApp(
+      home: MxcImage(
+        uri: Uri.parse('mxc://localhost/hang'),
+        isThumbnail: false,
+        width: 40,
+        height: 40,
+      ),
+    ),
+  ),
+);
+
+MockClient _neverAnsweringClient(List<String> events) =>
+    MockClient.streaming((request, _) {
+      final attempt = events.where((e) => e.startsWith('send')).length + 1;
+      events.add('send $attempt');
+      final response = Completer<http.StreamedResponse>();
+      if (request case http.Abortable(:final abortTrigger?)) {
+        abortTrigger.whenComplete(() {
+          events.add('abort $attempt');
+          response.completeError(http.RequestAbortedException(request.url));
+        });
+      }
+      return response.future;
+    });
+
 void main() {
   late _CountingQueue queue;
 
@@ -288,21 +316,7 @@ void main() {
     });
 
     await http.runWithClient(() async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
-          ],
-          child: MaterialApp(
-            home: MxcImage(
-              uri: Uri.parse('mxc://localhost/hang'),
-              isThumbnail: false,
-              width: 40,
-              height: 40,
-            ),
-          ),
-        ),
-      );
+      await _pumpHangingImage(tester);
       await tester.pump();
       await tester.pump();
       expect(requests, 1);
@@ -323,35 +337,10 @@ void main() {
     tester,
   ) async {
     final events = <String>[];
-    final httpClient = MockClient.streaming((request, _) {
-      final attempt = events.where((e) => e.startsWith('send')).length + 1;
-      events.add('send $attempt');
-      final response = Completer<http.StreamedResponse>();
-      if (request case http.Abortable(:final abortTrigger?)) {
-        abortTrigger.whenComplete(() {
-          events.add('abort $attempt');
-          response.completeError(http.RequestAbortedException(request.url));
-        });
-      }
-      return response.future;
-    });
+    final httpClient = _neverAnsweringClient(events);
 
     await http.runWithClient(() async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
-          ],
-          child: MaterialApp(
-            home: MxcImage(
-              uri: Uri.parse('mxc://localhost/hang'),
-              isThumbnail: false,
-              width: 40,
-              height: 40,
-            ),
-          ),
-        ),
-      );
+      await _pumpHangingImage(tester);
       await tester.pump();
       await tester.pump();
       expect(events, ['send 1']);
