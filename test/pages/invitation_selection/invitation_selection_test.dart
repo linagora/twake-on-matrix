@@ -299,6 +299,31 @@ void main() {
       );
     });
 
+    testWidgets('whenNotBanned_isNotGreyedOutAndCanBeSelected', (tester) async {
+      final controller = await showPhoneContact(tester, '@plain:server');
+
+      expect(
+        find.ancestor(
+          of: find.byType(PersonPickerRow),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Opacity &&
+                w.opacity == LinagoraStateLayer.disabledContentOpacity,
+          ),
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.byType(PersonPickerRow));
+      await tester.pump();
+
+      expect(
+        controller.selectedContactsMapNotifier.contactsList.map(
+          (c) => c.matrixId,
+        ),
+        ['@plain:server'],
+      );
+    });
+
     testWidgets('whenAlreadyInTheRoom_isDisabledAndCannotBeSelected', (
       tester,
     ) async {
