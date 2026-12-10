@@ -27,6 +27,7 @@ import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/saved_messages_room_failed_toast.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/layouts/agruments/app_adaptive_scaffold_body_args.dart';
@@ -542,7 +543,7 @@ class ChatListController extends ConsumerState<ChatList>
     } on SavedMessagesRoomException {
       if (!mounted) return;
       TwakeDialog.hideLoadingDialog(context);
-      TwakeSnackBar.show(context, l10n.savedMessagesRoomFailed);
+      showSavedMessagesRoomFailed(context, onRetry: openSavedMessages);
       return;
     }
     if (!mounted) return;
