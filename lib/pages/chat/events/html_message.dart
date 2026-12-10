@@ -85,7 +85,7 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
       inlineCodeTextColor: TwakeThemes.inlineCodeTextColor(context),
       inlineCodeBackgroundColor: tw.warning.main.withValues(alpha: 0.12),
       codeBlockTheme: TwakeThemes.codeBlockTheme(context),
-      codeBlockBackgroundColor: tw.text.primary.withValues(alpha: 0.06),
+      codeBlockBackgroundColor: TwakeThemes.codeBlockBackgroundColor(context),
       codeBlockBorderColor: tw.divider,
       codeBlockTextColor: tw.text.primary,
       blockquoteBorderColor: tw.divider,
