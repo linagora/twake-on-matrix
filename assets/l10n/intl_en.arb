@@ -4535,12 +4535,12 @@
       }
     }
   },
-  "deleteGroupMembersNotRemoved": "Some members could not be removed. Try again.",
+  "deleteGroupMembersNotRemoved": "Some members could not be removed.",
   "@deleteGroupMembersNotRemoved": {
     "type": "text",
     "placeholders": {}
   },
-  "deleteGroupFailed": "Failed to delete the group. Try again.",
+  "deleteGroupFailed": "Failed to delete the group.",
   "@deleteGroupFailed": {
     "type": "text",
     "placeholders": {}

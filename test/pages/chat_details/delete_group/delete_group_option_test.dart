@@ -153,10 +153,7 @@ void main() {
     await confirmDelete(tester);
 
     // Assert
-    expect(
-      find.text('Some members could not be removed. Try again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Some members could not be removed.'), findsOneWidget);
     verifyNever(repository.leaveAndForget(roomId));
   });
 
@@ -193,7 +190,7 @@ void main() {
     await confirmDelete(tester);
 
     // Assert
-    expect(find.text('Failed to delete the group. Try again.'), findsOneWidget);
+    expect(find.text('Failed to delete the group.'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     verifyNever(repository.kick(roomId: roomId, userId: bob));
   });

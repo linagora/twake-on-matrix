@@ -1030,7 +1030,7 @@ ticket nor the web client (Twake Space Chat) offers it; Johann chose the rules.
 - **Members** see the owner remove them, as for any removal.
 - **A removal that fails** does not stop the others; the owner then stays in
   the closed group with those left, and a toast says « Some members could not be
-  removed. Try again. ». Deleting again removes the rest.
+  removed. » with a Retry button that removes the rest without asking again.
 
 ## D57. A session the server ended says so (proposed by Johann, 2026-12-04)
 
