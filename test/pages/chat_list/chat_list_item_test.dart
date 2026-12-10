@@ -640,11 +640,11 @@ void main() {
   });
 
   group('kind badge', () {
-    void makeFeed(MockRoom room) {
+    void makeFeed(MockRoom room, {String type = FeedConfig.roomType}) {
       when(room.getState(EventTypes.RoomCreate)).thenReturn(
         StrippedStateEvent(
           type: EventTypes.RoomCreate,
-          content: {'type': FeedConfig.roomType},
+          content: {'type': type},
           senderId: '@owner:server.tld',
           stateKey: '',
         ),
@@ -780,6 +780,17 @@ void main() {
         expect(shownBadge(tester), badge);
       });
     }
+
+    testWidgets('build_whenWebBroadcast_showsBroadcastBadge', (tester) async {
+      final room = buildRoom(name: 'Team');
+      when(room.isDirectChat).thenReturn(false);
+      makeFeed(room, type: 'app.twake.chat.page');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.broadcast);
+    });
   });
 
   group('file preview', () {

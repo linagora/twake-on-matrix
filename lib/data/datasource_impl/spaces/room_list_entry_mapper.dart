@@ -173,7 +173,7 @@ bool _isBroadcast(Room room) {
       .getState(EventTypes.RoomCreate)
       ?.content
       .tryGet<String>('type');
-  if (createType == FeedConfig.roomType) return true;
+  if (FeedConfig.roomTypes.contains(createType)) return true;
   final levels = room.getState(EventTypes.RoomPowerLevels)?.content;
   final postLevel =
       levels
