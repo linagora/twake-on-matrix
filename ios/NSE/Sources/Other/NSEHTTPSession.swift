@@ -90,7 +90,8 @@ struct NSEHTTPSession: MediaProviderProtocol {
         let filter = enc(CallRing.contextFilter)
         guard let context = await json("/_matrix/client/v3/rooms/\(enc(roomID))/context/\(enc(ringID))?limit=50&filter=\(filter)",
                                        label: "context", timeout: 4) else { return true }
-        return CallRing.stillRings(context: context, ringID: ringID, callerID: ring.callerID, receiverID: credentials.userId)
+        return CallRing.stillRings(context: context, ringID: ringID, callerID: ring.callerID,
+                                        callerMembershipID: ring.callerMembershipID, receiverID: credentials.userId)
     }
 
     /// The ring is sent in the clear (DECISION.md D21), also in an encrypted room: it holds no message.

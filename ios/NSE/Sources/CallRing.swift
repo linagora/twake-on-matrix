@@ -13,6 +13,8 @@ struct CallRing: Equatable {
     ]
 
     let callerID: String
+    /// The membership of the caller the ring relates to.
+    let callerMembershipID: String?
     let isVideo: Bool
     let expiresAt: Date
 
@@ -37,6 +39,7 @@ struct CallRing: Equatable {
         guard expiresAt > now else { return nil }
         self.expiresAt = expiresAt
         callerID = sender
+        callerMembershipID = (content["m.relates_to"] as? [String: Any])?["event_id"] as? String
         isVideo = content["m.call.intent"] as? String == "video"
     }
 
@@ -48,15 +51,18 @@ struct CallRing: Equatable {
 
     /// From the `/context` of the ring, as `CallRingTracker` does: the caller did not leave an empty
     /// call, and no device of the receiver joined it or declined the ring. Without the state, it rings.
-    static func stillRings(context: [String: Any], ringID: String, callerID: String, receiverID: String, now: Date = Date()) -> Bool {
+    static func stillRings(context: [String: Any], ringID: String, callerID: String, callerMembershipID: String?,
+                           receiverID: String, now: Date = Date()) -> Bool {
         guard let state = context["state"] as? [[String: Any]] else { return true }
         let members = state.filter { $0["type"] as? String == memberType }
         let live = members.filter { isLive($0, now: now) }
         if live.contains(where: { $0["sender"] as? String == receiverID }) {
             return false
         }
-        // A call with no member of the caller may use another membership format: it rings.
-        if live.isEmpty && members.contains(where: { $0["sender"] as? String == callerID }) {
+        // As `_callerLeft`: only a membership of the caller other than the ring's is a leave.
+        if live.isEmpty, let callerMembershipID, members.contains(where: {
+            $0["sender"] as? String == callerID && $0["event_id"] as? String != callerMembershipID
+        }) {
             return false
         }
         let after = context["events_after"] as? [[String: Any]] ?? []
