@@ -2,6 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 
+/// Real NaN extents trip `applyContentDimensions` first, in debug only.
+class _NanExtentsController extends ScrollController {
+  bool nanExtents = false;
+
+  @override
+  ScrollPosition createScrollPosition(
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) => _NanExtentsPosition(this, physics, context, oldPosition);
+}
+
+class _NanExtentsPosition extends ScrollPositionWithSingleContext {
+  _NanExtentsPosition(
+    this.owner,
+    ScrollPhysics physics,
+    ScrollContext context,
+    ScrollPosition? oldPosition,
+  ) : super(physics: physics, context: context, oldPosition: oldPosition);
+
+  final _NanExtentsController owner;
+
+  @override
+  double get minScrollExtent =>
+      owner.nanExtents ? double.nan : super.minScrollExtent;
+
+  @override
+  double get maxScrollExtent =>
+      owner.nanExtents ? double.nan : super.maxScrollExtent;
+}
+
 void main() {
   const viewportHeight = 600.0;
   const rowHeight = 75.0;
@@ -71,6 +102,26 @@ void main() {
     jumpToRowTop(controller, null);
     await tester.pump();
 
+    expect(controller.offset, before);
+  });
+
+  testWidgets('leaves the list where it is when the offset is not finite', (
+    tester,
+  ) async {
+    final controller = _NanExtentsController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(timeline(controller));
+    final before = controller.offset;
+    final rowContext = tester.element(
+      find.byKey(targetKey, skipOffstage: false),
+    );
+
+    controller.nanExtents = true;
+    final jumped = jumpToRowTop(controller, rowContext);
+    controller.nanExtents = false;
+    await tester.pump();
+
+    expect(jumped, isFalse);
     expect(controller.offset, before);
   });
 }
