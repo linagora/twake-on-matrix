@@ -79,6 +79,7 @@ class AppGridDashboardView extends ConsumerWidget {
             valueListenable: dashboard.isOpenAppGridDashboardNotifier,
             builder: (context, isOpenAppGridDashboard, _) {
               return TapRegion(
+                key: const ValueKey('AppGridButton'),
                 behavior: HitTestBehavior.opaque,
                 onTapInside: (_) {
                   dashboard.isOpenAppGridDashboardNotifier.toggle();

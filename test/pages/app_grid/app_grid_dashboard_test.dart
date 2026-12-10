@@ -46,11 +46,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Finder gridButton() => find
-      .byWidgetPredicate(
-        (widget) => widget is TapRegion && widget.child is MouseRegion,
-      )
-      .last;
+  Finder gridButton() => find.byKey(const ValueKey('AppGridButton'));
 
   // Leaves the grid closed so the teardown does not unmount it open.
   Future<void> closeGrid(WidgetTester tester) async {
