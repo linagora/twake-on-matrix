@@ -9,10 +9,10 @@ enum SendMenuAction {
     required bool isThreadReply,
     required bool isEditing,
     required bool isCommand,
-  }) => [
-    if (PlatformInfos.isMobile && !isThreadReply && !isEditing && !isCommand)
-      sendWithoutSound,
-  ];
+  }) {
+    final isPlainMessage = !(isThreadReply || isEditing || isCommand);
+    return [if (PlatformInfos.isMobile && isPlainMessage) sendWithoutSound];
+  }
 
   String getTitle(BuildContext context) => switch (this) {
     sendWithoutSound => L10n.of(context)!.sendWithoutSound,

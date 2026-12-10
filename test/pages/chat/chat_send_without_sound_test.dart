@@ -56,52 +56,27 @@ class _Client extends Client {
 
   @override
   Room? getRoomById(String id) => id == _roomId ? room : null;
+
+  final sentContents = <Map<String, Object?>>[];
+
+  @override
+  Future<String> sendMessage(
+    String roomId,
+    String eventType,
+    String txnId,
+    Map<String, Object?> body,
+  ) async {
+    sentContents.add(body);
+    return '\$sent$txnId';
+  }
 }
 
 class _Room extends Room {
   _Room(Client client)
     : super(id: _roomId, client: client, membership: Membership.join);
 
-  final sentTexts = <String>[];
-
-  final sentContents = <Map<String, dynamic>>[];
-
   @override
   Future<void> setTyping(bool isTyping, {int? timeout}) async {}
-
-  @override
-  Future<String?> sendTextEvent(
-    String message, {
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    bool parseMarkdown = true,
-    bool parseCommands = true,
-    String msgtype = MessageTypes.Text,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    StringBuffer? commandStdout,
-    bool addMentions = true,
-    bool displayPendingEvent = true,
-  }) async {
-    sentTexts.add(message);
-    return r'$text';
-  }
-
-  @override
-  Future<String?> sendEvent(
-    Map<String, dynamic> content, {
-    String type = EventTypes.Message,
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    bool displayPendingEvent = true,
-  }) async {
-    sentContents.add(content);
-    return r'$content';
-  }
 
   late final messages = [_message(this, r'$first', 'Hello')];
 
@@ -305,14 +280,13 @@ void main() {
     await tester.tap(find.text(_label));
     await settleSend(tester);
 
-    expect(room.sentContents, [
+    expect(client.sentContents, [
       {
         'app.twake.chat.silent': true,
         'msgtype': MessageTypes.Text,
         'body': 'hello',
       },
     ]);
-    expect(room.sentTexts, isEmpty);
     expect(chat(tester).sendController.text, isEmpty);
     await leaveTheApp(tester);
   });
@@ -324,8 +298,11 @@ void main() {
     await tester.tap(sendButton);
     await settleSend(tester);
 
-    expect(room.sentTexts, ['hello']);
-    expect(room.sentContents, isEmpty);
+    expect(client.sentContents.single['body'], 'hello');
+    expect(
+      client.sentContents.single,
+      isNot(contains('app.twake.chat.silent')),
+    );
     await leaveTheApp(tester);
   });
 
@@ -340,8 +317,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(_label), findsNothing);
-    expect(room.sentTexts, isEmpty);
-    expect(room.sentContents, isEmpty);
+    expect(client.sentContents, isEmpty);
     expect(chat(tester).sendController.text, 'hello');
     await leaveTheApp(tester);
   });
