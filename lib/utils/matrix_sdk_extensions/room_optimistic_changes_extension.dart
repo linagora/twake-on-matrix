@@ -37,8 +37,8 @@ class _Confirmed<T> {
   }
 }
 
-/// The chat list actions, each undone when the server refuses it. Every
-/// apply takes a fresh snapshot, so a Retry rolls back to the latest state.
+/// The chat list actions, each rolled back to the last server-confirmed value
+/// when the server refuses it.
 extension RoomOptimisticChanges on Room {
   OptimisticChange readChange() {
     late _Confirmed<bool> unread;
