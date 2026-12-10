@@ -4741,7 +4741,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "savedMessagesRoomFailed": "Couldn't open Saved messages. Try again.",
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
   "@savedMessagesRoomFailed": {
     "type": "text",
     "placeholders": {}
