@@ -40,6 +40,56 @@ class _Controller extends Fake implements ChatController {
       '_Controller';
 }
 
+Future<void> _pumpItem(
+  WidgetTester tester,
+  Event event, {
+  _Controller? controller,
+}) async {
+  final item = ChatEventListItem(
+    controller: controller ?? _Controller(),
+    event: event,
+    index: 0,
+    constraints: const BoxConstraints(),
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: item.withAssistantQuestion(const Text('message')),
+      ),
+    ),
+  );
+  expect(find.text('message'), findsOneWidget);
+}
+
+Future<void> _buildsItsRowWithTheAnswers(
+  WidgetTester tester,
+  Event event,
+) async {
+  final controller = MockChatController();
+  mockito.when(controller.isEventVisible(event)).thenReturn(true);
+  mockito.when(controller.matrix).thenReturn(MockMatrixState());
+  mockito.when(controller.timeline).thenReturn(_FakeTimeline());
+  final item = ChatEventListItem(
+    controller: controller,
+    event: event,
+    index: 0,
+    constraints: const BoxConstraints(),
+  );
+  late Widget row;
+
+  await tester.pumpWidget(
+    Builder(
+      builder: (context) {
+        row = item.build(context);
+        return const SizedBox();
+      },
+    ),
+  );
+
+  expect(row, isA<Consumer>());
+}
+
 @GenerateNiceMocks([MockSpec<ChatController>(), MockSpec<MatrixState>()])
 void main() {
   late Room room;
@@ -60,32 +110,10 @@ void main() {
     originServerTs: DateTime.utc(2026, 12, 8),
   );
 
-  Future<void> pumpItem(
-    WidgetTester tester,
-    Event event, {
-    _Controller? controller,
-  }) async {
-    final item = ChatEventListItem(
-      controller: controller ?? _Controller(),
-      event: event,
-      index: 0,
-      constraints: const BoxConstraints(),
-    );
-    await tester.pumpWidget(
-      ProviderScope(
-        child: Directionality(
-          textDirection: TextDirection.ltr,
-          child: item.withAssistantQuestion(const Text('message')),
-        ),
-      ),
-    );
-    expect(find.text('message'), findsOneWidget);
-  }
-
   final answers = find.byType(AssistantQuestionAnswers);
 
   testWidgets('puts the answers under a marked message', (tester) async {
-    await pumpItem(tester, message());
+    await _pumpItem(tester, message());
 
     expect(
       tester.getTopLeft(answers).dy,
@@ -94,25 +122,25 @@ void main() {
   });
 
   testWidgets('adds nothing to an unmarked message', (tester) async {
-    await pumpItem(tester, message(marked: false));
+    await _pumpItem(tester, message(marked: false));
 
     expect(answers, findsNothing);
   });
 
   testWidgets('adds nothing to an own marked message', (tester) async {
-    await pumpItem(tester, message(senderId: room.client.userID));
+    await _pumpItem(tester, message(senderId: room.client.userID));
 
     expect(answers, findsNothing);
   });
 
   testWidgets('adds nothing in a thread', (tester) async {
-    await pumpItem(tester, message(), controller: _Controller(isThread: true));
+    await _pumpItem(tester, message(), controller: _Controller(isThread: true));
 
     expect(answers, findsNothing);
   });
 
   testWidgets('adds nothing while messages are selected', (tester) async {
-    await pumpItem(
+    await _pumpItem(
       tester,
       message(),
       controller: _Controller(selectMode: true),
@@ -121,29 +149,8 @@ void main() {
     expect(answers, findsNothing);
   });
 
-  testWidgets('builds its row with the answers', (tester) async {
-    final event = message();
-    final controller = MockChatController();
-    mockito.when(controller.isEventVisible(event)).thenReturn(true);
-    mockito.when(controller.matrix).thenReturn(MockMatrixState());
-    mockito.when(controller.timeline).thenReturn(_FakeTimeline());
-    final item = ChatEventListItem(
-      controller: controller,
-      event: event,
-      index: 0,
-      constraints: const BoxConstraints(),
-    );
-    late Widget row;
-
-    await tester.pumpWidget(
-      Builder(
-        builder: (context) {
-          row = item.build(context);
-          return const SizedBox();
-        },
-      ),
-    );
-
-    expect(row, isA<Consumer>());
-  });
+  testWidgets(
+    'builds its row with the answers',
+    (tester) => _buildsItsRowWithTheAnswers(tester, message()),
+  );
 }

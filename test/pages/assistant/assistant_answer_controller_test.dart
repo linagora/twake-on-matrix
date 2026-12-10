@@ -13,6 +13,26 @@ const _me = '@me:example.com';
 const _other = '@other:example.com';
 const _roomId = '!room:example.com';
 
+const _ready = AssistantAnswerState.ready();
+const _sending = AssistantAnswerState.sending();
+const _failed = AssistantAnswerState.failed(text: 'yes');
+
+typedef _Transition = (
+  AssistantAnswerState,
+  String,
+  AssistantAnswerState,
+  List<String>,
+);
+
+const _transitions = <_Transition>[
+  (_ready, 'answer', _sending, ['no']),
+  (_ready, 'retry', _ready, []),
+  (_sending, 'answer', _sending, []),
+  (_sending, 'retry', _sending, []),
+  (_failed, 'answer', _failed, []),
+  (_failed, 'retry', _sending, ['yes']),
+];
+
 class _Source implements AssistantAnswerSource {
   final sent = <String>[];
   final gates = <Completer<void>>[];
@@ -154,49 +174,54 @@ void main() {
     await expectLater(answered, completes);
   });
 
-  test('every transition from every state, for every account', () async {
-    const ready = AssistantAnswerState.ready();
-    const sending = AssistantAnswerState.sending();
-    const failed = AssistantAnswerState.failed(text: 'yes');
-    final transitions =
-        <(AssistantAnswerState, String, AssistantAnswerState, List<String>)>[
-          (ready, 'answer', sending, ['no']),
-          (ready, 'retry', ready, []),
-          (sending, 'answer', sending, []),
-          (sending, 'retry', sending, []),
-          (failed, 'answer', failed, []),
-          (failed, 'retry', sending, ['yes']),
-        ];
+  Future<void> bringTo(
+    AssistantAnswerController notifier,
+    AssistantAnswerState from,
+    _Source source,
+  ) async {
+    if (from == _ready) return;
+    final first = notifier.answer('yes');
+    await pump();
+    if (from == _failed) {
+      source.gates.last.completeError(const AssistantAnswerNotSent());
+      await first;
+      return;
+    }
+    source.gates.last.complete();
+  }
 
+  Future<void> releaseGates(_Source source) async {
+    for (final gate in source.gates.where((gate) => !gate.isCompleted)) {
+      gate.complete();
+    }
+    await pump();
+  }
+
+  Future<void> checkTransition(
+    AssistantAnswerControllerProvider provider,
+    _Transition transition,
+    _Source source,
+  ) async {
+    final (from, action, to, sends) = transition;
+    final notifier = container.read(provider.notifier);
+    await bringTo(notifier, from, source);
+    expect(container.read(provider), from);
+    source.sent.clear();
+
+    unawaited(action == 'answer' ? notifier.answer('no') : notifier.retry());
+    await pump();
+
+    expect(container.read(provider), to, reason: '$action from $from');
+    expect(source.sent, sends, reason: '$action from $from');
+    await releaseGates(source);
+  }
+
+  test('every transition from every state, for every account', () async {
     var question = 0;
     for (final (userId, source) in [(_me, mine), (_other, others)]) {
-      for (final (from, action, to, sends) in transitions) {
+      for (final transition in _transitions) {
         final provider = providerOf(userId, 'question${question++}');
-        final notifier = container.read(provider.notifier);
-        if (from != ready) {
-          final first = notifier.answer('yes');
-          await pump();
-          if (from == failed) {
-            source.gates.last.completeError(const AssistantAnswerNotSent());
-            await first;
-          } else {
-            source.gates.last.complete();
-          }
-        }
-        expect(container.read(provider), from);
-        source.sent.clear();
-
-        unawaited(
-          action == 'answer' ? notifier.answer('no') : notifier.retry(),
-        );
-        await pump();
-
-        expect(container.read(provider), to, reason: '$action from $from');
-        expect(source.sent, sends, reason: '$action from $from');
-        for (final gate in source.gates.where((gate) => !gate.isCompleted)) {
-          gate.complete();
-        }
-        await pump();
+        await checkTransition(provider, transition, source);
       }
     }
   });
