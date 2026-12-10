@@ -204,6 +204,29 @@ void main() {
     await saving;
   });
 
+  for (final MapEntry(key: name, value: echoError) in <String, Exception?>{
+    'its echo': null,
+    'its failed echo': Exception('db'),
+  }.entries) {
+    test(
+      'a late turn off answer and $name keep a newer synced turn on',
+      () async {
+        await sync(false);
+        client.echoError = echoError;
+        final answer = Completer<http.Response>();
+        answerSave = () => answer.future;
+        final saving = source.save(enabled: false);
+        await pumpEventQueue();
+
+        await sync(true);
+        answer.complete(http.Response('{}', 200));
+        await saving;
+
+        expect(await markRead(), {'m.read.private': r'$event'});
+      },
+    );
+  }
+
   for (final MapEntry(key: name, value: failure)
       in <String, Future<http.Response> Function()>{
         'a rate limit': () async => http.Response(

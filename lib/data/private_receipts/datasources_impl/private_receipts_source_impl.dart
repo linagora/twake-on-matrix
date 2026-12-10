@@ -54,11 +54,15 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
 
   Future<void> _store(Client client, {required bool enabled}) async {
     final content = _content.write(enabled: enabled);
+    final before = client.accountData[PrivateReceiptsContent.type];
     await client.setAccountData(
       client.userID!,
       PrivateReceiptsContent.type,
       content,
     );
+    if (!identical(client.accountData[PrivateReceiptsContent.type], before)) {
+      return;
+    }
     try {
       await client.handleSync(
         SyncUpdate(

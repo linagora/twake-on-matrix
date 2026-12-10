@@ -9,6 +9,7 @@ part 'private_receipts_controller.g.dart';
 class PrivateReceiptsController extends _$PrivateReceiptsController {
   bool? _stored;
   int _generation = 0;
+  int _storedCount = 0;
 
   @override
   PrivateReceiptsState build() {
@@ -24,16 +25,21 @@ class PrivateReceiptsController extends _$PrivateReceiptsController {
 
   void _onStored(bool enabled) {
     _stored = enabled;
+    _storedCount++;
     if (!state.saving) state = PrivateReceiptsState(enabled: enabled);
   }
 
   Future<void> save({required bool enabled}) async {
+    if (!state.canChange) return;
     final setPrivateReceipts = ref.read(setPrivateReceiptsUseCaseProvider);
     final generation = _generation;
+    final storedCount = _storedCount;
     state = PrivateReceiptsState(enabled: enabled, saving: true);
     try {
       await setPrivateReceipts.execute(enabled: enabled);
-      if (generation == _generation) _stored = enabled;
+      if (generation == _generation && storedCount == _storedCount) {
+        _stored = enabled;
+      }
     } finally {
       if (ref.mounted && generation == _generation) {
         state = PrivateReceiptsState(enabled: _stored);

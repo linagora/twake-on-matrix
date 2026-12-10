@@ -81,6 +81,29 @@ void main() {
     expect(state(), const PrivateReceiptsState(enabled: true));
   });
 
+  test('a save while another is pending sends nothing', () async {
+    await store(source, false);
+    final first = controller().save(enabled: true);
+
+    unawaited(controller().save(enabled: false));
+
+    expect(source.saves, [true]);
+    expect(state(), const PrivateReceiptsState(enabled: true, saving: true));
+    source.saving.complete();
+    await first;
+  });
+
+  test('a value synced during a save wins over the saved value', () async {
+    await store(source, false);
+    final saving = controller().save(enabled: true);
+
+    await store(source, false);
+    source.saving.complete();
+    await saving;
+
+    expect(state(), const PrivateReceiptsState(enabled: false));
+  });
+
   test('a failed save goes back to the stored value and throws', () async {
     await store(source, false);
     final saving = controller().save(enabled: true);
