@@ -1879,6 +1879,9 @@ class MatrixState extends ConsumerState<Matrix>
         announce: false,
       );
     }
+    if (ref.read(accountsProvider) case Active() || Switching()) {
+      _lastLogoutStarted = false;
+    }
     // An account that logged in during the wait owns the ToM data now.
     if (ref.read(accountsProvider) case LastLoggedOut() || NoAccount()) {
       // Files are kept by event id, which no account owns.

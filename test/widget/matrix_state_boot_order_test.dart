@@ -2357,6 +2357,57 @@ void main() {
     expect(tom.clears, 0);
   });
 
+  testWidgets('after a login during the wait of the last logout, a session '
+      'the server ends is announced again', (tester) async {
+    final last = _BootClient('a', userID: '@a:s');
+    final kept = _BootClient('b', userID: '@b:s');
+    final ended = _BootClient('c', userID: '@c:s');
+    getIt.registerSingleton<HiveCollectionToMDatabase>(_CountingToMDatabase());
+    final harness = _handoverHarness(tester, [last]);
+    final endless = PageRouteBuilder<void>(
+      transitionDuration: const Duration(hours: 1),
+      pageBuilder: (_, _, _) => const SizedBox(),
+    );
+    Future<void> logIn(_BootClient client) async {
+      harness.container.read(accountClientRegistryProvider).add(client);
+      await harness.tester.runAsync(() async {
+        await harness.container
+            .read(accountsProvider.notifier)
+            .addAccount(AccountId(client.clientName));
+        await harness.matrix.loginHost.registerSubscriptions(
+          AccountId(client.clientName),
+        );
+      });
+    }
+
+    await harness.run(() async {
+      await _recordedSwitch(harness);
+      unawaited(TwakeApp.routerKey.currentState!.push(endless));
+      last.onLoginStateChanged.add(LoginState.loggedOut);
+      await _pumpUntil(
+        harness,
+        () => TwakeApp.router.routeInformationProvider.value.uri.path
+            .startsWith('/home'),
+      );
+      await logIn(kept);
+      await _pumpUntil(
+        harness,
+        () => false,
+        frame: const Duration(milliseconds: 500),
+      );
+
+      await logIn(ended);
+      ended.onSessionCleared.add(SessionClearReason.unknownToken);
+      await _logoutAndWait(
+        harness,
+        ended,
+        () => find.textContaining('has ended').evaluate().isNotEmpty,
+      );
+      expect(find.textContaining('has ended on the server'), findsOneWidget);
+      await harness.unmount();
+    });
+  });
+
   testWidgets('logging in again during the deletion of the downloaded files '
       'keeps the ToM data', (tester) async {
     final last = _BootClient('a', userID: '@a:s');
