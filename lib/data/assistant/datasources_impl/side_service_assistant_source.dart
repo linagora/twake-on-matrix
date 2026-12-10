@@ -25,22 +25,30 @@ class SideServiceAssistantSource implements AssistantSource {
   Future<String?> myAssistantUserId() async {
     final base = await _serviceUrl();
     if (base == null) return null;
-    final path = base.path.replaceAll(RegExp(r'/+$'), '');
-    final url = base.replace(path: '$path/assistants/me');
-    var credentials = await _credentials();
-    var response = await _get(url, credentials);
-    if (response.statusCode == HttpStatus.unauthorized) {
-      _tokens.invalidate(credentials);
-      credentials = await _credentials();
-      response = await _get(url, credentials);
-    }
+    final response = await _getWithFreshToken(_assistantUrl(base));
     if (response.statusCode == HttpStatus.notFound) return null;
-    if (response.statusCode == HttpStatus.ok) {
-      if (response.data case {
-        'userId': final String userId,
-      } when userId.isValidMatrixId && userId.startsWith('@')) {
-        return userId;
-      }
+    return _userIdOf(response);
+  }
+
+  Uri _assistantUrl(Uri base) {
+    final path = base.path.replaceAll(RegExp(r'/+$'), '');
+    return base.replace(path: '$path/assistants/me');
+  }
+
+  Future<Response<Object?>> _getWithFreshToken(Uri url) async {
+    final credentials = await _credentials();
+    final response = await _get(url, credentials);
+    if (response.statusCode != HttpStatus.unauthorized) return response;
+    _tokens.invalidate(credentials);
+    return _get(url, await _credentials());
+  }
+
+  String _userIdOf(Response<Object?> response) {
+    if ((response.statusCode, response.data) case (
+      HttpStatus.ok,
+      {'userId': final String userId},
+    ) when userId.isValidMatrixId && userId.startsWith('@')) {
+      return userId;
     }
     Logs().w('SideServiceAssistantSource: answered ${response.statusCode}');
     throw const AssistantUnavailable();
