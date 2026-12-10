@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 
-/// Reads its extents as NaN while [nanExtents] is set, as mid-reload (#3243).
+/// Real NaN extents trip `applyContentDimensions` first, in debug only.
 class _NanExtentsController extends ScrollController {
   bool nanExtents = false;
 
@@ -105,7 +105,7 @@ void main() {
     expect(controller.offset, before);
   });
 
-  testWidgets('leaves the list where it is when the extents are NaN', (
+  testWidgets('leaves the list where it is when the offset is not finite', (
     tester,
   ) async {
     final controller = _NanExtentsController();

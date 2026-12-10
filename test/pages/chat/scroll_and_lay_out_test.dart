@@ -55,7 +55,7 @@ void main() {
     },
   );
 
-  // Mid-reload the chat's sliver extents can be NaN, and so the offset (#3243).
+  // Defensive: release builds have no assert to stop a NaN offset.
   testWidgets('a non-finite offset leaves the list where it is', (
     tester,
   ) async {
