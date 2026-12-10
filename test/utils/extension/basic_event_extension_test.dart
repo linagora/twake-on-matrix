@@ -94,5 +94,22 @@ void main() {
         });
       },
     );
+
+    test('drops the silent key so a copy rings like any new message', () {
+      final silent = BasicEvent(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': 'late news',
+          'app.twake.chat.silent': true,
+        },
+      );
+
+      expect(silent.formatContentForwards(), {
+        'msgtype': MessageTypes.Text,
+        'body': 'late news',
+      });
+      expect(silent.content['app.twake.chat.silent'], true);
+    });
   });
 }

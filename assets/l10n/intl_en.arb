@@ -4506,5 +4506,10 @@
     "placeholders": {
       "account": {}
     }
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
+    "type": "text",
+    "placeholders": {}
   }
 }

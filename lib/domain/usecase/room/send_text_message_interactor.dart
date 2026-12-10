@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 
 /// Sends a composer text, split into several messages when it is longer than
@@ -29,7 +30,9 @@ final class SendTextMessageInteractor {
     required String text,
     Event? inReplyTo,
     Event? editEvent,
+    Event? editVersion,
     ThreadSendTarget? thread,
+    Map<String, Object?> extraContent = const {},
   }) => sendQueue.enqueue(
     room.id,
     () => _send(
@@ -37,15 +40,19 @@ final class SendTextMessageInteractor {
       text: text,
       inReplyTo: inReplyTo,
       editEvent: editEvent,
+      editVersion: editVersion,
       thread: thread,
+      extraContent: extraContent,
     ),
   );
 
   Future<void> _send({
     required Room room,
     required String text,
+    required Map<String, Object?> extraContent,
     Event? inReplyTo,
     Event? editEvent,
+    Event? editVersion,
     ThreadSendTarget? thread,
   }) async {
     if (editEvent != null && editEvent.hasAttachment) {
@@ -56,10 +63,14 @@ final class SendTextMessageInteractor {
       return;
     }
 
-    final bool isCommand = _isKnownCommand(room, text);
+    final bool isCommand = room.isKnownCommand(text);
     if (editEvent != null || isCommand) {
-      await room.sendTextEvent(
+      await room.sendTextEventWithContent(
         text,
+        extraContent: {
+          ...?(editVersion ?? editEvent)?.customContent,
+          ...extraContent,
+        },
         inReplyTo: inReplyTo,
         editEventId: editEvent?.eventId,
         parseCommands: isCommand,
@@ -84,8 +95,9 @@ final class SendTextMessageInteractor {
         (inReplyTo == null ? null : ThreadRules.threadRootOf(inReplyTo));
     for (final (int index, String part) in parts.indexed) {
       try {
-        final String? sentId = await room.sendTextEvent(
+        final String? sentId = await room.sendTextEventWithContent(
           part,
+          extraContent: extraContent,
           inReplyTo: index == 0 ? inReplyTo : null,
           // A part starting with "/" is not a command.
           parseCommands: false,
@@ -129,11 +141,5 @@ final class SendTextMessageInteractor {
       'filename': media.content['filename'] ?? media.body,
       ...content,
     };
-  }
-
-  bool _isKnownCommand(Room room, String text) {
-    if (!text.startsWith('/')) return false;
-    final String name = text.substring(1).split(' ').first.toLowerCase();
-    return room.client.commands.containsKey(name);
   }
 }
