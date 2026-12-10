@@ -52,7 +52,7 @@ class _Client extends Client {
 }
 
 /// A room of [_messageCount] messages; a timeline opened on an event holds
-/// the [_window] messages around it, like `/context`.
+/// the [window] messages around it, like `/context`.
 class _Room extends Room {
   _Room(Client client) : super(id: _roomId, client: client);
 
@@ -63,6 +63,8 @@ class _Room extends Room {
 
   /// The events a timeline was opened on.
   final contextIds = <String>[];
+
+  int window = _window;
 
   @override
   Future<void> setReadMarker(
@@ -85,10 +87,10 @@ class _Room extends Room {
     final at = eventContextId == null
         ? all.length - 1
         : all.indexWhere((event) => event.eventId == eventContextId);
-    final from = (at - _window).clamp(0, all.length);
+    final from = (at - window).clamp(0, all.length);
     final to = eventContextId == null
         ? all.length
-        : (at + _window + 1).clamp(0, all.length);
+        : (at + window + 1).clamp(0, all.length);
     return Timeline(
       room: this,
       chunk: TimelineChunk(events: all.sublist(from, to).reversed.toList()),
@@ -296,6 +298,58 @@ void main() {
     expect(landed, isTrue);
     expect(client.room.contextIds, [_id(target)]);
     expectTinted(tester, controller, target);
+  });
+
+  testWidgets('a second jump supersedes the first: only the second lands and '
+      'is tinted', (tester) async {
+    final controller = await openChat(tester);
+    const first = 40;
+    const second = 100;
+
+    final firstJump = controller.scrollToEventId(_id(first));
+    final secondJump = controller.scrollToEventId(_id(second));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+
+    expect(await firstJump, isFalse);
+    expect(await secondJump, isTrue);
+    expectTinted(tester, controller, second);
+  });
+
+  group('a live timeline of more than 60 events', () {
+    setUp(() => client.room.window = 70);
+
+    testWidgets('a message on screen is tinted without a reload', (
+      tester,
+    ) async {
+      final controller = await openChat(tester);
+      const last = _messageCount - 2;
+
+      final landed = await jump(
+        tester,
+        () => controller.scrollToEventId(_id(last)),
+      );
+
+      expect(landed, isTrue);
+      expect(client.room.contextIds, isEmpty);
+      expectTinted(tester, controller, last, centered: false);
+    });
+
+    testWidgets('a loaded message off screen reloads the timeline around it', (
+      tester,
+    ) async {
+      final controller = await openChat(tester);
+      const target = _messageCount - 30;
+
+      final landed = await jump(
+        tester,
+        () => controller.scrollToEventId(_id(target)),
+      );
+
+      expect(landed, isTrue);
+      expect(client.room.contextIds, [_id(target)]);
+      expectTinted(tester, controller, target);
+    });
   });
 
   testWidgets('an unknown message neither scrolls nor tints', (tester) async {
