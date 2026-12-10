@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/analytics/analytics_consent.dart';
+import 'package:twake_chat/domain/analytics/analytics_device_store.dart';
 import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
@@ -9,7 +12,9 @@ import 'support/analytics_fakes.dart';
 
 void main() {
   final launch = DateTime.utc(2026, 12, 10, 9);
+  late DateTime clock;
   late FakeConsentStore consent;
+  late FakeDeviceStore device;
   late FakeSender sender;
 
   AnalyticsConsent answer({required bool granted}) =>
@@ -17,12 +22,15 @@ void main() {
 
   AnalyticsService serviceWith({bool hasEndpoint = true}) => AnalyticsService(
     consent: consent,
+    device: device,
     sender: hasEndpoint ? sender : null,
-    now: () => launch,
+    now: () => clock,
   );
 
   setUp(() {
+    clock = launch;
     consent = FakeConsentStore();
+    device = FakeDeviceStore();
     sender = FakeSender();
   });
 
@@ -213,36 +221,389 @@ void main() {
     }
   });
 
+  group('a consent that cannot be written', () {
+    test('a yes that fails leaves the user unanswered, nothing is sent, '
+        'and the failure reaches the caller', () async {
+      final service = serviceWith();
+      await service.start();
+      consent.failWritesWith = Exception('offline');
+
+      await expectLater(service.answer(granted: true), throwsException);
+      service.track('later');
+      await service.flush();
+
+      expect(service.granted, isFalse);
+      expect(service.needsAsking, isTrue);
+      expect(consent.stored, isNull);
+      expect(sender.batches, isEmpty);
+    });
+
+    test('a no that fails keeps the yes in effect, as it is stored, '
+        'and the failure reaches the caller', () async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      consent.failWritesWith = Exception('offline');
+
+      await expectLater(service.answer(granted: false), throwsException);
+      service.track('later');
+      await service.flush();
+
+      expect(service.granted, isTrue);
+      expect(consent.stored!.granted, isTrue);
+      expect(sender.batches.expand((b) => b).map((e) => e.name), ['later']);
+    });
+  });
+
+  group('a consent revoked while a batch waits for its token', () {
+    test(
+      'the batch already handed to the sender is no longer allowed',
+      () async {
+        consent.stored = answer(granted: true);
+        final service = serviceWith();
+        await service.start();
+        sender.gate = Completer<void>();
+        service.track('waiting');
+        final flushing = service.flush();
+        await pumpEventQueue();
+        expect(sender.stillAllowed.single(), isTrue);
+
+        await service.answer(granted: false);
+
+        expect(sender.stillAllowed.single(), isFalse);
+        sender.gate!.complete();
+        await flushing;
+      },
+    );
+
+    test('a later yes does not bring the old batch back', () async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      sender.gate = Completer<void>();
+      service.track('waiting');
+      final flushing = service.flush();
+      await pumpEventQueue();
+
+      await service.answer(granted: false);
+      await service.answer(granted: true);
+
+      expect(sender.stillAllowed.first(), isFalse);
+      sender.gate!.complete();
+      await flushing;
+    });
+
+    test('a batch sent while the consent holds stays allowed', () async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      service.track('one');
+      await service.flush();
+
+      expect(sender.stillAllowed.single(), isTrue);
+    });
+
+    test('another device saying no counts as a revocation', () async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      sender.gate = Completer<void>();
+      service.track('waiting');
+      final flushing = service.flush();
+      await pumpEventQueue();
+
+      consent.stored = answer(granted: false);
+      await service.start();
+
+      expect(sender.stillAllowed.single(), isFalse);
+      sender.gate!.complete();
+      await flushing;
+    });
+  });
+
+  group('another device changes the consent', () {
+    test('a no read again drops what waits and forgets the visit', () async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      service.track('waiting');
+      await pumpEventQueue();
+      expect(device.visit, isNotNull);
+
+      consent.stored = answer(granted: false);
+      await service.start();
+      await service.flush();
+
+      expect(service.granted, isFalse);
+      expect(sender.batches, isEmpty);
+      expect(device.visit, isNull);
+    });
+
+    test('a yes read again starts the measurement', () async {
+      consent.stored = answer(granted: false);
+      final service = serviceWith();
+      await service.start();
+
+      consent.stored = answer(granted: true);
+      await service.start();
+      service.track('now');
+      await service.flush();
+
+      expect(sender.batches.single.single.name, 'now');
+    });
+  });
+
+  group('visit', () {
+    final uuidV4 = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+    );
+
+    Future<AnalyticsService> granted() async {
+      consent.stored = answer(granted: true);
+      final service = serviceWith();
+      await service.start();
+      return service;
+    }
+
+    Future<String> sendOneAt(AnalyticsService service, DateTime at) async {
+      clock = at;
+      service.track('event');
+      await service.flush();
+      return sender.visits.last;
+    }
+
+    test('a batch carries a random UUID v4, kept on the device', () async {
+      final service = await granted();
+
+      final visit = await sendOneAt(service, launch);
+
+      expect(visit, matches(uuidV4));
+      expect(device.visit!.id, visit);
+    });
+
+    test('every event of the same hour belongs to the same visit', () async {
+      final service = await granted();
+
+      final first = await sendOneAt(service, launch);
+      final second = await sendOneAt(
+        service,
+        launch.add(const Duration(minutes: 20)),
+      );
+
+      expect(second, first);
+    });
+
+    test(
+      'the idle time counts from the last event, not from the first',
+      () async {
+        final service = await granted();
+
+        final first = await sendOneAt(service, launch);
+        await sendOneAt(service, launch.add(const Duration(minutes: 29)));
+        await sendOneAt(service, launch.add(const Duration(minutes: 58)));
+        final last = await sendOneAt(
+          service,
+          launch.add(const Duration(minutes: 87)),
+        );
+
+        expect(last, first);
+      },
+    );
+
+    test('30 minutes without an event keep the visit, 31 renew it', () async {
+      final service = await granted();
+
+      final first = await sendOneAt(service, launch);
+      final kept = await sendOneAt(
+        service,
+        launch.add(const Duration(minutes: 30)),
+      );
+      final renewed = await sendOneAt(
+        service,
+        launch.add(const Duration(minutes: 61)),
+      );
+
+      expect(kept, first);
+      expect(renewed, isNot(first));
+      expect(renewed, matches(uuidV4));
+    });
+
+    test('the next launch within 30 minutes finds the same visit', () async {
+      final first = await sendOneAt(await granted(), launch);
+
+      final again = await sendOneAt(
+        await granted(),
+        launch.add(const Duration(minutes: 10)),
+      );
+
+      expect(again, first);
+    });
+
+    test('a visit of the device that is too old is not reused', () async {
+      device.visit = AnalyticsVisit(
+        id: '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b',
+        lastAt: launch.subtract(const Duration(hours: 2)),
+      );
+
+      final visit = await sendOneAt(await granted(), launch);
+
+      expect(visit, isNot('3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b'));
+    });
+
+    test('a no forgets the visit, a later yes starts another', () async {
+      final service = await granted();
+      final before = await sendOneAt(service, launch);
+
+      await service.answer(granted: false);
+      expect(device.visit, isNull);
+      await service.answer(granted: true);
+      final after = await sendOneAt(
+        service,
+        launch.add(const Duration(minutes: 1)),
+      );
+
+      expect(after, isNot(before));
+    });
+
+    test('a storage that refuses still gives a visit, in memory', () async {
+      device.failWrites = true;
+      final service = await granted();
+
+      final first = await sendOneAt(service, launch);
+      final second = await sendOneAt(
+        service,
+        launch.add(const Duration(minutes: 1)),
+      );
+
+      expect(first, matches(uuidV4));
+      expect(second, first);
+    });
+  });
+
   group('settings snapshot', () {
     const preferences = DisplayPreferencesState(
       searchStyle: ChatListSearchStyle.collapsing,
     );
 
-    test('is sent once per launch once consent is granted', () async {
+    Future<AnalyticsService> granted() async {
       consent.stored = answer(granted: true);
       final service = serviceWith();
       await service.start();
+      return service;
+    }
 
-      service
-        ..trackSettingsSnapshot(preferences, os: 'ios', language: 'fr')
-        ..trackSettingsSnapshot(preferences, os: 'ios', language: 'fr');
+    Future<List<String>> snapshotsSent(AnalyticsService service) async {
+      await service.trackSettingsSnapshot(
+        preferences,
+        os: 'ios',
+        language: 'fr',
+      );
+      await service.flush();
+      return [
+        for (final batch in sender.batches)
+          for (final event in batch)
+            if (event.name == 'settings_snapshot') event.name,
+      ];
+    }
+
+    test('is sent with the choices once consent is granted', () async {
+      final service = await granted();
+
+      await service.trackSettingsSnapshot(
+        preferences,
+        os: 'ios',
+        language: 'fr',
+      );
       await service.flush();
 
-      final events = sender.batches.single;
-      expect(events.map((e) => e.name), ['settings_snapshot']);
-      expect(events.single.properties['searchStyle'], 'collapsing');
-      expect(events.single.properties['os'], 'ios');
-      expect(events.single.properties['language'], 'fr');
+      final event = sender.batches.single.single;
+      expect(event.name, 'settings_snapshot');
+      expect(event.properties['searchStyle'], 'collapsing');
+      expect(event.properties['os'], 'ios');
+      expect(event.properties['language'], 'fr');
     });
 
-    test('is not sent without consent', () async {
+    test('the week told is kept on the device, ISO 8601', () async {
+      final service = await granted();
+
+      await snapshotsSent(service);
+
+      expect(device.snapshotWeek, '2026-W50');
+    });
+
+    test('is sent once a week, not once a launch', () async {
+      final service = await granted();
+      await snapshotsSent(service);
+
+      expect(await snapshotsSent(service), hasLength(1));
+      final nextLaunch = await granted();
+      clock = launch.add(const Duration(days: 3));
+      expect(await snapshotsSent(nextLaunch), hasLength(1));
+    });
+
+    test('is sent again the next ISO week', () async {
+      final service = await granted();
+      await snapshotsSent(service);
+
+      clock = DateTime.utc(2026, 12, 14, 8); // the Monday of week 51
+      expect(await snapshotsSent(service), hasLength(2));
+      expect(device.snapshotWeek, '2026-W51');
+    });
+
+    test('the ISO year is the one of the Thursday of the week', () async {
+      final service = await granted();
+
+      clock = DateTime.utc(2027, 1, 1, 8); // a Friday of 2026-W53
+      await snapshotsSent(service);
+      expect(device.snapshotWeek, '2026-W53');
+
+      clock = DateTime.utc(2027, 1, 4, 8); // the Monday of 2027-W01
+      await snapshotsSent(service);
+      expect(device.snapshotWeek, '2027-W01');
+    });
+
+    test('a week already told on the device is not told again', () async {
+      device.snapshotWeek = '2026-W50';
+      final service = await granted();
+
+      expect(await snapshotsSent(service), isEmpty);
+    });
+
+    test('is not sent without consent, and the week is not used up', () async {
       final service = serviceWith();
       await service.start();
 
-      service.trackSettingsSnapshot(preferences, os: 'ios', language: 'fr');
+      expect(await snapshotsSent(service), isEmpty);
+      expect(device.snapshotWeek, isNull);
+    });
+
+    test('a yes given later sends it if the week was not told', () async {
+      final service = serviceWith();
+      await service.start();
+      await snapshotsSent(service);
+
+      await service.answer(granted: true);
+
+      expect(await snapshotsSent(service), hasLength(1));
+    });
+
+    test('a storage that cannot keep the week sends nothing', () async {
+      device.failWrites = true;
+      final service = await granted();
+
+      expect(await snapshotsSent(service), isEmpty);
+    });
+
+    test('two requests at once send one snapshot', () async {
+      final service = await granted();
+
+      await Future.wait([
+        service.trackSettingsSnapshot(preferences, os: 'ios', language: 'fr'),
+        service.trackSettingsSnapshot(preferences, os: 'ios', language: 'fr'),
+      ]);
       await service.flush();
 
-      expect(sender.batches, isEmpty);
+      expect(sender.batches.expand((b) => b), hasLength(1));
     });
   });
 }

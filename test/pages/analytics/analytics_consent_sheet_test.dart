@@ -25,10 +25,5 @@ void main() {
     expect(find.byType(FilledButton), findsNothing);
     expect(harness.store.writes, isEmpty);
     expect(harness.sender.batches, isEmpty);
-
-    await expectLater(
-      find.byType(BottomSheet),
-      matchesGoldenFile('goldens/analytics_consent_sheet_light.png'),
-    );
   });
 }

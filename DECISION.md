@@ -1053,7 +1053,9 @@ yes. It is the measurement of Twake Chat on the web, with the same consent.
 
 What is sent, and nothing else:
 
-- `settings_snapshot`: once per launch, the display choices of D39 (density,
+- `settings_snapshot`: once per ISO week and per device (`2026-W50`, the year
+  of the Thursday; the week is kept on the device and claimed before the event
+  is queued), the display choices of D39 (density,
   room order, search style, seen style, composer style, bubble side, text
   size), the system (`os`: ios, android, macos, windows, linux or web) and the
   language of the app.
@@ -1079,7 +1081,13 @@ The chain: the app posts batches (every 5 s, and when it goes to the
 background) to `POST /analytics/events` of the side service, with a Matrix
 OpenID token, then the side service publishes to twake-user-activity, which
 records in PostHog. The side service is the `app.twake.chat.side_service` of
-the well-known (or the former `assistants`); without one, nothing is asked and
-nothing is sent. The body names the platform `mobile` (ios, android), `desktop`
+the well-known (or the former `assistants`), over https only: a plain http
+address is refused, as the token would travel in the clear. Without one,
+nothing is asked and nothing is sent. The body is `app` (`twake-chat`),
+`version`, `visit`, `platform` and `events`. The visit is a random UUID v4 kept
+on the device, renewed after 30 minutes without an event and forgotten by a
+no; it ties the events of one sitting together and nothing else. A batch
+already handed out when the user says no (here or on another device) is never
+posted. The body names the platform `mobile` (ios, android), `desktop`
 (macos, windows, linux) or `web`, the only values the bridge accepts. A failed
 batch is dropped, never sent again, and the app never waits on it.

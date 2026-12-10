@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -16,6 +17,7 @@ void main() {
   late int tokensAsked;
   late HttpAnalyticsSender sender;
 
+  const visit = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b';
   final events = [
     AnalyticsEvent(
       name: 'settings_snapshot',
@@ -27,6 +29,12 @@ void main() {
       at: DateTime.utc(2026, 12, 10, 9, 0, 2),
     ),
   ];
+
+  Future<void> sendBatch([bool Function()? isStillAllowed]) => sender.send(
+    events,
+    visit: visit,
+    isStillAllowed: isStillAllowed ?? () => true,
+  );
 
   setUp(() {
     tokensAsked = 0;
@@ -49,7 +57,7 @@ void main() {
   });
 
   test('posts the batch to /analytics/events with the OpenID token', () async {
-    await sender.send(events);
+    await sendBatch();
 
     final request = adapter.requests.single;
     expect(request.method, 'POST');
@@ -58,32 +66,36 @@ void main() {
     expect(request.headers['x-matrix-server-name'], 'example.com');
   });
 
-  test('the body is the app, version, platform and every event', () async {
-    await sender.send(events);
+  test(
+    'the body is the app, version, visit, platform and every event',
+    () async {
+      await sendBatch();
 
-    final body = jsonDecode(
-      adapter.requests.single.data is String
-          ? adapter.requests.single.data as String
-          : jsonEncode(adapter.requests.single.data),
-    );
-    expect(body, {
-      'app': 'chat',
-      'version': '2.28.1',
-      'platform': 'mobile',
-      'events': [
-        {
-          'name': 'settings_snapshot',
-          'properties': {'searchStyle': 'collapsing'},
-          'at': '2026-12-10T09:00:01.000Z',
-        },
-        {
-          'name': 'analytics_consent_given',
-          'properties': <String, Object?>{},
-          'at': '2026-12-10T09:00:02.000Z',
-        },
-      ],
-    });
-  });
+      final body = jsonDecode(
+        adapter.requests.single.data is String
+            ? adapter.requests.single.data as String
+            : jsonEncode(adapter.requests.single.data),
+      );
+      expect(body, {
+        'app': 'twake-chat',
+        'version': '2.28.1',
+        'visit': visit,
+        'platform': 'mobile',
+        'events': [
+          {
+            'name': 'settings_snapshot',
+            'properties': {'searchStyle': 'collapsing'},
+            'at': '2026-12-10T09:00:01.000Z',
+          },
+          {
+            'name': 'analytics_consent_given',
+            'properties': <String, Object?>{},
+            'at': '2026-12-10T09:00:02.000Z',
+          },
+        ],
+      });
+    },
+  );
 
   // The bridge keeps web, desktop and mobile only; the precise system stays
   // in the properties of the events (`os`).
@@ -113,7 +125,7 @@ void main() {
           os: entry.key,
         );
 
-        await other.send(events);
+        await other.send(events, visit: visit, isStillAllowed: () => true);
 
         final data = adapter.requests.single.data;
         final body = jsonDecode(data is String ? data : jsonEncode(data));
@@ -126,7 +138,7 @@ void main() {
     test('a $status answer is no exception', () async {
       answer = (_) => ResponseBody.fromString('', status);
 
-      await expectLater(sender.send(events), completes);
+      await expectLater(sendBatch(), completes);
     });
   }
 
@@ -136,7 +148,7 @@ void main() {
       reason: 'offline',
     );
 
-    await expectLater(sender.send(events), completes);
+    await expectLater(sendBatch(), completes);
   });
 
   test(
@@ -152,8 +164,64 @@ void main() {
         os: 'android',
       );
 
-      await expectLater(failing.send(events), completes);
+      await expectLater(
+        failing.send(events, visit: visit, isStillAllowed: () => true),
+        completes,
+      );
       expect(adapter.requests, isEmpty);
     },
   );
+
+  group('consent revoked while the token is awaited', () {
+    late Completer<OpenIdCredentials> token;
+    late HttpAnalyticsSender waiting;
+
+    setUp(() {
+      token = Completer<OpenIdCredentials>();
+      waiting = HttpAnalyticsSender(
+        dio: Dio()..httpClientAdapter = adapter,
+        baseUrl: Uri.parse('https://side.example.com/'),
+        tokens: OpenIdTokenCache(request: () => token.future),
+        version: '2.28.1',
+        os: 'ios',
+      );
+    });
+
+    final credentials = OpenIdCredentials(
+      accessToken: 'openid',
+      tokenType: 'Bearer',
+      matrixServerName: 'example.com',
+      expiresIn: 3600,
+    );
+
+    test('nothing is posted once it is no longer allowed', () async {
+      var allowed = true;
+      final sending = waiting.send(
+        events,
+        visit: visit,
+        isStillAllowed: () => allowed,
+      );
+      await pumpEventQueue();
+
+      allowed = false;
+      token.complete(credentials);
+      await expectLater(sending, completes);
+
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('it is posted when the consent still holds', () async {
+      final sending = waiting.send(
+        events,
+        visit: visit,
+        isStillAllowed: () => true,
+      );
+      await pumpEventQueue();
+
+      token.complete(credentials);
+      await sending;
+
+      expect(adapter.requests, hasLength(1));
+    });
+  });
 }

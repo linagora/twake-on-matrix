@@ -4519,5 +4519,10 @@
   "@analyticsUsageMeasurementDescription": {
     "type": "text",
     "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
   }
 }

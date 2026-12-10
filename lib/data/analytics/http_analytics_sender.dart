@@ -35,14 +35,20 @@ class HttpAnalyticsSender implements AnalyticsSender {
   };
 
   @override
-  Future<void> send(List<AnalyticsEvent> events) async {
+  Future<void> send(
+    List<AnalyticsEvent> events, {
+    required String visit,
+    required bool Function() isStillAllowed,
+  }) async {
     try {
       final token = await _tokens.token();
+      if (!isStillAllowed()) return;
       await _dio.postUri<void>(
         _url,
         data: {
-          'app': 'chat',
+          'app': 'twake-chat',
           'version': _version,
+          'visit': visit,
           'platform': _platform,
           'events': [
             for (final event in events)
