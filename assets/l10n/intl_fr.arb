@@ -2740,5 +2740,24 @@
         "type": "int"
       }
     }
+  },
+  "forceUpdateTitle": "Mise à jour requise",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "La version {version} de Twake Chat est disponible. Mettez l'application à jour pour continuer à l'utiliser.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Mettre à jour",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
   }
 }

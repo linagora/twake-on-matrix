@@ -1126,3 +1126,17 @@ not a bare button.
 - When no call runs, the line says the call starts with the microphone on
   and the camera off (D26), and the button stays « Start call ».
 - Joining a running call is audio-only too, like starting one.
+
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11)
+
+On iOS and Android, when the public store (App Store, Play Store) has a version
+whose `major.minor` is higher than the installed one, the app is replaced by a
+full screen « Update required » whose one button opens the store
+(`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
+app comes back to the foreground. A patch (`3.1.0` → `3.1.1`) never blocks;
+neither does a store that cannot be reached, nor web and desktop.
+
+Bumping the middle number of a release therefore cuts off every older install:
+do it when the older versions must stop. A version is blocking only once it is
+in the public store at 100 %: a staged or phased rollout announces the version
+to users the store does not offer it to yet.
