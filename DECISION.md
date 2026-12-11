@@ -934,13 +934,20 @@ clear. No server change.
 
 - The ring follows the rules of the in-app ring (D21): someone else's, not
   lapsed (60 s, at most 120 s, from the server time of the event), not naming
-  other people only. Any other ring event shows the default push, with no
-  sound: hiding it needs the notification filtering entitlement (#4009).
+  other people only. Its call must still ring when the push arrives: the
+  caller did not leave an empty call, and no other device of the account
+  joined it or declined the ring. The extension reads the call without
+  decrypting it: a decline sent encrypted (by another client) does not stop
+  the ring; Twake sends its declines in the clear. Any other ring event
+  shows the default push, with no sound: hiding it needs the notification
+  filtering entitlement (#4009).
 - « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
   you in General » for a group, « is calling you » for a group with no name,
   with the avatar of a message notification.
 - It rings with the ringtone of D21, 28 s once: iOS plays a notification sound
   of less than 30 s, and does not loop it.
+  The call is checked once, when the push arrives: a hang-up or an answer
+  elsewhere after that does not stop the sound. A known limit until CallKit.
 - No « Answer » or « Decline » on the notification: a tap opens the room, where
   the ring of D21 takes over while it still rings. In the foreground the app
   rings it itself, as before.
