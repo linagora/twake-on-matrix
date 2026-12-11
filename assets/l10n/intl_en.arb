@@ -4578,5 +4578,13 @@
   "@meetingSeeInCalendar": {
     "type": "text",
     "placeholders": {}
+  },
+  "meetingTimeZone": "{zone} time ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
   }
 }

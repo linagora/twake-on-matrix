@@ -13,6 +13,7 @@ import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/translation/entities/translatable_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
+import 'package:twake_chat/presentation/extensions/meeting/meeting_time_zone_extension.dart';
 import 'package:twake_chat/pages/chat/events/message/message_container.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message_content.dart';
@@ -151,6 +152,10 @@ void main() {
   String readerTime(int day, int hour) =>
       DateTime(2026, 11, day, hour).toUtc().toIso8601String();
 
+  Event morningMessage() => message(
+    key: meeting({'start': readerTime(12, 9), 'end': readerTime(12, 10)}),
+  );
+
   Finder filledButton(String label) =>
       find.ancestor(of: find.text(label), matching: find.byType(FilledButton));
 
@@ -168,7 +173,7 @@ void main() {
       expect(find.textContaining('Raw meeting text'), findsNothing);
       expect(find.text('Roadmap review'), findsOneWidget);
       expect(filledButton('Join'), findsOneWidget);
-      expect(find.text('Copy link'), findsOneWidget);
+      expect(find.byTooltip('Copy link'), findsOneWidget);
       expect(find.text('See in your Calendar'), findsOneWidget);
       expect(find.text('calendar.example.com'), findsOneWidget);
     });
@@ -179,13 +184,7 @@ void main() {
     (Locale('fr'), 'jeudi 12 novembre 2026 · 09:00 – 10:00'),
   ]) {
     testWidgets('gives the hours of the reader in $locale', (tester) async {
-      await pump(
-        tester,
-        message(
-          key: meeting({'start': readerTime(12, 9), 'end': readerTime(12, 10)}),
-        ),
-        locale: locale,
-      );
+      await pump(tester, morningMessage(), locale: locale);
 
       expect(find.text(line), findsOneWidget);
     });
@@ -279,6 +278,74 @@ void main() {
     );
   });
 
+  testWidgets('titles the card with the semibold title style', (tester) async {
+    await pump(tester, message());
+
+    final title = tester.widget<Text>(find.text('Roadmap review'));
+    final token = LinagoraTextThemeExtension.material().titleSemibold;
+    expect(title.style?.fontSize, token.fontSize);
+    expect(title.style?.fontWeight, token.fontWeight);
+  });
+
+  testWidgets('puts the day of the reader on a tile beside the title', (
+    tester,
+  ) async {
+    await pump(tester, morningMessage());
+
+    final tileFinder = find.byType(LinagoraEventDateIcon);
+    final tile = tester.widget<LinagoraEventDateIcon>(tileFinder);
+    expect((tile.month, tile.day), ('Nov', '12'));
+    expect(
+      tester.getRect(find.text('Roadmap review')).left,
+      greaterThan(tester.getRect(tileFinder).right),
+    );
+  });
+
+  testWidgets('names the zone of the hours on its own line', (tester) async {
+    final start = DateTime(2026, 11, 12, 9);
+    final offset = start.timeZoneOffset.utcOffsetLabel;
+    final name = start.timeZoneName.timeZoneAbbreviation;
+
+    await pump(tester, morningMessage());
+
+    expect(
+      find.text(name == null ? offset : '$name time ($offset)'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('names no zone and keeps the day of an all-day meeting', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      message(
+        key: meeting({
+          'all_day': true,
+          'start': '2026-11-21T00:00:00Z',
+          'end': '2026-11-22T00:00:00Z',
+        }),
+      ),
+    );
+
+    expect(find.textContaining('UTC'), findsNothing);
+    final tile = tester.widget<LinagoraEventDateIcon>(
+      find.byType(LinagoraEventDateIcon),
+    );
+    expect(tile.day, '21');
+  });
+
+  testWidgets('spreads Join over the card, the copy beside it', (tester) async {
+    await pump(tester, message(), width: 320);
+
+    final card = tester.getRect(find.byType(MeetingContent));
+    final join = tester.getRect(filledButton('Join'));
+    final copy = tester.getRect(find.byTooltip('Copy link'));
+    expect(join.width, greaterThan(card.width / 2));
+    expect(copy.left, greaterThanOrEqualTo(join.right));
+    expect(copy.center.dy, moreOrLessEquals(join.center.dy, epsilon: 1));
+  });
+
   testWidgets('shows the host of a link that is not Meet, never as Join', (
     tester,
   ) async {
@@ -294,7 +361,7 @@ void main() {
     expect(find.text('Join'), findsNothing);
     expect(find.byType(FilledButton), findsNothing);
     expect(find.text('meet.example.com.evil.com:8443'), findsOneWidget);
-    expect(find.text('Copy link'), findsOneWidget);
+    expect(find.byTooltip('Copy link'), findsOneWidget);
   });
 
   testWidgets('does not highlight Join without a configured Meet', (
@@ -333,7 +400,7 @@ void main() {
     );
     await pump(tester, message());
 
-    await tester.tap(find.text('Copy link'));
+    await tester.tap(find.byTooltip('Copy link'));
     await tester.pumpAndSettle(const Duration(seconds: 5));
 
     expect(copied, [
@@ -358,7 +425,7 @@ void main() {
     );
     await pump(tester, message());
 
-    await tester.tap(find.text('Copy link'));
+    await tester.tap(find.byTooltip('Copy link'));
     await tester.pumpWidget(const SizedBox.shrink());
     copy.complete();
     await tester.pumpAndSettle(const Duration(seconds: 5));
@@ -499,7 +566,7 @@ void main() {
         );
         await tester.pump();
 
-        await tester.tap(find.text('Copy link'), warnIfMissed: false);
+        await tester.tap(find.byTooltip('Copy link'), warnIfMissed: false);
         await tester.pump(const Duration(seconds: 5));
 
         expect(copied, hasLength(selectMode ? 0 : 1));
