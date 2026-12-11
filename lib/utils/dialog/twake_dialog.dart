@@ -18,8 +18,6 @@ import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 
 class TwakeDialog {
-  static const double maxWidthLoadingDialogWeb = 448;
-
   static const double lottieSizeWeb = 80;
 
   static const double lottieSizeMobile = 48;

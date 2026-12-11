@@ -17,7 +17,6 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_state.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_controller.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_dialog.dart';
-import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
@@ -310,11 +309,9 @@ Future<void> verifyDeviceAction(
   DevicesSettingsController notifier,
   Device device,
 ) async {
-  // Keep a handle so a dismissed loading dialog cannot orphan the request.
-  final verificationFuture = _startDeviceVerification(client, device);
   // Block the list while the request is set up so Verify can't be re-tapped.
   final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-    future: () => verificationFuture,
+    future: () => _startDeviceVerification(client, device),
   );
   final req = result.result;
   if (req == null) {
@@ -322,14 +319,6 @@ Future<void> verifyDeviceAction(
     if (result.error == null && context.mounted) {
       TwakeSnackBar.show(context, L10n.of(context)!.deviceHasNoEncryptionKeys);
     }
-    // System back (or other pop) can dismiss while startVerification is still
-    // in flight; cancel when it completes so KeyVerification is not orphaned.
-    unawaited(
-      verificationFuture.then(
-        (pending) => pending?.cancel(KeyVerificationCodeEnum.user.code),
-        onError: (_, __) {},
-      ),
-    );
     return;
   }
   // Refresh only on a terminal state; a plain dialog close (cancel) is not one.
