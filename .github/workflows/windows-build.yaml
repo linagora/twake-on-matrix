@@ -1,0 +1,64 @@
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "claude/project-thread-wto95c"
+  pull_request:
+    paths:
+      - "lib/**"
+      - "windows/**"
+      - "assets/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - ".github/workflows/windows-build.yaml"
+
+name: Windows build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.8
+
+jobs:
+  build_windows:
+    name: Build Windows app
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+          cache: true
+          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('**/pubspec.lock') }}"
+
+      # flutter_vodozemac and super_native_extensions compile Rust through cargokit
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Get Flutter dependencies and run codegen
+        shell: bash
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Windows app
+        run: flutter build windows --release -v
+
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: twake-chat-windows
+          path: build/windows/x64/runner/Release/
+          retention-days: 14
