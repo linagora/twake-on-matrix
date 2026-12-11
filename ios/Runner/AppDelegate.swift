@@ -3,6 +3,7 @@ import Flutter
 import receive_sharing_intent
 
 let apnTokenKey = "apnToken"
+let shareTargetIdKey = "twakeShareTargetId"
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -24,6 +25,7 @@ let apnTokenKey = "apnToken"
     func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
         GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
         twakeApnChannel = createApnChannel(engineBridge.applicationRegistrar.messenger())
+        createShareTargetsChannel(engineBridge.applicationRegistrar.messenger())
         // Registering the plugins hands the notification center to fcm_shared_isolate:
         // take it back so taps and foreground pushes reach this delegate again.
         UNUserNotificationCenter.current().delegate = self
@@ -53,6 +55,26 @@ let apnTokenKey = "apnToken"
         return twakeApnChannel
     }
     
+    // The chat picked in the share sheet, written by the share extension.
+    // Nothing to publish: iOS suggests the chats of the message intents the
+    // notification extension donates.
+    func createShareTargetsChannel(_ messenger: FlutterBinaryMessenger) {
+        FlutterMethodChannel(name: "twake.chat/share_targets", binaryMessenger: messenger)
+            .setMethodCallHandler { call, result in
+                switch call.method {
+                case "takeShareTargetId":
+                    let group = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as? String
+                    let defaults = group.flatMap { UserDefaults(suiteName: $0) }
+                    result(defaults?.string(forKey: shareTargetIdKey))
+                    defaults?.removeObject(forKey: shareTargetIdKey)
+                case "publish", "clear":
+                    result(nil)
+                default:
+                    result(FlutterMethodNotImplemented)
+                }
+            }
+    }
+
     override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let token = deviceToken.base64EncodedString()
         // Save the token to use in the future

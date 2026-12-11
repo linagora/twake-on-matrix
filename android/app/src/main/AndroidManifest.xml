@@ -72,6 +72,7 @@
                 <data android:scheme="https" />
             </intent-filter>
             <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

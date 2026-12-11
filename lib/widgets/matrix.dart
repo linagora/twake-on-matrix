@@ -79,6 +79,8 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.d
 import 'package:twake_chat/utils/notification_account_switch.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/share_targets.dart';
+import 'package:twake_chat/utils/share_targets_channel.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/uia_request_manager.dart';
@@ -1945,8 +1947,21 @@ class MatrixState extends ConsumerState<Matrix>
     await _refreshHomeserverInformation(client);
   }
 
+  /// Offers the recent chats of every account in the share sheet of the
+  /// system; with no account left, takes them away.
+  void publishShareTargets() {
+    final clients = accountClients.where((c) => c.isLogged()).toList();
+    final targets = pickShareTargets(clients, DateTime.now());
+    unawaited(
+      targets.isEmpty
+          ? ShareTargetsChannel.clear()
+          : ShareTargetsChannel.publish(targets, clients),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) publishShareTargets();
     Logs().i('didChangeAppLifecycleState: AppLifecycleState = $state');
     Logs().i('didChangeAppLifecycleState: currentTime: ${DateTime.now()}');
     if (clientOrNull == null) return;
