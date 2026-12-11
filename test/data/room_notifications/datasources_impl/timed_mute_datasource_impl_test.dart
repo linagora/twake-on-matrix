@@ -86,6 +86,16 @@ void main() {
       expect(_datasource.muteEnds(), isEmpty);
     });
 
+    test('reads the end of one room', () async {
+      await _receiveTimedMute();
+
+      expect(
+        _datasource.muteEndOf(teamRoomId),
+        DateTime.fromMillisecondsSinceEpoch(_end),
+      );
+      expect(_datasource.muteEndOf(_otherRoomId), isNull);
+    });
+
     test('ignores rooms that are not a map', () async {
       await _receivePrefs({'rooms': 'nope'});
 
@@ -156,6 +166,19 @@ void main() {
         teamRoomId,
         endingAt: DateTime.fromMillisecondsSinceEpoch(_end),
       );
+
+      _expectRoomsWritten({});
+    });
+
+    test('removes an end another client wrote, not synced here yet', () async {
+      await _account.setAccountData(threadOwner, _prefsType, {
+        'rooms': {
+          teamRoomId: {'mute_until': _end},
+        },
+      });
+      _server.calls.clear();
+
+      await _datasource.dropMuteEnd(teamRoomId);
 
       _expectRoomsWritten({});
     });

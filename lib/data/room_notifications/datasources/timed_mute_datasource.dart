@@ -1,6 +1,8 @@
 abstract class TimedMuteDatasource {
   Map<String, DateTime> muteEnds();
 
+  DateTime? muteEndOf(String roomId);
+
   Future<void> notifyEveryMessage(String roomId);
 
   Future<void> dropMuteEnd(String roomId, {DateTime? endingAt});
