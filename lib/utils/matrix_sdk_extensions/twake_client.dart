@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
+import 'package:twake_chat/data/private_receipts/models/private_receipts_content.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
@@ -194,6 +195,42 @@ class TwakeClient extends Client
       // cannot write the entry back (it reads the token from the client).
       if (id != null) await KeychainSharingManager.deleteHttpSession(id);
     }
+  }
+
+  bool get _receiptsPrivate => const PrivateReceiptsContent().read(
+    accountData[PrivateReceiptsContent.type]?.content,
+  );
+
+  @override
+  Future<void> postReceipt(
+    String roomId,
+    ReceiptType receiptType,
+    String eventId, {
+    String? threadId,
+  }) {
+    final hidden = receiptType == ReceiptType.mRead && _receiptsPrivate;
+    return super.postReceipt(
+      roomId,
+      hidden ? ReceiptType.mReadPrivate : receiptType,
+      eventId,
+      threadId: threadId,
+    );
+  }
+
+  @override
+  Future<void> setReadMarker(
+    String roomId, {
+    String? mFullyRead,
+    String? mRead,
+    String? mReadPrivate,
+  }) {
+    final hidden = mRead != null && _receiptsPrivate;
+    return super.setReadMarker(
+      roomId,
+      mFullyRead: mFullyRead,
+      mRead: hidden ? null : mRead,
+      mReadPrivate: hidden ? mReadPrivate ?? mRead : mReadPrivate,
+    );
   }
 
   @override

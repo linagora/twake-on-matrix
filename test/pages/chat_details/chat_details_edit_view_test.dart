@@ -11,6 +11,8 @@ import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/group_info/repositories/group_info_repository_impl.provider.dart';
+import 'package:twake_chat/domain/group_info/repositories/group_info_repository.dart';
 import 'package:twake_chat/data/room_access/repositories/room_access_repository.provider.dart';
 import 'package:twake_chat/domain/room_access/entities/room_access.dart';
 import 'package:twake_chat/domain/room_access/repositories/room_access_repository.dart';
@@ -27,7 +29,8 @@ import 'room_access/public_groups_summary.dart';
 import 'chat_details_edit_view_test.mocks.dart';
 
 @GenerateNiceMocks([
-  MockSpec<ChatDetailsEditController>(),
+  MockSpec<ChatDetailsEditScreenState>(),
+  MockSpec<GroupInfoRepository>(),
   MockSpec<Room>(),
   MockSpec<RoomAccessRepository>(),
 ])
@@ -41,7 +44,7 @@ void main() {
     hasPublicPage: false,
   );
 
-  late MockChatDetailsEditController controller;
+  late MockChatDetailsEditScreenState controller;
   late MockRoom room;
   late MockRoomAccessRepository repository;
   late ValueNotifier<RoomAccessDraft> draft;
@@ -51,7 +54,7 @@ void main() {
   tearDownAll(() => GetIt.instance.reset());
 
   setUp(() {
-    controller = MockChatDetailsEditController();
+    controller = MockChatDetailsEditScreenState();
     room = MockRoom();
     repository = MockRoomAccessRepository();
     draft = ValueNotifier(const RoomAccessDraft());
@@ -77,9 +80,6 @@ void main() {
     when(controller.roomAccessDraftNotifier).thenReturn(draft);
     when(controller.isValidGroupNameNotifier).thenReturn(ValueNotifier(true));
     when(controller.isEditedGroupInfoNotifier).thenReturn(ValueNotifier(false));
-    when(
-      controller.isRoomEnabledEncryptionNotifier,
-    ).thenReturn(ValueNotifier(false));
     when(controller.groupNameEmptyNotifier).thenReturn(ValueNotifier(false));
     when(controller.descriptionEmptyNotifier).thenReturn(ValueNotifier(false));
     when(
@@ -96,7 +96,6 @@ void main() {
         Right(GetAvatarInitialUIState()),
       ),
     );
-    when(controller.isSupportChat).thenReturn(true);
   });
 
   tearDown(() => draft.dispose());
@@ -109,6 +108,9 @@ void main() {
       retry: (_, _) => null,
       overrides: [
         roomAccessRepositoryProvider.overrideWithValue(repository),
+        groupInfoRepositoryProvider.overrideWithValue(
+          MockGroupInfoRepository(),
+        ),
         driveConfigProvider.overrideWithValue(
           const DriveConfig(ssoUrl: '', ssoClientId: ''),
         ),

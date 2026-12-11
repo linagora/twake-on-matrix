@@ -11,9 +11,16 @@ import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:dartz/dartz.dart' hide State;
+import 'package:twake_chat/pages/new_group/contacts_selection.dart';
 import 'package:twake_chat/pages/new_group/new_group.dart';
 import 'package:twake_chat/pages/new_group/states/new_group_kind.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact_success.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
+import 'package:twake_chat/widgets/contacts/person_list_item.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import 'contacts_selection_view_test.mocks.dart';
@@ -105,6 +112,73 @@ void main() {
         parentSpaceId: '!space',
       );
 
+      expect(isSubmitEnabled(tester), isTrue);
+    });
+  });
+
+  group('ContactsSelectionView phone contacts', () {
+    setUp(() => PlatformInfos.isTestingForIOS = true);
+    tearDown(() => PlatformInfos.isTestingForIOS = false);
+
+    Future<ContactsSelectionController> showSasha(WidgetTester tester) async {
+      await pumpNewGroup(tester, kind: NewGroupKind.group);
+      final controller = tester.state<ContactsSelectionController>(
+        find.byType(NewGroup),
+      );
+      controller.presentationPhonebookContactNotifier.value = const Right(
+        PresentationContactsSuccess(
+          contacts: [
+            PresentationContact(
+              matrixId: '@sasha:server',
+              displayName: 'Sasha',
+            ),
+          ],
+          keyword: '',
+        ),
+      );
+      await tester.pump();
+      return controller;
+    }
+
+    PersonPickerRow sashaRow(WidgetTester tester) => tester.widget(
+      find.ancestor(
+        of: find.text('Sasha'),
+        matching: find.byType(PersonPickerRow),
+      ),
+    );
+
+    testWidgets('whenListed_useTheRowOfRecentChats', (tester) async {
+      await showSasha(tester);
+
+      expect(find.byType(Checkbox), findsNothing);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is PersonListItem && widget.matrixId == '@sasha:server',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('whenListed_showUnderTheirOwnHeader', (tester) async {
+      await showSasha(tester);
+
+      expect(find.widgetWithText(PeopleSectionHeader, 'Contacts'), findsOne);
+    });
+
+    testWidgets('whenTapped_isSelected', (tester) async {
+      final controller = await showSasha(tester);
+
+      await tester.tap(find.text('Sasha'));
+      await tester.pump();
+
+      expect(
+        controller.selectedContactsMapNotifier.contactsList.map(
+          (c) => c.matrixId,
+        ),
+        ['@sasha:server'],
+      );
+      expect(sashaRow(tester).selected, isTrue);
       expect(isSubmitEnabled(tester), isTrue);
     });
   });

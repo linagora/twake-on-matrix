@@ -1,4 +1,6 @@
 import 'package:twake_chat/domain/app_state/contact/get_contacts_state.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/people_search/entities/person.dart';
 import 'package:twake_chat/pages/contacts_tab/empty_contacts_body.dart';
 import 'package:twake_chat/pages/new_group/contacts_selection.dart';
 import 'package:twake_chat/pages/new_group/contacts_selection_view_style.dart';
@@ -12,6 +14,7 @@ import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_
 import 'package:twake_chat/presentation/model/contact/presentation_contact_success.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 import 'package:twake_chat/widgets/contacts_warning_banner/contacts_warning_banner_view.dart';
 import 'package:twake_chat/widgets/sliver_expandable_list.dart';
@@ -406,6 +409,9 @@ class ContactsSelectionView extends StatelessWidget {
           (success) {
             if (success is PresentationContactsSuccess) {
               final contacts = success.contacts;
+              if (controller.isFullScreen) {
+                return _phonebookPeople(context, contacts);
+              }
               return SliverExpandableList(
                 title: L10n.of(context)!.linagoraContactsCount(contacts.length),
                 itemCount: contacts.length,
@@ -438,6 +444,63 @@ class ContactsSelectionView extends StatelessWidget {
         );
       },
       child: const SliverToBoxAdapter(child: SizedBox()),
+    );
+  }
+
+  Widget _phonebookPeople(
+    BuildContext context,
+    List<PresentationContact> contacts,
+  ) {
+    final people = contacts
+        .where((contact) => contact.matrixId?.isNotEmpty == true)
+        .toList();
+    if (people.isEmpty) return const SliverToBoxAdapter();
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PeopleSectionHeader(L10n.of(context)!.contacts),
+        ),
+        _phonebookRows(people),
+      ],
+    );
+  }
+
+  Widget _phonebookRows(List<PresentationContact> people) {
+    return ListenableBuilder(
+      listenable: controller.selectedContactsMapNotifier,
+      builder: (context, _) => SliverList.builder(
+        itemCount: people.length,
+        itemBuilder: (context, index) {
+          final contact = people[index];
+          final matrixId = contact.matrixId!;
+          final banned = bannedHighlight && !room.canSelectToInvite(matrixId);
+          final row = PersonPickerRow(
+            person: Person(
+              matrixId: matrixId,
+              displayName: contact.displayName,
+            ),
+            selected: controller.selectedContactsMapNotifier.contactsList.any(
+              (c) => c.matrixId == matrixId,
+            ),
+            enabled: !controller.disabledContactIds.contains(matrixId),
+            onTap: () {
+              if (bannedHighlight && !room.canSelectToInvite(matrixId)) {
+                TwakeSnackBar.show(
+                  context,
+                  L10n.of(context)!.cannotInviteBannedMember,
+                );
+                return;
+              }
+              _toggle(context, contact);
+            },
+          );
+          if (!banned) return row;
+          return Opacity(
+            opacity: LinagoraStateLayer.disabledContentOpacity,
+            child: row,
+          );
+        },
+      ),
     );
   }
 

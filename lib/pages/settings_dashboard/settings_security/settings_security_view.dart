@@ -4,6 +4,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_item_builder.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view_style.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_security/widgets/private_receipts_tile.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/beautify_string_extension.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
@@ -107,6 +108,17 @@ class SettingsSecurityView extends ConsumerWidget {
                         );
                       },
                     ),
+                  ),
+                  Padding(
+                    padding: SettingsViewStyle.settingsItemDividerPadding(),
+                    child: const Divider(
+                      thickness: SettingsViewStyle.settingsItemDividerThickness,
+                      height: SettingsViewStyle.settingsItemDividerHeight,
+                    ),
+                  ),
+                  Padding(
+                    padding: SettingsViewStyle.bodySettingsScreenPadding,
+                    child: const PrivateReceiptsTile(),
                   ),
                   Padding(
                     padding: SettingsViewStyle.settingsItemDividerPadding(),

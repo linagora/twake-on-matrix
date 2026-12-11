@@ -78,10 +78,20 @@ struct NSEHTTPSession: MediaProviderProtocol {
             return nil
         }
         if CallRing.isRingType(event["type"] as? String) {
-            guard let ring = CallRing(event: event, receiverID: credentials.userId) else { return .hidden }
+            guard let ring = CallRing(event: event, receiverID: credentials.userId),
+                  await callStillRings(ring, roomID: roomID, ringID: eventID) else { return .hidden }
             return .item(await callRingItem(ring, roomID: roomID, eventID: eventID, sender: sender))
         }
         return await notificationItem(event, roomID: roomID, eventID: eventID, sender: sender).map { .item($0) }
+    }
+
+    /// A failed request rings: a late ring beats a missed call.
+    func callStillRings(_ ring: CallRing, roomID: String, ringID: String) async -> Bool {
+        let filter = enc(CallRing.contextFilter)
+        guard let context = await json("/_matrix/client/v3/rooms/\(enc(roomID))/context/\(enc(ringID))?limit=50&filter=\(filter)",
+                                       label: "context", timeout: 4) else { return true }
+        return CallRing.stillRings(context: context, ringID: ringID, callerID: ring.callerID,
+                                        callerMembershipID: ring.callerMembershipID, receiverID: credentials.userId)
     }
 
     /// The ring is sent in the clear (DECISION.md D21), also in an encrypted room: it holds no message.

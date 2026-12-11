@@ -16,7 +16,7 @@ class CreateSupportChatInteractor {
     yield Right(CreatingSupportChat());
 
     const type = TwakeEventTypes.supportChatCreatedEventType;
-    const accountDataKey = 'createdSupportChat';
+    const accountDataKey = TwakeEventTypes.supportChatRoomIdKey;
     String? roomId;
     String? userId;
     try {

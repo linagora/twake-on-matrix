@@ -78,12 +78,7 @@ struct NotificationContentBuilder {
     private func processTimeline(notificationItem: NotificationItemProxyProtocol, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
         // The ring is sent in the clear, so it rings in an encrypted room too.
         if case .timeline(let event) = notificationItem.event,
-           case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: let expirationTs, callIntent: _)) = try? event.content() {
-            guard CallRing.isRinging(sentAt: event.timestamp(), expirationTs: expirationTs) else {
-                let notification = processEmpty(notificationItem: notificationItem)
-                notification.sound = nil
-                return notification
-            }
+           case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: _, callIntent: _)) = try? event.content() {
             return try await processCallRing(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
         }
         // Encrypted rooms never show content, even when the extension could decrypt it.
