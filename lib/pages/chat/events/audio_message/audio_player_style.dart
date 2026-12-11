@@ -1,6 +1,5 @@
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class AudioPlayerStyle {
   static const minWaveCount = 32;
@@ -17,9 +16,4 @@ class AudioPlayerStyle {
   static const minWaveHeight = 4.0;
 
   static const maxWaveHeight = 26.0;
-
-  static TextStyle? textInformationStyle(BuildContext context) =>
-      Theme.of(context).textTheme.bodySmall!.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
-      );
 }

@@ -277,6 +277,10 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
     ],
+    if (PlatformInfos.isIOS &&
+        event.messageType == MessageTypes.Audio &&
+        event.hasAttachment)
+      MessageContextMenuAction.saveToDownload,
     if (event.isVideoOrImage && PlatformInfos.isMobile)
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
