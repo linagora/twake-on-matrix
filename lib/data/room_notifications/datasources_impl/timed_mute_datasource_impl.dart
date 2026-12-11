@@ -29,25 +29,42 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<void> notifyEveryMessage(String roomId) async {
-    try {
-      await _client.getRoomById(roomId)?.setPushRuleState(PushRuleState.notify);
-    } on MatrixException catch (e) {
-      // Another client already set the room back.
-      if (e.error != MatrixError.M_NOT_FOUND) rethrow;
+    // The server, not the local level: an optimistic echo may already show
+    // « notify » while its request is still pending.
+    for (final kind in [PushRuleKind.override, PushRuleKind.room]) {
+      try {
+        await _client.deletePushRule(kind, roomId);
+      } on MatrixException catch (e) {
+        if (e.error != MatrixError.M_NOT_FOUND) rethrow;
+      }
     }
   }
 
   @override
-  Future<void> dropMuteEnd(String roomId) async {
-    final rooms = Map<String, Object?>.of(_rooms);
+  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
+    final cached = _rooms[roomId];
+    if (cached is! Map || !cached.containsKey(_muteUntilKey)) return;
+    // The cache waits for the sync echo of our previous write.
+    final Map<String, Object?> content;
+    try {
+      content = await _client.getAccountData(_client.userID!, prefsType);
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return;
+      rethrow;
+    }
+    final rooms = Map<String, Object?>.of(
+      content.tryGetMap<String, Object?>('rooms') ?? const {},
+    );
     final entry = rooms[roomId];
     if (entry is! Map || !entry.containsKey(_muteUntilKey)) return;
+    if (endingAt != null && _endOf(entry[_muteUntilKey]) != endingAt) return;
     final kept = Map<String, Object?>.of(entry.cast<String, Object?>())
       ..remove(_muteUntilKey);
     kept.isEmpty ? rooms.remove(roomId) : rooms[roomId] = kept;
-    final content = Map<String, Object?>.of(
-      _client.accountData[prefsType]!.content,
-    )..['rooms'] = rooms;
-    await _client.setAccountData(_client.userID!, prefsType, content);
+    await _client.setAccountData(
+      _client.userID!,
+      prefsType,
+      Map<String, Object?>.of(content)..['rooms'] = rooms,
+    );
   }
 }

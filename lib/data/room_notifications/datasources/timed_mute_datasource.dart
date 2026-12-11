@@ -3,5 +3,5 @@ abstract class TimedMuteDatasource {
 
   Future<void> notifyEveryMessage(String roomId);
 
-  Future<void> dropMuteEnd(String roomId);
+  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt});
 }
