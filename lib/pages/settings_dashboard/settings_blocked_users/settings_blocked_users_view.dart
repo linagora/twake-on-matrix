@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_blocked_users/settings_blocked_users_search_state.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 import 'settings_blocked_user.dart';
 
@@ -106,10 +108,14 @@ class SettingsBlockedUsersView extends StatelessWidget {
     required ResponsiveUtils responsiveUtils,
   }) {
     return TwakeInkWell(
-      onTap: () {
-        final roomId = controller.client.getDirectChatFromUserId(
-          profile.userId,
+      onTap: () async {
+        final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+          future: () => controller.ref
+              .read(findDirectChatUseCaseProvider)
+              .execute(contactMxId: profile.userId),
         );
+        if (!context.mounted || found.error != null) return;
+        final roomId = found.result;
         if (roomId == null) {
           if (profile.userId != controller.client.userID) {
             Router.neglect(

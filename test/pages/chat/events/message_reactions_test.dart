@@ -319,6 +319,25 @@ void main() {
       verify(room.sendReaction(messageId, '👍')).called(1);
     });
 
+    testWidgets('sends nothing in a direct chat the other person left', (
+      tester,
+    ) async {
+      when(room.isAbandonedDMRoom).thenReturn(true);
+      final myReaction = reactionEvent('❤️');
+
+      await pumpReactions(
+        tester,
+        [reaction('👍'), reaction('❤️', reacted: true)],
+        allReactionEvents: {myReaction},
+      );
+      await tester.tap(find.text('👍'));
+      await tester.tap(find.text('❤️'));
+      await tester.pump();
+
+      verifyNever(room.sendReaction(any, any));
+      verifyNever(myReaction.redactEvent());
+    });
+
     testWidgets('redacts my own reaction when already reacted', (tester) async {
       final othersReaction = reactionEvent('👍', senderId: '@bob:example.com');
       final myReaction = reactionEvent('👍');

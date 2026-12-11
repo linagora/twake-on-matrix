@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact_constant.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
@@ -31,21 +32,24 @@ mixin GoToDraftChatMixin {
     }
   }
 
-  void onContactTap({
+  Future<void> onContactTap({
     required BuildContext context,
     required String path,
     required ContactPresentationSearch contactPresentationSearch,
     bool isInvitationLink = false,
-  }) {
-    final client = ProviderScope.containerOf(
+  }) async {
+    final matrixId = contactPresentationSearch.matrixId;
+    if (matrixId == null || matrixId.isEmpty) return;
+    final findDirectChat = ProviderScope.containerOf(
       context,
       listen: false,
-    ).read(matrixClientProvider);
-    final roomId = client.getDirectChatFromUserId(
-      contactPresentationSearch.matrixId!,
+    ).read(findDirectChatUseCaseProvider);
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => findDirectChat.execute(contactMxId: matrixId),
     );
-    final room = roomId != null ? client.getRoomById(roomId) : null;
-    if (roomId == null || room?.isAbandonedDMRoom == true) {
+    if (!context.mounted || found.error != null) return;
+    final roomId = found.result;
+    if (roomId == null) {
       goToDraftChat(
         context: context,
         path: path,
@@ -53,19 +57,7 @@ mixin GoToDraftChatMixin {
         isInvitationLink: isInvitationLink,
       );
     } else {
-      TwakeDialog.showFutureLoadingDialogFullScreen(
-        future: () async {
-          if (contactPresentationSearch.matrixId != null &&
-              contactPresentationSearch.matrixId!.isNotEmpty) {
-            // Defer navigation to after the current frame to avoid
-            // calling setState during build
-            await Future.microtask(() {});
-            if (context.mounted) {
-              context.go('/$path/$roomId');
-            }
-          }
-        },
-      );
+      context.go('/$path/$roomId');
     }
   }
 
@@ -113,20 +105,5 @@ mixin GoToDraftChatMixin {
         ),
       );
     }
-  }
-
-  void goToChatScreenFormRecentChat({
-    required BuildContext context,
-    required String path,
-    required User user,
-  }) async {
-    Logs().d(
-      'SearchController::getContactAndRecentChatStream() - event: $user',
-    );
-    final roomIdResult = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => user.startDirectChat(),
-    );
-    if (roomIdResult.error != null) return;
-    context.go('/$path/${roomIdResult.result!}');
   }
 }

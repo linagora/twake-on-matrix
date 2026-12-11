@@ -89,7 +89,6 @@ class LoginController extends ConsumerState<Login> {
       } else {
         identifier = AuthenticationUserIdentifier(user: username);
       }
-      Matrix.of(context).loginType = LoginType.mLoginPassword;
       final client = await loginClientFuture;
       // After a failed try the client was signed out and lost its homeserver,
       // and the SDK can clear it again later: give it back right before the
@@ -105,6 +104,7 @@ class LoginController extends ConsumerState<Login> {
           password: passwordController.text,
           initialDeviceDisplayName: PlatformInfos.clientName,
         ),
+        loginType: LoginType.mLoginPassword,
       );
     } on MatrixException catch (exception) {
       if (!mounted) return;

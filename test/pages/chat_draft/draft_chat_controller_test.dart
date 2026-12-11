@@ -78,7 +78,7 @@ class _FakeClient extends Fake implements Client {
 }
 
 /// Each `createDirectChat` call waits on the next completer of [calls].
-class _GatedRepository implements DirectChatRepository {
+class _GatedRepository extends Fake implements DirectChatRepository {
   final calls = <Completer<String>>[];
   var usable = true;
 

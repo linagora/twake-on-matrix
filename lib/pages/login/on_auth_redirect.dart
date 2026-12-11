@@ -161,7 +161,6 @@ class _OnAuthRedirectState extends ConsumerState<OnAuthRedirect>
 
       if (!context.mounted) return;
       Logs().i('tryLoggingUsingToken::homeserver: $homeserver');
-      Matrix.of(context).loginType = LoginType.mLoginToken;
       final sessions = _sessions;
       final client = await sessions.loginClient();
       _loginClient = client;
@@ -181,6 +180,7 @@ class _OnAuthRedirectState extends ConsumerState<OnAuthRedirect>
           token: loginToken!,
           initialDeviceDisplayName: PlatformInfos.clientName,
         ),
+        loginType: LoginType.mLoginToken,
       );
     } catch (e, s) {
       showLoginFailedSnackBar(e);

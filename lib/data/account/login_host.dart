@@ -102,8 +102,12 @@ abstract interface class LoginSetUp {
   HomeserverSummary? get loginHomeserverSummary;
 
   /// Saves the ToM and federation configuration of [summary], the server of
-  /// the login; throws when saving fails.
-  Future<void> setUpToM(Client client, HomeserverSummary? summary);
+  /// the login, with the [loginType] it used; throws when saving fails.
+  Future<void> setUpToM(
+    Client client,
+    HomeserverSummary? summary,
+    String? loginType,
+  );
 
   Future<void> setUpFederation(Client client, HomeserverSummary? summary);
 

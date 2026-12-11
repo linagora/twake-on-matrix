@@ -126,6 +126,9 @@ class LoginSession {
   /// that is retried later uses it, not the one a new login screen picked.
   HomeserverSummary? _summary;
 
+  /// The login type of the last [trackLogin], saved with the ToM configuration.
+  String? _loginType;
+
   /// The home server of the client when the server accepted the login. The SDK
   /// can clear it on the client afterwards (a failed try signs it out), so a
   /// new login screen after a rollback reads it from here.
@@ -187,7 +190,10 @@ class LoginSession {
 
   /// Runs [login] (a call of the login screen) and remembers it while it
   /// goes on. A login that fails leaves the session ready for another try.
-  Future<T> trackLogin<T>(Future<T> Function() login) {
+  Future<T> trackLogin<T>(
+    Future<T> Function() login, {
+    required String loginType,
+  }) {
     if (_disposeRequested) {
       throw StateError('Cannot log in: the session is being disposed');
     }
@@ -196,6 +202,7 @@ class LoginSession {
     } else if (_state != LoginSessionState.loggingIn) {
       throw StateError('Cannot log in while the session is $_state');
     }
+    _loginType = loginType;
     final run = login();
     final settled = run.then<void>(
       (_) {},
@@ -312,7 +319,7 @@ class LoginSession {
   Future<void> _runSetUp(_SetUp setUp) {
     final target = _host.clientByName(_accountId) ?? client;
     return switch (setUp) {
-      _SetUp.tom => _host.setUpToM(target, _summary),
+      _SetUp.tom => _host.setUpToM(target, _summary, _loginType),
       _SetUp.federation => _host.setUpFederation(target, _summary),
       _SetUp.recoveryKey => _host.syncRecoveryKey(target),
       _SetUp.push => _host.setUpAdditionalPush(target),

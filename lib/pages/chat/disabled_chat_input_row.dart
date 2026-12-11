@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class DisabledChatInputRow extends StatelessWidget {
-  const DisabledChatInputRow({super.key});
+  const DisabledChatInputRow({super.key, this.message});
+
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +31,7 @@ class DisabledChatInputRow extends StatelessWidget {
             ),
             Flexible(
               child: Text(
-                L10n.of(context)!.noChatPermissionMessage,
+                message ?? L10n.of(context)!.noChatPermissionMessage,
                 maxLines: 2,
                 textAlign: TextAlign.start,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(

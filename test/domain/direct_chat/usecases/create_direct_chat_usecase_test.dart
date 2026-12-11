@@ -3,7 +3,7 @@ import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exce
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/create_direct_chat_usecase.dart';
 
-class _FakeDirectChatRepository implements DirectChatRepository {
+class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
   _FakeDirectChatRepository({this.usable = true});
 
   final bool usable;

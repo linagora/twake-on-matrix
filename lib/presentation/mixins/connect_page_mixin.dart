@@ -18,7 +18,6 @@ import 'package:twake_chat/pages/connect/sso_login_state.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/presentation/model/client_login_state_event.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
@@ -71,13 +70,6 @@ mixin ConnectPageMixin {
         '$normalizedHomeserver/_matrix/client/r0/login/sso/redirect/${Uri.encodeComponent(id)}';
     final redirectUrlEncode = Uri.encodeQueryComponent(redirectUrl);
     return '$ssoRedirectUri?redirectUrl=$redirectUrlEncode';
-  }
-
-  String? _getLogoutUrl(BuildContext context) {
-    final authUrl = Matrix.of(context).authUrl;
-    if (authUrl == null) return null;
-
-    return '$authUrl?logout=1';
   }
 
   Future<String> authenticateWithWebAuth({
@@ -152,7 +144,6 @@ mixin ConnectPageMixin {
         token = loginToken;
       }
       if (!context.mounted) return SsoLoginState.error;
-      Matrix.of(context).loginType = LoginType.mLoginToken;
       final sessions = _sessionsOf(context);
       final client = await sessions.loginClient();
       // `loginClient` waits for the cleanup retries: the user may have left.
@@ -240,13 +231,6 @@ mixin ConnectPageMixin {
     return 0;
   }
 
-  /// The SSO sign-out link of the current login, or null without SSO. Read
-  /// it while the screen is mounted: the logout unmounts it.
-  String? ssoLogoutUrl(BuildContext context) {
-    if (Matrix.of(context).loginType != LoginType.mLoginToken) return null;
-    return _getLogoutUrl(context);
-  }
-
   Future<void> tryLogoutSso(String? url) async {
     if (url == null) return;
     final urlScheme = _getRedirectUrlScheme(_generatePostLogoutRedirectUrl());
@@ -324,6 +308,8 @@ mixin ConnectPageMixin {
           token: token,
           initialDeviceDisplayName: PlatformInfos.clientName,
         ),
+        // The SSO logout is offered for every token login, JWT included.
+        loginType: LoginType.mLoginToken,
       ),
     );
     if (dialogResult == null) return SsoLoginState.success;
@@ -339,7 +325,6 @@ mixin ConnectPageMixin {
   }
 
   Future<SsoLoginState> handleTokenFromRegistrationSite({
-    required MatrixState matrix,
     required LoginSessions sessions,
     required String uri,
   }) async {
@@ -349,7 +334,6 @@ mixin ConnectPageMixin {
       if (token == null || token.isEmpty == true) {
         return SsoLoginState.tokenEmpty;
       }
-      matrix.loginType = LoginType.mLoginToken;
       final client = await sessions.loginClient();
       return await loginWithToken(sessions, client, token);
     } catch (e) {
