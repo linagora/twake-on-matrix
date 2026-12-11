@@ -17,6 +17,7 @@ import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 
 class ForwardView extends ConsumerWidget {
   final ForwardScreenState screen;
@@ -28,7 +29,7 @@ class ForwardView extends ConsumerWidget {
     final state = ref.watch(forwardControllerProvider);
     final savedMessagesRoomId = ref.watch(savedMessagesRoomIdProvider).value;
     final rooms = screen.recentChats
-        .where((room) => room.id != savedMessagesRoomId)
+        .where((room) => room.id != savedMessagesRoomId || !room.isNotesRoom)
         .toList();
     return Scaffold(
       appBar: PreferredSize(
