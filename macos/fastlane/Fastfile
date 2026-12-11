@@ -90,7 +90,7 @@ platform :mac do
     )
   end
 
-  desc "Seed the macOS certificate and profile, then store them in the repository secrets"
+  desc "Seed the macOS certificate and profile, then store them in the prod environment secrets"
   lane :seed_export do
     seed
     keychain_path = FastlaneCore::Helper.keychain_path(ENV["MATCH_KEYCHAIN_NAME"])
@@ -106,16 +106,17 @@ platform :mac do
     profile_base64 = File.join(Dir.pwd, "macos-signing.provisionprofile.base64")
     File.write(p12_base64, Base64.strict_encode64(File.binread(p12_path)))
     File.write(profile_base64, Base64.strict_encode64(File.binread(profile_copy)))
-    # The p12 never leaves the runner: the seed writes the two repository
-    # secrets itself. gh reads GH_TOKEN; in CI it is a token scoped to the
-    # repository secrets, locally the maintainer's own gh session.
+    # The p12 never leaves the runner: the seed writes the two prod environment
+    # secrets itself, so only jobs with `environment: prod` can read them.
+    # gh reads GH_TOKEN; in CI it is a token with Environments write on this
+    # repository, locally the maintainer's own gh session.
     repo = ENV.fetch("GITHUB_REPOSITORY")
-    sh("gh secret set MACOS_CERTIFICATE_P12_BASE64 --repo #{Shellwords.escape(repo)} " \
+    sh("gh secret set MACOS_CERTIFICATE_P12_BASE64 --env prod --repo #{Shellwords.escape(repo)} " \
        "< #{Shellwords.escape(p12_base64)}", log: false)
-    sh("gh secret set MACOS_PROVISIONING_PROFILE_BASE64 --repo #{Shellwords.escape(repo)} " \
+    sh("gh secret set MACOS_PROVISIONING_PROFILE_BASE64 --env prod --repo #{Shellwords.escape(repo)} " \
        "< #{Shellwords.escape(profile_base64)}", log: false)
     FileUtils.rm_f([p12_path, profile_copy, p12_base64, profile_base64])
-    UI.success("Stored the macOS signing material in the repository secrets")
+    UI.success("Stored the macOS signing material in the prod environment secrets")
   end
 
   desc "Push a new macOS build to TestFlight"
@@ -126,7 +127,7 @@ platform :mac do
       key_content: ENV["APPLE_KEY_CONTENT"]
     )
     # The certificate and the profile are exported once by `seed_export` and
-    # kept in the repository secrets; a release never talks to match.
+    # kept in the prod environment secrets; a release never talks to match.
     p12_path = File.join(Dir.pwd, "macos-signing.p12")
     File.binwrite(p12_path, Base64.strict_decode64(ENV["MACOS_CERTIFICATE_P12_BASE64"]))
     import_certificate(
