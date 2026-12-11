@@ -73,6 +73,7 @@ class TwakeClient extends Client
   /// Sends of a cleared session: the SDK keeps retrying them, and the next
   /// login reuses this client.
   final Set<String> _txidsOfClearedSessions = {};
+  bool _isClearing = false;
 
   final Set<String> _txidsOfThisRun = {};
   bool _recordsTxidsOfThisRun = true;
@@ -189,6 +190,7 @@ class TwakeClient extends Client
     SessionClearReason reason = SessionClearReason.unspecified,
   }) async {
     final id = userID;
+    _isClearing = true;
     _txidsOfClearedSessions.addAll(
       rooms.expand((room) => room.sendingQueueEventsByTxId),
     );
@@ -209,6 +211,7 @@ class TwakeClient extends Client
     } finally {
       // After the SDK dropped the access token: a sync callback still running
       // cannot write the entry back (it reads the token from the client).
+      _isClearing = false;
       if (id != null) await KeychainSharingManager.deleteHttpSession(id);
     }
   }
@@ -273,7 +276,8 @@ class TwakeClient extends Client
     Map<String, Object?> body,
   ) {
     // Never completes: an error would make the SDK write the echo back.
-    if (_txidsOfClearedSessions.contains(txnId)) {
+    // A send admitted during or after the logout belongs to that session too.
+    if (_isClearing || !isLogged() || _txidsOfClearedSessions.contains(txnId)) {
       return Completer<String>().future;
     }
     return super.sendMessage(roomId, eventType, txnId, body);

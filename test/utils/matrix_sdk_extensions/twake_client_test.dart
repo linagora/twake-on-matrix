@@ -528,6 +528,41 @@ void main() {
       );
     });
 
+    test('a send admitted while the session clears never goes out', () async {
+      // Arrange
+      late Future<String> admittedWhileClearing;
+      await logIn(
+        _ClearableDatabase(
+          whileClearing: () async {
+            admittedWhileClearing = client.sendMessage(
+              '!1234:example.com',
+              EventTypes.Message,
+              'upload',
+              {'body': 'uploaded at logout'},
+            );
+          },
+        ),
+      );
+
+      // Act
+      await client.clear();
+      final Future<String> admittedAfterClear = client.sendMessage(
+        '!1234:example.com',
+        EventTypes.Message,
+        'late',
+        {'body': 'late'},
+      );
+
+      // Assert
+      await expectLater(
+        Future.any([
+          admittedWhileClearing,
+          admittedAfterClear,
+        ]).timeout(const Duration(milliseconds: 100)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
     test('the entry is removed even when the SDK cleanup fails', () async {
       await logIn(_FailingDatabase(whileClearing: lateSyncCallback));
 
