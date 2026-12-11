@@ -243,6 +243,17 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> toggleMutedSelections() {
     final newRuleState = pushRuleState;
+    // Already at the chosen level: no write, but the user still chose it.
+    for (final room in _selectedRooms) {
+      if (room.pushRuleState == newRuleState) {
+        unawaited(
+          _clearMuteEnd(
+            ref.read(clearMuteEndUseCaseProvider(room.client)),
+            room.id,
+          ),
+        );
+      }
+    }
     return _runOptimistic([
       for (final room in _selectedRooms)
         if (room.pushRuleState != newRuleState)

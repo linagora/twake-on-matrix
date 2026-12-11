@@ -15,32 +15,19 @@ late RecordingHomeserver _server;
 late ThreadAccount _account;
 late TimedMuteDatasourceImpl _datasource;
 
-Future<void> _receivePrefs(Object? content) => _account.receiveSync({
+/// Another client wrote [content]: on the server, then synced here.
+Future<void> _receivePrefs(Object? content) async {
+  if (content is Map<String, Object?>) {
+    await _account.setAccountData(threadOwner, _prefsType, content);
+    _server.calls.clear();
+  }
+  await _receiveSyncedPrefs(content);
+}
+
+Future<void> _receiveSyncedPrefs(Object? content) => _account.receiveSync({
   'account_data': {
     'events': [
       {'type': _prefsType, 'content': content},
-    ],
-  },
-});
-
-Future<void> _receiveMentionsOnly() => _account.receiveSync({
-  'account_data': {
-    'events': [
-      {
-        'type': 'm.push_rules',
-        'content': {
-          'global': {
-            'room': [
-              {
-                'rule_id': teamRoomId,
-                'default': false,
-                'enabled': true,
-                'actions': <Object?>[],
-              },
-            ],
-          },
-        },
-      },
     ],
   },
 });
@@ -129,6 +116,54 @@ void main() {
       });
     });
 
+    test('keeps the removal of a write not synced back yet', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000},
+          _otherRoomId: {'mute_until': 1765450800000},
+        },
+      });
+
+      await _datasource.dropMuteEnd(teamRoomId);
+      await _datasource.dropMuteEnd(_otherRoomId);
+
+      expect(_server.callsTo(_prefsWrite).last.body, {
+        'rooms': <String, Object?>{},
+      });
+    });
+
+    test('keeps an end renewed since it was read', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000},
+        },
+      });
+
+      await _datasource.dropMuteEnd(
+        teamRoomId,
+        endingAt: DateTime.fromMillisecondsSinceEpoch(1765447200000),
+      );
+
+      expect(_server.callsTo(_prefsWrite), isEmpty);
+    });
+
+    test('removes the end it was given', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000},
+        },
+      });
+
+      await _datasource.dropMuteEnd(
+        teamRoomId,
+        endingAt: DateTime.fromMillisecondsSinceEpoch(1765450800000),
+      );
+
+      expect(_server.callsTo(_prefsWrite).single.body, {
+        'rooms': <String, Object?>{},
+      });
+    });
+
     test('writes nothing when the room has no end', () async {
       await _receivePrefs({
         'rooms': {
@@ -145,17 +180,27 @@ void main() {
 
   group('notifyEveryMessage', () {
     const roomRule = ServerRoute.delete('pushrules/global/room/$teamRoomId');
+    const overrideRule = ServerRoute.delete(
+      'pushrules/global/override/$teamRoomId',
+    );
 
-    setUp(() async {
-      await _account.receiveRoomState(const []);
-      await _receiveMentionsOnly();
-      expect(
-        _account.getRoomById(teamRoomId)!.pushRuleState,
-        PushRuleState.mentionsOnly,
-      );
+    test('removes the rules that muted the room', () async {
+      _server
+        ..answer(roomRule, {})
+        ..answer(overrideRule, {});
+
+      await _datasource.notifyEveryMessage(teamRoomId);
+
+      expect(_server.callsTo(roomRule), hasLength(1));
+      expect(_server.callsTo(overrideRule), hasLength(1));
     });
 
-    test('removes the rule that muted the room', () async {
+    test('asks the server even when the room shows « notify » here', () async {
+      await _account.receiveRoomState(const []);
+      expect(
+        _account.getRoomById(teamRoomId)!.pushRuleState,
+        PushRuleState.notify,
+      );
       _server.answer(roomRule, {});
 
       await _datasource.notifyEveryMessage(teamRoomId);
@@ -163,7 +208,7 @@ void main() {
       expect(_server.callsTo(roomRule), hasLength(1));
     });
 
-    test('succeeds when another client already removed the rule', () async {
+    test('succeeds when another client already removed the rules', () async {
       await _datasource.notifyEveryMessage(teamRoomId);
 
       expect(_server.callsTo(roomRule), hasLength(1));

@@ -14,5 +14,6 @@ class TimedMuteRepositoryImpl implements TimedMuteRepository {
       _datasource.notifyEveryMessage(roomId);
 
   @override
-  Future<void> dropMuteEnd(String roomId) => _datasource.dropMuteEnd(roomId);
+  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) =>
+      _datasource.dropMuteEnd(roomId, endingAt: endingAt);
 }

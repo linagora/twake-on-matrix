@@ -8,6 +8,7 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   final Map<String, DateTime> ends;
   final List<String> calls = [];
   String? failingRoomId;
+  void Function(String roomId)? onNotify;
 
   @override
   Map<String, DateTime> muteEnds() => Map.of(ends);
@@ -15,12 +16,14 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   @override
   Future<void> notifyEveryMessage(String roomId) async {
     calls.add('notify $roomId');
+    onNotify?.call(roomId);
     if (roomId == failingRoomId) throw Exception('down');
   }
 
   @override
-  Future<void> dropMuteEnd(String roomId) async {
+  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
     calls.add('drop $roomId');
+    if (endingAt != null && ends[roomId] != endingAt) return;
     ends.remove(roomId);
   }
 }
@@ -60,5 +63,22 @@ void main() {
 
     expect(lifted, ['!past:x']);
     expect(repository.ends.keys, ['!down:x']);
+  });
+
+  test('skips a room another client renewed meanwhile', () async {
+    final renewed = _now.add(const Duration(hours: 1));
+    final repository = _FakeTimedMuteRepository({
+      '!a:x': _now.subtract(const Duration(minutes: 2)),
+      '!b:x': _now.subtract(const Duration(minutes: 1)),
+    });
+    repository.onNotify = (roomId) {
+      if (roomId == '!a:x') repository.ends['!b:x'] = renewed;
+    };
+
+    final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
+
+    expect(lifted, ['!a:x']);
+    expect(repository.calls, ['notify !a:x', 'drop !a:x']);
+    expect(repository.ends, {'!b:x': renewed});
   });
 }
