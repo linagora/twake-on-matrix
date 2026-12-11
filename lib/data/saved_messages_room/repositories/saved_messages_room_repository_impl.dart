@@ -16,6 +16,9 @@ class SavedMessagesRoomRepositoryImpl implements SavedMessagesRoomRepository {
   Future<bool> isUsable(String roomId) => _datasource.isUsable(roomId);
 
   @override
+  Future<String?> findOldestRoom() => _datasource.findOldestRoom();
+
+  @override
   Future<String> createRoom({required String name}) =>
       _datasource.createRoom(name: name);
 
@@ -24,4 +27,8 @@ class SavedMessagesRoomRepositoryImpl implements SavedMessagesRoomRepository {
 
   @override
   Future<void> discardRoom(String roomId) => _datasource.discardRoom(roomId);
+
+  @override
+  Future<void> leaveEmptyDuplicates(String keptRoomId) =>
+      _datasource.leaveEmptyDuplicates(keptRoomId);
 }
