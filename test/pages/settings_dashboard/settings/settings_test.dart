@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ProviderContainer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,12 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
+import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
+import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
+import 'package:twake_chat/domain/model/tom_configurations.dart';
+import 'package:twake_chat/domain/model/tom_server_information.dart';
+import 'package:twake_chat/domain/repository/tom_configurations_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -54,16 +61,10 @@ class _FakeClient extends Fake implements Client {
 }
 
 class _FakeMatrix extends Fake implements MatrixState {
-  _FakeMatrix(this.client, {this.loginType, this.authUrl});
+  _FakeMatrix(this.client);
 
   @override
   final Client client;
-
-  @override
-  String? loginType;
-
-  @override
-  final String? authUrl;
 
   @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
@@ -222,7 +223,18 @@ class _LogoutFlow {
   /// does not decide the specs of the SSO sign-out.
   final uncaught = <Object>[];
 
-  Future<void> logOut({String? loginType, String? authUrl}) async {
+  Future<void> logOut({
+    String? loginType,
+    String? authUrl,
+    bool readFails = false,
+    bool leaveWhileReading = false,
+    bool dropActiveClientBeforeDialog = false,
+  }) async {
+    final configurations = ToMConfigurations(
+      tomServerInformation: ToMServerInformation(),
+      authUrl: authUrl,
+      loginType: loginType,
+    );
     tester.view.physicalSize = const Size(1200, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -246,8 +258,17 @@ class _LogoutFlow {
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
     );
+    late final ProviderContainer container;
+    Client? active;
+    // The logout's loading dialog comes after the key backup's: drop the
+    // active account when it is pushed, before it builds.
+    final dropOnLoading = _OnSecondLoadingDialog(() {
+      active = null;
+      container.invalidate(activeMatrixClientProvider);
+    });
     final router = GoRouter(
       navigatorKey: TwakeApp.routerKey,
+      observers: [if (dropActiveClientBeforeDialog) dropOnLoading],
       initialLocation: '/rooms/settings',
       routes: [
         GoRoute(
@@ -268,11 +289,13 @@ class _LogoutFlow {
     );
     addTearDown(router.dispose);
     final client = _LastAccountClient(() => router.go('/home/twakeWelcome'));
+    active = client;
+    final readGate = leaveWhileReading ? Completer<void>() : null;
 
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          activeMatrixClientProvider.overrideWith((ref) => client),
+          activeMatrixClientProvider.overrideWith((ref) => active),
           activeUserIdProvider.overrideWith(
             (ref) =>
                 ref.watch(activeMatrixClientProvider) == null ? null : '@a:x',
@@ -281,9 +304,16 @@ class _LogoutFlow {
           reportFailureProvider.overrideWithValue(
             (error, _, _) => failures.add(error),
           ),
+          tomConfigurationsRepositoryProvider.overrideWithValue(
+            _FakeToMConfigurationsRepository(
+              {'@a:x': configurations},
+              readFails: readFails,
+              readGate: readGate,
+            ),
+          ),
         ],
         child: Provider<MatrixState>.value(
-          value: _FakeMatrix(client, loginType: loginType, authUrl: authUrl),
+          value: _FakeMatrix(client),
           child: MaterialApp.router(
             routerConfig: router,
             theme: ThemeData(
@@ -298,6 +328,9 @@ class _LogoutFlow {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
+    container = ProviderScope.containerOf(
+      tester.element(find.byType(Settings)),
+    );
     final l10n = L10n.of(tester.element(find.byType(Settings)))!;
     // The logout is an `async void` started by the tap, and the loading
     // dialog starts its own work while a frame builds: their errors reach
@@ -308,6 +341,17 @@ class _LogoutFlow {
       await tester.pump(const Duration(seconds: 1));
       // The confirmation dialog: its button carries the same label.
       await tester.tap(find.text(l10n.logout).last);
+      if (readGate != null) {
+        // The loading dialog is up and its work waits on the read.
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+        router.go('/rooms');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(find.byType(Settings), findsNothing);
+        readGate.complete();
+      }
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -442,5 +486,80 @@ void main() {
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, isEmpty);
     });
+
+    testWidgets('logs out and signs out at the SSO when Settings is left '
+        'while the configuration is read', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        leaveWhileReading: true,
+      );
+
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, ['$authUrl?logout=1']);
+    });
+
+    testWidgets('logs out the account it started on when the active one '
+        'goes before the dialog runs', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        dropActiveClientBeforeDialog: true,
+      );
+
+      expect(flow.uncaught, isNot(contains(isA<NoActiveClientException>())));
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, ['$authUrl?logout=1']);
+    });
+
+    testWidgets('logs out without the SSO sign-out when the configuration '
+        'cannot be read', (tester) async {
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(
+        loginType: LoginType.mLoginToken,
+        authUrl: authUrl,
+        readFails: true,
+      );
+
+      expect(find.text('welcome'), findsOneWidget);
+      expect(flow.opened, isEmpty);
+    });
   });
+}
+
+class _OnSecondLoadingDialog extends NavigatorObserver {
+  _OnSecondLoadingDialog(this.onPush);
+
+  final void Function() onPush;
+  var _dialogs = 0;
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    if (route is DialogRoute && ++_dialogs == 2) onPush();
+  }
+}
+
+class _FakeToMConfigurationsRepository extends Fake
+    implements ToMConfigurationsRepository {
+  _FakeToMConfigurationsRepository(
+    this.stored, {
+    this.readFails = false,
+    this.readGate,
+  });
+
+  final Map<String, ToMConfigurations> stored;
+  final bool readFails;
+  final Completer<void>? readGate;
+
+  @override
+  Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    await readGate?.future;
+    if (readFails) throw StateError('read failed');
+    return stored[userId] ?? (throw ToMConfigurationNotFound());
+  }
 }

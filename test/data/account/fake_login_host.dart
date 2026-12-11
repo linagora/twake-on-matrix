@@ -167,9 +167,17 @@ class FakeLoginHost implements LoginHost {
   /// The summary each ToM and federation set-up got, in order.
   final setUpSummaries = <HomeserverSummary?>[];
 
+  /// The login type each ToM set-up got, in order.
+  final setUpLoginTypes = <String?>[];
+
   @override
-  Future<void> setUpToM(Client client, HomeserverSummary? summary) {
+  Future<void> setUpToM(
+    Client client,
+    HomeserverSummary? summary,
+    String? loginType,
+  ) {
     setUpSummaries.add(summary);
+    setUpLoginTypes.add(loginType);
     return _step('tom:${client.clientName}');
   }
 
