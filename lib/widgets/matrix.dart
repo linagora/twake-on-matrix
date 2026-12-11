@@ -833,12 +833,35 @@ class MatrixState extends ConsumerState<Matrix>
   // Accounts the server ended whose toast is not shown yet.
   final Set<String> _unannouncedServerEnds = {};
 
+  // Accounts whose token the SDK is refreshing after a soft logout.
+  final Set<String> _refreshingTokens = {};
+
+  Future<bool> _canRefreshToken(Client client) async {
+    if (client.accessTokenExpiresAt == null) return false;
+    try {
+      final stored = await client.database.getClient(client.clientName);
+      return stored?['refresh_token'] is String;
+    } catch (e, s) {
+      _report(e, s, 'refresh token of ${client.clientName}');
+      return false;
+    }
+  }
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final name = client.clientName;
+    if (state == LoginState.loggedIn && _refreshingTokens.remove(name)) {
+      if (ref.read(activeMatrixClientProvider) == client) {
+        setUpAuthorization(client);
+      }
+      return;
+    }
+    if (state == LoginState.loggedOut) _refreshingTokens.remove(name);
     // The SDK refreshes the token: `loggedIn` follows, or `loggedOut` once it
     // clears the session. Without a refresh token it never clears it.
-    if (state == LoginState.softLoggedOut &&
-        client.accessTokenExpiresAt != null) {
-      return;
+    if (state == LoginState.softLoggedOut) {
+      _refreshingTokens.add(name);
+      if (await _canRefreshToken(client)) return;
+      _refreshingTokens.remove(name);
     }
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
     // A soft logout here cannot be refreshed: the app leaves the account.

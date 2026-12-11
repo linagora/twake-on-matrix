@@ -38,6 +38,8 @@ import 'package:twake_chat/data/account/client_subscriptions.dart';
 import 'package:twake_chat/data/account/login_host.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.dart';
+import 'package:twake_chat/data/network/interceptor/authorization_interceptor.provider.dart';
+import 'package:twake_chat/providers/login_sessions_provider.dart';
 import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.dart';
 import 'package:twake_chat/di/global/network_di.dart';
 import 'package:twake_chat/data/hive/hive_collection_tom_database.dart';
@@ -140,6 +142,9 @@ class _BootClient extends FakeAccountClient {
       _onSessionCleared;
 
   @override
+  DateTime? get accessTokenExpiresAt => null;
+
+  @override
   set backgroundSync(bool _) {}
 
   @override
@@ -175,9 +180,6 @@ class _BootClient extends FakeAccountClient {
 
   @override
   http.Client get httpClient => _httpClient;
-
-  @override
-  DateTime? accessTokenExpiresAt;
 
   /// A client that has not synced yet. The real getter is a stored batch; the
   /// fake would throw, and on Linux that throw escapes the unawaited
@@ -224,6 +226,34 @@ class _ToMClient extends _BootClient {
 
 /// Stores a ToM configuration for the accounts it was given and, like the real
 /// repository, throws for any other.
+/// A client whose access token expires; [refreshToken] is the one its
+/// database holds.
+class _ExpiringClient extends _BootClient {
+  _ExpiringClient(super.clientName, {super.userID, this.refreshToken});
+
+  final String? refreshToken;
+
+  @override
+  String? accessToken = 'old';
+
+  @override
+  DateTime? get accessTokenExpiresAt => DateTime(2026);
+
+  @override
+  DatabaseApi get database => _StoredClientDatabase({
+    if (refreshToken != null) 'refresh_token': refreshToken,
+  });
+}
+
+class _StoredClientDatabase extends Fake implements DatabaseApi {
+  _StoredClientDatabase(this.stored);
+
+  final Map<String, dynamic> stored;
+
+  @override
+  Future<Map<String, dynamic>?> getClient(String name) async => stored;
+}
+
 class _FakeToMConfigurationsRepository extends Fake
     implements ToMConfigurationsRepository {
   _FakeToMConfigurationsRepository(this.stored);
@@ -2370,10 +2400,46 @@ void main() {
       });
     });
 
-    testWidgets('an account whose token can be refreshed stays through a '
-        'soft logout', (tester) async {
-      final hand = _activeAndNext(tester);
-      hand.next.accessTokenExpiresAt = DateTime(2026);
+    ({_ExpiringClient active, _ExpiringClient next, _Harness harness}) expiring(
+      WidgetTester tester, {
+      String? refreshToken = 'refresh',
+      AuthorizationInterceptor? authorization,
+    }) {
+      final active = _ExpiringClient(
+        'a',
+        userID: '@a:s',
+        refreshToken: refreshToken,
+      );
+      final next = _ExpiringClient(
+        'b',
+        userID: '@b:s',
+        refreshToken: refreshToken,
+      );
+      return (
+        active: active,
+        next: next,
+        harness: _Harness(
+          tester,
+          [active, next],
+          overrides: [
+            phonebookResolverProvider.overrideWithValue(
+              _NoopPhonebookResolver(),
+            ),
+            authorizationInterceptorProvider.overrideWithValue(
+              authorization ?? AuthorizationInterceptor(),
+            ),
+          ],
+        ),
+      );
+    }
+
+    const bEnded =
+        'Your session for @b:s has ended on the server. Sign in again to '
+        'continue.';
+
+    testWidgets('an account whose token is refreshed stays and is not set up '
+        'again', (tester) async {
+      final hand = expiring(tester);
 
       await hand.harness.run(() async {
         await _recordedSwitch(hand.harness);
@@ -2383,14 +2449,35 @@ void main() {
         await _pumpUntil(hand.harness, () => false);
 
         expect(find.textContaining('has ended on the server'), findsNothing);
+        final container = hand.harness.container;
         expect(
-          hand.harness.container
+          container
               .read(accountsProvider)
               .accounts
               .singleWhere((account) => account.id == 'b')
               .isLoggedIn,
           isTrue,
         );
+        expect(container.read(loginSessionsProvider).sessionOf('b'), isNull);
+        expect(container.read(activeMatrixClientProvider), hand.active);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('the refreshed token of the active account reaches the '
+        'authorization interceptor', (tester) async {
+      final authorization = AuthorizationInterceptor()..accessToken = 'old';
+      final hand = expiring(tester, authorization: authorization);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.active.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.active.accessToken = 'new';
+        hand.active.onLoginStateChanged.add(LoginState.loggedIn);
+        await _pumpUntil(hand.harness, () => false);
+
+        expect(authorization.accessToken, 'new');
         await hand.harness.unmount();
       });
     });
@@ -2398,24 +2485,37 @@ void main() {
     testWidgets('an account whose token refresh fails is named', (
       tester,
     ) async {
-      final hand = _activeAndNext(tester);
-      hand.next.accessTokenExpiresAt = DateTime(2026);
-      const said =
-          'Your session for @b:s has ended on the server. Sign in again to '
-          'continue.';
+      final hand = expiring(tester);
 
       await hand.harness.run(() async {
         await _recordedSwitch(hand.harness);
         hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
         hand.next.onSessionCleared.add(
           SessionClearReason.softLogoutRefreshFailed,
         );
         await _logoutAndWait(
           hand.harness,
           hand.next,
-          () => find.text(said).evaluate().isNotEmpty,
+          () => find.text(bEnded).evaluate().isNotEmpty,
         );
-        expect(find.text(said), findsOneWidget);
+        expect(find.text(bEnded), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an expiring token with no refresh token ends the session at '
+        'the soft logout', (tester) async {
+      final hand = expiring(tester, refreshToken: null);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(
+          hand.harness,
+          () => find.text(bEnded).evaluate().isNotEmpty,
+        );
+        expect(find.text(bEnded), findsOneWidget);
         await hand.harness.unmount();
       });
     });
