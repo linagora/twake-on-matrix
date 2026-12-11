@@ -4512,5 +4512,20 @@
   "@sendWithoutSound": {
     "type": "text",
     "placeholders": {}
+  },
+  "privateReadReceipts": "Private read receipts",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Others no longer see when you have read their messages.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Couldn't change private read receipts. Try again.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
   }
 }
