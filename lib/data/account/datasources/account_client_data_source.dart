@@ -13,4 +13,8 @@ abstract interface class AccountClientDataSource {
   /// call after a failure resumes without disposing it again, and a call after
   /// a success does nothing.
   Future<void> disposeAndDeleteStorage(Client client);
+
+  /// Whether the SDK can refresh the access token of [client]: the token
+  /// expires and a refresh token is stored.
+  Future<bool> canRefreshToken(Client client);
 }

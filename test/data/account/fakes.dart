@@ -30,6 +30,13 @@ class FakeAccountClientDataSource implements AccountClientDataSource {
   bool failRemoveName = false;
   bool createLoggedIn = false;
 
+  /// Clients whose token `canRefreshToken` says can be refreshed.
+  final refreshable = <String>{};
+
+  @override
+  Future<bool> canRefreshToken(Client client) async =>
+      refreshable.contains(client.clientName);
+
   /// Makes the clients `createClient` returns, when a test needs its own.
   Client Function(String clientName)? clientFactory;
 

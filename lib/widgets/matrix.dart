@@ -46,6 +46,7 @@ import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart'
 import 'package:twake_chat/domain/account/usecases/create_account_candidate_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/prune_pending_push_removals_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/retryable_push_removals_usecase.provider.dart';
+import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.provider.dart';
 import 'package:twake_chat/data/account/repositories/account_repository_impl.provider.dart';
 import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
 import 'package:twake_chat/providers/account_switch_coordinator.dart';
@@ -837,10 +838,10 @@ class MatrixState extends ConsumerState<Matrix>
   final Set<String> _refreshingTokens = {};
 
   Future<bool> _canRefreshToken(Client client) async {
-    if (client.accessTokenExpiresAt == null) return false;
     try {
-      final stored = await client.database.getClient(client.clientName);
-      return stored?['refresh_token'] is String;
+      return await ref
+          .read(accountClientDataSourceProvider)
+          .canRefreshToken(client);
     } catch (e, s) {
       _report(e, s, 'refresh token of ${client.clientName}');
       return false;

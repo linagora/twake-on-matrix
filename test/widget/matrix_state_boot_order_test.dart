@@ -229,29 +229,10 @@ class _ToMClient extends _BootClient {
 /// A client whose access token expires; [refreshToken] is the one its
 /// database holds.
 class _ExpiringClient extends _BootClient {
-  _ExpiringClient(super.clientName, {super.userID, this.refreshToken});
-
-  final String? refreshToken;
+  _ExpiringClient(super.clientName, {super.userID});
 
   @override
   String? accessToken = 'old';
-
-  @override
-  DateTime? get accessTokenExpiresAt => DateTime(2026);
-
-  @override
-  DatabaseApi get database => _StoredClientDatabase({
-    if (refreshToken != null) 'refresh_token': refreshToken,
-  });
-}
-
-class _StoredClientDatabase extends Fake implements DatabaseApi {
-  _StoredClientDatabase(this.stored);
-
-  final Map<String, dynamic> stored;
-
-  @override
-  Future<Map<String, dynamic>?> getClient(String name) async => stored;
 }
 
 class _FakeToMConfigurationsRepository extends Fake
@@ -798,12 +779,13 @@ class _Harness {
     bool disposeContainer = true,
     bool tomFromGetIt = true,
     CachedFilesRepository? cachedFiles,
+    FakeAccountClientDataSource? accountClientDataSource,
   }) : container = ProviderContainer(
          retry: (_, _) => null,
          overrides: [
            if (tomFromGetIt) _tomFromGetIt,
            accountClientDataSourceProvider.overrideWithValue(
-             FakeAccountClientDataSource(),
+             accountClientDataSource ?? FakeAccountClientDataSource(),
            ),
            bootClientsProvider.overrideWithValue(clients),
            bootAccountSnapshotProvider.overrideWithValue(snapshot),
@@ -2402,25 +2384,20 @@ void main() {
 
     ({_ExpiringClient active, _ExpiringClient next, _Harness harness}) expiring(
       WidgetTester tester, {
-      String? refreshToken = 'refresh',
+      bool canRefresh = true,
       AuthorizationInterceptor? authorization,
     }) {
-      final active = _ExpiringClient(
-        'a',
-        userID: '@a:s',
-        refreshToken: refreshToken,
-      );
-      final next = _ExpiringClient(
-        'b',
-        userID: '@b:s',
-        refreshToken: refreshToken,
-      );
+      final active = _ExpiringClient('a', userID: '@a:s');
+      final next = _ExpiringClient('b', userID: '@b:s');
+      final dataSource = FakeAccountClientDataSource();
+      if (canRefresh) dataSource.refreshable.addAll(['a', 'b']);
       return (
         active: active,
         next: next,
         harness: _Harness(
           tester,
           [active, next],
+          accountClientDataSource: dataSource,
           overrides: [
             phonebookResolverProvider.overrideWithValue(
               _NoopPhonebookResolver(),
@@ -2504,21 +2481,24 @@ void main() {
       });
     });
 
-    testWidgets('an expiring token with no refresh token ends the session at '
-        'the soft logout', (tester) async {
-      final hand = expiring(tester, refreshToken: null);
+    testWidgets(
+      'an account whose token cannot be refreshed ends the session at '
+      'the soft logout',
+      (tester) async {
+        final hand = expiring(tester, canRefresh: false);
 
-      await hand.harness.run(() async {
-        await _recordedSwitch(hand.harness);
-        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
-        await _pumpUntil(
-          hand.harness,
-          () => find.text(bEnded).evaluate().isNotEmpty,
-        );
-        expect(find.text(bEnded), findsOneWidget);
-        await hand.harness.unmount();
-      });
-    });
+        await hand.harness.run(() async {
+          await _recordedSwitch(hand.harness);
+          hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+          await _pumpUntil(
+            hand.harness,
+            () => find.text(bEnded).evaluate().isNotEmpty,
+          );
+          expect(find.text(bEnded), findsOneWidget);
+          await hand.harness.unmount();
+        });
+      },
+    );
 
     testWidgets('a quiet logout after a server clear stays silent', (
       tester,
