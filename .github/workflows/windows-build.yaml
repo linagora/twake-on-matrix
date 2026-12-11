@@ -1,13 +1,12 @@
+# Windows is not shipped yet: build only when the Windows project or the
+# dependencies change, every week, and on demand.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - "claude/project-thread-wto95c"
+  schedule:
+    - cron: "0 3 * * 1"
   pull_request:
     paths:
-      - "lib/**"
       - "windows/**"
-      - "assets/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".fvmrc"
