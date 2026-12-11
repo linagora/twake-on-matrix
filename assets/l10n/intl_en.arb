@@ -4568,5 +4568,23 @@
   "@mobileNotifications": {
     "type": "text",
     "placeholders": {}
+  },
+  "meetingJoin": "Join",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "See in your Calendar",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "{zone} time ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
   }
 }
