@@ -5,7 +5,6 @@ import 'package:twake_chat/pages/chat/input_bar/input_bar_style.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class DraftChatViewStyle {
   static ResponsiveUtils responsive = getIt.get<ResponsiveUtils>();
@@ -25,8 +24,8 @@ class DraftChatViewStyle {
         contentPadding: ChatInputRowStyle.contentPadding(context),
         hintStyle: InputBarStyle.getTypeAheadTextStyle(context).copyWith(
           color: responsive.isMobile(context)
-              ? LinagoraRefColors.material().tertiary[50]
-              : LinagoraRefColors.material().tertiary[30],
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       );
 

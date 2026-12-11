@@ -22,7 +22,6 @@ import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -115,7 +114,6 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
   ) async {
     final l10n = L10n.of(context)!;
     final textStyle = Theme.of(context).textTheme.bodyMedium;
-    final sysColors = LinagoraSysColors.material();
     final result = await showTwakeContextMenu(
       context: context,
       listActions: [
@@ -127,8 +125,10 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
         ContextMenuAction(
           name: l10n.commandHint_leave,
           icon: Icons.logout,
-          colorIcon: sysColors.error,
-          styleName: textStyle?.copyWith(color: sysColors.error),
+          colorIcon: Theme.of(context).colorScheme.error,
+          styleName: textStyle?.copyWith(
+            color: Theme.of(context).colorScheme.error,
+          ),
         ),
       ],
       offset: details.globalPosition,

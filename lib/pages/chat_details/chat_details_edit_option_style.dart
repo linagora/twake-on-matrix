@@ -32,7 +32,7 @@ class ChatDetailsEditOptionStyle {
     Color? subtitleColor,
   ) {
     return Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: subtitleColor ?? LinagoraRefColors.material().neutral[40],
+      color: subtitleColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
     );
   }
 }

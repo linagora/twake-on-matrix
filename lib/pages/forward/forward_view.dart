@@ -1,8 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_state_layer.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward.dart';
@@ -122,7 +121,7 @@ class _WebActionsButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final linagoraSysColors = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     return Padding(
       padding: ForwardViewStyle.webActionsButtonPadding,
       child: switch (state) {
@@ -141,9 +140,9 @@ class _WebActionsButton extends StatelessWidget {
                   ForwardViewStyle.webActionsButtonBorder,
                 ),
               ),
-              styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: linagoraSysColors.primary,
-              ),
+              styleMessage: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: colorScheme.primary),
             ),
             const SizedBox(width: 8.0),
             TwakeTextButton(
@@ -153,18 +152,16 @@ class _WebActionsButton extends StatelessWidget {
               borderHover: ForwardViewStyle.webActionsButtonBorder,
               buttonDecoration: BoxDecoration(
                 color: hasSelection
-                    ? linagoraSysColors.primary
-                    : LinagoraStateLayer(
-                        linagoraSysColors.onSurface,
-                      ).opacityLayer2,
+                    ? colorScheme.primary
+                    : TwakeUiColors.of(context).action.selected,
                 borderRadius: BorderRadius.circular(
                   ForwardViewStyle.webActionsButtonBorder,
                 ),
               ),
               styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
                 color: hasSelection
-                    ? linagoraSysColors.onPrimary
-                    : linagoraSysColors.inverseSurface.withOpacity(0.6),
+                    ? colorScheme.onPrimary
+                    : colorScheme.onSurface.withOpacity(0.6),
               ),
             ),
           ],

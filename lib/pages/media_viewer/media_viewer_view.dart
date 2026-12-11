@@ -9,7 +9,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/pinch_detector.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class MediaViewerView extends StatelessWidget {
@@ -105,8 +104,8 @@ class MediaViewerView extends StatelessWidget {
                   decoration: BoxDecoration(
                     border: Border.all(
                       color: page == index
-                          ? LinagoraSysColors.material().primary
-                          : LinagoraSysColors.material().onPrimary,
+                          ? Theme.of(context).colorScheme.primary
+                          : Colors.white,
                       width: 2,
                     ),
                   ),

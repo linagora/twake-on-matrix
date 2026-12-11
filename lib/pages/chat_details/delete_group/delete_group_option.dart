@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_option.dart';
@@ -45,8 +44,8 @@ class DeleteGroupOption extends ConsumerWidget {
       message: l10n.deleteGroupDescription(groupName),
       okLabel: l10n.delete,
       cancelLabel: l10n.cancel,
-      okLabelButtonColor: LinagoraSysColors.material().error,
-      okTextColor: LinagoraSysColors.material().onError,
+      okLabelButtonColor: Theme.of(context).colorScheme.error,
+      okTextColor: Theme.of(context).colorScheme.onError,
       showCloseButton: PlatformInfos.isDesktop,
     );
     if (confirmResult != ConfirmResult.ok) return;

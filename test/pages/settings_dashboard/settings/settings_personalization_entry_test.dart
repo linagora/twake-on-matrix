@@ -99,7 +99,7 @@ Future<void> _pumpSettings(WidgetTester tester) async {
       child: Provider<MatrixState>.value(
         value: _FakeMatrix(client),
         child: ThemeBuilder(
-          builder: (context, themeMode, _) => MaterialApp.router(
+          builder: (context, themeMode) => MaterialApp.router(
             routerConfig: router,
             themeMode: themeMode,
             theme: ThemeData(

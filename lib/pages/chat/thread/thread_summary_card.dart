@@ -4,6 +4,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/pages/chat/thread/thread_resolved_mark.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -59,7 +60,7 @@ class ThreadSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final scheme = Theme.of(context).colorScheme;
-    final primary = LinagoraSysColors.material().primary;
+    final primary = scheme.primary;
     final count = l10n.threadCommentsCount(replyCount);
     final unread = unreadCount > 0;
     final faces = repliers.take(ThreadSummaryCardStyle.maxFaces).toList();
@@ -76,7 +77,7 @@ class ThreadSummaryCard extends StatelessWidget {
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: scheme.outline)),
+          border: Border(top: BorderSide(color: scheme.outlineVariant)),
         ),
         child: Material(
           color: Colors.transparent,
@@ -87,7 +88,10 @@ class ThreadSummaryCard extends StatelessWidget {
               child: Row(
                 children: [
                   if (faces.isNotEmpty) ...[
-                    _Faces(faces: faces, ring: _bubbleColor),
+                    _Faces(
+                      faces: faces,
+                      ring: MessageStyle.bubbleColor(context, onOwnBubble),
+                    ),
                     const SizedBox(width: LinagoraSpacing.base),
                   ],
                   SvgPicture.asset(
@@ -132,11 +136,6 @@ class ThreadSummaryCard extends StatelessWidget {
       ),
     );
   }
-
-  /// The colours [MessageBubble] of linagora_design_flutter paints.
-  Color get _bubbleColor => onOwnBubble
-      ? LinagoraRefColors.material().primary[95]!
-      : LinagoraSysColors.material().onPrimary;
 }
 
 class _Faces extends StatelessWidget {

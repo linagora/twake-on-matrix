@@ -5,7 +5,6 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class SelectedParticipantsList extends StatefulWidget {
@@ -110,7 +109,7 @@ class _SelectedParticipantsListState extends State<SelectedParticipantsList> {
                       Text(
                         '${L10n.of(context)!.selectedUsers}: ${contactsNotifier.contactsList.length}',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: LinagoraRefColors.material().tertiary[20],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       Expanded(
@@ -126,8 +125,9 @@ class _SelectedParticipantsListState extends State<SelectedParticipantsList> {
                                 L10n.of(context)!.clearAllSelected,
                                 style: Theme.of(context).textTheme.labelLarge
                                     ?.copyWith(
-                                      color: LinagoraRefColors.material()
-                                          .tertiary[20],
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
                               ),
                             ),

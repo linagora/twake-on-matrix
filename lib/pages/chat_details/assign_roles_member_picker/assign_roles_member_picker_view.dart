@@ -28,9 +28,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     return Scaffold(
-      backgroundColor: isDialog
-          ? Colors.transparent
-          : LinagoraSysColors.material().onPrimary,
+      backgroundColor: isDialog ? Colors.transparent : null,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: l10n.assignRoles,
@@ -83,9 +81,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                     Divider(
                       height: 1,
                       thickness: 1,
-                      color: LinagoraStateLayer(
-                        LinagoraSysColors.material().surfaceTint,
-                      ).opacityLayer3,
+                      color: Theme.of(context).colorScheme.outlineVariant,
                     ),
                     selectedUsersList(context),
                     Container(
@@ -105,7 +101,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                           context,
                         )!.memberOfTheGroup(controller.members.length),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: LinagoraRefColors.material().neutral[40],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ),
@@ -207,9 +203,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                 children: usersNotifier.usersList.map((member) {
                   return Container(
                     decoration: BoxDecoration(
-                      color: LinagoraStateLayer(
-                        LinagoraSysColors.material().surfaceTint,
-                      ).opacityLayer3,
+                      color: TwakeUiColors.of(context).action.focus,
                       borderRadius: BorderRadius.circular(
                         AssignRolesMemberPickerStyle.avatarChipSize,
                       ),
@@ -232,8 +226,9 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                               member.calcDisplayname(),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(
-                                    color:
-                                        LinagoraSysColors.material().onSurface,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
                                   ),
                               overflow: TextOverflow.ellipsis,
                               maxLines: 1,
@@ -300,8 +295,9 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                                 side: BorderSide(
                                   color: isCurrentSelected
                                       ? Theme.of(context).colorScheme.primary
-                                      : LinagoraRefColors.material()
-                                            .tertiary[30]!,
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                   width: 2,
                                 ),
                                 onChanged: !canUpdateRole
@@ -383,8 +379,9 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                                 side: BorderSide(
                                   color: isCurrentSelected
                                       ? Theme.of(context).colorScheme.primary
-                                      : LinagoraRefColors.material()
-                                            .tertiary[30]!,
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                   width: 2,
                                 ),
                                 onChanged: !canUpdateRole
@@ -440,7 +437,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                             .extension<LinagoraTextThemeExtension>()!
                             .bodyMedium2
                             .copyWith(
-                              color: LinagoraSysColors.material().onSurface,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -467,7 +464,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                 Text(
                   member.id,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: LinagoraRefColors.material().tertiary[30],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   overflow: TextOverflow.ellipsis,
                   maxLines: 1,

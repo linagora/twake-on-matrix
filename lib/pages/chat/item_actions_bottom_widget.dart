@@ -29,7 +29,7 @@ class PickerTypeOnBottom extends StatelessWidget {
             child: Icon(
               size: 24,
               pickerType.getIcon(),
-              color: pickerType.getIconColor(),
+              color: pickerType.getIconColor(context),
             ),
           ),
           Text(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/domain/model/call/call_line.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/extensions/call_line_extension.dart';
@@ -24,13 +25,14 @@ class CallLineBubble extends StatelessWidget {
     final textTheme = Theme.of(
       context,
     ).extension<LinagoraTextThemeExtension>()!;
-    final sysColors = LinagoraSysColors.material();
-    final refColors = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
+    final twakeColors = TwakeUiColors.of(context);
     final statusColor = line.outcome == CallLineOutcome.answered
-        ? sysColors.success
-        : sysColors.error;
+        ? twakeColors.success.main
+        : twakeColors.error.main;
     return MessageBubble(
       isOwnMessage: line.isOutgoing,
+      color: MessageStyle.bubbleColor(context, line.isOutgoing),
       isAlignedToEnd: isAlignedToEnd,
       padding: const EdgeInsets.all(LinagoraSpacing.base * 1.5),
       child: Row(
@@ -38,7 +40,7 @@ class CallLineBubble extends StatelessWidget {
         children: [
           Icon(
             line.isVideo ? Icons.videocam : Icons.call,
-            color: sysColors.primary,
+            color: colorScheme.primary,
           ),
           const SizedBox(width: LinagoraSpacing.base * 1.5),
           Flexible(
@@ -49,7 +51,7 @@ class CallLineBubble extends StatelessWidget {
                 Text(
                   line.title(l10n),
                   style: textTheme.bodyMedium4.copyWith(
-                    color: sysColors.onSurface,
+                    color: colorScheme.onSurface,
                   ),
                 ),
                 Wrap(
@@ -65,7 +67,7 @@ class CallLineBubble extends StatelessWidget {
                     Text(
                       DateFormat('HH:mm').format(sentAt),
                       style: textTheme.bodyMedium3.copyWith(
-                        color: refColors.tertiary[30],
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],

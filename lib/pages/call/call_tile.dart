@@ -20,7 +20,7 @@ class CallTile extends StatelessWidget {
     final l10n = L10n.of(context)!;
     final displayName = participant.displayName ?? participant.userId;
     final name = participant.isLocal ? l10n.you : displayName;
-    final onDark = LinagoraSysColors.material().onPrimary;
+    const onDark = Colors.white;
     final textStyle = LinagoraTextStyle.material();
     return Semantics(
       label: [
@@ -32,11 +32,11 @@ class CallTile extends StatelessWidget {
         width: _width,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: LinagoraRefColors.material().neutral[20],
+          color: const Color(0xFF313033),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: participant.isSpeaking
-                ? LinagoraSysColors.material().primary
+                ? const Color(0xFF0A84FF)
                 : Colors.transparent,
             width: 2,
           ),

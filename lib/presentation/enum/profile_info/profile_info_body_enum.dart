@@ -1,7 +1,6 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 enum ProfileInfoActions {
   sendMessage,
@@ -31,17 +30,17 @@ enum ProfileInfoActions {
     switch (this) {
       case ProfileInfoActions.sendMessage:
         return textTheme.labelLarge!.copyWith(
-          color: LinagoraSysColors.material().onPrimary,
+          color: Theme.of(context).colorScheme.onPrimary,
         );
       case ProfileInfoActions.removeFromGroup:
         return textTheme.labelLarge!.copyWith(
-          color: LinagoraSysColors.material().error,
+          color: Theme.of(context).colorScheme.error,
         );
       case ProfileInfoActions.downgradeToReadOnly:
       case ProfileInfoActions.transferOwnership:
       case ProfileInfoActions.reportUser:
         return textTheme.labelLarge!.copyWith(
-          color: LinagoraSysColors.material().primary,
+          color: Theme.of(context).colorScheme.primary,
         );
     }
   }
@@ -50,7 +49,7 @@ enum ProfileInfoActions {
     switch (this) {
       case ProfileInfoActions.sendMessage:
         return BoxDecoration(
-          color: LinagoraSysColors.material().primary,
+          color: Theme.of(context).colorScheme.primary,
           borderRadius: BorderRadius.circular(100),
         );
       case ProfileInfoActions.removeFromGroup:
@@ -80,9 +79,7 @@ enum ProfileInfoActions {
       case ProfileInfoActions.transferOwnership:
         return Divider(
           thickness: ProfileInfoBodyViewStyle.bigDividerThickness,
-          color: LinagoraStateLayer(
-            LinagoraSysColors.material().surfaceTint,
-          ).opacityLayer3,
+          color: Theme.of(context).colorScheme.outlineVariant,
         );
       case ProfileInfoActions.sendMessage:
       case ProfileInfoActions.downgradeToReadOnly:
@@ -91,23 +88,23 @@ enum ProfileInfoActions {
     }
   }
 
-  Icon? icon() {
+  Icon? iconOf(BuildContext context) {
     switch (this) {
       case ProfileInfoActions.sendMessage:
         return Icon(
           Icons.chat_bubble,
           size: 15,
-          color: LinagoraSysColors.material().onPrimary,
+          color: Theme.of(context).colorScheme.onPrimary,
         );
       case ProfileInfoActions.removeFromGroup:
         return Icon(
           Icons.delete_outline_outlined,
-          color: LinagoraSysColors.material().error,
+          color: Theme.of(context).colorScheme.error,
         );
       case ProfileInfoActions.reportUser:
         return Icon(
           Icons.flag_outlined,
-          color: LinagoraSysColors.material().primary,
+          color: Theme.of(context).colorScheme.primary,
         );
       case ProfileInfoActions.downgradeToReadOnly:
       case ProfileInfoActions.transferOwnership:

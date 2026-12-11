@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class CallControl extends StatelessWidget {
   const CallControl({
@@ -19,14 +18,14 @@ class CallControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onDark = LinagoraSysColors.material().onPrimary;
+    const onDark = Colors.white;
     return IconButton.filled(
       tooltip: label,
       isSelected: isSelected,
       onPressed: onPressed,
       iconSize: 28,
       style: IconButton.styleFrom(
-        backgroundColor: color ?? LinagoraRefColors.material().neutral[30],
+        backgroundColor: color ?? const Color(0xFF484649),
         foregroundColor: onDark,
         padding: const EdgeInsets.all(16),
       ),

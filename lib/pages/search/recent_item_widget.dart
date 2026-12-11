@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
 import 'package:twake_chat/pages/search/recent_item_widget_style.dart';
 import 'package:twake_chat/presentation/extensions/room_summary_extension.dart';
@@ -112,7 +113,7 @@ class _GroupChatInformation extends StatelessWidget {
             children: [
               _SearchHighlightText(
                 text: recentChatPresentationSearch.displayName ?? "",
-                style: ListItemStyle.titleTextStyle(),
+                style: TwakeThemes.listItemTitleStyle(context),
                 searchWord: searchKeyword,
               ),
               Text(
@@ -120,7 +121,7 @@ class _GroupChatInformation extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 maxLines: 1,
                 softWrap: false,
-                style: ListItemStyle.subtitleTextStyle(),
+                style: TwakeThemes.listItemSubtitleStyle(context),
               ),
             ],
           ),
@@ -182,12 +183,12 @@ class _DirectChatInformation extends StatelessWidget {
             children: [
               _SearchHighlightText(
                 text: recentChatPresentationSearch.displayName ?? "",
-                style: ListItemStyle.titleTextStyle(),
+                style: TwakeThemes.listItemTitleStyle(context),
                 searchWord: searchKeyword,
               ),
               _SearchHighlightText(
                 text: recentChatPresentationSearch.directChatMatrixID ?? "",
-                style: ListItemStyle.subtitleTextStyle(),
+                style: TwakeThemes.listItemSubtitleStyle(context),
                 searchWord: searchKeyword,
               ),
             ],
@@ -236,7 +237,7 @@ class _ContactInformation extends StatelessWidget {
                   Expanded(
                     child: _SearchHighlightText(
                       text: contactPresentationSearch.displayName ?? "",
-                      style: ListItemStyle.titleTextStyle(),
+                      style: TwakeThemes.listItemTitleStyle(context),
                       searchWord: searchKeyword,
                     ),
                   ),
@@ -259,14 +260,14 @@ class _ContactInformation extends StatelessWidget {
                     if (contactPresentationSearch.matrixId != null)
                       _SearchHighlightText(
                         text: contactPresentationSearch.matrixId ?? "",
-                        style: ListItemStyle.subtitleTextStyle(),
+                        style: TwakeThemes.listItemSubtitleStyle(context),
                         searchWord: searchKeyword,
                       ),
                     if (searchKeyword?.isNotEmpty == true) ...[
                       if (searchKeyword?.isPhoneNumberFormatted() == true) ...[
-                        Flexible(child: _displayPrimaryPhoneNumber()),
+                        Flexible(child: _displayPrimaryPhoneNumber(context)),
                       ] else ...[
-                        Flexible(child: _displayPrimaryEmail()),
+                        Flexible(child: _displayPrimaryEmail(context)),
                       ],
                     ],
                   ],
@@ -279,24 +280,24 @@ class _ContactInformation extends StatelessWidget {
     );
   }
 
-  Widget _displayPrimaryEmail() {
+  Widget _displayPrimaryEmail(BuildContext context) {
     if (contactPresentationSearch.primaryEmail.isEmpty) {
       return const SizedBox();
     }
     return _SearchHighlightText(
       text: contactPresentationSearch.primaryEmail,
-      style: ListItemStyle.subtitleTextStyle(),
+      style: TwakeThemes.listItemSubtitleStyle(context),
       searchWord: searchKeyword,
     );
   }
 
-  Widget _displayPrimaryPhoneNumber() {
+  Widget _displayPrimaryPhoneNumber(BuildContext context) {
     if (contactPresentationSearch.primaryPhoneNumber.isEmpty) {
       return const SizedBox();
     }
     return _SearchHighlightText(
       text: contactPresentationSearch.primaryPhoneNumber,
-      style: ListItemStyle.subtitleTextStyle(),
+      style: TwakeThemes.listItemSubtitleStyle(context),
       searchWord: searchKeyword,
     );
   }

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class StickyTimestampWidget extends StatelessWidget {
   final String content;
@@ -23,7 +22,7 @@ class StickyTimestampWidget extends StatelessWidget {
             decoration: isStickyHeader
                 ? BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    color: LinagoraRefColors.material().primary[100],
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
                   )
                 : null,
             alignment: Alignment.center,
@@ -37,7 +36,7 @@ class StickyTimestampWidget extends StatelessWidget {
                   Text(
                     content,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: LinagoraRefColors.material().tertiary[20],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ],

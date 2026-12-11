@@ -479,7 +479,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
     if (room == null) return;
     await showDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.2),
+      barrierColor: Theme.of(context).colorScheme.scrim.withOpacity(0.2),
       builder: (_) => ScaffoldMessenger(
         child: Builder(
           builder: (messengerContext) {

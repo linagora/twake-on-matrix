@@ -21,17 +21,31 @@ class PersonalizeChoices {
     required this.l10n,
     required this.preferences,
     required this.controller,
+    required this.themeMode,
+    required this.onThemeMode,
   });
 
   final L10n l10n;
   final DisplayPreferencesState preferences;
   final DisplayPreferencesController controller;
 
+  /// The mode of the app, kept by the ThemeBuilder, not the preferences.
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeMode;
+
   /// The key of the control that selects [choice] of [step].
   static ValueKey<String> keyOf(PersonalizeStep step, String choice) =>
       ValueKey('option-${step.id}-$choice');
 
   List<PersonalizeChoice> of(PersonalizeStep step) => switch (step) {
+    PersonalizeStep.theme => [
+      for (final mode in ThemeMode.values)
+        _choice(mode, themeMode, onThemeMode, switch (mode) {
+          ThemeMode.system => l10n.themeSystem,
+          ThemeMode.light => l10n.themeLight,
+          ThemeMode.dark => l10n.themeDark,
+        }),
+    ],
     PersonalizeStep.density => [
       for (final density in ChatListDensity.values)
         _choice(

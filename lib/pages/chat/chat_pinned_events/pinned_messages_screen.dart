@@ -8,9 +8,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 
 class PinnedMessagesScreen extends StatelessWidget {
@@ -23,9 +21,7 @@ class PinnedMessagesScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: AppBar(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
         centerTitle: true,
         title: ValueListenableBuilder(
           valueListenable: controller.eventsNotifier,

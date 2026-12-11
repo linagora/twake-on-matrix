@@ -42,7 +42,6 @@ class ContactsSelectionView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final child = Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: PreferredSize(
         preferredSize: controller.isFullScreen
             ? ContactsSelectionViewStyle.preferredSize(context)
@@ -522,7 +521,7 @@ class ContactsSelectionView extends StatelessWidget {
               ),
             ),
             styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: LinagoraSysColors.material().primary,
+              color: Theme.of(context).colorScheme.primary,
             ),
           ),
           const SizedBox(width: 8.0),
@@ -540,20 +539,18 @@ class ContactsSelectionView extends StatelessWidget {
                 borderHover: ContactsSelectionViewStyle.webActionsButtonBorder,
                 buttonDecoration: BoxDecoration(
                   color: canSubmit
-                      ? LinagoraSysColors.material().primary
-                      : LinagoraStateLayer(
-                          LinagoraSysColors.material().onSurface,
-                        ).opacityLayer2,
+                      ? Theme.of(context).colorScheme.primary
+                      : TwakeUiColors.of(context).action.selected,
                   borderRadius: BorderRadius.circular(
                     ContactsSelectionViewStyle.webActionsButtonBorder,
                   ),
                 ),
                 styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: canSubmit
-                      ? LinagoraSysColors.material().onPrimary
-                      : LinagoraSysColors.material().inverseSurface.withOpacity(
-                          0.6,
-                        ),
+                      ? Theme.of(context).colorScheme.onPrimary
+                      : Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withOpacity(0.6),
                 ),
               );
             },

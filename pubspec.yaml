@@ -31,7 +31,6 @@ dependencies:
   dio: ^5.1.1
   dio_cache_interceptor: ^3.4.2
   dio_cache_interceptor_hive_store: ^3.2.1
-  dynamic_color: ^1.6.0
   emoji_picker_flutter: ^1.5.1
   emojis: ^0.9.9
   equatable: ^2.0.5
@@ -60,6 +59,12 @@ dependencies:
     git:
       url: https://github.com/linagora/emoji_mart.git
       ref: master
+  # Highlight themes for code blocks; same fork and ref as flutter_matrix_html
+  flutter_highlight:
+    git:
+      url: https://github.com/linagora/highlight.dart.git
+      path: flutter_highlight
+      ref: master
   flutter_image_compress: ^2.4.0
   flutter_inappwebview: 6.1.0
   flutter_keyboard_visibility: ^6.0.0
@@ -71,7 +76,8 @@ dependencies:
   flutter_matrix_html:
     git:
       url: https://github.com/linagora/flutter_matrix_html.git
-      ref: master
+      # PR #31 (code and quote colours), back to master once it ships
+      ref: 01207c03ff01f812ca904bf8b6043d91a3fecc87
   flutter_portal: 1.1.4
   flutter_riverpod: 3.4.3
   flutter_secure_storage: 9.2.4
@@ -121,7 +127,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: v0.4.4
+      ref: 067d97223ef1ffbc64d9f357583eb3275cb0a5d8
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -238,6 +244,8 @@ flutter_native_splash:
   image_ios: "assets/logo_ios.png"
   branding_ios: "assets/branding.png"
   color_android: "#ffffff"
+  color_dark: "#4E5052"
+  branding_dark: "assets/branding_dark.png"
 
 flutter:
   generate: true
@@ -303,6 +311,13 @@ dependency_overrides:
       # HTTPS so CI runners work without an SSH key (public repo)
       url: https://github.com/zhouzhuo810/keyboard_shortcuts.git
       ref: master
+  # Twake UI tokens and dark widgets (design system PRs #154 and #156, not
+  # merged yet): flutter_emoji_mart pins the design system, so the override
+  # applies to it too. Back to a release tag once #154 and #156 ship.
+  linagora_design_flutter:
+    git:
+      url: https://github.com/linagora/linagora-design-flutter.git
+      ref: 067d97223ef1ffbc64d9f357583eb3275cb0a5d8
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:

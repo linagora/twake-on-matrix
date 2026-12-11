@@ -1,3 +1,5 @@
+import 'package:twake_chat/config/themes.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -24,7 +26,7 @@ class AddToSpaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final primary = LinagoraSysColors.material().primary;
+    final primary = Theme.of(context).colorScheme.primary;
     final itemStyle = PopupMenuWidgetStyle.defaultItemTextStyle(context);
     return MenuAnchor(
       menuChildren: [
@@ -75,9 +77,9 @@ class AddToSpaceRow extends StatelessWidget {
                       child: Text(
                         l10n.spaceAddRoom,
                         overflow: TextOverflow.ellipsis,
-                        style: ListItemStyle.titleTextStyle().copyWith(
-                          color: primary,
-                        ),
+                        style: TwakeThemes.listItemTitleStyle(
+                          context,
+                        ).copyWith(color: primary),
                       ),
                     ),
                   ),

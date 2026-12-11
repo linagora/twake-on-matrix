@@ -18,6 +18,7 @@ import 'package:twake_chat/providers/personalization/personalize_steps_controlle
 import 'package:twake_chat/utils/famedlysdk_store.dart';
 import 'package:twake_chat/utils/famedlysdk_store.provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../utils/option_card_semantics.dart';
 
@@ -67,6 +68,13 @@ class _Step {
 }
 
 const _steps = [
+  // The theme is the ThemeMode of the app, kept under `theme_mode`: the
+  // system, today's behaviour, is the default.
+  _Step(PersonalizeStep.theme, [
+    'system',
+    'light',
+    'dark',
+  ], storeKey: 'theme_mode'),
   _Step(PersonalizeStep.density, [
     'comfortable',
     'compact',
@@ -242,9 +250,11 @@ class _Flow {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: Builder(
-          builder: (context) => MaterialApp.router(
+        // The theme step reads and writes the ThemeBuilder of the app.
+        child: ThemeBuilder(
+          builder: (context, themeMode) => MaterialApp.router(
             routerConfig: router,
+            themeMode: themeMode,
             theme: switch (brightness) {
               final brightness? => TwakeThemes.buildTheme(context, brightness),
               null => ThemeData(
@@ -351,6 +361,10 @@ class _Flow {
     PersonalizeStep.composer => preferences.composerStyle.name,
     PersonalizeStep.align => preferences.bubbleAlign.name,
     PersonalizeStep.textSize => preferences.textSize.name,
+    PersonalizeStep.theme => throw ArgumentError(
+      'the theme is not a display '
+      'preference: read the ThemeMode of the app',
+    ),
   };
 
   /// The step ids the device remembers as seen.
@@ -416,6 +430,7 @@ void main() {
     }
   });
 
+  _themeStepTests();
   _pendingAtStartTests();
   _phoneFlowTests();
   _phoneButtonsTests();
@@ -620,21 +635,101 @@ void _searchBarPreviewTests() {
   });
 }
 
+// The theme step: System / Light / Dark, first of the flow like in React. The
+// choice is the ThemeMode of the app, kept under `theme_mode`.
+void _themeStepTests() {
+  group('the theme step of the flow', () {
+    const steps = [PersonalizeStep.theme, PersonalizeStep.density];
+
+    testWidgets('is asked first and shows System, Light and Dark, the system '
+        'chosen', (tester) async {
+      final flow = _Flow(tester);
+      await flow.open(steps);
+
+      expect(flow.counter, _saysStep(1, 2));
+      flow.expectShows(_of(PersonalizeStep.theme));
+      for (final choice in ['system', 'light', 'dark']) {
+        expect(
+          flow.isChosen(_option(PersonalizeStep.theme, choice)),
+          choice == 'system',
+          reason: choice,
+        );
+      }
+    });
+
+    testWidgets('Dark applies at once to the whole app and is kept on the '
+        'device', (tester) async {
+      final flow = _Flow(tester);
+      await flow.open(steps);
+
+      await flow.tap(_option(PersonalizeStep.theme, 'dark'));
+
+      expect(
+        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
+        ThemeMode.dark,
+      );
+      expect(flow.isChosen(_option(PersonalizeStep.theme, 'dark')), isTrue);
+      expect(flow.isChosen(_option(PersonalizeStep.theme, 'system')), isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('theme_mode'), 'dark');
+    });
+
+    testWidgets('the choice is still there after Next then Back', (
+      tester,
+    ) async {
+      final flow = _Flow(tester);
+      await flow.open(steps);
+      await flow.tap(_option(PersonalizeStep.theme, 'light'));
+
+      await flow.tap(_next);
+      await flow.tap(_back);
+
+      expect(flow.isChosen(_option(PersonalizeStep.theme, 'light')), isTrue);
+    });
+
+    testWidgets('Done remembers the theme as seen', (tester) async {
+      final flow = _Flow(tester);
+      await flow.open(const [PersonalizeStep.theme]);
+
+      await flow.tap(_done);
+
+      expect(await flow.seen, ['theme']);
+    });
+
+    testWidgets('fits without an overflow, with larger text too', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final flow = _Flow(tester);
+      await flow.open(steps);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
 void _pendingAtStartTests() {
   group('the steps handed to the flow at start', () {
-    testWidgets('a phone never asked: the five steps, the search bar, no '
-        'composer', (tester) async {
-      SharedPreferences.setMockInitialValues({});
+    testWidgets(
+      'a phone never asked: the theme first, then the five steps, the '
+      'search bar, no composer',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
 
-      expect(await _pendingAt(_phone), _phoneAll);
-    });
+        expect(await _pendingAt(_phone), [PersonalizeStep.theme, ..._phoneAll]);
+      },
+    );
 
-    testWidgets('a wide screen never asked: the five steps, composer '
-        'included, no search bar', (tester) async {
-      SharedPreferences.setMockInitialValues({});
+    testWidgets(
+      'a wide screen never asked: the theme first, then the five steps, '
+      'composer included, no search bar',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
 
-      expect(await _pendingAt(_wide), _wideAll);
-    });
+        expect(await _pendingAt(_wide), [PersonalizeStep.theme, ..._wideAll]);
+      },
+    );
   });
 }
 
@@ -1097,7 +1192,8 @@ void _rememberingTests() {
     testWidgets('closed on a phone: the phone asks nothing at the next start, '
         'a tablet asks the composer alone', (tester) async {
       final flow = _Flow(tester);
-      await flow.open(_phoneAll);
+      // The steps the app hands the flow at start: the theme comes first.
+      await flow.open([PersonalizeStep.theme, ..._phoneAll]);
 
       await flow.tap(_close);
 
@@ -1108,7 +1204,7 @@ void _rememberingTests() {
     testWidgets('closed on a wide screen: nothing is asked at the next start, '
         'a phone asks the search bar alone', (tester) async {
       final flow = _Flow(tester);
-      await flow.open(_wideAll, _onWide);
+      await flow.open([PersonalizeStep.theme, ..._wideAll], _onWide);
 
       await flow.tap(_close);
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
 
 const _allIds = [
+  'theme',
   'density',
   'order',
   'search-bar',
@@ -24,6 +25,7 @@ const _idsBeforeSearchBar = [
 /// The steps a wide screen asks: no search bar, the search of a wide screen
 /// stays in the header (D37).
 const _wideSteps = [
+  PersonalizeStep.theme,
   PersonalizeStep.density,
   PersonalizeStep.order,
   PersonalizeStep.seenStyle,
@@ -33,6 +35,7 @@ const _wideSteps = [
 
 /// The steps a phone asks: no composer, it keeps today's input bar.
 const _phoneSteps = [
+  PersonalizeStep.theme,
   PersonalizeStep.density,
   PersonalizeStep.order,
   PersonalizeStep.searchBar,
@@ -61,11 +64,16 @@ void main() {
       );
     });
 
-    test('« theme » is not a step yet: it is kept for the dark mode', () {
-      expect(
-        PersonalizeStep.values.map((step) => step.id),
-        isNot(contains('theme')),
-      );
+    test('the theme step is stored as « theme », and asked first, as in the '
+        'React app', () {
+      expect(PersonalizeStep.theme.id, 'theme');
+      expect(PersonalizeStep.values.first, PersonalizeStep.theme);
+    });
+
+    test('the theme is asked on every width, and at launch', () {
+      expect(PersonalizeStep.theme.isAskedOn(isWide: false), isTrue);
+      expect(PersonalizeStep.theme.isAskedOn(isWide: true), isTrue);
+      expect(PersonalizeStep.theme.isAskedAtLaunch, isTrue);
     });
 
     test('the composer alone is asked on wide screens only', () {
@@ -112,7 +120,7 @@ void main() {
   });
 
   group('the steps still to ask on a wide screen', () {
-    test('nothing seen: all five, in order, no search bar', () {
+    test('nothing seen: all six, in order, no search bar', () {
       expect(pendingSteps(const [], isWide: true), _wideSteps);
     });
 
@@ -124,13 +132,15 @@ void main() {
       expect(pendingSteps(_allIds.reversed.toList(), isWide: true), isEmpty);
     });
 
-    test('the five steps of the release before seen: none, though the search '
-        'bar is not seen', () {
-      expect(pendingSteps(_idsBeforeSearchBar, isWide: true), isEmpty);
+    test('the five steps of the release before seen: the theme alone, though '
+        'the search bar is not seen', () {
+      expect(pendingSteps(_idsBeforeSearchBar, isWide: true), [
+        PersonalizeStep.theme,
+      ]);
     });
 
-    test('the first two seen: the three others, in order', () {
-      expect(pendingSteps(const ['density', 'order'], isWide: true), [
+    test('the first three seen: the three others, in order', () {
+      expect(pendingSteps(const ['theme', 'density', 'order'], isWide: true), [
         PersonalizeStep.seenStyle,
         PersonalizeStep.composer,
         PersonalizeStep.align,
@@ -149,7 +159,7 @@ void main() {
 
     test('a first step not seen is still asked, the seen ones are not', () {
       expect(pendingSteps(_allIds.skip(1).toList(), isWide: true), [
-        PersonalizeStep.density,
+        PersonalizeStep.theme,
       ]);
     });
 
@@ -160,8 +170,11 @@ void main() {
       );
     });
 
-    test('« theme » stored by a later version hides nothing', () {
-      expect(pendingSteps(const ['theme'], isWide: true), _wideSteps);
+    test('the theme seen: it is no longer asked, the others are', () {
+      expect(
+        pendingSteps(const ['theme'], isWide: true),
+        _wideSteps.skip(1).toList(),
+      );
     });
 
     test('« seenStyle » (the Dart name) is not the stored id', () {
@@ -173,14 +186,15 @@ void main() {
   });
 
   group('the steps still to ask on a phone', () {
-    test('nothing seen: the five steps without the composer, the search bar '
+    test('nothing seen: the six steps without the composer, the search bar '
         'after the order, in order', () {
       expect(pendingSteps(const [], isWide: false), _phoneSteps);
     });
 
-    test('the five seen: none, though the composer is not seen', () {
+    test('the six seen: none, though the composer is not seen', () {
       expect(
         pendingSteps(const [
+          'theme',
           'density',
           'order',
           'search-bar',
@@ -191,14 +205,16 @@ void main() {
       );
     });
 
-    test('the five steps of the release before seen: the search bar alone', () {
+    test('the five steps of the release before seen: the theme and the '
+        'search bar', () {
       expect(pendingSteps(_idsBeforeSearchBar, isWide: false), [
+        PersonalizeStep.theme,
         PersonalizeStep.searchBar,
       ]);
     });
 
-    test('the first two seen: search bar, seen style and align', () {
-      expect(pendingSteps(const ['density', 'order'], isWide: false), [
+    test('the first three seen: search bar, seen style and align', () {
+      expect(pendingSteps(const ['theme', 'density', 'order'], isWide: false), [
         PersonalizeStep.searchBar,
         PersonalizeStep.seenStyle,
         PersonalizeStep.align,
@@ -214,7 +230,7 @@ void main() {
 
     test('ids this version does not know hide nothing', () {
       expect(
-        pendingSteps(const ['wallpaper', 'theme'], isWide: false),
+        pendingSteps(const ['wallpaper', 'clock'], isWide: false),
         _phoneSteps,
       );
     });
@@ -367,7 +383,7 @@ void main() {
       expect(
         pendingSteps(
           parseSeenSteps(
-            '["density","order","search-bar","seen-style","composer",'
+            '["theme","density","order","search-bar","seen-style","composer",'
             '"align"]',
           ),
           isWide: false,

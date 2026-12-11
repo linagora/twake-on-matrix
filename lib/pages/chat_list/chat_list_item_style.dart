@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart'
+    show TwakeUiColors;
 
 class ChatListItemStyle {
-  static Color? get readIconColor => LinagoraRefColors.material().tertiary[20];
-
-  static Color? get pinnedIconColor =>
-      LinagoraRefColors.material().tertiary[40];
+  static Color pinnedIconColor(BuildContext context) =>
+      TwakeUiColors.of(context).text.disabled;
 
   static const double readIconSize = 20;
 

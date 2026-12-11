@@ -11,7 +11,7 @@ import 'package:flutter_localized_locales/flutter_localized_locales.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -29,11 +29,14 @@ void main() {
     room = MockRoom();
   });
 
-  Future<List<Widget>> makeTestable(WidgetTester tester) async {
+  Future<List<Widget>> makeTestable(
+    WidgetTester tester, [
+    Brightness brightness = Brightness.light,
+  ]) async {
     late List<Widget> slideActions;
     await tester.pumpWidget(
       ThemeBuilder(
-        builder: (context, themeMode, primaryColor) => MaterialApp(
+        builder: (context, themeMode) => MaterialApp(
           locale: const Locale('en'),
           scrollBehavior: CustomScrollBehavior(),
           localizationsDelegates: const [
@@ -44,11 +47,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: LocalizationService.supportedLocales,
-          theme: TwakeThemes.buildTheme(
-            context,
-            Brightness.light,
-            primaryColor,
-          ),
+          theme: TwakeThemes.buildTheme(context, brightness),
           home: Scaffold(
             body: Builder(
               builder: (context) {
@@ -92,7 +91,7 @@ void main() {
           expect(unmuteAction.backgroundColor, isA<Color>());
           expect(
             unmuteAction.backgroundColor,
-            equals(LinagoraRefColors.material().primary[50]),
+            equals(TwakeUiColors.light.secondary.main),
           );
         });
 
@@ -119,7 +118,7 @@ void main() {
           expect(unmuteAction.backgroundColor, isA<Color>());
           expect(
             unmuteAction.backgroundColor,
-            equals(LinagoraRefColors.material().primary[40]),
+            equals(TwakeUiColors.light.primary.main),
           );
         });
       });
@@ -156,7 +155,7 @@ void main() {
           expect(readAction.backgroundColor, isA<Color>());
           expect(
             readAction.backgroundColor,
-            equals(LinagoraRefColors.material().tertiary[40]),
+            equals(TwakeUiColors.light.secondary.main),
           );
 
           final unmuteAction = slideActions[1] as ChatCustomSlidableAction;
@@ -171,7 +170,7 @@ void main() {
           expect(unmuteAction.backgroundColor, isA<Color>());
           expect(
             unmuteAction.backgroundColor,
-            equals(LinagoraRefColors.material().primary[50]),
+            equals(TwakeUiColors.light.secondary.main),
           );
 
           final unpinAction = slideActions[2] as ChatCustomSlidableAction;
@@ -186,7 +185,7 @@ void main() {
           expect(unpinAction.backgroundColor, isA<Color>());
           expect(
             unpinAction.backgroundColor,
-            equals(LinagoraRefColors.material().tertiary[40]),
+            equals(TwakeUiColors.light.secondary.main),
           );
         });
 
@@ -221,7 +220,7 @@ void main() {
           expect(unreadAction.backgroundColor, isA<Color>());
           expect(
             unreadAction.backgroundColor,
-            equals(Colors.deepPurpleAccent[200]),
+            equals(TwakeUiColors.light.info.main),
           );
 
           final muteAction = slideActions[1] as ChatCustomSlidableAction;
@@ -236,7 +235,7 @@ void main() {
           expect(muteAction.backgroundColor, isA<Color>());
           expect(
             muteAction.backgroundColor,
-            equals(LinagoraRefColors.material().primary[40]),
+            equals(TwakeUiColors.light.primary.main),
           );
 
           final pinAction = slideActions[2] as ChatCustomSlidableAction;
@@ -249,8 +248,30 @@ void main() {
           );
           expect((pinAction.icon as Icon).size, equals(iconSize));
           expect(pinAction.backgroundColor, isA<Color>());
-          expect(pinAction.backgroundColor, equals(Colors.tealAccent[700]));
+          expect(
+            pinAction.backgroundColor,
+            equals(TwakeUiColors.light.success.main),
+          );
         });
+      });
+
+      testWidgets('GIVEN dark mode\n'
+          'THEN the actions take the colours of the dark theme', (
+        WidgetTester tester,
+      ) async {
+        when(room.membership).thenReturn(Membership.join);
+        when(room.isUnread).thenReturn(false);
+        when(room.pushRuleState).thenReturn(PushRuleState.notify);
+        when(room.isFavourite).thenReturn(false);
+
+        final actions = (await makeTestable(
+          tester,
+          Brightness.dark,
+        )).cast<ChatCustomSlidableAction>();
+
+        expect(actions[0].backgroundColor, TwakeUiColors.dark.info.main);
+        expect(actions[1].backgroundColor, TwakeUiColors.dark.primary.main);
+        expect(actions[2].backgroundColor, TwakeUiColors.dark.success.main);
       });
     });
   });

@@ -2,7 +2,6 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class InvitationLinkWeb extends StatefulWidget {
   final String? matrixId;
@@ -35,7 +34,7 @@ class _InvitationLinkWebState extends State<InvitationLinkWeb> {
     return Scaffold(
       body: Center(
         child: CupertinoActivityIndicator(
-          color: LinagoraSysColors.material().onSurfaceVariant,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );

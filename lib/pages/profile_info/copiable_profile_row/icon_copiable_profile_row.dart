@@ -2,20 +2,31 @@ import 'package:twake_chat/pages/profile_info/copiable_profile_row/copiable_prof
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:flutter/material.dart';
 
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+class IconCopiableProfileRow extends StatelessWidget {
+  final IconData icon;
+  final String caption;
+  final String copiableText;
+  final bool enableDividerTop;
 
-class IconCopiableProfileRow extends CopiableProfileRow {
-  IconCopiableProfileRow({
-    required IconData icon,
-    required super.caption,
-    required super.copiableText,
+  const IconCopiableProfileRow({
+    required this.icon,
+    required this.caption,
+    required this.copiableText,
     super.key,
-    super.enableDividerTop,
-  }) : super(
-         leadingIcon: Icon(
-           icon,
-           size: ChatProfileInfoStyle.iconSize,
-           color: LinagoraSysColors.material().tertiary,
-         ),
-       );
+    this.enableDividerTop = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CopiableProfileRow(
+      caption: caption,
+      copiableText: copiableText,
+      enableDividerTop: enableDividerTop,
+      leadingIcon: Icon(
+        icon,
+        size: ChatProfileInfoStyle.iconSize,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
 }

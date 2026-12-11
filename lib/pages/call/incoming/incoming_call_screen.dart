@@ -153,14 +153,13 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
     final textStyle = LinagoraTextStyle.material();
     final name = _ring.callerLabel;
     return PopScope(
       canPop: false,
       child: Scaffold(
         key: const Key('incoming-call-screen'),
-        backgroundColor: LinagoraRefColors.material().neutral[10],
+        backgroundColor: const Color(0xFF1C1B1F),
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(LinagoraSpacing.base * 3),
@@ -176,15 +175,13 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
                 Text(
                   name,
                   textAlign: TextAlign.center,
-                  style: textStyle.headlineSmall.copyWith(
-                    color: colors.onPrimary,
-                  ),
+                  style: textStyle.headlineSmall.copyWith(color: Colors.white),
                 ),
                 const SizedBox(height: LinagoraSpacing.base),
                 Text(
                   _ring.ringText(l10n),
                   textAlign: TextAlign.center,
-                  style: textStyle.bodyLarge.copyWith(color: colors.onPrimary),
+                  style: textStyle.bodyLarge.copyWith(color: Colors.white),
                 ),
                 const Spacer(flex: 2),
                 _RingActions(
@@ -209,7 +206,6 @@ class _RingActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
@@ -217,14 +213,14 @@ class _RingActions extends StatelessWidget {
           key: const Key('decline-call'),
           label: l10n.callDecline,
           icon: Icons.call_end,
-          color: colors.error,
+          color: const Color(0xFFFF3347),
           onPressed: onDecline,
         ),
         _RingAction(
           key: const Key('answer-call'),
           label: l10n.callAnswer,
           icon: Icons.call,
-          color: colors.success,
+          color: const Color(0xFF00AD48),
           onPressed: onAnswer,
         ),
       ],
@@ -250,7 +246,7 @@ class _RingAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onColor = LinagoraSysColors.material().onPrimary;
+    const onColor = Colors.white;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

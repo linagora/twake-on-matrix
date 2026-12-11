@@ -20,13 +20,12 @@ class IncomingCallBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
     return Semantics(
       liveRegion: true,
       container: true,
       child: Material(
         key: const Key('incoming-call'),
-        color: LinagoraRefColors.material().neutral[10],
+        color: const Color(0xFF1C1B1F),
         elevation: 6,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
@@ -43,7 +42,7 @@ class IncomingCallBanner extends StatelessWidget {
                       key: const Key('decline-call'),
                       label: l10n.callDecline,
                       icon: Icons.call_end,
-                      color: colors.error,
+                      color: const Color(0xFFFF3347),
                       onPressed: onDecline,
                     ),
                   ),
@@ -53,7 +52,7 @@ class IncomingCallBanner extends StatelessWidget {
                       key: const Key('answer-call'),
                       label: l10n.callAnswer,
                       icon: Icons.call,
-                      color: colors.success,
+                      color: const Color(0xFF00AD48),
                       onPressed: onAnswer,
                     ),
                   ),
@@ -77,7 +76,7 @@ class _Caller extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = ring.callerLabel;
-    final onDark = LinagoraSysColors.material().onPrimary;
+    const onDark = Colors.white;
     final textStyle = LinagoraTextStyle.material();
     return Row(
       children: [
@@ -128,7 +127,7 @@ class _RingButton extends StatelessWidget {
     label: Text(label),
     style: FilledButton.styleFrom(
       backgroundColor: color,
-      foregroundColor: LinagoraSysColors.material().onPrimary,
+      foregroundColor: Colors.white,
     ),
   );
 }

@@ -5,7 +5,6 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_stories/settings_stories.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SettingsStoriesView extends StatelessWidget {
   final SettingsStoriesController controller;
@@ -14,9 +13,7 @@ class SettingsStoriesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: AppBar(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
         title: Text(L10n.of(context)!.whoCanSeeMyStories),
         elevation: 0,
       ),
@@ -25,8 +22,10 @@ class SettingsStoriesView extends StatelessWidget {
           ListTile(
             title: Text(L10n.of(context)!.whoCanSeeMyStoriesDesc),
             leading: CircleAvatar(
-              backgroundColor: Theme.of(context).secondaryHeaderColor,
-              foregroundColor: Theme.of(context).colorScheme.secondary,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
+              foregroundColor: Theme.of(context).colorScheme.primary,
               child: const Icon(Icons.lock),
             ),
           ),

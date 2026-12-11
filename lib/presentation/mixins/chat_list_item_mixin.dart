@@ -1,4 +1,4 @@
-import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/image_placeholder.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_file_preview.dart';
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_image_preview_style.dart';
@@ -6,12 +6,12 @@ import 'package:twake_chat/presentation/decorators/chat_list/subtitle_text_style
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 
 mixin ChatListItemMixin {
   Widget textContentWidget(
@@ -36,7 +36,7 @@ mixin ChatListItemMixin {
         iconPath: event.chatListFileIcon,
         text: event.chatListFileText,
         maxLines: isGroup ? 1 : 2,
-        style: ListItemStyle.subtitleTextStyle(),
+        style: TwakeThemes.listItemSubtitleStyle(context),
       );
     }
     return FutureBuilder<String>(
@@ -56,7 +56,7 @@ mixin ChatListItemMixin {
           softWrap: false,
           maxLines: isGroup ? 1 : 2,
           overflow: TextOverflow.ellipsis,
-          style: ListItemStyle.subtitleTextStyle(),
+          style: TwakeThemes.listItemSubtitleStyle(context),
         );
       },
     );
@@ -66,7 +66,7 @@ mixin ChatListItemMixin {
     final displayedTypingText = "$typingText…";
     return Text(
       displayedTypingText,
-      style: ListItemStyle.subtitleTextStyle(),
+      style: TwakeThemes.listItemSubtitleStyle(context),
       maxLines: 2,
       softWrap: true,
     );
@@ -129,9 +129,9 @@ mixin ChatListItemMixin {
           overflow: TextOverflow.ellipsis,
           maxLines: 1,
           softWrap: false,
-          style: ListItemStyle.subtitleTextStyle().copyWith(
-            color: LinagoraSysColors.material().onSurface,
-          ),
+          style: TwakeThemes.listItemSubtitleStyle(
+            context,
+          ).copyWith(color: Theme.of(context).colorScheme.onSurface),
         ),
         event.messageType == MessageTypes.Image ||
                 event.messageType == MessageTypes.Video
@@ -141,7 +141,7 @@ mixin ChatListItemMixin {
                 softWrap: false,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ListItemStyle.subtitleTextStyle(),
+                style: TwakeThemes.listItemSubtitleStyle(context),
               ),
       ],
     );
@@ -181,34 +181,20 @@ mixin ChatListItemMixin {
             event?.messageType == MessageTypes.Image
                 ? L10n.of(context)!.photo
                 : L10n.of(context)!.video,
-            style: ListItemStyle.subtitleTextStyle(),
+            style: TwakeThemes.listItemSubtitleStyle(context),
           ),
         ),
       ],
     );
   }
 
-  Color? notificationColor({
-    required BuildContext context,
-    required Room room,
-  }) {
-    if (room.membership == Membership.invite) {
-      return Theme.of(context).colorScheme.primary;
-    }
-
-    if (room.highlightCountWithThreads > 0) {
-      return _handleNotificationColorHasNewMessage(room, context);
-    }
-
-    if (hasNewMessage(room)) {
-      return _handleNotificationColorHasNewMessage(room, context);
-    }
-
-    if (room.markedUnread) {
-      return _handleNotificationColorMarkedUnread(context: context, room: room);
-    }
-    return Colors.transparent;
-  }
+  /// Whether the unread badge shows at all, as on main: a notify room with
+  /// no count shows nothing unless its mobile notifications are off.
+  bool showsUnreadBadge(Room room) =>
+      room.membership == Membership.invite ||
+      room.highlightCountWithThreads > 0 ||
+      hasNewMessage(room) ||
+      room.markedUnread;
 
   bool hasNewMessage(Room room) {
     // If there's a notification count, definitely has new messages
@@ -230,26 +216,4 @@ mixin ChatListItemMixin {
     PushRuleState.dontNotify => false,
     PushRuleState.notify => room.client.hasEnabledPushOffRule(room.id),
   };
-
-  Color? _handleNotificationColorHasNewMessage(
-    Room room,
-    BuildContext context,
-  ) {
-    if (room.pushRuleState == PushRuleState.mentionsOnly) {
-      return LinagoraRefColors.material().tertiary[30];
-    } else {
-      return Theme.of(context).colorScheme.primary;
-    }
-  }
-
-  Color? _handleNotificationColorMarkedUnread({
-    required BuildContext context,
-    required Room room,
-  }) {
-    if (room.pushRuleState == PushRuleState.mentionsOnly) {
-      return LinagoraRefColors.material().tertiary[30];
-    } else {
-      return Theme.of(context).colorScheme.primary;
-    }
-  }
 }

@@ -32,7 +32,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:future_loading_dialog/future_loading_dialog.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
 
@@ -429,7 +428,7 @@ extension LocalizedBody on Event {
       context,
     ).extension<LinagoraTextThemeExtension>()!.bodyMedium4.copyWith(
       color: redacted
-          ? LinagoraRefColors.material().tertiary[30]
+          ? Theme.of(context).colorScheme.onSurfaceVariant
           : Theme.of(context).colorScheme.onSurface,
     );
   }

@@ -16,6 +16,7 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_bar.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/option_cards/option_cards.dart';
+import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_navigation_icon.dart';
 
@@ -300,6 +301,50 @@ class _MiniText extends StatelessWidget {
         ),
         style: LinagoraTextStyle.material().bodyMedium4.copyWith(
           color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
+}
+
+/// A swatch of the app in [mode]: the light and the dark halves for the
+/// system. Drawn with the fixed tokens of each mode, whatever the theme.
+class _MiniTheme extends StatelessWidget {
+  const _MiniTheme({required this.mode});
+
+  final ThemeMode mode;
+
+  @override
+  Widget build(BuildContext context) {
+    final halves = switch (mode) {
+      ThemeMode.system => [TwakeUiColors.light, TwakeUiColors.dark],
+      ThemeMode.light => [TwakeUiColors.light, TwakeUiColors.light],
+      ThemeMode.dark => [TwakeUiColors.dark, TwakeUiColors.dark],
+    };
+    return ClipRRect(
+      borderRadius: const BorderRadius.all(Radius.circular(12)),
+      child: SizedBox(
+        width: 140,
+        height: 72,
+        child: Row(
+          children: [
+            for (final tokens in halves)
+              Expanded(
+                child: ColoredBox(
+                  color: tokens.background.defaultColor,
+                  child: Center(
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: tokens.primary.main,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

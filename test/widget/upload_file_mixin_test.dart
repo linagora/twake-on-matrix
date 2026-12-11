@@ -69,7 +69,7 @@ void main() {
   Future<void> pumpAndTapRetry(WidgetTester tester) async {
     await tester.pumpWidget(
       ThemeBuilder(
-        builder: (context, themeMode, primaryColor) => MaterialApp(
+        builder: (context, themeMode) => MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: const [
             LocaleNamesLocalizationsDelegate(),
@@ -79,11 +79,7 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: LocalizationService.supportedLocales,
-          theme: TwakeThemes.buildTheme(
-            context,
-            Brightness.light,
-            primaryColor,
-          ),
+          theme: TwakeThemes.buildTheme(context, Brightness.light),
           home: Scaffold(body: _RetryUploadHost(event: event)),
         ),
       ),

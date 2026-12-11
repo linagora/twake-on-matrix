@@ -1,7 +1,6 @@
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/utils/extension/event_status_custom_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class MessageSelectedWidget extends StatelessWidget {
@@ -44,8 +43,8 @@ class MessageSelectedWidget extends StatelessWidget {
                         ? Icons.check_circle_rounded
                         : Icons.circle_outlined,
                     color: selected
-                        ? LinagoraSysColors.material().primary
-                        : Colors.black,
+                        ? Theme.of(context).colorScheme.primary
+                        : Theme.of(context).colorScheme.onSurface,
                     size: 20,
                   ),
           ),

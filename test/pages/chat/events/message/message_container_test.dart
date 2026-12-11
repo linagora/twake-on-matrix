@@ -7,10 +7,10 @@ import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/chat/events/message/message_container.dart';
-import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../utils/app_theme.dart';
 
 class _FakeClient extends Client {
   _FakeClient()
@@ -27,9 +27,9 @@ class _FakeClient extends Client {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final client = _FakeClient();
-  final highlightTint = MessageStyle.jumpHighlightTint;
   const rowWidth = 400.0;
 
+  var brightness = Brightness.light;
   late Event event;
   late ValueNotifier<String?> highlightedEventId;
   late AutoScrollController scrollController;
@@ -54,9 +54,14 @@ void main() {
     await getIt.reset();
   });
 
-  Future<void> pumpContainer(WidgetTester tester, {bool selected = false}) {
+  Future<void> pumpContainer(
+    WidgetTester tester, {
+    bool selected = false,
+  }) async {
+    final theme = await appThemeOf(tester, brightness);
     return tester.pumpWidget(
       MaterialApp(
+        theme: theme,
         home: Scaffold(
           body: Align(
             alignment: Alignment.topLeft,
@@ -87,60 +92,77 @@ void main() {
     (widget) => widget is ColoredBox && widget.color == color,
   );
 
-  testWidgets('tints the whole row of the highlighted message softly', (
-    tester,
-  ) async {
-    highlightedEventId.value = event.eventId;
-    await pumpContainer(tester);
+  for (final (name, mode, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    group('in $name mode', () {
+      // The soft tint of the warning colour of the mode.
+      final softTint = tokens.warning.main.withValues(alpha: 0.12);
+      setUp(() => brightness = mode);
 
-    final tint = tintFinder(highlightTint);
-    expect(tint, findsOneWidget);
-    expect(tester.getSize(tint).width, rowWidth);
-  });
+      testWidgets('tints the whole row of the highlighted message softly', (
+        tester,
+      ) async {
+        highlightedEventId.value = event.eventId;
+        await pumpContainer(tester);
 
-  testWidgets('keeps the tint after the flash is over', (tester) async {
-    await pumpContainer(tester);
-    highlightedEventId.value = event.eventId;
-    unawaited(scrollController.highlight(0, highlightDuration: Duration.zero));
-    await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
+        final tint = tintFinder(softTint);
+        expect(tint, findsOneWidget);
+        expect(tester.getSize(tint).width, rowWidth);
+      });
 
-    expect(tintFinder(highlightTint), findsOneWidget);
-  });
+      testWidgets('keeps the tint after the flash is over', (tester) async {
+        await pumpContainer(tester);
+        highlightedEventId.value = event.eventId;
+        unawaited(
+          scrollController.highlight(0, highlightDuration: Duration.zero),
+        );
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
 
-  testWidgets('drops the tint once the highlight is cleared', (tester) async {
-    highlightedEventId.value = event.eventId;
-    await pumpContainer(tester);
+        expect(tintFinder(softTint), findsOneWidget);
+      });
 
-    highlightedEventId.value = null;
-    await tester.pump();
+      testWidgets('drops the tint once the highlight is cleared', (
+        tester,
+      ) async {
+        highlightedEventId.value = event.eventId;
+        await pumpContainer(tester);
 
-    expect(tintFinder(highlightTint), findsNothing);
-  });
+        highlightedEventId.value = null;
+        await tester.pump();
 
-  testWidgets('leaves another message untinted', (tester) async {
-    highlightedEventId.value = r'$other:example.org';
-    await pumpContainer(tester);
+        expect(tintFinder(softTint), findsNothing);
+      });
 
-    expect(tintFinder(highlightTint), findsNothing);
-  });
+      testWidgets('leaves another message untinted', (tester) async {
+        highlightedEventId.value = r'$other:example.org';
+        await pumpContainer(tester);
 
-  testWidgets('shows the selection colour over the highlight', (tester) async {
-    highlightedEventId.value = event.eventId;
-    await pumpContainer(tester, selected: true);
+        expect(tintFinder(softTint), findsNothing);
+      });
 
-    expect(
-      tintFinder(LinagoraSysColors.material().secondaryContainer),
-      findsOneWidget,
-    );
-    expect(tintFinder(highlightTint), findsNothing);
-  });
+      testWidgets('shows the selection colour over the highlight', (
+        tester,
+      ) async {
+        highlightedEventId.value = event.eventId;
+        await pumpContainer(tester, selected: true);
 
-  testWidgets('flashes with the same soft tint', (tester) async {
-    await pumpContainer(tester);
+        expect(
+          tintFinder(tokens.primary.main.withValues(alpha: 0.08)),
+          findsOneWidget,
+        );
+        expect(tintFinder(softTint), findsNothing);
+      });
 
-    final tag = tester.widget<AutoScrollTag>(find.byType(AutoScrollTag));
-    expect(tag.highlightColor, highlightTint);
-  });
+      testWidgets('flashes with the same soft tint', (tester) async {
+        await pumpContainer(tester);
+
+        final tag = tester.widget<AutoScrollTag>(find.byType(AutoScrollTag));
+        expect(tag.highlightColor, softTint);
+      });
+    });
+  }
 }

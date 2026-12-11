@@ -68,7 +68,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
       onDragExited: controller.onDragExited,
       child: Container(
         color: controller.responsive.isMobile(context)
-            ? LinagoraSysColors.material().surface
+            ? Theme.of(context).colorScheme.surface
             : null,
         child: Stack(
           children: <Widget>[
@@ -298,22 +298,14 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                       width: ChatController.defaultMaxWidthReactionPicker,
                       height: ChatController.defaultMaxHeightReactionPicker,
                       decoration: BoxDecoration(
-                        color: LinagoraRefColors.material().primary[100],
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0x0000004D).withOpacity(0.15),
-                            offset: const Offset(0, 4),
-                            blurRadius: 8,
-                            spreadRadius: 3,
-                          ),
-                          BoxShadow(
-                            color: const Color(0x00000026).withOpacity(0.3),
-                            offset: const Offset(0, 1),
-                            blurRadius: 3,
-                            spreadRadius: 0,
-                          ),
-                        ],
+                        boxShadow: TwakeUiShadows.elevation(
+                          8,
+                          brightness: Theme.of(context).brightness,
+                        ),
                       ),
                       child: EmojiPicker(
                         emojiData: controller.emojiData,
@@ -327,8 +319,9 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                               .textTheme
                               .labelMedium!
                               .copyWith(
-                                color:
-                                    LinagoraRefColors.material().tertiary[30],
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                           searchEmptyWidget: SvgPicture.asset(
                             Assets.images.searchEmojiEmpty.path,
@@ -404,12 +397,10 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
     return Container(
       decoration: controller.responsive.isMobile(context)
           ? BoxDecoration(
-              color: LinagoraSysColors.material().surface,
+              color: Theme.of(context).colorScheme.surface,
               border: Border(
                 top: BorderSide(
-                  color: LinagoraStateLayer(
-                    LinagoraSysColors.material().surfaceTint,
-                  ).opacityLayer3,
+                  color: Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
             )

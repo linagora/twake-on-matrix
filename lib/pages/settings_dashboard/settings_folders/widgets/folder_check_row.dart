@@ -21,7 +21,7 @@ class FolderCheckRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final subtitle = this.subtitle;
     final leading = this.leading;
     return MergeSemantics(
@@ -51,7 +51,7 @@ class FolderCheckRow extends StatelessWidget {
                     if (subtitle != null)
                       Text(
                         subtitle,
-                        style: SettingsFoldersStyle.helpText,
+                        style: SettingsFoldersStyle.helpText(context),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),

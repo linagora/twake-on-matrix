@@ -4,7 +4,6 @@ import 'package:twake_chat/pages/image_viewer/media_viewer_app_bar_style.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -42,10 +41,10 @@ class MediaViewerAppbarView extends StatelessWidget {
                           MediaViewerAppBar.responsiveUtils.isMobile(context)
                               ? Icons.arrow_back_ios
                               : Icons.close,
-                          color: LinagoraSysColors.material().onPrimary,
+                          color: Colors.white,
                         ),
                         onPressed: () => controller.onClose(context),
-                        color: LinagoraSysColors.material().onPrimary,
+                        color: Colors.white,
                         tooltip: L10n.of(context)!.back,
                       ),
                       Row(
@@ -58,24 +57,24 @@ class MediaViewerAppbarView extends StatelessWidget {
                                   controller.widget.event,
                                 ),
                                 tooltip: L10n.of(context)!.share,
-                                color: LinagoraSysColors.material().onPrimary,
-                                icon: Icon(
+                                color: Colors.white,
+                                icon: const Icon(
                                   Icons.share,
-                                  color: LinagoraSysColors.material().onPrimary,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
                           if (controller.widget.event != null)
                             IconButton(
-                              icon: Icon(
+                              icon: const Icon(
                                 Icons.shortcut,
-                                color: LinagoraSysColors.material().onPrimary,
+                                color: Colors.white,
                               ),
                               onPressed: () => controller.forwardAction(
                                 context,
                                 controller.widget.event,
                               ),
-                              color: LinagoraSysColors.material().onPrimary,
+                              color: Colors.white,
                               tooltip: L10n.of(context)!.share,
                             ),
                           if (controller.widget.event != null)
@@ -148,8 +147,7 @@ class MediaViewerAppbarView extends StatelessWidget {
                                         paddingAll: MediaViewewAppbarStyle
                                             .paddingAllShowMoreIcon,
                                         icon: Icons.more_vert,
-                                        iconColor: LinagoraSysColors.material()
-                                            .onPrimary,
+                                        iconColor: Colors.white,
                                       ),
                                     ),
                                   ),

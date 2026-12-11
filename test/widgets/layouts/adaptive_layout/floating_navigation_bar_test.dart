@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/data/repository/activity/activity_repository.provider.dart';
@@ -17,6 +17,7 @@ import '../../../pages/activity/activity_test_support.dart';
 import '../../../pages/chat_list/chat_list_header_test_harness.dart'
     show FakeMatrixState;
 import '../../../providers/fake_active_account.dart';
+import '../../../utils/app_theme.dart';
 
 /// The phone tabs: Settings opens from the account avatar of the header.
 const _tabs = [
@@ -37,6 +38,7 @@ class _Bar {
     this.invites = 0,
     this.platform = TargetPlatform.android,
     this.bottomInset = 0,
+    this.brightness = Brightness.light,
   });
 
   final AdaptiveDestinationEnum selected;
@@ -46,6 +48,7 @@ class _Bar {
   final int invites;
   final TargetPlatform platform;
   final double bottomInset;
+  final Brightness brightness;
 }
 
 Future<List<int>> _pumpBar(
@@ -69,6 +72,7 @@ Future<List<int>> _pumpBar(
   }
   final repository = FakeActivityRepository(mentionCount: bar.mentionCount);
   addTearDown(repository.close);
+  final theme = await appThemeOf(tester, bar.brightness);
   final tapped = <int>[];
   await tester.pumpWidget(
     provider.Provider<MatrixState>.value(
@@ -82,7 +86,7 @@ Future<List<int>> _pumpBar(
           ],
         ),
         child: MaterialApp(
-          theme: ThemeData(platform: bar.platform),
+          theme: theme.copyWith(platform: bar.platform),
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
@@ -158,59 +162,74 @@ void _layoutTests() {
   });
 }
 
+/// The tokens of each mode: what the user sees, not what the widget reads.
+const _modes = [(Brightness.light, 'light'), (Brightness.dark, 'dark')];
+
+TwakeUiColors _tokens(Brightness brightness) =>
+    brightness == Brightness.dark ? TwakeUiColors.dark : TwakeUiColors.light;
+
 void _selectionTests() {
   group('FloatingNavigationBar selection', () {
-    testWidgets('on a page outside the bar, no destination is selected', (
-      tester,
-    ) async {
-      await _pumpBar(
-        tester,
-        const _Bar(selected: AdaptiveDestinationEnum.settings),
-      );
-      final colors = LinagoraSysColors.material();
+    for (final (brightness, mode) in _modes) {
+      final tokens = _tokens(brightness);
 
-      for (final label in _labels) {
-        expect(_labelColor(tester, label), colors.onSurface);
-      }
-    });
+      testWidgets('on a page outside the bar, no destination is selected '
+          '($mode)', (tester) async {
+        await _pumpBar(
+          tester,
+          _Bar(
+            selected: AdaptiveDestinationEnum.settings,
+            brightness: brightness,
+          ),
+        );
 
-    testWidgets('the selected destination is in primary, the others in '
-        'onSurface', (tester) async {
-      await _pumpBar(
-        tester,
-        const _Bar(selected: AdaptiveDestinationEnum.activity),
-      );
-      final colors = LinagoraSysColors.material();
+        for (final label in _labels) {
+          expect(_labelColor(tester, label), tokens.text.primary);
+        }
+      });
 
-      expect(_labelColor(tester, 'Activity'), colors.primary);
-      for (final label in ['Contacts', 'Chats']) {
-        expect(_labelColor(tester, label), colors.onSurface);
-      }
-    });
+      testWidgets('the selected destination is in primary, the others in '
+          'the text colour ($mode)', (tester) async {
+        await _pumpBar(
+          tester,
+          _Bar(
+            selected: AdaptiveDestinationEnum.activity,
+            brightness: brightness,
+          ),
+        );
 
-    testWidgets('the selection pill sits under the selected destination', (
-      tester,
-    ) async {
-      await _pumpBar(
-        tester,
-        const _Bar(selected: AdaptiveDestinationEnum.activity),
-      );
+        expect(_labelColor(tester, 'Activity'), tokens.primary.main);
+        for (final label in ['Contacts', 'Chats']) {
+          expect(_labelColor(tester, label), tokens.text.primary);
+        }
+      });
 
-      final pill = find.byWidgetPredicate(
-        (widget) =>
-            widget is DecoratedBox &&
-            widget.decoration is ShapeDecoration &&
-            (widget.decoration as ShapeDecoration).color ==
-                LinagoraSysColors.material().surface,
-      );
-      expect(pill, findsOneWidget);
-      expect(
-        tester.getRect(pill).center.dx,
-        moreOrLessEquals(
-          tester.getCenter(_item(AdaptiveDestinationEnum.activity)).dx,
-        ),
-      );
-    });
+      testWidgets('the selection pill sits under the selected destination '
+          '($mode)', (tester) async {
+        await _pumpBar(
+          tester,
+          _Bar(
+            selected: AdaptiveDestinationEnum.activity,
+            brightness: brightness,
+          ),
+        );
+
+        final pill = find.byWidgetPredicate(
+          (widget) =>
+              widget is DecoratedBox &&
+              widget.decoration is ShapeDecoration &&
+              (widget.decoration as ShapeDecoration).color ==
+                  tokens.background.defaultColor,
+        );
+        expect(pill, findsOneWidget);
+        expect(
+          tester.getRect(pill).center.dx,
+          moreOrLessEquals(
+            tester.getCenter(_item(AdaptiveDestinationEnum.activity)).dx,
+          ),
+        );
+      });
+    }
 
     testWidgets('a tap reports the index of the destination', (tester) async {
       final tapped = await _pumpBar(tester);

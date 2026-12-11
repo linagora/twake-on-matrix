@@ -48,7 +48,7 @@ class AudioPlayerWidget extends ConsumerStatefulWidget {
 
   const AudioPlayerWidget(
     this.event, {
-    this.color = Colors.black,
+    required this.color,
     super.key,
     required this.timeline,
     this.threadRootId,
@@ -423,11 +423,9 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 2,
-              backgroundColor: LinagoraStateLayer(
-                LinagoraSysColors.material().surfaceTint,
-              ).opacityLayer3,
+              backgroundColor: TwakeUiColors.of(context).action.focus,
               valueColor: AlwaysStoppedAnimation<Color>(
-                LinagoraSysColors.material().primary,
+                Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -449,7 +447,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
           Text(
             duration,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: LinagoraRefColors.material().tertiary[30],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         const SizedBox(width: 8),
@@ -468,7 +466,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                     size: MessageStyle.pushpinIconSize,
                     paddingAll: MessageStyle.paddingAllPushpin,
                     margin: EdgeInsets.zero,
-                    iconColor: LinagoraRefColors.material().neutral[50],
+                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4.0),
                 ],
@@ -477,7 +475,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                   textScaler: const TextScaler.linear(1.0),
                   style: Theme.of(context).textTheme.bodySmall?.merge(
                     TextStyle(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -511,8 +509,8 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: index < wavePosition
-            ? LinagoraSysColors.material().primary
-            : LinagoraSysColors.material().primary.withAlpha(70),
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.primary.withAlpha(70),
         borderRadius: BorderRadius.circular(64),
       ),
     );

@@ -15,7 +15,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -48,19 +48,27 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
   final setPermissionLevelInteractor = getIt
       .get<SetPermissionLevelInteractor>();
 
-  Color colorBackgroundForRoles(DefaultPowerLevelMember role) {
+  TwakeUiStatusColor? _statusColorForRoles(DefaultPowerLevelMember role) {
+    final colors = TwakeUiColors.of(context);
     switch (role) {
       case DefaultPowerLevelMember.guest:
-        return const Color(0xFFF8BBD0);
+        return colors.error;
       case DefaultPowerLevelMember.member:
-        return const Color(0xFFB39DDB);
+        return colors.info;
       case DefaultPowerLevelMember.moderator:
-        return const Color(0xFFFFCA28);
+        return colors.warning;
       case DefaultPowerLevelMember.admin:
-        return const Color(0xFF00C853);
+        return colors.success;
       default:
-        return LinagoraSysColors.material().onPrimary;
+        return null;
     }
+  }
+
+  Color colorBackgroundForRoles(DefaultPowerLevelMember role) {
+    final paper = TwakeUiColors.of(context).background.paper;
+    final status = _statusColorForRoles(role);
+    if (status == null) return paper;
+    return Color.alphaBlend(status.main.withValues(alpha: 0.12), paper);
   }
 
   String subtitleForRoles(DefaultPowerLevelMember role) {
@@ -86,7 +94,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
           width: AssignRolesRolePickerStyle.roleIconSize,
           height: AssignRolesRolePickerStyle.roleIconSize,
           colorFilter: ColorFilter.mode(
-            LinagoraSysColors.material().onPrimary,
+            _statusColorForRoles(role)!.main,
             BlendMode.srcIn,
           ),
         );
@@ -94,7 +102,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
         return Icon(
           Icons.person_outline,
           size: AssignRolesRolePickerStyle.roleIconSize,
-          color: LinagoraSysColors.material().onPrimary,
+          color: _statusColorForRoles(role)!.main,
         );
       case DefaultPowerLevelMember.moderator:
         return SvgPicture.asset(
@@ -102,7 +110,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
           width: AssignRolesRolePickerStyle.roleIconSize,
           height: AssignRolesRolePickerStyle.roleIconSize,
           colorFilter: ColorFilter.mode(
-            LinagoraSysColors.material().onPrimary,
+            _statusColorForRoles(role)!.main,
             BlendMode.srcIn,
           ),
         );
@@ -110,7 +118,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
         return Icon(
           Icons.star_outline,
           size: AssignRolesRolePickerStyle.roleIconSize,
-          color: LinagoraSysColors.material().onPrimary,
+          color: _statusColorForRoles(role)!.main,
         );
       default:
         return const SizedBox.shrink();
@@ -254,7 +262,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: LinagoraSysColors.material().onPrimary,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16.0)),
       ),

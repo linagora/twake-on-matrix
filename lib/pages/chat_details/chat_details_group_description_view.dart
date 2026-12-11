@@ -1,7 +1,5 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ChatDetailsGroupDescriptionView extends StatefulWidget {
   const ChatDetailsGroupDescriptionView({
@@ -23,8 +21,6 @@ class ChatDetailsGroupDescriptionView extends StatefulWidget {
 class _ChatDetailsGroupDescriptionViewState
     extends State<ChatDetailsGroupDescriptionView> {
   final key = GlobalKey();
-  late final LinagoraSysColors sysColors;
-  late final LinagoraRefColors refColors;
   String description = '';
 
   void calculateHeight() {
@@ -38,8 +34,6 @@ class _ChatDetailsGroupDescriptionViewState
   @override
   void initState() {
     super.initState();
-    sysColors = LinagoraSysColors.material();
-    refColors = LinagoraRefColors.material();
     description = widget.topic.trim();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       calculateHeight();
@@ -81,7 +75,7 @@ class _ChatDetailsGroupDescriptionViewState
           margin: const EdgeInsets.all(16),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: sysColors.onPrimary,
+            color: Theme.of(context).colorScheme.surfaceContainerLowest,
             borderRadius: BorderRadius.circular(8),
           ),
           child: Column(
@@ -91,14 +85,14 @@ class _ChatDetailsGroupDescriptionViewState
               Text(
                 l10n.description,
                 style: textTheme.labelMedium?.copyWith(
-                  color: refColors.neutral[40],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
                 displayText,
                 style: textTheme.labelMedium?.copyWith(
-                  color: refColors.tertiary[20],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ],

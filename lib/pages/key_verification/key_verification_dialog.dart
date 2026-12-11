@@ -18,7 +18,6 @@ import 'package:flutter/material.dart';
 
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -115,7 +114,6 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final theme = Theme.of(context);
-    final linagoraSysColors = LinagoraSysColors.material();
     User? user;
     final directChatId = widget.request.client.getDirectChatFromUserId(
       widget.request.userId,
@@ -177,7 +175,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
             ),
             margin: KeyVerificationStyles.marginButtonWarningBanner,
             buttonDecoration: BoxDecoration(
-              color: linagoraSysColors.onPrimary,
+              color: theme.colorScheme.surfaceContainerLowest,
               borderRadius: const BorderRadius.all(Radius.circular(100)),
             ),
           ),
@@ -192,7 +190,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
             ),
             margin: KeyVerificationStyles.marginButtonWarningBanner,
             buttonDecoration: BoxDecoration(
-              color: linagoraSysColors.onPrimary,
+              color: theme.colorScheme.surfaceContainerLowest,
               borderRadius: const BorderRadius.all(Radius.circular(100)),
             ),
           ),
@@ -245,7 +243,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
               ),
               margin: KeyVerificationStyles.marginButtonWarningBanner,
               buttonDecoration: BoxDecoration(
-                color: linagoraSysColors.onPrimary,
+                color: theme.colorScheme.surfaceContainerLowest,
                 borderRadius: const BorderRadius.all(Radius.circular(100)),
               ),
               constraints: BoxConstraints(
@@ -259,7 +257,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
               message: l10n.theyMatch,
               borderHover: KeyVerificationStyles.borderHoverButtonWaningBanner,
               styleMessage: theme.textTheme.labelLarge?.copyWith(
-                color: linagoraSysColors.onPrimary,
+                color: theme.colorScheme.onPrimary,
               ),
               margin: KeyVerificationStyles.marginButtonWarningBanner,
               buttonDecoration: BoxDecoration(

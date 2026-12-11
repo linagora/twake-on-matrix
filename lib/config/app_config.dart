@@ -75,14 +75,9 @@ abstract class AppConfig {
 
   static double toolbarHeight(BuildContext context) =>
       responsive.isMobile(context) ? 48 : 56;
-  static const Color chatColor = primaryColor;
-  static Color colorSchemeSeed = primaryColor;
   static const double messageFontSize = 17.0;
   static const bool allowOtherHomeservers = true;
   static const bool enableRegistration = true;
-  static const Color primaryColor = Color.fromARGB(255, 135, 103, 172);
-  static const Color primaryColorLight = Color(0xFFCCBDEA);
-  static const Color secondaryColor = Color(0xFF41a2bc);
 
   static const List<String> emojisDefault = [
     '💜',
@@ -261,16 +256,6 @@ abstract class AppConfig {
       }
     }
 
-    if (json['chat_color'] != null) {
-      try {
-        colorSchemeSeed = Color(json['chat_color']);
-      } catch (e) {
-        Logs().w(
-          'Invalid color in config.json! Please make sure to define the color in this format: "0xffdd0000"',
-          e,
-        );
-      }
-    }
     if (json['application_name'] is String) {
       _applicationName = json['application_name'];
     }

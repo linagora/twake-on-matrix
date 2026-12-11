@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:dartz/dartz.dart' as dartz;
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
@@ -213,7 +214,9 @@ class _ExpansionContactListTileState
                                   HighlightText(
                                     text: widget.contact.matrixId!,
                                     searchWord: widget.highlightKeyword,
-                                    style: ListItemStyle.subtitleTextStyle(),
+                                    style: TwakeThemes.listItemSubtitleStyle(
+                                      context,
+                                    ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -262,7 +265,7 @@ class _ExpansionContactListTileState
       ),
       contactDisplayName: widget.contact.displayName,
       highlightKeyword: widget.highlightKeyword,
-      style: ListItemStyle.titleTextStyle(),
+      style: TwakeThemes.listItemTitleStyle(context),
     );
   }
 
@@ -328,7 +331,7 @@ class _ExpansionContactListTileState
         child: Icon(
           Icons.person_add_alt_rounded,
           color: isExpired
-              ? LinagoraRefColors.material().primary
+              ? Theme.of(context).colorScheme.primary
               : const Color(0XFF00C853),
         ),
       ),
@@ -340,13 +343,13 @@ class _ExpansionContactListTileState
       return HighlightText(
         text: widget.contact.primaryPhoneNumber,
         searchWord: widget.highlightKeyword,
-        style: ListItemStyle.subtitleTextStyle(),
+        style: TwakeThemes.listItemSubtitleStyle(context),
       );
     } else if (widget.contact.primaryEmail.isNotEmpty) {
       return HighlightText(
         text: widget.contact.primaryEmail,
         searchWord: widget.highlightKeyword,
-        style: ListItemStyle.subtitleTextStyle(),
+        style: TwakeThemes.listItemSubtitleStyle(context),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );
@@ -359,7 +362,7 @@ class _ExpansionContactListTileState
       return HighlightText(
         text: widget.contact.primaryPhoneNumber,
         searchWord: widget.highlightKeyword,
-        style: ListItemStyle.subtitleTextStyle(),
+        style: TwakeThemes.listItemSubtitleStyle(context),
       );
     }
     return const SizedBox();
@@ -370,7 +373,7 @@ class _ExpansionContactListTileState
       return HighlightText(
         text: widget.contact.primaryEmail,
         searchWord: widget.highlightKeyword,
-        style: ListItemStyle.subtitleTextStyle(),
+        style: TwakeThemes.listItemSubtitleStyle(context),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       );

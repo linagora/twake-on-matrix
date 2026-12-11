@@ -38,7 +38,6 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -266,7 +265,7 @@ class PinnedMessagesController extends State<PinnedMessages>
                   _handleClickOnContextMenuItem(action, event),
               styleName: action == ChatContextMenuActions.delete
                   ? PopupMenuWidgetStyle.defaultItemTextStyle(context)?.merge(
-                      TextStyle(color: LinagoraSysColors.material().error),
+                      TextStyle(color: Theme.of(context).colorScheme.error),
                     )
                   : null,
             );
@@ -357,7 +356,7 @@ class PinnedMessagesController extends State<PinnedMessages>
         styleName: action == ChatContextMenuActions.delete
             ? PopupMenuWidgetStyle.defaultItemTextStyle(
                 context,
-              )?.merge(TextStyle(color: LinagoraSysColors.material().error))
+              )?.merge(TextStyle(color: Theme.of(context).colorScheme.error))
             : null,
       );
     }).toList();
@@ -394,7 +393,7 @@ class PinnedMessagesController extends State<PinnedMessages>
         styleName: action == ChatContextMenuActions.delete
             ? PopupMenuWidgetStyle.defaultItemTextStyle(
                 context,
-              )?.merge(TextStyle(color: LinagoraSysColors.material().error))
+              )?.merge(TextStyle(color: Theme.of(context).colorScheme.error))
             : null,
       );
     }).toList();

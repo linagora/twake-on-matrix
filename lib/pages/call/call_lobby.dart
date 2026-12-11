@@ -27,7 +27,6 @@ class CallLobby extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
     final textStyle = LinagoraTextStyle.material();
     final people =
         ref.watch(callPeopleProvider(roomId)).value ?? const <CallPerson>[];
@@ -44,7 +43,7 @@ class CallLobby extends ConsumerWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: textStyle.headlineSmall.copyWith(color: colors.onPrimary),
+              style: textStyle.headlineSmall.copyWith(color: Colors.white),
             ),
             const SizedBox(height: LinagoraSpacing.base),
             Text(
@@ -52,7 +51,7 @@ class CallLobby extends ConsumerWidget {
                   ? l10n.callStartsAudioOnly
                   : l10n.callPeopleInIt(people.length),
               textAlign: TextAlign.center,
-              style: textStyle.bodyLarge.copyWith(color: colors.onPrimary),
+              style: textStyle.bodyLarge.copyWith(color: Colors.white),
             ),
             if (people.isNotEmpty) ...[
               const SizedBox(height: LinagoraSpacing.base * 2),
@@ -77,6 +76,10 @@ class CallLobby extends ConsumerWidget {
             FilledButton(
               key: Key(people.isEmpty ? 'call-start' : 'call-join'),
               onPressed: onJoin,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0A84FF),
+                foregroundColor: Colors.white,
+              ),
               child: Text(
                 people.isEmpty
                     ? l10n.startCall

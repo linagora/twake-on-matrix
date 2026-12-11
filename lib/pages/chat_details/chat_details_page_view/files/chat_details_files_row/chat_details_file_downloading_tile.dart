@@ -3,7 +3,7 @@ import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_
 import 'package:twake_chat/presentation/model/chat/downloading_state_presentation_model.dart';
 import 'package:twake_chat/widgets/file_widget/file_tile_widget.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatDetailsDownloadingFileTile extends StatelessWidget {
   const ChatDetailsDownloadingFileTile({
@@ -26,7 +26,7 @@ class ChatDetailsDownloadingFileTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      hoverColor: LinagoraSysColors.material().surfaceVariant,
+      hoverColor: TwakeUiColors.of(context).action.hover,
       onTap: onTap,
       child: ChatDetailsFileRowDownloadingWrapper(
         mimeType: mimeType,

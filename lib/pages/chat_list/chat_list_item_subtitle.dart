@@ -14,6 +14,7 @@ import 'package:twake_chat/presentation/mixins/chat_list_item_mixin.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 
@@ -55,9 +56,12 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
         lastEvent?.messageType == MessageTypes.Image ||
         lastEvent?.messageType == MessageTypes.Video;
 
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colorScheme = theme.colorScheme;
-    final TextTheme textScheme = theme.textTheme;
+    final TextTheme textScheme = Theme.of(context).textTheme;
+    final mentionBadge = _badgeColors(context, mention: true);
+    final countBadge = _badgeColors(
+      context,
+      mention: room.highlightCountWithThreads > 0,
+    );
 
     return Row(
       mainAxisAlignment: .start,
@@ -107,7 +111,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                         ? ChatListItemStyle.mentionIconWidth
                         : 0,
                     decoration: BoxDecoration(
-                      color: notificationColor(context: context, room: room),
+                      color: mentionBadge.background,
                       borderRadius: .circular(AppConfig.borderRadius),
                     ),
                     child: Center(
@@ -115,7 +119,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                           ? Text(
                               '@',
                               style: TextStyle(
-                                color: colorScheme.onPrimary,
+                                color: mentionBadge.foreground,
                                 fontSize: textScheme.labelMedium?.fontSize,
                               ),
                             )
@@ -136,7 +140,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
             room.unreadBadgeCount,
           ),
           decoration: BoxDecoration(
-            color: notificationColor(context: context, room: room),
+            color: countBadge.background,
             borderRadius: .circular(AppConfig.borderRadius),
           ),
           child: Center(
@@ -145,7 +149,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                     room.unreadBadgeCount.toString(),
                     style: textScheme.labelMedium?.copyWith(
                       letterSpacing: -0.5,
-                      color: colorScheme.onPrimary,
+                      color: countBadge.foreground,
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -153,6 +157,30 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
         ),
       ],
     );
+  }
+
+  /// The colour says what waits: none when nothing should show (see
+  /// [showsUnreadBadge]), grey for a muted room, which wins, red for a
+  /// mention, primary for a count or an unread dot (`RoomRow.tsx:228-234`).
+  ({Color background, Color foreground}) _badgeColors(
+    BuildContext context, {
+    required bool mention,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    if (!showsUnreadBadge(room)) {
+      return (background: Colors.transparent, foreground: Colors.transparent);
+    }
+    if (room.membership != Membership.invite &&
+        room.pushRuleState == PushRuleState.mentionsOnly) {
+      final tw = TwakeUiColors.of(context);
+      return (
+        background: tw.action.disabledBackground,
+        foreground: tw.text.primary,
+      );
+    }
+    return mention
+        ? (background: colorScheme.error, foreground: colorScheme.onError)
+        : (background: colorScheme.primary, foreground: colorScheme.onPrimary);
   }
 
   Widget _buildMainSubtitleContent(

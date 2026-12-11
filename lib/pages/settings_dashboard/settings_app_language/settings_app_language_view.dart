@@ -8,7 +8,6 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SettingsAppLanguageView extends StatelessWidget {
   final SettingsAppLanguageController controller;
@@ -19,7 +18,6 @@ class SettingsAppLanguageView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.appLanguage,
         context: context,
@@ -67,7 +65,7 @@ class SettingsAppLanguageView extends StatelessWidget {
                         controller.supportedLocales[index]
                             .getSourceLanguageName(),
                         style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                          color: LinagoraRefColors.material().neutral[40],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                       trailing:
@@ -75,7 +73,7 @@ class SettingsAppLanguageView extends StatelessWidget {
                               locale.languageCode
                           ? Icon(
                               Icons.check,
-                              color: Theme.of(context).colorScheme.secondary,
+                              color: Theme.of(context).colorScheme.primary,
                               size: SettingsAppLanguageViewStyle.iconSize,
                             )
                           : null,

@@ -28,7 +28,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
@@ -217,12 +216,7 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
   Widget buildProfileInfoActions(BuildContext context) {
     return Column(
       children: [
-        Divider(
-          thickness: ProfileInfoBodyViewStyle.bigDividerThickness,
-          color: LinagoraStateLayer(
-            LinagoraSysColors.material().surfaceTint,
-          ).opacityLayer3,
-        ),
+        const Divider(thickness: ProfileInfoBodyViewStyle.bigDividerThickness),
         Column(
           children: profileInfoActions().map((action) {
             return Column(
@@ -249,10 +243,10 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
                           decoration: action.decoration(context),
                           child: Row(
                             children: [
-                              if (action.icon() != null)
+                              if (action.iconOf(context) != null)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
-                                  child: action.icon()!,
+                                  child: action.iconOf(context)!,
                                 ),
                               Text(
                                 action.label(context),

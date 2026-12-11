@@ -24,7 +24,7 @@ class _SplashState extends State<Splash> {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: Stack(
         alignment: Alignment.center,
         children: [
@@ -39,7 +39,12 @@ class _SplashState extends State<Splash> {
           Positioned(
             bottom: 40,
             child: SafeArea(
-              child: Image.asset(Assets.branding.path, width: 210),
+              child: Image.asset(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Assets.brandingDark.path
+                    : Assets.branding.path,
+                width: 210,
+              ),
             ),
           ),
         ],

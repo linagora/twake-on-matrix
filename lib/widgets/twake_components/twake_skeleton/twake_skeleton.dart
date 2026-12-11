@@ -25,10 +25,10 @@ class TwakeSkeleton extends StatelessWidget {
       child: ExcludeSemantics(
         child: Skeletonizer(
           effect: reduceMotion
-              ? const SolidColorEffect(color: TwakeSkeletonStyle.boneColor)
-              : const ShimmerEffect(
-                  baseColor: TwakeSkeletonStyle.boneColor,
-                  highlightColor: TwakeSkeletonStyle.highlightColor,
+              ? SolidColorEffect(color: TwakeSkeletonStyle.boneColor(context))
+              : ShimmerEffect(
+                  baseColor: TwakeSkeletonStyle.boneColor(context),
+                  highlightColor: TwakeSkeletonStyle.highlightColor(context),
                   duration: TwakeSkeletonStyle.period,
                 ),
           child: child,

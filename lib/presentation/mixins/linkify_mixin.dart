@@ -11,7 +11,6 @@ import 'package:twake_chat/widgets/context_menu/twake_context_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:linkfy_text/linkfy_text.dart';
 import 'package:matrix/matrix.dart';
 import 'package:pull_down_button/pull_down_button.dart';
@@ -184,7 +183,7 @@ mixin LinkifyMixin {
           onTap: () {},
           itemTheme: PullDownMenuItemTheme(
             textStyle: context.textTheme.bodyLarge!.copyWith(
-              color: LinagoraRefColors.material().neutral[30],
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
         ),

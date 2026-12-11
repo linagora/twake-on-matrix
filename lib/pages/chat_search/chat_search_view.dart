@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/app_config.dart';
@@ -36,10 +37,8 @@ class ChatSearchView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: AppBar(
         toolbarHeight: AppConfig.toolbarHeight(context),
-        backgroundColor: LinagoraSysColors.material().onPrimary,
         automaticallyImplyLeading: false,
         title: _ChatSearchAppBar(controller),
       ),
@@ -217,15 +216,16 @@ class _SearchItem extends ConsumerWidget {
                                     ? L10n.of(context)!.you
                                     : user.calcDisplayname(),
                                 maxLines: 1,
-                                style: ListItemStyle.titleTextStyle(),
+                                style: TwakeThemes.listItemTitleStyle(context),
                               ),
                             ),
                             Text(
                               event.originServerTs.localizedTimeShort(context),
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
-                                    color: LinagoraRefColors.material()
-                                        .tertiary[30],
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                           ],
@@ -276,7 +276,7 @@ class _MessageContent extends StatelessWidget {
           style: Theme.of(context)
               .extension<LinagoraTextThemeExtension>()!
               .bodyMedium3
-              .copyWith(color: LinagoraSysColors.material().onSurface),
+              .copyWith(color: Theme.of(context).colorScheme.onSurface),
         );
     }
   }

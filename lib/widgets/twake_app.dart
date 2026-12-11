@@ -27,11 +27,17 @@ import 'matrix.dart';
 class TwakeApp extends StatefulWidget {
   final Widget? testWidget;
   final bool appLockEnabled;
+  final ThemeMode? initialThemeMode;
   static GlobalKey<NavigatorState> routerKey = GlobalKey<NavigatorState>();
   static final callNavigatorKey = GlobalKey<NavigatorState>();
   static final callNavigatorBuilt = NavigatorBuiltObserver();
 
-  const TwakeApp({super.key, this.testWidget, this.appLockEnabled = false});
+  const TwakeApp({
+    super.key,
+    this.testWidget,
+    this.appLockEnabled = false,
+    this.initialThemeMode,
+  });
 
   /// getInitialLink may rereturn the value multiple times if this view is
   /// opened multiple times for example if the user logs out after they logged
@@ -83,24 +89,18 @@ class TwakeAppState extends State<TwakeApp> {
   @override
   Widget build(BuildContext context) {
     return ThemeBuilder(
-      builder: (context, themeMode, primaryColor) => ValueListenableBuilder(
+      initialThemeMode: widget.initialThemeMode,
+      builder: (context, themeMode) => ValueListenableBuilder(
         valueListenable: LocalizationService.currentLocale,
         builder: (context, local, _) {
+          final themes = TwakeThemes.buildThemes(context);
           return MaterialApp.router(
             restorationScopeId: 'Twake',
             title: AppConfig.applicationName,
             debugShowCheckedModeBanner: false,
             themeMode: themeMode,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
-            darkTheme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: themes.light,
+            darkTheme: themes.dark,
             scrollBehavior: CustomScrollBehavior(),
             localizationsDelegates: const [
               LocaleNamesLocalizationsDelegate(),

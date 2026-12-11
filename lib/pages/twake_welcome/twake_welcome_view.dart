@@ -67,6 +67,7 @@ class TwakeWelcomeView extends StatelessWidget {
         Assets.images.logoTwakeWelcome.path,
         width: TwakeWelcomeViewStyle.logoWidth,
         height: TwakeWelcomeViewStyle.logoHeight,
+        theme: SvgTheme(currentColor: Theme.of(context).colorScheme.onSurface),
       ),
     );
   }

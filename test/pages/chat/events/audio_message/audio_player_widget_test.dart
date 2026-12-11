@@ -147,7 +147,11 @@ void main() {
                       // The bubble opens its menu on a long press.
                       child: GestureDetector(
                         onLongPress: () {},
-                        child: AudioPlayerWidget(event, timeline: timeline),
+                        child: AudioPlayerWidget(
+                          event,
+                          timeline: timeline,
+                          color: Colors.black,
+                        ),
                       ),
                     ),
                   );

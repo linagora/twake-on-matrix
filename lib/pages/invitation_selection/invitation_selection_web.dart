@@ -13,9 +13,9 @@ class InvitationSelectionWebView extends StatelessWidget {
       child: Container(
         width: InvitationSelectionStyle.dialogWidth,
         height: InvitationSelectionStyle.dialogHeight,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
+          borderRadius: const BorderRadius.all(
             Radius.circular(InvitationSelectionStyle.dialogBorderRadius),
           ),
         ),

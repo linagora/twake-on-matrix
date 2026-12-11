@@ -16,6 +16,8 @@ import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
 
+import '../../utils/app_theme.dart';
+
 class _FakeClient extends Fake implements Client {
   @override
   final CachedStreamController<BasicEvent> onAccountData =
@@ -30,6 +32,7 @@ const _me = '@alice:example.org';
 Future<void> _pump(
   WidgetTester tester, {
   required double width,
+  Brightness brightness = Brightness.light,
   VoidCallback? onOpenSettings,
 }) async {
   tester.view.physicalSize = Size(width, 900);
@@ -41,6 +44,7 @@ Future<void> _pump(
   addTearDown(focus.dispose);
   final text = TextEditingController();
   addTearDown(text.dispose);
+  final theme = await appThemeOf(tester, brightness);
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
@@ -54,7 +58,7 @@ Future<void> _pump(
         personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
       ],
       child: MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        theme: theme,
         locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
@@ -107,25 +111,29 @@ void main() {
     expect(avatar, findsNothing);
   });
 
-  testWidgets('on a phone, adding a contact is a dark icon in a capsule', (
-    tester,
-  ) async {
-    await _pump(tester, width: 400);
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('on a phone in $mode mode, adding a contact is an icon in the '
+        'text colour, in a capsule', (tester) async {
+      await _pump(tester, width: 400, brightness: brightness);
 
-    expect(
-      find.ancestor(of: addContact, matching: find.byType(FloatingCapsule)),
-      findsOneWidget,
-    );
-    expect(find.byTooltip('New contact'), findsOneWidget);
-    expect(
-      tester
-          .widget<IconButton>(
-            find.ancestor(of: addContact, matching: find.byType(IconButton)),
-          )
-          .color,
-      LinagoraSysColors.material().onSurface,
-    );
-  });
+      expect(
+        find.ancestor(of: addContact, matching: find.byType(FloatingCapsule)),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('New contact'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.ancestor(of: addContact, matching: find.byType(IconButton)),
+            )
+            .color,
+        tokens.text.primary,
+      );
+    });
+  }
 
   testWidgets('on a phone, no divider sits under the search', (tester) async {
     await _pump(tester, width: 400);
@@ -133,15 +141,17 @@ void main() {
     expect(find.byType(Divider), findsNothing);
   });
 
-  testWidgets('on a wide screen, the header is that of main: a bare blue '
-      'icon to add a contact and no divider', (tester) async {
-    await _pump(tester, width: 1300);
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('on a wide screen in $mode mode, the header is that of main: '
+        'a bare primary icon to add a contact and no divider', (tester) async {
+      await _pump(tester, width: 1300, brightness: brightness);
 
-    expect(find.byType(FloatingCapsule), findsNothing);
-    expect(
-      tester.widget<Icon>(addContact).color,
-      LinagoraSysColors.material().primary,
-    );
-    expect(find.byType(Divider), findsNothing);
-  });
+      expect(find.byType(FloatingCapsule), findsNothing);
+      expect(tester.widget<Icon>(addContact).color, tokens.primary.main);
+      expect(find.byType(Divider), findsNothing);
+    });
+  }
 }

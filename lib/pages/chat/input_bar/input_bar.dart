@@ -728,7 +728,7 @@ class SuggestionTile extends StatelessWidget {
                           : suggestion['mxid']!,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: LinagoraRefColors.material().tertiary[30],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatDetailsGroupInfoBackgroundView extends StatelessWidget {
   const ChatDetailsGroupInfoBackgroundView({
@@ -11,7 +10,6 @@ class ChatDetailsGroupInfoBackgroundView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -19,9 +17,7 @@ class ChatDetailsGroupInfoBackgroundView extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            sysColor.onTertiaryContainer.withValues(
-              alpha: animationController.value,
-            ),
+            Colors.black.withValues(alpha: animationController.value),
           ],
         ),
       ),

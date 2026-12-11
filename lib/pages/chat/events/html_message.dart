@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/unified_contact_read_providers.dart';
@@ -14,6 +15,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_matrix_html/flutter_html.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart'
+    show TwakeUiColors;
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:linkfy_text/linkfy_text.dart';
 import 'package:matrix/matrix.dart';
@@ -50,6 +53,7 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
     final matrix = Matrix.of(context);
 
     final themeData = Theme.of(context);
+    final tw = TwakeUiColors.of(context);
 
     final linkTap = linkTapHandlers(context);
 
@@ -65,9 +69,9 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
               .extension<LinagoraTextThemeExtension>()!
               .bodyMedium4
               .copyWith(
-                color: themeData.colorScheme.secondary,
+                color: themeData.colorScheme.onPrimaryContainer,
                 decoration: TextDecoration.underline,
-                decorationColor: themeData.colorScheme.secondary,
+                decorationColor: themeData.colorScheme.onPrimaryContainer,
               ),
     );
     final content = Html(
@@ -78,6 +82,14 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
           ? WidgetSpan(child: bottomWidgetSpan!)
           : null,
       linkStyle: effectiveLinkStyle,
+      inlineCodeTextColor: TwakeThemes.inlineCodeTextColor(context),
+      inlineCodeBackgroundColor: tw.warning.main.withValues(alpha: 0.12),
+      codeBlockTheme: TwakeThemes.codeBlockTheme(context),
+      codeBlockBackgroundColor: TwakeThemes.codeBlockBackgroundColor(context),
+      codeBlockBorderColor: tw.divider,
+      codeBlockTextColor: tw.text.primary,
+      blockquoteBorderColor: tw.divider,
+      blockquoteTextColor: tw.text.secondary,
       linkTypes: const [LinkType.url, LinkType.phone],
       shrinkToFit: true,
       maxLines: maxLines,
@@ -188,11 +200,8 @@ class HtmlMessage extends StatelessWidget with LinkifyMixin {
               : displayName,
           url: url,
           onTap: !room.isDirectChat ? onTap : null,
-          textStyle: !room.isDirectChat
-              ? defaultTextStyle?.copyWith(color: themeData.colorScheme.primary)
-              : defaultTextStyle?.copyWith(
-                  color: themeData.colorScheme.onSurface,
-                ),
+          textStyle: defaultTextStyle,
+          own: identifier == room.client.userID || identifier == '@room',
         );
       },
     );

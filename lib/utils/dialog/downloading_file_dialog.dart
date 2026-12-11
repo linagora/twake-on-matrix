@@ -58,8 +58,9 @@ class DownloadingFileDialog extends StatelessWidget {
                               DownloadingFileDialogStyle.borderRadiusLoading,
                             ),
                             child: LinearProgressIndicator(
-                              backgroundColor: DownloadingFileDialogStyle
-                                  .backgroundColorLoading,
+                              backgroundColor: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerLowest,
                               value: downloadProgress,
                             ),
                           ),

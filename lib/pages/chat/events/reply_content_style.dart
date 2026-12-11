@@ -18,7 +18,7 @@ class ReplyContentStyle {
 
   static BoxDecoration replyParentContainerDecoration(BuildContext context) {
     return BoxDecoration(
-      color: LinagoraSysColors.material().onSurface.withOpacity(0.08),
+      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(8.0),
     );
   }
@@ -48,7 +48,7 @@ class ReplyContentStyle {
     return Theme.of(
       context,
     ).extension<LinagoraTextThemeExtension>()!.bodyMedium4.copyWith(
-      color: LinagoraRefColors.material().neutral[50],
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
       overflow: TextOverflow.ellipsis,
     );
   }
@@ -71,18 +71,23 @@ class ReplyContentStyle {
     vertical: 8,
   );
 
-  static BoxDecoration get quoteBubbleDecoration => BoxDecoration(
-    // Opaque, or the wallpaper shows through behind the quoted text
-    color: Color.alphaBlend(
-      LinagoraSysColors.material().onSurface.withValues(alpha: 0.06),
-      LinagoraSysColors.material().surface,
-    ),
-    borderRadius: BorderRadius.circular(16),
-  );
+  // Paper at 70 % with a divider border (ReplyQuote.tsx).
+  static BoxDecoration quoteBubbleDecoration(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return BoxDecoration(
+      // Opaque, or the wallpaper shows through behind the quoted text
+      color: Color.alphaBlend(
+        colorScheme.surfaceContainerLowest.withValues(alpha: 0.7),
+        colorScheme.surface,
+      ),
+      border: Border.all(color: colorScheme.outlineVariant),
+      borderRadius: BorderRadius.circular(16),
+    );
+  }
 
   static TextStyle? quoteCaptionTextStyle(BuildContext context) =>
       Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: LinagoraRefColors.material().neutral[50],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
 
   static const double replyContainerHeight = 60;

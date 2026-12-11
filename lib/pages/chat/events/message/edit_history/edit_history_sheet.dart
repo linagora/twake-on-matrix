@@ -84,7 +84,7 @@ class _VersionTile extends StatelessWidget {
         isCurrent
             ? '$time · ${L10n.of(context)!.editHistoryCurrentVersion}'
             : time,
-        style: EditHistorySheetStyle.timeTextStyle,
+        style: EditHistorySheetStyle.timeTextStyle(context),
       ),
     );
   }

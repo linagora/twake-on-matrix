@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -26,7 +25,7 @@ class BrowsePublicGroupsButton extends ConsumerWidget {
       tooltip: L10n.of(context)!.browsePublicGroups,
       imagePath: Assets.images.icPlanet.path,
       imageSize: ChatListHeaderStyle.searchIconSize,
-      iconColor: LinagoraRefColors.material().neutral[60],
+      iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
       onTap: () => unawaited(const PublicRoomsRoute().push<void>(context)),
     );
   }

@@ -3,7 +3,6 @@ import 'package:twake_chat/pages/forward/recent_chat_list_style.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -40,7 +39,7 @@ class RecentChatList extends StatelessWidget {
             final room = rooms[index];
             return Material(
               borderRadius: RecentChatListStyle.borderRadiusItem,
-              color: LinagoraRefColors.material().primary[100],
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
               child: InkWell(
                 borderRadius: RecentChatListStyle.borderRadiusItem,
                 onTap: () => onSelectedChat(room.id),

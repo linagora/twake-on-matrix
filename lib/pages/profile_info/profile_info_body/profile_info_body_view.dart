@@ -9,7 +9,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ProfileInfoBodyView extends StatelessWidget {
   const ProfileInfoBodyView({required this.controller, super.key});
@@ -117,7 +116,6 @@ class ProfileInfoBodyView extends StatelessWidget {
   }
 
   Widget _buildGradientOverlay(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -125,7 +123,7 @@ class ProfileInfoBodyView extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            sysColor.onTertiaryContainer.withValues(
+            Colors.black.withValues(
               alpha: controller.animationController.value,
             ),
           ],

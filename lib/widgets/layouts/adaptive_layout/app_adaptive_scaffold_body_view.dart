@@ -17,8 +17,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    hide WidgetBuilder;
 import 'package:matrix/matrix.dart';
 
 class AppAdaptiveScaffoldBodyView extends StatelessWidget {
@@ -108,7 +106,9 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(
-                        color: LinagoraRefColors.material().primary[100],
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerLowest,
                       ),
                       child: Navigator(
                         key: !responsiveUtils.isSingleColumnLayout(context)
