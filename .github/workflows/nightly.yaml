@@ -20,7 +20,7 @@ jobs:
     if: github.repository == 'linagora/twake-on-matrix' && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           # The script needs every tag.
           fetch-depth: 0

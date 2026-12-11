@@ -1,5 +1,10 @@
 name: Release macOS to TestFlight
 
+# The seed step writes the signing secrets with MACOS_SIGNING_SECRETS_TOKEN,
+# not with the GitHub token of the run.
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
@@ -31,17 +36,18 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           ref: ${{ inputs.tag }}
           # last_git_tag and the Sentry release version need the tags.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Require Sentry DSN
         run: test -n "$SENTRY_DSN" || { echo "::error::SENTRY_DSN is empty"; exit 1; }
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: "stable"
@@ -53,14 +59,14 @@ jobs:
           ssh-private-key: ${{ secrets.SSH_KEY }}
 
       - name: Setup Fastlane
-        uses: ruby/setup-ruby@v1
+        uses: ruby/setup-ruby@v1.346.0
         with:
           ruby-version: "3.3"
           bundler-cache: true
           working-directory: macos
 
       - name: Select Xcode version
-        uses: maxim-lobanov/setup-xcode@v1
+        uses: maxim-lobanov/setup-xcode@v1.7.0
         with:
           xcode-version: ${{ env.XCODE_VERSION }}
 
