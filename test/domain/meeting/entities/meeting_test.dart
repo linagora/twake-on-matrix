@@ -118,6 +118,25 @@ void main() {
     });
   }
 
+  for (final allDay in [true, false]) {
+    for (final start in [
+      '2026-11-21T00:00:00+99:99',
+      '2026-11-21T00:00:00+24:00',
+      '2026-11-21T00:00:00-01:60',
+      '2026-11-21T00:00:00+0160',
+    ]) {
+      test('drops a meeting starting $start when all_day is $allDay', () {
+        final meeting = read({
+          'all_day': allDay,
+          'start': start,
+          'end': '2026-11-22T00:00:00Z',
+        });
+
+        expect(meeting, isNull);
+      });
+    }
+  }
+
   test('keeps only the days of an all-day meeting', () {
     final meeting = read({
       'all_day': true,

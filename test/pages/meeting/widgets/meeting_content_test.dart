@@ -727,53 +727,81 @@ void main() {
     expect(message().translatableMessage.isTranslatable, isFalse);
   });
 
+  Map<String, Object?> forwardEditedReply({
+    required Map<String, Object?> newContent,
+    String msgtype = MessageTypes.Text,
+  }) {
+    final original = message(
+      extra: {
+        'msgtype': msgtype,
+        'm.relates_to': {
+          'm.in_reply_to': {'event_id': r'$other'},
+        },
+      },
+    );
+    final edit = Event(
+      type: EventTypes.Message,
+      content: {
+        'msgtype': MessageTypes.Text,
+        'body': '* edited',
+        'm.new_content': newContent,
+        'm.relates_to': {
+          'rel_type': RelationshipTypes.edit,
+          'event_id': original.eventId,
+        },
+      },
+      eventId: r'$edit',
+      senderId: original.senderId,
+      originServerTs: DateTime.utc(2026, 11, 2),
+      room: original.room,
+    );
+    return original
+        .getDisplayEventWithoutEditEvent(
+          Timeline(
+            room: original.room,
+            chunk: TimelineChunk(events: [edit, original]),
+          ),
+        )
+        .formatContentForwards();
+  }
+
   for (final (change, newKey) in [
     ('moved', {'title': 'Moved'}),
     ('removed', null),
   ]) {
     test('forwards the latest edit of a reply, meeting $change', () {
-      final original = message(
-        extra: {
-          'm.relates_to': {
-            'm.in_reply_to': {'event_id': r'$other'},
-          },
-        },
-      );
-      final edit = Event(
-        type: EventTypes.Message,
-        content: {
+      final forwarded = forwardEditedReply(
+        newContent: {
           'msgtype': MessageTypes.Text,
-          'body': '* edited',
-          'm.new_content': {
-            'msgtype': MessageTypes.Text,
-            'body': 'edited',
-            if (newKey != null) Meeting.contentKey: meeting(newKey),
-          },
-          'm.relates_to': {
-            'rel_type': RelationshipTypes.edit,
-            'event_id': original.eventId,
-          },
+          'body': 'edited',
+          if (newKey != null) Meeting.contentKey: meeting(newKey),
         },
-        eventId: r'$edit',
-        senderId: original.senderId,
-        originServerTs: DateTime.utc(2026, 11, 2),
-        room: original.room,
       );
-
-      final forwarded = original
-          .getDisplayEventWithoutEditEvent(
-            Timeline(
-              room: original.room,
-              chunk: TimelineChunk(events: [edit, original]),
-            ),
-          )
-          .formatContentForwards();
 
       expect(
         forwarded[Meeting.contentKey],
         newKey == null ? isNull : meeting(newKey),
       );
       expect(forwarded.containsKey(Meeting.contentKey), newKey != null);
+    });
+  }
+
+  for (final (from, to) in [
+    (MessageTypes.Notice, MessageTypes.Text),
+    (MessageTypes.Text, MessageTypes.Notice),
+  ]) {
+    test('forwards a reply edited from $from to $to as $to', () {
+      final forwarded = forwardEditedReply(
+        msgtype: from,
+        newContent: {
+          'msgtype': to,
+          'body': 'edited',
+          Meeting.contentKey: meeting({'title': 'Moved'}),
+        },
+      );
+
+      expect(forwarded['msgtype'], to);
+      expect(forwarded[Meeting.contentKey], meeting({'title': 'Moved'}));
     });
   }
 
