@@ -29,6 +29,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
 class ProfileInfoBody extends ConsumerStatefulWidget {
@@ -111,11 +112,15 @@ class ProfileInfoBodyController extends ConsumerState<ProfileInfoBody>
         .listen((event) => userInfoNotifier.value = event);
   }
 
-  void openNewChat() {
+  void openNewChat() async {
     if (user == null) return;
-    final roomId = ref
-        .read(matrixClientProvider)
-        .getDirectChatFromUserId(user!.id);
+    final userId = user!.id;
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () =>
+          ref.read(findDirectChatUseCaseProvider).execute(contactMxId: userId),
+    );
+    if (!mounted || found.error != null) return;
+    final roomId = found.result;
 
     if (roomId == null) {
       if (!PlatformInfos.isMobile && widget.onNewChatOpen != null) {

@@ -450,6 +450,7 @@ extension LocalizedBody on Event {
   }
 
   bool canEditEvents(MatrixState? matrix) {
+    if (room.isAbandonedDMRoom) return false;
     final isAuthoredByCurrentClient = clientsInRoom(
       matrix,
     ).any((cl) => senderId == cl!.userID);
@@ -462,7 +463,7 @@ extension LocalizedBody on Event {
       return false;
     }
 
-    if (!room.canSendDefaultMessages) {
+    if (!room.canPostMessages) {
       return false;
     }
 

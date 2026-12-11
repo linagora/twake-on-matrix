@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/pages/chat/events/message_reactions_bottom_sheet.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
@@ -136,6 +137,7 @@ class ReactionsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDirectChat = event.room.isDirectChat;
+    final canReact = event.room.canSendReactions;
     final l10n = L10n.of(context)!;
     return LinagoraReactions(
       reactions: reactionList.map((r) {
@@ -144,7 +146,9 @@ class ReactionsList extends StatelessWidget {
           r.isCustomEmoji ? l10n.customEmoji : r.key,
           r.count,
         );
-        void onTap() => unawaited(_toggleReaction(context, r));
+        final VoidCallback? onTap = canReact
+            ? () => unawaited(_toggleReaction(context, r))
+            : null;
         return r.isCustomEmoji
             ? LinagoraReactionChip.image(
                 image: r.customEmojiImage,

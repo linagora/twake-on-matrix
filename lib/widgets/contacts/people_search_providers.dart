@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/has_direct_chat_usecase.provider.dart';
 import 'package:twake_chat/domain/people_search/entities/person.dart';
 import 'package:twake_chat/domain/people_search/usecases/get_known_people_usecase.provider.dart';
 import 'package:twake_chat/domain/people_search/usecases/get_recent_people_usecase.provider.dart';
@@ -30,7 +30,4 @@ Future<List<Person>> directoryPeople(Ref ref, String term) async {
 
 @riverpod
 Future<bool> hasDirectChat(Ref ref, String matrixId) async =>
-    await ref
-        .watch(findDirectChatUseCaseProvider)
-        .execute(contactMxId: matrixId) !=
-    null;
+    ref.watch(hasDirectChatUseCaseProvider).execute(contactMxId: matrixId);

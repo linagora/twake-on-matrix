@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:twake_chat/pages/search/search_result_state.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
@@ -11,8 +12,9 @@ class SearchResultController extends _$SearchResultController {
   @override
   SearchResultState build() => const SearchResultState.idle();
 
-  /// Ends in `ownProfile`, `room` or `draft`, which the screen navigates to;
-  /// ignored while a lookup is running or while no account is active.
+  /// Ends in `ownProfile`, `room` or `draft`, which the screen navigates to,
+  /// or `failed`; ignored while a lookup is running or while no account is
+  /// active.
   Future<void> openContact({
     required String matrixId,
     String? displayName,
@@ -36,6 +38,9 @@ class SearchResultController extends _$SearchResultController {
               displayName: displayName,
             )
           : SearchResultState.room(roomId);
+    } on FindDirectChatException catch (error) {
+      if (!ref.mounted) return;
+      state = SearchResultState.failed(error);
     } catch (error, stackTrace) {
       if (!ref.mounted) return;
       ref.read(reportFailureProvider)(

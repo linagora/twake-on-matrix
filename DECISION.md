@@ -957,6 +957,41 @@ answers, the Time Sensitive level (an entitlement of the app), CallKit.
 
 Completes D21.
 
+## D45. A direct chat the other person left turns into a read-only discussion (proposed by Johann, 2026-12-02)
+
+When the other person of a direct chat has left it (#3913), as on the web:
+
+- the chat list and the header show a grey ghost in place of their avatar,
+  with no presence dot and no presence line, and name the chat « Discussion
+  with {name} », {name} being the last name the room knew;
+- the history stays readable. « This user is no longer available. Messaging
+  and interactions are disabled. » takes the place of the composer: no
+  message, reaction, reply, thread or call in that chat, and it is no longer
+  offered as a target to forward or share to;
+- « Reopen chat » and the « Leave » button under the history are gone: the
+  first left the old room to open a new one with someone who may no longer
+  exist. Leaving stays possible from the usual menus of the chat.
+
+A chat counts as left when the room is marked direct, the other member's last
+known state is `leave` and nobody else is in it. A member whose state is not
+loaded yet is not gone. Matrix gives a client no way to tell a deactivated
+account from someone who left: both get the same treatment, and nothing says
+« deactivated ». Calls are blocked as #3913 asks; the web has no such guard.
+
+### Lists, pickers and reopening (decided by Johann, 2026-12-03)
+
+The person of such a chat is left out of Contacts, the recent suggestions, New
+chat, New group and Add members, search results and a typed Matrix ID
+included, even when the address book returns them. A live direct chat with the
+same person keeps them in every list.
+
+An entry point that opens a chat with them (a contact, a search result, a
+matrix.to link) first reads their profile. A 404 opens the old chat,
+read-only, and nobody is invited: Synapse accepts an invite to a deactivated
+account, which would make the chat look live again. Otherwise they are invited
+back into the old chat, which opens; if the server refuses, a draft starts as
+before. Any other failure of the profile is no proof and changes nothing.
+
 ## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
 
 With the app lock on, a call rings above the app's PIN screen, like the

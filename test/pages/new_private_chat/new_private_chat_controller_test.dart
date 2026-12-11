@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_impl.provider.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
@@ -19,6 +20,9 @@ class _FakeDirectChatRepository extends Fake implements DirectChatRepository {
     if (failure != null) throw failure;
     return rooms[contactMxId];
   }
+
+  @override
+  String? findGoneDirectChat({required String contactMxId}) => null;
 }
 
 class _PendingFindDirectChatUseCase extends Fake
@@ -99,6 +103,21 @@ void main() {
 
     // Assert
     expect(states.whereType<NewPrivateChatRoom>(), hasLength(2));
+  });
+
+  test('openContact_whenTheInviteBackCannotBeSent_fails', () async {
+    // Arrange
+    const error = InviteBackFailedException('offline');
+    repository.error = error;
+
+    // Act
+    await controller().openContact(matrixId: contact);
+
+    // Assert
+    expect(states, const [
+      NewPrivateChatState.opening(),
+      NewPrivateChatState.failed(error),
+    ]);
   });
 
   test('openContact_whenTheLookupFails_backToIdle', () async {

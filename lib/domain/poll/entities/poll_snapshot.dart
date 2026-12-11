@@ -13,6 +13,7 @@ abstract class PollSnapshot with _$PollSnapshot {
     required List<DateTime> validEndTimes,
     required String userId,
     required bool userMayRespond,
+    required bool userMayEnd,
     required PollVotesLoad votesLoad,
   }) = _PollSnapshot;
 }
