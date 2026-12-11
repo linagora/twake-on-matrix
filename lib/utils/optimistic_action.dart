@@ -17,6 +17,16 @@ class OptimisticChange {
     required this.send,
     required this.rollback,
   });
+
+  OptimisticChange followedBy(Future<void> Function() afterSend) =>
+      OptimisticChange(
+        apply: apply,
+        send: () async {
+          await send();
+          await afterSend();
+        },
+        rollback: rollback,
+      );
 }
 
 final Map<Client, Future<void>> _sending = {};
