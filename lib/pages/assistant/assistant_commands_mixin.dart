@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
+import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/pages/assistant/providers/bot_command_providers.dart';

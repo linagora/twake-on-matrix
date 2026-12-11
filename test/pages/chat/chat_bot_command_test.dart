@@ -13,7 +13,7 @@ import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/themes.dart';
-import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
+import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
