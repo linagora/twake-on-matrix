@@ -8,6 +8,8 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
@@ -57,8 +59,21 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       _processIncomingSharedText(files.first.path);
       return;
     }
+    // Android reports a file it could not read as an entry of its own.
+    final readable = files
+        .where((file) => file.type != SharedMediaType.unreadable)
+        .toList();
+    if (readable.length < files.length) {
+      Logs().w(
+        'ReceiveSharingIntentMixin: ${files.length - readable.length} shared file(s) unreadable',
+      );
+    }
+    if (readable.isEmpty) {
+      TwakeSnackBar.show(context, L10n.of(context)!.cannotReadSharedFile);
+      return;
+    }
     matrixState.shareContentList = await Future.wait(
-      files.map((sharedMediaFile) async {
+      readable.map((sharedMediaFile) async {
         final file = await sharedMediaFile.toMatrixFile();
         Logs().d(
           'ReceiveSharingIntentMixin::_processIncomingSharedFiles: Size ${file.size}',

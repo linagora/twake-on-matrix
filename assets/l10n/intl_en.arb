@@ -1659,6 +1659,8 @@
     "placeholders": {}
   },
   "share": "Share",
+  "cannotReadSharedFile": "Twake Chat cannot open this file",
+  "@cannotReadSharedFile": {},
   "@share": {
     "type": "text",
     "placeholders": {}

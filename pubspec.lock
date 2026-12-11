@@ -2672,8 +2672,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "fix/ios-share-unsaved-screenshot"
-      resolved-ref: c61f91aa6ea1a5b45ead0b76d6a77e8bed1a54cd
+      ref: main
+      resolved-ref: "89cfef3db0eee93aaed65c3e586c57bead522270"
       url: "https://github.com/linagora/receive_sharing_intent.git"
     source: git
     version: "1.8.1"
