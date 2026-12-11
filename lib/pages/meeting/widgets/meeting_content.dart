@@ -204,17 +204,19 @@ class _MeetingLinks extends StatelessWidget {
                 )
               : Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.videocam_outlined),
-                    label: Text(_hostOf(videoUrl)),
+                  child: LinagoraButton(
+                    label: _hostOf(videoUrl),
+                    icon: Icons.videocam_outlined,
+                    size: _buttonSize(context),
+                    variant: LinagoraButtonVariant.text,
                     onPressed: () => _open(context, videoUrl),
                   ),
                 ),
         ),
         const SizedBox(width: _copyGap),
-        IconButton(
+        LinagoraIconButton(
           tooltip: l10n.copyLink,
-          icon: const Icon(Icons.content_copy),
+          icon: Icons.content_copy,
           onPressed: () => _copy(context, videoUrl),
         ),
       ],
