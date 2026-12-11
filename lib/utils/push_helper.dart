@@ -12,6 +12,7 @@ import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/extensions/push/push_notification_extension.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
+import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
@@ -211,7 +212,7 @@ Future<void> _tryPushHelper(
       Logs().v('Room is in foreground and the event failed. Stop push helper.');
       return;
     }
-    Logs().w('[Push] Unable to fetch the event of the push', e, s);
+    Logs().w(SentryTrackedEvents.pushEventFetchFailed.message, e, s);
     await _showFallbackNotification(
       notification,
       client: client,
