@@ -82,11 +82,6 @@ dependencies:
   flutter_web_auth_2: ^4.1.0
   flutter_webrtc: 1.6.3
   freezed_annotation: 3.1.0
-  future_loading_dialog:
-    git:
-      # HTTPS so CI runners work without an SSH key (public repo)
-      url: https://github.com/linagora/future-loading-dialog.git
-      ref: main
   gal: 2.3.3
   get_it: ^7.2.0
   go_router: 16.3.0
