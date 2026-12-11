@@ -1,0 +1,89 @@
+# Windows is not shipped yet: build only when the Windows project or the
+# dependencies change, every week, and on demand.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
+      - ".fvmrc"
+      - ".github/workflows/windows-build.yaml"
+
+name: Windows build
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.47.8
+
+jobs:
+  build_windows:
+    name: Build Windows app
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # subosito/flutter-action needs unzip, which windows-latest lacks
+      - name: Setup Flutter
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TOOL_CACHE/flutter"
+          echo "$RUNNER_TOOL_CACHE/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Check Flutter
+        run: flutter --version
+
+      # flutter_vodozemac and super_native_extensions compile Rust through cargokit
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Get Flutter dependencies and run codegen
+        shell: bash
+        run: |
+          flutter config --enable-windows-desktop
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build Windows app
+        run: flutter build windows --release -v
+
+      - name: Upload Windows app
+        uses: actions/upload-artifact@v4
+        with:
+          name: twake-chat-windows
+          path: build/windows/x64/runner/Release/
+          retention-days: 14
+
+      # The app must start and stay up: a crash at startup (a missing DLL, a
+      # plugin that throws) ends the process.
+      - name: Smoke test the Windows app
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path -LiteralPath 'build/windows/x64/runner/Release/Twake Chat.exe'
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 60
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/windows-smoke.png")
+          if ($p.HasExited) { throw "The app exited after start, code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+
+      - name: Upload smoke test screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke-screenshot
+          path: windows-smoke.png
+          if-no-files-found: ignore
