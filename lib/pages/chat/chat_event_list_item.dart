@@ -101,20 +101,22 @@ class ChatEventListItem extends StatelessWidget {
           children: [
             message,
             if (!controller.selectMode)
-              AssistantQuestionAnswers(
-                userId: userId,
-                roomId: event.room.id,
-                askerId: event.senderId,
-                eventId: event.eventId,
-                readMessages: () => reader.read(timeline),
-                padding: EdgeInsetsDirectional.only(
-                  start:
-                      LinagoraSpacing.base +
-                      (event.room.isDirectChat
-                          ? 0
-                          : MessageStyle.avatarSize +
-                                MessageStyle.paddingAvatar.right),
-                  top: LinagoraSpacing.base / 2,
+              SizeChangedLayoutNotifier(
+                child: AssistantQuestionAnswers(
+                  userId: userId,
+                  roomId: event.room.id,
+                  askerId: event.senderId,
+                  eventId: event.eventId,
+                  readMessages: () => reader.read(timeline),
+                  padding: EdgeInsetsDirectional.only(
+                    start:
+                        LinagoraSpacing.base +
+                        (event.room.isDirectChat
+                            ? 0
+                            : MessageStyle.avatarSize +
+                                  MessageStyle.paddingAvatar.right),
+                    top: LinagoraSpacing.base / 2,
+                  ),
                 ),
               ),
           ],

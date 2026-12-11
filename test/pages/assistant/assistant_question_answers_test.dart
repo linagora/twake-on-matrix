@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
 import 'package:twake_chat/data/assistant/datasources_impl/matrix_assistant_answer_source.provider.dart';
 import 'package:twake_chat/domain/assistant/entities/assistant_question.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/domain/assistant/sources/assistant_answer_source.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/assistant/providers/assistant_question_providers.dart';
+import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/pages/assistant/widgets/assistant_question_answers.dart';
 
 const _me = '@me:example.com';

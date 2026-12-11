@@ -18,7 +18,7 @@ class MatrixAssistantAnswerSource implements AssistantAnswerSource {
     final String? eventId;
     try {
       eventId = await room.sendTextEvent(text, txid: transactionId);
-    } on Exception catch (error, stackTrace) {
+    } catch (error, stackTrace) {
       Logs().w('Assistant answer not sent', error, stackTrace);
       throw const AssistantAnswerNotSent();
     }

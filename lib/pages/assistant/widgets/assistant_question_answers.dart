@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
 import 'package:twake_chat/domain/assistant/entities/assistant_answer.dart';
 import 'package:twake_chat/domain/assistant/entities/assistant_question.dart';
 import 'package:twake_chat/domain/assistant/policy/open_question_policy.dart';
@@ -11,6 +10,7 @@ import 'package:twake_chat/domain/assistant/policy/open_question_policy.provider
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/assistant/providers/assistant_answer_controller.dart';
 import 'package:twake_chat/pages/assistant/providers/assistant_question_providers.dart';
+import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/pages/assistant/states/assistant_answer_state.dart';
 
 class AssistantQuestionAnswers extends ConsumerWidget {
@@ -39,11 +39,6 @@ class AssistantQuestionAnswers extends ConsumerWidget {
     );
     if (question == null) return const SizedBox.shrink();
     ref.watch(assistantQuestionExpiredProvider(question.closesAt));
-    final position = Scrollable.maybeOf(context)?.position;
-    ref.listen(
-      myAssistantUserIdProvider(userId),
-      (_, _) => _keepAtBottom(context, position),
-    );
     if (ref.watch(myAssistantUserIdProvider(userId)).value != askerId) {
       return const SizedBox.shrink();
     }
@@ -111,15 +106,6 @@ class AssistantQuestionAnswers extends ConsumerWidget {
       now: clock(),
     );
     return question?.eventId == eventId ? question : null;
-  }
-
-  void _keepAtBottom(BuildContext context, ScrollPosition? position) {
-    if (position == null || position.maxScrollExtent - position.pixels > 2) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) position.jumpTo(position.maxScrollExtent);
-    });
   }
 
   void _ifStillOpen(

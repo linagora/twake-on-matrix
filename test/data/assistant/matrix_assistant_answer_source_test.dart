@@ -28,6 +28,29 @@ class _EncryptingDatabase extends LenientDatabase {
   Future<List<User>> getUsers(Room room) async => [];
 }
 
+class _BrokenRoom extends Fake implements Room {
+  @override
+  Future<String?> sendTextEvent(
+    String message, {
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    bool parseMarkdown = true,
+    bool parseCommands = true,
+    String msgtype = MessageTypes.Text,
+    String? threadRootEventId,
+    String? threadLastEventId,
+    StringBuffer? commandStdout,
+    bool addMentions = true,
+    bool displayPendingEvent = true,
+  }) => throw StateError('signed out while sending');
+}
+
+class _ClientWithBrokenRoom extends Fake implements Client {
+  @override
+  Room? getRoomById(String id) => _BrokenRoom();
+}
+
 void main() {
   late List<http.Request> sends;
   late List<http.Response> answers;
@@ -116,6 +139,17 @@ void main() {
   test('reports an account that is signed out', () async {
     await expectLater(
       const MatrixAssistantAnswerSource(null).send(
+        roomId: _roomId,
+        text: 'yes',
+        transactionId: r'assistant-answer-$q1',
+      ),
+      throwsA(isA<AssistantAnswerNotSent>()),
+    );
+  });
+
+  test('reports an error thrown while the answer is sent', () async {
+    await expectLater(
+      MatrixAssistantAnswerSource(_ClientWithBrokenRoom()).send(
         roomId: _roomId,
         text: 'yes',
         transactionId: r'assistant-answer-$q1',
