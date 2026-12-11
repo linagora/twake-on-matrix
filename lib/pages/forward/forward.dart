@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward_controller.dart';
 import 'package:twake_chat/pages/forward/forward_state.dart';
@@ -14,6 +15,7 @@ import 'package:twake_chat/presentation/model/pop_result_from_forward.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/search/search_options.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -121,6 +123,16 @@ class ForwardScreenState extends ConsumerState<Forward> {
         !isSavedMessagesSelectedNotifier.value;
   }
 
+  // The list hides this room now, so its selection moves to the Saved messages row.
+  void _onSavedMessagesRoomChanged(String? roomId) {
+    if (roomId == null || !selectedRoomIds.contains(roomId)) return;
+    if (!_rooms.any((room) => room.id == roomId && room.isNotesRoom)) return;
+    selectedRoomIdsNotifier.value = selectedRoomIds
+        .where((id) => id != roomId)
+        .toList();
+    isSavedMessagesSelectedNotifier.value = true;
+  }
+
   bool get isSavedMessagesShown =>
       _keyword.isEmpty ||
       const SearchEngine().matchesText(
@@ -193,6 +205,10 @@ class ForwardScreenState extends ConsumerState<Forward> {
   @override
   Widget build(BuildContext context) {
     ref.listen(forwardControllerProvider, _onStateChanged);
+    ref.listen(
+      savedMessagesRoomIdProvider,
+      (_, next) => _onSavedMessagesRoomChanged(next.value),
+    );
     return ForwardView(this);
   }
 }
