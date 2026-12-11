@@ -32,6 +32,18 @@ Future<void> _receiveSyncedPrefs(Object? content) => _account.receiveSync({
   },
 });
 
+const _end = 1765450800000;
+
+/// The room holds only a timed mute ending at [_end].
+Future<void> _receiveTimedMute() => _receivePrefs({
+  'rooms': {
+    teamRoomId: {'mute_until': _end},
+  },
+});
+
+void _expectRoomsWritten(Map<String, Object?> rooms) =>
+    expect(_server.callsTo(_prefsWrite).single.body, {'rooms': rooms});
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -103,17 +115,11 @@ void main() {
     });
 
     test('removes a room left with no key', () async {
-      await _receivePrefs({
-        'rooms': {
-          teamRoomId: {'mute_until': 1765450800000},
-        },
-      });
+      await _receiveTimedMute();
 
       await _datasource.dropMuteEnd(teamRoomId);
 
-      expect(_server.callsTo(_prefsWrite).single.body, {
-        'rooms': <String, Object?>{},
-      });
+      _expectRoomsWritten({});
     });
 
     test('keeps the removal of a write not synced back yet', () async {
@@ -133,35 +139,25 @@ void main() {
     });
 
     test('keeps an end renewed since it was read', () async {
-      await _receivePrefs({
-        'rooms': {
-          teamRoomId: {'mute_until': 1765450800000},
-        },
-      });
+      await _receiveTimedMute();
 
       await _datasource.dropMuteEnd(
         teamRoomId,
-        endingAt: DateTime.fromMillisecondsSinceEpoch(1765447200000),
+        endingAt: DateTime.fromMillisecondsSinceEpoch(_end - 3600000),
       );
 
       expect(_server.callsTo(_prefsWrite), isEmpty);
     });
 
     test('removes the end it was given', () async {
-      await _receivePrefs({
-        'rooms': {
-          teamRoomId: {'mute_until': 1765450800000},
-        },
-      });
+      await _receiveTimedMute();
 
       await _datasource.dropMuteEnd(
         teamRoomId,
-        endingAt: DateTime.fromMillisecondsSinceEpoch(1765450800000),
+        endingAt: DateTime.fromMillisecondsSinceEpoch(_end),
       );
 
-      expect(_server.callsTo(_prefsWrite).single.body, {
-        'rooms': <String, Object?>{},
-      });
+      _expectRoomsWritten({});
     });
 
     test('writes nothing when the room has no end', () async {
