@@ -18,8 +18,22 @@ struct CallRing: Equatable {
     let isVideo: Bool
     let expiresAt: Date
 
+    /// The value of the content key that starts a call without ringing.
+    private static let callStartValues = [
+        "org.matrix.msc4075.rtc.notification": "notification",
+        "org.matrix.msc4075.call.notify": "notify"
+    ]
+
     static func isRingType(_ type: String?) -> Bool {
         type.map { ringKeys[$0] != nil } ?? false
+    }
+
+    /// A call started without ringing: shown as a message, never as a ring.
+    static func isCallStart(_ event: [String: Any]) -> Bool {
+        guard let type = event["type"] as? String,
+              let key = ringKeys[type],
+              let content = event["content"] as? [String: Any] else { return false }
+        return content[key] as? String == callStartValues[type]
     }
 
     /// nil when the event does not ring the receiver: not a ring, their own, lapsed, or naming other people only.

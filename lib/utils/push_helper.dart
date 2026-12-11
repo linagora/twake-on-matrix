@@ -279,6 +279,18 @@ Future<void> _tryPushHelper(
     client.backgroundSync = false;
   }
 
+  if (CallEventTypes.isCallStarted(event.type, event.content)) {
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+    await _showNotification(
+      flutterLocalNotificationsPlugin,
+      event,
+      notification,
+      l10n,
+      body: _callStartedText(event, l10n),
+    );
+    return;
+  }
+
   if (CallEventTypes.isCallEvent(event.type)) {
     final rings = CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
@@ -362,6 +374,18 @@ Future<void> _tryPushHelper(
   Logs().v('Push helper has been completed!');
 }
 
+/// « Alice started a call », or « Alice started a call in General » in a group.
+String _callStartedText(Event event, L10n l10n) {
+  final sender = event.senderFromMemoryOrFallback.calcDisplayname();
+  final room = event.room;
+  return room.isDirectChat
+      ? l10n.startedACall(sender)
+      : l10n.startedACallIn(
+          sender,
+          room.getLocalizedDisplayname(MatrixLocals(l10n)),
+        );
+}
+
 /// Chains the shows: each one reads the active messaging style and writes it
 /// back, so two pushes of a room must not interleave.
 Future<void> _showQueue = Future.value();
@@ -372,6 +396,7 @@ Future<void> _showNotification(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  String? body,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -380,6 +405,7 @@ Future<void> _showNotification(
       notification,
       l10n,
       replace: replace,
+      body: body,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -392,12 +418,12 @@ Future<void> _showNotificationNow(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  String? body,
 }) async {
   final client = event.room.client;
   final matrixLocals = MatrixLocals(l10n);
 
-  // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  body ??= event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
       : await event.calcLocalizedBody(
           matrixLocals,
