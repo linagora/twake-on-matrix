@@ -25,30 +25,33 @@ class _FlakyEventApi extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = Uri.decodeFull(request.url.path);
-    if (path.endsWith('/notifications')) {
-      if (notificationsHang) return Completer<http.StreamedResponse>().future;
-      return _json(200, {'notifications': []});
-    }
-    if (path.contains('/event/')) {
-      eventRequests++;
-      if (notFound) {
-        return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
-      }
-      if (failures > 0) {
-        failures--;
-        throw http.ClientException('Software caused connection abort');
-      }
-      final eventId = path.split('/event/').last;
-      return _json(200, {
-        'event_id': eventId,
-        'room_id': _roomId,
-        'sender': '@alice:example.com',
-        'type': EventTypes.Message,
-        'origin_server_ts': DateTime.now().millisecondsSinceEpoch,
-        'content': {'msgtype': 'm.text', 'body': 'hello'},
-      });
-    }
+    if (path.endsWith('/notifications')) return _notifications();
+    if (path.contains('/event/')) return _event(path.split('/event/').last);
     return inner.send(request);
+  }
+
+  Future<http.StreamedResponse> _notifications() async {
+    if (notificationsHang) return Completer<http.StreamedResponse>().future;
+    return _json(200, {'notifications': []});
+  }
+
+  Future<http.StreamedResponse> _event(String eventId) async {
+    eventRequests++;
+    if (notFound) {
+      return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
+    }
+    if (failures > 0) {
+      failures--;
+      throw http.ClientException('Software caused connection abort');
+    }
+    return _json(200, {
+      'event_id': eventId,
+      'room_id': _roomId,
+      'sender': '@alice:example.com',
+      'type': EventTypes.Message,
+      'origin_server_ts': DateTime.now().millisecondsSinceEpoch,
+      'content': {'msgtype': 'm.text', 'body': 'hello'},
+    });
   }
 
   http.StreamedResponse _json(int status, Map<String, Object?> body) =>
