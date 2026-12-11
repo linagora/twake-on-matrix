@@ -111,18 +111,23 @@ bool jumpToRowTop(ScrollController controller, BuildContext? rowContext) {
   if (item is! RenderBox || !item.hasSize || !controller.hasClients) {
     return false;
   }
-  controller.jumpTo(offsetToTop(item, controller.position));
+  final offset = offsetToTop(item, controller.position);
+  if (!offset.isFinite) return false;
+  controller.jumpTo(offset);
   return true;
 }
 
 /// `animateTo` completes before its last frame is laid out: wait for it.
+/// Skips a non-finite offset: the viewport asserts `correctedOffset.isFinite`.
 Future<void> scrollAndLayOut(
   ScrollController controller,
   double offset, {
   required Duration duration,
   Curve curve = Curves.easeInOut,
 }) async {
-  await controller.animateTo(offset, duration: duration, curve: curve);
+  if (offset.isFinite) {
+    await controller.animateTo(offset, duration: duration, curve: curve);
+  }
   await SchedulerBinding.instance.endOfFrame;
 }
 
@@ -196,10 +201,7 @@ extension ChatScrollToEventMixin on ChatController {
     return _rowKey(request.eventId).currentContext != null;
   }
 
-  bool get _isChatEventListReady {
-    return timeline != null &&
-        openingChatViewStateNotifier.value is ViewEventListSuccess;
-  }
+  bool get _isChatEventListReady => showsEventList;
 
   /// Finite [localToGlobal] dy relative to the scroll viewport.
   ///
@@ -276,10 +278,13 @@ extension ChatScrollToEventMixin on ChatController {
     rebuildChatForJump();
     await loadTimelineFuture;
     if (!mounted || !_isJumpCurrent(request)) return;
-    // ChatEventList is gated on ViewEventListSuccess. Opening-room
+    // ChatEventList is gated on showsEventList. Opening-room
     // `_tryRequestHistory` may still be Loading — force Success so rows
-    // (and GlobalObjectKeys) can mount for the jump.
-    _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
+    // (and GlobalObjectKeys) can mount for the jump. A room that could not
+    // refresh keeps its banner.
+    if (openingChatViewStateNotifier.value is! ViewEventListFailure) {
+      _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
+    }
     rebuildChatForJump();
     await SchedulerBinding.instance.endOfFrame;
     await SchedulerBinding.instance.endOfFrame;
@@ -543,6 +548,11 @@ extension ChatScrollToEventMixin on ChatController {
       return index;
     }
 
+    if (client.deletedChatOf(roomId!) != null &&
+        (await _isDeletedTarget(request.eventId) || !_isJumpCurrent(request))) {
+      return null;
+    }
+
     Logs().d(
       'Chat::scrollToEventId(): [gen=${request.generation}] reloading '
       'timeline (index=$index eventCount=$eventCount)',
@@ -562,6 +572,15 @@ extension ChatScrollToEventMixin on ChatController {
       '(timelineEventCount=${timeline?.events.length})',
     );
     return resolved;
+  }
+
+  Future<bool> _isDeletedTarget(String eventId) async {
+    try {
+      return (await room?.getEventById(eventId))?.isDeletedByUser ?? false;
+    } on Exception catch (e, s) {
+      Logs().w('Chat::scrollToEventId(): unable to date the target', e, s);
+      return false;
+    }
   }
 
   ChatJumpSeekSession _seekSession(ChatJumpRequest request, int timelineIndex) {

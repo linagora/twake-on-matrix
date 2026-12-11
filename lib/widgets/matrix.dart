@@ -81,6 +81,7 @@ import 'package:twake_chat/utils/notification_account_switch.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/uia_request_manager.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:twake_chat/widgets/set_active_client_state.dart';
@@ -645,6 +646,17 @@ class MatrixState extends ConsumerState<Matrix>
           )
           .cancel,
     );
+    _subscriptions.keep(
+      name,
+      'sessionCleared',
+      () => currentClient.onSessionCleared.stream.listen((reason) {
+        if (_endedOnServer.contains(reason)) {
+          _sessionsEndedOnServer.add(name);
+        } else {
+          _sessionsEndedOnServer.remove(name);
+        }
+      }).cancel,
+    );
     if (PlatformInfos.isMacOS) {
       _subscriptions.keep(
         name,
@@ -811,13 +823,38 @@ class MatrixState extends ConsumerState<Matrix>
     );
   }
 
+  static const _endedOnServer = {
+    SessionClearReason.unknownToken,
+    SessionClearReason.softLogoutRefreshFailed,
+  };
+
+  /// Clients whose last session clear came from the server, until their
+  /// logout is handled.
+  final Set<String> _sessionsEndedOnServer = {};
+
+  // From the last logout's start until a login, welcome owns the notice.
+  bool _lastLogoutStarted = false;
+
+  // Accounts the server ended whose toast is not shown yet.
+  final Set<String> _unannouncedServerEnds = {};
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
+    // The app leaves the account on a soft logout, refused token included.
+    final endedOnServer =
+        state == LoginState.softLoggedOut ||
+        (clearedByServer && state == LoginState.loggedOut);
+    if (state == LoginState.loggedIn) _lastLogoutStarted = false;
     if (state != LoginState.loggedIn) _homeserverCheckLog.forget(client);
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
     final loggedInWithMultipleClients = accountClients.length > 1;
     if (loggedInWithMultipleClients && state != LoginState.loggedIn) {
-      await _handleLogoutWithMultipleAccount(state, client);
+      await _handleLogoutWithMultipleAccount(
+        state,
+        client,
+        endedOnServer: endedOnServer,
+      );
     } else {
       if (state == LoginState.loggedIn) {
         Logs().v('[MATRIX]:_listenLoginStateChanged:: First Log in successful');
@@ -827,22 +864,30 @@ class MatrixState extends ConsumerState<Matrix>
         unawaited(_handleFirstLoggedIn(client, state));
       } else {
         Logs().v('[MATRIX]:_listenLoginStateChanged:: Last Log out successful');
-        await _handleLastLogout(loggedOut: client);
+        await _handleLastLogout(
+          loggedOut: client,
+          endedOnServer: endedOnServer,
+        );
       }
     }
   }
 
   Future<void> _handleLogoutWithMultipleAccount(
     LoginState state,
-    Client currentClient,
-  ) async {
+    Client currentClient, {
+    required bool endedOnServer,
+  }) async {
     waitForFirstSync = false;
     try {
       await _removePush(currentClient);
     } catch (e, s) {
       _report(e, s, 'push removal of ${currentClient.clientName}');
     }
-    await _removeLoggedOutAccount(state, currentClient);
+    await _removeLoggedOutAccount(
+      state,
+      currentClient,
+      endedOnServer: endedOnServer,
+    );
   }
 
   /// Push registration of an account that goes away: the keychain sync of iOS,
@@ -898,7 +943,11 @@ class MatrixState extends ConsumerState<Matrix>
     LoginState state,
     Client currentClient, {
     bool announce = true,
+    bool endedOnServer = false,
   }) async {
+    if (announce && endedOnServer) {
+      _unannouncedServerEnds.add(currentClient.clientName);
+    }
     await _logoutRemovals.remove(
       currentClient.clientName,
       LogoutRemovalPlan(
@@ -906,9 +955,15 @@ class MatrixState extends ConsumerState<Matrix>
         accounts: ref.read(accountsProvider.notifier),
         isActive: () => ref.read(activeMatrixClientProvider) == currentClient,
         cancelSubscriptions: () => _cancelSubs(currentClient.clientName),
-        activateReplacement: () => _activateAfterLogout(state, currentClient),
+        activateReplacement: () => _activateAfterLogout(
+          state,
+          currentClient,
+          endedOnServer: endedOnServer,
+        ),
         rebindPush: () async => _rebindPushFrom(currentClient),
-        announce: announce ? () => _announceLogout(currentClient) : null,
+        announce: announce
+            ? () => _announceLogout(currentClient, endedOnServer: endedOnServer)
+            : null,
       ).steps,
       _report,
     );
@@ -940,12 +995,24 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
-  Future<void> _announceLogout(Client loggedOut) async {
+  Future<void> _announceLogout(
+    Client loggedOut, {
+    required bool endedOnServer,
+  }) async {
+    final account = _contactOwners[loggedOut.clientName];
     await _clearContactsOf(loggedOut);
     if (!mounted) return;
+    if (_lastLogoutStarted) return;
+    _unannouncedServerEnds.remove(loggedOut.clientName);
+    final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
       TwakeApp.routerKey.currentContext!,
-      L10n.of(context)!.oneClientLoggedOut,
+      !endedOnServer
+          ? l10n.oneClientLoggedOut
+          : account == null
+          ? l10n.sessionEndedOnServer
+          : l10n.accountSessionEndedOnServer(account),
+      kind: endedOnServer ? TwakeToastKind.error : null,
     );
   }
 
@@ -959,9 +1026,13 @@ class MatrixState extends ConsumerState<Matrix>
     LoginState state,
     Client currentClient, {
     bool navigate = true,
+    bool endedOnServer = false,
   }) async {
     if (ref.read(accountsProvider) is NoAccount) {
-      await _handleLastLogout(loggedOut: currentClient);
+      await _handleLastLogout(
+        loggedOut: currentClient,
+        endedOnServer: endedOnServer,
+      );
       return;
     }
     // Waits for a switch that started meanwhile: applying the replacement
@@ -1775,8 +1846,12 @@ class MatrixState extends ConsumerState<Matrix>
     return top;
   }
 
-  Future<void> _handleLastLogout({required Client loggedOut}) async {
+  Future<void> _handleLastLogout({
+    required Client loggedOut,
+    bool endedOnServer = false,
+  }) async {
     waitForFirstSync = false;
+    _lastLogoutStarted = true;
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
     await _clearContactsOf(loggedOut);
@@ -1791,7 +1866,11 @@ class MatrixState extends ConsumerState<Matrix>
     }
     Sentry.configureScope((scope) => scope.setUser(null));
     await _deletePersistActiveAccount();
-    await _leaveLoggedInScreens(const HomeTwakeWelcomeRoute().location);
+    final sessionEnded = endedOnServer || _unannouncedServerEnds.isNotEmpty;
+    _unannouncedServerEnds.clear();
+    await _leaveLoggedInScreens(
+      HomeTwakeWelcomeRoute(sessionEnded: sessionEnded).location,
+    );
     final accounts = ref.read(accountsProvider);
     if (accounts is Active && accounts.accounts.length == 1) {
       // A switch or a removal can change the state between the check and the
@@ -1809,6 +1888,9 @@ class MatrixState extends ConsumerState<Matrix>
         loggedOut,
         announce: false,
       );
+    }
+    if (ref.read(accountsProvider) case Active() || Switching()) {
+      _lastLogoutStarted = false;
     }
     // An account that logged in during the wait owns the ToM data now.
     if (ref.read(accountsProvider) case LastLoggedOut() || NoAccount()) {

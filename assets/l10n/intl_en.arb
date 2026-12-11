@@ -4475,8 +4475,8 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatLoadingTooLong": "The conversation takes too long to load. Check your connection, then try again.",
-  "@chatLoadingTooLong": {
+  "chatCouldNotBeRefreshed": "This conversation could not be refreshed.",
+  "@chatCouldNotBeRefreshed": {
     "type": "text",
     "placeholders": {}
   },
@@ -4522,6 +4522,23 @@
   },
   "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
   "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Your session for {account} has ended on the server. Sign in again to continue.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
     "type": "text",
     "placeholders": {}
   }

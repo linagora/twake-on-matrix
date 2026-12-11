@@ -8,12 +8,15 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_ex
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
+import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'dart:async';
 
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/data/drive/datasources_impl/drive_upload_limit_source.provider.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';
@@ -726,7 +729,10 @@ class ChatController extends ConsumerState<Chat>
 
   bool get canRequestHistory => isThread
       ? _threadView?.canLoadMore == true
-      : timeline?.canRequestHistory == true;
+      : timeline?.canRequestHistory == true && !_hasLoadedDeletedHistory;
+
+  bool get _hasLoadedDeletedHistory =>
+      timeline?.events.lastOrNull?.isDeletedByUser ?? false;
 
   /// Last synced event of the thread (its root while it has no reply): the
   /// event the next reply follows.
@@ -807,7 +813,7 @@ class ChatController extends ConsumerState<Chat>
         return;
       }
     }
-    if (!timeline!.canRequestHistory) return;
+    if (!canRequestHistory) return;
     Logs().v('Chat::requestHistory(): Requesting history...');
     try {
       await timeline!.requestHistory(
@@ -996,9 +1002,11 @@ class ChatController extends ConsumerState<Chat>
   bool _isCurrentLoad(int attempt) =>
       mounted && attempt == _loadTimelineAttempt;
 
-  void _tryLoadTimeline() async {
+  void _tryLoadTimeline({bool keepsCachedEvents = false}) async {
     final attempt = ++_loadTimelineAttempt;
-    _updateOpeningChatViewStateNotifier(ViewEventListLoading());
+    _updateOpeningChatViewStateNotifier(
+      ViewEventListLoading(keepsCachedEvents: keepsCachedEvents),
+    );
     loadTimelineFuture = _getTimeline(loadAttempt: attempt);
     try {
       await loadTimelineFuture;
@@ -1026,7 +1034,8 @@ class ChatController extends ConsumerState<Chat>
       // start a second jump here (overlapping cacheExtent / scroll).
       await _tryRequestHistory(loadAttempt: attempt);
       if (!_isCurrentLoad(attempt)) return;
-      if (opensOnUnread) {
+      // Do not move a list the user has been reading under the banner.
+      if (opensOnUnread && !_showedCachedEvents) {
         // Log only when lastEvent is absent — scrolling to fullyRead may push it out of view.
         final lastEventId = room?.lastEvent?.eventId;
         final lastEventInTimeline =
@@ -1058,15 +1067,32 @@ class ChatController extends ConsumerState<Chat>
     }
   }
 
-  void retryLoadTimeline() => _tryLoadTimeline();
+  void retryLoadTimeline() {
+    final state = openingChatViewStateNotifier.value;
+    _tryLoadTimeline(
+      keepsCachedEvents: state is ViewEventListFailure && state.hasCachedEvents,
+    );
+  }
+
+  bool _showedCachedEvents = false;
+
+  bool get showsEventList {
+    if (timeline == null) return false;
+    return switch (openingChatViewStateNotifier.value) {
+      ViewEventListSuccess() => true,
+      ViewEventListFailure(:final hasCachedEvents) => hasCachedEvents,
+      ViewEventListLoading(:final keepsCachedEvents) => keepsCachedEvents,
+      _ => false,
+    };
+  }
 
   void _showLoadTimelineFailure() {
     if (!mounted) return;
+    final hasCachedEvents =
+        timeline?.events.any((event) => event.isVisibleInGui) ?? false;
+    if (hasCachedEvents) _showedCachedEvents = true;
     _updateOpeningChatViewStateNotifier(
-      ViewEventListFailure(
-        hasCachedEvents:
-            timeline?.events.any((event) => event.isVisibleInGui) ?? false,
-      ),
+      ViewEventListFailure(hasCachedEvents: hasCachedEvents),
     );
   }
 
@@ -1172,7 +1198,7 @@ class ChatController extends ConsumerState<Chat>
     setState(() => sendingClient = c);
   }
 
-  Future<void> send() async {
+  Future<void> send({Map<String, Object?> extraContent = const {}}) async {
     showEmojiPickerNotifier.value = false;
 
     if (sendController.text.trim().isEmpty) return;
@@ -1197,13 +1223,19 @@ class ChatController extends ConsumerState<Chat>
       if (dialogResult == OkCancelResult.cancel) return;
     }
 
+    final currentTimeline = timeline;
+    final editVersion = currentTimeline == null
+        ? null
+        : editEventNotifier.value?.latestVersion(currentTimeline);
     unawaited(
       sendTextMessageInteractor.execute(
         room: room!,
         text: sendController.text.trim(),
         inReplyTo: replyEventNotifier.value,
         editEvent: editEventNotifier.value,
+        editVersion: editVersion,
         thread: threadSendTarget,
+        extraContent: extraContent,
       ),
     );
     sendController.value = TextEditingValue(
@@ -1939,11 +1971,31 @@ class ChatController extends ConsumerState<Chat>
     return index + 1;
   }
 
-  void onInputBarSubmitted() async {
+  void onInputBarSubmitted() => _submitInput();
+
+  List<SendMenuAction> sendMenuActions() {
+    final replyEvent = replyEventNotifier.value;
+    return SendMenuAction.offeredFor(
+      isThreadReply:
+          isThread ||
+          (replyEvent != null && ThreadRules.threadRootOf(replyEvent) != null),
+      isEditing: editEventNotifier.value != null,
+      isCommand: room!.isKnownCommand(sendController.text.trim()),
+    );
+  }
+
+  void onSendMenuAction(SendMenuAction action) {
+    switch (action) {
+      case SendMenuAction.sendWithoutSound:
+        _submitInput(extraContent: const {silentContentKey: true});
+    }
+  }
+
+  void _submitInput({Map<String, Object?> extraContent = const {}}) async {
     final roomId = room?.id;
     if (roomId != null && ref.read(scribeControllerProvider(roomId))) return;
     await Future.delayed(const Duration(milliseconds: 100));
-    await send();
+    await send(extraContent: extraContent);
     FocusScope.of(context).requestFocus(inputFocus);
   }
 
@@ -3509,10 +3561,11 @@ class ChatController extends ConsumerState<Chat>
         .where(
           (sync) =>
               sync.changesPushRules ||
+              sync.changesDeletedChats ||
               (roomId != null && sync.changesFullyRead(roomId!)),
         )
         .listen((_) {
-          if (mounted) setState(() {});
+          if (mounted) setState(() => _timelineRevision++);
         });
   }
 

@@ -7,8 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' as provider;
+import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_sort_rooms.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 class _Client extends Fake implements Client {
@@ -25,6 +28,47 @@ class _Client extends Fake implements Client {
 
   @override
   bool get pinUnreadRooms => false;
+
+  @override
+  final Map<String, BasicEvent> accountData = {};
+
+  @override
+  String get userID => '@me:example.com';
+
+  @override
+  final Set<String> roomPreviewLastEvents = {};
+
+  @override
+  final _Database database = _Database();
+
+  @override
+  Future<MatrixEvent> getOneRoomEvent(String roomId, String eventId) async =>
+      throw MatrixException.fromJson({
+        'errcode': 'M_NOT_FOUND',
+        'error': 'Event not found',
+      });
+}
+
+class _Database extends Fake implements DatabaseApi {
+  List<Event> events = [];
+
+  Event? target;
+
+  bool failsToReadTarget = false;
+
+  @override
+  Future<Event?> getEventById(String eventId, Room room) async {
+    if (failsToReadTarget) throw Exception('closed');
+    return target;
+  }
+
+  @override
+  Future<List<Event>> getEventList(
+    Room room, {
+    int start = 0,
+    bool onlySending = false,
+    int? limit,
+  }) async => events;
 }
 
 class _MatrixState extends Mock implements MatrixState {
@@ -135,5 +179,145 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(sortingRoomsNotifier.value, isTrue);
     expect(built, [room]);
+  });
+
+  Event message(
+    String id,
+    int sentAt, {
+    Map<String, Object?> relatesTo = const {},
+    EventStatus status = EventStatus.synced,
+  }) => Event(
+    status: status,
+    content: {
+      'body': 'Hello',
+      'msgtype': MessageTypes.Text,
+      if (relatesTo.isNotEmpty) 'm.relates_to': relatesTo,
+    },
+    type: EventTypes.Message,
+    eventId: id,
+    senderId: '@bob:example.com',
+    originServerTs: DateTime.fromMillisecondsSinceEpoch(sentAt),
+    room: room,
+  );
+
+  Future<RoomPreviewResult?> previewOfDeletedChat(WidgetTester tester) async {
+    client.accountData[deletedChatsAccountDataType] = BasicEvent(
+      type: deletedChatsAccountDataType,
+      content: {
+        room.id: {'before_ts': 1000},
+      },
+    );
+    Map<String, RoomPreviewResult?> previews = {};
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: provider.Provider<MatrixState>.value(
+          value: _MatrixState(client),
+          child: ChatListSortRooms(
+            rooms: [room],
+            sortingRoomsNotifier: sortingRoomsNotifier,
+            builder: (_, previewByRoomId) {
+              previews = previewByRoomId;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return previews[room.id];
+  }
+
+  for (final (sentAt, preview) in [
+    (1000, isA<RoomPreviewEmpty>()),
+    (1001, isA<RoomPreviewFound>()),
+  ]) {
+    testWidgets('the preview of a deleted chat never goes back to a message '
+        'sent at $sentAt', (tester) async {
+      client.database.events = [message(r'$older', sentAt)];
+
+      expect(await previewOfDeletedChat(tester), preview);
+    });
+
+    testWidgets('the preview of a deleted chat never shows the edit of a '
+        'message sent at $sentAt', (tester) async {
+      client.database
+        ..target = message(r'$original', sentAt)
+        ..events = [
+          message(
+            r'$edit',
+            2000,
+            relatesTo: {
+              'rel_type': RelationshipTypes.edit,
+              'event_id': r'$original',
+            },
+          ),
+        ];
+
+      expect(await previewOfDeletedChat(tester), preview);
+    });
+  }
+
+  testWidgets('an edit with no target leaves the preview unavailable and the '
+      'list sorted', (tester) async {
+    client.database.events = [
+      message(r'$edit', 2000, relatesTo: {'rel_type': RelationshipTypes.edit}),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
+    expect(tester.takeException(), isNull);
+    expect(sortingRoomsNotifier.value, isFalse);
+  });
+
+  testWidgets('a newer edit of a message the server no longer has is not '
+      'shown', (tester) async {
+    client.database.events = [
+      message(
+        r'$edit',
+        2000,
+        relatesTo: {'rel_type': RelationshipTypes.edit, 'event_id': r'$gone'},
+      ),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
+  });
+
+  testWidgets('the preview of a deleted chat keeps a message still to send', (
+    tester,
+  ) async {
+    client.database.events = [
+      message(r'$failed', 1000, status: EventStatus.error),
+    ];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewFound>());
+  });
+
+  testWidgets('a newer reply in an old thread lists the chat with no preview', (
+    tester,
+  ) async {
+    room.lastEvent = message(
+      r'$reply',
+      2000,
+      relatesTo: {'rel_type': 'm.thread', 'event_id': r'$root'},
+    );
+    client.database.events = [room.lastEvent!, message(r'$root', 1000)];
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewEmpty>());
+    expect(client.hidesDeletedChat(room), isFalse);
+  });
+
+  testWidgets('a preview that cannot be dated is not shown', (tester) async {
+    final threads = AppConfig.threadsEnabled;
+    AppConfig.threadsEnabled = false;
+    addTearDown(() => AppConfig.threadsEnabled = threads);
+    client.database.failsToReadTarget = true;
+    room.lastEvent = message(
+      r'$edit',
+      2000,
+      relatesTo: {'rel_type': RelationshipTypes.edit, 'event_id': r'$original'},
+    );
+
+    expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
+    expect(tester.takeException(), isNull);
   });
 }

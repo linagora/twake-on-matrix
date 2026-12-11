@@ -7,8 +7,10 @@ import 'package:matrix/matrix.dart' show Client;
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/repository/folders/folders_repository.provider.dart';
+import 'package:twake_chat/data/repository/spaces/space_repository.provider.dart';
 import 'package:twake_chat/domain/exception/spaces/folder_exception.dart';
 import 'package:twake_chat/domain/repository/folders/folders_repository.dart';
+import 'package:twake_chat/domain/repository/spaces/space_repository.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/room_list_filter.dart';
@@ -19,18 +21,29 @@ import 'package:twake_chat/providers/room_list/room_list_filter_controller.dart'
 import 'folders_controller_test.mocks.dart';
 import '../fake_active_account.dart';
 
-@GenerateNiceMocks([MockSpec<FoldersRepository>(), MockSpec<Client>()])
+@GenerateNiceMocks([
+  MockSpec<FoldersRepository>(),
+  MockSpec<SpaceRepository>(),
+  MockSpec<Client>(),
+])
 void main() {
   setUp(() async {
     _repository = MockFoldersRepository();
     _saved = StreamController<List<Folder>>.broadcast();
     addTearDown(_saved.close);
     when(_repository.watchFolders()).thenAnswer((_) => _saved.stream);
+    final spaces = MockSpaceRepository();
+    when(spaces.getRoomListEntries(includeDeleted: true)).thenReturn(const [
+      RoomListEntry(id: '!tagged', folders: ['Work']),
+      RoomListEntry(id: '!other'),
+      RoomListEntry(id: '!deleted', folders: ['Work']),
+    ]);
     _container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         ...activeAccountOverridesFollowing(),
         foldersRepositoryProvider.overrideWithValue(_repository),
+        spaceRepositoryProvider.overrideWithValue(spaces),
         roomListEntriesProvider.overrideWithValue(const [
           RoomListEntry(id: '!tagged', folders: ['Work']),
           RoomListEntry(id: '!other'),
@@ -116,6 +129,11 @@ void _foldersControllerTests() {
           const [_spaces, _unread, ..._others],
           changes: const [
             FolderTagChange(roomId: '!tagged', folderName: 'Work', isIn: false),
+            FolderTagChange(
+              roomId: '!deleted',
+              folderName: 'Work',
+              isIn: false,
+            ),
           ],
         ),
       ).called(1);
@@ -194,18 +212,7 @@ void _foldersControllerTagOnlyTests() {
           RoomListEntry(id: '!tagged', folders: ['Work']),
         ],
       );
-      final live = ProviderContainer.test(
-        retry: (_, _) => null,
-        overrides: [
-          ...activeAccountOverridesFollowing(),
-          foldersRepositoryProvider.overrideWithValue(_repository),
-          roomListEntriesProvider.overrideWith((ref) => ref.watch(entries)),
-        ],
-      );
-      live.listen(foldersControllerProvider, (_, _) {});
-      live.listen(roomListFoldersProvider, (_, _) {});
-      await pumpEventQueue();
-      await _emit(const [_work, _spaces, _unread, ..._others]);
+      final live = await _liveContainer(entries);
 
       await live.read(foldersControllerProvider.notifier).remove(_work);
       live.read(entries.notifier).state = const [RoomListEntry(id: '!tagged')];
@@ -217,7 +224,55 @@ void _foldersControllerTagOnlyTests() {
 
       expect(live.read(roomListFoldersProvider), contains(_work));
     });
+
+    test(
+      'remove_whenADeletedChatComesBackBeforeItsTagIsOff_keepsTheNameAway',
+      () async {
+        final entries = StateProvider<List<RoomListEntry>>((_) => const []);
+        final live = await _liveContainer(
+          entries,
+          hidden: const [
+            RoomListEntry(id: '!deleted', folders: ['Work']),
+          ],
+        );
+
+        await live.read(foldersControllerProvider.notifier).remove(_work);
+        live.read(entries.notifier).state = const [RoomListEntry(id: '!other')];
+        await pumpEventQueue();
+        live.read(entries.notifier).state = const [
+          RoomListEntry(id: '!deleted', folders: ['Work']),
+        ];
+        await pumpEventQueue();
+
+        expect(live.read(roomListFoldersProvider), isNot(contains(_work)));
+      },
+    );
   });
+}
+
+Future<ProviderContainer> _liveContainer(
+  StateProvider<List<RoomListEntry>> entries, {
+  List<RoomListEntry> hidden = const [],
+}) async {
+  late final ProviderContainer live;
+  final spaces = MockSpaceRepository();
+  when(
+    spaces.getRoomListEntries(includeDeleted: true),
+  ).thenAnswer((_) => [...live.read(entries), ...hidden]);
+  live = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: [
+      ...activeAccountOverridesFollowing(),
+      foldersRepositoryProvider.overrideWithValue(_repository),
+      spaceRepositoryProvider.overrideWithValue(spaces),
+      roomListEntriesProvider.overrideWith((ref) => ref.watch(entries)),
+    ],
+  );
+  live.listen(foldersControllerProvider, (_, _) {});
+  live.listen(roomListFoldersProvider, (_, _) {});
+  await pumpEventQueue();
+  await _emit(const [_work, _spaces, _unread, ..._others]);
+  return live;
 }
 
 void _foldersControllerSavesTests() {
@@ -552,6 +607,28 @@ void _saveUserFolderRenameTests() {
           _spaces,
           _unread,
           ..._others,
+        ]);
+      });
+
+      test('whenRenamed_movesTheTagOfADeletedChatToo', () async {
+        await _controller().saveUserFolder(
+          edited: const UserFolder('Job'),
+          previous: _work as UserFolder,
+          picked: const {'!tagged'},
+          chats: const [
+            RoomListEntry(id: '!tagged', folders: ['Work']),
+          ],
+          reservedNames: const {},
+        );
+
+        final changes = verify(
+          _repository.saveFolders(any, changes: captureAnyNamed('changes')),
+        ).captured.single;
+        expect(changes, const [
+          FolderTagChange(roomId: '!tagged', folderName: 'Job', isIn: true),
+          FolderTagChange(roomId: '!tagged', folderName: 'Work', isIn: false),
+          FolderTagChange(roomId: '!deleted', folderName: 'Job', isIn: true),
+          FolderTagChange(roomId: '!deleted', folderName: 'Work', isIn: false),
         ]);
       });
 

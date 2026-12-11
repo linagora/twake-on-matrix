@@ -12,6 +12,7 @@ import 'package:twake_chat/domain/model/extensions/push/push_notification_extens
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
 import 'package:flutter/widgets.dart' show WidgetsBinding;
@@ -388,10 +389,11 @@ Future<void> _showNotificationNow(
     importance: Importance.max,
     priority: Priority.high,
     onlyAlertOnce: replace,
+    silent: event.isSilent,
     groupKey: event.room.id,
   );
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
-    presentSound: !replace,
+    presentSound: !replace && !event.isSilent,
   );
   final platformChannelSpecifics = NotificationDetails(
     android: androidPlatformChannelSpecifics,
