@@ -691,12 +691,13 @@ extension FutureEventExtension on Event {
       ? CallLine.fromContent(content, isOwn: senderId == room.client.userID)
       : null;
 
-  Meeting? get meeting =>
-      type == EventTypes.Message &&
-          messageType == MessageTypes.Text &&
-          !redacted
-      ? Meeting.fromContent(_latestContent[Meeting.contentKey])
-      : null;
+  Meeting? get meeting {
+    if (type != EventTypes.Message || redacted) return null;
+    final latest = _latestContent;
+    final msgtype = latest.tryGet<String>('msgtype') ?? MessageTypes.Text;
+    if (msgtype != MessageTypes.Text) return null;
+    return Meeting.fromContent(latest[Meeting.contentKey]);
+  }
 
   Map<String, Object?> get _latestContent =>
       content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??

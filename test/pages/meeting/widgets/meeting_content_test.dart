@@ -664,6 +664,13 @@ void main() {
         'Moved',
       );
       expect(titleAfter(const {}), isNull);
+      expect(
+        titleAfter({
+          'msgtype': MessageTypes.Notice,
+          Meeting.contentKey: meeting({'title': 'Moved'}),
+        }),
+        isNull,
+      );
     });
   }
 

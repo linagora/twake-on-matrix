@@ -66,7 +66,7 @@ class _MeetingBand extends StatelessWidget {
     final sysColors = LinagoraSysColors.material();
     final onSurface = theme.colorScheme.onSurface;
     final shown = meeting.isAllDay ? meeting.start : meeting.start.toLocal();
-    final zone = meeting.isAllDay ? null : _zoneOf(context, shown);
+    final zone = meeting.isAllDay ? null : _zones(context, shown);
 
     return ColoredBox(
       color: sysColors.warning.withValues(alpha: _tintOpacity),
@@ -113,6 +113,11 @@ class _MeetingBand extends StatelessWidget {
       ),
     );
   }
+
+  String _zones(BuildContext context, DateTime start) => start
+      .zonesUntil(meeting.end.toLocal())
+      .map((local) => _zoneOf(context, local))
+      .join(' – ');
 
   String _zoneOf(BuildContext context, DateTime local) {
     final offset = local.timeZoneOffset.utcOffsetLabel;

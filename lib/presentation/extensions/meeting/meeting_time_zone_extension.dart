@@ -19,3 +19,8 @@ extension MeetingTimeZoneNameExtension on String {
       ? this
       : null;
 }
+
+extension MeetingZoneSpanExtension on DateTime {
+  List<DateTime> zonesUntil(DateTime end) =>
+      timeZoneOffset == end.timeZoneOffset ? [this] : [this, end];
+}

@@ -57,9 +57,20 @@ abstract class Meeting with _$Meeting {
 
   static DateTime? _dateOf(Object? value, {required bool isAllDay}) {
     if (value is! String || !_isoDate.hasMatch(value)) return null;
-    final date = DateTime.tryParse(value);
-    if (date == null || !isAllDay) return date;
-    return DateTime.utc(date.year, date.month, date.day);
+    final day = _calendarDayOf(value);
+    if (day == null || isAllDay) return day;
+    return DateTime.tryParse(value);
+  }
+
+  static DateTime? _calendarDayOf(String value) {
+    final month = int.parse(value.substring(5, 7));
+    final dayOfMonth = int.parse(value.substring(8, 10));
+    final day = DateTime.utc(
+      int.parse(value.substring(0, 4)),
+      month,
+      dayOfMonth,
+    );
+    return day.month == month && day.day == dayOfMonth ? day : null;
   }
 
   static Uri? _webLinkOf(Object? value) {

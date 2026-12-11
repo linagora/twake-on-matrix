@@ -36,4 +36,24 @@ void main() {
       });
     }
   });
+
+  group('zonesUntil', () {
+    final summer = _ZonedTime(const Duration(hours: 2));
+    final winter = _ZonedTime(const Duration(hours: 1));
+
+    test('names one zone when both ends share the offset', () {
+      expect(summer.zonesUntil(_ZonedTime(const Duration(hours: 2))), [summer]);
+    });
+
+    test('names each end when the offset changes between them', () {
+      expect(summer.zonesUntil(winter), [summer, winter]);
+    });
+  });
+}
+
+class _ZonedTime extends Fake implements DateTime {
+  @override
+  final Duration timeZoneOffset;
+
+  _ZonedTime(this.timeZoneOffset);
 }
