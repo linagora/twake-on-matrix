@@ -63,6 +63,7 @@ void main() {
   const name = 'Saved messages';
   const existing = '!existing:server';
   const otherDevice = '!otherDevice:server';
+  const web = '!web:server';
 
   test('execute_whenStoredRoomIsUsable_returnsItWithoutCreating', () async {
     // Arrange
@@ -81,37 +82,27 @@ void main() {
     expect(repository.keptOverDuplicates, [existing]);
   });
 
-  test('execute_whenTheWebMadeARoom_reusesAndStoresIt', () async {
-    // Arrange
-    const web = '!web:server';
-    final repository = _FakeRepository()..heldRooms.addAll([web, otherDevice]);
-
-    // Act
+  Future<void> expectReusesTheWebRoom(_FakeRepository repository) async {
     final roomId = await OpenSavedMessagesRoomUseCase(
       repository,
     ).execute(name: name);
 
-    // Assert
     expect(roomId, web);
     expect(repository.created, isEmpty);
     expect(repository.stored, [web]);
     expect(repository.keptOverDuplicates, [web]);
+  }
+
+  test('execute_whenTheWebMadeARoom_reusesAndStoresIt', () async {
+    await expectReusesTheWebRoom(
+      _FakeRepository()..heldRooms.addAll([web, otherDevice]),
+    );
   });
 
   test('execute_whenStoredRoomIsNotANotesRoom_reusesTheHeldOne', () async {
-    // Arrange
-    const web = '!web:server';
-    final repository = _FakeRepository(stored: existing)..heldRooms.add(web);
-
-    // Act
-    final roomId = await OpenSavedMessagesRoomUseCase(
-      repository,
-    ).execute(name: name);
-
-    // Assert
-    expect(roomId, web);
-    expect(repository.created, isEmpty);
-    expect(repository.stored, [web]);
+    await expectReusesTheWebRoom(
+      _FakeRepository(stored: existing)..heldRooms.add(web),
+    );
   });
 
   test('execute_whenNoRoomIsStored_createsAndStoresOne', () async {
