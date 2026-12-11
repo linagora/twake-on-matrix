@@ -121,6 +121,26 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  MockRoom notesRoom(Client client, String id) {
+    final room = MockRoom();
+    when(room.id).thenReturn(id);
+    when(room.client).thenReturn(client);
+    when(room.membership).thenReturn(Membership.join);
+    when(room.getLocalizedDisplayname(any)).thenReturn('Notes $id');
+    when(room.getState(EventTypes.RoomCreate)).thenReturn(
+      Event(
+        content: {'type': NotesRoomExtension.type},
+        type: EventTypes.RoomCreate,
+        eventId: '\$create',
+        senderId: '@me:example.com',
+        originServerTs: DateTime(2026),
+        stateKey: '',
+        room: room,
+      ),
+    );
+    return room;
+  }
+
   testWidgets('forward_whenNothingIsSent_keepsTheScreenOpenAndHidesTheDialog', (
     tester,
   ) async {
@@ -330,23 +350,8 @@ void main() {
       // Arrange
       const notesRoomId = '!notes:example.com';
       final client = MockClient();
-      final notesRoom = MockRoom();
-      when(notesRoom.id).thenReturn(notesRoomId);
-      when(notesRoom.client).thenReturn(client);
-      when(notesRoom.membership).thenReturn(Membership.join);
-      when(notesRoom.getLocalizedDisplayname(any)).thenReturn('Notes');
-      when(notesRoom.getState(EventTypes.RoomCreate)).thenReturn(
-        Event(
-          content: {'type': NotesRoomExtension.type},
-          type: EventTypes.RoomCreate,
-          eventId: '\$create',
-          senderId: '@me:example.com',
-          originServerTs: DateTime(2026),
-          stateKey: '',
-          room: notesRoom,
-        ),
-      );
-      when(client.rooms).thenReturn([notesRoom]);
+      final rooms = [notesRoom(client, notesRoomId)];
+      when(client.rooms).thenReturn(rooms);
       final savedRoomId = StreamController<String?>();
       addTearDown(savedRoomId.close);
       await pumpForwardScreen(
@@ -363,7 +368,38 @@ void main() {
       // Assert
       expect(screen(tester).selectedRoomIds, isEmpty);
       expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
-      expect(find.text('Notes'), findsNothing);
+      expect(find.text('Notes $notesRoomId'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'savedMessages_whenSavedMessagesMovesToAnotherSelectedRoom_keepsTheFirst',
+    (tester) async {
+      // Arrange
+      const first = '!first:example.com';
+      const second = '!second:example.com';
+      final client = MockClient();
+      final rooms = [notesRoom(client, first), notesRoom(client, second)];
+      when(client.rooms).thenReturn(rooms);
+      final savedRoomId = StreamController<String?>();
+      addTearDown(savedRoomId.close);
+      await pumpForwardScreen(
+        tester,
+        client: client,
+        savedMessagesRoomId: savedRoomId.stream,
+      );
+      screen(tester).onToggleSelectChat(first);
+      screen(tester).onToggleSelectChat(second);
+
+      // Act
+      savedRoomId.add(first);
+      await tester.pumpAndSettle();
+      savedRoomId.add(second);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(screen(tester).selectedRoomIds, [first]);
+      expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
     },
   );
 }
