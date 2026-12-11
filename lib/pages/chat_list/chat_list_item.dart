@@ -9,6 +9,7 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/space_row_body.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
@@ -86,9 +87,11 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isChild = depth > 0;
-    final isSavedMessages = ref.watch(
-      savedMessagesRoomIdProvider.select((id) => id.value == room.id),
-    );
+    final isSavedMessages =
+        ref.watch(
+          savedMessagesRoomIdProvider.select((id) => id.value == room.id),
+        ) &&
+        room.isNotesRoom;
     final compact = ref.watch(
       displayPreferencesProvider.select(
         (preferences) => preferences.density == ChatListDensity.compact,

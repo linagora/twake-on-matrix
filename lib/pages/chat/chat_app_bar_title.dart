@@ -19,6 +19,7 @@ import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
@@ -89,9 +90,13 @@ class ChatAppBarTitle extends StatelessWidget {
           final contacts =
               ref.watch(contactsControllerProvider).asData?.value ??
               const <UnifiedContact>[];
-          final isSavedMessages = ref.watch(
-            savedMessagesRoomIdProvider.select((id) => id.value == room!.id),
-          );
+          final isSavedMessages =
+              ref.watch(
+                savedMessagesRoomIdProvider.select(
+                  (id) => id.value == room!.id,
+                ),
+              ) &&
+              room!.isNotesRoom;
           final resolvedRoomName = isSavedMessages
               ? L10n.of(context)!.savedMessagesRoom
               : _getRoomName(context, contacts);

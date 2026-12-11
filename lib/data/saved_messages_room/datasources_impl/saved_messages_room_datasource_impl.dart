@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/saved_messages_room/datasources/saved_messages_room_datasource.dart';
 import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 
 class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   const SavedMessagesRoomDatasourceImpl(
@@ -12,7 +13,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   });
 
   static const accountDataType = 'app.twake.chat.notes_room';
-  static const roomType = 'app.twake.chat.notes';
+  static const roomType = NotesRoomExtension.type;
   static const _roomIdKey = 'room_id';
   static const _typeKey = 'type';
   static const _unknownCreation = 8640000000000000;
@@ -166,8 +167,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   }
 
   bool _isNotesRoom(Room room) =>
-      room.membership == Membership.join &&
-      room.getState(EventTypes.RoomCreate)?.content[_typeKey] == roomType;
+      room.membership == Membership.join && room.isNotesRoom;
 
   int _createdAt(Room room) => switch (room.getState(EventTypes.RoomCreate)) {
     final Event create => create.originServerTs.millisecondsSinceEpoch,
