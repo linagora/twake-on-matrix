@@ -99,7 +99,6 @@ import 'package:twake_chat/domain/usecase/room/unban_and_invite_users_interactor
 import 'package:twake_chat/domain/usecase/room/unban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unban_users_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/update_group_chat_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/update_pinned_messages_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/upload_content_for_web_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/upload_content_interactor.dart';
@@ -107,7 +106,6 @@ import 'package:twake_chat/domain/usecase/search/pre_search_recent_contacts_inte
 import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.dart';
 import 'package:twake_chat/domain/usecase/search/server_search_interactor.dart';
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
-import 'package:twake_chat/domain/usecase/verify_name_interactor.dart';
 import 'package:twake_chat/event/twake_event_dispatcher.dart';
 import 'package:twake_chat/modules/federation_identity_lookup/manager/federation_identity_lookup_manager.dart';
 import 'package:twake_chat/modules/federation_identity_lookup/manager/identity_lookup_manager.dart';
@@ -354,9 +352,6 @@ class GetItInitializer {
     getIt.registerFactory<LookupMatchContactInteractor>(
       () => LookupMatchContactInteractor(),
     );
-    getIt.registerSingleton<UpdateGroupChatInteractor>(
-      UpdateGroupChatInteractor(),
-    );
     getIt.registerLazySingleton<UpdatePinnedMessagesInteractor>(
       () => UpdatePinnedMessagesInteractor(),
     );
@@ -368,8 +363,6 @@ class GetItInitializer {
     getIt.registerSingleton<DownloadMediaFileInteractor>(
       DownloadMediaFileInteractor(),
     );
-
-    getIt.registerFactory<VerifyNameInteractor>(() => VerifyNameInteractor());
 
     getIt.registerFactory<SendInvitationInteractor>(
       () => SendInvitationInteractor(),
