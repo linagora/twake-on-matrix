@@ -234,10 +234,13 @@ void main() {
         database.getEventList(room, onlySending: true),
       ).thenAnswer((_) => store.future);
       when(
-        room.sendTextEvent(any, parseCommands: anyNamed('parseCommands')),
+        room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
       ).thenAnswer((invocation) {
-        sentTxids.add(invocation.positionalArguments.first as String);
-        timelineEvents.add(stored('typed'));
+        final String txid =
+            invocation.namedArguments[#txid] as String? ??
+            (invocation.positionalArguments.first as Map)['body'] as String;
+        sentTxids.add(txid);
+        timelineEvents.add(stored(txid));
         return Completer<String?>().future;
       });
       final SendTextMessageInteractor sendText = SendTextMessageInteractor(
