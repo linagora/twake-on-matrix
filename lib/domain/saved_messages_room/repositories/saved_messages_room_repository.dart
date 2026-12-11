@@ -21,6 +21,7 @@ abstract class SavedMessagesRoomRepository {
   Future<void> discardRoom(String roomId);
 
   /// Discards the other notes rooms that hold no message, left by two devices
-  /// creating one at once. Never throws: a failure is logged.
+  /// creating one at once, except the ones created in the last minutes.
+  /// Never throws: a failure is logged.
   Future<void> leaveEmptyDuplicates(String keptRoomId);
 }

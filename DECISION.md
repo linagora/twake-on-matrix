@@ -1162,8 +1162,10 @@ now reads the Markdown of a message as the web client does:
   The one just created is left and forgotten only if its id was never stored:
   once stored, another device may already use it. Account data has no
   compare-and-swap, so two devices creating it within the same second can still
-  end with two rooms; at the next opening, the other ones are left while they
-  hold no message, and kept once they do.
+  end with two rooms; at the next opening, the other ones are left while the
+  server shows no message back to their creation, and kept once they hold
+  one. A room created less than 10 minutes ago is never left: another device
+  may not have stored it yet.
 - **Left or deleted**: a stored room the user is no longer joined to is
   replaced by a new one on the next opening.
 - **In the chat list**: its own title « Saved messages » and a bookmark avatar,
