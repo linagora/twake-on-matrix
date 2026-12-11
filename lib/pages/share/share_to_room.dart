@@ -4,9 +4,9 @@ import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/presentation/model/chat/chat_router_input_argument.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
-/// Hands what was shared to [room]: a text goes out at once, files wait in the
-/// composer. Returns the route of the room to open, or null when there is
-/// nothing to share.
+/// Hands what was shared to [room]: a text goes out at once, files go to the
+/// room, which uploads them when it opens. Returns the route of the room to
+/// open, or null when there is nothing to share.
 RoomRoute? shareToRoom(Room room, MatrixState matrix) {
   final shareContentList = matrix.shareContentList;
   final shareContent = matrix.shareContent;
