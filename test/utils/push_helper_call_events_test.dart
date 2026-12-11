@@ -9,7 +9,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // ignore: depend_on_referenced_packages
 import 'package:vodozemac/vodozemac.dart' as vod;
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/push_helper.dart';
 
 import '../fake_client.dart';
@@ -112,6 +114,37 @@ void main() {
   test('a legacy call invite shows no notification', () async {
     await push(EventTypes.CallInvite, {'call_id': 'c', 'version': '1'});
     expect(shown, isEmpty);
+  });
+
+  group('a call started without ringing', () {
+    final l10n = lookupL10n(const Locale('en'));
+    String startedIn() => l10n.startedACallIn(
+      'Alice',
+      client.getRoomById(roomId)!.getLocalizedDisplayname(MatrixLocals(l10n)),
+    );
+
+    test('shows who started it, in which group', () async {
+      await push(RtcNotificationContent.eventType, {
+        'notification_type': 'notification',
+        'm.mentions': {'room': true},
+      });
+      expect(shown, hasLength(1));
+      final notification = shown.single as Map;
+      expect(notification['body'], startedIn());
+      expect(jsonDecode(notification['payload'] as String)['room_id'], roomId);
+    });
+
+    test('the legacy call.notify reads the same', () async {
+      await push(CallEventTypes.callNotify, {'notify_type': 'notify'});
+      expect((shown.single as Map)['body'], startedIn());
+    });
+
+    test('a ring is not shown as a started call', () async {
+      await push(RtcNotificationContent.eventType, {
+        'notification_type': 'ring',
+      });
+      expect(shown, isEmpty);
+    });
   });
 
   test('a text message shows a notification', () async {

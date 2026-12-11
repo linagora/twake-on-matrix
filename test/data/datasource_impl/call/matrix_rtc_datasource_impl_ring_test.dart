@@ -1631,6 +1631,10 @@ void main() {
       'notify',
       {'set_tweak': 'sound', 'value': 'ring'},
     ];
+    const quietActions = [
+      'notify',
+      {'set_tweak': 'sound', 'value': 'default'},
+    ];
 
     const ringRule = (
       id: 'app.twake.chat.call_ring',
@@ -1642,6 +1646,41 @@ void main() {
       actions: ringActions,
       conditions: legacyConditions,
     );
+    const quietRule = (
+      id: 'app.twake.chat.call_quiet',
+      actions: quietActions,
+      conditions: [
+        {
+          'kind': 'event_match',
+          'key': 'type',
+          'pattern': 'org.matrix.msc4075.rtc.notification',
+        },
+        {
+          'kind': 'event_match',
+          'key': 'content.notification_type',
+          'pattern': 'notification',
+        },
+      ],
+    );
+    const quietLegacyRule = (
+      id: 'app.twake.chat.call_quiet_legacy',
+      actions: quietActions,
+      conditions: [
+        {
+          'kind': 'event_match',
+          'key': 'type',
+          'pattern': 'org.matrix.msc4075.call.notify',
+        },
+        {
+          'kind': 'event_match',
+          'key': 'content.notify_type',
+          'pattern': 'notify',
+        },
+      ],
+    );
+    final allIds = [
+      for (final r in [ringRule, legacyRule, quietRule, quietLegacyRule]) r.id,
+    ];
 
     PushRule rule(_RuleSpec spec) => PushRule(
       actions: spec.actions,
@@ -1651,30 +1690,33 @@ void main() {
       ruleId: spec.id,
     );
 
-    test('a session without the rules gets both, as underride rules', () async {
-      client.rules = PushRuleSet(underride: []);
+    test(
+      'a session without the rules gets all four, as underride rules',
+      () async {
+        client.rules = PushRuleSet(underride: []);
 
-      await datasource.ensureCallRingPushRules();
+        await datasource.ensureCallRingPushRules();
 
-      expect(
-        {
-          for (final r in client.pushRules)
-            r.id: {
-              'kind': r.kind,
-              'actions': r.actions,
-              'conditions': r.conditions,
-            },
-        },
-        {
-          for (final r in [ringRule, legacyRule])
-            r.id: {
-              'kind': PushRuleKind.underride,
-              'actions': r.actions,
-              'conditions': r.conditions,
-            },
-        },
-      );
-    });
+        expect(
+          {
+            for (final r in client.pushRules)
+              r.id: {
+                'kind': r.kind,
+                'actions': r.actions,
+                'conditions': r.conditions,
+              },
+          },
+          {
+            for (final r in [ringRule, legacyRule, quietRule, quietLegacyRule])
+              r.id: {
+                'kind': PushRuleKind.underride,
+                'actions': r.actions,
+                'conditions': r.conditions,
+              },
+          },
+        );
+      },
+    );
 
     test('push rules not synced yet: set once a sync brings them', () async {
       client.rules = null;
@@ -1686,10 +1728,7 @@ void main() {
       client.onSync.add(SyncUpdate(nextBatch: 'next'));
       await ensuring;
 
-      expect(client.pushRules.map((r) => r.id), [
-        'app.twake.chat.call_ring',
-        'app.twake.chat.call_ring_legacy',
-      ]);
+      expect(client.pushRules.map((r) => r.id), allIds);
     });
 
     test('push rules synced late: set all the same, however late', () {
@@ -1711,10 +1750,7 @@ void main() {
 
         expect(failure, isNull);
         expect(isDone, isTrue);
-        expect(client.pushRules.map((r) => r.id), [
-          'app.twake.chat.call_ring',
-          'app.twake.chat.call_ring_legacy',
-        ]);
+        expect(client.pushRules.map((r) => r.id), allIds);
       });
     });
 
@@ -1748,20 +1784,24 @@ void main() {
     // A rule already there belongs to whoever set it: it is never rewritten.
     final present = <String, ({List<_RuleSpec> there, List<String> added})>{
       'rules already there, as they should be, cost no request': (
-        there: [ringRule, legacyRule],
+        there: [ringRule, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
       'a rule with other actions is left as it is': (
-        there: [otherActions, legacyRule],
+        there: [otherActions, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
       'a rule with other conditions is left as it is': (
-        there: [otherConditions, legacyRule],
+        there: [otherConditions, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
-      'only the missing rule is added, the one that differs left alone': (
+      'only the missing rules are added, the one that differs left alone': (
         there: [otherActions],
-        added: [legacyRule.id],
+        added: [legacyRule.id, quietRule.id, quietLegacyRule.id],
+      ),
+      'the quiet rules are added next to the ring rules already there': (
+        there: [ringRule, legacyRule],
+        added: [quietRule.id, quietLegacyRule.id],
       ),
     };
 
