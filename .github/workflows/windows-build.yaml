@@ -34,13 +34,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # subosito/flutter-action needs unzip, which windows-latest lacks
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: "stable"
-          cache: true
-          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('**/pubspec.lock') }}"
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TOOL_CACHE/flutter"
+          echo "$RUNNER_TOOL_CACHE/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Check Flutter
+        run: flutter --version
 
       # flutter_vodozemac and super_native_extensions compile Rust through cargokit
       - name: Setup Rust
