@@ -4563,5 +4563,24 @@
   "@peerNoLongerAvailable": {
     "type": "text",
     "placeholders": {}
+  },
+  "forceUpdateTitle": "Update required",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Version {version} of Twake Chat is available. Update the app to keep using it.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Update",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
   }
 }
