@@ -18,6 +18,12 @@ class FakeAccountClient extends Fake implements Client {
 
   @override
   bool isLogged() => logged;
+
+  @override
+  Future<void>? get roomsLoading => null;
+
+  @override
+  List<Room> get rooms => const [];
 }
 
 class FakeAccountClientDataSource implements AccountClientDataSource {

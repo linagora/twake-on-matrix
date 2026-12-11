@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
@@ -18,6 +20,7 @@ void main() {
     const String editEventId = r'$edited';
     late SendTextMessageInteractor interactor;
     late MockRoom room;
+    late CachedStreamController<Event> timelineEvents;
 
     Event mediaEvent(Map<String, Object?> content) => Event(
       content: content,
@@ -79,6 +82,9 @@ void main() {
       final MockClient client = MockClient();
       when(room.client).thenReturn(client);
       when(client.commands).thenReturn({'me': (_, _) => null});
+      when(client.userID).thenReturn('@alice:example.org');
+      timelineEvents = CachedStreamController<Event>();
+      when(client.onTimelineEvent).thenReturn(timelineEvents);
       when(
         room.sendTextEvent(
           any,
@@ -428,5 +434,99 @@ void main() {
         verifyNoOtherSend();
       },
     );
+    group('while the server cannot be reached', () {
+      Event pendingEcho() => Event(
+        content: {'msgtype': MessageTypes.Text, 'body': 'pending'},
+        type: EventTypes.Message,
+        eventId: 'txn',
+        senderId: '@alice:example.org',
+        originServerTs: DateTime(2026),
+        room: room,
+        status: EventStatus.sending,
+      );
+
+      // The SDK shows the text at once, then waits for the server.
+      void whenTheServerNeverAnswers() {
+        whenSend().thenAnswer((_) {
+          timelineEvents.add(pendingEcho());
+          return Completer<String?>().future;
+        });
+      }
+
+      test('should show every part while the first one is pending', () async {
+        // Arrange
+        whenTheServerNeverAnswers();
+
+        // Act
+        unawaited(interactor.execute(room: room, text: longText));
+        await pumpEventQueue();
+
+        // Assert
+        verifyInOrder([
+          room.sendEvent(sent('abcde')),
+          room.sendEvent(sent('fghij')),
+          room.sendEvent(sent('kl')),
+        ]);
+      });
+
+      test(
+        'should show a second text while the first one is pending',
+        () async {
+          // Arrange
+          whenTheServerNeverAnswers();
+
+          // Act
+          unawaited(interactor.execute(room: room, text: 'hello'));
+          unawaited(interactor.execute(room: room, text: 'world'));
+          await pumpEventQueue();
+
+          // Assert
+          verifyInOrder([
+            room.sendEvent(sent('hello')),
+            room.sendEvent(sent('world')),
+          ]);
+        },
+      );
+
+      test('should show a text sent after a pending edit', () async {
+        // Arrange
+        whenTheServerNeverAnswers();
+
+        // Act
+        unawaited(
+          interactor.execute(room: room, text: 'fixed', editEvent: textEvent()),
+        );
+        unawaited(interactor.execute(room: room, text: 'next'));
+        await pumpEventQueue();
+
+        // Assert
+        verify(room.sendEvent(sent('next'))).called(1);
+      });
+
+      test('should complete only once the server took the text', () async {
+        // Arrange
+        final Completer<String?> server = Completer<String?>();
+        whenSend().thenAnswer((_) {
+          timelineEvents.add(pendingEcho());
+          return server.future;
+        });
+        bool isDone = false;
+
+        // Act
+        unawaited(
+          interactor.execute(room: room, text: 'hello').then((_) {
+            isDone = true;
+          }),
+        );
+        await pumpEventQueue();
+        final bool isDoneWhilePending = isDone;
+        server.complete(r'$event');
+        await pumpEventQueue();
+
+        // Assert
+        expect(isDoneWhilePending, isFalse);
+        expect(isDone, isTrue);
+      });
+    });
   });
 }

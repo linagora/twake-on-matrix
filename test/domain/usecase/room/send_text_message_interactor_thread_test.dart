@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
@@ -20,6 +24,7 @@ void main() {
 
   late SendTextMessageInteractor interactor;
   late MockRoom room;
+  late MockClient client;
 
   PostExpectation<Future<String?>> whenSend() => when(
     room.sendEvent(
@@ -62,9 +67,10 @@ void main() {
     );
     room = MockRoom();
     when(room.id).thenReturn('!room:example.org');
-    final MockClient client = MockClient();
+    client = MockClient();
     when(room.client).thenReturn(client);
     when(client.commands).thenReturn({'me': (_, _) => null});
+    when(client.onTimelineEvent).thenReturn(CachedStreamController<Event>());
     when(
       room.sendTextEvent(
         any,
@@ -172,34 +178,52 @@ void main() {
     },
   );
 
-  test('every part of a long text stays in the thread, each one following '
-      'the previous part', () async {
-    // Twelve characters, three parts of five.
-    var sent = 0;
-    whenSend().thenAnswer((_) async => '\$part${++sent}');
+  test('every part of a long text stays in the thread, following the last '
+      'event known when the send started, even while the server cannot be '
+      'reached', () async {
+    // Arrange: the SDK shows each part at once; the server never answers.
+    final CachedStreamController<Event> timelineEvents =
+        CachedStreamController<Event>();
+    when(client.onTimelineEvent).thenReturn(timelineEvents);
+    when(client.userID).thenReturn('@me:example.org');
+    whenSend().thenAnswer((invocation) {
+      timelineEvents.add(
+        Event(
+          content: {
+            'body': (invocation.positionalArguments.first as Map)['body'],
+          },
+          type: EventTypes.Message,
+          eventId: 'txid',
+          senderId: '@me:example.org',
+          originServerTs: DateTime(2026),
+          room: room,
+          status: EventStatus.sending,
+        ),
+      );
+      return Completer<String?>().future;
+    });
 
-    await interactor.execute(
-      room: room,
-      text: 'abcdefghijkl',
-      thread: const ThreadSendTarget(rootEventId: rootId, lastEventId: lastId),
+    // Act: twelve characters, three parts of five.
+    unawaited(
+      interactor.execute(
+        room: room,
+        text: 'abcdefghijkl',
+        thread: const ThreadSendTarget(
+          rootEventId: rootId,
+          lastEventId: lastId,
+        ),
+      ),
     );
+    await pumpEventQueue();
 
+    // Assert
     verifyInOrder([
-      room.sendEvent(
-        argThat(containsPair('body', 'abcde')),
-        threadRootEventId: rootId,
-        threadLastEventId: lastId,
-      ),
-      room.sendEvent(
-        argThat(containsPair('body', 'fghij')),
-        threadRootEventId: rootId,
-        threadLastEventId: r'$part1',
-      ),
-      room.sendEvent(
-        argThat(containsPair('body', 'kl')),
-        threadRootEventId: rootId,
-        threadLastEventId: r'$part2',
-      ),
+      for (final String part in ['abcde', 'fghij', 'kl'])
+        room.sendEvent(
+          argThat(containsPair('body', part)),
+          threadRootEventId: rootId,
+          threadLastEventId: lastId,
+        ),
     ]);
     verifyNoOtherSend();
   });

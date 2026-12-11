@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
@@ -138,6 +139,30 @@ extension RoomLocalEcho on Room {
     key: 'room_id',
     pattern: id,
   );
+
+  /// Starts [send] and completes once the SDK shows its message in the
+  /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
+  /// it waits for the server, and the next message must not wait with it.
+  Future<({Future<T> done})> startSend<T>(Future<T> Function() send) async {
+    final Completer<void> shown = Completer<void>();
+    final StreamSubscription<Event> echoes = client.onTimelineEvent.stream
+        .where(
+          (event) =>
+              event.roomId == id &&
+              event.senderId == client.userID &&
+              event.status.isSending,
+        )
+        .listen((_) {
+          if (!shown.isCompleted) shown.complete();
+        });
+    try {
+      final Future<T> done = send();
+      await Future.any([shown.future, done.then((_) {}, onError: (_) {})]);
+      return (done: done);
+    } finally {
+      await echoes.cancel();
+    }
+  }
 
   // A joined-room update would turn an invite into a joined room.
   Future<void> _echo(JoinedRoomUpdate update) async {

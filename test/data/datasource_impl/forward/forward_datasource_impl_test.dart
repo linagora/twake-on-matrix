@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/datasource_impl/forward/forward_datasource_impl.dart';
@@ -13,12 +17,34 @@ void main() {
   const testContent = {'msgtype': 'm.text', 'body': 'hello'};
 
   late MockClient mockClient;
+  late CachedStreamController<Event> timelineEvents;
   late ForwardDatasourceImpl datasource;
 
   setUp(() {
     mockClient = MockClient();
+    timelineEvents = CachedStreamController<Event>();
+    when(mockClient.onTimelineEvent).thenReturn(timelineEvents);
+    when(mockClient.userID).thenReturn('@me:example.com');
     datasource = ForwardDatasourceImpl(mockClient);
   });
+
+  MockRoom joinedRoom() {
+    final mockRoom = MockRoom();
+    when(mockRoom.id).thenReturn(testRoomId);
+    when(mockRoom.client).thenReturn(mockClient);
+    when(mockClient.getRoomById(testRoomId)).thenReturn(mockRoom);
+    return mockRoom;
+  }
+
+  Event echo(Room room) => Event(
+    content: testContent,
+    type: EventTypes.Message,
+    eventId: 'txid',
+    senderId: '@me:example.com',
+    originServerTs: DateTime(2026),
+    room: room,
+    status: EventStatus.sending,
+  );
 
   group('ForwardDatasourceImpl.isJoined', () {
     for (final (name, membership, expected) in [
@@ -63,8 +89,7 @@ void main() {
   group('ForwardDatasourceImpl.sendMessage', () {
     test('sendMessage_whenRoomExists_sendsTheContent', () async {
       // Arrange
-      final mockRoom = MockRoom();
-      when(mockClient.getRoomById(testRoomId)).thenReturn(mockRoom);
+      final mockRoom = joinedRoom();
       when(mockRoom.sendEvent(testContent)).thenAnswer((_) async => r'$event');
 
       // Act
@@ -87,8 +112,7 @@ void main() {
 
     test('sendMessage_whenSendFails_rethrows', () async {
       // Arrange
-      final mockRoom = MockRoom();
-      when(mockClient.getRoomById(testRoomId)).thenReturn(mockRoom);
+      final mockRoom = joinedRoom();
       when(mockRoom.sendEvent(testContent)).thenThrow(Exception('network'));
 
       // Act & Assert
@@ -98,17 +122,63 @@ void main() {
       );
     });
 
-    test('sendMessage_whenTheSdkReturnsNoEventId_throws', () async {
+    test('sendMessage_whenTheSendHasABug_doesNotLogItAsAFailure', () async {
       // Arrange
-      final mockRoom = MockRoom();
-      when(mockClient.getRoomById(testRoomId)).thenReturn(mockRoom);
-      when(mockRoom.sendEvent(testContent)).thenAnswer((_) async => null);
+      final mockRoom = joinedRoom();
+      when(mockRoom.sendEvent(testContent)).thenThrow(StateError('bug'));
+      Logs().outputEvents.clear();
 
       // Act & Assert
       await expectLater(
         datasource.sendMessage(roomId: testRoomId, content: testContent),
-        throwsA(isA<ForwardSendFailedException>()),
+        throwsStateError,
       );
+      expect(Logs().outputEvents, isEmpty);
     });
+
+    for (final (name, Future<String?> Function() done, level) in [
+      ('Refused', () async => null, Level.warning),
+      ('Throws', () async => throw Exception('network'), Level.error),
+    ]) {
+      test('sendMessage_whenTheSendIs${name}Later_logsIt', () async {
+        // Arrange
+        final mockRoom = joinedRoom();
+        when(mockRoom.sendEvent(testContent)).thenAnswer((_) {
+          timelineEvents.add(echo(mockRoom));
+          return done();
+        });
+        Logs().outputEvents.clear();
+
+        // Act
+        await datasource.sendMessage(roomId: testRoomId, content: testContent);
+        await pumpEventQueue();
+
+        // Assert
+        expect(
+          Logs().outputEvents.map((event) => (event.level, event.title)),
+          contains((
+            level,
+            'ForwardDatasourceImpl::sendMessage(): not sent in $testRoomId',
+          )),
+        );
+      });
+    }
+
+    test(
+      'sendMessage_whileTheServerCannotBeReached_completesOnceShown',
+      () async {
+        // Arrange
+        final mockRoom = joinedRoom();
+        when(mockRoom.sendEvent(testContent)).thenAnswer((_) {
+          timelineEvents.add(echo(mockRoom));
+          return Completer<String?>().future;
+        });
+
+        // Act & Assert
+        await datasource
+            .sendMessage(roomId: testRoomId, content: testContent)
+            .timeout(const Duration(seconds: 1));
+      },
+    );
   });
 }
