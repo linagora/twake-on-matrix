@@ -37,21 +37,6 @@ class ChatJumpRequest extends Equatable {
   ];
 }
 
-/// Seek/reveal context for a [ChatJumpRequest] at a timeline index.
-class ChatJumpSeekSession {
-  const ChatJumpSeekSession({
-    required this.request,
-    required this.targetIndex,
-    required this.displayIndex,
-  });
-
-  final ChatJumpRequest request;
-  final int targetIndex;
-  final int displayIndex;
-}
-
-enum _SeekPageOutcome { found, stop, continueSeek }
-
 /// The key of the row that shows [eventId]: rows are built with
 /// `GlobalObjectKey(event.eventId)`, and [GlobalObjectKey] compares with
 /// `identical`, so an equal id from elsewhere (a link, a URL query) is swapped
@@ -105,6 +90,19 @@ String? firstUnreadReceivedEventId(
       ?.eventId;
 }
 
+/// Where the row of [rowContext] sits in the scroll viewport, or null while
+/// it is not rendered: not mounted, not laid out, or kept alive off screen,
+/// where `localToGlobal` gives NaN (#3222).
+Rect? renderedRowRect(ScrollController controller, BuildContext? rowContext) {
+  final row = rowContext?.findRenderObject();
+  if (row is! RenderBox || !row.hasSize || !controller.hasClients) return null;
+  final viewport = controller.position.context.notificationContext
+      ?.findRenderObject();
+  if (viewport is! RenderBox) return null;
+  final topLeft = row.localToGlobal(Offset.zero, ancestor: viewport);
+  return topLeft.dy.isFinite ? topLeft & row.size : null;
+}
+
 /// Puts the row of [rowContext] at the top of the viewport, without animation.
 bool jumpToRowTop(ScrollController controller, BuildContext? rowContext) {
   final item = rowContext?.findRenderObject();
@@ -136,15 +134,14 @@ Future<void> scrollAndLayOut(
 /// Center-anchored `_top`/`_bottom` lists break naive `scrollToIndex` /
 /// `ensureVisible`: the row can be built (`GlobalObjectKey` present,
 /// `tagMap` hit) while `localToGlobal` is still NaN (off-screen cache).
-/// Logs showed `scrollToIndex` "succeeding" then `inViewport=false`.
 ///
 /// Strategy:
-/// 1. Load a small timeline window around the event when needed.
-/// 2. Raise [ChatController.jumpListCacheExtent] so the row builds.
-/// 3. If the row has a finite viewport position → center it.
-/// 4. Else page the viewport toward the target index until the position
-///    becomes finite (or we hit a scroll edge), then center.
-/// 5. Highlight only after the row is actually in the viewport.
+/// 1. A row already on screen is centered and tinted in place.
+/// 2. Otherwise load a small timeline window around the event when needed,
+///    and raise [ChatController.jumpListCacheExtent] so the row builds.
+/// 3. Page the viewport toward the target until the row is rendered (or a
+///    scroll edge is hit), then center it.
+/// 4. Highlight only once the row is actually on screen.
 extension ChatScrollToEventMixin on ChatController {
   GlobalObjectKey _rowKey(String eventId) =>
       messageRowKey(eventId, timeline?.events ?? const []);
@@ -197,67 +194,38 @@ extension ChatScrollToEventMixin on ChatController {
       ..sort((a, b) => b.originServerTs.compareTo(a.originServerTs));
   }
 
-  bool _isTargetRowBuilt(ChatJumpRequest request) {
-    return _rowKey(request.eventId).currentContext != null;
-  }
-
   bool get _isChatEventListReady => showsEventList;
 
-  /// Finite [localToGlobal] dy relative to the scroll viewport.
-  ///
-  /// Center-list off-screen / kept-alive rows often yield NaN here even when
-  /// the [GlobalObjectKey] exists (see TW-3222).
-  double? _targetDyInScrollViewport(ChatJumpRequest request) {
-    return _dyForEventId(request.eventId);
+  bool _isRowMounted(String eventId) =>
+      _rowKey(_albumRowEventId(eventId)).currentContext != null;
+
+  Rect? _renderedRect(String eventId) =>
+      renderedRowRect(scrollController, _rowKey(eventId).currentContext);
+
+  bool _isOnScreen(String eventId) {
+    final rect = _renderedRect(eventId);
+    return rect != null &&
+        rect.bottom > 0 &&
+        rect.top < scrollController.position.viewportDimension;
   }
 
-  double? _dyForEventId(String eventId) {
-    final itemContext = _rowKey(eventId).currentContext;
-    if (itemContext == null || !scrollController.hasClients) return null;
-
-    final itemBox = itemContext.findRenderObject() as RenderBox?;
-    final scrollBox =
-        scrollController.position.context.notificationContext
-                ?.findRenderObject()
-            as RenderBox?;
-    if (itemBox == null || scrollBox == null) return null;
-
-    final offset = itemBox.localToGlobal(Offset.zero, ancestor: scrollBox);
-    if (!offset.dy.isFinite) return null;
-    return offset.dy;
+  /// Timeline index of any rendered message.
+  int? _findRenderedTimelineIndex() {
+    final index = _sortedTimelineEvents.indexWhere(
+      (event) =>
+          renderedRowRect(
+            scrollController,
+            GlobalObjectKey(event.eventId).currentContext,
+          ) !=
+          null,
+    );
+    return index < 0 ? null : index;
   }
 
-  bool _isTargetInViewport(ChatJumpRequest request) {
-    final dy = _targetDyInScrollViewport(request);
-    if (dy == null || !scrollController.hasClients) return false;
-
-    final itemContext = _rowKey(request.eventId).currentContext!;
-    final itemBox = itemContext.findRenderObject() as RenderBox?;
-    final scrollBox =
-        scrollController.position.context.notificationContext
-                ?.findRenderObject()
-            as RenderBox?;
-    if (itemBox == null || scrollBox == null) return false;
-
-    final viewportHeight = scrollBox.size.height;
-    final itemHeight = itemBox.size.height;
-    return dy + itemHeight > 0 && dy < viewportHeight;
-  }
-
-  bool _isFastPathReady(ChatJumpSeekSession session) {
-    return _isTargetRowBuilt(session.request) &&
-        _isTargetInViewport(session.request);
-  }
-
-  /// Timeline index of any currently on-screen (finite-position) message.
-  int? _findFiniteTimelineIndex() {
-    final sorted = _sortedTimelineEvents;
-    for (var i = 0; i < sorted.length; i++) {
-      final id = sorted[i].eventId;
-      if (GlobalObjectKey(id).currentContext == null) continue;
-      if (_dyForEventId(id) != null) return i;
-    }
-    return null;
+  Future<void> _rebuildAndLayOut() async {
+    rebuildChatForJump();
+    await SchedulerBinding.instance.endOfFrame;
+    await SchedulerBinding.instance.endOfFrame;
   }
 
   Future<void> _reloadTimelineAroundEvent(ChatJumpRequest request) async {
@@ -277,7 +245,7 @@ extension ChatScrollToEventMixin on ChatController {
         });
     rebuildChatForJump();
     await loadTimelineFuture;
-    if (!mounted || !_isJumpCurrent(request)) return;
+    if (!_isJumpCurrent(request)) return;
     // ChatEventList is gated on showsEventList. Opening-room
     // `_tryRequestHistory` may still be Loading — force Success so rows
     // (and GlobalObjectKeys) can mount for the jump. A room that could not
@@ -285,182 +253,100 @@ extension ChatScrollToEventMixin on ChatController {
     if (openingChatViewStateNotifier.value is! ViewEventListFailure) {
       _updateOpeningChatViewStateNotifier(ViewEventListSuccess());
     }
-    rebuildChatForJump();
-    await SchedulerBinding.instance.endOfFrame;
-    await SchedulerBinding.instance.endOfFrame;
+    await _rebuildAndLayOut();
   }
 
-  Future<void> _raiseJumpMountCacheExtent() async {
-    if (!jumpCacheExtent.raiseForJump()) return;
-    rebuildChatForJump();
-    await SchedulerBinding.instance.endOfFrame;
-    await SchedulerBinding.instance.endOfFrame;
-  }
-
-  bool _shouldLogMountWait(int frame) {
-    if (_isChatEventListReady) return false;
-    return frame % 15 == 0;
-  }
-
-  void _logWaitingForList(ChatJumpSeekSession session) {
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] waiting '
-      'for list (openingState='
-      '${openingChatViewStateNotifier.value.runtimeType}, '
-      'timelineNull=${timeline == null})',
-    );
-  }
-
-  Future<bool> _waitOneMountFrame(ChatJumpSeekSession session) async {
-    if (!_isJumpCurrent(session.request)) return false;
-    if (!_isChatEventListReady) {
-      await SchedulerBinding.instance.endOfFrame;
-      return false;
-    }
-    if (_isTargetRowBuilt(session.request)) {
-      Logs().d(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-        'GlobalObjectKey ready '
-        '(displayIndex=${session.displayIndex}, '
-        'finiteDy=${_targetDyInScrollViewport(session.request)})',
-      );
-      return true;
-    }
-    await SchedulerBinding.instance.endOfFrame;
-    return false;
-  }
-
-  Future<bool> _waitUntilRowBuilt(ChatJumpSeekSession session) async {
+  Future<bool> _waitUntilRowBuilt(ChatJumpRequest request) async {
     for (var frame = 0; frame < _maxMountFrames; frame++) {
-      if (_shouldLogMountWait(frame)) {
-        _logWaitingForList(session);
+      if (!_isJumpCurrent(request)) return false;
+      if (_isChatEventListReady &&
+          _rowKey(request.eventId).currentContext != null) {
+        return true;
       }
-      final ready = await _waitOneMountFrame(session);
-      if (ready) return true;
-      if (!_isJumpCurrent(session.request)) return false;
+      if (!_isChatEventListReady && frame % 15 == 0) {
+        Logs().d(
+          'Chat::scrollToEventId(): [gen=${request.generation}] waiting '
+          'for list (openingState='
+          '${openingChatViewStateNotifier.value.runtimeType}, '
+          'timelineNull=${timeline == null})',
+        );
+      }
+      await SchedulerBinding.instance.endOfFrame;
     }
     Logs().w(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-      'GlobalObjectKey missing after $_maxMountFrames frames '
-      '(displayIndex=${session.displayIndex}, openingState='
+      'Chat::scrollToEventId(): [gen=${request.generation}] '
+      'GlobalObjectKey missing after $_maxMountFrames frames (openingState='
       '${openingChatViewStateNotifier.value.runtimeType})',
     );
-    return _isTargetRowBuilt(session.request);
+    return _rowKey(request.eventId).currentContext != null;
   }
 
-  bool _hasFiniteTarget(ChatJumpRequest request) {
-    return _targetDyInScrollViewport(request) != null;
-  }
-
-  /// Animates one seek page. Returns whether the target became finite.
-  /// Returns `null` when the jump should stop (scroll edge).
-  Future<bool?> _pageTowardTarget(ChatJumpSeekSession session) async {
-    final position = scrollController.position;
-    final page = position.viewportDimension * 0.85;
-    final nearest = _findFiniteTimelineIndex();
-    // No finite neighbor yet: move toward older history (typical after
-    // contextual reload parks the viewport at the live/center edge).
-    final towardOlder = nearest == null || session.targetIndex > nearest;
-    final current = scrollController.offset;
-    final raw = towardOlder ? current - page : current + page;
-    final next = raw.clamp(position.minScrollExtent, position.maxScrollExtent);
-
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] seek '
-      'towardOlder=$towardOlder nearest=$nearest '
-      'target=${session.targetIndex} offset $current → $next',
-    );
-
-    if ((next - current).abs() < 1) {
-      Logs().w(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-        'seek hit scroll edge',
-      );
-      return null;
-    }
-
-    await scrollAndLayOut(
-      scrollController,
-      next,
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.linear,
-    );
-    return _hasFiniteTarget(session.request);
-  }
-
-  Future<_SeekPageOutcome> _runSeekPage(ChatJumpSeekSession session) async {
-    if (!_isJumpCurrent(session.request) || !scrollController.hasClients) {
-      return _SeekPageOutcome.stop;
-    }
-    if (_hasFiniteTarget(session.request)) {
-      Logs().d(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-        'finite position found during seek',
-      );
-      return _SeekPageOutcome.found;
-    }
-
-    final found = await _pageTowardTarget(session);
-    if (found == null) return _SeekPageOutcome.stop;
-    if (found) return _SeekPageOutcome.found;
-    return _SeekPageOutcome.continueSeek;
-  }
-
-  Future<bool> _seekPagesUntilFinite(ChatJumpSeekSession session) async {
+  /// Pages the viewport toward the target until its row is rendered (or a
+  /// scroll edge is hit). Index 0 = newest. History is toward
+  /// [ScrollPosition.minScrollExtent] (`_handleRequestHistory`), so older
+  /// targets need a lower offset.
+  Future<bool> _seekUntilRendered(
+    ChatJumpRequest request,
+    int targetIndex,
+  ) async {
     for (var i = 0; i < _maxSeekPages; i++) {
-      final outcome = await _runSeekPage(session);
-      if (outcome == _SeekPageOutcome.found) return true;
-      if (outcome == _SeekPageOutcome.stop) {
-        return _hasFiniteTarget(session.request);
+      if (_renderedRect(request.eventId) != null) return true;
+      if (!_isJumpCurrent(request) || !scrollController.hasClients) {
+        return false;
       }
+      final position = scrollController.position;
+      final nearest = _findRenderedTimelineIndex();
+      // No rendered neighbor yet: move toward older history (typical after
+      // contextual reload parks the viewport at the live/center edge).
+      final towardOlder = nearest == null || targetIndex > nearest;
+      final page = position.viewportDimension * 0.85;
+      final current = scrollController.offset;
+      final next = (towardOlder ? current - page : current + page).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      );
+      Logs().d(
+        'Chat::scrollToEventId(): [gen=${request.generation}] seek '
+        'towardOlder=$towardOlder nearest=$nearest '
+        'target=$targetIndex offset $current → $next',
+      );
+      if ((next - current).abs() < 1) {
+        Logs().w(
+          'Chat::scrollToEventId(): [gen=${request.generation}] '
+          'seek hit scroll edge',
+        );
+        break;
+      }
+      await scrollAndLayOut(
+        scrollController,
+        next,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.linear,
+      );
     }
-    return _hasFiniteTarget(session.request);
+    return _renderedRect(request.eventId) != null;
   }
 
-  /// Page the viewport toward the session target until the row has a finite
-  /// layout position (or we hit a scroll edge).
-  ///
-  /// Index 0 = newest. History is toward [ScrollPosition.minScrollExtent]
-  /// (`_handleRequestHistory`), so older targets need a lower offset.
-  Future<bool> _seekUntilFinitePosition(ChatJumpSeekSession session) async {
-    if (!scrollController.hasClients) return false;
-    if (_hasFiniteTarget(session.request)) return true;
-    return _seekPagesUntilFinite(session);
-  }
-
-  /// Center a row that already has a finite viewport position.
-  Future<void> _centerFiniteTarget(ChatJumpRequest request) async {
-    final itemBox =
-        _rowKey(request.eventId).currentContext?.findRenderObject()
-            as RenderBox?;
-    if (itemBox == null || !scrollController.hasClients) return;
-
-    final targetOffset = offsetToCenter(itemBox, scrollController.position);
-    if ((targetOffset - scrollController.offset).abs() < 1) return;
-
-    await scrollAndLayOut(
-      scrollController,
-      targetOffset,
-      duration: const Duration(milliseconds: 250),
-    );
-  }
-
-  Future<void> _tryPackageScrollFallback(ChatJumpSeekSession session) async {
+  Future<void> _tryPackageScrollFallback(
+    ChatJumpRequest request,
+    int targetIndex,
+  ) async {
     Logs().w(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] seek '
+      'Chat::scrollToEventId(): [gen=${request.generation}] seek '
       'failed — trying scrollToIndex/ensureVisible fallback',
     );
+    final displayIndex = getDisplayEventIndex(targetIndex);
     if (scrollController.hasClients &&
-        scrollController.isIndexStateInLayoutRange(session.displayIndex)) {
+        scrollController.isIndexStateInLayoutRange(displayIndex)) {
       await scrollController.scrollToIndex(
-        session.displayIndex,
+        displayIndex,
         preferPosition: AutoScrollPosition.middle,
         duration: const Duration(milliseconds: 300),
       );
     }
-    if (!_isJumpCurrent(session.request)) return;
-    final keyContext = _rowKey(session.request.eventId).currentContext;
-    if (keyContext == null || !keyContext.mounted) return;
+    if (!_isJumpCurrent(request)) return;
+    final keyContext = _rowKey(request.eventId).currentContext;
+    if (keyContext == null) return;
     await Scrollable.ensureVisible(
       keyContext,
       alignment: 0.5,
@@ -469,69 +355,59 @@ extension ChatScrollToEventMixin on ChatController {
     );
   }
 
-  Future<void> _centerIfFinite(ChatJumpSeekSession session) async {
-    if (!_hasFiniteTarget(session.request)) return;
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-      'centering finite row displayIndex=${session.displayIndex}',
+  Future<void> _centerRow(String eventId) async {
+    final row = _rowKey(eventId).currentContext?.findRenderObject();
+    if (row is! RenderBox || _renderedRect(eventId) == null) return;
+    final offset = offsetToCenter(row, scrollController.position);
+    if ((offset - scrollController.offset).abs() < 1) return;
+    await scrollAndLayOut(
+      scrollController,
+      offset,
+      duration: const Duration(milliseconds: 250),
     );
-    await _centerFiniteTarget(session.request);
   }
 
-  void _startHighlightIfNeeded(ChatJumpSeekSession session) {
-    if (!session.request.highlight) return;
-    final highlightIndex =
-        _visibleTimelineIndex(session.request) ?? session.targetIndex;
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-      'highlighting displayIndex='
-      '${getDisplayEventIndex(highlightIndex)}',
+  void _startHighlightIfNeeded(ChatJumpRequest request, int targetIndex) {
+    if (!request.highlight) return;
+    final displayIndex = getDisplayEventIndex(
+      _visibleTimelineIndex(request) ?? targetIndex,
     );
-    highlightedEventIdNotifier.value = session.request.eventId;
+    highlightedEventIdNotifier.value = request.eventId;
     // Do not await: it would keep `_isProgrammaticScrolling` true, blocking
     // same-room URL jumps (search result spam → "casino" / missed targets).
     unawaited(
       scrollController.highlight(
-        getDisplayEventIndex(highlightIndex),
+        displayIndex,
         highlightDuration: Duration.zero,
       ),
     );
   }
 
-  Future<bool> _revealMountedTarget(ChatJumpSeekSession session) async {
-    final gotFinite = await _seekUntilFinitePosition(session);
-    if (!_isJumpCurrent(session.request)) return false;
-
-    if (!gotFinite) {
-      await _tryPackageScrollFallback(session);
-    }
-
-    if (!_isJumpCurrent(session.request)) return false;
-    await _centerIfFinite(session);
-    if (!_isJumpCurrent(session.request)) return false;
-
-    final inViewport = _isTargetInViewport(session.request);
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-      'viewport check inViewport=$inViewport '
-      'displayIndex=${session.displayIndex} '
-      'dy=${_targetDyInScrollViewport(session.request)}',
-    );
-    if (!inViewport) {
+  /// Brings a mounted row on screen, centers it and tints it.
+  Future<bool> _revealRow(ChatJumpRequest request, int targetIndex) async {
+    final rendered = await _seekUntilRendered(request, targetIndex);
+    if (!_isJumpCurrent(request)) return false;
+    if (!rendered) await _tryPackageScrollFallback(request, targetIndex);
+    if (!_isJumpCurrent(request)) return false;
+    await _centerRow(request.eventId);
+    if (!_isJumpCurrent(request)) return false;
+    if (!_isOnScreen(request.eventId)) {
       Logs().w(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-        'failed to bring event ${session.request.eventId} into viewport',
+        'Chat::scrollToEventId(): [gen=${request.generation}] '
+        'failed to bring event ${request.eventId} into viewport',
       );
       return false;
     }
-
-    _startHighlightIfNeeded(session);
+    _startHighlightIfNeeded(request, targetIndex);
+    Logs().d('Chat::scrollToEventId(): [gen=${request.generation}] DONE');
     return true;
   }
 
-  Future<int?> _reloadAndResolveIndex(ChatJumpRequest request) async {
+  Future<int?> _reloadAndResolveIndex(
+    ChatJumpRequest request,
+    int? index,
+  ) async {
     final eventCount = timeline?.events.length ?? 0;
-    final index = _visibleTimelineIndex(request);
     final needsReload =
         index == null ||
         (request.allowContextualReload && eventCount > _jumpWindowMaxEvents);
@@ -545,7 +421,7 @@ extension ChatScrollToEventMixin on ChatController {
         '${request.eventId} not in live timeline '
         '(eventCount=$eventCount); skip contextual reload',
       );
-      return index;
+      return null;
     }
 
     if (client.deletedChatOf(roomId!) != null &&
@@ -558,20 +434,8 @@ extension ChatScrollToEventMixin on ChatController {
       'timeline (index=$index eventCount=$eventCount)',
     );
     await _reloadTimelineAroundEvent(request);
-    if (!_isJumpCurrent(request)) {
-      Logs().d(
-        'Chat::scrollToEventId(): [gen=${request.generation}] superseded '
-        'after reload (currentGeneration=$_scrollGeneration)',
-      );
-      return null;
-    }
-    final resolved = _visibleTimelineIndex(request);
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${request.generation}] post-reload '
-      'lookup index=$resolved '
-      '(timelineEventCount=${timeline?.events.length})',
-    );
-    return resolved;
+    if (!_isJumpCurrent(request)) return null;
+    return _visibleTimelineIndex(request);
   }
 
   Future<bool> _isDeletedTarget(String eventId) async {
@@ -583,59 +447,19 @@ extension ChatScrollToEventMixin on ChatController {
     }
   }
 
-  ChatJumpSeekSession _seekSession(ChatJumpRequest request, int timelineIndex) {
-    return ChatJumpSeekSession(
-      request: request,
-      targetIndex: timelineIndex,
-      displayIndex: getDisplayEventIndex(timelineIndex),
-    );
-  }
-
-  Future<bool> _jumpAfterMount(ChatJumpSeekSession session) async {
-    await _raiseJumpMountCacheExtent();
-    if (!_isJumpCurrent(session.request)) return false;
-
-    final built = await _waitUntilRowBuilt(session);
-    if (!_isJumpCurrent(session.request)) return false;
-    if (!built) {
-      Logs().w(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] '
-        'giving up — row never built '
-        '(displayIndex=${session.displayIndex})',
-      );
-      return false;
-    }
-
-    final succeeded = await _revealMountedTarget(session);
-    if (succeeded) {
-      Logs().d(
-        'Chat::scrollToEventId(): [gen=${session.request.generation}] DONE',
-      );
-    }
-    return succeeded;
-  }
-
   /// Opens an unread room on its first unread row (#2720).
   ///
   /// Must not hold `_isProgrammaticScrolling` or run a multi-page seek: that
   /// races "scroll to live bottom → mark read" (Patrol
   /// `UnreadBadgeClearsScenario`).
-  bool _isRowMounted(String eventId) =>
-      _rowKey(_albumRowEventId(eventId)).currentContext != null;
-
-  void _scrollToEventInLiveTimeline(ChatJumpRequest request) {
+  void _scrollToEventInLiveTimeline(String eventId) {
     final jumped = jumpToRowTop(
       scrollController,
-      _rowKey(request.eventId).currentContext,
+      _rowKey(eventId).currentContext,
     );
     Logs().d(
-      'Chat::_scrollToEventInLiveTimeline(): eventId=${request.eventId} '
-      'jumped=$jumped',
+      'Chat::_scrollToEventInLiveTimeline(): eventId=$eventId jumped=$jumped',
     );
-  }
-
-  bool _shouldUseLiveTimelineScroll(ChatJumpRequest request) {
-    return !request.highlight && !request.allowContextualReload;
   }
 
   void _claimUrlHighlight(ChatJumpRequest request) {
@@ -645,35 +469,13 @@ extension ChatScrollToEventMixin on ChatController {
     _lastHighlightedEventId = request.requestedEventId;
   }
 
-  /// Returns whether the jump brought the target into view.
-  ///
-  /// `null` means the fast path did not apply (caller should reload/seek).
-  Future<bool?> _tryRevealFastPathOrNull(ChatJumpRequest request) async {
-    final index = _visibleTimelineIndex(request);
-    Logs().d(
-      'Chat::scrollToEventId(): [gen=${request.generation}] initial '
-      'lookup index=$index '
-      '(timelineEventCount=${timeline?.events.length})',
-    );
-    if (index == null) return null;
-
-    final session = _seekSession(request, index);
-    if (!_isFastPathReady(session)) return null;
-
-    final succeeded = await _revealMountedTarget(session);
-    if (succeeded) {
-      Logs().d(
-        'Chat::scrollToEventId(): [gen=${request.generation}] DONE (fast)',
-      );
-    }
-    return succeeded;
-  }
-
   Future<bool> _performContextualJump(ChatJumpRequest request) async {
-    final fastResult = await _tryRevealFastPathOrNull(request);
-    if (fastResult != null) return fastResult;
+    final index = _visibleTimelineIndex(request);
+    if (index != null && _isOnScreen(request.eventId)) {
+      return _revealRow(request, index);
+    }
 
-    final resolved = await _reloadAndResolveIndex(request);
+    final resolved = await _reloadAndResolveIndex(request, index);
     if (!_isJumpCurrent(request)) return false;
     if (resolved == null) {
       Logs().w(
@@ -683,7 +485,9 @@ extension ChatScrollToEventMixin on ChatController {
       return false;
     }
 
-    return _jumpAfterMount(_seekSession(request, resolved));
+    if (jumpCacheExtent.raiseForJump()) await _rebuildAndLayOut();
+    if (!await _waitUntilRowBuilt(request)) return false;
+    return _revealRow(request, resolved);
   }
 
   void _finishContextualJump(ChatJumpRequest request) {
@@ -787,22 +591,13 @@ extension ChatScrollToEventMixin on ChatController {
     required bool allowContextualReload,
   }) async {
     final rowEventId = _albumRowEventId(eventId);
-    // Probe without bumping generation — live scroll must not supersede
-    // an in-flight search jump.
-    final probe = ChatJumpRequest(
-      eventId: rowEventId,
-      requestedEventId: eventId,
-      generation: _scrollGeneration,
-      highlight: highlight,
-      allowContextualReload: allowContextualReload,
-    );
-
     // Unread-divider open path: stay on the live timeline without the
-    // heavy jump machinery (cacheExtent / seek / programmatic lock).
+    // heavy jump machinery (cacheExtent / seek / programmatic lock), and
+    // without bumping the generation, which would supersede a search jump.
     // Skip physical scroll while a contextual/URL jump owns the controller.
-    if (_shouldUseLiveTimelineScroll(probe)) {
+    if (!highlight && !allowContextualReload) {
       if (_isProgrammaticScrolling) return (isCurrent: false, landed: false);
-      _scrollToEventInLiveTimeline(probe);
+      _scrollToEventInLiveTimeline(rowEventId);
       return (isCurrent: true, landed: true);
     }
 
