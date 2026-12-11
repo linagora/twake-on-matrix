@@ -16,11 +16,13 @@ import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart
 class MiniCallHost extends ConsumerWidget {
   const MiniCallHost({
     required this.navigatorKey,
+    required this.appNavigatorKey,
     required this.child,
     super.key,
   });
 
   final GlobalKey<NavigatorState> navigatorKey;
+  final GlobalKey<NavigatorState> appNavigatorKey;
   final Widget child;
 
   void _expand(String roomId, String title) {
@@ -29,14 +31,38 @@ class MiniCallHost extends ConsumerWidget {
     unawaited(CallScreen.open(context, roomId: roomId, title: title));
   }
 
+  // The app lock covers the app with a route of its own, which hides the toast.
+  Future<void> _untilTheAppShows() {
+    final context = appNavigatorKey.currentContext;
+    final route = context == null ? null : ModalRoute.of(context);
+    final covering = route?.secondaryAnimation;
+    if (route == null || route.isCurrent || covering == null) {
+      return Future.value();
+    }
+    final shown = Completer<void>();
+    void onStatus(AnimationStatus status) {
+      if (!status.isDismissed) return;
+      covering.removeStatusListener(onStatus);
+      shown.complete();
+    }
+
+    covering.addStatusListener(onStatus);
+    return shown.future;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(miniCallControllerProvider, (_, mini) {
       if (mini case MiniCallFailed(:final error)) {
-        TwakeSnackBar.show(
-          context,
-          error.describe(L10n.of(context)!),
-          kind: TwakeToastKind.error,
+        unawaited(
+          _untilTheAppShows().then((_) {
+            if (!context.mounted) return;
+            TwakeSnackBar.show(
+              context,
+              error.describe(L10n.of(context)!),
+              kind: TwakeToastKind.error,
+            );
+          }),
         );
       }
     });

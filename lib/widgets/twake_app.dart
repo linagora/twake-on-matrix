@@ -129,6 +129,7 @@ class TwakeAppState extends State<TwakeApp> {
                 child: Matrix(
                   child: MiniCallHost(
                     navigatorKey: TwakeApp.callNavigatorKey,
+                    appNavigatorKey: TwakeApp.routerKey,
                     child: IncomingCallHost(
                       navigatorKey: TwakeApp.routerKey,
                       callNavigatorKey: TwakeApp.callNavigatorKey,

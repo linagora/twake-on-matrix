@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_app_lock/flutter_app_lock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -55,7 +58,7 @@ void main() {
     }
   }
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(WidgetTester tester, {bool appLock = false}) async {
     tester.view.padding = const FakeViewPadding(top: _statusBar * 3);
     addTearDown(tester.view.resetPadding);
     await tester.pumpWidget(
@@ -67,15 +70,27 @@ void main() {
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
           // The counter sits outside the navigator, which a GlobalKey keeps.
-          builder: (context, child) => MiniCallHost(
-            navigatorKey: navigatorKey,
-            child: Column(
+          builder: (context, child) {
+            final app = Column(
               children: [
                 const _Counter(),
                 Expanded(child: child!),
               ],
-            ),
-          ),
+            );
+            return MiniCallHost(
+              navigatorKey: navigatorKey,
+              appNavigatorKey: navigatorKey,
+              child: appLock
+                  ? AppLock(
+                      builder: (_, _) => app,
+                      lockScreenBuilder: (_) =>
+                          const MaterialApp(home: Text('locked')),
+                      initiallyEnabled: false,
+                      initialBackgroundLockLatency: Duration.zero,
+                    )
+                  : app,
+            );
+          },
           home: Scaffold(
             body: Builder(
               builder: (context) => Column(
@@ -107,8 +122,11 @@ void main() {
     );
   }
 
-  Future<void> minimizeACall(WidgetTester tester) async {
-    await pumpApp(tester);
+  Future<void> minimizeACall(
+    WidgetTester tester, {
+    bool appLock = false,
+  }) async {
+    await pumpApp(tester, appLock: appLock);
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('call-start')));
@@ -280,6 +298,32 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'build_whenTheMinimizedCallFailsUnderTheAppLock_showsWhyOnUnlock',
+    (tester) async {
+      // Arrange
+      await minimizeACall(tester, appLock: true);
+      final lock = AppLock.of(tester.element(find.byKey(const Key('chats'))))!;
+      unawaited(lock.showLockScreen());
+      await settle(tester);
+      final message = L10n.of(
+        tester.element(find.byKey(const Key('chats'), skipOffstage: false)),
+      )!.callErrorConnectionFailed;
+
+      // Act
+      repository.participants.addError(const CallConnectionFailedException());
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 7));
+      final whileLocked = find.text(message, skipOffstage: false);
+      expect(whileLocked, findsNothing);
+      lock.didUnlock();
+      await settle(tester);
+
+      // Assert
+      expect(find.text(message), findsOneWidget);
+    },
+  );
 }
 
 class _Counter extends StatefulWidget {
