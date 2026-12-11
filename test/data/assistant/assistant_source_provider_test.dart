@@ -11,6 +11,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/domain/assistant/sources/assistant_source.dart';
+import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 import '../drive/support/fake_http_adapter.dart';
@@ -68,6 +69,7 @@ class _Account extends Fake implements Client {
   final Map<String, http.Response> wellKnowns;
   final Future<void>? gate;
   final asked = <Uri>[];
+  var tokenRequests = 0;
 
   @override
   String get userID => '@$name:example.com';
@@ -86,12 +88,15 @@ class _Account extends Fake implements Client {
   Future<OpenIdCredentials> requestOpenIdToken(
     String userId,
     Map<String, Object?> body,
-  ) async => OpenIdCredentials(
-    accessToken: 'token-of-$name-for-$userId',
-    tokenType: 'Bearer',
-    matrixServerName: 'example.com',
-    expiresIn: 3600,
-  );
+  ) async {
+    tokenRequests++;
+    return OpenIdCredentials(
+      accessToken: 'token-of-$name-for-$userId',
+      tokenType: 'Bearer',
+      matrixServerName: 'example.com',
+      expiresIn: 3600,
+    );
+  }
 }
 
 void main() {
@@ -141,20 +146,29 @@ void main() {
     expect(source.calls, 1);
   });
 
-  test('asks again later without an assistant or after a failure', () async {
-    final source = _Source([
-      const AssistantUnavailable(),
-      null,
-      '@bot:example.com',
-    ]);
+  test('keeps an answer without an assistant', () async {
+    final source = _Source([null, '@bot:example.com']);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [assistantSourceProvider(alice).overrideWithValue(source)],
+    );
+
+    await lookUp(container, alice);
+
+    expect(await lookUp(container, alice), isNull);
+    expect(source.calls, 1);
+  });
+
+  test('asks again after the assistant service was unavailable', () async {
+    final source = _Source([const AssistantUnavailable(), '@bot:example.com']);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [assistantSourceProvider(alice).overrideWithValue(source)],
     );
 
     await expectLater(lookUp(container, alice), throwsA(anything));
-    expect(await lookUp(container, alice), isNull);
     expect(await lookUp(container, alice), '@bot:example.com');
+    expect(source.calls, 2);
   });
 
   test('survives an answer that comes after the screen left', () async {
@@ -180,9 +194,15 @@ void main() {
     late FakeHttpAdapter adapter;
     late _Accounts accounts;
 
-    ProviderContainer containerOf(List<Client> clients) {
+    ProviderContainer containerOf(
+      List<Client> clients, {
+      List<int> statuses = const [],
+    }) {
+      final pending = [...statuses];
       adapter = FakeHttpAdapter(
-        (_) => jsonResponse({'userId': '@bot:example.com'}),
+        (_) => jsonResponse({
+          'userId': '@bot:example.com',
+        }, pending.isEmpty ? 200 : pending.removeAt(0)),
       );
       accounts = _Accounts(clients);
       return ProviderContainer.test(
@@ -207,6 +227,17 @@ void main() {
         request.headers[HttpHeaders.authorizationHeader],
         'Bearer token-of-bob-for-$bob',
       );
+    });
+
+    test('keeps the token of the account when it asks again', () async {
+      final account = _Account('bob');
+      final container = containerOf([account], statuses: [500]);
+
+      await expectLater(lookUp(container, bob), throwsA(anything));
+
+      expect(await lookUp(container, bob), '@bot:example.com');
+      expect(adapter.requests, hasLength(2));
+      expect(account.tokenRequests, 1);
     });
 
     test('reads the well-known of the server name first', () async {

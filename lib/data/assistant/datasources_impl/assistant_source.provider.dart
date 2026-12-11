@@ -22,7 +22,7 @@ Dio assistantDio(Ref ref) {
   return dio;
 }
 
-@riverpod
+@Riverpod(keepAlive: true)
 AssistantSource? assistantSource(Ref ref, String userId) {
   final client = ref.watch(
     accountClientsProvider.select(
@@ -40,13 +40,4 @@ AssistantSource? assistantSource(Ref ref, String userId) {
       request: () => client.requestOpenIdToken(userId, {}),
     ),
   );
-}
-
-@riverpod
-Future<String?> myAssistantUserId(Ref ref, String userId) async {
-  final assistantId = await ref
-      .watch(assistantSourceProvider(userId))
-      ?.myAssistantUserId();
-  if (assistantId != null && ref.mounted) ref.keepAlive();
-  return assistantId;
 }
