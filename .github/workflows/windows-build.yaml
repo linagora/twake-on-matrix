@@ -64,3 +64,27 @@ jobs:
           name: twake-chat-windows
           path: build/windows/x64/runner/Release/
           retention-days: 14
+
+      # The app must start and stay up: a crash at startup (a missing DLL, a
+      # plugin that throws) ends the process.
+      - name: Smoke test the Windows app
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path build/windows/x64/runner/Release/fluffychat.exe
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 60
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save("$PWD/windows-smoke.png")
+          if ($p.HasExited) { throw "The app exited after start, code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id
+
+      - name: Upload smoke test screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-smoke-screenshot
+          path: windows-smoke.png
+          if-no-files-found: ignore
