@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
+import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/repository/forward/forward_repository.provider.dart';
@@ -12,9 +13,11 @@ import 'package:twake_chat/domain/repository/forward/forward_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/pages/forward/forward.dart';
 import 'package:twake_chat/pages/forward/forward_saved_messages_tile.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 
@@ -27,7 +30,11 @@ class _FakeOpenSavedMessagesRoomUseCase extends Fake
   Future<String> execute({required String name}) async => '!saved:example.com';
 }
 
-@GenerateNiceMocks([MockSpec<ForwardRepository>()])
+@GenerateNiceMocks([
+  MockSpec<ForwardRepository>(),
+  MockSpec<Client>(),
+  MockSpec<Room>(),
+])
 void main() {
   const message = {'msgtype': 'm.text', 'body': 'hello'};
   const copy = {...message, 'app.twake.chat.forwarded': <String, Object?>{}};
@@ -48,6 +55,8 @@ void main() {
   Future<L10n> pumpForwardScreen(
     WidgetTester tester, {
     List<Map<String, Object?>> messages = const [message],
+    Client? client,
+    Stream<String?>? savedMessagesRoomId,
   }) async {
     await tester.pumpWidget(
       ProviderScope(
@@ -56,7 +65,11 @@ void main() {
           openSavedMessagesRoomUseCaseProvider.overrideWithValue(
             _FakeOpenSavedMessagesRoomUseCase(),
           ),
-          ...activeAccountOverrides(null),
+          if (savedMessagesRoomId != null)
+            savedMessagesRoomIdProvider.overrideWith(
+              (ref) => savedMessagesRoomId,
+            ),
+          ...activeAccountOverrides(client),
         ],
         child: MaterialApp(
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
@@ -310,4 +323,47 @@ void main() {
       mockRepository.sendMessage(roomId: '!saved:example.com', content: copy),
     ).called(1);
   });
+
+  testWidgets(
+    'savedMessages_whenASelectedRoomBecomesSavedMessages_movesItsSelection',
+    (tester) async {
+      // Arrange
+      const notesRoomId = '!notes:example.com';
+      final client = MockClient();
+      final notesRoom = MockRoom();
+      when(notesRoom.id).thenReturn(notesRoomId);
+      when(notesRoom.client).thenReturn(client);
+      when(notesRoom.membership).thenReturn(Membership.join);
+      when(notesRoom.getLocalizedDisplayname(any)).thenReturn('Notes');
+      when(notesRoom.getState(EventTypes.RoomCreate)).thenReturn(
+        Event(
+          content: {'type': NotesRoomExtension.type},
+          type: EventTypes.RoomCreate,
+          eventId: '\$create',
+          senderId: '@me:example.com',
+          originServerTs: DateTime(2026),
+          stateKey: '',
+          room: notesRoom,
+        ),
+      );
+      when(client.rooms).thenReturn([notesRoom]);
+      final savedRoomId = StreamController<String?>();
+      addTearDown(savedRoomId.close);
+      await pumpForwardScreen(
+        tester,
+        client: client,
+        savedMessagesRoomId: savedRoomId.stream,
+      );
+      screen(tester).onToggleSelectChat(notesRoomId);
+
+      // Act
+      savedRoomId.add(notesRoomId);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(screen(tester).selectedRoomIds, isEmpty);
+      expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
+      expect(find.text('Notes'), findsNothing);
+    },
+  );
 }
