@@ -22,6 +22,12 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
         if (_endOf(value) case final end?) roomId: end,
   };
 
+  @override
+  DateTime? muteEndOf(String roomId) => switch (_rooms[roomId]) {
+    {_muteUntilKey: final Object? value} => _endOf(value),
+    _ => null,
+  };
+
   static DateTime? _endOf(Object? value) =>
       value is num && value.isFinite && value > 0 && value <= 8640000000000000
       ? DateTime.fromMillisecondsSinceEpoch(value.toInt())
@@ -42,8 +48,8 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
-    if (!_hasEnd(_rooms[roomId])) return;
-    // The cache waits for the sync echo of our previous write.
+    // The server, not the cache: our last write or another client's may not
+    // have synced back yet.
     final content = await _readServerPrefs();
     if (content == null) return;
     final rooms = Map<String, Object?>.of(

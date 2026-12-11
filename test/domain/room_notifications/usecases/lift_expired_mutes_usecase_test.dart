@@ -8,10 +8,17 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   final Map<String, DateTime> ends;
   final List<String> calls = [];
   String? failingRoomId;
+  int fullReads = 0;
   void Function(String roomId)? onNotify;
 
   @override
-  Map<String, DateTime> muteEnds() => Map.of(ends);
+  Map<String, DateTime> muteEnds() {
+    fullReads++;
+    return Map.of(ends);
+  }
+
+  @override
+  DateTime? muteEndOf(String roomId) => ends[roomId];
 
   @override
   Future<void> notifyEveryMessage(String roomId) async {
@@ -80,5 +87,17 @@ void main() {
     expect(lifted, ['!a:x']);
     expect(repository.calls, ['notify !a:x', 'drop !a:x']);
     expect(repository.ends, {'!b:x': renewed});
+  });
+
+  test('reads every end once, whatever the number of rooms', () async {
+    final repository = _FakeTimedMuteRepository({
+      for (var i = 0; i < 50; i++)
+        '!room$i:x': _now.add(Duration(minutes: i + 1)),
+      '!past:x': _now.subtract(const Duration(minutes: 1)),
+    });
+
+    await LiftExpiredMutesUseCase(repository).execute(_now);
+
+    expect(repository.fullReads, 1);
   });
 }

@@ -7,9 +7,14 @@ class LiftExpiredMutesUseCase {
 
   Future<List<String>> execute(DateTime now) async {
     final lifted = <String>[];
-    for (final roomId in _repository.muteEnds().keys.toList()) {
+    final expired = [
+      for (final MapEntry(key: roomId, value: end)
+          in _repository.muteEnds().entries)
+        if (!end.isAfter(now)) roomId,
+    ];
+    for (final roomId in expired) {
       // Read again: another client may have renewed it meanwhile.
-      final end = _repository.muteEnds()[roomId];
+      final end = _repository.muteEndOf(roomId);
       if (end == null || end.isAfter(now)) continue;
       try {
         await _repository.notifyEveryMessage(roomId);
