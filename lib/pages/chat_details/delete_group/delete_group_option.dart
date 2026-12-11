@@ -68,8 +68,8 @@ class DeleteGroupOption extends ConsumerWidget {
           );
     } finally {
       if (context.mounted) TwakeDialog.hideLoadingDialog(context);
+      progress.dispose();
     }
-    progress.dispose();
     if (!context.mounted) return;
     switch (outcome) {
       case DeleteGroupOutcome.deleted:
