@@ -42,29 +42,41 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
-    final cached = _rooms[roomId];
-    if (cached is! Map || !cached.containsKey(_muteUntilKey)) return;
+    if (!_hasEnd(_rooms[roomId])) return;
     // The cache waits for the sync echo of our previous write.
-    final Map<String, Object?> content;
-    try {
-      content = await _client.getAccountData(_client.userID!, prefsType);
-    } on MatrixException catch (e) {
-      if (e.error == MatrixError.M_NOT_FOUND) return;
-      rethrow;
-    }
+    final content = await _readServerPrefs();
+    if (content == null) return;
     final rooms = Map<String, Object?>.of(
       content.tryGetMap<String, Object?>('rooms') ?? const {},
     );
     final entry = rooms[roomId];
-    if (entry is! Map || !entry.containsKey(_muteUntilKey)) return;
-    if (endingAt != null && _endOf(entry[_muteUntilKey]) != endingAt) return;
-    final kept = Map<String, Object?>.of(entry.cast<String, Object?>())
-      ..remove(_muteUntilKey);
-    kept.isEmpty ? rooms.remove(roomId) : rooms[roomId] = kept;
+    if (!_hasEnd(entry) || !_endsAt(entry, endingAt)) return;
+    _removeEnd(rooms, roomId, entry as Map);
     await _client.setAccountData(
       _client.userID!,
       prefsType,
       Map<String, Object?>.of(content)..['rooms'] = rooms,
     );
+  }
+
+  static bool _hasEnd(Object? entry) =>
+      entry is Map && entry.containsKey(_muteUntilKey);
+
+  static bool _endsAt(Object? entry, DateTime? end) =>
+      end == null || _endOf((entry as Map)[_muteUntilKey]) == end;
+
+  static void _removeEnd(Map<String, Object?> rooms, String roomId, Map entry) {
+    final kept = Map<String, Object?>.of(entry.cast<String, Object?>())
+      ..remove(_muteUntilKey);
+    kept.isEmpty ? rooms.remove(roomId) : rooms[roomId] = kept;
+  }
+
+  Future<Map<String, Object?>?> _readServerPrefs() async {
+    try {
+      return await _client.getAccountData(_client.userID!, prefsType);
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return null;
+      rethrow;
+    }
   }
 }
