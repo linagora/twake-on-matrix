@@ -70,7 +70,7 @@ jobs:
       - name: Smoke test the Windows app
         shell: pwsh
         run: |
-          $exe = Resolve-Path build/windows/x64/runner/Release/fluffychat.exe
+          $exe = Resolve-Path -LiteralPath 'build/windows/x64/runner/Release/Twake Chat.exe'
           $p = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 60
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

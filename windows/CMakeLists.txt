@@ -1,10 +1,15 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(fluffychat LANGUAGES CXX)
+project(twake_chat LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "fluffychat")
+set(BINARY_NAME "Twake Chat")
+# The Flutter tool reads the first quoted BINARY_NAME above to find the
+# executable. CMake target names cannot hold a space: the target gets a plain
+# name and its output file the name above.
+set(BINARY_OUTPUT_NAME "${BINARY_NAME}")
+set(BINARY_NAME twake_chat)
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.

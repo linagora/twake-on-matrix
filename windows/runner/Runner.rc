@@ -92,9 +92,9 @@ BEGIN
             VALUE "CompanyName", "Linagora" "\0"
             VALUE "FileDescription", "Twake Chat" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "fluffychat" "\0"
+            VALUE "InternalName", "Twake Chat" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Linagora. All rights reserved." "\0"
-            VALUE "OriginalFilename", "fluffychat.exe" "\0"
+            VALUE "OriginalFilename", "Twake Chat.exe" "\0"
             VALUE "ProductName", "Twake Chat" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
