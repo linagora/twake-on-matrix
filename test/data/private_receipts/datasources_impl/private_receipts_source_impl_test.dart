@@ -21,6 +21,7 @@ class _SyncedClient extends TwakeClient {
   String? since = 's0';
   Future<void>? loading;
   Object? echoError;
+  Future<void> Function()? beforeEchoError;
 
   @override
   Future<void>? get accountDataLoading => loading;
@@ -34,6 +35,7 @@ class _SyncedClient extends TwakeClient {
   @override
   Future<void> handleSync(SyncUpdate sync, {Direction? direction}) async {
     if (sync.nextBatch.isEmpty && echoError != null) {
+      await beforeEchoError?.call();
       throw echoError!;
     }
     return super.handleSync(sync, direction: direction);
@@ -46,6 +48,8 @@ void main() {
   late List<http.Request> requests;
   late int status;
   late Future<http.Response> Function()? answerSave;
+  late Map<String, Object?>? stored;
+  late int readStatus;
   late _SyncedClient client;
   late PrivateReceiptsSourceImpl source;
 
@@ -53,9 +57,19 @@ void main() {
     requests = [];
     status = 200;
     answerSave = null;
+    stored = null;
+    readStatus = 200;
     client = _SyncedClient(
       httpClient: http_testing.MockClient((request) async {
         requests.add(request);
+        if (request.url.path.contains('account_data')) {
+          if (request.method == 'GET') {
+            return stored != null && readStatus == 200
+                ? http.Response(jsonEncode(stored), 200)
+                : http.Response('{"errcode":"M_UNKNOWN","error":"no"}', 500);
+          }
+          stored = jsonDecode(request.body) as Map<String, Object?>;
+        }
         if (request.url.path.contains('account_data') && answerSave != null) {
           return answerSave!();
         }
@@ -243,6 +257,58 @@ void main() {
       expect(await markRead(), {'m.read.private': r'$event'});
     },
   );
+
+  test(
+    'a turn on answered after a newer synced turn off keeps it off',
+    () async {
+      await sync(false);
+      final answer = Completer<http.Response>();
+      answerSave = () => answer.future;
+      final saving = source.save(enabled: true);
+      await pumpEventQueue();
+
+      stored = {'enabled': false};
+      await sync(false);
+      answer.complete(http.Response('{}', 200));
+      await saving;
+
+      expect(await markRead(), {'m.read': r'$event'});
+    },
+  );
+
+  test(
+    'a turn on stays private when its late answer cannot be checked',
+    () async {
+      await sync(false);
+      readStatus = 500;
+      final answer = Completer<http.Response>();
+      answerSave = () => answer.future;
+      final saving = source.save(enabled: true);
+      await pumpEventQueue();
+
+      await sync(false);
+      answer.complete(http.Response('{}', 200));
+      await saving;
+
+      expect(await markRead(), {'m.read.private': r'$event'});
+    },
+  );
+
+  test('a failed echo keeps a turn off synced while the echo runs', () async {
+    await sync(false);
+    final values = <bool>[];
+    final watching = source.watch().listen(values.add);
+    await pumpEventQueue();
+    client.echoError = Exception('db');
+    client.beforeEchoError = () => sync(false);
+
+    await source.save(enabled: true);
+    await pumpEventQueue();
+
+    expect(await markRead(), {'m.read': r'$event'});
+    expect(values, [false]);
+    await watching.cancel();
+  });
 
   for (final MapEntry(key: name, value: failure)
       in <String, Future<http.Response> Function()>{

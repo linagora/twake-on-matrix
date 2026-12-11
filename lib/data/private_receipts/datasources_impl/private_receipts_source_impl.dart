@@ -54,32 +54,49 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
 
   Future<void> _store(Client client, {required bool enabled}) async {
     final content = _content.write(enabled: enabled);
-    final before = client.accountData[PrivateReceiptsContent.type];
+    var seen = client.accountData[PrivateReceiptsContent.type];
     await client.setAccountData(
       client.userID!,
       PrivateReceiptsContent.type,
       content,
     );
-    if (!enabled &&
-        !identical(client.accountData[PrivateReceiptsContent.type], before)) {
-      return;
+    var echo = content;
+    if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
+      if (!enabled) return;
+      echo = await _stored(client) ?? content;
+      seen = client.accountData[PrivateReceiptsContent.type];
     }
     try {
       await client.handleSync(
         SyncUpdate(
           nextBatch: '',
           accountData: [
-            BasicEvent(type: PrivateReceiptsContent.type, content: content),
+            BasicEvent(type: PrivateReceiptsContent.type, content: echo),
           ],
         ),
       );
     } on Exception catch (exception, stackTrace) {
       Logs().w('PrivateReceiptsSourceImpl::save', exception, stackTrace);
+      if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
+        return;
+      }
       client.accountData[PrivateReceiptsContent.type] = BasicEvent(
         type: PrivateReceiptsContent.type,
-        content: content,
+        content: echo,
       );
-      _unechoedSaves.add(enabled);
+      _unechoedSaves.add(_content.read(echo));
+    }
+  }
+
+  Future<Map<String, Object?>?> _stored(Client client) async {
+    try {
+      return await client.getAccountData(
+        client.userID!,
+        PrivateReceiptsContent.type,
+      );
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('PrivateReceiptsSourceImpl::save', exception, stackTrace);
+      return null;
     }
   }
 }
