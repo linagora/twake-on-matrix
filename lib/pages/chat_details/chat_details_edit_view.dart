@@ -375,11 +375,9 @@ class ChatDetailsEditView extends ConsumerWidget {
                 onTap: () => screen.leaveChat(context, screen.room),
               ),
               DeleteGroupOption(
-                roomId: controller.widget.roomId,
+                roomId: screen.widget.roomId,
                 groupName:
-                    controller.room?.getLocalizedDisplayname(
-                      MatrixLocals(l10n),
-                    ) ??
+                    screen.room?.getLocalizedDisplayname(MatrixLocals(l10n)) ??
                     '',
               ),
             ],
