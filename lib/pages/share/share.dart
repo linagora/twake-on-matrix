@@ -1,16 +1,14 @@
-import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/pages/share/share_view.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/mixins/search_recent_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/send_files_mixin.dart';
-import 'package:twake_chat/presentation/model/chat/chat_router_input_argument.dart';
+import 'package:twake_chat/pages/share/share_to_room.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/extension/value_notifier_extension.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 
@@ -73,51 +71,18 @@ class ShareController extends ConsumerState<Share>
       id: selectedChatNotifier.value,
       client: ref.read(matrixClientProvider),
     );
-    final shareContentList = Matrix.of(context).shareContentList;
-    final shareContent = Matrix.of(context).shareContent;
-    Logs().d('ShareController::shareTo() shareContent: $shareContent');
-    Logs().d('ShareController::shareTo() shareContentList: $shareContentList');
-    if (shareContentList.isNotEmpty) {
-      _handleShareFilesContent(room: room, shareContentList: shareContentList);
-    } else if (shareContent != null) {
-      _handleShareTextContent(room: room, textContent: shareContent);
-    }
-  }
-
-  void _handleShareTextContent({
-    required Room room,
-    Map<String, dynamic>? textContent,
-  }) {
-    if (textContent == null) return;
-    Navigator.pop(context);
-    room.sendEvent(textContent);
-    RoomRoute(roomid: room.id).go(context);
-  }
-
-  void _handleShareFilesContent({
-    required Room room,
-    required List<Map<String, dynamic>?> shareContentList,
-  }) {
-    if (shareContentList.isNotEmpty) {
-      if (shareContentList.every(
-        (content) =>
-            content?.tryGet<String>('msgtype') ==
-            TwakeEventTypes.shareFileEventType,
-      )) {
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          final fileList = shareContentList
-              .map((content) => content?.tryGet<MatrixFile>('file'))
-              .toList();
-          Matrix.of(context).clearShareContentList();
-          RoomRoute(
-            roomid: room.id,
-            $extra: ChatRouterInputArgument(
-              type: ChatRouterInputArgumentType.share,
-              data: fileList,
-            ),
-          ).go(context);
-        });
-      }
+    final matrix = Matrix.of(context);
+    final isFiles = matrix.shareContentList.isNotEmpty;
+    final isText = !isFiles && matrix.shareContent != null;
+    if (isText) Navigator.pop(context);
+    final route = shareToRoom(room, matrix);
+    if (route == null) return;
+    if (isText) {
+      route.go(context);
+    } else {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) route.go(context);
+      });
     }
   }
 

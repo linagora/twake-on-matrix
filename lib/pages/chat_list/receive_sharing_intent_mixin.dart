@@ -2,7 +2,10 @@ import 'package:app_links/app_links.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
+import 'package:twake_chat/pages/share/share_to_room.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/share_targets.dart';
+import 'package:twake_chat/utils/share_targets_channel.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
@@ -66,7 +69,25 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         return {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file};
       }),
     );
-    openSharePage();
+    await _openShare();
+  }
+
+  /// Straight to the chat picked in the system share sheet, else the picker.
+  Future<void> _openShare() async {
+    final rawId = await ShareTargetsChannel.takeShareTargetId();
+    final target = resolveShareTarget(
+      rawId,
+      matrixState.accountClients,
+      matrixState.clientOrNull,
+    );
+    if (target == null) return openSharePage();
+    if (TwakeApp.isCurrentPageIsNotRooms()) return;
+    if (target.client != matrixState.clientOrNull) {
+      await matrixState.setActiveClient(target.client);
+    }
+    final route = shareToRoom(target.room, matrixState);
+    if (route == null) return;
+    TwakeApp.router.go(route.location, extra: route.$extra);
   }
 
   void openSharePage() {
@@ -98,7 +119,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       return _processIncomingUris(text);
     }
     matrixState.shareContent = {'msgtype': 'm.text', 'body': text};
-    openSharePage();
+    unawaited(_openShare());
   }
 
   void _processIncomingUris(String? text) {

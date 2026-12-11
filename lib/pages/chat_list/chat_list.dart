@@ -300,6 +300,7 @@ class ChatListController extends ConsumerState<ChatList>
         matrixState.handleShowQrCodeDownload(_filteredRooms.isEmpty);
       });
 
+      matrixState.publishShareTargets();
       // Process cached sharing intents after first sync
       await matrixState.processCachedSharingIntents();
       await _askPersonalization();
@@ -318,6 +319,7 @@ class ChatListController extends ConsumerState<ChatList>
       matrixState.handleShowQrCodeDownload(_filteredRooms.isEmpty);
     });
 
+    matrixState.publishShareTargets();
     // Process cached sharing intents after first sync
     await matrixState.processCachedSharingIntents();
     await _askPersonalization();
