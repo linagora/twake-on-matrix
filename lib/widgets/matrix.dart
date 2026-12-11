@@ -56,6 +56,7 @@ import 'package:twake_chat/data/repository/tom_configurations_repository_impl.pr
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/account_services_providers.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/lift_expired_mutes_usecase.provider.dart';
 import 'package:twake_chat/providers/login_candidate_provider.dart';
 import 'package:twake_chat/providers/login_configuration_persister_provider.dart';
 import 'package:twake_chat/data/account/login_host.dart';
@@ -661,6 +662,23 @@ class MatrixState extends ConsumerState<Matrix>
             .cancel,
       );
     }
+    _subscriptions.keep(name, 'expiredMutes', () {
+      final liftExpiredMutes = ref.read(
+        liftExpiredMutesUseCaseProvider(currentClient),
+      );
+      var isLifting = false;
+      return currentClient.onSync.stream.listen((_) async {
+        if (isLifting) return;
+        isLifting = true;
+        try {
+          await liftExpiredMutes.execute(DateTime.now());
+        } catch (e, s) {
+          _report(e, s, 'expired mutes of $name');
+        } finally {
+          isLifting = false;
+        }
+      }).cancel;
+    });
     _subscriptions.keep(
       name,
       'uiaRequest',

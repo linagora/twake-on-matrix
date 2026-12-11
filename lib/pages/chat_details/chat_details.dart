@@ -1,4 +1,5 @@
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/clear_mute_end_usecase.provider.dart';
 import 'package:twake_chat/pages/report/report_room_mixin.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -86,15 +87,24 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
   }
 
   void onToggleNotification() async {
+    final room = this.room;
+    if (room == null) return;
+    final clearMuteEnd = ref.read(clearMuteEndUseCaseProvider(room.client));
     try {
       final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
         future: () async {
           if (muteNotifier.value == PushRuleState.notify) {
-            await room?.mute();
+            await room.mute();
             muteNotifier.value = PushRuleState.mentionsOnly;
           } else {
-            await room?.unmute();
+            await room.unmute();
             muteNotifier.value = PushRuleState.notify;
+          }
+          try {
+            await clearMuteEnd.execute(room.id);
+          } catch (e, s) {
+            // The level is saved: a stale end must not report it failed.
+            Logs().e('ChatDetailsController::onToggleNotification', e, s);
           }
         },
       );

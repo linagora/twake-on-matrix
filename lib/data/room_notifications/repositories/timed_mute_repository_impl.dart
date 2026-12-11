@@ -1,0 +1,18 @@
+import 'package:twake_chat/data/room_notifications/datasources/timed_mute_datasource.dart';
+import 'package:twake_chat/domain/room_notifications/repositories/timed_mute_repository.dart';
+
+class TimedMuteRepositoryImpl implements TimedMuteRepository {
+  const TimedMuteRepositoryImpl(this._datasource);
+
+  final TimedMuteDatasource _datasource;
+
+  @override
+  Map<String, DateTime> muteEnds() => _datasource.muteEnds();
+
+  @override
+  Future<void> notifyEveryMessage(String roomId) =>
+      _datasource.notifyEveryMessage(roomId);
+
+  @override
+  Future<void> dropMuteEnd(String roomId) => _datasource.dropMuteEnd(roomId);
+}

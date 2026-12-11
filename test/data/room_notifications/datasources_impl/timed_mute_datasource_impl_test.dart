@@ -1,0 +1,181 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/room_notifications/datasources_impl/timed_mute_datasource_impl.dart';
+
+import '../../datasource_impl/thread/thread_account.dart';
+
+const _prefsType = 'app.twake.chat.room_notification_prefs';
+const _prefsWrite = ServerRoute.put(
+  'user/$threadOwner/account_data/$_prefsType',
+);
+const _otherRoomId = '!other:example.org';
+
+late RecordingHomeserver _server;
+late ThreadAccount _account;
+late TimedMuteDatasourceImpl _datasource;
+
+Future<void> _receivePrefs(Object? content) => _account.receiveSync({
+  'account_data': {
+    'events': [
+      {'type': _prefsType, 'content': content},
+    ],
+  },
+});
+
+Future<void> _receiveMentionsOnly() => _account.receiveSync({
+  'account_data': {
+    'events': [
+      {
+        'type': 'm.push_rules',
+        'content': {
+          'global': {
+            'room': [
+              {
+                'rule_id': teamRoomId,
+                'default': false,
+                'enabled': true,
+                'actions': <Object?>[],
+              },
+            ],
+          },
+        },
+      },
+    ],
+  },
+});
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    _server = RecordingHomeserver();
+    _account = ThreadAccount(_server);
+    await _account.start();
+    _datasource = TimedMuteDatasourceImpl(_account);
+  });
+
+  group('muteEnds', () {
+    test('is empty without the account data', () {
+      expect(_datasource.muteEnds(), isEmpty);
+    });
+
+    test('reads the end of each room, in epoch milliseconds', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000, 'desktop': false},
+          _otherRoomId: {'follow_all_threads': true},
+        },
+      });
+
+      expect(_datasource.muteEnds(), {
+        teamRoomId: DateTime.fromMillisecondsSinceEpoch(1765450800000),
+      });
+    });
+
+    test('ignores malformed values', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 'tomorrow'},
+          _otherRoomId: {'mute_until': -5},
+          '!zero:example.org': {'mute_until': 0},
+          '!list:example.org': ['mute_until'],
+        },
+      });
+
+      expect(_datasource.muteEnds(), isEmpty);
+    });
+
+    test('ignores rooms that are not a map', () async {
+      await _receivePrefs({'rooms': 'nope'});
+
+      expect(_datasource.muteEnds(), isEmpty);
+    });
+  });
+
+  group('dropMuteEnd', () {
+    test('removes only the end, keeping the other keys and rooms', () async {
+      await _receivePrefs({
+        'version': 2,
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000, 'desktop': false},
+          _otherRoomId: {'mute_until': 1765450800000},
+        },
+      });
+
+      await _datasource.dropMuteEnd(teamRoomId);
+
+      expect(_server.callsTo(_prefsWrite).single.body, {
+        'version': 2,
+        'rooms': {
+          teamRoomId: {'desktop': false},
+          _otherRoomId: {'mute_until': 1765450800000},
+        },
+      });
+    });
+
+    test('removes a room left with no key', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'mute_until': 1765450800000},
+        },
+      });
+
+      await _datasource.dropMuteEnd(teamRoomId);
+
+      expect(_server.callsTo(_prefsWrite).single.body, {
+        'rooms': <String, Object?>{},
+      });
+    });
+
+    test('writes nothing when the room has no end', () async {
+      await _receivePrefs({
+        'rooms': {
+          teamRoomId: {'desktop': false},
+        },
+      });
+
+      await _datasource.dropMuteEnd(teamRoomId);
+      await _datasource.dropMuteEnd(_otherRoomId);
+
+      expect(_server.callsTo(_prefsWrite), isEmpty);
+    });
+  });
+
+  group('notifyEveryMessage', () {
+    const roomRule = ServerRoute.delete('pushrules/global/room/$teamRoomId');
+
+    setUp(() async {
+      await _account.receiveRoomState(const []);
+      await _receiveMentionsOnly();
+      expect(
+        _account.getRoomById(teamRoomId)!.pushRuleState,
+        PushRuleState.mentionsOnly,
+      );
+    });
+
+    test('removes the rule that muted the room', () async {
+      _server.answer(roomRule, {});
+
+      await _datasource.notifyEveryMessage(teamRoomId);
+
+      expect(_server.callsTo(roomRule), hasLength(1));
+    });
+
+    test('succeeds when another client already removed the rule', () async {
+      await _datasource.notifyEveryMessage(teamRoomId);
+
+      expect(_server.callsTo(roomRule), hasLength(1));
+    });
+
+    test('fails when the server is down', () async {
+      _server.fail(roomRule);
+
+      await expectLater(
+        _datasource.notifyEveryMessage(teamRoomId),
+        throwsA(isA<MatrixException>()),
+      );
+    });
+  });
+}
