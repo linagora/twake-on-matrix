@@ -1126,3 +1126,16 @@ not a bare button.
 - When no call runs, the line says the call starts with the microphone on
   and the camera off (D26), and the button stays « Start call ».
 - Joining a running call is audio-only too, like starting one.
+
+## D46. Message Markdown is read line by line, as on the web (decided by Johann, 2026-12-02)
+
+The composer turned `text` followed by a `---` or `===` line into a heading,
+and a line typed under a `> quote` joined the quote (#3296). The mobile app
+now reads the Markdown of a message as the web client does:
+
+- a line of `-` or `=` under a line of text stays text; after a blank line,
+  `---` is still a divider;
+- a line that does not start with `>` ends the quote above it;
+- headings are only the lines that start with `#`;
+- code and maths blocks are kept as written, and the other marks (bold,
+  italic, strike, lists, code, links, mentions) are unchanged.
