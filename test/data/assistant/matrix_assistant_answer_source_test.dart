@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:matrix/encryption/utils/outbound_group_session.dart';
 import 'package:matrix/matrix.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:twake_chat/data/assistant/datasources_impl/matrix_assistant_answer_source.dart';
@@ -14,8 +16,41 @@ import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart'
 
 import '../../fake_client.dart';
 import '../../lenient_database.dart';
+import 'matrix_assistant_answer_source_test.mocks.dart';
 
 const _roomId = '!assistant:example.com';
+const _transactionId = r'assistant-answer-$q1';
+
+enum _Refusal {
+  unknown(500, 'M_UNKNOWN'),
+  forbidden(403, 'M_FORBIDDEN');
+
+  const _Refusal(this.status, this.errcode);
+
+  final int status;
+  final String errcode;
+
+  http.Response get response =>
+      http.Response(jsonEncode({'errcode': errcode, 'error': 'no'}), status);
+}
+
+Future<void> _sendAnswer(
+  MatrixAssistantAnswerSource source, {
+  String roomId = _roomId,
+}) => source.send(roomId: roomId, text: 'yes', transactionId: _transactionId);
+
+Future<void> _expectNotSent(Future<void> sending) =>
+    expectLater(sending, throwsA(isA<AssistantAnswerNotSent>()));
+
+Client _clientWhoseSendThrows() {
+  final room = MockRoom();
+  when(
+    room.sendTextEvent(any, txid: anyNamed('txid')),
+  ).thenThrow(StateError('signed out while sending'));
+  final client = MockMatrixClient();
+  when(client.getRoomById(any)).thenReturn(room);
+  return client;
+}
 
 class _EncryptingDatabase extends LenientDatabase {
   @override
@@ -28,29 +63,7 @@ class _EncryptingDatabase extends LenientDatabase {
   Future<List<User>> getUsers(Room room) async => [];
 }
 
-class _BrokenRoom extends Fake implements Room {
-  @override
-  Future<String?> sendTextEvent(
-    String message, {
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    bool parseMarkdown = true,
-    bool parseCommands = true,
-    String msgtype = MessageTypes.Text,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    StringBuffer? commandStdout,
-    bool addMentions = true,
-    bool displayPendingEvent = true,
-  }) => throw StateError('signed out while sending');
-}
-
-class _ClientWithBrokenRoom extends Fake implements Client {
-  @override
-  Room? getRoomById(String id) => _BrokenRoom();
-}
-
+@GenerateNiceMocks([MockSpec<Client>(as: #MockMatrixClient), MockSpec<Room>()])
 void main() {
   late List<http.Request> sends;
   late List<http.Response> answers;
@@ -83,15 +96,8 @@ void main() {
     });
   });
 
-  Future<void> send({String text = 'yes', String roomId = _roomId}) =>
-      MatrixAssistantAnswerSource(client).send(
-        roomId: roomId,
-        text: text,
-        transactionId: r'assistant-answer-$q1',
-      );
-
-  http.Response refused(int status, String errcode) =>
-      http.Response(jsonEncode({'errcode': errcode, 'error': 'no'}), status);
+  Future<void> send({String roomId = _roomId}) =>
+      _sendAnswer(MatrixAssistantAnswerSource(client), roomId: roomId);
 
   test('sends a plain text message under the transaction id', () async {
     await send();
@@ -104,7 +110,7 @@ void main() {
       _roomId,
       'send',
       EventTypes.Message,
-      r'assistant-answer-$q1',
+      _transactionId,
     ]);
     expect(jsonDecode(sends.single.body), {
       'msgtype': MessageTypes.Text,
@@ -113,9 +119,9 @@ void main() {
   });
 
   test('a retry asks the homeserver for the same transaction', () async {
-    answers.add(refused(500, 'M_UNKNOWN'));
+    answers.add(_Refusal.unknown.response);
 
-    await expectLater(send(), throwsA(isA<AssistantAnswerNotSent>()));
+    await _expectNotSent(send());
     await send();
 
     expect(sends, hasLength(2));
@@ -123,38 +129,23 @@ void main() {
   });
 
   test('reports an answer the homeserver forbids', () async {
-    answers.add(refused(403, 'M_FORBIDDEN'));
+    answers.add(_Refusal.forbidden.response);
 
-    await expectLater(send(), throwsA(isA<AssistantAnswerNotSent>()));
+    await _expectNotSent(send());
   });
 
   test('reports a room the account does not have', () async {
-    await expectLater(
-      send(roomId: '!other:example.com'),
-      throwsA(isA<AssistantAnswerNotSent>()),
-    );
+    await _expectNotSent(send(roomId: '!other:example.com'));
     expect(sends, isEmpty);
   });
 
   test('reports an account that is signed out', () async {
-    await expectLater(
-      const MatrixAssistantAnswerSource(null).send(
-        roomId: _roomId,
-        text: 'yes',
-        transactionId: r'assistant-answer-$q1',
-      ),
-      throwsA(isA<AssistantAnswerNotSent>()),
-    );
+    await _expectNotSent(_sendAnswer(const MatrixAssistantAnswerSource(null)));
   });
 
   test('reports an error thrown while the answer is sent', () async {
-    await expectLater(
-      MatrixAssistantAnswerSource(_ClientWithBrokenRoom()).send(
-        roomId: _roomId,
-        text: 'yes',
-        transactionId: r'assistant-answer-$q1',
-      ),
-      throwsA(isA<AssistantAnswerNotSent>()),
+    await _expectNotSent(
+      _sendAnswer(MatrixAssistantAnswerSource(_clientWhoseSendThrows())),
     );
   });
 
@@ -175,7 +166,7 @@ void main() {
     final request = sends.single;
     expect(request.url.pathSegments.sublist(6), [
       EventTypes.Encrypted,
-      r'assistant-answer-$q1',
+      _transactionId,
     ]);
     expect(jsonDecode(request.body), contains('ciphertext'));
     expect(request.body, isNot(contains('yes')));
@@ -219,9 +210,9 @@ void main() {
             now: DateTime.now(),
           ) !=
           null;
-      answers.add(refused(500, 'M_UNKNOWN'));
+      answers.add(_Refusal.unknown.response);
 
-      await expectLater(send(), throwsA(isA<AssistantAnswerNotSent>()));
+      await _expectNotSent(send());
       await pumpEventQueue();
       expect(isOpen(), isTrue);
 
