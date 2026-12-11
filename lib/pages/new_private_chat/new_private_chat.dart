@@ -21,7 +21,6 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
-import 'package:twake_chat/utils/twake_snackbar.dart';
 
 class NewPrivateChat extends ConsumerStatefulWidget {
   const NewPrivateChat({super.key});
