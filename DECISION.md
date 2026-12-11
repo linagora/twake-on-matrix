@@ -1144,21 +1144,26 @@ now reads the Markdown of a message as the web client does:
 
 - **What**: a private, end-to-end encrypted room where the user is the only
   member, to write notes and forward messages to, as Telegram's Saved Messages
-  (ORG-14 « Note à soi-même » of the web research, not done on the web yet).
+  (ORG-14 « Note à soi-même »). The same room as « My notes » of the web
+  client (#4046).
 - **Created on first use**: opening it from « New chat › Saved messages », or
   forwarding to it, creates it the first time, named « Saved messages » in the
-  language of that device. Nothing is created at login.
-- **Found again**: the account data `app.twake.chat.saved_messages_room`,
-  `{ "room_id": "!…" }`, so every device reuses the same room (the web too, once
-  it reads it). Not the `m.bookmarks` room type of MSC4482: that room holds
-  pointers to other messages, this one holds real messages, and a room type
-  cannot change once the room exists.
+  language of that device, with the user's picture as its avatar. Nothing is
+  created at login.
+- **Found again**: the room type `app.twake.chat.notes` in its `m.room.create`,
+  and the account data `app.twake.chat.notes_room`, `{ "room_id": "!…" }`, both
+  shared with the web client. A stored room is used only if it has that type
+  and the user is joined. Without one, the oldest joined room of that type is
+  reused and stored. Not the `m.bookmarks` room type of MSC4482: that room
+  holds pointers to other messages, this one holds real messages, and a room
+  type cannot change once the room exists.
 - **No duplicate**: the stored id is read from the server before creating and
   again before and after storing; a room another device stored meanwhile wins.
   The one just created is left and forgotten only if its id was never stored:
   once stored, another device may already use it. Account data has no
   compare-and-swap, so two devices creating it within the same second can still
-  end with two rooms; the one not kept stays an ordinary room.
+  end with two rooms; at the next opening, the other ones are left while they
+  hold no message, and kept once they do.
 - **Left or deleted**: a stored room the user is no longer joined to is
   replaced by a new one on the next opening.
 - **In the chat list**: its own title « Saved messages » and a bookmark avatar,

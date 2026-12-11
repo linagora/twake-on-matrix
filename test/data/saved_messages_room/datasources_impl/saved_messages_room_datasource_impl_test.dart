@@ -13,8 +13,10 @@ import 'saved_messages_room_datasource_impl_test.mocks.dart';
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
 void main() {
   const type = SavedMessagesRoomDatasourceImpl.accountDataType;
+  const notesType = SavedMessagesRoomDatasourceImpl.roomType;
   const roomId = '!saved:server';
   const userId = '@me:server';
+  final avatar = Uri.parse('mxc://server/me');
 
   late MockClient client;
   late Map<String, Room> knownRooms;
@@ -22,9 +24,26 @@ void main() {
   late CachedStreamController<SyncUpdate> syncs;
   late SavedMessagesRoomDatasourceImpl datasource;
 
-  Room roomWith(Membership membership) {
+  Room roomWith(
+    Membership membership, {
+    String id = roomId,
+    String? roomType = notesType,
+    int createdAt = 0,
+  }) {
     final room = MockRoom();
+    when(room.id).thenReturn(id);
     when(room.membership).thenReturn(membership);
+    when(room.getState(EventTypes.RoomCreate)).thenReturn(
+      Event(
+        content: {'type': ?roomType},
+        type: EventTypes.RoomCreate,
+        eventId: '\$create$id',
+        senderId: userId,
+        originServerTs: DateTime.fromMillisecondsSinceEpoch(createdAt),
+        stateKey: '',
+        room: room,
+      ),
+    );
     return room;
   }
 
@@ -35,9 +54,38 @@ void main() {
     client.getAccountData(userId, type),
   ).thenAnswer((_) async => content);
 
-  void joinOnServer(Membership membership) => when(
-    client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
-  ).thenAnswer((_) async => {'membership': membership.name});
+  void joinOnServer(Membership membership, {String? roomType = notesType}) {
+    when(
+      client.getRoomStateWithKey(roomId, EventTypes.RoomCreate, ''),
+    ).thenAnswer((_) async => {'type': ?roomType});
+    when(
+      client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
+    ).thenAnswer((_) async => {'membership': membership.name});
+  }
+
+  void holdMessages(String id, {required bool hasMessage}) =>
+      when(
+        client.getRoomEvents(
+          id,
+          Direction.b,
+          limit: anyNamed('limit'),
+          filter: anyNamed('filter'),
+        ),
+      ).thenAnswer(
+        (_) async => GetRoomEventsResponse(
+          start: '',
+          chunk: [
+            if (hasMessage)
+              MatrixEvent(
+                type: EventTypes.Encrypted,
+                content: {},
+                senderId: userId,
+                eventId: '\$message',
+                originServerTs: DateTime(2026),
+              ),
+          ],
+        ),
+      );
 
   setUp(() {
     client = MockClient();
@@ -51,6 +99,10 @@ void main() {
     when(
       client.getRoomById(any),
     ).thenAnswer((call) => knownRooms[call.positionalArguments.first]);
+    when(client.rooms).thenAnswer((_) => knownRooms.values.toList());
+    when(
+      client.fetchOwnProfile(),
+    ).thenAnswer((_) async => Profile(userId: userId, avatarUrl: avatar));
     when(
       client.getAccountData(any, any),
     ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_NOT_FOUND)));
@@ -58,14 +110,17 @@ void main() {
       client.getRoomStateWithKey(any, any, any),
     ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_FORBIDDEN)));
     when(
+      client.getRoomStateWithKey(roomId, EventTypes.RoomCreate, ''),
+    ).thenAnswer((_) async => {'type': notesType});
+    when(
       client.waitForRoomInSync(any, join: anyNamed('join')),
     ).thenAnswer((_) => Completer<SyncUpdate>().future);
     when(
-      client.createGroupChat(
-        groupName: anyNamed('groupName'),
-        enableEncryption: anyNamed('enableEncryption'),
+      client.createRoom(
         preset: anyNamed('preset'),
-        waitForSync: anyNamed('waitForSync'),
+        name: anyNamed('name'),
+        creationContent: anyNamed('creationContent'),
+        initialState: anyNamed('initialState'),
       ),
     ).thenAnswer((_) async => '!new:server');
     datasource = SavedMessagesRoomDatasourceImpl(
@@ -168,6 +223,21 @@ void main() {
       },
     );
 
+    test('isUsable_whenTheSyncedRoomIsNotANotesRoom_isFalse', () async {
+      knownRooms[roomId] = roomWith(Membership.join, roomType: null);
+
+      expect(await datasource.isUsable(roomId), isFalse);
+    });
+
+    test('isUsable_whenTheServerRoomIsNotANotesRoom_isFalse', () async {
+      joinOnServer(Membership.join, roomType: 'm.space');
+
+      expect(await datasource.isUsable(roomId), isFalse);
+      verifyNever(
+        client.getRoomStateWithKey(roomId, EventTypes.RoomMember, userId),
+      );
+    });
+
     test('isUsable_whenLeftOnServer_isFalse', () async {
       joinOnServer(Membership.leave);
 
@@ -175,20 +245,133 @@ void main() {
     });
   });
 
-  test('createRoom_always_createsAnEncryptedPrivateRoomWithNoInvite', () async {
-    knownRooms['!new:server'] = roomWith(Membership.join);
+  test(
+    'createRoom_always_createsAnEncryptedPrivateNotesRoomWithMyAvatar',
+    () async {
+      knownRooms['!new:server'] = roomWith(Membership.join, id: '!new:server');
 
-    final created = await datasource.createRoom(name: 'Saved messages');
+      final created = await datasource.createRoom(name: 'Saved messages');
 
-    expect(created, '!new:server');
-    verify(
-      client.createGroupChat(
-        groupName: 'Saved messages',
-        enableEncryption: true,
-        preset: CreateRoomPreset.privateChat,
-        waitForSync: false,
+      expect(created, '!new:server');
+      final call = verify(
+        client.createRoom(
+          preset: CreateRoomPreset.privateChat,
+          name: 'Saved messages',
+          creationContent: {'type': notesType},
+          initialState: captureAnyNamed('initialState'),
+        ),
+      )..called(1);
+      final state = call.captured.single as List<StateEvent>;
+      expect(
+        {for (final event in state) event.type: event.content},
+        {
+          EventTypes.Encryption: {'algorithm': 'm.megolm.v1.aes-sha2'},
+          EventTypes.RoomAvatar: {'url': 'mxc://server/me'},
+        },
+      );
+    },
+  );
+
+  test('createRoom_withoutAProfile_createsItWithoutAvatar', () async {
+    knownRooms['!new:server'] = roomWith(Membership.join, id: '!new:server');
+    when(
+      client.fetchOwnProfile(),
+    ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_UNKNOWN)));
+
+    await datasource.createRoom(name: 'Saved messages');
+
+    final call = verify(
+      client.createRoom(
+        preset: anyNamed('preset'),
+        name: anyNamed('name'),
+        creationContent: anyNamed('creationContent'),
+        initialState: captureAnyNamed('initialState'),
       ),
-    ).called(1);
+    );
+    final state = call.captured.single as List<StateEvent>;
+    expect(state.map((event) => event.type), [EventTypes.Encryption]);
+  });
+
+  group('findOldestRoom', () {
+    test(
+      'findOldestRoom_withNotesRoomsMadeElsewhere_returnsTheOldest',
+      () async {
+        knownRooms
+          ..['!web:server'] = roomWith(
+            Membership.join,
+            id: '!web:server',
+            createdAt: 100,
+          )
+          ..['!older:server'] = roomWith(
+            Membership.join,
+            id: '!older:server',
+            createdAt: 50,
+          )
+          ..['!left:server'] = roomWith(
+            Membership.leave,
+            id: '!left:server',
+            createdAt: 10,
+          )
+          ..['!group:server'] = roomWith(
+            Membership.join,
+            id: '!group:server',
+            roomType: null,
+            createdAt: 1,
+          );
+
+        expect(await datasource.findOldestRoom(), '!older:server');
+      },
+    );
+
+    test('findOldestRoom_withoutNotesRoom_returnsNull', () async {
+      knownRooms['!group:server'] = roomWith(
+        Membership.join,
+        id: '!group:server',
+        roomType: null,
+      );
+
+      expect(await datasource.findOldestRoom(), isNull);
+    });
+  });
+
+  test(
+    'leaveEmptyDuplicates_afterARace_leavesOnlyTheEmptyOtherRooms',
+    () async {
+      knownRooms
+        ..[roomId] = roomWith(Membership.join)
+        ..['!empty:server'] = roomWith(Membership.join, id: '!empty:server')
+        ..['!written:server'] = roomWith(
+          Membership.join,
+          id: '!written:server',
+        );
+      holdMessages('!empty:server', hasMessage: false);
+      holdMessages('!written:server', hasMessage: true);
+
+      await datasource.leaveEmptyDuplicates(roomId);
+
+      verify(client.leaveRoom('!empty:server')).called(1);
+      verifyNever(client.leaveRoom('!written:server'));
+      verifyNever(client.leaveRoom(roomId));
+    },
+  );
+
+  test('leaveEmptyDuplicates_whenTheServerFails_neverThrows', () async {
+    knownRooms['!other:server'] = roomWith(
+      Membership.join,
+      id: '!other:server',
+    );
+    when(
+      client.getRoomEvents(
+        any,
+        any,
+        limit: anyNamed('limit'),
+        filter: anyNamed('filter'),
+      ),
+    ).thenAnswer((_) => Future.error(matrixError(MatrixError.M_UNKNOWN)));
+
+    await datasource.leaveEmptyDuplicates(roomId);
+
+    verifyNever(client.leaveRoom(any));
   });
 
   test('createRoom_whenTheRoomNeverSyncs_discardsItAndThrows', () async {
@@ -202,8 +385,11 @@ void main() {
     ]);
   });
 
-  test('saveRoomId_always_writesTheRoomIdUnderTheTwakeType', () async {
+  test('saveRoomId_always_writesTheRoomIdUnderTheWebKey', () async {
     await datasource.saveRoomId(roomId);
+
+    expect(type, 'app.twake.chat.notes_room');
+    expect(notesType, 'app.twake.chat.notes');
 
     verify(client.setAccountData(userId, type, {'room_id': roomId})).called(1);
   });

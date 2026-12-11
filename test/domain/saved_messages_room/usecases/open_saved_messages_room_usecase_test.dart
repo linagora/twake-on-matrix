@@ -8,6 +8,8 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
 
   String? server;
   final usableRooms = <String>{};
+  final heldRooms = <String>[];
+  final keptOverDuplicates = <String>[];
   final created = <String>[];
   final discarded = <String>[];
   final stored = <String>[];
@@ -29,6 +31,9 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   Future<bool> isUsable(String roomId) async => usableRooms.contains(roomId);
 
   @override
+  Future<String?> findOldestRoom() async => heldRooms.firstOrNull;
+
+  @override
   Future<String> createRoom({required String name}) async {
     final error = createError;
     if (error != null) throw error;
@@ -48,6 +53,10 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
 
   @override
   Future<void> discardRoom(String roomId) async => discarded.add(roomId);
+
+  @override
+  Future<void> leaveEmptyDuplicates(String keptRoomId) async =>
+      keptOverDuplicates.add(keptRoomId);
 }
 
 void main() {
@@ -69,6 +78,40 @@ void main() {
     expect(roomId, existing);
     expect(repository.created, isEmpty);
     expect(repository.stored, isEmpty);
+    expect(repository.keptOverDuplicates, [existing]);
+  });
+
+  test('execute_whenTheWebMadeARoom_reusesAndStoresIt', () async {
+    // Arrange
+    const web = '!web:server';
+    final repository = _FakeRepository()..heldRooms.addAll([web, otherDevice]);
+
+    // Act
+    final roomId = await OpenSavedMessagesRoomUseCase(
+      repository,
+    ).execute(name: name);
+
+    // Assert
+    expect(roomId, web);
+    expect(repository.created, isEmpty);
+    expect(repository.stored, [web]);
+    expect(repository.keptOverDuplicates, [web]);
+  });
+
+  test('execute_whenStoredRoomIsNotANotesRoom_reusesTheHeldOne', () async {
+    // Arrange
+    const web = '!web:server';
+    final repository = _FakeRepository(stored: existing)..heldRooms.add(web);
+
+    // Act
+    final roomId = await OpenSavedMessagesRoomUseCase(
+      repository,
+    ).execute(name: name);
+
+    // Assert
+    expect(roomId, web);
+    expect(repository.created, isEmpty);
+    expect(repository.stored, [web]);
   });
 
   test('execute_whenNoRoomIsStored_createsAndStoresOne', () async {

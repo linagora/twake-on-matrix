@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/saved_messages_room/datasources/saved_messages_room_datasource.dart';
@@ -10,8 +11,14 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     this.syncTimeout = const Duration(seconds: 10),
   });
 
-  static const accountDataType = 'app.twake.chat.saved_messages_room';
+  static const accountDataType = 'app.twake.chat.notes_room';
+  static const roomType = 'app.twake.chat.notes';
   static const _roomIdKey = 'room_id';
+  static const _typeKey = 'type';
+  static const _unknownCreation = 8640000000000000;
+  static final _messagesFilter = jsonEncode({
+    'types': [EventTypes.Message, EventTypes.Encrypted],
+  });
   static const _notAMember = {MatrixError.M_FORBIDDEN, MatrixError.M_NOT_FOUND};
 
   final Client? _client;
@@ -59,12 +66,20 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     final client = _requireClient;
     await client.roomsLoading;
     final room = client.getRoomById(roomId);
-    if (room != null) return room.membership == Membership.join;
-    if (!await _isJoinedOnServer(client, roomId)) return false;
+    if (room != null) return _isNotesRoom(room);
+    if (!await _isNotesRoomOnServer(client, roomId)) return false;
     if (client.getRoomById(roomId) == null) {
       await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
     }
-    return client.getRoomById(roomId)?.membership == Membership.join;
+    final synced = client.getRoomById(roomId);
+    return synced != null && _isNotesRoom(synced);
+  });
+
+  @override
+  Future<String?> findOldestRoom() => _guard('findOldestRoom', () async {
+    final client = _requireClient;
+    await client.roomsLoading;
+    return _heldNotesRooms(client).firstOrNull?.id;
   });
 
   @override
@@ -72,11 +87,24 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     'createRoom',
     () async {
       final client = _requireClient;
-      final roomId = await client.createGroupChat(
-        groupName: name,
-        enableEncryption: true,
+      final avatarUrl = await _ownAvatarUrl(client);
+      final roomId = await client.createRoom(
         preset: CreateRoomPreset.privateChat,
-        waitForSync: false,
+        name: name,
+        creationContent: {_typeKey: roomType},
+        initialState: [
+          StateEvent(
+            type: EventTypes.Encryption,
+            content: {
+              'algorithm': Client.supportedGroupEncryptionAlgorithms.first,
+            },
+          ),
+          if (avatarUrl != null)
+            StateEvent(
+              type: EventTypes.RoomAvatar,
+              content: {'url': avatarUrl.toString()},
+            ),
+        ],
       );
       if (client.getRoomById(roomId) != null) return roomId;
       try {
@@ -112,8 +140,70 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     }
   }
 
-  Future<bool> _isJoinedOnServer(Client client, String roomId) async {
+  @override
+  Future<void> leaveEmptyDuplicates(String keptRoomId) async {
     try {
+      final client = _requireClient;
+      for (final room in _heldNotesRooms(client)) {
+        if (room.id == keptRoomId) continue;
+        if (await _holdsAMessage(client, room.id)) continue;
+        await discardRoom(room.id);
+      }
+    } on Exception catch (exception, stackTrace) {
+      Logs().w(
+        'SavedMessagesRoomDatasourceImpl: duplicates of $keptRoomId kept',
+        exception,
+        stackTrace,
+      );
+    }
+  }
+
+  List<Room> _heldNotesRooms(Client client) {
+    final rooms = client.rooms.where(_isNotesRoom).toList();
+    rooms.sort((a, b) => _createdAt(a).compareTo(_createdAt(b)));
+    return rooms;
+  }
+
+  bool _isNotesRoom(Room room) =>
+      room.membership == Membership.join &&
+      room.getState(EventTypes.RoomCreate)?.content[_typeKey] == roomType;
+
+  int _createdAt(Room room) => switch (room.getState(EventTypes.RoomCreate)) {
+    final Event create => create.originServerTs.millisecondsSinceEpoch,
+    _ => _unknownCreation,
+  };
+
+  Future<bool> _holdsAMessage(Client client, String roomId) async {
+    final page = await client.getRoomEvents(
+      roomId,
+      Direction.b,
+      limit: 1,
+      filter: _messagesFilter,
+    );
+    return page.chunk.isNotEmpty;
+  }
+
+  Future<Uri?> _ownAvatarUrl(Client client) async {
+    try {
+      return (await client.fetchOwnProfile()).avatarUrl;
+    } on Exception catch (exception, stackTrace) {
+      Logs().w(
+        'SavedMessagesRoomDatasourceImpl: no avatar',
+        exception,
+        stackTrace,
+      );
+      return null;
+    }
+  }
+
+  Future<bool> _isNotesRoomOnServer(Client client, String roomId) async {
+    try {
+      final create = await client.getRoomStateWithKey(
+        roomId,
+        EventTypes.RoomCreate,
+        '',
+      );
+      if (create[_typeKey] != roomType) return false;
       final member = await client.getRoomStateWithKey(
         roomId,
         EventTypes.RoomMember,
