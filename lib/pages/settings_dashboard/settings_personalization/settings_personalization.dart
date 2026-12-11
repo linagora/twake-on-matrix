@@ -3,6 +3,7 @@ import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_question.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_personalization/analytics_consent_tile.dart';
 import 'package:twake_chat/pages/personalize/personalize_drawings.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -49,6 +50,7 @@ class SettingsPersonalization extends StatelessWidget {
                   ],
                 ),
               ),
+          const AnalyticsConsentTile(),
         ],
       ),
     );

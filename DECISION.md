@@ -1062,3 +1062,49 @@ not a bare button.
 - When no call runs, the line says the call starts with the microphone on
   and the camera off (D26), and the button stays « Start call ».
 - Joining a running call is audio-only too, like starting one.
+
+## D60. Anonymous usage measurement, asked once (proposed by Clément, 2026-12-10)
+
+The app measures how it is used, anonymously, to improve it, and only after a
+yes. It is the measurement of Twake Chat on the web, with the same consent.
+
+What is sent, and nothing else:
+
+- `settings_snapshot`: once per ISO week and per device (`2026-W50`, the year
+  of the Thursday; the week is kept on the device and claimed before the event
+  is queued), the display choices of D39 (density,
+  room order, search style, seen style, composer style, bubble side, text
+  size), the system (`os`: ios, android, macos, windows, linux or web) and the
+  language of the app.
+- `display_setting_changed`: the setting (snake_case) and its new value, when
+  the user changes a choice of Settings › Personalization.
+- `analytics_consent_given`: once, when the user says yes.
+
+What is never sent: message text, names, Matrix ids, room ids, contacts. The
+events carry choices only, and the server knows the user by the token alone.
+
+The consent is the account data `app.twake.chat.analytics_consent`
+(`{"granted": bool, "at": ISO date}`), the one the web client writes: the
+answer follows the user across devices, and a change made on another device
+applies at once (a no drops what waits).
+
+Once per run, after the first sync, a bottom sheet asks when the user has not
+answered: two buttons of the same weight, « Allow » and « No thanks », one tap
+each. Settings › Personalization has a switch « Usage measurement » on the same
+consent. Closing the sheet without a button stores nothing: it asks again at
+the next launch.
+
+The chain: the app posts batches (every 5 s, and when it goes to the
+background) to `POST /analytics/events` of the side service, with a Matrix
+OpenID token, then the side service publishes to twake-user-activity, which
+records in PostHog. The side service is the `app.twake.chat.side_service` of
+the well-known (or the former `assistants`), over https only: a plain http
+address is refused, as the token would travel in the clear. Without one,
+nothing is asked and nothing is sent. The body is `app` (`twake-chat`),
+`version`, `visit`, `platform` and `events`. The visit is a random UUID v4 kept
+on the device, renewed after 30 minutes without an event and forgotten by a
+no; it ties the events of one sitting together and nothing else. A batch
+already handed out when the user says no (here or on another device) is never
+posted. The body names the platform `mobile` (ios, android), `desktop`
+(macos, windows, linux) or `web`, the only values the bridge accepts. A failed
+batch is dropped, never sent again, and the app never waits on it.

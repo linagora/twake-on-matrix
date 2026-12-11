@@ -38,6 +38,12 @@ abstract class SettingKeys {
   static const String bubbleAlign = 'chat.twake.bubble_align';
   static const String textSize = 'chat.twake.text_size';
 
+  /// The usage measurement: the visit in progress (a JSON object) and the ISO
+  /// week of the last settings snapshot.
+  static const String analyticsVisit = 'chat.twake.analytics_visit';
+  static const String analyticsSnapshotWeek =
+      'chat.twake.analytics_snapshot_week';
+
   /// A call rang this device from a push: Android 14 may have shown it
   /// without the full screen.
   static const String callRingNotified = 'chat.twake.call_ring_notified';

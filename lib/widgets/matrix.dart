@@ -48,6 +48,7 @@ import 'package:twake_chat/domain/account/usecases/prune_pending_push_removals_u
 import 'package:twake_chat/domain/account/usecases/retryable_push_removals_usecase.provider.dart';
 import 'package:twake_chat/data/account/repositories/account_repository_impl.provider.dart';
 import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
+import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/providers/account_switch_coordinator.dart';
 import 'package:twake_chat/providers/account_switch_effects_provider.dart';
 import 'package:twake_chat/providers/accounts_provider.dart';
@@ -1983,6 +1984,14 @@ class MatrixState extends ConsumerState<Matrix>
     client.backgroundSync = foreground;
     client.syncPresence = foreground ? null : PresenceType.unavailable;
     backgroundPush?.clearAllNotifications();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(
+        ref
+            .read(analyticsServiceProvider.future)
+            .then((service) => service?.onBackground()),
+      );
+    }
   }
 
   Future<void> initSettings() async {

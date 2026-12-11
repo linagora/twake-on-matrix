@@ -8,6 +8,7 @@ Twake is available on Android, iOS and as a web version. Desktop versions for Wi
 *   [App Permissions](#app-permissions)
 *   [Push Notifications](#push-notifications)
 *   [Stories](#stories)
+*   [Usage measurement](#usage-measurement)
 
 ## Matrix<a id="matrix"/>
 Twake uses the Matrix protocol. This means that Twake is just a client that can be connected to any compatible matrix server. The respective data protection agreement of the server selected by the user then applies.
@@ -111,3 +112,12 @@ By default:
 - User can mute and leave story rooms
 
 The user is informed in the app that in theory all contacts can see each other in the story room. The user must give consent here. However the user is at any time able to create a group chat and invite all of their contacts to this chat in any matrix client which has the same result.
+
+## Usage measurement<a id="usage-measurement"/>
+Twake can measure how it is used, anonymously, to improve it. It is off until the user agrees: the app asks once, and nothing is sent before a yes.
+
+It sends only the display choices of the user (for example the density of the chat list), the system (iOS, Android, macOS, Windows, Linux or web) and the language of the app, once a week, and when one of these choices changes. A random identifier of the current visit (it changes after 30 minutes without activity and is erased when the user says no) groups the events of one sitting. It never sends message text, names, Matrix identifiers or contacts.
+
+The events go to the side service of the user's server, then to the Twake user activity service. The choice is kept in the Matrix account data of the user, so it is the same on the web and on every device.
+
+To turn it off, switch off "Usage measurement" in Settings > Personalization. A server without a side service gets no measurement and no question.
