@@ -227,6 +227,23 @@ void main() {
     );
   }
 
+  test(
+    'a turn on stays private when a stale turn off echo lands during its save',
+    () async {
+      await sync(false);
+      final answer = Completer<http.Response>();
+      answerSave = () => answer.future;
+      final saving = source.save(enabled: true);
+      await pumpEventQueue();
+
+      await sync(false);
+      answer.complete(http.Response('{}', 200));
+      await saving;
+
+      expect(await markRead(), {'m.read.private': r'$event'});
+    },
+  );
+
   for (final MapEntry(key: name, value: failure)
       in <String, Future<http.Response> Function()>{
         'a rate limit': () async => http.Response(

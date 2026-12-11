@@ -60,7 +60,8 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
       PrivateReceiptsContent.type,
       content,
     );
-    if (!identical(client.accountData[PrivateReceiptsContent.type], before)) {
+    if (!enabled &&
+        !identical(client.accountData[PrivateReceiptsContent.type], before)) {
       return;
     }
     try {
