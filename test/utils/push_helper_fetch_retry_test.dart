@@ -18,6 +18,7 @@ import '../fake_client.dart';
 class _FlakyEventApi extends http.BaseClient {
   final inner = FakeMatrixApi();
   int failures = 0;
+  int hangs = 0;
   bool notFound = false;
   bool notificationsHang = false;
   int eventRequests = 0;
@@ -39,6 +40,10 @@ class _FlakyEventApi extends http.BaseClient {
     eventRequests++;
     if (notFound) {
       return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
+    }
+    if (hangs > 0) {
+      hangs--;
+      return Completer<http.StreamedResponse>().future;
     }
     if (failures > 0) {
       failures--;
@@ -119,6 +124,7 @@ void main() {
     shown.clear();
     api
       ..failures = 0
+      ..hangs = 0
       ..notFound = false
       ..notificationsHang = false
       ..eventRequests = 0;
@@ -157,6 +163,22 @@ void main() {
 
     expect(api.eventRequests, 2);
     expect(shown.single['title'], 'Team chat');
+    expect(shown.single['body'], 'hello');
+  });
+
+  test('a fetch that times out is retried within the budget', () async {
+    final timing = pushFetchTiming;
+    addTearDown(() => pushFetchTiming = timing);
+    pushFetchTiming = (
+      budget: const Duration(milliseconds: 900),
+      timeout: const Duration(milliseconds: 400),
+      retryDelay: const Duration(milliseconds: 100),
+    );
+    api.hangs = 1;
+
+    await push();
+
+    expect(api.eventRequests, 2);
     expect(shown.single['body'], 'hello');
   });
 

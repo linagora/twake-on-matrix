@@ -146,7 +146,7 @@ Future<Event?> _fetchPushEvent(
           e is TimeoutException ||
           e is http.ClientException ||
           e is IOException;
-      if (!isNetworkError || elapsed.elapsed + retryDelay + timeout > budget) {
+      if (!isNetworkError || elapsed.elapsed + retryDelay >= budget) {
         rethrow;
       }
       Logs().w('[Push] Unable to fetch the event, retrying', e);
