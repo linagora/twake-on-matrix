@@ -94,5 +94,62 @@ void main() {
         });
       },
     );
+
+    test('drops the silent key so a copy rings like any new message', () {
+      final silent = BasicEvent(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': 'late news',
+          'app.twake.chat.silent': true,
+        },
+      );
+
+      expect(silent.formatContentForwards(), {
+        'msgtype': MessageTypes.Text,
+        'body': 'late news',
+      });
+      expect(silent.content['app.twake.chat.silent'], true);
+    });
+
+    test('keeps no forward mark, so a moved copy is not a forward', () {
+      final forwarded = BasicEvent(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': 'Hello',
+          'app.twake.chat.forwarded': <String, Object?>{},
+          'm.forwarded': {'room_id': '!private:example.org'},
+          'com.famedly.app.forwarded': {'sender': '@bob:example.org'},
+        },
+      );
+
+      expect(forwarded.formatContentForwards(), {
+        'msgtype': MessageTypes.Text,
+        'body': 'Hello',
+      });
+      expect(forwarded.content, contains('app.twake.chat.forwarded'));
+    });
+
+    test('drops the replacement an edited caption carries', () {
+      final editedCaption = BasicEvent(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Image,
+          'body': 'New caption',
+          'filename': 'cat.png',
+          'm.new_content': {
+            'body': 'New caption',
+            'com.famedly.app.forwarded': {'sender': '@bob:example.org'},
+          },
+        },
+      );
+
+      expect(editedCaption.formatContentForwards(), {
+        'msgtype': MessageTypes.Image,
+        'body': 'New caption',
+        'filename': 'cat.png',
+      });
+    });
   });
 }

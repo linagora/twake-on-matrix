@@ -587,32 +587,25 @@ extension LocalizedBody on Event {
     return null;
   }
 
-  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
-    if (redacted) {
-      return this;
-    }
-
-    if (!hasAggregatedEvents(timeline, RelationshipTypes.edit)) {
-      return this;
-    }
-
-    // Get all valid edit events from the original author
-    final editEvents = aggregatedEvents(timeline, RelationshipTypes.edit)
-        .where((e) => e.senderId == senderId && e.type == EventTypes.Message)
-        .toList();
-
-    if (editEvents.isEmpty) {
-      return this;
-    }
-
-    // Find the most recent edit event
-    final latestEdit = editEvents.reduce(
-      (latest, current) =>
-          current.originServerTs.millisecondsSinceEpoch >
-              latest.originServerTs.millisecondsSinceEpoch
+  Event latestVersion(Timeline timeline) {
+    if (redacted) return this;
+    final edits = aggregatedEvents(
+      timeline,
+      RelationshipTypes.edit,
+    ).where((e) => e.senderId == senderId && e.type == EventTypes.Message);
+    if (edits.isEmpty) return this;
+    return edits.reduce(
+      (latest, current) => current.originServerTs.isAfter(latest.originServerTs)
           ? current
           : latest,
     );
+  }
+
+  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
+    final latestEdit = latestVersion(timeline);
+    if (identical(latestEdit, this)) {
+      return this;
+    }
 
     final editEventJson = latestEdit.toJson();
     final editContent =

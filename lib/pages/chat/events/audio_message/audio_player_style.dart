@@ -16,9 +16,4 @@ class AudioPlayerStyle {
   static const minWaveHeight = 4.0;
 
   static const maxWaveHeight = 26.0;
-
-  static TextStyle? textInformationStyle(BuildContext context) =>
-      Theme.of(context).textTheme.bodySmall!.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      );
 }

@@ -118,6 +118,7 @@ bool isInFolder(RoomListEntry entry, UserFolder folder) {
   required UserFolder? previous,
   required Set<String> picked,
   required List<RoomListEntry> chats,
+  List<RoomListEntry> unlisted = const [],
 }) {
   final previousName = previous?.name;
   final isRenamed = previousName != null && previousName != folder.name;
@@ -137,6 +138,18 @@ bool isInFolder(RoomListEntry entry, UserFolder folder) {
       changes.add(
         FolderTagChange(roomId: chat.id, folderName: previousName, isIn: false),
       );
+    }
+  }
+  if (isRenamed) {
+    for (final chat in unlisted) {
+      if (listed.contains(chat.id) || !chat.folders.contains(previousName)) {
+        continue;
+      }
+      changes.addAll([
+        if (!isOfKind(chat))
+          FolderTagChange(roomId: chat.id, folderName: folder.name, isIn: true),
+        FolderTagChange(roomId: chat.id, folderName: previousName, isIn: false),
+      ]);
     }
   }
   return (

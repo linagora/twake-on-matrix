@@ -2,6 +2,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/media_album/entities/media_event_snapshot.dart';
 import 'package:twake_chat/domain/media_album/policy/media_batch_stamp.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/forwarded_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 
 extension EventToMediaSnapshotExtension on Event {
@@ -39,6 +40,7 @@ extension EventToMediaSnapshotExtension on Event {
             ThreadSummary.fromRoot(this) != null,
         isReply: isReplyEvent(),
         hasCaption: text.isNotEmpty && isBodyDiffersFromFilename(),
+        isForwarded: isForwarded,
         batchId: mediaBatchId,
       );
 }

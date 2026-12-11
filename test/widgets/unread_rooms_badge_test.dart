@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_navigation_icon.dart';
@@ -15,6 +16,9 @@ class _FakeClient extends Fake implements Client {
 
   @override
   final List<Room> rooms = [];
+
+  @override
+  final Map<String, BasicEvent> accountData = {};
 }
 
 class _Store extends ChangeNotifier implements ThreadUnreadAccess {
@@ -99,6 +103,34 @@ void main() {
     );
     store.counted();
     await tester.pump();
+
+    expect(_shownCount(tester), 1);
+  });
+
+  testWidgets('UnreadRoomsBadge_whenAChatIsDeleted_doesNotCountIt', (
+    tester,
+  ) async {
+    final client = _FakeClient();
+    client.accountData[deletedChatsAccountDataType] = BasicEvent(
+      type: deletedChatsAccountDataType,
+      content: {
+        '!deleted:localhost': {'before_ts': 1000},
+      },
+    );
+    for (final id in ['!deleted:localhost', '!other:localhost']) {
+      final room = Room(id: id, client: client, notificationCount: 1);
+      room.lastEvent = Event(
+        content: {'body': 'Hello', 'msgtype': MessageTypes.Text},
+        type: EventTypes.Message,
+        eventId: '\$$id',
+        senderId: '@bob:localhost',
+        originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
+        room: room,
+      );
+      client.rooms.add(room);
+    }
+
+    await _pumpBadge(tester, () => client);
 
     expect(_shownCount(tester), 1);
   });

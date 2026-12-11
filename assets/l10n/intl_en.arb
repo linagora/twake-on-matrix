@@ -2724,6 +2724,7 @@
   "matrixIdOrUsername": "Matrix Id or username",
   "waitingForResponse": "Waiting for response",
   "forwardFailed": "Failed to forward message",
+  "forwardedMessage": "Forwarded message",
   "forwardedToChats": "Forwarded to {count} chats",
   "@forwardedToChats": {
     "placeholders": {
@@ -4526,5 +4527,10 @@
     "placeholders": {
       "account": {}
     }
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
+    "type": "text",
+    "placeholders": {}
   }
 }

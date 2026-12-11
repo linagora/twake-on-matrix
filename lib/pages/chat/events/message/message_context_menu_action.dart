@@ -1,5 +1,6 @@
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
@@ -175,7 +176,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.seenBy:
         return L10n.of(context)!.seenBy;
       case MessageContextMenuAction.saveToDownload:
-        return L10n.of(context)!.saveToDownloads;
+        return PlatformInfos.isIOS
+            ? L10n.of(context)!.saveFile
+            : L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
         return L10n.of(context)!.saveToGallery;
       case MessageContextMenuAction.edit:

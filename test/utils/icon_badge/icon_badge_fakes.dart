@@ -41,6 +41,9 @@ class BadgeAccount extends RecordingThreadClient {
   final List<Room> rooms = [];
 
   @override
+  final Map<String, BasicEvent> accountData = {};
+
+  @override
   final CachedStreamController<SyncUpdate> onSync = CachedStreamController();
 
   @override

@@ -88,12 +88,12 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   }
 
   @override
-  List<RoomListEntry> getRoomListEntries() {
+  List<RoomListEntry> getRoomListEntries({bool includeDeleted = false}) {
     final client = _activeClient;
     return client == null
         ? const []
         : roomListEntriesOf(
-            client.listedRooms,
+            includeDeleted ? client.listedRoomsWithDeleted : client.listedRooms,
             directChats: client.directChats,
           );
   }

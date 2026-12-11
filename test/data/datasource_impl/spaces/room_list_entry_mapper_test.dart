@@ -401,6 +401,14 @@ void _kindDirectTests() {
         expect(kind, RoomKind.broadcast);
       });
 
+      test('whenWebBroadcast_isBroadcast', () {
+        final kind = _kindWithState(EventTypes.RoomCreate, {
+          'type': 'app.twake.chat.page',
+        });
+
+        expect(kind, RoomKind.broadcast);
+      });
+
       test('whenMembersMayNotPost_isBroadcast', () {
         final kind = _kindWithState(EventTypes.RoomPowerLevels, {
           'events_default': 50,

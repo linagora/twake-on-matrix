@@ -83,7 +83,10 @@ class MessageTime extends StatelessWidget {
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
-          TextMessageRetryButton(event: event, onRetry: onRetryTextMessage),
+          TextMessageRetryButton(
+            event: event.latestVersion(timeline),
+            onRetry: onRetryTextMessage,
+          ),
           if (showSeenIcon) ...[
             SizedBox(width: MessageTimeStyle.paddingTimeAndIcon),
             SeenByRow(
