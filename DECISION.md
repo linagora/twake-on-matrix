@@ -1137,5 +1137,5 @@ now reads the Markdown of a message as the web client does:
   `---` is still a divider;
 - a line that does not start with `>` ends the quote above it;
 - headings are only the lines that start with `#`;
-- code blocks are kept as written, and the other marks (bold, italic,
-  strike, lists, code, links, mentions) are unchanged.
+- code and maths blocks are kept as written, and the other marks (bold,
+  italic, strike, lists, code, links, mentions) are unchanged.
