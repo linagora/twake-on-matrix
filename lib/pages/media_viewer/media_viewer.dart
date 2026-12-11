@@ -106,7 +106,13 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
         (event) => event.eventId == widget.event.eventId,
       );
       currentPage.value = page;
-      pageController.jumpToPage(page);
+      // Jump once the PageView holds every page: a jump before that is
+      // corrected silently and the PageView never reports later changes back.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && pageController.hasClients) {
+          pageController.jumpToPage(page);
+        }
+      });
     } catch (e) {
       Logs().e('init media events error', e);
       return;
@@ -173,6 +179,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     // The recursive call below re-enters with the direction already marked.
     final isRoot = limit == 10;
     if (isRoot && !loadingMoreDirections.add(direction)) return;
+    final lengthBefore = mediaEvents.length;
     try {
       final room = widget.event.room;
       final mustDecrypt = room.encrypted && client!.encryptionEnabled == true;
@@ -212,7 +219,14 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     } finally {
       if (isRoot) {
         loadingMoreDirections.remove(direction);
-        if (mounted) setState(() {});
+        if (mounted) {
+          setState(() {});
+          // A load can bring a single media: refill until the margin is met.
+          final grew = mediaEvents.length > lengthBefore;
+          if (grew && _directionsToPreload().contains(direction)) {
+            loadMore(direction);
+          }
+        }
       }
     }
   }
@@ -246,13 +260,15 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
       showAppBarAndPreview.value = true;
     }
 
-    for (final direction in galleryPreloadDirections(
-      page: currentPage.value,
-      length: mediaEvents.length,
-    )) {
+    for (final direction in _directionsToPreload()) {
       loadMore(direction);
     }
   }
+
+  Set<Direction> _directionsToPreload() => galleryPreloadDirections(
+    page: currentPage.value,
+    length: mediaEvents.length,
+  );
 
   bool _isImageZoomed = false;
   bool _isPinching = false;
