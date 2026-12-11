@@ -239,6 +239,95 @@ void main() {
     });
   });
 
+  group('resolveShareTarget', () {
+    test('a compound id opens that room on the account named in it', () {
+      final room = addRoom(bob, '!r:example.org');
+
+      final found = resolveShareTarget('!r:example.org ${bob.userID}', [
+        alice,
+        bob,
+      ], alice);
+
+      expect(found?.client, same(bob));
+      expect(found?.room, same(room));
+    });
+
+    test('a compound id never falls back to another account with the room', () {
+      addRoom(alice, '!r:example.org');
+
+      expect(
+        resolveShareTarget('!r:example.org ${bob.userID}', [alice, bob], alice),
+        isNull,
+      );
+    });
+
+    test('a bare room id (iOS) opens on the active account when it has it', () {
+      final room = addRoom(alice, '!r:example.org');
+      addRoom(bob, '!r:example.org');
+
+      final found = resolveShareTarget('!r:example.org', [bob, alice], alice);
+
+      expect(found?.client, same(alice));
+      expect(found?.room, same(room));
+    });
+
+    test('a bare room id opens on the other account that has it', () {
+      final room = addRoom(bob, '!r:example.org');
+
+      final found = resolveShareTarget('!r:example.org', [alice, bob], alice);
+
+      expect(found?.client, same(bob));
+      expect(found?.room, same(room));
+    });
+
+    test('a bare room id without active account takes the first holder', () {
+      final room = addRoom(alice, '!r:example.org');
+
+      final found = resolveShareTarget('!r:example.org', [alice, bob], null);
+
+      expect(found?.room, same(room));
+    });
+
+    test('a room the account is not in any more resolves to nothing', () {
+      addRoom(alice, '!r:example.org', membership: Membership.leave);
+      addRoom(alice, '!i:example.org', membership: Membership.invite);
+
+      expect(
+        resolveShareTarget('!r:example.org ${alice.userID}', [alice], alice),
+        isNull,
+      );
+      expect(resolveShareTarget('!i:example.org', [alice], alice), isNull);
+    });
+
+    test('an unknown room resolves to nothing', () {
+      addRoom(alice, '!other:example.org');
+
+      expect(
+        resolveShareTarget('!r:example.org ${alice.userID}', [alice], alice),
+        isNull,
+      );
+      expect(resolveShareTarget('!r:example.org', [alice, bob], alice), isNull);
+    });
+
+    test('an account that is not logged in resolves to nothing', () {
+      addRoom(alice, '!r:example.org');
+
+      expect(
+        resolveShareTarget('!r:example.org @ghost:example.org', [alice], alice),
+        isNull,
+      );
+    });
+
+    test('no id, an empty id or garbage resolves to nothing', () {
+      addRoom(alice, '!r:example.org');
+
+      expect(resolveShareTarget(null, [alice], alice), isNull);
+      expect(resolveShareTarget('', [alice], alice), isNull);
+      expect(resolveShareTarget('garbage', [alice], alice), isNull);
+      expect(resolveShareTarget('!r:example.org', const [], null), isNull);
+    });
+  });
+
   group('parseShareTargetId', () {
     test('a compound id gives the room and the account', () {
       final parsed = parseShareTargetId('!room:example.org @me:example.org');

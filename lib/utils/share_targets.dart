@@ -55,3 +55,26 @@ String shareTargetId(ShareTarget target) => '${target.roomId} ${target.userId}';
   if (parts == null || !parts.first.startsWith('!')) return null;
   return (roomId: parts.first, userId: parts.length > 1 ? parts[1] : null);
 }
+
+typedef ShareTargetRoom = ({Client client, Room room});
+
+/// The joined room a share sheet target points at, on the account it names,
+/// or for a bare id (iOS) on the active account first. Null: open the picker.
+ShareTargetRoom? resolveShareTarget(
+  String? rawId,
+  Iterable<Client> clients,
+  Client? activeClient,
+) {
+  final id = parseShareTargetId(rawId);
+  if (id == null) return null;
+  final candidates = id.userId != null
+      ? clients.where((client) => client.userID == id.userId)
+      : [?activeClient, ...clients];
+  for (final client in candidates) {
+    final room = client.getRoomById(id.roomId);
+    if (room != null && room.membership == Membership.join) {
+      return (client: client, room: room);
+    }
+  }
+  return null;
+}
