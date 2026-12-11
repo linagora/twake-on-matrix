@@ -44,6 +44,12 @@ void main() {
         sqfliteFactory: databaseFactoryFfi,
       ),
     );
+    // The fake server has no sync filter route for this user.
+    ((client.httpClient as TimeoutHttpClient).inner as FakeMatrixApi)
+            .api['POST']!['/client/v3/user/${Uri.encodeComponent(client.userID!)}/filter'] =
+        (_) => {'filter_id': 'push'};
+    client.backgroundSync = false;
+    await client.oneShotSync();
     if (client.getRoomById(_roomId) == null) {
       client.rooms.add(
         Room(id: _roomId, client: client, membership: Membership.join),
@@ -221,23 +227,78 @@ void main() {
       expect(specifics(shown.single), containsPair('silent', true));
     });
 
-    test('when the room key comes after the push, the notification that '
-        'replaces the generic one is silent', () async {
-      final (:sessionId, :sessionKey, :content) = encrypt(_silent);
+    Future<void> pushWithLateKey(Map<String, Object?> clear) {
+      final (:sessionId, :sessionKey, :content) = encrypt(clear);
       onFirstShow = () async {
         await receiveKey(sessionId, sessionKey);
         await Future.delayed(const Duration(milliseconds: 50));
         client.onSync.add(SyncUpdate(nextBatch: 'key'));
       };
+      return push(
+        eventId: '\$late${counter++}',
+        type: EventTypes.Encrypted,
+        content: content,
+      );
+    }
+
+    test('when the room key comes after the push, neither the generic '
+        'notification nor the one that replaces it makes a sound', () async {
+      await pushWithLateKey(_silent);
+
+      expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
+      expect(specifics(shown.last), containsPair('silent', true));
+    });
+
+    test('when the room key comes after the push, a message alerts once it '
+        'is decrypted', () async {
+      await pushWithLateKey(_plain);
+
+      expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
+      expect(shown.last['body'], 'hello');
+      expect(specifics(shown.last), containsPair('silent', false));
+      expect(specifics(shown.last), containsPair('onlyAlertOnce', false));
+    });
+
+    test('a paused app keeps syncing until the room key comes', () async {
+      final previous = pushRoomKeyTimeout;
+      pushRoomKeyTimeout = const Duration(seconds: 2);
+      addTearDown(() => pushRoomKeyTimeout = previous);
+      final (:sessionId, :sessionKey, :content) = encrypt(_silent);
+      onFirstShow = () async {
+        await Future.delayed(const Duration(milliseconds: 300));
+        await receiveKey(sessionId, sessionKey);
+      };
 
       await push(
-        eventId: '\$late${counter++}',
+        eventId: '\$synced${counter++}',
         type: EventTypes.Encrypted,
         content: content,
       );
 
       expect(shown, hasLength(2));
+      expect(shown.last['body'], 'hello');
       expect(specifics(shown.last), containsPair('silent', true));
+    });
+
+    test('when the room key never comes, the generic notification alerts '
+        'once the wait is over', () async {
+      final previous = pushRoomKeyTimeout;
+      pushRoomKeyTimeout = const Duration(milliseconds: 200);
+      addTearDown(() => pushRoomKeyTimeout = previous);
+      final (sessionId: _, sessionKey: _, :content) = encrypt(_plain);
+
+      await push(
+        eventId: '\$undecryptable${counter++}',
+        type: EventTypes.Encrypted,
+        content: content,
+      );
+
+      expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
+      expect(shown.last['body'], shown.first['body']);
+      expect(specifics(shown.last), containsPair('silent', false));
     });
   });
 
