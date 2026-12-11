@@ -33,7 +33,6 @@ import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart
 import 'package:twake_chat/domain/contact/services/contact_sync_service.dart';
 import 'package:twake_chat/domain/contact/sources/phonebook_resolver.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';
-import 'package:twake_chat/domain/contact/services/contact_sync_service.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
 import 'package:twake_chat/data/account/login_host.dart';
