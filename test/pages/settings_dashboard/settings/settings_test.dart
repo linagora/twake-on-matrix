@@ -217,10 +217,8 @@ class _LogoutFlow {
   /// The failures the logout reported.
   final failures = <Object>[];
 
-  /// What the logout threw outside the flow. The router removes the loading
-  /// dialog with Settings, and `future_loading_dialog` then reads its own
-  /// unmounted context: a separate defect of the same race, kept here so it
-  /// does not decide the specs of the SSO sign-out.
+  /// What the logout threw outside the flow: the router removes the loading
+  /// dialog with Settings before the logout settles.
   final uncaught = <Object>[];
 
   Future<void> logOut({
@@ -476,6 +474,7 @@ void main() {
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, ['$authUrl?logout=1']);
       expect(flow.failures, isEmpty);
+      expect(flow.uncaught, isEmpty);
     });
 
     testWidgets('a login without SSO opens no browser', (tester) async {
