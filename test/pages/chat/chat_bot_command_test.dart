@@ -16,6 +16,7 @@ import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.provider.dart';
@@ -119,7 +120,11 @@ class _Room extends Room {
     String? threadLastEventId,
     bool displayPendingEvent = true,
   }) async {
-    events.add(content);
+    if (content.containsKey(BotCommandPolicy.contentKey)) {
+      events.add(content);
+    } else {
+      typed.add(content['body'] as String);
+    }
     replies.add(inReplyTo?.eventId);
     edits.add(editEventId);
     return r'$sent:example.org';
