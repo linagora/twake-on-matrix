@@ -7,6 +7,8 @@ import 'package:twake_chat/config/first_column_inner_routes.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/clear_mute_end_usecase.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/clear_mute_end_usecase.provider.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
 import 'package:twake_chat/pages/chat_list/chat_custom_slidable_action.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
@@ -241,10 +243,21 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> toggleMutedSelections() {
     final newRuleState = pushRuleState;
+    // Already at the chosen level: no write, but the user still chose it.
+    for (final room in _selectedRooms) {
+      if (room.pushRuleState == newRuleState) {
+        unawaited(
+          _clearMuteEnd(
+            ref.read(clearMuteEndUseCaseProvider(room.client)),
+            room.id,
+          ),
+        );
+      }
+    }
     return _runOptimistic([
       for (final room in _selectedRooms)
         if (room.pushRuleState != newRuleState)
-          room.pushRuleChange(newRuleState),
+          _levelChange(room, newRuleState),
     ]);
   }
 
@@ -425,10 +438,27 @@ class ChatListController extends ConsumerState<ChatList>
       _runOptimistic([room.favouriteChange(!room.isFavourite)]);
 
   Future<void> toggleMuteRoom(Room room) => _runOptimistic([
-    room.pushRuleChange(
+    _levelChange(
+      room,
       room.isMuted ? PushRuleState.notify : PushRuleState.mentionsOnly,
     ),
   ]);
+
+  OptimisticChange _levelChange(Room room, PushRuleState state) {
+    final clearMuteEnd = ref.read(clearMuteEndUseCaseProvider(room.client));
+    return room
+        .pushRuleChange(state)
+        .followedBy(() => _clearMuteEnd(clearMuteEnd, room.id));
+  }
+
+  // A failure here must not undo the level the server already took.
+  Future<void> _clearMuteEnd(ClearMuteEndUseCase clear, String roomId) async {
+    try {
+      await clear.execute(roomId);
+    } catch (e, s) {
+      Logs().e('ChatListController::_clearMuteEnd', e, s);
+    }
+  }
 
   List<ChatListSelectionActions> _getNavigationDestinations() {
     return [
