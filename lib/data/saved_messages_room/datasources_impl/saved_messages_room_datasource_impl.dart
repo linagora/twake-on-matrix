@@ -16,6 +16,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   static const _roomIdKey = 'room_id';
   static const _typeKey = 'type';
   static const _unknownCreation = 8640000000000000;
+  static const _creationGrace = Duration(minutes: 10);
   static final _messagesFilter = jsonEncode({
     'types': [EventTypes.Message, EventTypes.Encrypted],
   });
@@ -145,8 +146,8 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     try {
       final client = _requireClient;
       for (final room in _heldNotesRooms(client)) {
-        if (room.id == keptRoomId) continue;
-        if (await _holdsAMessage(client, room.id)) continue;
+        if (room.id == keptRoomId || _isFresh(room)) continue;
+        if (!await _isEmpty(client, room.id)) continue;
         await discardRoom(room.id);
       }
     } on Exception catch (exception, stackTrace) {
@@ -173,14 +174,19 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     _ => _unknownCreation,
   };
 
-  Future<bool> _holdsAMessage(Client client, String roomId) async {
+  // Another device may not have stored the room it just created yet.
+  bool _isFresh(Room room) =>
+      DateTime.now().millisecondsSinceEpoch - _createdAt(room) <
+      _creationGrace.inMilliseconds;
+
+  Future<bool> _isEmpty(Client client, String roomId) async {
     final page = await client.getRoomEvents(
       roomId,
       Direction.b,
       limit: 1,
       filter: _messagesFilter,
     );
-    return page.chunk.isNotEmpty;
+    return page.chunk.isEmpty && page.end == null;
   }
 
   Future<Uri?> _ownAvatarUrl(Client client) async {

@@ -63,7 +63,7 @@ void main() {
     ).thenAnswer((_) async => {'membership': membership.name});
   }
 
-  void holdMessages(String id, {required bool hasMessage}) =>
+  void holdMessages(String id, {required bool hasMessage, String? end}) =>
       when(
         client.getRoomEvents(
           id,
@@ -74,6 +74,7 @@ void main() {
       ).thenAnswer(
         (_) async => GetRoomEventsResponse(
           start: '',
+          end: end,
           chunk: [
             if (hasMessage)
               MatrixEvent(
@@ -352,6 +353,37 @@ void main() {
       verify(client.leaveRoom('!empty:server')).called(1);
       verifyNever(client.leaveRoom('!written:server'));
       verifyNever(client.leaveRoom(roomId));
+    },
+  );
+
+  test(
+    'leaveEmptyDuplicates_whenAnEmptyPageHasMoreHistory_keepsTheRoom',
+    () async {
+      knownRooms['!paged:server'] = roomWith(
+        Membership.join,
+        id: '!paged:server',
+      );
+      holdMessages('!paged:server', hasMessage: false, end: 't42');
+
+      await datasource.leaveEmptyDuplicates(roomId);
+
+      verifyNever(client.leaveRoom(any));
+    },
+  );
+
+  test(
+    'leaveEmptyDuplicates_whenAnotherDeviceJustCreatedIt_keepsTheRoom',
+    () async {
+      knownRooms['!fresh:server'] = roomWith(
+        Membership.join,
+        id: '!fresh:server',
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      );
+      holdMessages('!fresh:server', hasMessage: false);
+
+      await datasource.leaveEmptyDuplicates(roomId);
+
+      verifyNever(client.leaveRoom(any));
     },
   );
 
