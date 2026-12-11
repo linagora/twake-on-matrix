@@ -155,6 +155,13 @@ void main() {
         '<div data-mx-maths="x"><pre><code>x</code></pre></div><p>bonjour<br/>---</p>',
       );
     });
+
+    test('under a one-line maths block is still a divider', () {
+      expect(
+        htmlOf('\$\$x\$\$\n---'),
+        '<div data-mx-maths="x"><pre><code>x</code></pre></div><hr />',
+      );
+    });
   });
 
   group('a line under a quote', () {

@@ -108,7 +108,7 @@ class _LineReader {
         open: _paragraphQuoted == prefix.isNotEmpty,
       );
       _fence = _fenceAfter(null, block.body);
-      if (_fence == null) return false;
+      if (_fence == null && !_isMathsLine(block.body)) return false;
       _fenceQuoted = prefix.isNotEmpty;
       _fenceIndent = block.indent;
       _listIndent = block.item || block.indent > 0 ? block.indent : null;
@@ -202,6 +202,9 @@ String? _fenceAfter(String? open, String line) {
       line.trim() == marker;
   return closes ? null : open;
 }
+
+// A line that opens and closes a maths block is a block, not a paragraph.
+bool _isMathsLine(String line) => _fenceLine.firstMatch(line)?[1] == r'$$';
 
 bool _isParagraphText(String content, {required bool open}) {
   if (content.trim().isEmpty ||
