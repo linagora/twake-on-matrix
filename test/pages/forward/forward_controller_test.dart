@@ -172,10 +172,7 @@ void main() {
     // Assert
     expect(openSavedMessages.names, ['Saved']);
     verify(
-      mockRepository.sendMessage(
-        roomId: '!saved:example.com',
-        content: message,
-      ),
+      mockRepository.sendMessage(roomId: '!saved:example.com', content: copy),
     ).called(1);
     expect(
       state(),

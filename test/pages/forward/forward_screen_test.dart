@@ -307,10 +307,7 @@ void main() {
 
     // Assert
     verify(
-      mockRepository.sendMessage(
-        roomId: '!saved:example.com',
-        content: message,
-      ),
+      mockRepository.sendMessage(roomId: '!saved:example.com', content: copy),
     ).called(1);
   });
 }
