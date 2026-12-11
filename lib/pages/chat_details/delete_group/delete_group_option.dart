@@ -56,20 +56,23 @@ class DeleteGroupOption extends ConsumerWidget {
   Future<void> _run(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     final l10n = L10n.of(context)!;
-    final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: ref.read(deleteGroupControllerProvider(roomId).notifier).delete,
-    );
+    TwakeDialog.showLoadingDialog(context);
+    final DeleteGroupOutcome outcome;
+    try {
+      outcome = await ref
+          .read(deleteGroupControllerProvider(roomId).notifier)
+          .delete();
+    } finally {
+      if (context.mounted) TwakeDialog.hideLoadingDialog(context);
+    }
     if (!context.mounted) return;
-    switch (result.result) {
+    switch (outcome) {
       case DeleteGroupOutcome.deleted:
         const RoomsRoute().go(context);
       case DeleteGroupOutcome.membersNotRemoved:
         _showFailure(context, ref, l10n.deleteGroupMembersNotRemoved);
       case DeleteGroupOutcome.failed:
         _showFailure(context, ref, l10n.deleteGroupFailed);
-      case null:
-        // The loading dialog already showed the unexpected error.
-        return;
     }
   }
 

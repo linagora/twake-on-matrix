@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:twake_chat/domain/delete_group/exceptions/delete_group_exception
 import 'package:twake_chat/domain/delete_group/repositories/delete_group_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/delete_group/delete_group_option.dart';
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
@@ -138,6 +141,30 @@ void main() {
 
     // Assert
     verify(repository.kick(roomId: roomId, userId: bob)).called(1);
+    verify(repository.leaveAndForget(roomId)).called(1);
+    expect(find.text('Chat list'), findsOneWidget);
+  });
+
+  testWidgets('back_whileDeleting_keepsTheLoadingDialog', (tester) async {
+    // Arrange
+    final kick = Completer<void>();
+    when(
+      repository.kick(roomId: roomId, userId: bob),
+    ).thenAnswer((_) => kick.future);
+    await pumpOption(tester, canDelete: true);
+    await tester.tap(find.text('Delete group'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    // Act
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    // Assert
+    expect(find.byType(ProgressDialog), findsOneWidget);
+    kick.complete();
+    await tester.pumpAndSettle();
     verify(repository.leaveAndForget(roomId)).called(1);
     expect(find.text('Chat list'), findsOneWidget);
   });
