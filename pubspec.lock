@@ -1850,8 +1850,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "v0.4.4"
-      resolved-ref: "483039bf41ce4ae9ec96714e9535ae80af374461"
+      ref: ae266f3400aca0097dfd61839b96d8f3adaef787
+      resolved-ref: ae266f3400aca0097dfd61839b96d8f3adaef787
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
