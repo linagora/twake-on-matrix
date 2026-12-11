@@ -5,12 +5,12 @@ class EnsureCallRingPushRuleUseCase {
 
   final CallRepository _repository;
 
-  /// A server that refuses the rules only loses the ring sound of the push.
+  /// A server that refuses the rules only loses the push of a call.
   Future<void> execute() async {
     try {
       await _repository.ensureCallRingPushRules();
     } on Exception {
-      // Only the ring sound is lost. The data layer logs it.
+      // Only the push of a call is lost. The data layer logs it.
     }
   }
 }

@@ -37,6 +37,7 @@ struct HTTPNotificationItem: NotificationItemProxyProtocol {
     let isNeutral: Bool
     let threadRootID: String?
     var callRing: CallRing?
+    var isCallStart = false
     /// The `m.room.name` of the room of a ring, nil when it has none.
     var callRoomName: String?
 
@@ -77,10 +78,13 @@ struct NSEHTTPSession: MediaProviderProtocol {
               (event["unsigned"] as? [String: Any])?["redacted_because"] == nil else {
             return nil
         }
+        if CallRing.isCallStart(event) {
+            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender))
+        }
         if CallRing.isRingType(event["type"] as? String) {
             guard let ring = CallRing(event: event, receiverID: credentials.userId),
                   await callStillRings(ring, roomID: roomID, ringID: eventID) else { return .hidden }
-            return .item(await callRingItem(ring, roomID: roomID, eventID: eventID, sender: sender))
+            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, ring: ring))
         }
         return await notificationItem(event, roomID: roomID, eventID: eventID, sender: sender).map { .item($0) }
     }
@@ -94,8 +98,9 @@ struct NSEHTTPSession: MediaProviderProtocol {
                                         callerMembershipID: ring.callerMembershipID, receiverID: credentials.userId)
     }
 
-    /// The ring is sent in the clear (DECISION.md D21), also in an encrypted room: it holds no message.
-    private func callRingItem(_ ring: CallRing, roomID: String, eventID: String, sender: String) async -> HTTPNotificationItem {
+    /// A ring, or a call started without ringing when `ring` is nil. Both are sent in the clear (DECISION.md D21),
+    /// also in an encrypted room: they hold no message.
+    private func callItem(roomID: String, eventID: String, sender: String, ring: CallRing? = nil) async -> HTTPNotificationItem {
         async let member = state(roomID, "m.room.member", sender)
         async let avatar = state(roomID, "m.room.avatar")
         async let name = state(roomID, "m.room.name")
@@ -118,6 +123,7 @@ struct NSEHTTPSession: MediaProviderProtocol {
                                     isNeutral: false,
                                     threadRootID: nil,
                                     callRing: ring,
+                                    isCallStart: ring == nil,
                                     callRoomName: roomName)
     }
 

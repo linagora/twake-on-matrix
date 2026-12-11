@@ -15,6 +15,16 @@ abstract final class CallEventTypes {
 
   static const _prefixes = ['m.call.', 'org.matrix.call.', 'com.famedly.call.'];
 
+  /// A call started without ringing: a MatrixRTC notification that is not a
+  /// ring, legacy one included.
+  static bool isCallStarted(String type, Map<String, Object?> content) =>
+      switch (type) {
+        RtcNotificationContent.eventType =>
+          content['notification_type'] == 'notification',
+        callNotify => content['notify_type'] == 'notify',
+        _ => false,
+      };
+
   /// Call signalling and MatrixRTC events, legacy ones included.
   static bool isCallEvent(String type) =>
       type == callMember ||

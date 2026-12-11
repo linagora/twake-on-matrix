@@ -28,6 +28,11 @@ check("video intent", CallRing(event: ev(content: video), receiverID: me, now: n
 check("legacy call.notify", CallRing(event: ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "ring"]), receiverID: me, now: now) != nil)
 check("legacy key on new type ignored", CallRing(event: ev(content: ["notify_type": "ring"]), receiverID: me, now: now) == nil)
 check("isRingType", CallRing.isRingType("org.matrix.msc4075.rtc.notification") && !CallRing.isRingType("m.room.message") && !CallRing.isRingType(nil))
+check("call started without ringing", CallRing.isCallStart(ev(content: notif)))
+check("legacy call started without ringing", CallRing.isCallStart(ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "notify"])))
+check("a ring is not a call start", !CallRing.isCallStart(ev(content: ring)))
+check("call start: legacy key on new type ignored", !CallRing.isCallStart(ev(content: ["notify_type": "notify"])))
+check("call start: other type ignored", !CallRing.isCallStart(ev(type: "m.room.message", content: ["notification_type": "notification"])))
 let ringID = "$ring"
 func member(_ sender: String, device: String? = "DEV", createdMs: Int? = 1_000_000_000 - 10_000, expiresMs: Int? = 14_400_000, sentMs: Int = 1_000_000_000 - 10_000, id: String = "$join") -> [String: Any] {
     var content: [String: Any] = [:]
