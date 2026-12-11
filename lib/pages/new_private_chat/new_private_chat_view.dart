@@ -61,6 +61,7 @@ class NewPrivateChatView extends StatelessWidget {
                   goToNewGroupChat: () => controller.goToNewGroupChat(context),
                   goToNewFeed: () => controller.goToNewFeed(context),
                   goToNewSpace: () => controller.goToNewSpace(context),
+                  openSavedMessages: controller.openSavedMessages,
                   onContactTap: controller.onContactAction,
                   onExternalContactTap: controller.onExternalContactAction,
                   textEditingController: controller.textEditingController,

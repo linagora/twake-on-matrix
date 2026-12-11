@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/first_column_inner_routes.dart';
+import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
@@ -24,6 +26,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/room_optimistic_changes_e
 import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/layouts/agruments/app_adaptive_scaffold_body_args.dart';
@@ -526,6 +529,30 @@ class ChatListController extends ConsumerState<ChatList>
     } else {
       context.pushInner('innernavigator/newprivatechat');
     }
+  }
+
+  Future<void> openSavedMessages() async {
+    if (!mounted) return;
+    final l10n = L10n.of(context)!;
+    TwakeDialog.showLoadingDialog(context);
+    final String? roomId;
+    try {
+      roomId = await ref
+          .read(openSavedMessagesRoomUseCaseProvider)
+          .execute(name: l10n.savedMessagesRoom);
+    } on SavedMessagesRoomException {
+      if (!mounted) return;
+      TwakeDialog.hideLoadingDialog(context);
+      TwakeSnackBar.showError(
+        context,
+        l10n.savedMessagesRoomFailed,
+        onRetry: openSavedMessages,
+      );
+      return;
+    }
+    if (!mounted) return;
+    TwakeDialog.hideLoadingDialog(context);
+    RoomRoute(roomid: roomId).push(context);
   }
 
   void onClickAvatar() => widget.onOpenSettings?.call();

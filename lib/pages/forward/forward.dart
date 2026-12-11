@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward_controller.dart';
 import 'package:twake_chat/pages/forward/forward_state.dart';
@@ -14,6 +15,7 @@ import 'package:twake_chat/presentation/model/pop_result_from_forward.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/search/search_options.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -43,9 +45,21 @@ class ForwardScreenState extends ConsumerState<Forward> {
 
   final selectedRoomIdsNotifier = ValueNotifier<List<String>>([]);
 
+  final isSavedMessagesSelectedNotifier = ValueNotifier(false);
+
+  late final Listenable selectionListenable = Listenable.merge([
+    selectedRoomIdsNotifier,
+    isSavedMessagesSelectedNotifier,
+  ]);
+
+  bool get hasSelection =>
+      selectedRoomIds.isNotEmpty || isSavedMessagesSelectedNotifier.value;
+
   List<String> get selectedRoomIds => selectedRoomIdsNotifier.value;
 
   String _keyword = '';
+
+  String? _roomMovedToSavedMessages;
 
   bool get isFullScreen => widget.isFullScreen == true;
 
@@ -63,6 +77,7 @@ class ForwardScreenState extends ConsumerState<Forward> {
     searchFocusNode.dispose();
     isSearchModeNotifier.dispose();
     selectedRoomIdsNotifier.dispose();
+    isSavedMessagesSelectedNotifier.dispose();
     recentChatScrollController.dispose();
     super.dispose();
   }
@@ -104,10 +119,47 @@ class ForwardScreenState extends ConsumerState<Forward> {
         : [...selectedRoomIds, roomId];
   }
 
+  void onToggleSavedMessages() {
+    if (ref.read(forwardControllerProvider) is ForwardSending) return;
+    _roomMovedToSavedMessages = null;
+    isSavedMessagesSelectedNotifier.value =
+        !isSavedMessagesSelectedNotifier.value;
+  }
+
+  // The list hides the Saved messages room, so its selection moves to that row.
+  void _onSavedMessagesRoomChanged(String? roomId) {
+    if (roomId == _roomMovedToSavedMessages) return;
+    final previous = _roomMovedToSavedMessages;
+    var ids = [...selectedRoomIds, ?previous];
+    _roomMovedToSavedMessages = null;
+    if (roomId != null &&
+        ids.contains(roomId) &&
+        _rooms.any((room) => room.id == roomId && room.isNotesRoom)) {
+      ids = ids.where((id) => id != roomId).toList();
+      _roomMovedToSavedMessages = roomId;
+      isSavedMessagesSelectedNotifier.value = true;
+    }
+    selectedRoomIdsNotifier.value = ids;
+  }
+
+  bool get isSavedMessagesShown =>
+      _keyword.isEmpty ||
+      const SearchEngine().matchesText(
+        _keyword,
+        L10n.of(context)!.savedMessagesRoom,
+        options: const SearchOptions(diacriticSensitive: false),
+      );
+
   void forwardAction() => unawaited(
     ref
         .read(forwardControllerProvider.notifier)
-        .forward(messages: widget.messages, roomIds: selectedRoomIds),
+        .forward(
+          messages: widget.messages,
+          roomIds: selectedRoomIds,
+          savedMessagesRoomName: isSavedMessagesSelectedNotifier.value
+              ? L10n.of(context)!.savedMessagesRoom
+              : null,
+        ),
   );
 
   void _onStateChanged(ForwardState? previous, ForwardState next) {
@@ -142,7 +194,7 @@ class ForwardScreenState extends ConsumerState<Forward> {
       return;
     }
 
-    final roomId = selectedRoomIds.firstOrNull;
+    final roomId = done.roomIds.firstOrNull;
     if (navigator.canPop()) {
       navigator.pop(const PopResultFromForward());
     }
@@ -162,6 +214,10 @@ class ForwardScreenState extends ConsumerState<Forward> {
   @override
   Widget build(BuildContext context) {
     ref.listen(forwardControllerProvider, _onStateChanged);
+    ref.listen(
+      savedMessagesRoomIdProvider,
+      (_, next) => _onSavedMessagesRoomChanged(next.value),
+    );
     return ForwardView(this);
   }
 }

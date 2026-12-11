@@ -4586,5 +4586,15 @@
       "zone": {},
       "offset": {}
     }
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
   }
 }

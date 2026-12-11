@@ -1139,3 +1139,40 @@ now reads the Markdown of a message as the web client does:
 - headings are only the lines that start with `#`;
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
+
+## D56. « Saved messages »: a conversation with yourself (decided by Johann, 2026-12-04)
+
+- **What**: a private, end-to-end encrypted room where the user is the only
+  member, to write notes and forward messages to, as Telegram's Saved Messages
+  (ORG-14 « Note à soi-même »). The same room as « My notes » of the web
+  client (#4046).
+- **Created on first use**: opening it from « New chat › Saved messages », or
+  forwarding to it, creates it the first time, named « Saved messages » in the
+  language of that device, with the user's picture as its avatar. Nothing is
+  created at login.
+- **Found again**: the room type `app.twake.chat.notes` in its `m.room.create`,
+  and the account data `app.twake.chat.notes_room`, `{ "room_id": "!…" }`, both
+  shared with the web client. A stored room is used only if it has that type
+  and the user is joined. Without one, the oldest joined room of that type is
+  reused and stored. Not the `m.bookmarks` room type of MSC4482: that room
+  holds pointers to other messages, this one holds real messages, and a room
+  type cannot change once the room exists.
+- **No duplicate**: the stored id is read from the server before creating and
+  again before and after storing; a room another device stored meanwhile wins.
+  The one just created is left and forgotten only if its id was never stored:
+  once stored, another device may already use it. Account data has no
+  compare-and-swap, so two devices creating it within the same second can still
+  end with two rooms; at the next opening, the other ones are left while the
+  server shows no message back to their creation, and kept once they hold
+  one. A room created less than 10 minutes ago is never left: another device
+  may not have stored it yet.
+- **Left or deleted**: a stored room the user is no longer joined to is
+  replaced by a new one on the next opening.
+- **In the chat list**: its own title « Saved messages » and a bookmark avatar,
+  sorted by its last message like any chat, not pinned. In the forward picker
+  it is always the first row.
+- **« Save » on a message (D59 of the web, #3878)**: it stays a bookmark.
+  « Save » keeps the message in Activity › Saved, synced with the web;
+  forwarding to Saved messages copies it into the room. The two stay apart.
+- **Name**: « Saved messages » for now. It is close to Activity's « Saved »
+  filter, which means something else; a better name is still open.
