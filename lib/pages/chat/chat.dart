@@ -60,6 +60,7 @@ import 'package:twake_chat/pages/chat/chat_scroll_bottom_pin.dart';
 import 'package:twake_chat/pages/chat/chat_timeline_jump_mixin.dart';
 import 'package:twake_chat/domain/timeline_jump/entities/timeline_jump_candidate.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
+import 'package:twake_chat/pages/chat/history_preload.dart';
 import 'package:twake_chat/pages/chat/context_item_chat_action.dart';
 import 'package:twake_chat/pages/chat/dialog_reject_invite_widget.dart';
 import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
@@ -862,10 +863,11 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void _handleRequestHistory() {
-    if (scrollController.position.pixels ==
-            scrollController.position.minScrollExtent ||
-        scrollController.position.pixels - _isPortionAvailableToScroll ==
-            scrollController.position.minScrollExtent) {
+    final position = scrollController.position;
+    if (shouldPreloadHistory(
+      extentToHistoryEdge: position.pixels - position.minScrollExtent,
+      viewportDimension: position.viewportDimension,
+    )) {
       if (isRequestingHistory) return;
       if (canRequestHistory) {
         requestHistory();
