@@ -16,6 +16,7 @@ abstract class MediaEventSnapshot with _$MediaEventSnapshot {
     @Default(false) bool inThread,
     @Default(false) bool isReply,
     @Default(false) bool hasCaption,
+    @Default(false) bool isForwarded,
     String? batchId,
   }) = _MediaEventSnapshot;
 }

@@ -34,6 +34,18 @@ void main() {
     expect(s.hasCaption, isFalse);
   });
 
+  test('flags a forwarded image', () {
+    final content = {'msgtype': 'm.image', 'app.twake.chat.batch': 'b1'};
+    expect(_event(content).toMediaSnapshot().isForwarded, isFalse);
+    expect(
+      _event({
+        ...content,
+        'app.twake.chat.forwarded': <String, Object?>{},
+      }).toMediaSnapshotIfBatched().isForwarded,
+      isTrue,
+    );
+  });
+
   test('ignores a batch key that is not a non-empty string', () {
     expect(
       _event({'msgtype': 'm.image', 'app.twake.chat.batch': 7}).mediaBatchId,

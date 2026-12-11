@@ -14,6 +14,7 @@ import 'forward_controller_test.mocks.dart';
 @GenerateNiceMocks([MockSpec<ForwardRepository>()])
 void main() {
   const message = {'msgtype': 'm.text', 'body': 'hello'};
+  const copy = {...message, 'app.twake.chat.forwarded': <String, Object?>{}};
   const roomId = '!a:example.com';
 
   late MockForwardRepository mockRepository;
@@ -123,8 +124,6 @@ void main() {
     await first;
 
     // Assert
-    verify(
-      mockRepository.sendMessage(roomId: roomId, content: message),
-    ).called(1);
+    verify(mockRepository.sendMessage(roomId: roomId, content: copy)).called(1);
   });
 }
