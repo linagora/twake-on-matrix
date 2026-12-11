@@ -59,6 +59,8 @@ class ForwardScreenState extends ConsumerState<Forward> {
 
   String _keyword = '';
 
+  String? _roomMovedToSavedMessages;
+
   bool get isFullScreen => widget.isFullScreen == true;
 
   @override
@@ -119,18 +121,25 @@ class ForwardScreenState extends ConsumerState<Forward> {
 
   void onToggleSavedMessages() {
     if (ref.read(forwardControllerProvider) is ForwardSending) return;
+    _roomMovedToSavedMessages = null;
     isSavedMessagesSelectedNotifier.value =
         !isSavedMessagesSelectedNotifier.value;
   }
 
-  // The list hides this room now, so its selection moves to the Saved messages row.
+  // The list hides the Saved messages room, so its selection moves to that row.
   void _onSavedMessagesRoomChanged(String? roomId) {
-    if (roomId == null || !selectedRoomIds.contains(roomId)) return;
-    if (!_rooms.any((room) => room.id == roomId && room.isNotesRoom)) return;
-    selectedRoomIdsNotifier.value = selectedRoomIds
-        .where((id) => id != roomId)
-        .toList();
-    isSavedMessagesSelectedNotifier.value = true;
+    if (roomId == _roomMovedToSavedMessages) return;
+    final previous = _roomMovedToSavedMessages;
+    var ids = [...selectedRoomIds, ?previous];
+    _roomMovedToSavedMessages = null;
+    if (roomId != null &&
+        ids.contains(roomId) &&
+        _rooms.any((room) => room.id == roomId && room.isNotesRoom)) {
+      ids = ids.where((id) => id != roomId).toList();
+      _roomMovedToSavedMessages = roomId;
+      isSavedMessagesSelectedNotifier.value = true;
+    }
+    selectedRoomIdsNotifier.value = ids;
   }
 
   bool get isSavedMessagesShown =>
