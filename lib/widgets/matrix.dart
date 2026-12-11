@@ -46,6 +46,7 @@ import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart'
 import 'package:twake_chat/domain/account/usecases/create_account_candidate_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/prune_pending_push_removals_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/retryable_push_removals_usecase.provider.dart';
+import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.provider.dart';
 import 'package:twake_chat/data/account/repositories/account_repository_impl.provider.dart';
 import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
 import 'package:twake_chat/providers/account_switch_coordinator.dart';
@@ -833,9 +834,38 @@ class MatrixState extends ConsumerState<Matrix>
   // Accounts the server ended whose toast is not shown yet.
   final Set<String> _unannouncedServerEnds = {};
 
+  // Accounts whose token the SDK is refreshing after a soft logout.
+  final Set<String> _refreshingTokens = {};
+
+  Future<bool> _canRefreshToken(Client client) async {
+    try {
+      return await ref
+          .read(accountClientDataSourceProvider)
+          .canRefreshToken(client);
+    } catch (e, s) {
+      _report(e, s, 'refresh token of ${client.clientName}');
+      return false;
+    }
+  }
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final name = client.clientName;
+    if (state == LoginState.loggedIn && _refreshingTokens.remove(name)) {
+      if (ref.read(activeMatrixClientProvider) == client) {
+        setUpAuthorization(client);
+      }
+      return;
+    }
+    if (state == LoginState.loggedOut) _refreshingTokens.remove(name);
+    // The SDK refreshes the token: `loggedIn` follows, or `loggedOut` once it
+    // clears the session. Without a refresh token it never clears it.
+    if (state == LoginState.softLoggedOut) {
+      _refreshingTokens.add(name);
+      if (await _canRefreshToken(client)) return;
+      _refreshingTokens.remove(name);
+    }
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
-    // The app leaves the account on a soft logout, refused token included.
+    // A soft logout here cannot be refreshed: the app leaves the account.
     final endedOnServer =
         state == LoginState.softLoggedOut ||
         (clearedByServer && state == LoginState.loggedOut);
