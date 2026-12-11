@@ -25,6 +25,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:opus_caf_converter_dart/opus_caf_converter_dart.dart';
 
@@ -422,9 +423,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 2,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.surfaceTint.withValues(alpha: 0.16),
+              backgroundColor: TwakeUiColors.of(context).action.focus,
               valueColor: AlwaysStoppedAnimation<Color>(
                 Theme.of(context).colorScheme.primary,
               ),
