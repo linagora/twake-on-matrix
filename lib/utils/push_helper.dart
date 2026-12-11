@@ -304,28 +304,38 @@ Future<void> _tryPushHelper(
 
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
+  final sessionId = event.content.tryGet<String>('session_id');
+  final encryption = client.encryption;
+  // getEventByPushNotification already tried to decrypt: the key is missing.
+  final waitsForKey =
+      event.type == EventTypes.Encrypted &&
+      sessionId != null &&
+      encryption != null;
+
+  // The silent flag is in the encrypted content: alert once it is known.
   await _showNotification(
     flutterLocalNotificationsPlugin,
     event,
     notification,
     l10n,
+    holdAlert: waitsForKey,
   );
 
-  final sessionId = event.content.tryGet<String>('session_id');
-  final encryption = client.encryption;
-  // getEventByPushNotification already tried to decrypt: the key is missing.
-  if (event.type == EventTypes.Encrypted &&
-      sessionId != null &&
-      encryption != null) {
+  if (waitsForKey) {
     // The generic notification is shown: a failure below must not show
     // another one from pushHelper's catch.
+    var waiting = true;
     try {
-      // A paused app does not sync: fetch the to-device room key once. This
-      // reuses the running sync when there is one.
+      // A paused app does not sync: keep syncing while the room key is
+      // awaited. This reuses the running sync when there is one.
       if (!isBackgroundMessage) {
         unawaited(
-          client.oneShotSync().catchError(
-            (e) => Logs().w('[Push] One-shot sync for the room key failed', e),
+          Future(() async {
+            while (waiting) {
+              await event.room.client.oneShotSync(timeout: _roomKeySyncTimeout);
+            }
+          }).catchError(
+            (e) => Logs().w('[Push] Sync for the room key failed', e),
           ),
         );
       }
@@ -337,6 +347,7 @@ Future<void> _tryPushHelper(
           return e.type == EventTypes.Encrypted ? null : e;
         },
         client.onSync.stream,
+        timeout: pushRoomKeyTimeout,
         kick: Future(
           () => encryption.keyManager.maybeAutoRequest(
             event.room.id,
@@ -346,21 +357,28 @@ Future<void> _tryPushHelper(
           ),
         ),
       );
-      if (decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)) {
-        await _showNotification(
-          flutterLocalNotificationsPlugin,
-          decrypted,
-          notification,
-          l10n,
-          replace: true,
-        );
-      }
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)
+            ? decrypted
+            : event,
+        notification,
+        l10n,
+        replace: true,
+      );
     } catch (e, s) {
       Logs().w('[Push] Unable to show the decrypted notification', e, s);
+    } finally {
+      waiting = false;
     }
   }
   Logs().v('Push helper has been completed!');
 }
+
+@visibleForTesting
+Duration pushRoomKeyTimeout = const Duration(seconds: 8);
+
+const _roomKeySyncTimeout = Duration(seconds: 2);
 
 /// Chains the shows: each one reads the active messaging style and writes it
 /// back, so two pushes of a room must not interleave.
@@ -372,6 +390,7 @@ Future<void> _showNotification(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -380,6 +399,7 @@ Future<void> _showNotification(
       notification,
       l10n,
       replace: replace,
+      holdAlert: holdAlert,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -392,8 +412,10 @@ Future<void> _showNotificationNow(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
 }) async {
   final client = event.room.client;
+  final silent = holdAlert || event.isSilent;
   final matrixLocals = MatrixLocals(l10n);
 
   // Calculate the body
@@ -475,12 +497,11 @@ Future<void> _showNotificationNow(
     ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
     importance: Importance.max,
     priority: Priority.high,
-    onlyAlertOnce: replace,
-    silent: event.isSilent,
+    silent: silent,
     groupKey: event.room.id,
   );
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
-    presentSound: !replace && !event.isSilent,
+    presentSound: !silent,
   );
   final platformChannelSpecifics = NotificationDetails(
     android: androidPlatformChannelSpecifics,
