@@ -2,16 +2,28 @@ import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart' show Room;
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
+import 'package:twake_chat/data/room_notifications/repositories/mobile_notifications_repository_impl.provider.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
+import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
+import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar_view.dart';
+import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+
+import '../chat_details/chat_details_app_bar_test.mocks.dart';
+import '../chat_details/room_mobile_notifications/fake_mobile_notifications_repository.dart';
 
 class _NoContacts extends ContactsController {
   @override
@@ -19,7 +31,11 @@ class _NoContacts extends ContactsController {
 }
 
 class _ProfileScreen {
-  _ProfileScreen(this.tester);
+  _ProfileScreen(this.tester, {this.room, this.hasFullProfile = false});
+
+  final bool hasFullProfile;
+
+  final Room? room;
 
   static const double itemHeight = 60;
 
@@ -38,7 +54,13 @@ class _ProfileScreen {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final userInfo = ValueNotifier<Either<Failure, Success>>(
-      const Left(NoUserIdFailure()),
+      hasFullProfile
+          ? Right(
+              GetUserInfoSuccess(
+                const UserInfo(emails: ['bob@example.org'], phones: ['1']),
+              ),
+            )
+          : const Left(NoUserIdFailure()),
     );
     final isBlocked = ValueNotifier(false);
     final blockLoading = ValueNotifier<bool?>(null);
@@ -47,7 +69,12 @@ class _ProfileScreen {
     addTearDown(blockLoading.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [contactsControllerProvider.overrideWith(_NoContacts.new)],
+        overrides: [
+          contactsControllerProvider.overrideWith(_NoContacts.new),
+          mobileNotificationsRepositoryProvider.overrideWithValue(
+            FakeMobileNotificationsRepository(),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
@@ -59,6 +86,13 @@ class _ProfileScreen {
                 headerSliverBuilder: (_, innerBoxIsScrolled) => [
                   ChatProfileInfoAppBar(
                     userInfoNotifier: userInfo,
+                    room: room,
+                    presentationContact: hasFullProfile
+                        ? const PresentationContact(
+                            matrixId: '@bob:example.org',
+                            displayName: 'Bob',
+                          )
+                        : null,
                     isDraftInfo: false,
                     tabList: const [ChatDetailsPage.media],
                     isBlockedUserNotifier: isBlocked,
@@ -106,8 +140,60 @@ class _ProfileScreen {
   }
 }
 
+MockRoom _room({required bool isDirectChat}) {
+  final room = MockRoom();
+  when(room.id).thenReturn('!dm:example.org');
+  when(room.isDirectChat).thenReturn(isDirectChat);
+  return room;
+}
+
+void _mobileNotificationsTests() {
+  testWidgets('a direct chat has a mobile notifications switch in the header', (
+    tester,
+  ) async {
+    final screen = _ProfileScreen(tester, room: _room(isDirectChat: true));
+
+    await screen.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(RoomMobileNotificationsSwitch)).bottom,
+      lessThanOrEqualTo(screen.tabs.top),
+    );
+  });
+
+  testWidgets('the longest direct chat profile still fits above the tabs', (
+    tester,
+  ) async {
+    getIt.registerSingleton(ResponsiveUtils());
+    addTearDown(() => getIt.unregister<ResponsiveUtils>());
+    final screen = _ProfileScreen(
+      tester,
+      room: _room(isDirectChat: true),
+      hasFullProfile: true,
+    );
+
+    await screen.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
+      lessThanOrEqualTo(screen.tabs.top),
+    );
+  });
+
+  testWidgets('a contact opened from a group has no switch', (tester) async {
+    final screen = _ProfileScreen(tester, room: _room(isDirectChat: false));
+
+    await screen.pump();
+
+    expect(find.byType(RoomMobileNotificationsSwitch), findsNothing);
+  });
+}
+
 void main() {
   group('ChatProfileInfoAppBar', () {
+    _mobileNotificationsTests();
     _collapseTests();
     _scrollTests();
   });

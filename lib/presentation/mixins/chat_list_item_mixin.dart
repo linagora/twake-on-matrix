@@ -5,6 +5,9 @@ import 'package:twake_chat/presentation/decorators/chat_list/subtitle_image_prev
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_text_style_decorator/subtitle_text_style_view.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -184,4 +187,33 @@ mixin ChatListItemMixin {
       ],
     );
   }
+
+  /// Whether the unread badge shows at all, as on main: a notify room with
+  /// no count shows nothing unless its mobile notifications are off.
+  bool showsUnreadBadge(Room room) =>
+      room.membership == Membership.invite ||
+      room.highlightCountWithThreads > 0 ||
+      hasNewMessage(room) ||
+      room.markedUnread;
+
+  bool hasNewMessage(Room room) {
+    // If there's a notification count, definitely has new messages
+    if (room.unreadBadgeCount > 0) {
+      return true;
+    }
+
+    if (room.hasNewMessagesWithThreads && _showsNewMessagesWithoutCount(room)) {
+      return true;
+    }
+
+    // For notify rooms, only trust notificationCount to avoid race conditions
+    // Don't use hasNewMessages as it can lag behind the actual read state
+    return false;
+  }
+
+  bool _showsNewMessagesWithoutCount(Room room) => switch (room.pushRuleState) {
+    PushRuleState.mentionsOnly => true,
+    PushRuleState.dontNotify => false,
+    PushRuleState.notify => room.client.hasEnabledPushOffRule(room.id),
+  };
 }

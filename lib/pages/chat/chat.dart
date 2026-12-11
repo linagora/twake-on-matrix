@@ -577,16 +577,7 @@ class ChatController extends ConsumerState<Chat>
       readMarkerEventId: readMarkerEventId,
     );
     return policy.unreadMentionIds(
-      events
-          .take(unreadCount)
-          .map(
-            (event) => mapper.toEntry(
-              event,
-              pushRules: client.pushruleEvaluator,
-              ownUserId: client.userID,
-            ),
-          )
-          .toList(),
+      mapper.toEntries(events.take(unreadCount), client: client),
     );
   }
 

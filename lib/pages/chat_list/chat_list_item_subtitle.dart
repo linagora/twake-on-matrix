@@ -159,13 +159,17 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
     );
   }
 
-  /// The colour says what waits: grey for a muted room, which wins, red for
-  /// a mention, primary for a count or an unread dot (`RoomRow.tsx:228-234`).
+  /// The colour says what waits: none when nothing should show (see
+  /// [showsUnreadBadge]), grey for a muted room, which wins, red for a
+  /// mention, primary for a count or an unread dot (`RoomRow.tsx:228-234`).
   ({Color background, Color foreground}) _badgeColors(
     BuildContext context, {
     required bool mention,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
+    if (!showsUnreadBadge(room)) {
+      return (background: Colors.transparent, foreground: Colors.transparent);
+    }
     if (room.membership != Membership.invite &&
         room.pushRuleState == PushRuleState.mentionsOnly) {
       final tw = TwakeUiColors.of(context);

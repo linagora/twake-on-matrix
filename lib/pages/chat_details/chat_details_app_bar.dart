@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
+import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
@@ -129,6 +130,25 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                       ),
                       ChatDetailsGroupDescriptionView(
                         topic: widget.room.topic,
+                        above: widget.room.isSpace
+                            ? null
+                            : Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  16,
+                                  16,
+                                  0,
+                                ),
+                                child: Material(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLowest,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: RoomMobileNotificationsSwitch(
+                                    roomId: widget.room.id,
+                                  ),
+                                ),
+                              ),
                         onHeightCalculated: (height) {
                           setState(() {
                             descriptionHeight = height;
