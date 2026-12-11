@@ -1405,15 +1405,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  future_loading_dialog:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: main
-      resolved-ref: b902d115c4e6680b353302c0eba74bf66fffd29a
-      url: "https://github.com/linagora/future-loading-dialog.git"
-    source: git
-    version: "0.3.0"
   gal:
     dependency: "direct main"
     description:
