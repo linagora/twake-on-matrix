@@ -1,14 +1,14 @@
 # Project-level configuration.
 cmake_minimum_required(VERSION 3.14)
-project(fluffychat LANGUAGES CXX)
+project(twake_chat LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "fluffychat")
+set(BINARY_NAME "twake_chat")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
-cmake_policy(SET CMP0063 NEW)
+cmake_policy(VERSION 3.14...3.25)
 
 # Define build configuration option.
 get_property(IS_MULTICONFIG GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
@@ -52,6 +52,24 @@ add_subdirectory(${FLUTTER_MANAGED_DIR})
 # Application build; see runner/CMakeLists.txt.
 add_subdirectory("runner")
 
+
+# flutter_inappwebview_windows needs nuget.exe on the PATH and fails without
+# it. permission_handler_windows downloads one, but plugins are configured in
+# alphabetical order, so too late for it: fetch the same pinned nuget.exe here,
+# before any plugin, and share it through the NUGET cache variable that both
+# plugins look up with find_program.
+find_program(NUGET nuget)
+if(NOT NUGET)
+  include(FetchContent)
+  FetchContent_Declare(nuget
+    URL "https://dist.nuget.org/win-x86-commandline/v6.0.0/nuget.exe"
+    URL_HASH SHA256=04eb6c4fe4213907e2773e1be1bbbd730e9a655a3c9c58387ce8d4a714a5b9e1
+    DOWNLOAD_NO_EXTRACT true
+  )
+  FetchContent_MakeAvailable(nuget)
+  set(NUGET "${nuget_SOURCE_DIR}/nuget.exe" CACHE FILEPATH "nuget.exe" FORCE)
+endif()
+
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
@@ -85,6 +103,12 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
     COMPONENT Runtime)
 endif()
+
+# Copy the native assets provided by the build.dart from all packages.
+set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
+install(DIRECTORY "${NATIVE_ASSETS_DIR}"
+   DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+   COMPONENT Runtime)
 
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.

@@ -76,6 +76,21 @@ flutter doctor -v
 
 _Note: Gradle will try to install the JDK 8. If for any reasons the operation failed, try to install your own and use [this method](https://github.com/pm-McFly/twake-on-matrix/issues/1#issuecomment-2581428804) to tell Gradle where to find it._
 
+#### Windows
+
+- [ ] Visual Studio 2022 with the "Desktop development with C++" workload
+- [ ] Rust (see below), to build the vodozemac encryption library
+- [ ] [NASM](https://www.nasm.us/), to build BoringSSL for `package:webcrypto`: `winget install NASM.NASM`
+- [ ] The WebView2 runtime, for the SSO login window (shipped with Windows 11)
+
+Then, from the repository root in PowerShell:
+
+```powershell
+.\scripts\run-windows.ps1
+```
+
+The script puts the pinned Flutter (from fvm) and NASM on the `PATH`, copies `config.sample.json` to `config.json` if needed, generates the sources on the first run and starts the app in debug mode. `-Release` builds and launches a release build (`build\windows\x64\runner\Release\twake_chat.exe`).
+
 #### Linux
 
 - [ ] Lib JsonCPP

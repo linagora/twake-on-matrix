@@ -6,7 +6,6 @@ import 'package:twake_chat/config/app_constants.dart';
 import 'package:twake_chat/config/config_saas/config_saas.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/debug_utils.dart';
-import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -328,7 +327,9 @@ abstract class AppConfig {
   }
 
   static Future<void> loadSentryConfig() async {
-    if (PlatformInfos.isMobile) {
+    // Only the web serves a `config.json` next to the app: a relative URL has
+    // no host on the native platforms, which read the build environment.
+    if (!kIsWeb) {
       sentryDsn = _sentryDsnEnv.isNotEmpty ? _sentryDsnEnv : null;
       sentryEnvironment = _sentryEnvironmentEnv.isNotEmpty
           ? _sentryEnvironmentEnv
