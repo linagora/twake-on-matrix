@@ -21,7 +21,9 @@ class HomeserverPickerView extends StatelessWidget {
     final benchmarkResults = controller.benchmarkResults;
     final l10n = L10n.of(context)!;
     return LoginScaffold(
-      appBar: PlatformInfos.isMobile
+      // The desktop apps push this page over the welcome screen too: without
+      // this button they could not go back to it.
+      appBar: PlatformInfos.isMobile || Navigator.canPop(context)
           ? AppBar(
               leading: TwakeIconButton(
                 icon: Icons.arrow_back_ios,

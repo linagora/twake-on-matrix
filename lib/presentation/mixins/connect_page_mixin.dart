@@ -56,8 +56,37 @@ mixin ConnectPageMixin {
       AppConfig.homeserver != AppConfig.sampleValue ||
       AppConfig.homeserver.isNotEmpty;
 
+  /// The port the SSO login comes back to on Windows and Linux.
+  @visibleForTesting
+  static const loopbackRedirectPort = 29173;
+
+  /// On Windows and Linux the login runs in the system browser and comes back
+  /// to a server of the app on the loopback address (RFC 8252). The webview of
+  /// `flutter_web_auth_2` waits for the `twake.chat://` redirect, which
+  /// WebView2 does not hand back: the window stayed open on the homeserver
+  /// callback, and loading that page again failed with `missing_session`.
+  static bool get _usesLoopbackRedirect =>
+      PlatformInfos.isWindows || PlatformInfos.isLinux;
+
   static String _getRedirectUrlScheme(String redirectUrl) {
     return Uri.parse(redirectUrl).scheme;
+  }
+
+  /// The URL the homeserver sends the `loginToken` to, and what
+  /// `flutter_web_auth_2` waits for: its scheme, or the loopback origin.
+  @visibleForTesting
+  static ({String redirectUrl, String callbackUrlScheme}) loginRedirect({
+    required bool loopback,
+  }) {
+    if (loopback) {
+      const origin = 'http://127.0.0.1:$loopbackRedirectPort';
+      return (redirectUrl: '$origin/login', callbackUrlScheme: origin);
+    }
+    final redirectUrl = '${AppConfig.appOpenUrlScheme.toLowerCase()}://login';
+    return (
+      redirectUrl: redirectUrl,
+      callbackUrlScheme: _getRedirectUrlScheme(redirectUrl),
+    );
   }
 
   static String _getAuthenticateUrl({
@@ -93,18 +122,20 @@ mixin ConnectPageMixin {
     required String homeserver,
     required String id,
   }) {
-    final redirectUrl = _generateRedirectUrl(homeserver);
+    final loopback = _usesLoopbackRedirect;
+    final redirect = loginRedirect(loopback: loopback);
     final url = _getAuthenticateUrl(
       homeserver: homeserver,
       id: id,
-      redirectUrl: redirectUrl,
+      redirectUrl: redirect.redirectUrl,
     );
     return FlutterWebAuth2.authenticate(
       url: url,
-      callbackUrlScheme: _getRedirectUrlScheme(redirectUrl),
-      options: const FlutterWebAuth2Options(
+      callbackUrlScheme: redirect.callbackUrlScheme,
+      options: FlutterWebAuth2Options(
         intentFlags: ephemeralIntentFlags,
         windowName: windowNameValue,
+        useWebview: !loopback,
       ),
     );
   }
@@ -249,10 +280,6 @@ mixin ConnectPageMixin {
 
   String _generatePostLogoutRedirectUrl() {
     return '${AppConfig.appOpenUrlScheme.toLowerCase()}://redirect';
-  }
-
-  static String _generateRedirectUrl(String homeserver) {
-    return '${AppConfig.appOpenUrlScheme.toLowerCase()}://login';
   }
 
   List<IdentityProvider>? identityProviders({
