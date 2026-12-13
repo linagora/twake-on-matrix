@@ -9,11 +9,6 @@ bool isUpdateForced({required String installed, required String store}) {
 
 (int, int)? _majorMinor(String version) {
   final core = version.split(RegExp('[-+]')).first.split('.');
-  if (core.length < 3) return null;
-  final major = int.tryParse(core[0]);
-  final minor = int.tryParse(core[1]);
-  if (major == null || minor == null || int.tryParse(core[2]) == null) {
-    return null;
-  }
-  return (major, minor);
+  final numbers = core.take(3).map(int.tryParse).nonNulls.toList();
+  return numbers.length < 3 ? null : (numbers[0], numbers[1]);
 }
