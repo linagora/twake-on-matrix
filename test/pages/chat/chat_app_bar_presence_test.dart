@@ -12,6 +12,10 @@ import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_app_bar_title.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
+import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
+import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import 'chat_app_bar_presence_test.mocks.dart';
@@ -148,4 +152,76 @@ void main() {
       expect(find.byKey(_dotKey), findsNothing);
     });
   });
+
+  group('ChatAppBarTitle of a direct chat the other person left', () {
+    late MockRoom room;
+
+    setUp(() {
+      final client = MockClient();
+      when(client.userID).thenReturn('@me:server');
+      room = MockRoom();
+      when(room.client).thenReturn(client);
+      when(room.directChatMatrixID).thenReturn(_peer);
+      when(room.isAbandonedDMRoom).thenReturn(true);
+      when(room.getLocalizedDisplayname(any)).thenReturn('Discussion with Bob');
+    });
+
+    Future<void> pumpTitle(WidgetTester tester) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: ProviderContainer.test(
+            retry: (_, _) => null,
+            overrides: [
+              activeMatrixClientProvider.overrideWithValue(null),
+              contactsControllerProvider.overrideWith(_BobInContacts.new),
+              personPresenceProvider(_peer).overrideWith(
+                (ref) => Stream.value(
+                  const PersonPresence(status: PresenceStatus.online),
+                ),
+              ),
+            ],
+          ),
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: ChatAppBarTitle(
+                actions: null,
+                room: room,
+                selectedEvents: const [],
+                isArchived: false,
+                sendController: TextEditingController(),
+                onPushDetails: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    testWidgets('names the discussion, not the contact', (tester) async {
+      await pumpTitle(tester);
+
+      expect(find.text('Discussion with Bob'), findsOneWidget);
+      expect(find.text('Bob Builder'), findsNothing);
+    });
+
+    testWidgets('shows a ghost without presence', (tester) async {
+      await pumpTitle(tester);
+
+      expect(find.byType(GhostAvatar), findsOneWidget);
+      expect(find.byType(ChatAppBarPresenceBadge), findsNothing);
+      expect(find.byKey(_dotKey), findsNothing);
+      expect(find.text('Online'), findsNothing);
+    });
+  });
+}
+
+class _BobInContacts extends ContactsController {
+  @override
+  Stream<List<UnifiedContact>> build() => Stream.value(const [
+    UnifiedContact(matrixId: _peer, canonicalDisplayName: 'Bob Builder'),
+  ]);
 }

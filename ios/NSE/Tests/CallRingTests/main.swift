@@ -28,8 +28,41 @@ check("video intent", CallRing(event: ev(content: video), receiverID: me, now: n
 check("legacy call.notify", CallRing(event: ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "ring"]), receiverID: me, now: now) != nil)
 check("legacy key on new type ignored", CallRing(event: ev(content: ["notify_type": "ring"]), receiverID: me, now: now) == nil)
 check("isRingType", CallRing.isRingType("org.matrix.msc4075.rtc.notification") && !CallRing.isRingType("m.room.message") && !CallRing.isRingType(nil))
-let sentAt: UInt64 = 1_000_000_000 - 5_000
-check("SDK ring before its expiry rings", CallRing.isRinging(sentAt: sentAt, expirationTs: sentAt + 60_000, now: now))
-check("SDK ring past its expiry hidden", !CallRing.isRinging(sentAt: sentAt - 60_000, expirationTs: sentAt, now: now))
-check("SDK ring capped at 120 s", !CallRing.isRinging(sentAt: sentAt - 120_000, expirationTs: sentAt + 600_000, now: now))
+let ringID = "$ring"
+func member(_ sender: String, device: String? = "DEV", createdMs: Int? = 1_000_000_000 - 10_000, expiresMs: Int? = 14_400_000, sentMs: Int = 1_000_000_000 - 10_000, id: String = "$join") -> [String: Any] {
+    var content: [String: Any] = [:]
+    if let expiresMs { content["expires"] = expiresMs }
+    if let createdMs { content["created_ts"] = createdMs }
+    if let device { content["device_id"] = device }
+    return ["type": "org.matrix.msc3401.call.member", "event_id": id, "sender": sender, "origin_server_ts": sentMs, "state_key": "_\(sender)_\(device ?? "")_m.call", "content": content]
+}
+func decline(_ sender: String, type: String = "org.matrix.msc4310.rtc.decline", ring: String = ringID) -> [String: Any] {
+    ["type": type, "sender": sender, "content": ["m.relates_to": ["rel_type": "m.reference", "event_id": ring]]]
+}
+func rings(state: [[String: Any]]?, after: [[String: Any]] = [], relatesTo: String? = "$join") -> Bool {
+    var context: [String: Any] = ["events_after": after]
+    if let state { context["state"] = state }
+    return CallRing.stillRings(context: context, ringID: ringID, callerID: "@alice:localhost", callerMembershipID: relatesTo, receiverID: me, now: now)
+}
+let caller = member("@alice:localhost")
+check("caller still in the call: rings", rings(state: [caller]))
+let hungUp = member("@alice:localhost", device: nil, id: "$leave")
+check("caller hung up: silent", !rings(state: [hungUp]))
+check("caller membership of the ring not live: rings", rings(state: [member("@alice:localhost", device: nil)]))
+check("ring with no relation, caller left: rings", rings(state: [hungUp], relatesTo: nil))
+check("no call member in the state: rings", rings(state: []))
+check("only someone else left, no caller membership: rings", rings(state: [member("@carol:localhost", device: nil, id: "$carol")]))
+check("caller left, someone else left: silent", !rings(state: [hungUp, member("@carol:localhost", device: nil, id: "$carol")]))
+check("caller membership of the ring expired: rings", rings(state: [member("@alice:localhost", createdMs: 1_000_000_000 - 20_000, expiresMs: 10_000)]))
+check("my other device expired: rings", rings(state: [caller, member(me, device: "OTHER", createdMs: 1_000_000_000 - 20_000, expiresMs: 10_000, id: "$mine")]))
+check("no created_ts, expired from origin_server_ts: rings", rings(state: [caller, member(me, device: "OTHER", createdMs: nil, expiresMs: 10_000, sentMs: 1_000_000_000 - 20_000, id: "$mine")]))
+check("no created_ts, live from origin_server_ts: silent", !rings(state: [caller, member(me, device: "OTHER", createdMs: nil, expiresMs: 30_000, sentMs: 1_000_000_000 - 20_000, id: "$mine")]))
+check("no expires: live", !rings(state: [caller, member(me, device: "OTHER", expiresMs: nil, id: "$mine")]))
+check("answered on another device of mine: silent", !rings(state: [caller, member(me, device: "OTHER", id: "$mine")]))
+check("someone else joined: rings", rings(state: [caller, member("@carol:localhost", id: "$carol")]))
+check("declined on another device of mine: silent", !rings(state: [caller], after: [decline(me)]))
+check("stable decline: silent", !rings(state: [caller], after: [decline(me, type: "m.rtc.decline")]))
+check("someone else declined: rings", rings(state: [caller], after: [decline("@carol:localhost")]))
+check("my decline of another ring: rings", rings(state: [caller], after: [decline(me, ring: "$other")]))
+check("no state in the answer: rings", rings(state: nil))
 print(fails == 0 ? "ALL PASS" : "\(fails) FAILED"); exit(fails == 0 ? 0 : 1)

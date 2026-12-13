@@ -353,7 +353,12 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
   static String safeName(String name) {
     final base = p.basename(name.replaceAll('\\', '/'));
     final cleaned = base.replaceAll(RegExp(r'[\x00-\x1f:*?"<>|]'), '_').trim();
-    if (cleaned.isEmpty || cleaned == '.' || cleaned == '..') return 'file';
+    if (cleaned.isEmpty ||
+        cleaned == '/' ||
+        cleaned == '.' ||
+        cleaned == '..') {
+      return 'file';
+    }
     if (utf8.encode(cleaned).length <= maxNameBytes) return cleaned;
     final extension = p.extension(cleaned);
     // An extension that fills the limit cannot be kept.

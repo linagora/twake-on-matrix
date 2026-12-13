@@ -9,6 +9,7 @@ import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/extensions/contact/unified_contact_extension.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -114,6 +115,12 @@ class ChatProfileInfoDetails extends StatelessWidget {
                   },
                 ),
                 if (room?.isDirectChat == true) ...[
+                  RoomMobileNotificationsSwitch(
+                    roomId: room!.id,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ChatProfileInfoStyle.iconPadding,
+                    ),
+                  ),
                   const SizedBox(height: ChatProfileInfoStyle.textSpacing),
                   InkWell(
                     key: reportChatButtonKey,

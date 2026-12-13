@@ -1,4 +1,5 @@
 import 'package:twake_chat/domain/forward/models/forward_result.dart';
+import 'package:twake_chat/domain/forward/policy/forward_mark.dart';
 import 'package:twake_chat/domain/repository/forward/forward_repository.dart';
 
 class ForwardMessagesUseCase {
@@ -13,11 +14,12 @@ class ForwardMessagesUseCase {
     required List<Map<String, Object?>> messages,
     required List<String> roomIds,
   }) async {
+    final copies = messages.map(const ForwardMark().addTo).toList();
     var successCount = 0;
     var partialCount = 0;
     for (final roomId in roomIds) {
-      final sentCount = await _forwardToRoom(roomId, messages);
-      if (sentCount == messages.length) {
+      final sentCount = await _forwardToRoom(roomId, copies);
+      if (sentCount == copies.length) {
         successCount++;
       } else if (sentCount > 0) {
         partialCount++;

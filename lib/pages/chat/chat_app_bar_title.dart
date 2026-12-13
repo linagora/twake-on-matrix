@@ -19,6 +19,7 @@ import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 
 class ChatAppBarTitle extends StatelessWidget {
   final Widget? actions;
@@ -44,6 +45,7 @@ class ChatAppBarTitle extends StatelessWidget {
     final localizedRoomName = room?.getLocalizedDisplayname(
       MatrixLocals(L10n.of(context)!),
     );
+    if (room?.isAbandonedDMRoom == true) return localizedRoomName ?? '';
     return resolveChatAppBarTitle(
       directChatMatrixId: room?.directChatMatrixID,
       fallbackRoomName: roomName,
@@ -143,6 +145,7 @@ class _ChatAppBarStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (room.isAbandonedDMRoom) return const SizedBox.shrink();
     final peerId = room.directChatMatrixID;
     if (peerId != null) {
       return DirectChatAppBarStatusContent(room: room, peerId: peerId);
@@ -161,6 +164,7 @@ class _ChatAppBarAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = ChatAppBarTitleStyle.avatarSize(context);
+    if (room.isAbandonedDMRoom) return GhostAvatar(size: size);
     final avatar = Avatar(
       fontSize: ChatAppBarTitleStyle.avatarFontSize,
       mxContent: room.avatar,

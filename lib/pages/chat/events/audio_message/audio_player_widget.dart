@@ -11,13 +11,13 @@ import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/utils/exception/logged_out_during_download_exception.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/audio_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/utils/size_string.dart';
 import 'package:twake_chat/widgets/file_widget/circular_loading_download_widget.dart';
-import 'package:twake_chat/widgets/file_widget/file_tile_widget.dart';
 import 'package:twake_chat/widgets/file_widget/message_file_tile_style.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -37,7 +37,14 @@ class AudioPlayerWidget extends ConsumerStatefulWidget {
   /// The thread whose screen shows this message, null in the chat.
   final String? threadRootId;
 
+  /// Shown under the player when the body differs from the file name.
+  final Widget? caption;
+
   static const int wavesCount = 80;
+
+  static const seekBarKey = ValueKey('audio_seek_bar');
+
+  static const waveformKey = ValueKey('audio_waveform');
 
   const AudioPlayerWidget(
     this.event, {
@@ -45,6 +52,7 @@ class AudioPlayerWidget extends ConsumerStatefulWidget {
     super.key,
     required this.timeline,
     this.threadRootId,
+    this.caption,
   });
 
   @override
@@ -63,12 +71,12 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
   await matrix.audioPlayer.dispose();
   late File file;
 
-  matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   try {
     final matrixFile = await event.downloadAndDecryptAttachment();
 
@@ -136,17 +144,13 @@ Future<File> _convertOggForIOS(File file) async {
 
 class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     with AudioMixin, AutomaticKeepAliveClientMixin {
-  final List<double> _calculatedWaveform = [];
+  static const _fileStyle = MessageFileTileStyle();
 
-  final ValueNotifier<Duration> _durationNotifier = ValueNotifier(
-    Duration.zero,
-  );
+  final List<double> _calculatedWaveform = [];
 
   late final MatrixState matrix;
 
-  String get fileName {
-    return widget.event.content.tryGet<String>('body') ?? '';
-  }
+  Duration? _playerDuration;
 
   String? get fileSize {
     final size = widget.event.content
@@ -155,19 +159,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     return size?.sizeString;
   }
 
-  String get mimeType {
-    return widget.event.content
-            .tryGetMap<String, dynamic>('info')
-            ?.tryGet<String>('mimeType') ??
-        '';
-  }
-
-  bool get isAudio {
-    return widget.event.content.tryGetMap<String, dynamic>(
-          'org.matrix.msc1767.audio',
-        ) !=
-        null;
-  }
+  Duration? get _duration => widget.event.audioDuration ?? _playerDuration;
 
   Future<void> _onButtonTap() async {
     if (widget.event.isSending()) {
@@ -221,45 +213,43 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     }
   }
 
+  void _seek(AudioPlayer audioPlayer, double fraction) {
+    final duration = audioPlayer.duration;
+    if (duration == null) return;
+    audioPlayer.seek(duration * fraction);
+  }
+
   @override
   void initState() {
     super.initState();
     matrix = Matrix.of(context);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final durationInt = widget.event.content
-          .tryGetMap<String, dynamic>('org.matrix.msc1767.audio')
-          ?.tryGet<int>('duration');
-      if (durationInt != null) {
-        _durationNotifier.value = Duration(milliseconds: durationInt);
-      }
-      final waveForm =
-          calculateWaveForm(
-            eventWaveForm: widget.event.content
-                .tryGetMap<String, dynamic>('org.matrix.msc1767.audio')
-                ?.tryGetList<int>('waveform'),
-            waveCount: calculateWaveCountAuto(
-              minWaves: AudioPlayerStyle.minWaveCount,
-              maxWaves: AudioPlayerStyle.maxWaveCount(context),
-              durationInSeconds: _durationNotifier.value.inSeconds,
-            ),
-          ) ??
-          [];
-
-      final waveFromHeight = calculateWaveHeight(
-        waveform: waveForm,
-        minHeight: AudioPlayerStyle.minWaveHeight,
-        maxHeight: AudioPlayerStyle.maxWaveHeight,
-      );
-
-      if (_calculatedWaveform.isEmpty) {
-        _calculatedWaveform.addAll(waveFromHeight);
-        matrix.currentAudioStatus.value = AudioPlayerStatus.downloaded;
-      }
-
       if (matrix.voiceMessageEvent.value?.eventId == widget.event.eventId) {
         ScaffoldMessenger.of(matrix.context).clearMaterialBanners();
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_calculatedWaveform.isNotEmpty) return;
+    final waveForm = calculateWaveForm(
+      eventWaveForm: widget.event.audioWaveform,
+      waveCount: calculateWaveCountAuto(
+        minWaves: AudioPlayerStyle.minWaveCount,
+        maxWaves: AudioPlayerStyle.maxWaveCount(context),
+        durationInSeconds: widget.event.audioDuration?.inSeconds ?? 0,
+      ),
+    );
+    if (waveForm == null) return;
+    _calculatedWaveform.addAll(
+      calculateWaveHeight(
+        waveform: waveForm,
+        minHeight: AudioPlayerStyle.minWaveHeight,
+        maxHeight: AudioPlayerStyle.maxWaveHeight,
+      ),
+    );
   }
 
   @override
@@ -309,22 +299,19 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                       audioPlayer.playerStateStream.asBroadcastStream(),
                     ]),
               builder: (context, snapshot) {
-                final maxPosition =
-                    audioPlayer?.duration?.inMilliseconds.toDouble() ?? 1.0;
-                var currentPosition = status == AudioPlayerStatus.downloading
-                    ? 0
-                    : audioPlayer?.position.inMilliseconds.toDouble() ?? 0.0;
-                if (currentPosition > maxPosition) {
-                  currentPosition = maxPosition;
-                }
-
-                final wavePosition =
-                    (currentPosition / maxPosition) *
-                    calculateWaveCountAuto(
-                      minWaves: AudioPlayerStyle.minWaveCount,
-                      maxWaves: AudioPlayerStyle.maxWaveCount(context),
-                      durationInSeconds: _durationNotifier.value.inSeconds,
-                    );
+                // The previous player keeps its duration until the download
+                // ends.
+                final playerDuration = status == AudioPlayerStatus.downloaded
+                    ? audioPlayer?.duration
+                    : null;
+                _playerDuration = playerDuration ?? _playerDuration;
+                final maxPosition = playerDuration?.inMilliseconds ?? 0;
+                final position = status == AudioPlayerStatus.downloading
+                    ? Duration.zero
+                    : audioPlayer?.position ?? Duration.zero;
+                final progress = maxPosition <= 0
+                    ? 0.0
+                    : (position.inMilliseconds / maxPosition).clamp(0.0, 1.0);
 
                 return Padding(
                   padding: const EdgeInsets.only(
@@ -333,75 +320,71 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                     left: 8.0,
                     right: 8.0,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: MessageStyle.messageBubbleWidth(context),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: MessageStyle.messageBubbleWidth(context),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        _playButtonBuilder(
+                          status: status,
+                          audioPlayer: audioPlayer,
+                          isCurrentAudio:
+                              event?.eventId == widget.event.eventId,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            _playButtonBuilder(
-                              status: status,
-                              audioPlayer: audioPlayer,
-                              isCurrentAudio:
-                                  event?.eventId == widget.event.eventId,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (_calculatedWaveform.isEmpty) ...[
-                                    Text(
-                                      fileName,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface,
-                                          ),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ] else
-                                    Row(
-                                      children: List.generate(
-                                        _calculatedWaveform.length,
-                                        (index) {
-                                          return _waveItemBuilder(
-                                            index: index,
-                                            waveHeight:
-                                                _calculatedWaveform[index],
-                                            wavePosition: wavePosition,
-                                          );
-                                        },
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_calculatedWaveform.isEmpty)
+                                ..._fileInfoBuilder(
+                                  audioPlayer: audioPlayer,
+                                  playerDuration: playerDuration,
+                                  position: position,
+                                  progress: progress,
+                                )
+                              else
+                                _SeekArea(
+                                  key: AudioPlayerWidget.waveformKey,
+                                  progress: progress,
+                                  onSeek: audioPlayer == null
+                                      ? null
+                                      : (f) => _seek(audioPlayer, f),
+                                  builder: (progress) => Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: List.generate(
+                                      _calculatedWaveform.length,
+                                      (index) => _waveItemBuilder(
+                                        index: index,
+                                        waveHeight: _calculatedWaveform[index],
+                                        wavePosition:
+                                            progress *
+                                            _calculatedWaveform.length,
                                       ),
                                     ),
-                                  const SizedBox(height: 8),
-                                  _audioMessageTimeBuilder(
-                                    duration: audioPlayer == null
-                                        ? _durationNotifier
-                                              .value
-                                              .minuteSecondString
-                                        : audioPlayer
-                                              .position
-                                              .minuteSecondString,
                                   ),
-                                ],
+                                ),
+                              if (widget.caption != null) ...[
+                                const SizedBox(height: 8),
+                                widget.caption!,
+                              ],
+                              const SizedBox(height: 8),
+                              _audioMessageTimeBuilder(
+                                duration:
+                                    (audioPlayer == null
+                                            ? _duration ?? Duration.zero
+                                            : position)
+                                        .minuteSecondString,
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -412,25 +395,63 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     );
   }
 
+  List<Widget> _fileInfoBuilder({
+    required AudioPlayer? audioPlayer,
+    required Duration? playerDuration,
+    required Duration position,
+    required double progress,
+  }) {
+    final infoStyle = _fileStyle.textInformationStyle(context);
+    final info = [_duration?.minuteSecondString, fileSize].nonNulls.join(' · ');
+    return [
+      Text(
+        widget.event.filename,
+        style: _fileStyle.textStyle(context),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      const SizedBox(height: 4),
+      if (audioPlayer == null) ...[
+        if (info.isNotEmpty) Text(info, style: infoStyle),
+      ] else ...[
+        _SeekArea(
+          key: AudioPlayerWidget.seekBarKey,
+          progress: progress,
+          onSeek: (f) => _seek(audioPlayer, f),
+          builder: (progress) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 2,
+              backgroundColor: LinagoraStateLayer(
+                LinagoraSysColors.material().surfaceTint,
+              ).opacityLayer3,
+              valueColor: AlwaysStoppedAnimation<Color>(
+                LinagoraSysColors.material().primary,
+              ),
+            ),
+          ),
+        ),
+        Text(
+          '${position.minuteSecondString} / ${(playerDuration ?? _duration ?? Duration.zero).minuteSecondString}',
+          style: infoStyle,
+        ),
+      ],
+    ];
+  }
+
   Widget _audioMessageTimeBuilder({required String duration}) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.start,
       children: [
-        if (isAudio) ...[
+        if (_calculatedWaveform.isNotEmpty)
           Text(
             duration,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
               color: LinagoraRefColors.material().tertiary[30],
             ),
           ),
-        ] else ...[
-          if (fileSize != null)
-            TextInformationOfFile(
-              value: fileSize!,
-              style: AudioPlayerStyle.textInformationStyle(context),
-            ),
-        ],
         const SizedBox(width: 8),
         Expanded(
           child: Align(
@@ -559,4 +580,74 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
 
   @override
   bool get wantKeepAlive => true;
+}
+
+/// Seeks on a tap, or once at the end of a drag that it previews.
+class _SeekArea extends StatefulWidget {
+  const _SeekArea({
+    super.key,
+    required this.progress,
+    required this.onSeek,
+    required this.builder,
+  });
+
+  final double progress;
+
+  final ValueChanged<double>? onSeek;
+
+  final Widget Function(double progress) builder;
+
+  @override
+  State<_SeekArea> createState() => _SeekAreaState();
+}
+
+class _SeekAreaState extends State<_SeekArea> {
+  double? _dragFraction;
+
+  @override
+  void didUpdateWidget(_SeekArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Removing the drag recognizer mid-drag calls neither end nor cancel.
+    if (widget.onSeek == null) _dragFraction = null;
+  }
+
+  double? _fractionAt(Offset position) {
+    final width = context.size?.width ?? 0;
+    if (width <= 0) return null;
+    return (position.dx / width).clamp(0.0, 1.0);
+  }
+
+  void _drag(Offset position) =>
+      setState(() => _dragFraction = _fractionAt(position));
+
+  void _endDrag() {
+    final fraction = _dragFraction;
+    setState(() => _dragFraction = null);
+    if (fraction != null) widget.onSeek?.call(fraction);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onSeek = widget.onSeek;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapUp: onSeek == null
+          ? null
+          : (details) {
+              final fraction = _fractionAt(details.localPosition);
+              if (fraction != null) onSeek(fraction);
+            },
+      onHorizontalDragStart: onSeek == null
+          ? null
+          : (details) => _drag(details.localPosition),
+      onHorizontalDragUpdate: onSeek == null
+          ? null
+          : (details) => _drag(details.localPosition),
+      onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
+      onHorizontalDragCancel: onSeek == null
+          ? null
+          : () => setState(() => _dragFraction = null),
+      child: widget.builder(_dragFraction ?? widget.progress),
+    );
+  }
 }

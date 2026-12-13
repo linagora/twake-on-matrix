@@ -73,26 +73,15 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         (person.displayName?.toLowerCase().contains(lower) ?? false);
   }
 
-  Widget _header(String text) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
-        child: Text(
-          text,
-          style: LinagoraTextStyle.material().bodyMedium2.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _header(String text) =>
+      SliverToBoxAdapter(child: PeopleSectionHeader(text));
 
   Widget _list(List<Person> people) {
     return SliverList.builder(
       itemCount: people.length,
       itemBuilder: (context, index) {
         final person = people[index];
-        return _PersonRow(
+        return PersonPickerRow(
           key: ValueKey(person.matrixId),
           person: person,
           selected: widget.isSelected?.call(person.matrixId),
@@ -178,8 +167,27 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
   }
 }
 
-class _PersonRow extends ConsumerWidget {
-  const _PersonRow({
+class PeopleSectionHeader extends StatelessWidget {
+  const PeopleSectionHeader(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Text(
+        text,
+        style: LinagoraTextStyle.material().bodyMedium2.copyWith(
+          color: LinagoraRefColors.material().tertiary[30],
+        ),
+      ),
+    );
+  }
+}
+
+class PersonPickerRow extends ConsumerWidget {
+  const PersonPickerRow({
     super.key,
     required this.person,
     required this.onTap,

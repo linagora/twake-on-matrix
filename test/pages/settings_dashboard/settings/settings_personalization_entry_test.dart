@@ -55,12 +55,6 @@ class _FakeMatrix extends Fake implements MatrixState {
   final Client client;
 
   @override
-  String? loginType;
-
-  @override
-  String? get authUrl => null;
-
-  @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       '_FakeMatrix';
 }

@@ -15,6 +15,7 @@ import 'package:twake_chat/domain/usecase/search/search_recent_chat_interactor.d
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/mixins/contacts_view_controller_mixin.dart';
 import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_empty.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 import '../fake_client.dart';
 
@@ -70,6 +71,7 @@ class _Harness {
         retry: (_, _) => null,
         overrides: [
           contactsControllerProvider.overrideWith(() => _StoreStream(stream)),
+          activeMatrixClientProvider.overrideWithValue(null),
         ],
         child: Builder(
           builder: (c) {

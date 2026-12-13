@@ -6,6 +6,7 @@ import 'package:twake_chat/pages/forward/forward_web_view.dart';
 import 'package:twake_chat/presentation/enum/chat/media_viewer_popup_result_enum.dart';
 import 'package:twake_chat/presentation/mixins/save_media_to_gallery_android_mixin.dart';
 import 'package:twake_chat/presentation/model/pop_result_from_forward.dart';
+import 'package:twake_chat/utils/extension/basic_event_extension.dart';
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -29,7 +30,7 @@ mixin MediaViewerAppBarMixin on SaveMediaToGalleryAndroidMixin {
 
   /// Forward this image to another room.
   void forwardAction(BuildContext context, Event? event) async {
-    final messages = [?event?.content];
+    final messages = [?event?.formatContentForwards()];
     final responsive = getIt.get<ResponsiveUtils>();
 
     final result = responsive.isMobile(context)

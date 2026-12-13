@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:dartz/dartz.dart' hide State;
@@ -31,6 +32,7 @@ import 'package:twake_chat/presentation/model/contact/presentation_contact_const
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -286,7 +288,7 @@ class ChatProfileInfoController extends ConsumerState<ChatProfileInfo>
     }
   }
 
-  void handleOnMessage() {
+  void handleOnMessage() async {
     if (!PlatformInfos.isMobile) {
       widget.onBack?.call();
       return;
@@ -294,9 +296,13 @@ class ChatProfileInfoController extends ConsumerState<ChatProfileInfo>
 
     final matrixId = presentationContact?.matrixId ?? user?.id;
     if (matrixId == null) return;
-    final roomId = ref
-        .read(matrixClientProvider)
-        .getDirectChatFromUserId(matrixId);
+    final found = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () => ref
+          .read(findDirectChatUseCaseProvider)
+          .execute(contactMxId: matrixId),
+    );
+    if (!mounted || found.error != null) return;
+    final roomId = found.result;
 
     if (roomId == null) {
       final extra = {

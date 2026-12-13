@@ -213,6 +213,13 @@ class MessageStyle {
   static EdgeInsets paddingDisplayName(Event event) =>
       const EdgeInsets.only(bottom: LinagoraSpacing.base / 2);
 
+  static const EdgeInsets paddingForwardedLabelOverMedia = EdgeInsets.fromLTRB(
+    LinagoraSpacing.base,
+    LinagoraSpacing.base / 2,
+    LinagoraSpacing.base,
+    0,
+  );
+
   static EdgeInsets get paddingTimestamp =>
       const EdgeInsets.only(left: 8.0, right: 4.0);
 
