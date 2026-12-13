@@ -329,13 +329,52 @@ class CheckSemverBumpTest(unittest.TestCase):
         self.assertIn("patch", result.stdout)
         self.assertIn("minor", result.stdout)
 
-    def test_no_previous_stable_tag_is_a_first_release(self):
+    def test_previous_release_is_the_highest_version_whatever_its_prefix(self):
+        self.start_from("v2.30.0")
+        self.commit("fix: a")
+        self.release("2.31.0")
+        self.commit("fix: b")
+
+        result = self.assert_passes("2.32.0")
+
+        self.assertIn("2.31.0", result.stdout)
+        self.assertNotIn("v2.30.0", result.stdout)
+
+    def test_unprefixed_tag_above_a_prefixed_one_is_a_valid_patch_base(self):
+        self.start_from("v2.27.0")
+        self.commit("fix: a")
+        self.release("2.28.0")
+        self.commit("fix: b")
+
+        self.assert_passes("2.28.1")
+
+    def test_no_previous_stable_tag_fails_with_a_message_about_tags(self):
         self.commit("feat: everything")
         self.release("v1.0.0-rc01", "v1.0.0-nightly.202601010100")
 
-        result = self.assert_passes("1.0.0")
+        result = self.assert_fails("1.0.0")
 
-        self.assertNotIn("::error::", self.output(result))
+        errors = " ".join(l for l in self.output(result).splitlines() if "::error::" in l)
+        self.assertIn("tag", errors.lower())
+
+    def test_no_tag_at_all_fails_instead_of_passing_silently(self):
+        self.commit("feat: everything")
+
+        self.assert_fails("1.0.0")
+
+    # --- the error names the version to set ---
+
+    def test_too_small_bump_names_the_minimal_minor_version(self):
+        self.start_from("v2.27.0")
+        self.commit("feat: add reactions")
+
+        self.assert_fails("2.27.1", required="2.28.0")
+
+    def test_too_small_bump_names_the_minimal_major_version(self):
+        self.start_from("v2.27.0")
+        self.commit("fix!: break")
+
+        self.assert_fails("2.28.0", required="3.0.0")
 
     # --- ref ---
 

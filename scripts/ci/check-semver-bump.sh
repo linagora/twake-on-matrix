@@ -18,12 +18,13 @@ version="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
 
 # Highest stable tag below the version; rc and nightly tags are skipped. Reachability
 # is no test: release tags often sit on side branches that main never merges.
+# Sorted by version, not by name: `sort -V` puts every unprefixed tag before a `v` one.
 previous_tag() {
   git tag --list | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+$' |
     while read -r tag; do
       [ "$(printf '%s\n%s\n' "${tag#v}" "$version" | sort -V | head -n 1)" = "${tag#v}" ] &&
-        [ "${tag#v}" != "$version" ] && echo "$tag"
-    done | sort -V | tail -n 1 || true
+        [ "${tag#v}" != "$version" ] && echo "${tag#v} $tag"
+    done | sort -V | tail -n 1 | cut -d ' ' -f 2 || true
 }
 
 # Rank of the bump a commit asks for: 3 major, 2 minor, 1 patch.
@@ -52,12 +53,22 @@ actual_rank() {
   fi
 }
 
+# Next version after $1 (X.Y.Z) for a bump of rank $2.
+next_version() {
+  local a b c
+  IFS=. read -r a b c <<<"$1"
+  case $2 in
+    3) echo "$((a + 1)).0.0" ;;
+    2) echo "$a.$((b + 1)).0" ;;
+    *) echo "$a.$b.$((c + 1))" ;;
+  esac
+}
+
 names=(invalid patch minor major)
 
 previous=$(previous_tag)
 if [ -z "$previous" ]; then
-  echo "No previous stable tag: first release, nothing to compare."
-  exit 0
+  fail "No stable tag below $version: fetch the tags (fetch-depth: 0)"
 fi
 
 required=1
@@ -77,5 +88,5 @@ if [ "$actual" -lt "$required" ]; then
   for commit in $commits; do
     [ "$(commit_rank "$commit")" -eq "$required" ] && echo "  $(git log -1 --format=%s "$commit")"
   done
-  fail "$version is a ${names[$actual]} bump since $previous but the commits require a ${names[$required]} bump"
+  fail "$version is a ${names[$actual]} bump since $previous but the commits require a ${names[$required]} bump: set the version to $(next_version "${previous#v}" "$required")"
 fi
