@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_personalization/analytics_consent_tile.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 import 'support/consent_harness.dart';
 
@@ -14,6 +17,12 @@ Future<void> _toggle(WidgetTester tester, ConsentHarness harness) async {
 }
 
 void main() {
+  setUpAll(() {
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
+  });
+
   testWidgets('turning it on writes a granted consent', (tester) async {
     final harness = ConsentHarness(stored: consent(granted: false));
     await _toggle(tester, harness);
@@ -78,5 +87,37 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(tester.widget<Switch>(_switch).value, isTrue);
     expect(harness.store.stored!.granted, isTrue);
+  });
+
+  testWidgets(
+    'a yes that cannot be saved says so in the app toast, with a retry',
+    (tester) async {
+      final harness = ConsentHarness(stored: consent(granted: false))
+        ..store.failWritesWith = Exception('offline');
+      await _toggle(tester, harness);
+
+      expect(
+        find.widgetWithText(
+          TwakeToast,
+          'Your choice could not be saved. Try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(TwakeToast, 'Retry'), findsOneWidget);
+    },
+  );
+
+  testWidgets('the retry of the toast answers again', (tester) async {
+    final harness = ConsentHarness(stored: consent(granted: false))
+      ..store.failWritesWith = Exception('offline');
+    await _toggle(tester, harness);
+    harness.store.failWritesWith = null;
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(harness.store.writes.map((c) => c.granted), [true]);
+    expect(tester.widget<Switch>(_switch).value, isTrue);
+    await harness.service.flush();
   });
 }

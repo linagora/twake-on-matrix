@@ -17,11 +17,21 @@ class FakeConsentStore implements AnalyticsConsentStore {
   /// While set, every write throws it (offline) and keeps nothing.
   Object? failWritesWith;
 
+  /// While set and not completed, a read or a write waits (a slow network).
+  /// A write that waits checks [failWritesWith] once released.
+  Completer<void>? readGate;
+  Completer<void>? writeGate;
+
   @override
-  Future<AnalyticsConsent?> read() async => stored;
+  Future<AnalyticsConsent?> read() async {
+    final value = stored;
+    await readGate?.future;
+    return value;
+  }
 
   @override
   Future<void> write(AnalyticsConsent consent) async {
+    await writeGate?.future;
     final failure = failWritesWith;
     if (failure != null) throw failure;
     writes.add(consent);
@@ -48,8 +58,14 @@ class FakeDeviceStore implements AnalyticsDeviceStore {
     visit = value;
   }
 
+  /// While set and not completed, forgetting the visit waits.
+  Completer<void>? forgetGate;
+
   @override
-  Future<void> forgetVisit() async => visit = null;
+  Future<void> forgetVisit() async {
+    await forgetGate?.future;
+    visit = null;
+  }
 
   @override
   Future<String?> readSnapshotWeek() async => snapshotWeek;

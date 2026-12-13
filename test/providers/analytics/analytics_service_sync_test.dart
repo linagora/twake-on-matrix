@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,7 @@ class _Account extends Fake implements Client {
 void main() {
   late _Account account;
   late ProviderContainer container;
+  late FakeDeviceStore device;
 
   Future<AnalyticsService> serviceOf() async {
     final service = await container.read(analyticsServiceProvider.future);
@@ -71,11 +73,12 @@ void main() {
 
   setUp(() {
     account = _Account()..says(granted: true);
+    device = FakeDeviceStore();
     container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         ...activeAccountOverrides(account),
-        analyticsDeviceStoreProvider.overrideWithValue(FakeDeviceStore()),
+        analyticsDeviceStoreProvider.overrideWithValue(device),
       ],
     );
   });
@@ -117,6 +120,23 @@ void main() {
     account
       ..says(granted: false)
       ..syncs('m.push_rules');
+    await pumpEventQueue();
+
+    expect(service.granted, isTrue);
+  });
+
+  test('a yes synced while the service starts is applied once built', () async {
+    account.says(granted: false);
+    device.forgetGate = Completer(); // start() waits for the visit deletion
+    final building = container.read(analyticsServiceProvider.future);
+    await pumpEventQueue();
+
+    account
+      ..says(granted: true)
+      ..syncs(analyticsConsentAccountDataType);
+    await pumpEventQueue();
+    device.forgetGate!.complete();
+    final service = (await building)!;
     await pumpEventQueue();
 
     expect(service.granted, isTrue);

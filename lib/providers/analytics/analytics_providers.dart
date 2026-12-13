@@ -78,6 +78,9 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
   changes = client.onSync.stream
       .where(_carriesConsent)
       .listen((_) => unawaited(_readAgain(ref, built)));
+  // The stream does not replay: read what was synced while the service started.
+  await built.start();
+  if (!ref.mounted) return null;
   return built;
 }
 
@@ -105,9 +108,6 @@ class AnalyticsConsentRevision extends _$AnalyticsConsentRevision {
 @Riverpod(keepAlive: true)
 AnalyticsTracker analyticsTracker(Ref ref) =>
     ref.watch(analyticsServiceProvider).value ?? const NoAnalyticsTracker();
-
-/// Kept for the specs written before [AnalyticsConsentState].
-typedef AnalyticsConsentStatus = AnalyticsConsentState;
 
 /// What the screens read of the consent, and how they change it.
 @Riverpod(keepAlive: true)
@@ -141,6 +141,7 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
   Future<bool> needsAsking() async {
     final service = await ref.read(analyticsServiceProvider.future);
     await service?.start();
+    if (!ref.mounted) return false;
     ref.invalidateSelf();
     return service?.needsAsking ?? false;
   }
@@ -149,9 +150,11 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
   /// device keeps: never the defaults before they are read.
   Future<void> reportSettingsSnapshot({required String language}) async {
     final service = await ref.read(analyticsServiceProvider.future);
+    if (!ref.mounted) return;
     final preferences = await ref.read(
       displayPreferencesControllerProvider.future,
     );
+    if (!ref.mounted) return;
     await service?.trackSettingsSnapshot(
       preferences,
       os: analyticsOs(),

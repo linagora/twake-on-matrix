@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/local/personalization/display_preferences_repository.provider.dart';
@@ -5,6 +7,7 @@ import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/analytics/analytics_consent_state.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
 import '../../domain/analytics/support/analytics_fakes.dart';
@@ -22,7 +25,7 @@ void main() {
   AnalyticsConsentController controller() =>
       container.read(analyticsConsentControllerProvider.notifier);
 
-  Future<AnalyticsConsentStatus> status() =>
+  Future<AnalyticsConsentState> status() =>
       container.read(analyticsConsentControllerProvider.future);
 
   void build({AnalyticsConsent? stored}) {
@@ -160,6 +163,33 @@ void main() {
       await service.flush();
 
       expect(sender.batches, isEmpty);
+    });
+  });
+
+  group('a provider disposed during an await', () {
+    test('needsAsking raises nothing', () async {
+      build(stored: AnalyticsConsent(granted: true, at: now));
+      await status();
+      consent.readGate = Completer();
+      final asking = controller().needsAsking();
+      await pumpEventQueue();
+
+      container.dispose();
+      consent.readGate!.complete();
+
+      await expectLater(asking, completes);
+    });
+
+    test('reportSettingsSnapshot raises nothing', () async {
+      build(stored: AnalyticsConsent(granted: true, at: now));
+      consent.readGate = Completer();
+      final reporting = controller().reportSettingsSnapshot(language: 'fr');
+      await pumpEventQueue();
+
+      container.dispose();
+      consent.readGate!.complete();
+
+      await expectLater(reporting, completes);
     });
   });
 }

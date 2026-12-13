@@ -1180,8 +1180,9 @@ address is refused, as the token would travel in the clear. Without one,
 nothing is asked and nothing is sent. The body is `app` (`twake-chat`),
 `version`, `visit`, `platform` and `events`. The visit is a random UUID v4 kept
 on the device, renewed after 30 minutes without an event and forgotten by a
-no; it ties the events of one sitting together and nothing else. A batch
-already handed out when the user says no (here or on another device) is never
-posted. The body names the platform `mobile` (ios, android), `desktop`
+no; it ties the events of one sitting together and nothing else. After a no
+(here, or on another device once this one has synced it) nothing new is
+queued or posted, and a batch not yet posting is dropped; a request already in
+flight cannot be recalled. The body names the platform `mobile` (ios, android), `desktop`
 (macos, windows, linux) or `web`, the only values the bridge accepts. A failed
 batch is dropped, never sent again, and the app never waits on it.

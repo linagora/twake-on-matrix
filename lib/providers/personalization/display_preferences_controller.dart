@@ -7,6 +7,7 @@ import 'package:twake_chat/data/local/personalization/display_preferences_reposi
 import 'package:twake_chat/domain/analytics/display_settings_analytics.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
+import 'package:twake_chat/domain/analytics/analytics_tracker.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
 part 'display_preferences_controller.g.dart';
@@ -42,12 +43,26 @@ class DisplayPreferencesController extends _$DisplayPreferencesController {
     final next = change(current);
     state = AsyncData(next);
     if (valueOf(next) != valueOf(current)) {
-      ref.read(analyticsTrackerProvider).track('display_setting_changed', {
-        'setting': setting,
-        'value': valueOf(next),
-      });
+      _track(setting, valueOf(next));
     }
     unawaited(_save(next));
+  }
+
+  /// Tracks now, or once the analytics service is ready if it is not yet;
+  /// the service itself drops the event without consent.
+  void _track(String setting, String value) {
+    void send() => ref.read(analyticsTrackerProvider).track(
+      'display_setting_changed',
+      {'setting': setting, 'value': value},
+    );
+    if (ref.read(analyticsTrackerProvider) is! NoAnalyticsTracker) {
+      return send();
+    }
+    unawaited(
+      ref
+          .read(analyticsServiceProvider.future)
+          .then((_) => ref.mounted ? send() : null, onError: (Object _) {}),
+    );
   }
 
   Future<void> _save(DisplayPreferencesState next) async {

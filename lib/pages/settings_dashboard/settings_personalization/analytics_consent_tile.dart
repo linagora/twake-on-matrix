@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 
 /// The switch of the usage measurement: the same consent as the banner. It
 /// does not show where the homeserver has no side service.
@@ -22,9 +25,11 @@ class AnalyticsConsentTile extends ConsumerWidget {
     } catch (_) {
       // The switch goes back to what is stored; the user is told.
       if (context.mounted) {
-        ScaffoldMessenger.of(
+        TwakeSnackBar.showError(
           context,
-        ).showSnackBar(SnackBar(content: Text(l10n.analyticsConsentNotSaved)));
+          l10n.analyticsConsentNotSaved,
+          onRetry: () => unawaited(_answer(context, ref, granted: granted)),
+        );
       }
     }
   }

@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/local/personalization/display_preferences_repository.provider.dart';
+import 'package:twake_chat/domain/analytics/analytics_consent.dart';
+import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
@@ -92,5 +96,55 @@ void main() {
     controller.setSearchStyle(ChatListSearchStyle.collapsing);
 
     expect(tracker.tracked.single.properties.keys, ['setting', 'value']);
+  });
+
+  group('a choice made while the analytics service is still loading', () {
+    Future<List<String>> sentAfterLoading({required bool granted}) async {
+      final sender = FakeSender();
+      final loading = Completer<void>();
+      final service = AnalyticsService(
+        consent: FakeConsentStore(
+          AnalyticsConsent(granted: granted, at: DateTime.utc(2026, 12, 10)),
+        ),
+        device: FakeDeviceStore(),
+        sender: sender,
+      );
+      final late = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          displayPreferencesRepositoryProvider.overrideWithValue(
+            FakeDisplayPreferencesRepository(),
+          ),
+          analyticsServiceProvider.overrideWith((ref) async {
+            await loading.future;
+            await service.start();
+            return service;
+          }),
+        ],
+      );
+      await late.read(displayPreferencesControllerProvider.future);
+      late
+          .read(displayPreferencesControllerProvider.notifier)
+          .setSearchStyle(ChatListSearchStyle.collapsing);
+
+      loading.complete();
+      await late.read(analyticsServiceProvider.future);
+      await pumpEventQueue();
+      await service.flush();
+      return [
+        for (final b in sender.batches)
+          for (final e in b) e.name,
+      ];
+    }
+
+    test('with a stored yes it is tracked once the service is ready', () async {
+      expect(await sentAfterLoading(granted: true), [
+        'display_setting_changed',
+      ]);
+    });
+
+    test('with no consent nothing is sent', () async {
+      expect(await sentAfterLoading(granted: false), isEmpty);
+    });
   });
 }

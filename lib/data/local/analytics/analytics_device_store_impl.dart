@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/domain/analytics/analytics_device_store.dart';
 import 'package:twake_chat/utils/famedlysdk_store.dart';
@@ -44,6 +45,12 @@ class AnalyticsDeviceStoreImpl implements AnalyticsDeviceStore {
       _store.getItem(SettingKeys.analyticsSnapshotWeek);
 
   @override
-  Future<void> writeSnapshotWeek(String week) =>
-      _store.setItem(SettingKeys.analyticsSnapshotWeek, week);
+  Future<void> writeSnapshotWeek(String week) async {
+    // Store.setItem drops the false of a refused write, so ask the
+    // preferences themselves (the same instance the Store uses).
+    final prefs = await SharedPreferences.getInstance();
+    if (!await prefs.setString(SettingKeys.analyticsSnapshotWeek, week)) {
+      throw Exception('The snapshot week was not kept by the disk');
+    }
+  }
 }

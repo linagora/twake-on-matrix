@@ -32,6 +32,9 @@ class AnalyticsService implements AnalyticsTracker {
   final DateTime Function() _now;
   final _queue = <AnalyticsEvent>[];
   AnalyticsConsent? _consent;
+
+  /// What the store held when last read or written.
+  AnalyticsConsent? _stored;
   Timer? _timer;
   AnalyticsVisit? _visit;
   Future<void> _visitWork = Future.value();
@@ -40,6 +43,11 @@ class AnalyticsService implements AnalyticsTracker {
   /// Counts the nos: a batch handed out under an older one is never posted.
   int _generation = 0;
 
+  /// Counts the new refusals read from the store: one that arrives while a
+  /// local answer is being written outranks that answer. The no already known,
+  /// read again, is not one: the user may be changing it.
+  int _refusals = 0;
+
   bool get granted => _consent?.granted ?? false;
 
   bool get needsAsking => sender != null && _consent == null;
@@ -47,26 +55,45 @@ class AnalyticsService implements AnalyticsTracker {
   /// Reads the consent again: at start, and when another device changed it.
   /// A no drops what waits and forgets the visit.
   Future<void> start() async {
-    _consent = await _store.read();
+    final read = _consent = await _store.read();
+    final isNew = read?.granted != _stored?.granted || read?.at != _stored?.at;
+    if (read?.granted == false && isNew) _refusals++;
+    _stored = read;
     if (!granted) await _revoke();
   }
 
   /// Writes the answer. A failed write throws and leaves the previous consent
-  /// in effect.
+  /// in effect, unless a refusal was read meanwhile: it always wins.
   Future<void> answer({required bool granted}) async {
     final previous = _consent;
+    final refusals = _refusals;
     final consent = AnalyticsConsent(granted: granted, at: _now());
     final revoking = granted ? Future<void>.value() : _applyNo(consent);
     try {
       await _store.write(consent);
     } catch (_) {
-      _consent = previous;
+      if (refusals == _refusals) _consent = previous;
       rethrow;
     }
+    _stored = consent;
     await revoking;
     if (granted) {
+      if (refusals != _refusals) return _keepRefusal();
       _consent = consent;
       track('analytics_consent_given');
+    }
+  }
+
+  /// The yes was stored after a no read meanwhile, and may have replaced it
+  /// on the server: write the no again, so the next sync does not grant.
+  Future<void> _keepRefusal() async {
+    final refusal = _consent;
+    if (refusal == null) return;
+    try {
+      await _store.write(refusal);
+      _stored = refusal;
+    } catch (_) {
+      // The no is held here; another sync will say what the server keeps.
     }
   }
 
