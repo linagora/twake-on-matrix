@@ -338,7 +338,9 @@ class _SizedAppBar extends StatelessWidget {
       additionalHeight += ChatDetailViewStyle.chatInfoAddContactHeight;
     }
     if (room?.isDirectChat == true) {
-      additionalHeight += ChatDetailViewStyle.chatInfoReportRowHeight;
+      additionalHeight +=
+          ChatDetailViewStyle.chatInfoReportRowHeight +
+          LinagoraSettingItem.titleOnlyMinHeight;
     }
     if (matrixId != null) {
       additionalHeight += ChatDetailViewStyle.chatInfoReportRowHeight;

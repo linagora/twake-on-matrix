@@ -31,14 +31,22 @@ void main() {
     Event textEvent() =>
         mediaEvent({'msgtype': MessageTypes.Text, 'body': 'before'});
 
-    PostExpectation<Future<String?>> whenSendTextEvent() => when(
-      room.sendTextEvent(
+    Map<String, dynamic>? sent(String body) =>
+        argThat(containsPair('body', body));
+
+    PostExpectation<Future<String?>> whenSend() => when(
+      room.sendEvent(
         any,
+        txid: anyNamed('txid'),
         inReplyTo: anyNamed('inReplyTo'),
         editEventId: anyNamed('editEventId'),
-        parseCommands: anyNamed('parseCommands'),
+        threadRootEventId: anyNamed('threadRootEventId'),
+        threadLastEventId: anyNamed('threadLastEventId'),
       ),
     );
+
+    String bodyOf(Invocation invocation) =>
+        (invocation.positionalArguments.first as Map)['body'] as String;
 
     void verifyNoOtherSend() {
       verifyNever(
@@ -49,7 +57,16 @@ void main() {
           parseCommands: anyNamed('parseCommands'),
         ),
       );
-      verifyNever(room.sendEvent(any, editEventId: anyNamed('editEventId')));
+      verifyNever(
+        room.sendEvent(
+          any,
+          txid: anyNamed('txid'),
+          inReplyTo: anyNamed('inReplyTo'),
+          editEventId: anyNamed('editEventId'),
+          threadRootEventId: anyNamed('threadRootEventId'),
+          threadLastEventId: anyNamed('threadLastEventId'),
+        ),
+      );
     }
 
     setUp(() {
@@ -62,10 +79,15 @@ void main() {
       final MockClient client = MockClient();
       when(room.client).thenReturn(client);
       when(client.commands).thenReturn({'me': (_, _) => null});
-      whenSendTextEvent().thenAnswer((_) async => r'$event');
       when(
-        room.sendEvent(any, editEventId: anyNamed('editEventId')),
+        room.sendTextEvent(
+          any,
+          inReplyTo: anyNamed('inReplyTo'),
+          editEventId: anyNamed('editEventId'),
+          parseCommands: anyNamed('parseCommands'),
+        ),
       ).thenAnswer((_) async => r'$event');
+      whenSend().thenAnswer((_) async => r'$event');
     });
 
     test(
@@ -78,7 +100,7 @@ void main() {
         await interactor.execute(room: room, text: text);
 
         // Assert
-        verify(room.sendTextEvent(text, parseCommands: false)).called(1);
+        verify(room.sendEvent(sent(text))).called(1);
         verifyNoOtherSend();
       },
     );
@@ -91,9 +113,9 @@ void main() {
 
         // Assert
         verifyInOrder([
-          room.sendTextEvent('abcde', parseCommands: false),
-          room.sendTextEvent('fghij', parseCommands: false),
-          room.sendTextEvent('kl', parseCommands: false),
+          room.sendEvent(sent('abcde')),
+          room.sendEvent(sent('fghij')),
+          room.sendEvent(sent('kl')),
         ]);
         verifyNoOtherSend();
       },
@@ -105,7 +127,7 @@ void main() {
         // Arrange
         final Completer<String?> firstPart = Completer<String?>();
         int sendCount = 0;
-        whenSendTextEvent().thenAnswer((_) {
+        whenSend().thenAnswer((_) {
           sendCount++;
           return sendCount == 1 ? firstPart.future : Future.value(r'$event');
         });
@@ -132,7 +154,7 @@ void main() {
         // Arrange
         final Completer<String?> firstPart = Completer<String?>();
         int sendCount = 0;
-        whenSendTextEvent().thenAnswer((_) {
+        whenSend().thenAnswer((_) {
           sendCount++;
           return sendCount == 1 ? firstPart.future : Future.value(r'$event');
         });
@@ -152,11 +174,11 @@ void main() {
 
         // Assert
         verifyInOrder([
-          room.sendTextEvent('abcde', parseCommands: false),
-          room.sendTextEvent('fghij', parseCommands: false),
-          room.sendTextEvent('kl', parseCommands: false),
-          room.sendTextEvent('Thank', parseCommands: false),
-          room.sendTextEvent('s', parseCommands: false),
+          room.sendEvent(sent('abcde')),
+          room.sendEvent(sent('fghij')),
+          room.sendEvent(sent('kl')),
+          room.sendEvent(sent('Thank')),
+          room.sendEvent(sent('s')),
         ]);
       },
     );
@@ -174,20 +196,16 @@ void main() {
 
       // Assert
       verifyInOrder([
-        room.sendTextEvent(
-          'abcde',
-          inReplyTo: repliedEvent,
-          parseCommands: false,
-        ),
-        room.sendTextEvent('fghij', parseCommands: false),
-        room.sendTextEvent('kl', parseCommands: false),
+        room.sendEvent(sent('abcde'), inReplyTo: repliedEvent),
+        room.sendEvent(sent('fghij')),
+        room.sendEvent(sent('kl')),
       ]);
     });
 
     test('should still send the remaining parts when a part throws', () async {
       // Arrange
-      whenSendTextEvent().thenAnswer((invocation) async {
-        final String part = invocation.positionalArguments.first as String;
+      whenSend().thenAnswer((invocation) async {
+        final String part = bodyOf(invocation);
         if (part == 'fghij') throw EventTooLarge(60000, 70000);
         return r'$event';
       });
@@ -197,9 +215,9 @@ void main() {
 
       // Assert
       verifyInOrder([
-        room.sendTextEvent('abcde', parseCommands: false),
-        room.sendTextEvent('fghij', parseCommands: false),
-        room.sendTextEvent('kl', parseCommands: false),
+        room.sendEvent(sent('abcde')),
+        room.sendEvent(sent('fghij')),
+        room.sendEvent(sent('kl')),
       ]);
     });
 
@@ -207,8 +225,8 @@ void main() {
       'should still send the remaining parts when a part fails without throwing',
       () async {
         // Arrange: null means the SDK flagged the part as failed.
-        whenSendTextEvent().thenAnswer((invocation) async {
-          final String part = invocation.positionalArguments.first as String;
+        whenSend().thenAnswer((invocation) async {
+          final String part = bodyOf(invocation);
           return part == 'fghij' ? null : r'$event';
         });
 
@@ -216,7 +234,7 @@ void main() {
         await interactor.execute(room: room, text: longText);
 
         // Assert
-        verify(room.sendTextEvent('kl', parseCommands: false)).called(1);
+        verify(room.sendEvent(sent('kl'))).called(1);
       },
     );
 
@@ -230,11 +248,7 @@ void main() {
 
       // Assert
       verify(
-        room.sendTextEvent(
-          longText,
-          editEventId: editEventId,
-          parseCommands: false,
-        ),
+        room.sendEvent(sent(longText), editEventId: editEventId),
       ).called(1);
       verifyNoOtherSend();
     });
@@ -369,9 +383,9 @@ void main() {
 
         // Assert
         verifyInOrder([
-          room.sendTextEvent('/abcd', parseCommands: false),
-          room.sendTextEvent('efghi', parseCommands: false),
-          room.sendTextEvent('jkl', parseCommands: false),
+          room.sendEvent(sent('/abcd')),
+          room.sendEvent(sent('efghi')),
+          room.sendEvent(sent('jkl')),
         ]);
         verifyNoOtherSend();
       },
@@ -388,9 +402,9 @@ void main() {
 
         // Assert
         verifyInOrder([
-          room.sendTextEvent('//abc', parseCommands: false),
-          room.sendTextEvent('defgh', parseCommands: false),
-          room.sendTextEvent('ijkl', parseCommands: false),
+          room.sendEvent(sent('//abc')),
+          room.sendEvent(sent('defgh')),
+          room.sendEvent(sent('ijkl')),
         ]);
         verifyNoOtherSend();
       },
@@ -410,13 +424,7 @@ void main() {
         );
 
         // Assert
-        verify(
-          room.sendTextEvent(
-            text,
-            editEventId: editEventId,
-            parseCommands: false,
-          ),
-        ).called(1);
+        verify(room.sendEvent(sent(text), editEventId: editEventId)).called(1);
         verifyNoOtherSend();
       },
     );

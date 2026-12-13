@@ -3,6 +3,7 @@ enum SentryTrackedEvents {
   failedToLoadTimeline('Failed to load timeline', isExample: true),
   // ── Active tracked events ─────────────────────────────────────────────────
   pushHelperCrashed('Push Helper has crashed!'),
+  pushEventFetchFailed('[Push] Unable to fetch the event of the push'),
   missingLastMessage('Missing-last-message'),
   wrongMemberCount('Wrong-member-count'),
   notificationGoToRoomFailed('[Push] Failed to open room'),

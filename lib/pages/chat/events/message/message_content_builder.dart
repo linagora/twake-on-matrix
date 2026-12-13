@@ -68,6 +68,7 @@ class MessageContentBuilder extends ConsumerWidget
         final stepWidth = sizeMessageBubble?.totalMessageWidth;
         final isNeedAddNewLine = sizeMessageBubble?.isNeedAddNewLine ?? false;
         final latestVersion = event.latestVersion(timeline);
+        final isMeeting = displayEvent.meeting != null;
         final isTextMessageError =
             latestVersion.status.isError &&
             latestVersion.messageType == MessageTypes.Text;
@@ -109,6 +110,7 @@ class MessageContentBuilder extends ConsumerWidget
                 isContainsTagName(event) ||
                     isContainsSpecialHTMLTag(event) ||
                     context.albumHasCaptionOrReply(event) ||
+                    isMeeting ||
                     VideoCallHelper.extractUrl(event, videoCallBaseUrl) != null
                 ? null
                 : stepWidth,
@@ -151,6 +153,7 @@ class MessageContentBuilder extends ConsumerWidget
                 ),
                 if (!event.isReplyEventWithAudio() &&
                     (isNeedAddNewLine ||
+                        isMeeting ||
                         isTextMessageError ||
                         isContainsTagName(event) ||
                         isContainsSpecialHTMLTag(event)))

@@ -1,23 +1,29 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/data/room_notifications/repositories/mobile_notifications_repository_impl.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_app_bar.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
+import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 
 import 'chat_details_app_bar_test.mocks.dart';
+import 'room_mobile_notifications/fake_mobile_notifications_repository.dart';
 
 const _groupName = 'Group';
 const _itemCount = 100;
 const _itemHeight = 60.0;
 
-MockRoom _group({String topic = ''}) {
+MockRoom _group({String topic = '', bool isSpace = false}) {
   final room = MockRoom();
+  when(room.isSpace).thenReturn(isSpace);
+  when(room.id).thenReturn('!group:example.org');
   when(room.client).thenReturn(MockClient());
   when(room.summary).thenReturn(RoomSummary.fromJson({}));
   when(room.getLocalizedDisplayname(any)).thenReturn(_groupName);
@@ -44,29 +50,38 @@ Future<void> _pumpDetails(
   WidgetTester tester, {
   int memberCount = _itemCount,
   String topic = '',
+  bool isSpace = false,
+  FakeMobileNotificationsRepository? mobileNotifications,
 }) async {
   final muteNotifier = ValueNotifier(PushRuleState.notify);
   addTearDown(muteNotifier.dispose);
   await tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: DefaultTabController(
-          length: 1,
-          child: NestedScrollView(
-            physics: const ClampingScrollPhysics(),
-            headerSliverBuilder: (_, innerBoxIsScrolled) => [
-              ChatDetailsAppBar(
-                room: _group(topic: topic),
-                onToggleNotification: () {},
-                muteNotifier: muteNotifier,
-                tabList: const [ChatDetailsPage.members],
-                tabController: null,
-                innerBoxIsScrolled: innerBoxIsScrolled,
-              ),
-            ],
-            body: _members(memberCount),
+    ProviderScope(
+      overrides: [
+        mobileNotificationsRepositoryProvider.overrideWithValue(
+          mobileNotifications ?? FakeMobileNotificationsRepository(),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: DefaultTabController(
+            length: 1,
+            child: NestedScrollView(
+              physics: const ClampingScrollPhysics(),
+              headerSliverBuilder: (_, innerBoxIsScrolled) => [
+                ChatDetailsAppBar(
+                  room: _group(topic: topic, isSpace: isSpace),
+                  onToggleNotification: () {},
+                  muteNotifier: muteNotifier,
+                  tabList: const [ChatDetailsPage.members],
+                  tabController: null,
+                  innerBoxIsScrolled: innerBoxIsScrolled,
+                ),
+              ],
+              body: _members(memberCount),
+            ),
           ),
         ),
       ),
@@ -84,6 +99,7 @@ Future<void> _scrollMembers(WidgetTester tester, double dy) async {
 void main() {
   group('ChatDetailsAppBar', () {
     _layoutTests();
+    _mobileNotificationsTests();
     _collapseTests();
     _scrollTests();
   });
@@ -140,6 +156,9 @@ void _layoutTests() {
   testWidgets('tapping the group info expands the header above the tabs', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await _pumpDetails(tester);
     final tabsBefore = tester.getRect(find.byType(TabBar));
 
@@ -152,6 +171,44 @@ void _layoutTests() {
       tester.getRect(find.text('member 0')).top,
       greaterThanOrEqualTo(tabsAfter.bottom),
     );
+  });
+}
+
+void _mobileNotificationsTests() {
+  testWidgets('the mobile notifications switch sits above the tabs', (
+    tester,
+  ) async {
+    await _pumpDetails(tester, topic: 'topic');
+
+    final switchRect = tester.getRect(
+      find.byType(RoomMobileNotificationsSwitch),
+    );
+    expect(
+      tester.getRect(find.byType(ChatDetailsGroupDescriptionView)).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(TabBar)).top),
+    );
+    expect(
+      switchRect.bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('topic')).top),
+    );
+  });
+
+  testWidgets('the switch can be tapped inside the header', (tester) async {
+    final repository = FakeMobileNotificationsRepository();
+    await _pumpDetails(tester, mobileNotifications: repository);
+
+    await tester.tap(find.byType(RoomMobileNotificationsSwitch));
+    await tester.pumpAndSettle();
+
+    expect(repository.saves, [
+      (roomId: '!group:example.org', isEnabled: false),
+    ]);
+  });
+
+  testWidgets('a space has no mobile notifications switch', (tester) async {
+    await _pumpDetails(tester, isSpace: true);
+
+    expect(find.byType(RoomMobileNotificationsSwitch), findsNothing);
   });
 }
 
