@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -40,36 +41,33 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate>
     final update = ref.watch(forcedStoreUpdateProvider).value;
     if (update == null) return widget.child;
     final l10n = L10n.of(context)!;
-    final theme = Theme.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(LinagoraSpacing.base * 2),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.system_update,
-                  size: 64,
-                  color: theme.colorScheme.primary,
+                LinagoraEmptyState(
+                  compact: true,
+                  illustration: Icon(
+                    Icons.system_update,
+                    size: LinagoraEmptyState.compactIllustrationSize / 2,
+                    color: LinagoraSysColors.material().primary,
+                  ),
+                  title: l10n.forceUpdateTitle,
                 ),
-                const SizedBox(height: 24),
-                Text(
-                  l10n.forceUpdateTitle,
-                  style: theme.textTheme.headlineSmall,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: LinagoraSpacing.base * 2),
                 Text(
                   l10n.forceUpdateMessage(update.version),
-                  style: theme.textTheme.bodyLarge,
+                  style: LinagoraTextStyle.material().bodyLarge,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 32),
-                FilledButton(
+                const SizedBox(height: LinagoraSpacing.base * 2),
+                LinagoraButton(
                   onPressed: update.openStore,
-                  child: Text(l10n.forceUpdateButton),
+                  label: l10n.forceUpdateButton,
                 ),
               ],
             ),

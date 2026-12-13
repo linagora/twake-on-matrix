@@ -3,41 +3,75 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
-import 'package:twake_chat/data/app_update/store_update.dart';
+import 'package:twake_chat/domain/app_update/entities/installed_app.dart';
+import 'package:twake_chat/domain/app_update/entities/store_release.dart';
+import 'package:twake_chat/domain/app_update/entities/store_update.dart';
+import 'package:twake_chat/domain/app_update/usecases/check_forced_update_usecase.dart';
+import 'package:twake_chat/domain/app_update/usecases/check_forced_update_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/force_update_gate.dart';
+
+import '../domain/app_update/fake_app_update_repository.dart';
 
 const _childKey = Key('app-child');
 
 Future<void> _pump(
   WidgetTester tester,
   Future<StoreUpdate?> Function() result,
-) async {
+) => _pumpWith(tester, [
+  forcedStoreUpdateProvider.overrideWith((ref) => result()),
+]);
+
+Future<void> _pumpWith(
+  WidgetTester tester,
+  List<Override> overrides, {
+  double textScale = 1,
+}) async {
   final container = ProviderContainer.test(
     retry: (_, _) => null,
-    overrides: [forcedStoreUpdateProvider.overrideWith((ref) => result())],
+    overrides: overrides,
   );
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(
-        locale: Locale('en'),
-        localizationsDelegates: [
+      child: MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: const [
           L10n.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: LocalizationService.supportedLocales,
-        home: ForceUpdateGate(child: SizedBox(key: _childKey)),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: const ForceUpdateGate(child: SizedBox(key: _childKey)),
       ),
     ),
   );
   await tester.pump();
   await tester.pump();
+}
+
+void _resume(WidgetTester tester) {
+  for (final state in [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]) {
+    tester.binding.handleAppLifecycleStateChanged(state);
+  }
 }
 
 L10n _l10n(WidgetTester tester) =>
@@ -131,5 +165,149 @@ void main() {
     await tester.pump();
 
     expect(checks, 2);
+  });
+
+  testWidgets('the gate stays visible while a new check runs on resume', (
+    tester,
+  ) async {
+    var checks = 0;
+    final second = Completer<StoreUpdate?>();
+    await _pump(tester, () {
+      checks++;
+      return checks == 1
+          ? Future.value(StoreUpdate(version: '3.1.0', openStore: () async {}))
+          : second.future;
+    });
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+
+    _resume(tester);
+    await tester.pump();
+    await tester.pump();
+
+    expect(checks, 2);
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+    expect(find.byKey(_childKey), findsNothing);
+  });
+
+  testWidgets('the gate goes away when the new check returns null', (
+    tester,
+  ) async {
+    var checks = 0;
+    await _pump(tester, () async {
+      checks++;
+      return checks == 1
+          ? StoreUpdate(version: '3.1.0', openStore: () async {})
+          : null;
+    });
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+
+    _resume(tester);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(_childKey), findsOneWidget);
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsNothing);
+  });
+
+  testWidgets('resuming twice within the hour asks the store once', (
+    tester,
+  ) async {
+    final repository = FakeAppUpdateRepository();
+    var now = DateTime.utc(2026, 12, 12, 9);
+    await _pumpWith(tester, [
+      checkForcedUpdateUseCaseProvider.overrideWithValue(
+        CheckForcedUpdateUseCase(repository, now: () => now),
+      ),
+    ]);
+    expect(repository.lookups, 1);
+
+    for (final minutes in [10, 20]) {
+      now = now.add(Duration(minutes: minutes));
+      _resume(tester);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    expect(repository.lookups, 1);
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+  });
+
+  testWidgets('resuming after the hour asks the store again', (tester) async {
+    final repository = FakeAppUpdateRepository();
+    var now = DateTime.utc(2026, 12, 12, 9);
+    await _pumpWith(tester, [
+      checkForcedUpdateUseCaseProvider.overrideWithValue(
+        CheckForcedUpdateUseCase(repository, now: () => now),
+      ),
+    ]);
+
+    now = now.add(const Duration(hours: 1, minutes: 1));
+    repository.release = null;
+    _resume(tester);
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.lookups, 2);
+    expect(find.byKey(_childKey), findsOneWidget);
+  });
+
+  testWidgets('a device that cannot install the store version is not gated', (
+    tester,
+  ) async {
+    final repository = FakeAppUpdateRepository(
+      installed: const InstalledApp(
+        version: '3.0.0',
+        osVersion: '15.8',
+        isFromStore: true,
+      ),
+      release: const StoreRelease(version: '3.1.0', minimumOsVersion: '16.0'),
+    );
+    await _pumpWith(tester, [
+      checkForcedUpdateUseCaseProvider.overrideWithValue(
+        CheckForcedUpdateUseCase(repository),
+      ),
+    ]);
+
+    expect(find.byKey(_childKey), findsOneWidget);
+  });
+
+  group('layout of the gate', () {
+    const cases = <(String, Size, double)>[
+      ('portrait 375x667, text scale 3.12', Size(375, 667), 3.12),
+      ('portrait 375x667, text scale 1', Size(375, 667), 1),
+      ('landscape 667x375, text scale 1', Size(667, 375), 1),
+      ('landscape 667x375, text scale 2', Size(667, 375), 2),
+      ('landscape 667x375, text scale 3.12', Size(667, 375), 3.12),
+    ];
+    for (final (name, size, scale) in cases) {
+      testWidgets('$name: no overflow and the Update button is reachable', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        var opened = 0;
+        await _pumpWith(tester, [
+          forcedStoreUpdateProvider.overrideWith(
+            (ref) async =>
+                StoreUpdate(version: '3.1.0', openStore: () async => opened++),
+          ),
+        ], textScale: scale);
+        final button = find.text(_l10n(tester).forceUpdateButton);
+
+        expect(tester.takeException(), isNull);
+
+        // Scrolled into view when the content is taller than the screen.
+        await tester.ensureVisible(button);
+        await tester.pump();
+        final screen = Offset.zero & size;
+        expect(screen.contains(tester.getRect(button).center), isTrue);
+        await tester.tap(button);
+        await tester.pump();
+
+        expect(opened, 1);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }

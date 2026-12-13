@@ -12,6 +12,8 @@ bool isUpdateForced({required String installed, required String store}) {
   if (core.length < 3) return null;
   final major = int.tryParse(core[0]);
   final minor = int.tryParse(core[1]);
-  if (major == null || minor == null) return null;
+  if (major == null || minor == null || int.tryParse(core[2]) == null) {
+    return null;
+  }
   return (major, minor);
 }

@@ -1133,8 +1133,13 @@ On iOS and Android, when the public store (App Store, Play Store) has a version
 whose `major.minor` is higher than the installed one, the app is replaced by a
 full screen « Update required » whose one button opens the store
 (`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
-app comes back to the foreground. A patch (`3.1.0` → `3.1.1`) never blocks;
-neither does a store that cannot be reached, nor web and desktop.
+app comes back to the foreground, and the store is asked at most once an hour.
+A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
+reached, nor web and desktop. Nor is the app blocked when the OS of the device
+is too old for the store build (`minimumOsVersion` of the App Store lookup), or
+when the app did not come from the store (the APK of a GitHub release, a
+TestFlight build). Nothing rings over that screen, but a call already open stays
+on it until it ends, so that the user can hang up.
 
 Bumping the middle number of a release therefore cuts off every older install:
 do it when the older versions must stop. A version is blocking only once it is

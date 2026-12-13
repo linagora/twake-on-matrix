@@ -8,12 +8,14 @@ void main() {
     ('2.26.1', '3.0.0'),
     ('3.0.0', '4.0.0'),
     ('3.0.0+2330', '3.1.0'),
+    ('3.9.0', '4.0.0'), // the major went up while the minor went down
   ];
   const notForced = <(String, String)>[
     ('3.0.0', '3.0.1'),
     ('3.1.0', '3.1.0'),
     ('3.2.0', '3.1.0'), // store older, e.g. a TestFlight build
     ('3.0.1-nightly.202612110000', '3.0.9'),
+    ('4.0.0', '3.9.0'), // the minor is higher, the major is lower
   ];
   const unparseable = <(String, String)>[
     ('3.0.0', ''),
@@ -22,6 +24,8 @@ void main() {
     ('', '3.1.0'),
     ('abc', '3.1.0'),
     ('3', '3.1.0'),
+    ('3.0.0', '3.1.garbage'),
+    ('3.0.0', '3.1.'),
   ];
 
   for (final (installed, store) in forced) {
