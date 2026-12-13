@@ -801,31 +801,27 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
-  Future<void> requestHistory({int? historyCount, StateFilter? filter}) async {
-    if (isThread) {
-      try {
-        return await _loadMoreThreadReplies();
-      } catch (err) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text((err).toLocalizedString(context))),
-          );
-        }
-        return;
-      }
-    }
-    if (!canRequestHistory) return;
-    Logs().v('Chat::requestHistory(): Requesting history...');
+  /// False when the request failed; the user was told.
+  Future<bool> requestHistory({int? historyCount, StateFilter? filter}) async {
     try {
-      await timeline!.requestHistory(
-        historyCount: historyCount ?? _loadHistoryCount,
-        filter: filter,
-      );
-    } catch (err) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text((err).toLocalizedString(context))));
-      rethrow;
+      if (isThread) {
+        await _loadMoreThreadReplies();
+      } else if (canRequestHistory) {
+        Logs().v('Chat::requestHistory(): Requesting history...');
+        await timeline!.requestHistory(
+          historyCount: historyCount ?? _loadHistoryCount,
+          filter: filter,
+        );
+      }
+      return true;
+    } catch (e, s) {
+      Logs().w('Chat::requestHistory(): failed', e, s);
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.toLocalizedString(context))));
+      }
+      return false;
     }
   }
 
@@ -897,17 +893,22 @@ class ChatController extends ConsumerState<Chat>
     _handleRequestHistory();
   }
 
-  void _handleRequestHistory() {
+  /// After a failed request only the edge itself asks again: the band before
+  /// it is crossed by many scroll updates.
+  bool _historyPreloadFailed = false;
+
+  Future<void> _handleRequestHistory() async {
     final position = scrollController.position;
-    if (shouldPreloadHistory(
-      extentToHistoryEdge: position.pixels - position.minScrollExtent,
+    final extentToEdge = position.pixels - position.minScrollExtent;
+    if (_historyPreloadFailed && extentToEdge > 0) return;
+    if (!shouldPreloadHistory(
+      extentToHistoryEdge: extentToEdge,
       viewportDimension: position.viewportDimension,
     )) {
-      if (isRequestingHistory) return;
-      if (canRequestHistory) {
-        requestHistory();
-      }
+      return;
     }
+    if (isRequestingHistory || !canRequestHistory) return;
+    _historyPreloadFailed = !await requestHistory();
   }
 
   void _loadDraft() async {
@@ -990,12 +991,7 @@ class ChatController extends ConsumerState<Chat>
       if (!mounted || timeline == null || _isProgrammaticScrolling) return;
       if (timeline.events.any((event) => event.eventId == eventId)) return;
       if (!timeline.canRequestHistory) return;
-      try {
-        await requestHistory();
-      } catch (e) {
-        Logs().e('Chat::_requestHistoryUntil(): $e');
-        return;
-      }
+      if (!await requestHistory()) return;
     }
   }
 
