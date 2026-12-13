@@ -59,28 +59,19 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       _processIncomingSharedText(files.first.path);
       return;
     }
-    // Android reports a file it could not read as an entry of its own.
-    final readable = files
-        .where((file) => file.type != SharedMediaType.unreadable)
-        .toList();
-    if (readable.length < files.length) {
-      Logs().w(
-        'ReceiveSharingIntentMixin: ${files.length - readable.length} shared file(s) unreadable',
+    final batch = await readSharedFiles(files);
+    if (!mounted) return;
+    if (batch.unreadableCount > 0) {
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.sharedFilesNotOpened(batch.unreadableCount),
       );
     }
-    if (readable.isEmpty) {
-      TwakeSnackBar.show(context, L10n.of(context)!.cannotReadSharedFile);
-      return;
-    }
-    matrixState.shareContentList = await Future.wait(
-      readable.map((sharedMediaFile) async {
-        final file = await sharedMediaFile.toMatrixFile();
-        Logs().d(
-          'ReceiveSharingIntentMixin::_processIncomingSharedFiles: Size ${file.size}',
-        );
-        return {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file};
-      }),
-    );
+    if (batch.files.isEmpty) return;
+    matrixState.shareContentList = [
+      for (final file in batch.files)
+        {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
+    ];
     openSharePage();
   }
 

@@ -5,6 +5,26 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:matrix/matrix.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
+class SharedFilesBatch {
+  const SharedFilesBatch({required this.files, required this.unreadableCount});
+
+  final List<MatrixFile> files;
+  final int unreadableCount;
+}
+
+/// Reads the files of a share. Android sends a caption as an entry of its own:
+/// its `path` is the text itself, never a file.
+Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
+  final files = entries.where((entry) => !entry.isLiteral);
+  final readable = files.where(
+    (entry) => entry.type != SharedMediaType.unreadable,
+  );
+  return SharedFilesBatch(
+    files: await Future.wait(readable.map((entry) => entry.toMatrixFile())),
+    unreadableCount: files.length - readable.length,
+  );
+}
+
 extension SharedMediaFileExtension on SharedMediaFile {
   Future<MatrixFile> toMatrixFile() async {
     final bytes = await File(path).readAsBytes();
@@ -29,6 +49,13 @@ extension SharedMediaFileExtension on SharedMediaFile {
     }
     return MatrixFile(bytes: bytes, name: name, mimeType: mimeType);
   }
+
+  /// [path] holds the shared text or link, not the path of a file.
+  bool get isLiteral => const {
+    SharedMediaType.text,
+    SharedMediaType.url,
+    SharedMediaType.mailto,
+  }.contains(type);
 
   File toFile() {
     return File(path);

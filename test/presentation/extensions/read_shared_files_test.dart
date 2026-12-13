@@ -1,0 +1,94 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
+
+/// Need (PR #4081, threads on receive_sharing_intent_mixin.dart):
+/// - Android ACTION_SEND with EXTRA_STREAM + EXTRA_TEXT makes the plugin
+///   (89cfef3, ReceiveSharingIntentPlugin.toJsonObjects) emit TWO entries, the
+///   file then the text (type text, mime text/plain). The file is shared; the
+///   text is never opened as a file path and does not make the share fail.
+/// - One readable and one unreadable entry: the readable one is shared AND the
+///   user is told one file could not be opened (unreadableCount). All
+///   unreadable: nothing to share, same count, so the caller shows a message
+///   and no share page.
+///
+/// Seam (to be written by the code author):
+///   class SharedFilesBatch { final List<MatrixFile> files; final int unreadableCount; }
+///   Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries)
+/// in lib/presentation/extensions/shared_media_file_extension.dart. The mixin
+/// calls it, shows the notice when unreadableCount > 0, opens the share page
+/// only when files is not empty.
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('shared_files'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  SharedMediaFile readable(String name) {
+    final file = File('${dir.path}/$name')..writeAsStringSync('content $name');
+    return SharedMediaFile(
+      path: file.path,
+      type: SharedMediaType.file,
+      mimeType: 'application/pdf',
+    );
+  }
+
+  SharedMediaFile unreadable(String name) => SharedMediaFile(
+    path: 'content://provider/$name',
+    type: SharedMediaType.unreadable,
+  );
+
+  SharedMediaFile text(String body) => SharedMediaFile(
+    path: body,
+    type: SharedMediaType.text,
+    mimeType: 'text/plain',
+  );
+
+  test('a file shared with a caption is shared, the caption is not read as '
+      'a path and does not fail the share', () async {
+    final batch = await readSharedFiles([readable('a.pdf'), text('caption')]);
+
+    expect(batch.files.map((f) => f.name), ['a.pdf']);
+    expect(batch.unreadableCount, 0);
+  });
+
+  test('a caption never counts as an unreadable file', () async {
+    final batch = await readSharedFiles([
+      readable('a.pdf'),
+      text('/etc/hosts'),
+    ]);
+
+    expect(batch.files, hasLength(1));
+    expect(batch.unreadableCount, 0);
+  });
+
+  test('a readable and an unreadable file: the readable one is shared and '
+      'one file is reported as not opened', () async {
+    final batch = await readSharedFiles([
+      readable('a.pdf'),
+      unreadable('b.pdf'),
+    ]);
+
+    expect(batch.files.map((f) => f.name), ['a.pdf']);
+    expect(batch.unreadableCount, 1);
+  });
+
+  test('only unreadable files: nothing to share, all reported', () async {
+    final batch = await readSharedFiles([
+      unreadable('a.pdf'),
+      unreadable('b.pdf'),
+    ]);
+
+    expect(batch.files, isEmpty);
+    expect(batch.unreadableCount, 2);
+  });
+
+  test('only readable files: all shared, nothing reported', () async {
+    final batch = await readSharedFiles([readable('a.pdf'), readable('b.pdf')]);
+
+    expect(batch.files.map((f) => f.name), ['a.pdf', 'b.pdf']);
+    expect(batch.unreadableCount, 0);
+  });
+}

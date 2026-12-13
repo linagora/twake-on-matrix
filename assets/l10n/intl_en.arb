@@ -1659,8 +1659,15 @@
     "placeholders": {}
   },
   "share": "Share",
-  "cannotReadSharedFile": "Twake Chat cannot open this file",
-  "@cannotReadSharedFile": {},
+  "sharedFilesNotOpened": "{count, plural, =1{1 file could not be opened} other{{count} files could not be opened}}",
+  "@sharedFilesNotOpened": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@share": {
     "type": "text",
     "placeholders": {}
