@@ -57,10 +57,18 @@ if (-not (Test-Path lib\generated\assets.gen.dart)) {
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
+# Sentry is configured at build time, as on the mobile builds.
+$defines = @()
+foreach ($name in 'SENTRY_DSN', 'SENTRY_ENVIRONMENT') {
+  $value = [Environment]::GetEnvironmentVariable($name)
+  if ($value) { $defines += "--dart-define=$name=$value" }
+}
+
 if ($Release) {
-  flutter build windows --release
+  flutter build windows --release @defines
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
   & .\build\windows\x64\runner\Release\twake_chat.exe
 } else {
-  flutter run -d windows
+  flutter run -d windows @defines
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
