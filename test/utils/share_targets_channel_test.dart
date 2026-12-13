@@ -1,0 +1,138 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/share_targets.dart';
+import 'package:twake_chat/utils/share_targets_channel.dart';
+
+/// Need (PR #4072, threads on share_targets_channel.dart): the recent chats
+/// of the share sheet stay true to the app.
+/// - a new avatar alone is published again;
+/// - a publication the platform rejects (answers false, or throws) is
+///   retried at the next publish, not remembered as done;
+/// - a clear() or a newer publish issued while an older publish still
+///   downloads avatars wins: the old one sends nothing and does not mark
+///   itself published.
+///
+/// Seams (to be written by the code author):
+///   PlatformInfos.isTestingForAndroid  (static bool, false; isAndroid is
+///     `isTestingForAndroid || Platform.isAndroid`, like isTestingForIOS)
+///   @visibleForTesting ShareTargetsChannel.avatarPathOf
+///     (static Future<String?> Function(ShareTarget, Iterable<Client>), the
+///     avatar download, default = today's _avatarPath)
+///   @visibleForTesting ShareTargetsChannel.resetForTest() (forgets what was
+///     published and any pending publication)
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  const channel = MethodChannel('twake.chat/share_targets');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late List<MethodCall> calls;
+  late Object? Function(MethodCall) answer;
+
+  ShareTarget target(String room, {String name = 'Team', Uri? avatar}) =>
+      ShareTarget(
+        roomId: room,
+        userId: '@a:example.org',
+        name: name,
+        avatarUrl: avatar,
+      );
+
+  List<String> methods() => calls.map((c) => c.method).toList();
+
+  List<String> publishedIds(MethodCall call) => [
+    for (final t in call.arguments as List) (t as Map)['id'] as String,
+  ];
+
+  setUp(() {
+    calls = [];
+    answer = (_) => true;
+    PlatformInfos.isTestingForAndroid = true;
+    ShareTargetsChannel.resetForTest();
+    ShareTargetsChannel.avatarPathOf = (_, _) async => null;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return answer(call);
+    });
+  });
+
+  tearDown(() {
+    PlatformInfos.isTestingForAndroid = false;
+    ShareTargetsChannel.resetForTest();
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+
+  test('the same targets are published once', () async {
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+
+    expect(methods(), ['publish']);
+  });
+
+  test('a room whose avatar alone changed is published again', () async {
+    await ShareTargetsChannel.publish([
+      target('!a:x', avatar: Uri.parse('mxc://x/old')),
+    ], []);
+    await ShareTargetsChannel.publish([
+      target('!a:x', avatar: Uri.parse('mxc://x/new')),
+    ], []);
+
+    expect(methods(), ['publish', 'publish']);
+  });
+
+  test('a publication the platform rejects (false) is retried at the next '
+      'publish', () async {
+    answer = (_) => false;
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+    answer = (_) => true;
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+
+    expect(methods(), ['publish', 'publish']);
+  });
+
+  test('a publication that throws is retried at the next publish', () async {
+    answer = (_) => throw PlatformException(code: 'rate_limited');
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+    answer = (_) => true;
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+
+    expect(methods(), ['publish', 'publish']);
+  });
+
+  test('a clear() issued while an older publish downloads avatars wins: '
+      'the old publish sends nothing and is not remembered', () async {
+    final download = Completer<String?>();
+    ShareTargetsChannel.avatarPathOf = (_, _) => download.future;
+    final older = ShareTargetsChannel.publish([target('!a:x')], []);
+
+    await ShareTargetsChannel.clear();
+    download.complete('/cache/a.png');
+    await older;
+
+    expect(methods(), ['clear']);
+
+    ShareTargetsChannel.avatarPathOf = (_, _) async => null;
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+    expect(methods(), ['clear', 'publish']);
+  });
+
+  test('a newer publish issued while an older one downloads avatars wins: '
+      'the old one sends nothing and is not remembered', () async {
+    final download = Completer<String?>();
+    ShareTargetsChannel.avatarPathOf = (t, _) =>
+        t.roomId == '!old:x' ? download.future : Future.value(null);
+    final older = ShareTargetsChannel.publish([target('!old:x')], []);
+
+    await ShareTargetsChannel.publish([target('!new:x')], []);
+    download.complete('/cache/old.png');
+    await older;
+
+    expect(methods(), ['publish']);
+    expect(publishedIds(calls.single), ['!new:x @a:example.org']);
+
+    await ShareTargetsChannel.publish([target('!old:x')], []);
+    expect(methods(), ['publish', 'publish']);
+  });
+}

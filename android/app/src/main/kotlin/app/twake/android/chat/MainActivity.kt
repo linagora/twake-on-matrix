@@ -9,6 +9,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -28,7 +29,8 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         // Only the ringing call shows over the lock screen, never the chats.
         showWhenLocked(false)
-        rememberShareTarget(intent)
+        // A recreated activity gets the same intent again: not a new share.
+        if (savedInstanceState == null) rememberShareTarget(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -36,11 +38,11 @@ class MainActivity : FlutterActivity() {
         rememberShareTarget(intent)
     }
 
-    // The chat the user picked in the system share sheet, if any: the id of the
-    // shortcut that started this share, read once by Dart.
+    // The chat the user picked in the system share sheet: the id of the shortcut
+    // that started each share not read by Dart yet, null when none.
     private fun rememberShareTarget(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
-            pendingShareTargetId = intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID)
+            pendingShareTargetIds.add(intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID))
         }
     }
 
@@ -63,31 +65,42 @@ class MainActivity : FlutterActivity() {
         }
         shareTargetsChannel(flutterEngine).setMethodCallHandler { call, result ->
             when (call.method) {
-                "publish" -> {
-                    publishShareTargets(call.arguments as List<*>)
-                    result.success(null)
-                }
+                "publish" -> result.success(publishShareTargets(call.arguments as List<*>))
                 "clear" -> {
-                    ShortcutManagerCompat.removeAllDynamicShortcuts(this)
+                    removeShareShortcuts(ownShortcutIds())
                     result.success(null)
                 }
-                "takeShareTargetId" -> {
-                    result.success(pendingShareTargetId)
-                    pendingShareTargetId = null
-                }
+                "takeShareTargetId" -> result.success(takeShareTargetId())
                 else -> result.notImplemented()
             }
         }
     }
 
+    // With more than one share waiting (two in a row, or one that never reached
+    // Dart), nothing says which is being read: no target, so the app shows its
+    // picker rather than risk the wrong chat.
+    private fun takeShareTargetId(): String? =
+        pendingShareTargetIds.singleOrNull().also { pendingShareTargetIds.clear() }
+
+    // The ids of the shortcuts of the app, dynamic and cached by the system.
+    private fun ownShortcutIds(): List<String> =
+        ShortcutManagerCompat.getShortcuts(
+            this,
+            ShortcutManagerCompat.FLAG_MATCH_DYNAMIC or ShortcutManagerCompat.FLAG_MATCH_CACHED
+        ).map { it.id }
+
+    // Long-lived shortcuts stay cached after a plain removal of the dynamic
+    // ones: only this removes them for good.
+    private fun removeShareShortcuts(ids: List<String>) {
+        if (ids.isNotEmpty()) ShortcutManagerCompat.removeLongLivedShortcuts(this, ids)
+    }
+
     // Each target is a map of id, name and avatarPath (a file, or null).
-    private fun publishShareTargets(targets: List<*>) {
+    // False when the system refused one: the others are kept, Dart tries again.
+    private fun publishShareTargets(targets: List<*>): Boolean {
         val ids = targets.map { (it as Map<*, *>)["id"] as String }
-        ShortcutManagerCompat.getDynamicShortcuts(this)
-            .map { it.id }
-            .filter { it !in ids }
-            .takeIf { it.isNotEmpty() }
-            ?.let { ShortcutManagerCompat.removeDynamicShortcuts(this, it) }
+        removeShareShortcuts(ownShortcutIds().filter { it !in ids })
+        var accepted = true
         targets.forEachIndexed { rank, target ->
             val map = target as Map<*, *>
             val name = map["name"] as String
@@ -100,13 +113,19 @@ class MainActivity : FlutterActivity() {
                 .setRank(rank)
                 .setPerson(Person.Builder().setName(name).build())
                 .setCategories(setOf(SHARE_TARGET_CATEGORY))
-                .setIntent(Intent(Intent.ACTION_VIEW, null, this, MainActivity::class.java))
+                // Long-press on the launcher icon: opens the room by its link.
+                .setIntent(Intent(Intent.ACTION_VIEW, roomLink(map["id"] as String), this, MainActivity::class.java))
                 .setIcon(icon)
                 .addCapabilityBinding("actions.intent.SEND_MESSAGE")
                 .build()
-            ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)
+            if (!ShortcutManagerCompat.pushDynamicShortcut(this, shortcut)) accepted = false
         }
+        return accepted
     }
+
+    // The id of a shortcut is "<roomId> <userId>".
+    private fun roomLink(shortcutId: String): Uri =
+        Uri.parse("https://matrix.to/#/" + Uri.encode(shortcutId.substringBefore(' ')))
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         callScreenChannel(flutterEngine).setMethodCallHandler(null)
@@ -146,7 +165,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val SHARE_TARGET_CATEGORY = "app.twake.android.chat.sharing.CATEGORY_SHARE_TARGET"
-        private var pendingShareTargetId: String? = null
+        private val pendingShareTargetIds = mutableListOf<String?>()
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)

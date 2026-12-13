@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:matrix/matrix.dart';
@@ -8,36 +9,69 @@ import 'package:twake_chat/utils/share_targets.dart';
 
 /// The recent chats offered by the system share sheet. Android keeps them as
 /// dynamic shortcuts; iOS offers them from the message intents the
-/// notification extension donates, so `publish` and `clear` do nothing there.
+/// notification extension donates, so `publish` does nothing there and
+/// `clear` deletes the donations.
 class ShareTargetsChannel {
   static const _channel = MethodChannel('twake.chat/share_targets');
 
   static String? _published;
+
+  /// Counts the requests: a publication that is no longer the latest sends
+  /// nothing and is not remembered.
+  static int _latest = 0;
+
+  @visibleForTesting
+  static Future<String?> Function(ShareTarget, Iterable<Client>) avatarPathOf =
+      _avatarPath;
+
+  @visibleForTesting
+  static void resetForTest() {
+    _published = null;
+    _latest++;
+    avatarPathOf = _avatarPath;
+  }
 
   static Future<void> publish(
     List<ShareTarget> targets,
     Iterable<Client> clients,
   ) async {
     if (!PlatformInfos.isAndroid) return;
-    final key = targets.map((t) => '${shareTargetId(t)} ${t.name}').join('\n');
+    final request = ++_latest;
+    final key = targets
+        .map((t) => '${shareTargetId(t)} ${t.name} ${t.avatarUrl}')
+        .join('\n');
     if (key == _published) return;
     try {
-      await _channel.invokeMethod('publish', [
-        for (final target in targets)
-          {
-            'id': shareTargetId(target),
-            'name': target.name,
-            'avatarPath': await _avatarPath(target, clients),
-          },
-      ]);
-      _published = key;
+      var complete = true;
+      final entries = <Map<String, String?>>[];
+      for (final target in targets) {
+        String? avatarPath;
+        try {
+          avatarPath = await avatarPathOf(target, clients);
+        } catch (e, s) {
+          // The icon of the app stands in; the next publish tries again.
+          complete = false;
+          Logs().e('Unable to get the avatar of ${target.roomId}', e, s);
+        }
+        entries.add({
+          'id': shareTargetId(target),
+          'name': target.name,
+          'avatarPath': avatarPath,
+        });
+      }
+      if (request != _latest) return;
+      final accepted = await _channel.invokeMethod<bool>('publish', entries);
+      if (accepted == true && complete && request == _latest) {
+        _published = key;
+      }
     } catch (e, s) {
       Logs().e('Unable to publish the share targets', e, s);
     }
   }
 
   static Future<void> clear() async {
-    if (!PlatformInfos.isAndroid) return;
+    if (!PlatformInfos.isMobile) return;
+    _latest++;
     _published = null;
     try {
       await _channel.invokeMethod('clear');
@@ -65,14 +99,7 @@ class ShareTargetsChannel {
     if (client == null) return null;
     final url = target.avatarUrl?.getThumbnail(client, width: 126, height: 126);
     if (url == null) return null;
-    try {
-      final File file = await DefaultCacheManager().getSingleFile(
-        url.toString(),
-      );
-      return file.path;
-    } catch (e, s) {
-      Logs().e('Unable to get the avatar of ${target.roomId}', e, s);
-      return null;
-    }
+    final File file = await DefaultCacheManager().getSingleFile(url.toString());
+    return file.path;
   }
 }

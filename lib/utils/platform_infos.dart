@@ -22,7 +22,10 @@ abstract class PlatformInfos {
 
   static bool get isIOS => isTestingForIOS || Platform.isIOS;
 
-  static bool get isAndroid => Platform.isAndroid;
+  @visibleForTesting
+  static bool isTestingForAndroid = false;
+
+  static bool get isAndroid => isTestingForAndroid || Platform.isAndroid;
 
   static bool get isCupertinoStyle => isIOS || isMacOS;
 

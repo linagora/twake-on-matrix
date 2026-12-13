@@ -49,7 +49,8 @@ List<ShareTarget> pickShareTargets(Iterable<Client> clients, DateTime now) {
 
 String shareTargetId(ShareTarget target) => '${target.roomId} ${target.userId}';
 
-/// Android gives "<roomId> <userId>", iOS a bare room id.
+/// "<roomId> <userId>" (Android, and iOS from the notifications donated since
+/// the user id was added), or a bare room id (older iOS donations).
 ({String roomId, String? userId})? parseShareTargetId(String? raw) {
   final parts = raw?.trim().split(RegExp(r'\s+'));
   if (parts == null || !parts.first.startsWith('!')) return null;
@@ -59,7 +60,7 @@ String shareTargetId(ShareTarget target) => '${target.roomId} ${target.userId}';
 typedef ShareTargetRoom = ({Client client, Room room});
 
 /// The joined room a share sheet target points at, on the account it names,
-/// or for a bare id (iOS) on the active account first. Null: open the picker.
+/// or for a bare id on the active account first. Null: open the picker.
 ShareTargetRoom? resolveShareTarget(
   String? rawId,
   Iterable<Client> clients,

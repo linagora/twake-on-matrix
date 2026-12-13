@@ -845,6 +845,7 @@ class MatrixState extends ConsumerState<Matrix>
     if (state != LoginState.loggedIn) _homeserverCheckLog.forget(client);
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
+    if (state != LoginState.loggedIn) publishShareTargets(loggedOut: client);
     final loggedInWithMultipleClients = accountClients.length > 1;
     if (loggedInWithMultipleClients && state != LoginState.loggedIn) {
       await _handleLogoutWithMultipleAccount(
@@ -1826,6 +1827,7 @@ class MatrixState extends ConsumerState<Matrix>
   }) async {
     waitForFirstSync = false;
     _lastLogoutStarted = true;
+    publishShareTargets(loggedOut: loggedOut);
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
     await _clearContactsOf(loggedOut);
@@ -1948,12 +1950,21 @@ class MatrixState extends ConsumerState<Matrix>
   }
 
   /// Offers the recent chats of every account in the share sheet of the
-  /// system; with no account left, takes them away.
-  void publishShareTargets() {
-    final clients = accountClients.where((c) => c.isLogged()).toList();
+  /// system; with no account left, takes them away. [loggedOut] is the account
+  /// that just left: iOS cannot tell its donations from the others, so they
+  /// all go and the next notifications donate again.
+  void publishShareTargets({Client? loggedOut}) {
+    final clients = accountClients
+        .where((c) => c != loggedOut && c.isLogged())
+        .toList();
     final targets = pickShareTargets(clients, DateTime.now());
+    // Empty targets may only mean rooms still loading: iOS cannot publish its
+    // donations again, so only a logout takes them away there.
+    final clearAll =
+        clients.isEmpty ||
+        (PlatformInfos.isIOS ? loggedOut != null : targets.isEmpty);
     unawaited(
-      targets.isEmpty
+      clearAll
           ? ShareTargetsChannel.clear()
           : ShareTargetsChannel.publish(targets, clients),
     );

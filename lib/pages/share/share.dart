@@ -2,9 +2,9 @@ import 'package:twake_chat/pages/share/share_view.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/mixins/search_recent_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/send_files_mixin.dart';
-import 'package:twake_chat/pages/share/share_to_room.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/extension/value_notifier_extension.dart';
+import 'package:twake_chat/utils/share_to_target.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -72,11 +72,15 @@ class ShareController extends ConsumerState<Share>
       client: ref.read(matrixClientProvider),
     );
     final matrix = Matrix.of(context);
-    final isFiles = matrix.shareContentList.isNotEmpty;
-    final isText = !isFiles && matrix.shareContent != null;
+    final share = PendingShare(
+      content: matrix.shareContent,
+      files: matrix.shareContentList,
+    );
+    final isText = share.files.isEmpty && share.content != null;
     if (isText) Navigator.pop(context);
-    final route = shareToRoom(room, matrix);
+    final route = shareToRoom(room, share);
     if (route == null) return;
+    matrix.clearShareContentList();
     if (isText) {
       route.go(context);
     } else {

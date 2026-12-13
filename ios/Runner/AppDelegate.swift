@@ -1,5 +1,6 @@
 import UIKit
 import Flutter
+import Intents
 import receive_sharing_intent
 
 let apnTokenKey = "apnToken"
@@ -57,7 +58,7 @@ let shareTargetIdKey = "twakeShareTargetId"
     
     // The chat picked in the share sheet, written by the share extension.
     // Nothing to publish: iOS suggests the chats of the message intents the
-    // notification extension donates.
+    // notification extension donates; `clear` deletes them.
     func createShareTargetsChannel(_ messenger: FlutterBinaryMessenger) {
         FlutterMethodChannel(name: "twake.chat/share_targets", binaryMessenger: messenger)
             .setMethodCallHandler { call, result in
@@ -67,7 +68,11 @@ let shareTargetIdKey = "twakeShareTargetId"
                     let defaults = group.flatMap { UserDefaults(suiteName: $0) }
                     result(defaults?.string(forKey: shareTargetIdKey))
                     defaults?.removeObject(forKey: shareTargetIdKey)
-                case "publish", "clear":
+                case "clear":
+                    // The donations of the notification extension are the share
+                    // suggestions: they leave with the account.
+                    INInteraction.deleteAll { _ in DispatchQueue.main.async { result(nil) } }
+                case "publish":
                     result(nil)
                 default:
                     result(FlutterMethodNotImplemented)
