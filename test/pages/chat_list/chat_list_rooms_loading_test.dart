@@ -37,6 +37,9 @@ class _LoadingClient extends Client {
 
   @override
   String? get prevBatch => 's1';
+
+  @override
+  Future<void>? get accountDataLoading => null;
 }
 
 class _Fixture {

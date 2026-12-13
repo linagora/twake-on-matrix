@@ -36,6 +36,9 @@ class _FakeRtc implements MatrixRtcDatasource {
   final calls = <String>[];
 
   @override
+  Future<void> waitForRooms() async {}
+
+  @override
   Stream<void> watchRoomEncrypted(CallRoom room) => const Stream.empty();
 
   @override

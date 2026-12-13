@@ -143,8 +143,6 @@ Future<void> startGui(ProviderContainer container) async {
   );
 }
 
-/// Watches the lifecycle changes to start the application when it
-/// is no longer detached.
 /// Serves push without a GUI (Android background fetch). The GUI starts once
 /// the app is no longer detached.
 @visibleForTesting
@@ -174,6 +172,8 @@ Future<void> serveBackgroundFetch(
   BackgroundPush.clientOnly(firstClient);
 }
 
+/// Watches the lifecycle changes to start the application when it
+/// is no longer detached.
 class AppStarter with WidgetsBindingObserver {
   final List<Client> clients;
   final Future<void> Function() startGui;

@@ -66,169 +66,183 @@ class ChatListBodyView extends StatelessWidget {
               );
             },
         child: SlidableAutoCloseBehavior(
-          // The rooms are read from the database after the first frame: until
-          // then an account that synced before is not an account without chat.
-          child: FutureBuilder<void>(
+          child: _RoomsLoaded(
             key: ValueKey(controller.activeClient.userID.toString()),
-            future: controller.activeClient.roomsLoading,
-            builder: (context, roomsLoading) =>
-                roomsLoading.connectionState == ConnectionState.waiting &&
-                    controller.activeClient.listedRooms.isEmpty
-                ? _withHeader(
-                    const Column(
-                      children: [
-                        OfflineBanner(),
-                        Expanded(child: ChatListSkeleton()),
-                      ],
-                    ),
-                  )
-                : StreamBuilder(
-                    key: ValueKey(controller.activeClient.userID.toString()),
-                    stream: controller.activeClient.onSync.stream
-                        .where((s) => s.hasRoomUpdate)
-                        .rateLimit(const Duration(seconds: 1)),
-                    builder: (context, _) {
-                      if (controller.activeClient.prevBatch != null) {
-                        final rooms = controller.activeClient.listedRooms;
-                        if (rooms.isEmpty) {
-                          return _withHeader(
-                            Column(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                const OfflineBanner(),
-                                const NotificationReminderBanner(),
-                                Padding(
-                                  padding: ChatListBodyViewStyle
-                                      .paddingIconSkeletons,
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      SvgPicture.asset(
-                                        Assets.images.icSkeletons.path,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Padding(
-                                  padding:
-                                      ChatListBodyViewStyle.paddingOwnProfile,
-                                  child: FutureBuilder<Profile?>(
-                                    future: controller.activeClient
-                                        .fetchOwnProfile(getFromRooms: false),
-                                    builder: (context, snapshotProfile) {
-                                      if (snapshotProfile.connectionState !=
-                                          ConnectionState.done) {
-                                        return const SizedBox();
-                                      }
-                                      final name =
-                                          snapshotProfile.data?.displayName ??
-                                          '👋';
-                                      return Column(
-                                        children: [
-                                          Text(
-                                            L10n.of(
-                                              context,
-                                            )!.welcomeToTwake(name),
-                                            style: Theme.of(
-                                              context,
-                                            ).textTheme.titleLarge,
-                                            textAlign: TextAlign.center,
-                                          ),
-                                          Padding(
-                                            padding: ChatListBodyViewStyle
-                                                .paddingTextStartNewChatMessage,
-                                            child: Text(
-                                              L10n.of(
-                                                context,
-                                              )!.startNewChatMessage,
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodyMedium,
-                                              textAlign: TextAlign.center,
-                                            ),
-                                          ),
-                                        ],
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }
-                        return CustomScrollView(
-                          controller: controller.scrollController,
-                          slivers: [
-                            if (header != null)
-                              ValueListenableBuilder(
-                                valueListenable: controller.selectModeNotifier,
-                                builder: (context, selectMode, _) => SliverAppBar(
-                                  floating: searchFieldExtent == 0,
-                                  snap: searchFieldExtent == 0,
-                                  pinned:
-                                      selectMode.isSelectMode ||
-                                      searchFieldExtent > 0,
-                                  primary: false,
-                                  automaticallyImplyLeading: false,
-                                  toolbarHeight: headerHeight,
-                                  expandedHeight:
-                                      headerHeight +
-                                      (selectMode.isSelectMode
-                                          ? 0
-                                          : searchFieldExtent),
-                                  titleSpacing: 0,
-                                  elevation: 0,
-                                  scrolledUnderElevation: 0,
-                                  surfaceTintColor: Colors.transparent,
-                                  backgroundColor:
-                                      LinagoraSysColors.material().onPrimary,
-                                  // The AppBar inside the header would otherwise take the
-                                  // SliverAppBar's isScrolledUnder (overlapsContent).
-                                  flexibleSpace:
-                                      FlexibleSpaceBar.createSettings(
-                                        currentExtent: 0,
-                                        isScrolledUnder: false,
-                                        child: header!,
-                                      ),
-                                ),
-                              ),
-                            const SliverToBoxAdapter(child: OfflineBanner()),
-                            const SliverToBoxAdapter(
-                              child: NotificationReminderBanner(),
-                            ),
-                            ChatListViewBuilder(
-                              controller: controller,
-                              rooms: rooms,
-                            ),
-                            // The floating bottom bar covers the end of the list.
-                            SliverToBoxAdapter(
-                              child: SizedBox(
-                                height: MediaQuery.paddingOf(context).bottom,
-                              ),
-                            ),
-                          ],
-                        );
-                      }
-                      return _withHeader(
-                        Column(
-                          children: [
-                            const OfflineBanner(),
-                            Expanded(
-                              child: controller.matrixState.waitForFirstSync
-                                  ? const ChatListSkeleton()
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+            client: controller.activeClient,
+            skeleton: _withHeader(
+              const Column(
+                children: [
+                  OfflineBanner(),
+                  Expanded(child: ChatListSkeleton()),
+                ],
+              ),
+            ),
+            builder: _roomsList,
           ),
         ),
       ),
     );
   }
+
+  Widget _roomsList(BuildContext context) {
+    return StreamBuilder(
+      key: ValueKey(controller.activeClient.userID.toString()),
+      stream: controller.activeClient.onSync.stream
+          .where((s) => s.hasRoomUpdate)
+          .rateLimit(const Duration(seconds: 1)),
+      builder: (context, _) {
+        if (controller.activeClient.prevBatch != null) {
+          final rooms = controller.activeClient.listedRooms;
+          if (rooms.isEmpty) {
+            return _withHeader(
+              Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const OfflineBanner(),
+                  const NotificationReminderBanner(),
+                  Padding(
+                    padding: ChatListBodyViewStyle.paddingIconSkeletons,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SvgPicture.asset(Assets.images.icSkeletons.path),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: ChatListBodyViewStyle.paddingOwnProfile,
+                    child: FutureBuilder<Profile?>(
+                      future: controller.activeClient.fetchOwnProfile(
+                        getFromRooms: false,
+                      ),
+                      builder: (context, snapshotProfile) {
+                        if (snapshotProfile.connectionState !=
+                            ConnectionState.done) {
+                          return const SizedBox();
+                        }
+                        final name = snapshotProfile.data?.displayName ?? '👋';
+                        return Column(
+                          children: [
+                            Text(
+                              L10n.of(context)!.welcomeToTwake(name),
+                              style: Theme.of(context).textTheme.titleLarge,
+                              textAlign: TextAlign.center,
+                            ),
+                            Padding(
+                              padding: ChatListBodyViewStyle
+                                  .paddingTextStartNewChatMessage,
+                              child: Text(
+                                L10n.of(context)!.startNewChatMessage,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+          return CustomScrollView(
+            controller: controller.scrollController,
+            slivers: [
+              if (header != null)
+                ValueListenableBuilder(
+                  valueListenable: controller.selectModeNotifier,
+                  builder: (context, selectMode, _) => SliverAppBar(
+                    floating: searchFieldExtent == 0,
+                    snap: searchFieldExtent == 0,
+                    pinned: selectMode.isSelectMode || searchFieldExtent > 0,
+                    primary: false,
+                    automaticallyImplyLeading: false,
+                    toolbarHeight: headerHeight,
+                    expandedHeight:
+                        headerHeight +
+                        (selectMode.isSelectMode ? 0 : searchFieldExtent),
+                    titleSpacing: 0,
+                    elevation: 0,
+                    scrolledUnderElevation: 0,
+                    surfaceTintColor: Colors.transparent,
+                    backgroundColor: LinagoraSysColors.material().onPrimary,
+                    // The AppBar inside the header would otherwise take the
+                    // SliverAppBar's isScrolledUnder (overlapsContent).
+                    flexibleSpace: FlexibleSpaceBar.createSettings(
+                      currentExtent: 0,
+                      isScrolledUnder: false,
+                      child: header!,
+                    ),
+                  ),
+                ),
+              const SliverToBoxAdapter(child: OfflineBanner()),
+              const SliverToBoxAdapter(child: NotificationReminderBanner()),
+              ChatListViewBuilder(controller: controller, rooms: rooms),
+              // The floating bottom bar covers the end of the list.
+              SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom),
+              ),
+            ],
+          );
+        }
+        return _withHeader(
+          Column(
+            children: [
+              const OfflineBanner(),
+              Expanded(
+                child: controller.matrixState.waitForFirstSync
+                    ? const ChatListSkeleton()
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The rooms and the account data (the folders, which chats are direct) are
+/// read from the database after the first frame: until both are in, an account
+/// that synced before is not an account without chat, nor one with a blank
+/// list. A failed read keeps the skeleton.
+class _RoomsLoaded extends StatefulWidget {
+  final Client client;
+  final Widget skeleton;
+  final Widget Function(BuildContext) builder;
+
+  const _RoomsLoaded({
+    super.key,
+    required this.client,
+    required this.skeleton,
+    required this.builder,
+  });
+
+  @override
+  State<_RoomsLoaded> createState() => _RoomsLoadedState();
+}
+
+class _RoomsLoadedState extends State<_RoomsLoaded> {
+  late final Future<bool> _loaded =
+      Future.wait([
+        widget.client.roomsLoading ?? Future<void>.value(),
+        widget.client.accountDataLoading ?? Future<void>.value(),
+      ]).then(
+        (_) => true,
+        onError: (Object e, StackTrace s) {
+          Logs().e('ChatListBodyView: the rooms could not be loaded', e, s);
+          return false;
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _loaded,
+    builder: (context, loaded) =>
+        loaded.data == true ? widget.builder(context) : widget.skeleton,
+  );
 }
 
 class ExpandableTitleBuilder extends StatelessWidget {

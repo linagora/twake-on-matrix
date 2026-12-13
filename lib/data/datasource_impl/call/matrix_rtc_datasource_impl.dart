@@ -110,6 +110,11 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
   );
 
   @override
+  Future<void> waitForRooms() async {
+    await _maybeClient?.roomsLoading?.then((_) {}, onError: (_) {});
+  }
+
+  @override
   CallRoomInfo getRoomInfo(CallRoom call) {
     final room = _room(call);
     return CallRoomInfo(

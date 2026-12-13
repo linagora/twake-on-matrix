@@ -48,7 +48,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
     final client = _activeClient;
     if (client == null) return;
     var tick = 0;
-    // An account other than the first reads its rooms after the first frame.
+    // Every account reads its rooms after the first frame.
     // m.direct, in the account data, tells a direct chat from a group.
     await client.accountDataLoading?.then((_) {}, onError: (_) {});
     await client.roomsLoading;

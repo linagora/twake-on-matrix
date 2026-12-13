@@ -10,6 +10,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/activity/usecases/watch_unread_mention_count_use_case.provider.dart';
 import 'package:twake_chat/domain/connection/entities/connection_loss.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -285,6 +286,8 @@ List<Override> _overrides(Client client, int roomCount) {
     ),
     roomListFoldersProvider.overrideWithValue(const []),
     foldedSpacesControllerProvider.overrideWith(_NoFold.new),
+    // The live count would start a 1 s rate-limit timer once the account is loaded.
+    unreadMentionCountProvider.overrideWith((_) => const Stream<int>.empty()),
   ];
 }
 
@@ -367,6 +370,10 @@ class _SyncedClient extends Client {
 
   @override
   String? get prevBatch => synced ? 's1' : null;
+
+  // Loaded, as `roomsLoading = null` says of the rooms.
+  @override
+  Future<void>? get accountDataLoading => null;
 }
 
 Future<Client> _syncedClient({bool synced = true}) async {

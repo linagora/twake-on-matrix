@@ -26,6 +26,9 @@ class CallRepositoryImpl implements CallRepository {
   StreamSubscription<Object?>? _mediaKeys;
 
   @override
+  Future<void> waitForRooms() => _rtc.waitForRooms();
+
+  @override
   CallRoomInfo getRoomInfo(CallRoom room) => _rtc.getRoomInfo(room);
 
   @override

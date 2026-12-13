@@ -22,6 +22,9 @@ class JoinCallUseCase {
   }) async {
     final cancel = cancellation ?? CallCancellation();
     final join = _joinOf(roomId, serviceUrl: serviceUrl, isVideo: isVideo);
+    // A ring answered while the app was closed opens it before the rooms
+    // are read: wait for them, or the room looks absent.
+    await _repository.waitForRooms();
     final room = _checkRoom(join.room);
     await _repository.endStaleOwnMembership(join.room);
     final server = await _repository.fetchServer(join);

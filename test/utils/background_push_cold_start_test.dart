@@ -23,10 +23,11 @@ class _FakeMatrixState extends Fake implements MatrixState {
       '_FakeMatrixState';
 }
 
-/// Cold start from a notification: the app no longer waits for the rooms of
-/// the account before its first frame, so the tap can reach the app while
-/// `client.roomsLoading` is still pending. The room is then not "unknown":
-/// it is not loaded yet. The app waits for the rooms, then opens the room.
+/// Guards behaviour that `main` already has (`goToRoom` waits for
+/// `roomsLoading`): this PR no longer waits for the rooms before the first
+/// frame, so the tap can now reach the app while `client.roomsLoading` is
+/// still pending, and that wait must stay. The test is green before and
+/// after the PR; it is not a red-first test of this change.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -56,18 +57,21 @@ void main() {
   String location() =>
       TwakeApp.router.routeInformationProvider.value.uri.toString();
 
-  test('a tap on a notification while the rooms are loading does not take '
-      'the room for an unknown one', () async {
-    final opening = push.goToRoom(roomId);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+  test(
+    'guard: a tap on a notification while the rooms are loading does not take '
+    'the room for an unknown one',
+    () async {
+      final opening = push.goToRoom(roomId);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
 
-    verifyNever(client.waitForRoomInSync(any));
-    expect(location(), '/');
+      verifyNever(client.waitForRoomInSync(any));
+      expect(location(), '/');
 
-    roomsLoaded.complete();
-    await opening;
+      roomsLoaded.complete();
+      await opening;
 
-    verifyNever(client.waitForRoomInSync(any));
-    expect(location(), const RoomRoute(roomid: roomId).location);
-  });
+      verifyNever(client.waitForRoomInSync(any));
+      expect(location(), const RoomRoute(roomid: roomId).location);
+    },
+  );
 }
