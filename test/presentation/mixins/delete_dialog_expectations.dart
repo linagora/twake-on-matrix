@@ -5,8 +5,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 
 /// What a delete confirmation shows when a message reached the server.
-const deleteConsequenceEn =
-    'It will be removed for everyone in the conversation.';
+const deleteConsequenceEn = 'This applies to everyone in the conversation.';
 
 Finder get _dialog => find.byKey(TwakeDialog.showConfirmAlertDialogKey);
 
