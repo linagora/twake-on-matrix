@@ -312,7 +312,7 @@ dependency_overrides:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: ae266f3400aca0097dfd61839b96d8f3adaef787
+      ref: dadcfb4de3db59bcc575202549e9e9b2cb5e0ede
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:
