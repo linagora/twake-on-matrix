@@ -299,12 +299,10 @@ with the camera off:
 - the button opens the screen before the call; « Start Call » joins it;
 - in the call: one tile per device, with its avatar, its name, « Microphone
   off » and a ring while it speaks; a microphone button and « Leave the call »;
-- leaving the screen leaves the call: no call keeps running without a screen
-  that shows it.
+- leaving the screen minimizes the call (D47).
 
-Not yet: the camera and the videos, the speaker and device choice, a call
-that goes on in a small window, the number of people already in a call on
-the button.
+Not yet: the camera and the videos, the speaker and device choice, the number
+of people already in a call on the button.
 
 Joining a call writes the state event `org.matrix.msc3401.call.member`
 (decided by Johann, 2026-11-10):
@@ -957,6 +955,41 @@ answers, the Time Sensitive level (an entitlement of the app), CallKit.
 
 Completes D21.
 
+## D45. A direct chat the other person left turns into a read-only discussion (proposed by Johann, 2026-12-02)
+
+When the other person of a direct chat has left it (#3913), as on the web:
+
+- the chat list and the header show a grey ghost in place of their avatar,
+  with no presence dot and no presence line, and name the chat « Discussion
+  with {name} », {name} being the last name the room knew;
+- the history stays readable. « This user is no longer available. Messaging
+  and interactions are disabled. » takes the place of the composer: no
+  message, reaction, reply, thread or call in that chat, and it is no longer
+  offered as a target to forward or share to;
+- « Reopen chat » and the « Leave » button under the history are gone: the
+  first left the old room to open a new one with someone who may no longer
+  exist. Leaving stays possible from the usual menus of the chat.
+
+A chat counts as left when the room is marked direct, the other member's last
+known state is `leave` and nobody else is in it. A member whose state is not
+loaded yet is not gone. Matrix gives a client no way to tell a deactivated
+account from someone who left: both get the same treatment, and nothing says
+« deactivated ». Calls are blocked as #3913 asks; the web has no such guard.
+
+### Lists, pickers and reopening (decided by Johann, 2026-12-03)
+
+The person of such a chat is left out of Contacts, the recent suggestions, New
+chat, New group and Add members, search results and a typed Matrix ID
+included, even when the address book returns them. A live direct chat with the
+same person keeps them in every list.
+
+An entry point that opens a chat with them (a contact, a search result, a
+matrix.to link) first reads their profile. A 404 opens the old chat,
+read-only, and nobody is invited: Synapse accepts an invite to a deactivated
+account, which would make the chat look live again. Otherwise they are invited
+back into the old chat, which opens; if the server refuses, a draft starts as
+before. Any other failure of the profile is no proof and changes nothing.
+
 ## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
 
 With the app lock on, a call rings above the app's PIN screen, like the
@@ -1009,6 +1042,28 @@ again. A refusal never opens the settings without a tap.
 - The group needs a name: « Create » stays disabled, and a line under the field
   says why.
 - End-to-end encryption is off by default, as before.
+
+## D55. The owner can delete a group (decided by Johann, 2026-12-04)
+
+Matrix cannot delete a room: deleting a group empties and closes it. Neither a
+ticket nor the web client (Twake Space Chat) offers it; Johann chose the rules.
+
+- **Who**: in a group, not a direct chat or a space, a member at the Owner level
+  or above (the creator included) who may remove members and outranks every
+  other joined or invited member. A co-owner at the same level hides the action,
+  since Matrix forbids removing an equal.
+- **Where**: Group info › Edit › Danger zone, a red « Delete group » row under
+  « Leave group ».
+- **Confirmation**: « Delete this group? », « Everyone is removed from <name>
+  and the group disappears from your chats. This cannot be undone. », Cancel or
+  Delete.
+- **Steps**: the group turns invite-only and leaves the public directory; every
+  joined member is removed and every pending invitation revoked, without a
+  reason; the owner leaves and forgets it, and lands on the chat list.
+- **Members** see the owner remove them, as for any removal.
+- **A removal that fails** does not stop the others; the owner then stays in
+  the closed group with those left, and a toast says « Some members could not be
+  removed. » with a Retry button that removes the rest without asking again.
 
 ## D57. A session the server ended says so (proposed by Johann, 2026-12-04)
 
@@ -1069,3 +1124,41 @@ not a bare button.
 - When no call runs, the line says the call starts with the microphone on
   and the camera off (D26), and the button stays « Start call ».
 - Joining a running call is audio-only too, like starting one.
+
+## D46. Message Markdown is read line by line, as on the web (decided by Johann, 2026-12-02)
+
+The composer turned `text` followed by a `---` or `===` line into a heading,
+and a line typed under a `> quote` joined the quote (#3296). The mobile app
+now reads the Markdown of a message as the web client does:
+
+- a line of `-` or `=` under a line of text stays text; after a blank line,
+  `---` is still a divider;
+- a line that does not start with `>` ends the quote above it;
+- headings are only the lines that start with `#`;
+- code and maths blocks are kept as written, and the other marks (bold,
+  italic, strike, lists, code, links, mentions) are unchanged.
+
+## D47. A call goes on in a band while the user leaves its screen (decided by Johann, 2026-12-03; replaces « leaving the screen leaves the call » of D15)
+
+Testers could not reduce a call: leaving its screen left it. Johann decided on
+2026-12-03 that a running call can be minimized, as the band of Twake Space
+Chat on a phone (its D571).
+
+- **Minimize**: the arrow at the top left of a connected call, system Back,
+  or the screen closed by a navigation. The call goes on: its audio, its
+  camera and its connection.
+- **Band**: above the app, which it pushes down, on every screen: the name of
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
+- **Before the call is connected**, leaving the screen still leaves it: a
+  joining call has nothing to show in the band.
+- **Another call**: « Start Call » in another chat leaves the minimized call
+  first, as « Answer » does (D21).
+- **Not done**: picture-in-picture outside the app, and a call that goes on
+  when the app is in the background on Android (a foreground service), as
+  before this change. The band shows no duration, and keeps the name the
+  chat had when the call was minimized.

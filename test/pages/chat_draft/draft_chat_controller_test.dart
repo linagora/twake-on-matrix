@@ -59,13 +59,22 @@ class _FakeRoom extends Fake implements Room {
   final sentTexts = <String>[];
 
   @override
+  Client get client => _SenderClient();
+
+  @override
   dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName != #sendTextEvent) {
+    if (invocation.memberName != #sendEvent) {
       return super.noSuchMethod(invocation);
     }
-    sentTexts.add(invocation.positionalArguments.first as String);
+    final content = invocation.positionalArguments.first as Map;
+    sentTexts.add(content['body'] as String);
     return Future<String?>.value('event');
   }
+}
+
+class _SenderClient extends Fake implements Client {
+  @override
+  String? get userID => '@me:example.org';
 }
 
 class _FakeClient extends Fake implements Client {
@@ -78,7 +87,7 @@ class _FakeClient extends Fake implements Client {
 }
 
 /// Each `createDirectChat` call waits on the next completer of [calls].
-class _GatedRepository implements DirectChatRepository {
+class _GatedRepository extends Fake implements DirectChatRepository {
   final calls = <Completer<String>>[];
   var usable = true;
 

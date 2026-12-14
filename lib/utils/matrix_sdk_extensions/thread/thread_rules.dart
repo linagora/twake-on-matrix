@@ -16,7 +16,7 @@ abstract final class ThreadRules {
       AppConfig.threadsEnabled &&
       !hasThread &&
       !inThreadScreen &&
-      event.room.canSendDefaultMessages &&
+      event.room.canPostMessages &&
       event.type == EventTypes.Message &&
       event.status.isSynced &&
       event.threadRootId == null;
@@ -60,7 +60,7 @@ abstract final class ThreadRules {
 
   /// The "quote reply" action, in a room and in a thread alike (DECISION.md):
   /// the member must be allowed to send messages.
-  static bool canQuoteReply(Event event) => event.room.canSendDefaultMessages;
+  static bool canQuoteReply(Event event) => event.room.canPostMessages;
 
   /// The event the "unread messages" separator sits above: the oldest
   /// unread message the room shows. [eventsNewestFirst] as the timeline

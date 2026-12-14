@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
@@ -57,7 +58,8 @@ extension LocalizedExceptionExtension on Object {
     if (self is SocketException ||
         self is http.ClientException ||
         self is TimeoutException ||
-        self is SyncConnectionException) {
+        self is SyncConnectionException ||
+        self is InviteBackFailedException) {
       return l10n.noConnectionToTheServer;
     }
     // The SDK throws this for an error response without a Matrix body,

@@ -83,10 +83,10 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
           break;
         }
         if (expandResult.forward != null) {
-          forwardToken = expandResult.forward!.end;
+          forwardToken = _nextToken(forwardToken, expandResult.forward!.end);
         }
         if (expandResult.backward != null) {
-          backwardToken = expandResult.backward!.end;
+          backwardToken = _nextToken(backwardToken, expandResult.backward!.end);
         }
         List<Event> forwardEvents =
             expandResult.forward?.chunk
@@ -103,13 +103,13 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
             decryptEvents(forwardEvents),
             decryptEvents(backwardEvents),
           ]);
-          forwardEvents = decrypted[0].mediaEventsOnly;
-          backwardEvents = decrypted[1].mediaEventsOnly;
+          forwardEvents = decrypted[0];
+          backwardEvents = decrypted[1];
         }
         initialMediaEvents = [
-          ...backwardEvents.reversed,
+          ...forwardEvents.mediaEventsOnly.reversed,
           ...initialMediaEvents,
-          ...forwardEvents,
+          ...backwardEvents.mediaEventsOnly,
         ];
       }
 
@@ -125,9 +125,10 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
       _preload();
       // Jump once the PageView holds every page: a jump before that is
       // corrected silently and the PageView never reports later changes back.
+      // The preload may have moved the photo since: read the page again.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && pageController.hasClients) {
-          pageController.jumpToPage(page);
+          pageController.jumpToPage(currentPage.value);
         }
       });
     } catch (e) {
@@ -187,6 +188,11 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
   }
 
+  /// A server that gives the same token again has nothing more: asking again
+  /// would never end.
+  String? _nextToken(String? requested, String? returned) =>
+      returned == requested ? null : returned;
+
   /// A load stops after this many pages without any media; the next page
   /// change goes on from there.
   static const _maxPagesPerLoad = 11;
@@ -232,10 +238,10 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     if (!mounted) return null;
     events = events.mediaEventsOnly;
     if (isOlder) {
-      backwardToken = response.end;
+      backwardToken = _nextToken(token, response.end);
       mediaEvents = [...mediaEvents, ...events];
     } else {
-      forwardToken = response.end;
+      forwardToken = _nextToken(token, response.end);
       _prependMedia(events.reversed.toList());
     }
     return events.length;
@@ -245,40 +251,41 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   /// their place.
   void _prependMedia(List<Event> events) {
     if (events.isEmpty) return;
-    final shownId = _shownEventId;
     if (thumbnailController.hasClients) {
       thumbnailController.position.correctBy(events.length * thumbnailExtent);
     }
     setState(() => mediaEvents = [...events, ...mediaEvents]);
-    _keepShownPage(shownId);
+    _showEvent(_shownEventId);
   }
 
-  String? get _shownEventId =>
-      currentPage.value >= 0 && currentPage.value < mediaEvents.length
-      ? mediaEvents[currentPage.value].eventId
-      : null;
+  bool _restoringPage = false;
 
-  bool _keepingShownPage = false;
-
-  void _keepShownPage(String? shownId) {
-    final index = mediaEvents.indexWhere((e) => e.eventId == shownId);
-    if (shownId == null || index < 0 || index == currentPage.value) return;
-    _keepingShownPage = true;
+  void _showEvent(String? eventId) {
+    final index = mediaEvents.indexWhere((e) => e.eventId == eventId);
+    if (index < 0 || index == currentPage.value) return;
+    // The longer list is not laid out yet, so the jump reports a page clamped
+    // to the old one.
+    _restoringPage = true;
+    if (pageController.hasClients) pageController.jumpToPage(index);
     currentPage.value = index;
-    _keepingShownPage = false;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && pageController.hasClients) {
-        pageController.jumpToPage(index);
-      }
-    });
+    _restoringPage = false;
+  }
+
+  void onPageChanged(int page) {
+    if (!_restoringPage) currentPage.value = page;
   }
 
   void pageChangedListener() {
-    if (currentPage.value == -1 || _keepingShownPage) return;
+    if (currentPage.value == -1 || _restoringPage) return;
 
-    _resetImageZoom();
+    final event = mediaEvents[currentPage.value];
+    // Photos added in front move the same photo to a new index.
+    if (event.eventId != _shownEventId) {
+      _shownEventId = event.eventId;
+      _resetImageZoom();
+    }
 
-    if (mediaEvents[currentPage.value].messageType == MessageTypes.Video) {
+    if (event.messageType == MessageTypes.Video) {
       showAppBarAndPreview.value = true;
     }
 
@@ -295,6 +302,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     return {if (ends.newer) Direction.f, if (ends.older) Direction.b};
   }
 
+  String? _shownEventId;
   bool _isImageZoomed = false;
   bool _isPinching = false;
   bool _pageScrollLocked = false;
@@ -330,6 +338,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void initState() {
     super.initState();
     mediaEvents = [widget.event];
+    _shownEventId = widget.event.eventId;
     pageController = PageController();
     currentPage.addListener(pageChangedListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {

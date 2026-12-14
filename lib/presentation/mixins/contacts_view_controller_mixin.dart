@@ -10,6 +10,8 @@ import 'package:twake_chat/domain/app_state/contact/get_phonebook_contact_state.
 import 'package:twake_chat/domain/app_state/search/search_state.dart';
 import 'package:twake_chat/domain/contact/entities/contact_source_kind.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
+import 'package:twake_chat/domain/direct_chat/entities/gone_direct_chats.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/get_gone_direct_chats_usecase.provider.dart';
 import 'package:twake_chat/presentation/model/contact/contacts_warning_preferences.dart';
 import 'package:twake_chat/domain/model/contact/contact.dart'
     show ThirdPartyIdType;
@@ -84,6 +86,12 @@ mixin class ContactsViewControllerMixin {
 
   ProviderSubscription<AsyncValue<List<UnifiedContact>>>?
   _unifiedContactsSubscription;
+
+  /// The direct chats the other person left: their people are hidden from
+  /// every list, even when the address book or the directory returns them.
+  GoneDirectChats _goneDirectChats = const GoneDirectChats();
+
+  bool _isGone(String? matrixId) => _goneDirectChats.peerIds.contains(matrixId);
 
   /// Returns the Riverpod container when the widget is under a
   /// `ProviderScope`. Some legacy/unit-test contexts are not, so the mixin
@@ -432,7 +440,11 @@ mixin class ContactsViewControllerMixin {
   /// Copies the store snapshot. False while the store has not emitted yet:
   /// an empty list then would be a fake "no contacts" result.
   bool _syncUnifiedContacts(BuildContext context) {
-    final store = _tryContainer(context)?.read(contactsControllerProvider);
+    final container = _tryContainer(context);
+    _goneDirectChats =
+        container?.read(getGoneDirectChatsUseCaseProvider).execute() ??
+        const GoneDirectChats();
+    final store = container?.read(contactsControllerProvider);
     if (store == null) return true;
     if (store.isLoading && !store.hasValue) return false;
     _unifiedContacts = store.value ?? _unifiedContacts;
@@ -480,7 +492,9 @@ mixin class ContactsViewControllerMixin {
   }
 
   Either<Failure, Success>? _checkExternalContact(String keyword) {
-    if (keyword.isValidMatrixId && keyword.startsWith("@")) {
+    if (keyword.isValidMatrixId &&
+        keyword.startsWith("@") &&
+        !_isGone(keyword)) {
       return Right(
         PresentationExternalContactSuccess(
           contact: PresentationContact(
@@ -551,13 +565,16 @@ mixin class ContactsViewControllerMixin {
         source.kind == ContactSourceKind.manual,
   );
 
-  List<UnifiedContact> _tomContactsForTab(String keyword) => _unifiedContacts
+  Iterable<UnifiedContact> get _reachableContacts =>
+      _unifiedContacts.where((contact) => !_isGone(contact.matrixId));
+
+  List<UnifiedContact> _tomContactsForTab(String keyword) => _reachableContacts
       .where((contact) => _hasAddressBookSource(contact))
       .where((contact) => !_hasPhonebookSource(contact))
       .searchContacts(keyword);
 
   List<UnifiedContact> _phonebookContactsForTab(String keyword) =>
-      _unifiedContacts.where(_hasPhonebookSource).searchContacts(keyword);
+      _reachableContacts.where(_hasPhonebookSource).searchContacts(keyword);
 
   Future<void> _refreshRecentContacts({
     required BuildContext context,
@@ -578,6 +595,10 @@ mixin class ContactsViewControllerMixin {
                   .toPresentation()
                   .contacts
                   .where((contact) => contact.directChatMatrixID != null)
+                  .where((contact) => !_isGone(contact.directChatMatrixID))
+                  .where(
+                    (contact) => !_goneDirectChats.roomIds.contains(contact.id),
+                  )
                   .toList();
 
               final tomPresentationSearchContacts = _tomContactsForTab(

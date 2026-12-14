@@ -14,4 +14,6 @@ sealed class NewPrivateChatState with _$NewPrivateChatState {
     required String matrixId,
     String? displayName,
   }) = NewPrivateChatDraft;
+
+  const factory NewPrivateChatState.failed(Object error) = NewPrivateChatFailed;
 }

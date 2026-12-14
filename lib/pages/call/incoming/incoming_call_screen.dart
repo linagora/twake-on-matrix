@@ -131,6 +131,7 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     _isClosing = true;
     ref.read(incomingCallControllerProvider.notifier).answerRing(_ring);
     final call = CallScreen.route(
+      context,
       roomId: _ring.room.id,
       title: _ring.roomName ?? _ring.room.id,
     );

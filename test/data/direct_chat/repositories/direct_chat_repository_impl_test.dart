@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/direct_chat/datasources/direct_chat_datasource.dart';
 import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_impl.dart';
 
-class _RecordingDatasource implements DirectChatDatasource {
+class _RecordingDatasource extends Fake implements DirectChatDatasource {
   final created = <String>[];
   final checked = <({String roomId, String contactMxId})>[];
 

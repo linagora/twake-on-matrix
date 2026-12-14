@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/data/assistant/models/question_message_reader.provider.dart';
+import 'package:twake_chat/pages/assistant/widgets/assistant_question_answers.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/movable_message_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
@@ -53,7 +58,7 @@ class ChatEventListItem extends StatelessWidget {
     if (hiddenAlbumMember && !controller.selectMode) {
       return SizedBox(key: GlobalObjectKey(event.eventId));
     }
-    final message = _buildMessage(context);
+    final message = withAssistantQuestion(_buildMessage(context));
     final members = albumMembers;
     if (members == null || controller.selectMode) return message;
     return MediaAlbumScope<Event>(
@@ -76,6 +81,47 @@ class ChatEventListItem extends StatelessWidget {
     return (_) => controller.moveToThreadAction(
       message,
       content: () => event.threadCopyContent(timeline),
+    );
+  }
+
+  @visibleForTesting
+  Widget withAssistantQuestion(Widget message) {
+    final userId = event.room.client.userID;
+    if (userId == null || event.senderId == userId || controller.isThread) {
+      return message;
+    }
+    final timeline = controller.timeline!;
+    return Consumer(
+      builder: (context, ref, _) {
+        final reader = ref.watch(questionMessageReaderProvider);
+        if (!reader.marksQuestion(event, timeline)) return message;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            message,
+            if (!controller.selectMode)
+              SizeChangedLayoutNotifier(
+                child: AssistantQuestionAnswers(
+                  userId: userId,
+                  roomId: event.room.id,
+                  askerId: event.senderId,
+                  eventId: event.eventId,
+                  readMessages: () => reader.read(timeline),
+                  padding: EdgeInsetsDirectional.only(
+                    start:
+                        LinagoraSpacing.base +
+                        (event.room.isDirectChat
+                            ? 0
+                            : MessageStyle.avatarSize +
+                                  MessageStyle.paddingAvatar.right),
+                    top: LinagoraSpacing.base / 2,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 

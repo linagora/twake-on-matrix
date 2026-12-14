@@ -48,6 +48,16 @@ class FakeLoginSessions extends Fake implements LoginSessions {
   @override
   void release(LoginHost owner) {}
 
+  /// The login type of each tracked login, in order.
+  final loginTypes = <String>[];
+
   @override
-  Future<T> trackLogin<T>(Client client, Future<T> Function() login) => login();
+  Future<T> trackLogin<T>(
+    Client client,
+    Future<T> Function() login, {
+    required String loginType,
+  }) {
+    loginTypes.add(loginType);
+    return login();
+  }
 }

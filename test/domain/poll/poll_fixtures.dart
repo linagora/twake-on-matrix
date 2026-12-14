@@ -50,6 +50,7 @@ class PollFixtures {
     validEndTimes: validEndTimes,
     userId: userId,
     userMayRespond: true,
+    userMayEnd: true,
     votesLoad: PollVotesLoad.complete,
   );
 
