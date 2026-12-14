@@ -238,11 +238,12 @@ class CallRingTracker {
     final live = members.where(isLiveMembership);
     if (live.any((member) => member.senderId == userId)) return false;
     final membership = _relatedId(event.content);
+    // A legacy ring names no membership: any of the caller's counts.
     if (live.isEmpty &&
-        membership != null &&
         members.any(
           (member) =>
-              member.senderId == event.senderId && member.eventId != membership,
+              member.senderId == event.senderId &&
+              (membership == null || member.eventId != membership),
         )) {
       return false;
     }

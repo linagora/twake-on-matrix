@@ -1262,6 +1262,15 @@ void main() {
       client,
     );
 
+    Future<bool> legacyStillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..type = _legacyRingType)
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
     MatrixEvent member(_Who who, {String id = r'$call', bool left = false}) =>
         MatrixEvent(
           type: _memberType,
@@ -1310,6 +1319,20 @@ void main() {
       );
 
       expect(await stillRings(), isFalse);
+    });
+
+    test('rings a legacy ring while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await legacyStillRings(), isTrue);
+    });
+
+    test('does not ring a legacy ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await legacyStillRings(), isFalse);
     });
 
     test('does not ring once answered on another device', () async {
