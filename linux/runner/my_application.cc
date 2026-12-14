@@ -19,49 +19,54 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Use a header bar when running in GNOME as this is the common style used
+// by applications and is the setup most users will be using (e.g. Ubuntu
+// desktop).
+// If running on X and not using GNOME then just use a traditional title bar
+// in case the window manager does more exotic layout, e.g. tiling.
+// If running on Wayland assume the header bar will work (may need changing
+// if future cases occur).
+static gboolean should_use_header_bar(GtkWindow* window) {
+  // GTK_CSD=0 asks for a traditional title bar.
+  const gchar* gtk_csd_env = g_getenv("GTK_CSD");
+  if (gtk_csd_env != nullptr && g_strcmp0(gtk_csd_env, "1") != 0) {
+    return FALSE;
+  }
+#ifdef GDK_WINDOWING_X11
+  GdkScreen* screen = gtk_window_get_screen(window);
+  if (GDK_IS_X11_SCREEN(screen)) {
+    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
+    return g_strcmp0(wm_name, "GNOME Shell") == 0;
+  }
+#endif
+  return TRUE;
+}
+
+static GtkWidget* create_header_bar() {
+  GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
+  gtk_widget_show(GTK_WIDGET(header_bar));
+  gtk_header_bar_set_title(header_bar, "Twake Chat");
+  gtk_header_bar_set_show_close_button(header_bar, TRUE);
+  // Without a desktop that sets it (WSLg), GTK shows the close button alone:
+  // a window that left its maximized state could not get back to it.
+  g_autofree gchar* layout = nullptr;
+  g_object_get(gtk_settings_get_default(), "gtk-decoration-layout", &layout,
+               nullptr);
+  if (g_strcmp0(layout, "menu:close") == 0) {
+    gtk_header_bar_set_decoration_layout(header_bar,
+                                         "menu:minimize,maximize,close");
+  }
+  return GTK_WIDGET(header_bar);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
-  // Use a header bar when running in GNOME as this is the common style used
-  // by applications and is the setup most users will be using (e.g. Ubuntu
-  // desktop).
-  // If running on X and not using GNOME then just use a traditional title bar
-  // in case the window manager does more exotic layout, e.g. tiling.
-  // If running on Wayland assume the header bar will work (may need changing
-  // if future cases occur).
-  gboolean use_header_bar = TRUE;
-  // GTK_CSD=0 asks for a traditional title bar.
-  const gchar* gtk_csd_env = g_getenv("GTK_CSD");
-  if (gtk_csd_env != nullptr && g_strcmp0(gtk_csd_env, "1") != 0) {
-    use_header_bar = FALSE;
-  }
-#ifdef GDK_WINDOWING_X11
-  GdkScreen* screen = gtk_window_get_screen(window);
-  if (GDK_IS_X11_SCREEN(screen)) {
-    const gchar* wm_name = gdk_x11_screen_get_window_manager_name(screen);
-    if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
-      use_header_bar = FALSE;
-    }
-  }
-#endif
-  if (use_header_bar) {
-    GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-    gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Twake Chat");
-    gtk_header_bar_set_show_close_button(header_bar, TRUE);
-    // Without a desktop that sets it (WSLg), GTK shows the close button alone:
-    // a window that left its maximized state could not get back to it.
-    g_autofree gchar* layout = nullptr;
-    g_object_get(gtk_settings_get_default(), "gtk-decoration-layout", &layout,
-                 nullptr);
-    if (g_strcmp0(layout, "menu:close") == 0) {
-      gtk_header_bar_set_decoration_layout(header_bar,
-                                           "menu:minimize,maximize,close");
-    }
-    gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
+  if (should_use_header_bar(window)) {
+    gtk_window_set_titlebar(window, create_header_bar());
   } else {
     gtk_window_set_title(window, "Twake Chat");
   }
