@@ -51,6 +51,10 @@ class PollContent extends ConsumerWidget {
             ? (optionId) =>
                   _choose(context, ref.read(provider.notifier), optionId)
             : (_) => select(),
+        onTapEnded:
+            select ??
+            () =>
+                TwakeSnackBar.show(context, L10n.of(context)!.pollEndedNotice),
       );
     }
     if (state.hasError) {

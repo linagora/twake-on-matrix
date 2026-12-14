@@ -4406,6 +4406,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "pollFinalResults": "Final results",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "This poll has ended",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
   "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
   "@pollVoteCount": {
     "type": "text",
