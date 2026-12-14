@@ -1162,3 +1162,36 @@ Chat on a phone (its D571).
   when the app is in the background on Android (a foreground service), as
   before this change. The band shows no duration, and keeps the name the
   chat had when the call was minimized.
+
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11; numbering 2026-12-14)
+
+On iOS and Android, when the public store (App Store, Play Store) has a version
+whose `major.minor` is higher than the installed one, the app is replaced by a
+full screen « Update required » whose one button opens the store
+(`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
+app comes back to the foreground, and the store is asked at most once an hour.
+A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
+reached, nor web and desktop. Nor is the app blocked when the OS of the device
+is too old for the store build (iOS only, from the `minimumOsVersion` of the
+App Store lookup: the Play page gives no minimum, so an Android device below a
+raised minSdk stays blocked until its server turns the switch off), or
+when the app did not come from the store (the APK of a GitHub release, a
+TestFlight build). Nothing rings over that screen, but a call already open stays
+on it until it ends, so that the user can hang up, and the band of a minimized
+call (D47) still opens it. A call answered from its
+notification while the app is blocked is not joined.
+
+The homeserver turns the block off for its users with
+`"app.twake.chat": { "enable_forced_update": false }` in its
+`/.well-known/matrix/client`, read again before each block (cached 5 minutes):
+for a store version that must not be installed, or for an organisation whose
+MDM decides when the app is updated. Absent, or a server that never answered,
+means on.
+
+A patch release holds fixes only: a `feat` bumps the middle number, and
+`scripts/ci/check-semver-bump.sh` refuses a smaller bump. So each release with a
+feature blocks the older installs until they are updated. That is the aim: all
+the devices of the users must handle what a feature sends. With threads, a
+device still on the older version would have had problems. Publish such a version
+at 100 %: a staged or phased rollout announces it to users the store does not
+offer it to yet.

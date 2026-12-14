@@ -1029,9 +1029,12 @@ class MatrixState extends ConsumerState<Matrix>
     if (!mounted) return;
     if (_lastLogoutStarted) return;
     _unannouncedServerEnds.remove(loggedOut.clientName);
+    // The update gate removes the navigator: no toast, the rest goes on.
+    final routerContext = TwakeApp.routerKey.currentContext;
+    if (routerContext == null) return;
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
-      TwakeApp.routerKey.currentContext!,
+      routerContext,
       !endedOnServer
           ? l10n.oneClientLoggedOut
           : account == null

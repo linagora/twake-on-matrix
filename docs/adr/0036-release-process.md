@@ -50,6 +50,9 @@ Rules:
 
 Edit **`pubspec.yaml`** — `version: x.y.z+2330`:
 - `x.y.z` matches the new release tag.
+- Fixes only bump `z`, a feature bumps `y`, a breaking change bumps `x`
+  (checked by `scripts/ci/check-semver-bump.sh`). A new `y` or `x` blocks the
+  older installs until they are updated (D61).
 - `2330` (the integer after `+`) is managed by CI/CD. Don't touch it.
 
 

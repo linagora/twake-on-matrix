@@ -6,13 +6,18 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_banner.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_state.dart';
 import 'package:twake_chat/utils/android_call_screen.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
@@ -81,6 +86,16 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
     _lifecycle = AppLifecycleListener(onResume: _onResume);
   }
 
+  /// The update gate covers the app: nothing rings over it. A call already on
+  /// screen stays there until it ends, so that the user can hang up.
+  bool get _isUpdateForced => ref.read(forcedStoreUpdateProvider).value != null;
+
+  /// The band of a minimized call shows above the gate: opened again from
+  /// there, the call must be on screen to be hung up.
+  bool get _isBackFromBand =>
+      ref.read(callControllerProvider) is CallConnected &&
+      ref.read(miniCallControllerProvider) is! MiniCallShown;
+
   void _onResume() {
     _onState(ref.read(incomingCallControllerProvider));
     // A call may ring from a push while the app is in the background.
@@ -127,9 +142,13 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _onCallRoutesChanged() {
+    // Read now: a call answered before the gate applies stays on screen, even
+    // when the check ends before the next frame.
+    final wasForced = _isUpdateForced && !_isBackFromBand;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final hasCalls = widget.callNavigatorKey.currentState?.canPop() ?? false;
+      final isOpen = widget.callNavigatorKey.currentState?.canPop() ?? false;
+      final hasCalls = isOpen && (_hasCalls || !wasForced);
       if (hasCalls) {
         _callBack.takePriority();
       } else {
@@ -157,7 +176,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   void _onState(IncomingCallState state) {
     _stopPushRing(state);
     final rings = state is IncomingCallRinging && !state.isInCall;
-    if (!rings) {
+    if (!rings || _isUpdateForced) {
       _stopRing();
       return;
     }
@@ -192,6 +211,8 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _answer() {
+    // The banner may still be there for a frame after the gate applies.
+    if (_isUpdateForced) return;
     final ring = ref.read(incomingCallControllerProvider.notifier).answer();
     final context = widget.callNavigatorKey.currentContext;
     if (ring == null || context == null) return;
@@ -207,7 +228,12 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   @override
   Widget build(BuildContext context) {
     ref.listen(incomingCallControllerProvider, (_, next) => _onState(next));
+    ref.listen(forcedStoreUpdateProvider, (_, _) {
+      _onState(ref.read(incomingCallControllerProvider));
+      _onCallRoutesChanged();
+    });
     final state = ref.watch(incomingCallControllerProvider);
+    final forced = ref.watch(forcedStoreUpdateProvider).value != null;
     return Stack(
       children: [
         widget.child,
@@ -227,7 +253,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
             ),
           ),
         ),
-        if (state case IncomingCallRinging(:final ring))
+        if (state case IncomingCallRinging(:final ring) when !forced)
           Positioned(
             left: 8,
             right: 8,

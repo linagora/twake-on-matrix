@@ -688,11 +688,12 @@ _Harness _handoverHarness(
 );
 
 Future<({AccountSwitchCoordinator coordinator, _RecordingEffects effects})>
-_recordedSwitch(_Harness harness) async {
+_recordedSwitch(_Harness harness, {bool gated = false}) async {
   late _RecordingEffects effects;
   final coordinator = await harness.switchingWith(
     (matrix) => effects = _RecordingEffects(matrix),
     routed: true,
+    gated: gated,
   );
   return (coordinator: coordinator, effects: effects);
 }
@@ -851,7 +852,9 @@ class _Harness {
 
   /// [routed]: the app navigator and the translations are there, for the
   /// snack bars a logout shows.
-  Future<void> mount({bool routed = false}) {
+  /// [gated]: as under the force-update gate, which replaces the page of the
+  /// app: the translations are there, the navigator of the app is not.
+  Future<void> mount({bool routed = false, bool gated = false}) {
     if (routed) {
       TwakeApp.routerKey = GlobalKey<NavigatorState>();
       getIt.registerSingleton(ResponsiveUtils());
@@ -860,7 +863,7 @@ class _Harness {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          navigatorKey: routed ? TwakeApp.routerKey : null,
+          navigatorKey: routed && !gated ? TwakeApp.routerKey : null,
           localizationsDelegates: routed ? L10n.localizationsDelegates : null,
           supportedLocales: routed
               ? L10n.supportedLocales
@@ -884,8 +887,9 @@ class _Harness {
   Future<AccountSwitchCoordinator> switchingWith(
     AccountSwitchEffects Function(MatrixState matrix) effects, {
     bool routed = false,
+    bool gated = false,
   }) async {
-    await mount(routed: routed);
+    await mount(routed: routed, gated: gated);
     await settle();
     container
         .read(accountSwitchEffectsHolderProvider.notifier)
@@ -2278,6 +2282,29 @@ void main() {
           () => find.text(said).evaluate().isNotEmpty,
         );
         expect(find.text(said), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('a session the server ended while the update gate hides the '
+        'app still hands over to the next account', (tester) async {
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness, gated: true);
+        expect(TwakeApp.routerKey.currentContext, isNull);
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () => recorded.coordinator.isAppliedTo(hand.next),
+        );
+
+        expect(recorded.coordinator.isAppliedTo(hand.next), isTrue);
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.next,
+        );
         await hand.harness.unmount();
       });
     });
