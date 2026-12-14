@@ -47,18 +47,13 @@ void main() {
     );
 
     testWidgets(
-      'on a phone, Return adds a new line in the multiline field',
+      'on a phone, Return is left to the keyboard',
       (tester) async {
-        final sent = await _pumpComposer(tester);
+        await _pumpComposer(tester);
 
-        // Return reaches the field as a key event, and the keyboard then
-        // inserts the new line through the text input channel.
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.enterText(find.byType(TextField), 'Hello\n');
-        await tester.pump(const Duration(milliseconds: 200));
-
-        expect(sent, isEmpty);
-        expect(find.text('Hello\n'), findsOneWidget);
+        // false: no shortcut handled the key, so the platform inserts the
+        // new line itself through the text input channel.
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
       },
       variant: const TargetPlatformVariant({
         TargetPlatform.android,
