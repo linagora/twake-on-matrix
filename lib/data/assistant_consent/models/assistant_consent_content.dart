@@ -15,11 +15,8 @@ class AssistantConsentContent {
     required DateTime sentAt,
   }) {
     final assistantId = content['assistant_id'];
-    if (stateKey != senderId ||
-        content['requested'] != true ||
-        assistantId is! String) {
-      return null;
-    }
+    if (stateKey != senderId || assistantId is! String) return null;
+    if (content['requested'] != true) return null;
     return AssistantRequest(
       assistantId: assistantId,
       requesterId: senderId,
@@ -46,14 +43,17 @@ class AssistantConsentContent {
     DateTime sentAt,
   ) => [
     for (final MapEntry(:key, :value) in answers.entries)
-      if (key is String && value is Map && value['accepted'] is bool)
+      if (key is String && _isAnswerEntry(value))
         AssistantAnswer(
           assistantId: key,
           userId: senderId,
-          accepted: value['accepted'] as bool,
+          accepted: (value as Map)['accepted'] as bool,
           at: _answeredAt(value['ts'], sentAt),
         ),
   ];
+
+  bool _isAnswerEntry(Object? entry) =>
+      entry is Map && entry['accepted'] is bool;
 
   List<AssistantAnswer> _flatAnswerOf(
     Map<String, Object?> content,
