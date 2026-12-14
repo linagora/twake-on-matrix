@@ -71,8 +71,8 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
           forwardToken: forwardToken,
           backwardToken: backwardToken,
         );
-        forwardToken = expandResult.forward?.end;
-        backwardToken = expandResult.backward?.end;
+        forwardToken = _nextToken(forwardToken, expandResult.forward?.end);
+        backwardToken = _nextToken(backwardToken, expandResult.backward?.end);
         List<Event> forwardEvents =
             expandResult.forward?.chunk
                 .map((e) => Event.fromMatrixEvent(e, room))
@@ -233,9 +233,14 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void pageChangedListener() {
     if (currentPage.value == -1) return;
 
-    _resetImageZoom();
+    final event = mediaEvents[currentPage.value];
+    // Photos added in front move the same photo to a new index.
+    if (event.eventId != _shownEventId) {
+      _shownEventId = event.eventId;
+      _resetImageZoom();
+    }
 
-    if (mediaEvents[currentPage.value].messageType == MessageTypes.Video) {
+    if (event.messageType == MessageTypes.Video) {
       showAppBarAndPreview.value = true;
     }
 
@@ -246,6 +251,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
   }
 
+  String? _shownEventId;
   bool _isImageZoomed = false;
   bool _isPinching = false;
   bool _pageScrollLocked = false;
@@ -281,6 +287,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void initState() {
     super.initState();
     mediaEvents = [widget.event];
+    _shownEventId = widget.event.eventId;
     pageController = PageController();
     currentPage.addListener(pageChangedListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {

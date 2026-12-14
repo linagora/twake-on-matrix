@@ -404,5 +404,47 @@ void main() {
         'photo6',
       );
     });
+
+    testWidgets('stops filling the first context when the server returns the '
+        'same token with no photos', (tester) async {
+      final client = _FakeClient(
+        context: EventContext(event: _image(3), start: null, end: 'newer-1'),
+        newerPages: [
+          GetRoomEventsResponse(chunk: [], start: 'newer-1', end: 'newer-1'),
+        ],
+      );
+
+      final controller = await _openViewer(tester, opened: 3, client: client);
+
+      expect(client.messageCalls, 1);
+      expect(controller.forwardToken, isNull);
+    });
+
+    testWidgets('keeps the zoom lock on the same photo when newer photos are '
+        'added in front, and drops it on another photo', (tester) async {
+      final client = _FakeClient(
+        context: _sevenPhotosContext(end: 'newer-1'),
+        newerPages: [
+          GetRoomEventsResponse(
+            chunk: [_image(7), _image(8)],
+            start: 'newer-1',
+            end: null,
+          ),
+        ],
+      );
+      final controller = await _openViewer(tester, opened: 6, client: client);
+      controller.onImageZoomChanged(true);
+
+      await controller.loadMore(Direction.f);
+      await tester.pump();
+
+      expect(controller.currentPage.value, 2);
+      expect(controller.scrollPhysics, isA<NeverScrollableScrollPhysics>());
+
+      controller.pageController.jumpToPage(3);
+      await tester.pump();
+
+      expect(controller.scrollPhysics, isNull);
+    });
   });
 }
