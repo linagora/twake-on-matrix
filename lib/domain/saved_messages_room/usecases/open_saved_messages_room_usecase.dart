@@ -32,12 +32,7 @@ class OpenSavedMessagesRoomUseCase {
     }
 
     final held = await _repository.findOldestRoom();
-    if (held != null) {
-      final before = await _otherUsableRoom(held, ignored: stored);
-      if (before != null) return _keep(before);
-      await _repository.saveRoomId(held);
-      return _keep(await _otherUsableRoom(held) ?? held);
-    }
+    if (held != null) return _storeHeld(held, stored: stored);
 
     final created = await _repository.createRoom(name: name);
     final String? before;
@@ -54,6 +49,13 @@ class OpenSavedMessagesRoomUseCase {
 
     await _repository.saveRoomId(created);
     return await _otherUsableRoom(created) ?? created;
+  }
+
+  Future<String> _storeHeld(String held, {String? stored}) async {
+    final before = await _otherUsableRoom(held, ignored: stored);
+    if (before != null) return _keep(before);
+    await _repository.saveRoomId(held);
+    return _keep(await _otherUsableRoom(held) ?? held);
   }
 
   String _keep(String roomId) {
