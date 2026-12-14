@@ -73,4 +73,70 @@ void main() {
 
     expect(await readByNewStore(), isTrue);
   });
+
+  group('two stores of one client, the older write still pending', () {
+    late MatrixAnalyticsConsentStore other;
+    late Future<void> firstWrite;
+
+    setUp(() {
+      account.gateEach = true;
+      other = MatrixAnalyticsConsentStore(account);
+    });
+
+    /// The first store writes [first] and waits; the other one writes [second]
+    /// and its write succeeds.
+    Future<void> firstPendingSecondDone(
+      AnalyticsConsent first,
+      AnalyticsConsent second,
+    ) async {
+      firstWrite = writer.write(first);
+      await pumpEventQueue();
+      final secondWrite = other.write(second);
+      await pumpEventQueue();
+      account.end(1);
+      await secondWrite;
+    }
+
+    final later = noAt.add(const Duration(minutes: 1));
+
+    test('a yes of the first store ending after the no of the second: the no '
+        'is read', () async {
+      await firstPendingSecondDone(
+        answer(granted: true, at: noAt),
+        answer(granted: false, at: later),
+      );
+      account.end(0);
+      await firstWrite;
+
+      expect(await readByNewStore(), isFalse);
+    });
+
+    test('a yes of the first store failing after the no of the second: the '
+        'no is read', () async {
+      await firstPendingSecondDone(
+        answer(granted: true, at: noAt),
+        answer(granted: false, at: later),
+      );
+      final failed = expectLater(firstWrite, throwsException);
+      account.fail(0);
+      await failed;
+
+      expect(await readByNewStore(), isFalse);
+    });
+
+    test('a no of the first store failing after a newer no of the second: '
+        'the newer no is read', () async {
+      await firstPendingSecondDone(
+        answer(granted: false, at: noAt),
+        answer(granted: false, at: later),
+      );
+      final failed = expectLater(firstWrite, throwsException);
+      account.fail(0);
+      await failed;
+
+      expect(await readByNewStore(), isFalse);
+      final read = (await MatrixAnalyticsConsentStore(account).read())!;
+      expect(read.at, later);
+    });
+  });
 }

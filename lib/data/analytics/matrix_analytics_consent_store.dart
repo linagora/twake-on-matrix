@@ -64,9 +64,15 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
         },
       );
     } catch (_) {
-      _unsyncedNo[_client] = previousNo;
+      _replaceNo(consent, previousNo);
       rethrow;
     }
-    if (consent.granted) _unsyncedNo[_client] = null;
+    if (consent.granted) _replaceNo(previousNo, null);
+  }
+
+  /// Only when [from] is still the no kept: the store of before an account
+  /// switch may end its write after a newer no.
+  void _replaceNo(AnalyticsConsent? from, AnalyticsConsent? to) {
+    if (identical(_unsyncedNo[_client], from)) _unsyncedNo[_client] = to;
   }
 }
