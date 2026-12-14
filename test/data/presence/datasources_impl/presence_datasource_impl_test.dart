@@ -89,8 +89,10 @@ CachedPresence _presence(
 void main() {
   late _FakeClient client;
   late List<PersonPresence?> values;
+  PresenceDatasourceImpl? datasource;
 
   setUp(() {
+    datasource = null;
     client = _FakeClient();
     values = [];
   });
@@ -98,9 +100,10 @@ void main() {
   Future<StreamSubscription<PersonPresence?>> watch({
     bool readFromServer = true,
   }) async {
-    final subscription = PresenceDatasourceImpl(
+    final subscription = (datasource ??= PresenceDatasourceImpl(
       client,
-    ).watchPresence(_alice, readFromServer: readFromServer).listen(values.add);
+      recheckEvery: const Duration(milliseconds: 40),
+    )).watchPresence(_alice, readFromServer: readFromServer).listen(values.add);
     addTearDown(subscription.cancel);
     await pumpEventQueue();
     return subscription;
@@ -227,7 +230,7 @@ void main() {
   }
 
   test('emits null without an active client', () async {
-    final values = await const PresenceDatasourceImpl(
+    final values = await PresenceDatasourceImpl(
       null,
     ).watchPresence(_alice, readFromServer: true).toList();
 
@@ -353,6 +356,90 @@ void main() {
           statusMessage: 'Back soon',
         ),
       );
+    });
+  });
+
+  group('Do not disturb read again', () {
+    Future<void> wait() =>
+        Future<void>.delayed(const Duration(milliseconds: 120));
+
+    test('shows the moon once the field is set after the first read', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      await watch();
+
+      client.doNotDisturbField = true;
+      await wait();
+
+      expect(values.map((presence) => presence?.status), [
+        PresenceStatus.away,
+        PresenceStatus.doNotDisturb,
+      ]);
+    });
+
+    test('reads again after a failed read', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.profileError = Exception('no network');
+      await watch();
+
+      client.profileError = null;
+      client.doNotDisturbField = true;
+      await wait();
+
+      expect(values.last?.status, PresenceStatus.doNotDisturb);
+    });
+
+    test('stops reading once the field is set', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      await watch();
+      await wait();
+
+      expect(client.profileReads, hasLength(1));
+    });
+
+    test('stops reading when nobody listens any more', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      final subscription = await watch();
+      await subscription.cancel();
+      final reads = client.profileReads.length;
+
+      await wait();
+
+      expect(client.profileReads, hasLength(reads));
+    });
+
+    test('stops reading when the person is no longer away', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      await watch();
+
+      client.onPresenceChanged.add(_presence(PresenceType.online));
+      await pumpEventQueue();
+      final reads = client.profileReads.length;
+      await wait();
+
+      expect(client.profileReads, hasLength(reads));
+    });
+
+    test('shares one read between the rows of the same person', () async {
+      client.cached = _presence(PresenceType.unavailable);
+      client.profileGate = Completer<void>();
+      await watch(readFromServer: false);
+      await watch(readFromServer: false);
+      await watch(readFromServer: false);
+      expect(client.profileReads, hasLength(1));
+
+      client.profileGate!.complete();
+      await pumpEventQueue();
+    });
+
+    test('keeps the answer for a few seconds', () async {
+      client.cached = _presence(PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      final first = await watch(readFromServer: false);
+      await first.cancel();
+      await watch(readFromServer: false);
+
+      expect(client.profileReads, hasLength(1));
     });
   });
 
