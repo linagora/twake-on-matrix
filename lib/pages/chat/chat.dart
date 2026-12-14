@@ -1169,6 +1169,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   int _sendRequests = 0;
+  String? _lastTextToSend;
 
   static const _assistantLookupTimeout = Duration(seconds: 3);
 
@@ -1232,7 +1233,7 @@ class ChatController extends ConsumerState<Chat>
       sendTextMessageInteractorProvider,
     );
     final request = ++_sendRequests;
-    final typedText = sendController.text;
+    final typedText = _lastTextToSend = sendController.text;
     final inReplyTo = replyEventNotifier.value;
     final editEvent = editEventNotifier.value;
     final currentTimeline = timeline;
@@ -1252,7 +1253,7 @@ class ChatController extends ConsumerState<Chat>
     }
     _storeInputTimeoutTimer?.cancel();
     await _clearDraft();
-    if (request != _sendRequests && sendController.text == typedText) return;
+    if (request != _sendRequests && _lastTextToSend == typedText) return;
 
     final commandName = policy.typedName(typedText.trim());
     if (botCommand == null &&
