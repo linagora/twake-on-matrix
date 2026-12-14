@@ -114,6 +114,44 @@ void main() {
     expect(shown, isEmpty);
   });
 
+  group('a call started without ringing', () {
+    const rtcType = 'org.matrix.msc4075.rtc.notification';
+    const legacyType = 'org.matrix.msc4075.call.notify';
+
+    String shownBody() => (shown.single as Map)['body'] as String;
+
+    test('in a group the sender is the message style, not repeated', () async {
+      await push(rtcType, {'notification_type': 'notification'});
+      expect(shown, hasLength(1));
+      expect(shownBody(), 'started a call');
+    });
+
+    test('in a direct chat the text names the sender', () async {
+      client.accountData['m.direct'] = BasicEvent(
+        type: 'm.direct',
+        content: {
+          '@alice:example.com': [roomId],
+        },
+      );
+      addTearDown(() => client.accountData.remove('m.direct'));
+      await push(rtcType, {'notification_type': 'notification'});
+      expect(shown, hasLength(1));
+      expect(shownBody(), endsWith('started a call'));
+      expect(shownBody(), isNot('started a call'));
+    });
+
+    test('the legacy event shows it too', () async {
+      await push(legacyType, {'notify_type': 'notify'});
+      expect(shown, hasLength(1));
+      expect(shownBody(), contains('started a call'));
+    });
+
+    test('a ring shows no message notification', () async {
+      await push(rtcType, {'notification_type': 'ring'});
+      expect(shown, isEmpty);
+    });
+  });
+
   test('a text message shows a notification', () async {
     await push(EventTypes.Message, {'msgtype': 'm.text', 'body': 'hello'});
     expect(shown, isNotEmpty);

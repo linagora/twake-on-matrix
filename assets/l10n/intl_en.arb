@@ -3669,6 +3669,20 @@
       }
     }
   },
+  "callStarted": "{name} started a call",
+  "@callStarted": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedInGroup": "started a call",
+  "@callStartedInGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callAnswer": "Answer",
   "@callAnswer": {
     "type": "text",

@@ -53,6 +53,9 @@ protocol NotificationItemProxyProtocol {
 
     /// The raw ring event, decrypted: the SDK content has neither its mentions nor its lifetime.
     var callRingEvent: [String: Any]? { get }
+
+    /// The event is a call started without ringing.
+    var isQuietCall: Bool { get }
 }
 
 extension NotificationItemProxyProtocol {
@@ -60,6 +63,8 @@ extension NotificationItemProxyProtocol {
     var threadRootID: String? { nil }
 
     var callRingEvent: [String: Any]? { nil }
+
+    var isQuietCall: Bool { false }
 
     var isDM: Bool {
         isRoomDirect && roomJoinedMembers <= 2

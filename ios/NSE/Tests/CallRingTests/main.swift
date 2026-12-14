@@ -27,6 +27,12 @@ var video = ring; video["m.call.intent"] = "video"
 check("video intent", CallRing(event: ev(content: video), receiverID: me, now: now)?.isVideo == true)
 check("legacy call.notify", CallRing(event: ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "ring"]), receiverID: me, now: now) != nil)
 check("legacy key on new type ignored", CallRing(event: ev(content: ["notify_type": "ring"]), receiverID: me, now: now) == nil)
+check("quiet call is quiet", CallRing.isQuiet(event: ev(content: ["notification_type": "notification"])))
+check("quiet legacy call.notify", CallRing.isQuiet(event: ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "notify"])))
+check("a ring is not quiet", !CallRing.isQuiet(event: ev(content: ring)))
+check("a quiet call does not ring", CallRing(event: ev(content: ["notification_type": "notification"]), receiverID: me, now: now) == nil)
+check("legacy key on new type is not quiet", !CallRing.isQuiet(event: ev(content: ["notify_type": "notify"])))
+check("a message is not quiet", !CallRing.isQuiet(event: ev(type: "m.room.message", content: ["notification_type": "notification"])))
 check("isRingType", CallRing.isRingType("org.matrix.msc4075.rtc.notification") && !CallRing.isRingType("m.room.message") && !CallRing.isRingType(nil))
 let ringID = "$ring"
 func member(_ sender: String, device: String? = "DEV", createdMs: Int? = 1_000_000_000 - 10_000, expiresMs: Int? = 14_400_000, sentMs: Int = 1_000_000_000 - 10_000, id: String = "$join") -> [String: Any] {

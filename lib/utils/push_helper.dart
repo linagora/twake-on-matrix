@@ -279,7 +279,8 @@ Future<void> _tryPushHelper(
     client.backgroundSync = false;
   }
 
-  if (CallEventTypes.isCallEvent(event.type)) {
+  if (CallEventTypes.isCallEvent(event.type) &&
+      !CallEventTypes.isQuietCall(event.type, event.content)) {
     final rings = CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
       lifecycle: WidgetsBinding.instance.lifecycleState,
@@ -362,6 +363,13 @@ Future<void> _tryPushHelper(
   Logs().v('Push helper has been completed!');
 }
 
+String _quietCallText(Event event, L10n l10n) {
+  final name = event.senderFromMemoryOrFallback.calcDisplayname();
+  return event.room.isDirectChat
+      ? l10n.callStarted(name)
+      : l10n.callStartedInGroup;
+}
+
 /// Chains the shows: each one reads the active messaging style and writes it
 /// back, so two pushes of a room must not interleave.
 Future<void> _showQueue = Future.value();
@@ -399,6 +407,8 @@ Future<void> _showNotificationNow(
   // Calculate the body
   final body = event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
+      : CallEventTypes.isQuietCall(event.type, event.content)
+      ? _quietCallText(event, l10n)
       : await event.calcLocalizedBody(
           matrixLocals,
           plaintextBody: true,

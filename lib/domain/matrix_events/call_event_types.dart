@@ -16,6 +16,11 @@ abstract final class CallEventTypes {
   static const _prefixes = ['m.call.', 'org.matrix.call.', 'com.famedly.call.'];
 
   /// Call signalling and MatrixRTC events, legacy ones included.
+  static bool isQuietCall(String type, Map<String, Object?> content) =>
+      (type == RtcNotificationContent.eventType &&
+          content['notification_type'] == 'notification') ||
+      (type == callNotify && content['notify_type'] == 'notify');
+
   static bool isCallEvent(String type) =>
       type == callMember ||
       type == RtcNotificationContent.eventType ||

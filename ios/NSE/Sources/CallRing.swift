@@ -12,6 +12,19 @@ struct CallRing: Equatable {
         "org.matrix.msc4075.call.notify": "notify_type"
     ]
 
+    private static let quietKeys = [
+        "org.matrix.msc4075.rtc.notification": ("notification_type", "notification"),
+        "org.matrix.msc4075.call.notify": ("notify_type", "notify")
+    ]
+
+    /// A call started without ringing: a notification like a message, no ring.
+    static func isQuiet(event: [String: Any]) -> Bool {
+        guard let type = event["type"] as? String,
+              let (key, value) = quietKeys[type],
+              let content = event["content"] as? [String: Any] else { return false }
+        return content[key] as? String == value
+    }
+
     let callerID: String
     /// The membership of the caller the ring relates to.
     let callerMembershipID: String?

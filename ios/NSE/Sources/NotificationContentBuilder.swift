@@ -81,6 +81,9 @@ struct NotificationContentBuilder {
            case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: _, callIntent: _)) = try? event.content() {
             return try await processCallRing(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
         }
+        if notificationItem.isQuietCall {
+            return try await processQuietCall(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
+        }
         // Encrypted rooms never show content, even when the extension could decrypt it.
         if notificationItem.isRoomEncrypted || notificationItem.isEncrypted {
             return processEmpty(notificationItem: notificationItem, body: encryptedBody)
@@ -107,6 +110,24 @@ struct NotificationContentBuilder {
             notification.body = L10n.tr("Localizable", "callIsCallingYouIn", roomName)
         } else {
             notification.body = L10n.tr("Localizable", "callIsCallingYou")
+        }
+        return notification
+    }
+
+    /// « Pierre started a call », or « Clément started a call in General » for a group, with the message sound.
+    private func processQuietCall(notificationItem: NotificationItemProxyProtocol, roomName: String?, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
+        var notification = baseMutableContent(for: notificationItem)
+        let callerName = notificationItem.senderDisplayName ?? notificationItem.senderID
+        notification = try await notification.addSenderIcon(using: mediaProvider,
+                                                            senderID: notificationItem.senderID,
+                                                            senderName: callerName,
+                                                            icon: icon(for: notificationItem))
+        notification.title = callerName
+        notification.categoryIdentifier = NotificationConstants.Category.message
+        if let roomName, !notificationItem.isDM {
+            notification.body = L10n.tr("Localizable", "callStartedIn", roomName)
+        } else {
+            notification.body = L10n.tr("Localizable", "callStarted")
         }
         return notification
     }

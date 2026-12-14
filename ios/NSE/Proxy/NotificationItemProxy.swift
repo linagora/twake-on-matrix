@@ -35,6 +35,12 @@ struct NotificationItemProxy: NotificationItemProxyProtocol {
         return event
     }
 
+    var isQuietCall: Bool {
+        guard let data = notificationItem.rawEvent.data(using: .utf8),
+              let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+        return CallRing.isQuiet(event: event)
+    }
+
     var senderDisplayName: String? {
         notificationItem.senderInfo.displayName
     }
