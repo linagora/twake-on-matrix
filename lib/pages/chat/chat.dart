@@ -1973,6 +1973,7 @@ class ChatController extends ConsumerState<Chat>
     }
     final sendAt = await const ScheduleMessagePicker().pick(context);
     if (sendAt == null || !mounted) return;
+    final replyEvent = replyEventNotifier.value;
     schedulingNotifier.value = true;
     try {
       await ref
@@ -1981,7 +1982,7 @@ class ChatController extends ConsumerState<Chat>
             roomId: room.id,
             text: text,
             sendAt: sendAt,
-            replyToEventId: replyEventNotifier.value?.eventId,
+            replyToEventId: replyEvent?.eventId,
           );
     } on ScheduledMessageException catch (error) {
       _showScheduleError(error);
@@ -1990,9 +1991,14 @@ class ChatController extends ConsumerState<Chat>
       if (mounted) schedulingNotifier.value = false;
     }
     if (!mounted) return;
-    _storeInputTimeoutTimer?.cancel();
-    await _clearDraft();
-    _resetComposer();
+    if (sendController.text.trim() == text) {
+      _storeInputTimeoutTimer?.cancel();
+      await _clearDraft();
+      if (!mounted) return;
+      _resetComposer();
+    } else if (replyEventNotifier.value == replyEvent) {
+      _updateReplyEvent();
+    }
     TwakeSnackBar.show(context, L10n.of(context)!.messageScheduled);
   }
 
