@@ -96,13 +96,17 @@ class _Sessions extends FakeLoginSessions {
   /// The login with the token runs until the test lets it end.
   final loginRuns = Completer<void>();
   var loginStarted = false;
+  var checks = 0;
 
   @override
   Future<HomeserverSummary> checkHomeserver(
     Client client,
     Uri homeserver, {
     Duration? timeout,
-  }) async => homeserverSummary = summary;
+  }) async {
+    checks++;
+    return homeserverSummary = summary;
+  }
 
   @override
   Future<T> trackLogin<T>(
@@ -391,6 +395,51 @@ void _cancelTests() {
   );
 }
 
+/// The button and the text field both submit again while a check runs.
+void _submittedAgainTests() {
+  Future<void> submitTwiceThenLetTheClientCome(WidgetTester tester) async {
+    await tester.tap(loginButton());
+    await tester.pump();
+    await tester.tap(loginButton());
+    await tester.pump();
+    await tester.tap(find.byType(TextField));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    clientRequest.complete(_FakeClient());
+    await pumpUntil(tester, () => _browser.attempts > 0);
+    await tester.pump();
+  }
+
+  testWidgets('a second submission while the first one loads does nothing: '
+      'one check of the homeserver, one browser authentication', (
+    tester,
+  ) async {
+    clientRequest = Completer<Client>();
+    await pumpPicker(tester);
+
+    await submitTwiceThenLetTheClientCome(tester);
+
+    expect(_sessions.checks, 1);
+    expect(_browser.attempts, 1);
+  });
+
+  testWidgets('the end of the first run does not clear the Cancel of a '
+      'second one: the user can submit again once the first failed', (
+    tester,
+  ) async {
+    _browser.throwOnOpen = StateError('no way to open the browser');
+    await pumpPicker(tester);
+    await startLogin(tester);
+    expect(_sessions.checks, 1);
+
+    _browser.throwOnOpen = null;
+    await startLogin(tester);
+
+    expect(_sessions.checks, 2);
+    expect(_browser.waits, hasLength(1));
+  });
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -410,4 +459,5 @@ void main() {
   _waitForTheBrowserTests();
   _afterTheBrowserTests();
   _cancelTests();
+  _submittedAgainTests();
 }

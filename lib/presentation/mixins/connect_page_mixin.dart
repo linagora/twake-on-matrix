@@ -134,6 +134,7 @@ mixin ConnectPageMixin {
   Future<String> authenticateWithWebAuth({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
     // Read before the await: `loginClient` waits for the cleanup retries and
     // the screen may be gone by then.
@@ -143,7 +144,16 @@ mixin ConnectPageMixin {
     if (homeserver.isEmpty) {
       throw StateError('Homeserver is not configured for SSO');
     }
-    return webAuthenticate(homeserver: homeserver, id: id);
+    if (!usesLoopbackRedirect) {
+      return webAuthenticate(homeserver: homeserver, id: id);
+    }
+    // Only now: before it, there is no browser login to cancel.
+    onBrowserWait?.call(true);
+    try {
+      return await webAuthenticate(homeserver: homeserver, id: id);
+    } finally {
+      onBrowserWait?.call(false);
+    }
   }
 
   /// Runs the SSO flow of [homeserver] with the identity provider [id] and
@@ -211,13 +221,11 @@ mixin ConnectPageMixin {
         token = tokens.value;
       } else {
         tokens = null;
-        final String result;
-        if (usesLoopbackRedirect) onBrowserWait?.call(true);
-        try {
-          result = await authenticateWithWebAuth(context: context, id: id);
-        } finally {
-          if (usesLoopbackRedirect) onBrowserWait?.call(false);
-        }
+        final result = await authenticateWithWebAuth(
+          context: context,
+          id: id,
+          onBrowserWait: onBrowserWait,
+        );
         if (!context.mounted) return SsoLoginState.error;
         final loginToken = Uri.parse(result).queryParameters['loginToken'];
         if (loginToken == null || loginToken.isEmpty) {
