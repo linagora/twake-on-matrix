@@ -30,6 +30,7 @@ class _RoomMeetingsWatch {
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _firstSentCards = <String, Meeting>{};
+  final _redacted = <String>{};
   late final StreamController<List<RoomMeeting>> _out = StreamController(
     onListen: () => unawaited(_start()),
     onCancel: _cancel,
@@ -45,6 +46,7 @@ class _RoomMeetingsWatch {
     await _load(room);
     if (!_out.hasListener) return;
     _listenForLinks();
+    _listenForRedactions();
     _listenForLeave();
     if (room != null) _listenForKeys(room);
     await _refresh();
@@ -59,6 +61,23 @@ class _RoomMeetingsWatch {
         )
         .listen((_) => unawaited(_refresh())),
   );
+
+  void _listenForRedactions() => _subscriptions.add(
+    _client.onTimelineEvent.stream
+        .where(
+          (event) =>
+              event.roomId == _roomId && event.type == EventTypes.Redaction,
+        )
+        .listen(_forget),
+  );
+
+  void _forget(Event redaction) {
+    final target =
+        redaction.redacts ?? redaction.content.tryGet<String>('redacts');
+    if (target == null) return;
+    _redacted.add(target);
+    if (_reading || _firstSentCards.containsKey(target)) unawaited(_refresh());
+  }
 
   void _listenForLeave() => _subscriptions.add(
     _client.onSync.stream
@@ -133,7 +152,7 @@ class _RoomMeetingsWatch {
   );
 
   Future<Meeting?> _firstSent(Room room, Object? eventId) async {
-    if (eventId is! String) return null;
+    if (eventId is! String || _redacted.contains(eventId)) return null;
     final known = _firstSentCards[eventId];
     if (known != null) return known;
     try {
