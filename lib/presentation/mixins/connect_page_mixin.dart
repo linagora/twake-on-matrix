@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store.provider.dart';
 import 'package:twake_chat/data/drive/datasources_impl/twake_sso_source.provider.dart';
+import 'package:twake_chat/data/drive/sources/pkce_generator.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
@@ -21,6 +24,8 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:flutter_web_auth_2_platform_interface/flutter_web_auth_2_platform_interface.dart'
+    show FlutterWebAuth2Platform;
 
 import 'package:matrix/matrix.dart';
 
@@ -65,7 +70,7 @@ mixin ConnectPageMixin {
   /// `flutter_web_auth_2` waits for the `twake.chat://` redirect, which
   /// WebView2 does not hand back: the window stayed open on the homeserver
   /// callback, and loading that page again failed with `missing_session`.
-  static bool get _usesLoopbackRedirect =>
+  static bool get usesLoopbackRedirect =>
       PlatformInfos.isWindows || PlatformInfos.isLinux;
 
   static String _getRedirectUrlScheme(String redirectUrl) {
@@ -74,13 +79,23 @@ mixin ConnectPageMixin {
 
   /// The URL the homeserver sends the `loginToken` to, and what
   /// `flutter_web_auth_2` waits for: its scheme, or the loopback origin.
+  ///
+  /// The loopback server answers the first request it gets, whoever sends it:
+  /// [state] ties the callback to this attempt (RFC 8252, section 8.9). The
+  /// homeserver keeps the query of the redirect URL and adds `loginToken`.
   @visibleForTesting
   static ({String redirectUrl, String callbackUrlScheme}) loginRedirect({
     required bool loopback,
+    String? state,
   }) {
     if (loopback) {
       const origin = 'http://127.0.0.1:$loopbackRedirectPort';
-      return (redirectUrl: '$origin/login', callbackUrlScheme: origin);
+      return (
+        redirectUrl: state == null
+            ? '$origin/login'
+            : '$origin/login?state=${Uri.encodeQueryComponent(state)}',
+        callbackUrlScheme: origin,
+      );
     }
     final redirectUrl = '${AppConfig.appOpenUrlScheme.toLowerCase()}://login';
     return (
@@ -88,6 +103,16 @@ mixin ConnectPageMixin {
       callbackUrlScheme: _getRedirectUrlScheme(redirectUrl),
     );
   }
+
+  /// Whether [callbackUrl] carries the [state] of this attempt.
+  @visibleForTesting
+  static bool callbackHasState(String callbackUrl, String state) =>
+      Uri.parse(callbackUrl).queryParameters['state'] == state;
+
+  /// Stops the wait for the system browser: `webAuthenticate` then fails with
+  /// a `CANCELED` [PlatformException], which is not an error.
+  static Future<void> cancelWebAuthenticate() =>
+      FlutterWebAuth2Platform.instance.clearAllDanglingCalls();
 
   static String _getAuthenticateUrl({
     required String homeserver,
@@ -121,15 +146,16 @@ mixin ConnectPageMixin {
   static Future<String> webAuthenticate({
     required String homeserver,
     required String id,
-  }) {
-    final loopback = _usesLoopbackRedirect;
-    final redirect = loginRedirect(loopback: loopback);
+  }) async {
+    final loopback = usesLoopbackRedirect;
+    final state = PkceGenerator(Random.secure()).randomToken();
+    final redirect = loginRedirect(loopback: loopback, state: state);
     final url = _getAuthenticateUrl(
       homeserver: homeserver,
       id: id,
       redirectUrl: redirect.redirectUrl,
     );
-    return FlutterWebAuth2.authenticate(
+    final result = await FlutterWebAuth2.authenticate(
       url: url,
       callbackUrlScheme: redirect.callbackUrlScheme,
       options: FlutterWebAuth2Options(
@@ -138,6 +164,13 @@ mixin ConnectPageMixin {
         useWebview: !loopback,
       ),
     );
+    if (loopback && !callbackHasState(result, state)) {
+      // Not logged with its text: the callback of the browser is in it.
+      throw const FormatException(
+        'SSO callback without the state of this login',
+      );
+    }
+    return result;
   }
 
   Future<SsoLoginState> ssoLoginAction({

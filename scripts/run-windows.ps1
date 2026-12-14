@@ -51,11 +51,10 @@ if (-not (Test-Path config.json)) {
 flutter pub get
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# The generated sources (*.g.dart, *.freezed.dart, ...) are not committed.
-if (-not (Test-Path lib\generated\assets.gen.dart)) {
-  dart run build_runner build
-  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-}
+# The generated sources (*.g.dart, *.freezed.dart, ...) are not committed: run
+# every time, the build is incremental and a pull may have made them stale.
+dart run build_runner build --delete-conflicting-outputs
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 # Sentry is configured at build time, as on the mobile builds.
 $defines = @()

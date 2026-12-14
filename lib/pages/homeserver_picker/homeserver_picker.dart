@@ -56,6 +56,9 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   List<HomeserverBenchmarkResult>? benchmarkResults;
   bool displayServerList = false;
 
+  /// The login waits for the system browser: the user may give up.
+  bool waitingForBrowser = false;
+
   bool get loadingHomeservers =>
       AppConfig.allowOtherHomeservers && benchmarkResults == null;
   String searchTerm = '';
@@ -178,10 +181,18 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
         );
 
         if (supportsSso(context) && identitiesProvider?.length == 1) {
-          final result = await ssoLoginAction(
-            context: context,
-            id: identitiesProvider!.single.id!,
+          setState(
+            () => waitingForBrowser = ConnectPageMixin.usesLoopbackRedirect,
           );
+          final SsoLoginState result;
+          try {
+            result = await ssoLoginAction(
+              context: context,
+              id: identitiesProvider!.single.id!,
+            );
+          } finally {
+            waitingForBrowser = false;
+          }
           if (!mounted) return;
           if (result != SsoLoginState.success) {
             state = HomeserverState.ssoLoginServer;
