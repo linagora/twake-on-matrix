@@ -22,10 +22,8 @@ class OpenSavedMessagesRoomUseCase {
     final String? stored;
     try {
       stored = await _repository.fetchRoomId();
-    } on SavedMessagesRoomFailedException {
-      final synced = await _repository.watchRoomId().first;
-      if (synced != null && await _repository.isUsable(synced)) return synced;
-      rethrow;
+    } on SavedMessagesRoomFailedException catch (error, stackTrace) {
+      return _syncedRoom(error, stackTrace);
     }
     if (stored != null && await _repository.isUsable(stored)) {
       return _keep(stored);
@@ -49,6 +47,12 @@ class OpenSavedMessagesRoomUseCase {
 
     await _repository.saveRoomId(created);
     return await _otherUsableRoom(created) ?? created;
+  }
+
+  Future<String> _syncedRoom(Object error, StackTrace stackTrace) async {
+    final synced = await _repository.watchRoomId().first;
+    if (synced != null && await _repository.isUsable(synced)) return synced;
+    Error.throwWithStackTrace(error, stackTrace);
   }
 
   Future<String> _storeHeld(String held, {String? stored}) async {
