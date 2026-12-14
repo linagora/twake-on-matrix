@@ -844,7 +844,8 @@ class MatrixState extends ConsumerState<Matrix>
           .canRefreshToken(client);
     } catch (e, s) {
       _report(e, s, 'refresh token of ${client.clientName}');
-      return false;
+      // Keep the account: the SDK emits softLoggedOut on its next sync.
+      return true;
     }
   }
 
