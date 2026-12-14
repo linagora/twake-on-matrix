@@ -165,6 +165,7 @@ Future<void> _tryPushHelper(
   ({String roomId, String threadRootId})? activeThread,
   void Function(NotificationResponse?)? onSelectNotification,
 }) async {
+  final sincePush = Stopwatch()..start();
   final isBackgroundMessage = client == null;
   if (client != null && !client.isLogged()) {
     // A client kept for its pending removal cannot fetch the event.
@@ -347,7 +348,7 @@ Future<void> _tryPushHelper(
           return e.type == EventTypes.Encrypted ? null : e;
         },
         client.onSync.stream,
-        timeout: pushRoomKeyTimeout,
+        timeout: _remaining(pushRoomKeyTimeout, sincePush.elapsed),
         kick: Future(
           () => encryption.keyManager.maybeAutoRequest(
             event.room.id,
@@ -368,6 +369,16 @@ Future<void> _tryPushHelper(
       );
     } catch (e, s) {
       Logs().w('[Push] Unable to show the decrypted notification', e, s);
+      // The generic notification is still silent.
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        event,
+        notification,
+        l10n,
+        replace: true,
+      ).catchError(
+        (e, s) => Logs().w('[Push] Unable to alert the notification', e, s),
+      );
     } finally {
       waiting = false;
     }
@@ -375,8 +386,13 @@ Future<void> _tryPushHelper(
   Logs().v('Push helper has been completed!');
 }
 
+/// Counted from the arrival of the push: the process may not outlive the
+/// time FCM gives it.
 @visibleForTesting
 Duration pushRoomKeyTimeout = const Duration(seconds: 8);
+
+Duration _remaining(Duration timeout, Duration elapsed) =>
+    elapsed >= timeout ? Duration.zero : timeout - elapsed;
 
 const _roomKeySyncTimeout = Duration(seconds: 2);
 
@@ -444,6 +460,13 @@ Future<void> _showNotificationNow(
   }
 
   final id = await mapRoomIdToInt(event.room.id);
+
+  // Dismissed meanwhile, or cleared by opening the room: do not show it again.
+  if (replace && PlatformInfos.isIOS) {
+    final active = await flutterLocalNotificationsPlugin
+        .getActiveNotifications();
+    if (!active.any((n) => n.id == id)) return;
+  }
 
   // Show notification
   final newMessage = Message(
