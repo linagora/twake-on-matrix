@@ -52,6 +52,27 @@ Map<String, Object?> _message({
   'unsigned': unsigned,
 };
 
+Map<String, Object?> _linkSync(String key, Map<String, Object?> content) => {
+  'rooms': {
+    'join': {
+      teamRoomId: {
+        'timeline': {
+          'events': [
+            {
+              'type': Meeting.contentKey,
+              'state_key': key,
+              'content': content,
+              'sender': '@other:example.org',
+              'event_id': '\$link-$key',
+              'origin_server_ts': 3,
+            },
+          ],
+        },
+      },
+    },
+  },
+};
+
 Future<ThreadAccount> _open(
   List<StrippedStateEvent> states, {
   List<Map<String, Object?>> stored = const [],
@@ -74,6 +95,27 @@ Future<List<RoomMeeting>> _read(ThreadAccount account) =>
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('fetches a card once while the room is watched', () async {
+    const lookups = ServerRoute.get('rooms/$teamRoomId/event/');
+    final server = RecordingHomeserver()..answer(lookups, _message());
+    final account = ThreadAccount(
+      server,
+      storedTeamRoomStates: [
+        _encryption(),
+        _link('a', const {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync(_linkSync('b', const {'event_id': _pointedId}));
+
+    expect((await emissions).last, hasLength(2));
+    expect(server.callsTo(lookups), hasLength(1));
+  });
 
   group('in a room that is not encrypted', () {
     test('reads the meeting held by the state event', () async {
@@ -281,26 +323,7 @@ void main() {
     ).watchRoomMeetings(teamRoomId).take(2).toList();
     await pumpEventQueue();
 
-    await account.receiveSync({
-      'rooms': {
-        'join': {
-          teamRoomId: {
-            'timeline': {
-              'events': [
-                {
-                  'type': Meeting.contentKey,
-                  'state_key': 'b',
-                  'content': _card('Two'),
-                  'sender': '@other:example.org',
-                  'event_id': r'$link-b',
-                  'origin_server_ts': 3,
-                },
-              ],
-            },
-          },
-        },
-      },
-    });
+    await account.receiveSync(_linkSync('b', _card('Two')));
 
     final result = await emissions;
     expect(result.first.map((item) => item.id), ['a']);

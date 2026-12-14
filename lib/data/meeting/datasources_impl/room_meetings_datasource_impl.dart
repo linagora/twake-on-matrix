@@ -4,6 +4,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/meeting/datasources/room_meetings_datasource.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_meeting_links_extension.dart';
 
 class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
@@ -11,51 +12,81 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
 
   final Client? _client;
 
-  static const _lookupsAtOnce = 10;
-
   @override
   Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) {
     final client = _client;
     if (client == null) return const Stream.empty();
-    late final StreamController<List<RoomMeeting>> out;
-    StreamSubscription<void>? changes;
-    var reading = false;
-    var changedWhileReading = false;
-    Future<void> refresh() async {
-      if (reading) {
-        changedWhileReading = true;
-        return;
-      }
-      reading = true;
-      try {
-        do {
-          changedWhileReading = false;
-          final meetings = await _read(client, roomId);
-          if (!out.isClosed) out.add(meetings);
-        } while (changedWhileReading && !out.isClosed);
-      } finally {
-        reading = false;
-      }
-    }
+    return _RoomMeetingsWatch(client, roomId).stream;
+  }
+}
 
-    Future<void> start() async {
-      await _load(client.getRoomById(roomId));
-      if (!out.hasListener) return;
-      changes = client.onRoomState.stream
-          .where(
-            (update) =>
-                update.roomId == roomId &&
-                update.state.type == Meeting.contentKey,
-          )
-          .listen((_) => unawaited(refresh()));
-      await refresh();
-    }
+class _RoomMeetingsWatch {
+  _RoomMeetingsWatch(this._client, this._roomId);
 
-    out = StreamController(
-      onListen: () => unawaited(start()),
-      onCancel: () => changes?.cancel(),
-    );
-    return out.stream;
+  final Client _client;
+  final String _roomId;
+
+  static const _lookupsAtOnce = 10;
+
+  final _subscriptions = <StreamSubscription<Object?>>[];
+  final _firstSentCards = <String, Meeting>{};
+  late final StreamController<List<RoomMeeting>> _out = StreamController(
+    onListen: () => unawaited(_start()),
+    onCancel: _cancel,
+  );
+  var _reading = false;
+  var _changedWhileReading = false;
+  var _missingDetails = false;
+
+  Stream<List<RoomMeeting>> get stream => _out.stream;
+
+  Future<void> _start() async {
+    final room = _client.getRoomById(_roomId);
+    await _load(room);
+    if (!_out.hasListener) return;
+    _listenForLinks();
+    if (room != null) _listenForKeys(room);
+    await _refresh();
+  }
+
+  void _listenForLinks() => _subscriptions.add(
+    _client.onRoomState.stream
+        .where(
+          (update) =>
+              update.roomId == _roomId &&
+              update.state.type == Meeting.contentKey,
+        )
+        .listen((_) => unawaited(_refresh())),
+  );
+
+  void _listenForKeys(Room room) => _subscriptions.add(
+    room.onSessionKeyReceived.stream
+        .where((_) => _reading || _missingDetails)
+        .listen((_) => unawaited(_refresh())),
+  );
+
+  Future<void> _cancel() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (_reading) {
+      _changedWhileReading = true;
+      return;
+    }
+    _reading = true;
+    try {
+      do {
+        _changedWhileReading = false;
+        final meetings = await _read();
+        _missingDetails = meetings.any((item) => item.meeting == null);
+        if (!_out.isClosed) _out.add(meetings);
+      } while (_changedWhileReading && !_out.isClosed);
+    } finally {
+      _reading = false;
+    }
   }
 
   Future<void> _load(Room? room) async {
@@ -66,8 +97,8 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
     }
   }
 
-  Future<List<RoomMeeting>> _read(Client client, String roomId) async {
-    final room = client.getRoomById(roomId);
+  Future<List<RoomMeeting>> _read() async {
+    final room = _client.getRoomById(_roomId);
     if (room == null || room.membership != Membership.join) return const [];
     await _load(room);
     final links = room.meetingLinks.entries.toList();
@@ -96,9 +127,14 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
 
   Future<Meeting?> _firstSent(Room room, Object? eventId) async {
     if (eventId is! String) return null;
+    final known = _firstSentCards[eventId];
+    if (known != null) return known;
     try {
-      final event = await room.getEventById(eventId);
-      return event == null ? null : _cardOf(event);
+      final stored = await room.getEventById(eventId);
+      final event = await stored?.decryptedBy(_client);
+      final card = event == null ? null : _cardOf(event);
+      if (card != null) _firstSentCards[eventId] = card;
+      return card;
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_firstSent()', e, s);
       return null;

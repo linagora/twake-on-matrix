@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show Consumer, ProviderScope;
@@ -10,17 +11,24 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:twake_chat/app_state/failure.dart';
+import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/data/meeting/repositories/room_meetings_repository_impl.provider.dart';
 import 'package:twake_chat/data/room_members/repositories/room_members_repository_impl.provider.dart';
+import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
+import 'package:twake_chat/domain/usecase/room/block_user_interactor.dart';
+import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
+import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
 import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
+import 'package:twake_chat/pages/chat_profile_info/chat_profile_info.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -44,6 +52,17 @@ class _FakeMatrixState extends Fake implements MatrixState {
       '_FakeMatrixState';
 }
 
+class _FakeUserInfoInteractor extends Fake implements GetUserInfoInteractor {
+  @override
+  Stream<Either<Failure, Success>> execute({String? userId}) =>
+      Stream.value(const Left(NoUserIdFailure()));
+}
+
+class _FakeBlockUserInteractor extends Fake implements BlockUserInteractor {}
+
+class _FakeUnblockUserInteractor extends Fake
+    implements UnblockUserInteractor {}
+
 class _ControlledRepository implements RoomMeetingsRepository {
   final meetings = StreamController<List<RoomMeeting>>();
 
@@ -57,10 +76,14 @@ Client _client() {
   when(client.getRoomById(_roomId)).thenReturn(room);
   when(client.onEvent).thenReturn(CachedStreamController());
   when(client.onSync).thenReturn(CachedStreamController());
+  when(client.ignoredUsers).thenReturn([]);
   when(room.id).thenReturn(_roomId);
   when(room.client).thenReturn(client);
   when(room.onUpdate).thenReturn(CachedStreamController());
   when(room.isSpace).thenReturn(false);
+  when(
+    room.unsafeGetUserFromMemoryOrFallback(any),
+  ).thenReturn(User('@bob:example.com', room: room));
   when(room.ownPowerLevel).thenReturn(PowerLevel(100));
   when(room.getParticipants()).thenReturn([]);
   when(room.getParticipants(any)).thenAnswer((_) => []);
@@ -74,6 +97,7 @@ Future<void> _pumpDetails(
   WidgetTester tester,
   _ControlledRepository repository, {
   bool waitForMeetings = false,
+  Widget screen = const ChatDetails(roomId: _roomId, isInStack: true),
 }) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
@@ -94,7 +118,7 @@ Future<void> _pumpDetails(
               if (waitForMeetings && meetings.value == null) {
                 return const SizedBox();
               }
-              return const ChatDetails(roomId: _roomId, isInStack: true);
+              return screen;
             },
           ),
         ),
@@ -204,6 +228,30 @@ void main() {
     await _pumpDetails(tester, repository, waitForMeetings: true);
 
     expect(find.text('Meetings'), findsOneWidget);
+  });
+
+  testWidgets('a direct chat shows its meetings in the Meetings tab', (
+    tester,
+  ) async {
+    GetIt.instance
+      ..registerSingleton<GetUserInfoInteractor>(_FakeUserInfoInteractor())
+      ..registerSingleton<BlockUserInteractor>(_FakeBlockUserInteractor())
+      ..registerSingleton<UnblockUserInteractor>(_FakeUnblockUserInteractor());
+    await _pumpDetails(
+      tester,
+      repository,
+      screen: const ChatProfileInfo(
+        roomId: _roomId,
+        isInStack: true,
+        isDraftInfo: false,
+        onBack: null,
+        onSearch: null,
+      ),
+    );
+    await _emit(tester, repository, [_upcoming]);
+    await _openMeetings(tester);
+
+    expect(find.text('Roadmap'), findsOneWidget);
   });
 
   testWidgets('the Meetings tab goes away when no meeting is left', (
