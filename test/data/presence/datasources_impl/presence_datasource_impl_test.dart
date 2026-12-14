@@ -34,6 +34,7 @@ class _FakeClient extends Fake implements Client {
   final profileReads = <String>[];
   final writes = <String>[];
   Exception? presenceWriteError;
+  Exception? fieldWriteError;
 
   @override
   final _CountedChanges onPresenceChanged = _CountedChanges();
@@ -62,7 +63,7 @@ class _FakeClient extends Fake implements Client {
     Map<String, Object?> body,
   ) async {
     writes.add('set $userId $keyName $body');
-    final profileError = this.profileError;
+    final profileError = fieldWriteError ?? this.profileError;
     if (profileError != null) throw profileError;
     return {};
   }
@@ -73,7 +74,7 @@ class _FakeClient extends Fake implements Client {
     String keyName,
   ) async {
     writes.add('delete $userId $keyName');
-    final profileError = this.profileError;
+    final profileError = fieldWriteError ?? this.profileError;
     if (profileError != null) throw profileError;
     return {};
   }
@@ -422,6 +423,8 @@ void main() {
     test(
       'turned off deletes the field, then online with the status kept',
       () async {
+        client.doNotDisturbField = true;
+
         await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
 
         expect(client.writes, [
@@ -464,6 +467,32 @@ void main() {
       await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
 
       expect(client.writes.last, 'presence $_me online In a meeting');
+    });
+
+    test('writes nothing when the field already says the same', () async {
+      client.doNotDisturbField = true;
+      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
+
+      client.doNotDisturbField = null;
+      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
+
+      expect(client.writes, isEmpty);
+    });
+
+    test('repairs a field left on by a failed delete', () async {
+      client.doNotDisturbField = true;
+      client.fieldWriteError = Exception('no network');
+      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
+
+      client.fieldWriteError = null;
+      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
+
+      expect(client.writes, [
+        'delete $_me $_field',
+        'presence $_me online In a meeting',
+        'delete $_me $_field',
+        'presence $_me online In a meeting',
+      ]);
     });
 
     test('does nothing without an active client', () async {

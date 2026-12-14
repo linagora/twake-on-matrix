@@ -67,8 +67,20 @@ class PresenceDatasourceImpl implements PresenceDatasource {
     final client = _client;
     final userId = client?.userID;
     if (client == null || userId == null) return;
+    if (await _publishedField(client, userId) == isOn) return;
     await _writeDoNotDisturbField(client, userId, isOn: isOn);
     await _writePresence(client, userId, isOn: isOn);
+  }
+
+  static Future<bool?> _publishedField(Client client, String userId) async {
+    try {
+      final value = await client.getProfileField(userId, _doNotDisturbField);
+      return value[_doNotDisturbField] == true;
+    } on MatrixException catch (e) {
+      return e.errcode == 'M_NOT_FOUND' ? false : null;
+    } on Exception {
+      return null;
+    }
   }
 
   static Future<void> _writePresence(
