@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.dart';
 
 class _FakeDatabase extends Fake implements DatabaseApi {
@@ -32,6 +33,19 @@ class _DisposableClient extends Fake implements Client {
     calls.add('dispose');
     if (failDispose) throw StateError('dispose');
   }
+}
+
+class _StoredClient extends Fake implements Client {
+  _StoredClient(this.database, {this.accessTokenExpiresAt});
+
+  @override
+  final MatrixSdkDatabase database;
+
+  @override
+  final DateTime? accessTokenExpiresAt;
+
+  @override
+  String get clientName => 'c1';
 }
 
 void main() {
@@ -116,5 +130,65 @@ void main() {
     await source.disposeAndDeleteStorage(recreated);
 
     expect(calls, ['dispose', 'delete', 'dispose', 'delete']);
+  });
+
+  group('canRefreshToken reads the row the SDK stores', () {
+    setUpAll(sqfliteFfiInit);
+
+    Future<MatrixSdkDatabase> storeClient({String? refreshToken}) async {
+      final database = await MatrixSdkDatabase.init(
+        'client_manager_account_data_source_test',
+        database: await databaseFactoryFfi.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+        sqfliteFactory: databaseFactoryFfi,
+      );
+      await database.insertClient(
+        'c1',
+        'https://matrix.example.org',
+        'token',
+        DateTime(2030),
+        refreshToken,
+        '@c1:example.org',
+        'DEVICE',
+        null,
+        null,
+        null,
+        null,
+      );
+      return database;
+    }
+
+    test(
+      'an expiring token with a stored refresh token can be refreshed',
+      () async {
+        final database = await storeClient(refreshToken: 'refresh');
+
+        expect(
+          await source.canRefreshToken(
+            _StoredClient(database, accessTokenExpiresAt: DateTime(2030)),
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test('an expiring token without a stored refresh token cannot', () async {
+      final database = await storeClient();
+
+      expect(
+        await source.canRefreshToken(
+          _StoredClient(database, accessTokenExpiresAt: DateTime(2030)),
+        ),
+        isFalse,
+      );
+    });
+
+    test('a token that does not expire cannot', () async {
+      final database = await storeClient(refreshToken: 'refresh');
+
+      expect(await source.canRefreshToken(_StoredClient(database)), isFalse);
+    });
   });
 }

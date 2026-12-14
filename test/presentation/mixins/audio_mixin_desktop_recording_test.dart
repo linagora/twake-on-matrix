@@ -31,6 +31,15 @@ class _FakeRecordPlatform extends RecordPlatform {
 
   String? path;
   bool recording = false;
+  bool disposed = false;
+
+  /// How long every call takes in REAL time, as on a loaded machine.
+  Duration ioDelay = Duration.zero;
+
+  Future<void> _slow() async {
+    if (ioDelay == Duration.zero) return;
+    await Zone.root.run(() => Future<void>.delayed(ioDelay));
+  }
 
   @override
   Future<void> create(String recorderId) async {}
@@ -49,6 +58,7 @@ class _FakeRecordPlatform extends RecordPlatform {
 
   @override
   Future<String?> stop(String recorderId) async {
+    await _slow();
     if (!recording) return null;
     recording = false;
     _states.add(RecordState.stop);
@@ -66,11 +76,16 @@ class _FakeRecordPlatform extends RecordPlatform {
 
   @override
   Future<void> dispose(String recorderId) async {
+    await _slow();
     recording = false;
+    disposed = true;
   }
 
   @override
-  Future<bool> isRecording(String recorderId) async => recording;
+  Future<bool> isRecording(String recorderId) async {
+    await _slow();
+    return recording;
+  }
 
   @override
   Future<bool> isPaused(String recorderId) async => false;
@@ -129,14 +144,34 @@ Future<TwakeAudioFile?> _send(_Composer composer) async {
   return composer.createMatrixAudioFileFromPath(path: path, duration: duration);
 }
 
-/// File deletion and reading are real I/O, which fake time does not run.
-Future<void> _settleIo(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
+/// File deletion and reading are real I/O, which fake time does not run: pump
+/// between short real waits until [done], and fail with a clear message when
+/// it takes more than [_ioDeadline] of real time (never wait for ever).
+const _ioDeadline = Duration(seconds: 10);
+
+Future<void> _until(
+  WidgetTester tester,
+  bool Function() done,
+  String what,
+) async {
+  final elapsed = Stopwatch()..start();
+  while (!done()) {
+    if (elapsed.elapsed > _ioDeadline) {
+      fail('$what did not happen within ${_ioDeadline.inSeconds} s');
+    }
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
     await tester.pump();
   }
+}
+
+/// The result of [future], once it is really done.
+Future<T> _finish<T>(WidgetTester tester, Future<T> future) async {
+  var done = false;
+  future.then((_) => done = true, onError: (_) => done = true);
+  await _until(tester, () => done, 'the operation');
+  return future;
 }
 
 Finder _iconButton(String imagePath) => find.byWidgetPredicate(
@@ -180,6 +215,16 @@ void main() {
     ),
   );
 
+  /// What happens when the chat closes: the recorder goes away.
+  Future<void> closeChat(WidgetTester tester) async {
+    composer.disposeAudioMixin();
+    await _until(
+      tester,
+      () => recorder.disposed,
+      'the recorder to be disposed',
+    );
+  }
+
   /// Starts a desktop recording and returns the WAV it writes.
   Future<File> startRecording(WidgetTester tester) async {
     await pumpChat(tester);
@@ -206,11 +251,10 @@ void main() {
     ) async {
       final wav = await startRecording(tester);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
+      await _until(tester, () => !wav.existsSync(), 'the WAV to be deleted');
 
       expect(recorder.recording, isFalse);
-      expect(wav.existsSync(), isFalse);
     });
 
     testWidgets('after the auto-stop, without sending, deletes the WAV', (
@@ -219,20 +263,15 @@ void main() {
       final wav = await startRecording(tester);
       await reachAutoStop(tester);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
-
-      expect(wav.existsSync(), isFalse);
+      await closeChat(tester);
+      await _until(tester, () => !wav.existsSync(), 'the WAV to be deleted');
     });
 
     testWidgets('after the message was sent does not fail', (tester) async {
       await startRecording(tester);
-      final sending = _send(composer);
-      await _settleIo(tester);
-      expect(await sending, isNotNull);
+      expect(await _finish(tester, _send(composer)), isNotNull);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
 
       expect(tester.takeException(), isNull);
     });
@@ -241,7 +280,7 @@ void main() {
       await pumpChat(tester);
 
       composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await tester.pump();
 
       expect(tester.takeException(), isNull);
       expect(temp.listSync(), isEmpty);
@@ -279,8 +318,7 @@ void main() {
         findsOneWidget,
       );
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
     });
 
     testWidgets('then Send sends the recorded file and removes it from temp', (
@@ -289,44 +327,35 @@ void main() {
       final wav = await startRecording(tester);
       await reachAutoStop(tester);
 
-      final sending = _send(composer);
-      await _settleIo(tester);
-      final sent = await sending;
+      final sent = await _finish(tester, _send(composer));
 
       expect(sent, isNotNull, reason: 'Send after the auto-stop must not fail');
       expect(sent!.bytes, recorder.wavBytes);
       expect(wav.existsSync(), isFalse);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
     });
 
     testWidgets('then Send sends a 30-minute voice message', (tester) async {
       await startRecording(tester);
       await reachAutoStop(tester);
 
-      final sending = _send(composer);
-      await _settleIo(tester);
-      final sent = await sending;
+      final sent = await _finish(tester, _send(composer));
 
       expect(sent?.duration, _thirtyMinutes.inMilliseconds);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
     });
 
     testWidgets('then Delete deletes the WAV', (tester) async {
       final wav = await startRecording(tester);
       await reachAutoStop(tester);
 
-      final discarding = composer.discardRecordWeb();
-      await _settleIo(tester);
-      await discarding;
+      await _finish(tester, composer.discardRecordWeb());
 
       expect(wav.existsSync(), isFalse);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
     });
   });
 
@@ -337,16 +366,13 @@ void main() {
       final wav = await startRecording(tester);
       await tester.pump(const Duration(seconds: 5));
 
-      final sending = _send(composer);
-      await _settleIo(tester);
-      final sent = await sending;
+      final sent = await _finish(tester, _send(composer));
 
       expect(sent?.bytes, recorder.wavBytes);
       expect(sent?.duration, const Duration(seconds: 5).inMilliseconds);
       expect(wav.existsSync(), isFalse);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
     });
 
     testWidgets('Delete stops the recorder and deletes the WAV', (
@@ -354,15 +380,37 @@ void main() {
     ) async {
       final wav = await startRecording(tester);
 
-      final discarding = composer.discardRecordWeb();
-      await _settleIo(tester);
-      await discarding;
+      await _finish(tester, composer.discardRecordWeb());
 
       expect(recorder.recording, isFalse);
       expect(wav.existsSync(), isFalse);
 
-      composer.disposeAudioMixin();
-      await _settleIo(tester);
+      await closeChat(tester);
+    });
+  });
+  group('on a slow machine', () {
+    testWidgets('Send waits for the recorder and the file, however long they '
+        'take', (tester) async {
+      final wav = await startRecording(tester);
+      await reachAutoStop(tester);
+      recorder.ioDelay = const Duration(milliseconds: 300);
+
+      final sent = await _finish(tester, _send(composer));
+
+      expect(sent?.bytes, recorder.wavBytes);
+      expect(wav.existsSync(), isFalse);
+
+      await closeChat(tester);
+    });
+    testWidgets('closing the chat mid-recording deletes the WAV, however '
+        'long the recorder takes to stop', (tester) async {
+      final wav = await startRecording(tester);
+      recorder.ioDelay = const Duration(milliseconds: 300);
+
+      await closeChat(tester);
+      await _until(tester, () => !wav.existsSync(), 'the WAV to be deleted');
+
+      expect(recorder.recording, isFalse);
     });
   });
 }

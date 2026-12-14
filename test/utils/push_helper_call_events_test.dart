@@ -124,7 +124,9 @@ void main() {
       'call_id': 'c',
       'version': '1',
     });
-    expect(shown, hasLength(1));
+    expect(shown.map((n) => (n! as Map)['body']).toSet(), {
+      lookupL10n(const Locale('en')).newMessageInTwake,
+    });
   });
 
   test('a decrypted text message replaces the generic notification', () async {

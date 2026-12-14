@@ -540,6 +540,29 @@ void main() {
       expect(client.profileReads, hasLength(1));
     });
 
+    test('stops reading when it is cancelled during a read', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.profileGate = Completer<void>();
+      final subscription = await watch();
+      await subscription.cancel();
+
+      client.profileGate!.complete();
+      await wait();
+      final reads = client.profileReads.length;
+      await wait();
+
+      expect(client.profileReads, hasLength(reads));
+    });
+
+    test('gives up after a few reads', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      await watch();
+
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+
+      expect(client.profileReads.length, lessThanOrEqualTo(11));
+    });
+
     test('stops reading when nobody listens any more', () async {
       client.server = GetPresenceResponse(presence: PresenceType.unavailable);
       final subscription = await watch();

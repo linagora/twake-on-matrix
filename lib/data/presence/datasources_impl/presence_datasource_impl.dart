@@ -31,7 +31,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
       onListen: () {
         var hasChanged = false;
         final awareEmitter = emitter = _DoNotDisturbAwareEmitter(
-          _reader ??= DoNotDisturbReader(client),
+          _reader ??= DoNotDisturbReader(client, cacheFor: recheckEvery ~/ 3),
           userId,
           controller,
           recheckEvery,
@@ -184,9 +184,14 @@ class _DoNotDisturbAwareEmitter {
   int _ticket = 0;
   PersonPresence? _shown;
   Timer? _recheck;
+  var _isDisposed = false;
+  var _rechecks = 0;
+  static const _maxRechecks = 10;
 
   void add(CachedPresence cached, {bool refresh = false}) {
+    if (_isDisposed) return;
     final ticket = ++_ticket;
+    _rechecks = 0;
     _recheck?.cancel();
     final presence = PresenceDatasourceImpl.toPersonPresence(cached);
     final isAway = presence.status == PresenceStatus.away;
@@ -196,22 +201,25 @@ class _DoNotDisturbAwareEmitter {
     if (isAway) _resolve(ticket, presence, refresh: refresh);
   }
 
-  void dispose() => _recheck?.cancel();
+  void dispose() {
+    _isDisposed = true;
+    _recheck?.cancel();
+  }
 
   void _resolve(int ticket, PersonPresence presence, {required bool refresh}) {
     unawaited(
       _reader
           .isOn(_userId, refresh: refresh)
           .then((isOn) {
-            if (ticket != _ticket || _controller.isClosed) return;
+            if (ticket != _ticket || _isDisposed) return;
             final next = isOn
                 ? presence.copyWith(status: PresenceStatus.doNotDisturb)
                 : presence;
             if (next != _shown) _show(next);
-            if (!isOn) {
+            if (!isOn && _rechecks++ < _maxRechecks) {
               _recheck = Timer(
                 _recheckEvery,
-                () => _resolve(ticket, presence, refresh: true),
+                () => _resolve(ticket, presence, refresh: false),
               );
             }
           })

@@ -11,7 +11,7 @@ extension PersonPresenceExtension on PersonPresence {
     PresenceStatus.online => LinagoraPresence.online,
     PresenceStatus.away => LinagoraPresence.away,
     PresenceStatus.offline => LinagoraPresence.offline,
-    PresenceStatus.doNotDisturb => LinagoraPresence.away,
+    PresenceStatus.doNotDisturb => LinagoraPresence.doNotDisturb,
   };
 
   String localizedPresence(L10n l10n) {

@@ -32,7 +32,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
+import 'package:twake_chat/utils/dialog/loading_dialog_result.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
@@ -213,6 +213,14 @@ extension LocalizedBody on Event {
       type == CallEventTypes.callLine;
 
   bool get isOwnMessage => senderId == room.client.userID;
+
+  /// A text waiting for the connection stays pending, so a failed one was
+  /// refused by the server.
+  bool get isRefusedOwnText =>
+      status.isError &&
+      isOwnMessage &&
+      type == EventTypes.Message &&
+      messageType == MessageTypes.Text;
 
   /// An own message drawn on the other side, when [alignOwnRight] (the
   /// preference `alignOwnMessagesRightProvider`).

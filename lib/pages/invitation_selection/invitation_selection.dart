@@ -38,6 +38,29 @@ class InvitationSelectionController
   Room get _room => ref.read(matrixClientProvider).getRoomById(_roomId!)!;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(_loadBannedMembers());
+  }
+
+  Future<void> _loadBannedMembers() async {
+    final room = _room;
+    if (room.canBan) return;
+    try {
+      final banned = await room.client.getMembersByRoom(
+        room.id,
+        membership: Membership.ban,
+      );
+      for (final member in banned ?? <MatrixEvent>[]) {
+        room.setState(Event.fromMatrixEvent(member, room));
+      }
+      if (mounted) setState(() {});
+    } on Exception catch (error, stackTrace) {
+      Logs().w('InvitationSelection::_loadBannedMembers', error, stackTrace);
+    }
+  }
+
+  @override
   bool get isFullScreen => widget.isFullScreen == true;
 
   @override
