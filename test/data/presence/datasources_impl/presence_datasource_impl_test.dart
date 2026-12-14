@@ -28,9 +28,27 @@ class _FakeClient extends Fake implements Client {
   final serverReads = <String>[];
   Completer<void>? serverGate;
   Error? serverError;
+  Object? doNotDisturbField;
+  Exception? profileError;
+  Completer<void>? profileGate;
+  final profileReads = <String>[];
 
   @override
   final _CountedChanges onPresenceChanged = _CountedChanges();
+
+  @override
+  Future<Map<String, Object?>> getProfileField(
+    String userId,
+    String keyName,
+  ) async {
+    profileReads.add('$userId $keyName');
+    await profileGate?.future;
+    final profileError = this.profileError;
+    if (profileError != null) throw profileError;
+    final field = doNotDisturbField;
+    if (field == null) throw _notFound;
+    return {keyName: field};
+  }
 
   @override
   Future<CachedPresence> fetchCurrentPresence(
@@ -54,6 +72,12 @@ class _FakeClient extends Fake implements Client {
 }
 
 const _alice = '@alice:server';
+const _field = 'app.twake.chat.do_not_disturb';
+
+MatrixException _matrixError(String errcode) =>
+    MatrixException.fromJson({'errcode': errcode, 'error': errcode});
+
+final _notFound = _matrixError('M_NOT_FOUND');
 
 CachedPresence _presence(
   PresenceType type, {
@@ -208,6 +232,128 @@ void main() {
     ).watchPresence(_alice, readFromServer: true).toList();
 
     expect(values, [null]);
+  });
+
+  group('Do not disturb', () {
+    test('is read only for a person who is unavailable', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.online);
+      client.doNotDisturbField = true;
+
+      await watch();
+
+      expect(client.profileReads, isEmpty);
+      expect(values, [const PersonPresence(status: PresenceStatus.online)]);
+    });
+
+    test(
+      'shows an unavailable person with the field true as Do not disturb',
+      () async {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = true;
+
+        await watch();
+
+        expect(client.profileReads, ['$_alice $_field']);
+        expect(values.map((presence) => presence?.status), [
+          PresenceStatus.away,
+          PresenceStatus.doNotDisturb,
+        ]);
+      },
+    );
+
+    for (final field in <Object>[false, 'true']) {
+      test('keeps away when the field is $field', () async {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = field;
+
+        await watch();
+
+        expect(values.map((presence) => presence?.status), [
+          PresenceStatus.away,
+        ]);
+      });
+    }
+
+    test('keeps away when the field is absent', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+
+      await watch();
+
+      expect(values.map((presence) => presence?.status), [PresenceStatus.away]);
+    });
+
+    test('keeps away on a server without profile fields', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.profileError = _matrixError('M_UNRECOGNIZED');
+
+      await watch();
+
+      expect(values.map((presence) => presence?.status), [PresenceStatus.away]);
+    });
+
+    test('keeps away when the field cannot be read', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.profileError = Exception('no network');
+
+      await watch();
+
+      expect(values.map((presence) => presence?.status), [PresenceStatus.away]);
+    });
+
+    test('drops the field of a presence that a change replaced', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      client.profileGate = Completer<void>();
+      await watch();
+
+      client.onPresenceChanged.add(_presence(PresenceType.online));
+      await pumpEventQueue();
+      client.profileGate!.complete();
+      await pumpEventQueue();
+
+      expect(values.map((presence) => presence?.status), [
+        PresenceStatus.away,
+        PresenceStatus.online,
+      ]);
+    });
+
+    test('does not flash away while Do not disturb is read again', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      await watch();
+
+      client.onPresenceChanged.add(
+        _presence(PresenceType.unavailable, statusMsg: 'Focus'),
+      );
+      await pumpEventQueue();
+
+      expect(values.map((presence) => presence?.status), [
+        PresenceStatus.away,
+        PresenceStatus.doNotDisturb,
+        PresenceStatus.doNotDisturb,
+      ]);
+      expect(values.last?.statusMessage, 'Focus');
+    });
+
+    test('shows away once the field is gone', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      await watch();
+
+      client.doNotDisturbField = null;
+      client.onPresenceChanged.add(
+        _presence(PresenceType.unavailable, statusMsg: 'Back soon'),
+      );
+      await pumpEventQueue();
+
+      expect(
+        values.last,
+        const PersonPresence(
+          status: PresenceStatus.away,
+          statusMessage: 'Back soon',
+        ),
+      );
+    });
   });
 
   group('toPersonPresence', () {

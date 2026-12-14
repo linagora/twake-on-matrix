@@ -10,8 +10,8 @@ import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -219,8 +219,8 @@ class ChatAppBarPresenceBadge extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final presence = ref.watch(personPresenceProvider(peerId)).value;
-    return LinagoraPresenceBadge(
-      presence: presence?.badge,
+    return PresenceStatusBadge(
+      presence: presence,
       size: size,
       style: ChatAppBarTitleStyle.presenceBadgeStyle(context),
       child: child,

@@ -7,9 +7,11 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
+import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 
 const _alice = '@alice:server';
 const _dotKey = ValueKey('linagora-presence-dot');
+const _moonKey = PresenceStatusBadge.moonKey;
 
 void main() {
   late StreamController<PersonPresence?> presence;
@@ -80,6 +82,22 @@ void main() {
     presence.add(const PersonPresence(status: PresenceStatus.offline));
     await tester.pumpAndSettle();
     expect(find.byKey(_dotKey), findsNothing);
+  });
+
+  testWidgets('shows a moon instead of the dot for Do not disturb', (
+    tester,
+  ) async {
+    await pump(tester);
+
+    presence.add(const PersonPresence(status: PresenceStatus.doNotDisturb));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_moonKey), findsOneWidget);
+    expect(find.byKey(_dotKey), findsNothing);
+
+    presence.add(const PersonPresence(status: PresenceStatus.away));
+    await tester.pumpAndSettle();
+    expect(find.byKey(_moonKey), findsNothing);
+    expect(find.byKey(_dotKey), findsOneWidget);
   });
 
   testWidgets('never asks the server', (tester) async {

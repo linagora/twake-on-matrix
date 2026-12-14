@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/avatar/linagora_presence_badge.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -39,8 +38,8 @@ class TwakeHeaderAccountAvatar extends ConsumerWidget {
           dimension: TwakeHeaderStyle.accountAvatarTapTarget,
           child: ExcludeSemantics(
             child: Center(
-              child: LinagoraPresenceBadge(
-                presence: presence?.badge,
+              child: PresenceStatusBadge(
+                presence: presence,
                 size: TwakeHeaderStyle.avatarSize,
                 child: Avatar(
                   mxContent: avatarUrl,
