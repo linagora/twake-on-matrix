@@ -14,6 +14,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 // ignore: depend_on_referenced_packages
 import 'package:vodozemac/vodozemac.dart' as vod;
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_helper.dart';
 
 import '../fake_client.dart';
@@ -31,6 +32,7 @@ void main() {
   late Client client;
   Future<void> Function()? onFirstShow;
   var counter = 0;
+  Map<Object?, Object?>? tray;
 
   setUpAll(() async {
     sqfliteFfiInit();
@@ -54,6 +56,7 @@ void main() {
   setUp(() {
     shown.clear();
     onFirstShow = null;
+    tray = null;
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
@@ -62,6 +65,9 @@ void main() {
             final deliver = onFirstShow;
             onFirstShow = null;
             if (deliver != null) unawaited(deliver());
+          }
+          if (call.method == 'getActiveNotificationMessagingStyle') {
+            return tray;
           }
           if (call.method == 'initialize') return true;
           return null;
@@ -221,8 +227,8 @@ void main() {
       expect(specifics(shown.single), containsPair('silent', true));
     });
 
-    test('when the room key comes after the push, the notification that '
-        'replaces the generic one is silent', () async {
+    test('when the room key comes after the push, the generic notification '
+        'is quiet and the one that replaces it is silent', () async {
       final (:sessionId, :sessionKey, :content) = encrypt(_silent);
       onFirstShow = () async {
         await receiveKey(sessionId, sessionKey);
@@ -237,7 +243,86 @@ void main() {
       );
 
       expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
       expect(specifics(shown.last), containsPair('silent', true));
+    });
+
+    test('when the room key comes after the push, an ordinary message is '
+        'quiet first, then rings once decrypted', () async {
+      final (:sessionId, :sessionKey, :content) = encrypt(_plain);
+      onFirstShow = () async {
+        await receiveKey(sessionId, sessionKey);
+        await Future.delayed(const Duration(milliseconds: 50));
+        client.onSync.add(SyncUpdate(nextBatch: 'key'));
+      };
+
+      await push(
+        eventId: '\$lateplain${counter++}',
+        type: EventTypes.Encrypted,
+        content: content,
+      );
+
+      expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
+      expect(specifics(shown.last), containsPair('silent', false));
+      expect(shown.last['body'], 'hello');
+    });
+
+    test('when the room key never comes, the generic notification rings '
+        'after the wait', () async {
+      final (:sessionId, :sessionKey, :content) = encrypt(_plain);
+
+      await push(
+        eventId: '\$nokey${counter++}',
+        type: EventTypes.Encrypted,
+        content: content,
+      );
+
+      expect(shown, hasLength(2));
+      expect(specifics(shown.first), containsPair('silent', true));
+      expect(specifics(shown.last), containsPair('silent', false));
+    });
+  });
+
+  group('on Android with the notification tray', () {
+    setUp(() => PlatformInfos.isTestingForAndroid = true);
+    tearDown(() => PlatformInfos.isTestingForAndroid = false);
+
+    Future<void> pushLateKey({required bool dismissGeneric}) async {
+      final (:sessionId, :sessionKey, :content) = encrypt(_plain);
+      onFirstShow = () async {
+        final style =
+            specifics(shown.first)['styleInformation']!
+                as Map<Object?, Object?>;
+        tray = dismissGeneric ? null : Map<Object?, Object?>.from(style);
+        await receiveKey(sessionId, sessionKey);
+        await Future.delayed(const Duration(milliseconds: 50));
+        client.onSync.add(SyncUpdate(nextBatch: 'key'));
+      };
+
+      await push(
+        eventId: '\$tray${counter++}',
+        type: EventTypes.Encrypted,
+        content: content,
+      );
+    }
+
+    test('the generic notification still in the tray is replaced by the '
+        'decrypted message', () async {
+      await pushLateKey(dismissGeneric: false);
+
+      expect(shown, hasLength(2));
+      expect(shown.last['body'], 'hello');
+      expect(specifics(shown.last), containsPair('silent', false));
+    });
+
+    test('the decrypted message is shown when the user dismissed the quiet '
+        'generic notification before the room key came', () async {
+      await pushLateKey(dismissGeneric: true);
+
+      expect(shown, hasLength(2));
+      expect(shown.last['body'], 'hello');
+      expect(specifics(shown.last), containsPair('silent', false));
     });
   });
 
@@ -260,6 +345,29 @@ void main() {
 
       expect(specifics(shown.first), containsPair('presentSound', true));
       expect(specifics(shown.last), containsPair('presentSound', false));
+    });
+
+    test('an encrypted message waiting for its room key plays no sound, then '
+        'plays it once decrypted unless it is silent', () async {
+      for (final (content, rings) in [(_plain, true), (_silent, false)]) {
+        shown.clear();
+        final (:sessionId, :sessionKey, content: encrypted) = encrypt(content);
+        onFirstShow = () async {
+          await receiveKey(sessionId, sessionKey);
+          await Future.delayed(const Duration(milliseconds: 50));
+          client.onSync.add(SyncUpdate(nextBatch: 'key'));
+        };
+
+        await push(
+          eventId: '\$iosLate${counter++}',
+          type: EventTypes.Encrypted,
+          content: encrypted,
+        );
+
+        expect(shown, hasLength(2));
+        expect(specifics(shown.first), containsPair('presentSound', false));
+        expect(specifics(shown.last), containsPair('presentSound', rings));
+      }
     });
   });
 }

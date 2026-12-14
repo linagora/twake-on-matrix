@@ -304,24 +304,24 @@ Future<void> _tryPushHelper(
 
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
+  final sessionId = event.content.tryGet<String>('session_id');
+  final encryption = client.encryption;
+  final awaitingKey =
+      event.type == EventTypes.Encrypted &&
+      sessionId != null &&
+      encryption != null;
+
   await _showNotification(
     flutterLocalNotificationsPlugin,
     event,
     notification,
     l10n,
+    quiet: awaitingKey,
   );
 
-  final sessionId = event.content.tryGet<String>('session_id');
-  final encryption = client.encryption;
-  // getEventByPushNotification already tried to decrypt: the key is missing.
-  if (event.type == EventTypes.Encrypted &&
-      sessionId != null &&
-      encryption != null) {
-    // The generic notification is shown: a failure below must not show
-    // another one from pushHelper's catch.
+  if (awaitingKey) {
+    Event? decrypted;
     try {
-      // A paused app does not sync: fetch the to-device room key once. This
-      // reuses the running sync when there is one.
       if (!isBackgroundMessage) {
         unawaited(
           client.oneShotSync().catchError(
@@ -329,9 +329,7 @@ Future<void> _tryPushHelper(
           ),
         );
       }
-      // The room key may arrive just after the push: retry for a few seconds
-      // and replace the generic notification once the event can be decrypted.
-      final decrypted = await retryUntil<Event>(
+      decrypted = await retryUntil<Event>(
         () async {
           final e = await encryption.decryptRoomEvent(event);
           return e.type == EventTypes.Encrypted ? null : e;
@@ -346,17 +344,21 @@ Future<void> _tryPushHelper(
           ),
         ),
       );
-      if (decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)) {
+    } catch (e, s) {
+      Logs().w('[Push] Unable to decrypt the notification event', e, s);
+    }
+    try {
+      if (decrypted == null || !CallEventTypes.isCallEvent(decrypted.type)) {
         await _showNotification(
           flutterLocalNotificationsPlugin,
-          decrypted,
+          decrypted ?? event,
           notification,
           l10n,
           replace: true,
         );
       }
     } catch (e, s) {
-      Logs().w('[Push] Unable to show the decrypted notification', e, s);
+      Logs().w('[Push] Unable to replace the generic notification', e, s);
     }
   }
   Logs().v('Push helper has been completed!');
@@ -372,6 +374,7 @@ Future<void> _showNotification(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool quiet = false,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -380,6 +383,7 @@ Future<void> _showNotification(
       notification,
       l10n,
       replace: replace,
+      quiet: quiet,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -392,9 +396,11 @@ Future<void> _showNotificationNow(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool quiet = false,
 }) async {
   final client = event.room.client;
   final matrixLocals = MatrixLocals(l10n);
+  final silent = quiet || event.isSilent;
 
   // Calculate the body
   final body = event.type == EventTypes.Encrypted
@@ -440,8 +446,6 @@ Future<void> _showNotificationNow(
             .getActiveNotificationMessagingStyle(id)
       : null;
   if (replace && PlatformInfos.isAndroid) {
-    // Replace this event's generic message. If the user dismissed the
-    // notification meanwhile, it is gone: do not show it again.
     final messages = messagingStyleInformation?.messages;
     final index =
         messages?.lastIndexWhere(
@@ -451,8 +455,13 @@ Future<void> _showNotificationNow(
               m.text == l10n.newMessageInTwake,
         ) ??
         -1;
-    if (index < 0) return;
-    messages![index] = newMessage;
+    if (index >= 0) {
+      messages![index] = newMessage;
+    } else if (event.type == EventTypes.Encrypted) {
+      return;
+    } else {
+      messages?.add(newMessage);
+    }
   } else {
     messagingStyleInformation?.messages?.add(newMessage);
   }
@@ -475,12 +484,11 @@ Future<void> _showNotificationNow(
     ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
     importance: Importance.max,
     priority: Priority.high,
-    onlyAlertOnce: replace,
-    silent: event.isSilent,
+    silent: silent,
     groupKey: event.room.id,
   );
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
-    presentSound: !replace && !event.isSilent,
+    presentSound: !silent,
   );
   final platformChannelSpecifics = NotificationDetails(
     android: androidPlatformChannelSpecifics,
