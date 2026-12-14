@@ -4488,7 +4488,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "analyticsBannerText": "Twake Chat measures how it is used, anonymously, to improve it. Nothing is sent before you say yes.",
+  "analyticsBannerText": "Twake Chat measures how it is used, without the content of your messages nor your name, to improve it. Nothing is sent before you say yes. You can change your mind in Settings > Personalization.",
   "@analyticsBannerText": {
     "type": "text",
     "placeholders": {}
@@ -4508,7 +4508,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "analyticsUsageMeasurementDescription": "Anonymous: no message, name or identifier is sent.",
+  "analyticsUsageMeasurementDescription": "Without the content of your messages nor your name.",
   "@analyticsUsageMeasurementDescription": {
     "type": "text",
     "placeholders": {}

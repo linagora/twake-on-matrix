@@ -6,8 +6,9 @@ import 'consent_harness.dart';
 
 /// Runs the prompt as the chat list does once the first sync is done.
 ///
-/// The prompt asks once per run of the app (a static flag), so each
-/// behaviour lives in its own spec file, one run each.
+/// The prompt asks once per run of the app and per account (a static set of
+/// user ids), so each behaviour lives in its own spec file, one run each, and
+/// a spec that asks twice uses an account of its own.
 Future<void> runPromptAfterFirstSync(
   WidgetTester tester,
   ConsentHarness harness,

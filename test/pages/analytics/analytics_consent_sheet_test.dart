@@ -5,14 +5,23 @@ import 'support/consent_harness.dart';
 import 'support/prompt_harness.dart';
 
 void main() {
-  testWidgets('an unanswered user is told the use is measured anonymously, '
-      'nothing sent before a yes, and offered two buttons of equal weight', (
+  testWidgets('an unanswered user is told the use is measured without the '
+      'content of messages nor the name, nothing sent before a yes, that the '
+      'choice can be changed, and offered two buttons of equal weight', (
     tester,
   ) async {
     final harness = ConsentHarness();
     await runPromptAfterFirstSync(tester, harness);
 
-    expect(find.textContaining('anonymously'), findsOneWidget);
+    expect(
+      find.textContaining('without the content of your messages nor your name'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Settings > Personalization'), findsOneWidget);
+    expect(
+      find.textContaining(RegExp('anonym', caseSensitive: false)),
+      findsNothing,
+    );
     expect(
       find.textContaining('Nothing is sent before you say yes'),
       findsOneWidget,

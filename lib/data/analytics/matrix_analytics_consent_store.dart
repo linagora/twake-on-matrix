@@ -29,6 +29,15 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
   }
 
   @override
+  Stream<void> get changes => _client.onSync.stream.where(
+    (update) =>
+        update.accountData?.any(
+          (data) => data.type == analyticsConsentAccountDataType,
+        ) ??
+        false,
+  );
+
+  @override
   Future<void> write(AnalyticsConsent consent) => _client.setAccountData(
     _client.userID!,
     analyticsConsentAccountDataType,

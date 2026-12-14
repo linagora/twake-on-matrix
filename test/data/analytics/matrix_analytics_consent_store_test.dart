@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/analytics/matrix_analytics_consent_store.dart';
 import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 
@@ -16,6 +18,9 @@ class _Account extends Fake implements Client {
   Future<void>? get accountDataLoading => loaded;
 
   Future<void>? loaded;
+
+  @override
+  final onSync = CachedStreamController<SyncUpdate>();
 
   final written = <({String userId, String type, Map<String, Object?> body})>[];
   Object? failWith;
@@ -146,6 +151,40 @@ void main() {
         store.write(AnalyticsConsent(granted: true, at: DateTime.utc(2026))),
         throwsException,
       );
+    });
+  });
+
+  group('changes', () {
+    late int heard;
+
+    setUp(() {
+      heard = 0;
+      store.changes.listen((_) => heard++);
+    });
+
+    Future<void> syncs(List<BasicEvent>? accountData) async {
+      account.onSync.add(SyncUpdate(nextBatch: 'b', accountData: accountData));
+      await pumpEventQueue();
+    }
+
+    test('a sync with the consent account data is told', () async {
+      await syncs([
+        BasicEvent(type: analyticsConsentAccountDataType, content: const {}),
+      ]);
+
+      expect(heard, 1);
+    });
+
+    test('a sync with other account data is not told', () async {
+      await syncs([BasicEvent(type: 'm.push_rules', content: const {})]);
+
+      expect(heard, 0);
+    });
+
+    test('a sync without account data is not told', () async {
+      await syncs(null);
+
+      expect(heard, 0);
     });
   });
 }

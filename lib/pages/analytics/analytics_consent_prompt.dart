@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 
-/// Asks for the usage measurement once per run of the app, when the user has
-/// not answered, then reports the settings snapshot if the answer is yes. The
+/// Asks for the usage measurement once per run of the app and per account, when
+/// the user has not answered, then reports the settings snapshot if the answer is yes. The
 /// caller runs it once the first sync is done.
 abstract final class AnalyticsConsentPrompt {
-  static bool _asked = false;
+  static final _asked = <String?>{};
 
   static Future<void> afterFirstSync(BuildContext context) async {
-    if (_asked) return;
-    _asked = true;
     final container = ProviderScope.containerOf(context, listen: false);
+    if (!_asked.add(container.read(activeMatrixClientProvider)?.userID)) return;
     final controller = container.read(
       analyticsConsentControllerProvider.notifier,
     );

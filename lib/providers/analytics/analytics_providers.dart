@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/analytics/analytics_endpoint.dart';
 import 'package:twake_chat/data/analytics/http_analytics_sender.dart';
@@ -27,8 +26,10 @@ String analyticsOs() =>
 
 /// What the device keeps of the measurement: the visit and the last week told.
 @Riverpod(keepAlive: true)
-AnalyticsDeviceStore analyticsDeviceStore(Ref ref) =>
-    AnalyticsDeviceStoreImpl(ref.watch(storeProvider));
+AnalyticsDeviceStore analyticsDeviceStore(Ref ref) => AnalyticsDeviceStoreImpl(
+  ref.watch(storeProvider),
+  userId: ref.watch(activeMatrixClientProvider)?.userID,
+);
 
 /// The measurement of the active account; null without one. Without a side
 /// service in the well-known it has no sender: nothing is asked or sent.
@@ -45,7 +46,7 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
     ),
   );
   AnalyticsService? service;
-  StreamSubscription<SyncUpdate>? changes;
+  StreamSubscription<void>? changes;
   // Registered before any await: an account switch during one disposes this
   // provider, and what is built after it is dropped (see the ref.mounted).
   ref.onDispose(() {
@@ -57,8 +58,9 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
   final version = await PlatformInfos.getVersion();
   if (!ref.mounted) return null;
   final baseUrl = analyticsBaseUrl(wellKnown?.additionalProperties ?? {});
+  final consent = MatrixAnalyticsConsentStore(client);
   final built = service = AnalyticsService(
-    consent: MatrixAnalyticsConsentStore(client),
+    consent: consent,
     device: device,
     sender: baseUrl == null
         ? null
@@ -75,20 +77,12 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
   await built.start();
   if (!ref.mounted) return null;
   // The answer of another device comes with the sync; a no drops the queue.
-  changes = client.onSync.stream
-      .where(_carriesConsent)
-      .listen((_) => unawaited(_readAgain(ref, built)));
+  changes = consent.changes.listen((_) => unawaited(_readAgain(ref, built)));
   // The stream does not replay: read what was synced while the service started.
   await built.start();
   if (!ref.mounted) return null;
   return built;
 }
-
-bool _carriesConsent(SyncUpdate update) =>
-    update.accountData?.any(
-      (data) => data.type == analyticsConsentAccountDataType,
-    ) ??
-    false;
 
 Future<void> _readAgain(Ref ref, AnalyticsService service) async {
   await service.start();

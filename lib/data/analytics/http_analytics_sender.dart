@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/gif/datasources_impl/openid_token_cache.dart';
@@ -43,7 +45,7 @@ class HttpAnalyticsSender implements AnalyticsSender {
     try {
       final token = await _tokens.token();
       if (!isStillAllowed()) return;
-      await _dio.postUri<void>(
+      final response = await _dio.postUri<void>(
         _url,
         data: {
           'app': 'twake-chat',
@@ -67,6 +69,10 @@ class HttpAnalyticsSender implements AnalyticsSender {
           validateStatus: (_) => true,
         ),
       );
+      // The batch is lost like any other; the next one asks for a new token.
+      if (response.statusCode == HttpStatus.unauthorized) {
+        _tokens.invalidate(token);
+      }
     } catch (exception, stackTrace) {
       Logs().w('HttpAnalyticsSender::send', exception, stackTrace);
     }

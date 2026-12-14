@@ -114,10 +114,10 @@ By default:
 The user is informed in the app that in theory all contacts can see each other in the story room. The user must give consent here. However the user is at any time able to create a group chat and invite all of their contacts to this chat in any matrix client which has the same result.
 
 ## Usage measurement<a id="usage-measurement"/>
-Twake can measure how it is used, anonymously, to improve it. It is off until the user agrees: the app asks once, and nothing is sent before a yes.
+Twake can measure how it is used to improve it. It is off until the user agrees: the app asks once, and nothing is sent before a yes.
 
-It sends only the display choices of the user (for example the density of the chat list), the system (iOS, Android, macOS, Windows, Linux or web) and the language of the app, once a week, and when one of these choices changes. A random identifier of the current visit (it changes after 30 minutes without activity and is erased when the user says no) groups the events of one sitting. It never sends message text, names, Matrix identifiers or contacts.
+It sends only the display choices of the user (for example the density of the chat list), the system (iOS, Android, macOS, Windows, Linux or web) and the language of the app, once a week, and when one of these choices changes. A random identifier of the current visit (it changes after 30 minutes without activity and is erased when the user says no) groups the events of one sitting. The events never hold message text, names, Matrix identifiers or contacts.
 
-The events go to the side service of the user's server, then to the Twake user activity service. The choice is kept in the Matrix account data of the user, so it is the same on the web and on every device.
+The events go to the side service of the user's server, with a token that proves the account: the service knows who sends them, uses it to refuse strangers and to limit the rate, and passes the events on to the Twake user activity service, which records them in PostHog, with the name of the server but without the account. The choice is kept in the Matrix account data of the user, so it is the same on the web and on every device.
 
 To turn it off, switch off "Usage measurement" in Settings > Personalization. A server without a side service gets no measurement and no question.

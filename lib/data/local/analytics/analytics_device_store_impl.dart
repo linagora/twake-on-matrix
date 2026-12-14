@@ -8,9 +8,12 @@ import 'package:twake_chat/utils/famedlysdk_store.dart';
 /// Keeps the visit and the week of the last snapshot in the local storage of
 /// the device, like the display choices. An unreadable value reads as none.
 class AnalyticsDeviceStoreImpl implements AnalyticsDeviceStore {
-  AnalyticsDeviceStoreImpl(this._store);
+  AnalyticsDeviceStoreImpl(this._store, {this.userId});
 
   final Store _store;
+
+  /// The account in use: the visit of another one reads as none.
+  final String? userId;
 
   @override
   Future<AnalyticsVisit?> readVisit() async {
@@ -20,7 +23,7 @@ class AnalyticsDeviceStoreImpl implements AnalyticsDeviceStore {
       final json = jsonDecode(raw);
       final id = json['id'];
       final lastAt = DateTime.tryParse('${json['lastAt']}');
-      return id is String && lastAt != null
+      return id is String && lastAt != null && json['userId'] == userId
           ? AnalyticsVisit(id: id, lastAt: lastAt)
           : null;
     } on Object {
@@ -33,6 +36,7 @@ class AnalyticsDeviceStoreImpl implements AnalyticsDeviceStore {
     SettingKeys.analyticsVisit,
     jsonEncode({
       'id': visit.id,
+      'userId': ?userId,
       'lastAt': visit.lastAt.toUtc().toIso8601String(),
     }),
   );

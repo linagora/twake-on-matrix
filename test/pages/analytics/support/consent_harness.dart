@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:twake_chat/data/local/personalization/display_preferences_repository.provider.dart';
 import 'package:twake_chat/domain/analytics/analytics_consent.dart';
@@ -9,6 +10,7 @@ import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
 import '../../../domain/analytics/support/analytics_fakes.dart';
@@ -27,6 +29,7 @@ class ConsentHarness {
     bool hasSideService = true,
     String? snapshotWeek,
     this.locale = const Locale('en'),
+    this.userId = '@me:example.com',
   }) : store = FakeConsentStore(stored),
        device = FakeDeviceStore(snapshotWeek: snapshotWeek),
        sender = FakeSender() {
@@ -39,6 +42,9 @@ class ConsentHarness {
   }
 
   final Locale locale;
+
+  /// The account in use.
+  final String userId;
   final FakeConsentStore store;
   final FakeDeviceStore device;
   final FakeSender sender;
@@ -50,6 +56,7 @@ class ConsentHarness {
   late final AnalyticsService service;
 
   List<Override> get overrides => [
+    activeMatrixClientProvider.overrideWithValue(_Account(userId)),
     displayPreferencesRepositoryProvider.overrideWithValue(preferences),
     analyticsServiceProvider.overrideWith((ref) async {
       await service.start();
@@ -91,4 +98,11 @@ extension SnapshotsSent on ConsentHarness {
       for (final event in batch)
         if (event.name == 'settings_snapshot') event.properties,
   ];
+}
+
+class _Account extends Fake implements Client {
+  _Account(this.userID);
+
+  @override
+  final String? userID;
 }

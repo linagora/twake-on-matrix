@@ -1140,10 +1140,9 @@ now reads the Markdown of a message as the web client does:
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
 
-## D60. Anonymous usage measurement, asked once (proposed by Clément, 2026-12-10)
+## D60. Usage measurement, asked once (proposed by Clément, 2026-12-10)
 
-The app measures how it is used, anonymously, to improve it, and only after a
-yes. It is the measurement of Twake Chat on the web, with the same consent.
+The app measures how it is used, to improve it, and only after a yes. It is the measurement of Twake Chat on the web, with the same consent.
 
 What is sent, and nothing else:
 
@@ -1158,7 +1157,9 @@ What is sent, and nothing else:
 - `analytics_consent_given`: once, when the user says yes.
 
 What is never sent: message text, names, Matrix ids, room ids, contacts. The
-events carry choices only, and the server knows the user by the token alone.
+events carry choices only. The side service knows the user by the token, and
+publishes the events without them, with the name of the server: the app does
+not call the measurement anonymous, and says what is left out, as on the web.
 
 The consent is the account data `app.twake.chat.analytics_consent`
 (`{"granted": bool, "at": ISO date}`), the one the web client writes: the

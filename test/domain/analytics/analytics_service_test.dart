@@ -217,6 +217,139 @@ void main() {
     );
   });
 
+  group('reads that answer the old consent until the sync echoes a write', () {
+    late SyncedConsentStore synced;
+
+    /// A user who said yes before, on a service that has read it.
+    Future<AnalyticsService> grantedBefore() async {
+      consent = synced = SyncedConsentStore(
+        AnalyticsConsent(
+          granted: true,
+          at: clock.subtract(const Duration(days: 1)),
+        ),
+      );
+      final service = serviceWith();
+      await service.start();
+      expect(service.granted, isTrue);
+      return service;
+    }
+
+    Future<void> expectSilent(AnalyticsService service) async {
+      service.track('later');
+      await service.flush();
+      expect(service.granted, isFalse, reason: 'the user said no');
+      expect(sender.batches, isEmpty);
+    }
+
+    test(
+      'an old yes read while a no is being written changes nothing',
+      () async {
+        final service = await grantedBefore();
+        synced.writeGate = Completer();
+        final no = service.answer(granted: false);
+        await pumpEventQueue();
+
+        await service.start();
+        await expectSilent(service);
+
+        synced.writeGate!.complete();
+        await no;
+        await expectSilent(service);
+      },
+    );
+
+    test('an old yes read after a no was written changes nothing', () async {
+      final service = await grantedBefore();
+      await service.answer(granted: false);
+
+      await service.start();
+      await expectSilent(service);
+
+      synced.echo();
+      await service.start();
+      await expectSilent(service);
+    });
+
+    test('a newer yes of another device is accepted after a no', () async {
+      final service = await grantedBefore();
+      await service.answer(granted: false);
+      await service.start();
+
+      synced.echo(
+        AnalyticsConsent(
+          granted: true,
+          at: clock.add(const Duration(minutes: 1)),
+        ),
+      );
+      await service.start();
+      service.track('now');
+      await service.flush();
+
+      expect(service.granted, isTrue);
+      expect(sender.batches.single.single.name, 'now');
+    });
+
+    test('a newer yes of this device is accepted after a no', () async {
+      final service = await grantedBefore();
+      await service.answer(granted: false);
+      await service.start();
+
+      clock = clock.add(const Duration(minutes: 1));
+      await service.answer(granted: true);
+      synced.echo();
+      await service.start();
+      await service.flush();
+
+      expect(service.granted, isTrue);
+      expect(sender.batches.single.single.name, 'analytics_consent_given');
+    });
+
+    test('a no that could not be saved leaves the stored yes in effect, '
+        'read again or not', () async {
+      final service = await grantedBefore();
+      synced.writeGate = Completer();
+      final failed = expectLater(
+        service.answer(granted: false),
+        throwsException,
+      );
+      await pumpEventQueue();
+      await service.start();
+      synced.failWritesWith = Exception('offline');
+      synced.writeGate!.complete();
+      await failed;
+
+      expect(service.granted, isTrue);
+      await service.start();
+      expect(service.granted, isTrue);
+    });
+
+    test(
+      'the own no read back, in UTC, does not cancel a yes being written',
+      () async {
+        clock = DateTime(2026, 12, 10, 9); // as DateTime.now(): not UTC
+        final service = await grantedBefore();
+        await service.answer(granted: false);
+
+        clock = clock.add(const Duration(minutes: 1));
+        synced.writeGate = Completer();
+        final yes = service.answer(granted: true);
+        await pumpEventQueue();
+        synced.echo(synced.writes.single); // the no, its date now in UTC
+        await service.start();
+        synced.writeGate!.complete();
+        await yes;
+
+        expect(synced.writes.map((c) => c.granted), [
+          false,
+          true,
+        ], reason: 'the no is not written again over the yes');
+        expect(service.granted, isTrue);
+        await service.flush();
+        expect(sender.batches.single.single.name, 'analytics_consent_given');
+      },
+    );
+  });
+
   group('no side service in the well-known', () {
     test('nothing is sent and the user is not asked', () async {
       consent.stored = answer(granted: true);
@@ -433,7 +566,10 @@ void main() {
       final service = serviceWith();
       await service.start();
 
-      consent.stored = answer(granted: true);
+      consent.stored = AnalyticsConsent(
+        granted: true,
+        at: launch.add(const Duration(minutes: 1)),
+      );
       await service.start();
       service.track('now');
       await service.flush();

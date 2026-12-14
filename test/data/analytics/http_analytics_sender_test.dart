@@ -142,6 +142,38 @@ void main() {
     });
   }
 
+  test(
+    'a 401 drops the cached token: the next batch asks for a new one',
+    () async {
+      answer = (_) => ResponseBody.fromString('', 401);
+      await sendBatch();
+      answer = (_) => ResponseBody.fromString('', 204);
+
+      await sendBatch();
+
+      expect(tokensAsked, 2);
+      expect(
+        adapter.requests.last.headers[HttpHeaders.authorizationHeader],
+        'Bearer openid-2',
+      );
+    },
+  );
+
+  for (final status in [204, 429, 500]) {
+    test('a $status keeps the cached token for the next batch', () async {
+      answer = (_) => ResponseBody.fromString('', status);
+      await sendBatch();
+
+      await sendBatch();
+
+      expect(tokensAsked, 1);
+      expect(
+        adapter.requests.last.headers[HttpHeaders.authorizationHeader],
+        'Bearer openid-1',
+      );
+    });
+  }
+
   test('an offline phone is no exception', () async {
     answer = (options) => throw DioException.connectionError(
       requestOptions: options,

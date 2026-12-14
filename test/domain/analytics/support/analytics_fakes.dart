@@ -22,6 +22,14 @@ class FakeConsentStore implements AnalyticsConsentStore {
   Completer<void>? readGate;
   Completer<void>? writeGate;
 
+  final _changes = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get changes => _changes.stream;
+
+  /// Another device may have changed the answer.
+  void changed() => _changes.add(null);
+
   @override
   Future<AnalyticsConsent?> read() async {
     final value = stored;
@@ -36,6 +44,29 @@ class FakeConsentStore implements AnalyticsConsentStore {
     if (failure != null) throw failure;
     writes.add(consent);
     stored = consent;
+  }
+}
+
+/// The account data as a device sees it: a write reaches the server, and reads
+/// answer what was last synced until [echo] brings the write back, its date
+/// parsed in UTC as the store does.
+class SyncedConsentStore extends FakeConsentStore {
+  SyncedConsentStore([super.stored]);
+
+  @override
+  Future<void> write(AnalyticsConsent consent) async {
+    final synced = stored;
+    await super.write(consent);
+    stored = synced;
+  }
+
+  /// The sync brings [consent], or the last write of this device.
+  void echo([AnalyticsConsent? consent]) {
+    final value = consent ?? writes.last;
+    stored = AnalyticsConsent(
+      granted: value.granted,
+      at: DateTime.parse(value.at.toUtc().toIso8601String()),
+    );
   }
 }
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/analytics/matrix_analytics_consent_store.dart';
 import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
@@ -16,8 +18,21 @@ import '../../domain/analytics/support/analytics_fakes.dart';
 import '../fake_active_account.dart';
 
 class _Account extends Fake implements Client {
+  _Account([this.userID = '@me:example.com']);
+
   @override
-  final String? userID = '@me:example.com';
+  final String? userID;
+
+  @override
+  Future<OpenIdCredentials> requestOpenIdToken(
+    String userId,
+    Map<String, Object?> body,
+  ) async => OpenIdCredentials(
+    accessToken: userId,
+    expiresIn: 3600,
+    matrixServerName: 'example.com',
+    tokenType: 'Bearer',
+  );
 
   @override
   bool isLogged() => false;
@@ -47,10 +62,10 @@ class _Account extends Fake implements Client {
   @override
   final onSync = CachedStreamController<SyncUpdate>();
 
-  void says({required bool granted}) =>
+  void says({required bool granted, String at = '2026-12-10T09:00:00.000Z'}) =>
       accountData[analyticsConsentAccountDataType] = BasicEvent(
         type: analyticsConsentAccountDataType,
-        content: {'granted': granted, 'at': '2026-12-10T09:00:00.000Z'},
+        content: {'granted': granted, 'at': at},
       );
 
   void syncs(String type) => onSync.add(
@@ -59,6 +74,20 @@ class _Account extends Fake implements Client {
       accountData: [BasicEvent(type: type, content: const {})],
     ),
   );
+}
+
+/// Every connection goes to the plain [server] on this machine, whatever the
+/// host: the app believes it talks to the https side service.
+class _ToLocalServer extends HttpOverrides {
+  _ToLocalServer(this.server);
+
+  final HttpServer server;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..connectionFactory = (_, _, _) =>
+            Socket.startConnect(server.address, server.port);
 }
 
 void main() {
@@ -132,7 +161,7 @@ void main() {
     await pumpEventQueue();
 
     account
-      ..says(granted: true)
+      ..says(granted: true, at: '2026-12-10T09:01:00.000Z')
       ..syncs(analyticsConsentAccountDataType);
     await pumpEventQueue();
     device.forgetGate!.complete();
@@ -140,5 +169,40 @@ void main() {
     await pumpEventQueue();
 
     expect(service.granted, isTrue);
+  });
+
+  test('two accounts of one device never send the same visit', () async {
+    SharedPreferences.setMockInitialValues({});
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final visits = <String, Set<Object?>>{};
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decodeStream(request)) as Map;
+      final token = request.headers.value('authorization')!;
+      visits.putIfAbsent(token, () => {}).add(body['visit']);
+      await request.response.close();
+    });
+    final previous = HttpOverrides.current;
+    HttpOverrides.global = _ToLocalServer(server);
+    addTearDown(() => HttpOverrides.global = previous);
+    final phone = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: activeAccountOverridesFollowing(),
+    );
+
+    for (final userId in ['@alice:example.com', '@bob:example.com']) {
+      phone
+          .read(fakeActiveAccountProvider.notifier)
+          .set(_Account(userId)..says(granted: true));
+      final service = (await phone.read(analyticsServiceProvider.future))!;
+      service.track('event');
+      await service.flush();
+    }
+
+    final alice = visits['Bearer @alice:example.com'];
+    final bob = visits['Bearer @bob:example.com'];
+    expect(alice, hasLength(1));
+    expect(bob, hasLength(1));
+    expect(bob!.single, isNot(alice!.single));
   });
 }

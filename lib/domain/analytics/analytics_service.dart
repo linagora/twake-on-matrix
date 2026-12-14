@@ -10,7 +10,7 @@ import 'package:twake_chat/domain/analytics/analytics_tracker.dart';
 import 'package:twake_chat/domain/analytics/display_settings_analytics.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 
-/// Anonymous usage measurement (DECISION.md D60): nothing is queued or sent
+/// The usage measurement (DECISION.md D60): nothing is queued or sent
 /// before a yes, nor without a [sender] (no side service in the well-known).
 class AnalyticsService implements AnalyticsTracker {
   AnalyticsService({
@@ -35,6 +35,10 @@ class AnalyticsService implements AnalyticsTracker {
 
   /// What the store held when last read or written.
   AnalyticsConsent? _stored;
+
+  /// The no said here that the store has not given back yet: reads follow the
+  /// sync, so an older yes may still come out of it.
+  AnalyticsConsent? _unreadNo;
   Timer? _timer;
   AnalyticsVisit? _visit;
   Future<void> _visitWork = Future.value();
@@ -55,30 +59,50 @@ class AnalyticsService implements AnalyticsTracker {
   /// Reads the consent again: at start, and when another device changed it.
   /// A no drops what waits and forgets the visit.
   Future<void> start() async {
-    final read = _consent = await _store.read();
-    final isNew = read?.granted != _stored?.granted || read?.at != _stored?.at;
-    if (read?.granted == false && isNew) _refusals++;
+    final read = await _store.read();
+    if (_isOlderThanUnreadNo(read)) return;
+    _unreadNo = null;
+    _consent = read;
+    if (read?.granted == false && !_isSame(read, _stored)) _refusals++;
     _stored = read;
     if (!granted) await _revoke();
   }
+
+  bool _isOlderThanUnreadNo(AnalyticsConsent? read) {
+    final no = _unreadNo;
+    if (no == null) return false;
+    if (read == null || read.at.isBefore(no.at)) return true;
+    return read.granted && read.at.isAtSameMomentAs(no.at);
+  }
+
+  /// The store gives the date back in UTC: `==` would tell them apart.
+  static bool _isSame(AnalyticsConsent? a, AnalyticsConsent? b) =>
+      a != null &&
+      b != null &&
+      a.granted == b.granted &&
+      a.at.isAtSameMomentAs(b.at);
 
   /// Writes the answer. A failed write throws and leaves the previous consent
   /// in effect, unless a refusal was read meanwhile: it always wins.
   Future<void> answer({required bool granted}) async {
     final previous = _consent;
+    final previousUnreadNo = _unreadNo;
     final refusals = _refusals;
     final consent = AnalyticsConsent(granted: granted, at: _now());
+    if (!granted) _unreadNo = consent;
     final revoking = granted ? Future<void>.value() : _applyNo(consent);
     try {
       await _store.write(consent);
     } catch (_) {
       if (refusals == _refusals) _consent = previous;
+      if (!granted) _unreadNo = previousUnreadNo;
       rethrow;
     }
     _stored = consent;
     await revoking;
     if (granted) {
       if (refusals != _refusals) return _keepRefusal();
+      _unreadNo = null;
       _consent = consent;
       track('analytics_consent_given');
     }

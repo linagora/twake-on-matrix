@@ -16,6 +16,25 @@ Future<void> _toggle(WidgetTester tester, ConsentHarness harness) async {
   await tester.pumpAndSettle();
 }
 
+/// Answers offline from a settings page, then leaves it: the toast stays.
+Future<void> _failThenLeave(WidgetTester tester, ConsentHarness harness) async {
+  harness.store.failWritesWith = Exception('offline');
+  await harness.pump(tester, const Scaffold(body: Text('Settings')));
+  final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+  navigator.push(
+    MaterialPageRoute<void>(
+      builder: (_) => const Scaffold(body: AnalyticsConsentTile()),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(_switch);
+  await tester.pumpAndSettle();
+  navigator.pop();
+  await tester.pumpAndSettle();
+  expect(find.byType(AnalyticsConsentTile), findsNothing);
+  expect(find.text('Retry'), findsOneWidget);
+}
+
 void main() {
   setUpAll(() {
     if (!getIt.isRegistered<ResponsiveUtils>()) {
@@ -119,5 +138,37 @@ void main() {
     expect(harness.store.writes.map((c) => c.granted), [true]);
     expect(tester.widget<Switch>(_switch).value, isTrue);
     await harness.service.flush();
+  });
+
+  for (final granted in [true, false]) {
+    testWidgets(
+      'the retry saves a ${granted ? 'yes' : 'no'} after the user left the page',
+      (tester) async {
+        final harness = ConsentHarness(stored: consent(granted: !granted));
+        await _failThenLeave(tester, harness);
+        harness.store.failWritesWith = null;
+
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(harness.store.writes.map((c) => c.granted), [granted]);
+        expect(harness.service.granted, granted);
+        await harness.service.flush();
+      },
+    );
+  }
+
+  testWidgets('a retry that fails again after the user left does not crash', (
+    tester,
+  ) async {
+    final harness = ConsentHarness(stored: consent(granted: false));
+    await _failThenLeave(tester, harness);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(harness.service.granted, isFalse);
   });
 }
