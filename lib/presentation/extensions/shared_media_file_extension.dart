@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:twake_chat/presentation/extensions/uint8list_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:matrix/matrix.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 class SharedFilesBatch {
@@ -47,26 +48,30 @@ Future<MatrixFile?> _readOrNull(SharedMediaFile entry) async {
 }
 
 /// On Android the plugin copies each shared file in clear into the cache, with
-/// a thumbnail for a video: gone once read. Any other path is the file of the
-/// user, left alone.
+/// a thumbnail for a video: gone once read, or when the reading fails. Any other
+/// path is the file of the user, left alone.
 Future<MatrixFile> _readAndDeleteCopy(SharedMediaFile entry) async {
-  final file = await entry.toMatrixFile();
-  if (PlatformInfos.isAndroid) {
-    await Future.wait([entry.path, ?entry.thumbnail].map(_deleteCopy));
+  try {
+    return await entry.toMatrixFile();
+  } finally {
+    if (PlatformInfos.isAndroid) {
+      await Future.wait([entry.path, ?entry.thumbnail].map(_deleteCopy));
+    }
   }
-  return file;
 }
 
 Future<void> _deleteCopy(String path) async {
   final copy = File(path);
-  final folder = copy.parent.uri.pathSegments
-      .where((segment) => segment.isNotEmpty)
-      .lastOrNull;
-  if (folder != ReceiveSharingIntent.androidSharedFilesFolder) return;
   try {
+    final cache = await getTemporaryDirectory();
+    const folder = ReceiveSharingIntent.androidSharedFilesFolder;
+    if (copy.parent.path != '${cache.path}/$folder') return;
     await copy.delete();
-  } on FileSystemException catch (e) {
-    Logs().w('readSharedFiles: a shared copy was not deleted', e.osError);
+  } on Exception catch (e) {
+    // Not logged with its text: the path names the file of the user.
+    Logs().w(
+      'readSharedFiles: a shared copy was not deleted, ${e.runtimeType}',
+    );
   }
 }
 

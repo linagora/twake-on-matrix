@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -12,14 +13,28 @@ import 'package:twake_chat/utils/platform_infos.dart';
 ///
 /// Needs the seam `PlatformInfos.isTestingForAndroid` (like `isTestingForIOS`),
 /// since `Platform.isAndroid` is false on the machine that runs the tests.
+/// The cache directory of the app, where the plugin copies the shared files.
+class _FakePathProvider extends PathProviderPlatform {
+  _FakePathProvider(this.temporaryPath);
+
+  final String temporaryPath;
+
+  @override
+  Future<String?> getTemporaryPath() async => temporaryPath;
+}
+
 void main() {
   late Directory dir;
+  late PathProviderPlatform originalPathProvider;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('shared_files_android');
     PlatformInfos.isTestingForAndroid = true;
+    originalPathProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProvider(dir.path);
   });
   tearDown(() {
+    PathProviderPlatform.instance = originalPathProvider;
     PlatformInfos.isTestingForAndroid = false;
     Process.runSync('chmod', ['-R', 'u+w', dir.path]);
     dir.deleteSync(recursive: true);
@@ -159,5 +174,35 @@ void main() {
 
     expect(batch.files.map((f) => f.name), ['ok.pdf']);
     expect(batch.unreadableCount, 1);
+  });
+
+  test('a copy of the plugin that cannot be read is deleted all the same and '
+      'counted as not opened', () async {
+    final copy = fileIn(
+      ReceiveSharingIntent.androidSharedFilesFolder,
+      'a.pdf',
+      'content',
+    );
+    Process.runSync('chmod', ['000', copy.path]);
+
+    final batch = await readSharedFiles([entry(copy)]);
+
+    expect(batch.files, isEmpty);
+    expect(batch.unreadableCount, 1);
+    expect(copy.existsSync(), isFalse);
+  });
+
+  test('a file of the user in another folder also called shared_files is '
+      'left alone', () async {
+    final mine = fileIn(
+      'Documents/${ReceiveSharingIntent.androidSharedFilesFolder}',
+      'x.pdf',
+      'my file',
+    );
+
+    final batch = await readSharedFiles([entry(mine)]);
+
+    expect(batch.files.single.bytes, 'my file'.codeUnits);
+    expect(mine.existsSync(), isTrue);
   });
 }

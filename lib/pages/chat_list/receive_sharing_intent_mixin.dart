@@ -69,6 +69,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
     }
     if (batch.files.isEmpty) return _processIncomingSharedText(batch.text);
+    _clearPendingShare();
     matrixState.shareContentList = [
       for (final file in batch.files)
         {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
@@ -104,6 +105,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
             !RegExp(r'\s').hasMatch(text))) {
       return _processIncomingUris(text);
     }
+    _clearPendingShare();
     matrixState.shareContent = {'msgtype': 'm.text', 'body': text};
     openSharePage();
   }
@@ -119,7 +121,9 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     });
   }
 
-  void _clearPendingSharedFiles() {
+  /// A new share replaces the one left pending: the share page sends the files
+  /// first, so files of a cancelled share would go out instead of a new text.
+  void _clearPendingShare() {
     matrixState.shareContentList = null;
     matrixState.shareContent = null;
   }
@@ -268,6 +272,9 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   Future<void> processCachedSharingIntents() async {
     if (!PlatformInfos.isMobile) return;
 
+    // Before the wait: a live share may come during it, and must stay.
+    _clearPendingShare();
+
     // Wait for setup to complete before processing cached values
     if (!_setupCompleter.isCompleted) {
       Logs().d(
@@ -279,8 +286,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     Logs().d(
       'ReceiveSharingIntentMixin::processCachedSharingIntents: Processing cached intents',
     );
-
-    _clearPendingSharedFiles();
 
     // Process cached files if any
     if (_cachedSharedMediaFiles != null) {

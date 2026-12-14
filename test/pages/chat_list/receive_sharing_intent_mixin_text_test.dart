@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
@@ -82,5 +83,64 @@ void main() {
 
     expect(matrix.shareContent, isNull);
     expect(matrix.shareContentList, isEmpty);
+  });
+
+  /// What a cancelled share left in the app: `shareTo` sends the list first,
+  /// so a stale list would drop the text of the next share.
+  group('a new share replaces what an earlier one left pending', () {
+    void leaveStaleFileShare() => matrix.shareContentList = [
+      {'msgtype': 'm.file', 'file': 'cancelled'},
+    ];
+
+    final textShares = {
+      'a text alone': [
+        SharedMediaFile(
+          path: 'look at this',
+          type: SharedMediaType.text,
+          mimeType: 'text/plain',
+        ),
+      ],
+      'a text and a file that cannot be read': [
+        SharedMediaFile(
+          path: 'content://provider/preview.jpg',
+          type: SharedMediaType.unreadable,
+        ),
+        SharedMediaFile(
+          path: 'look at this',
+          type: SharedMediaType.text,
+          mimeType: 'text/plain',
+        ),
+      ],
+    };
+
+    for (final share in textShares.entries) {
+      testWidgets('${share.key} replaces a cancelled file share', (
+        tester,
+      ) async {
+        leaveStaleFileShare();
+
+        await receive(tester, share.value);
+
+        expect(matrix.shareContentList, isEmpty);
+        expect(matrix.shareContent, {
+          'msgtype': 'm.text',
+          'body': 'look at this',
+        });
+      });
+    }
+
+    testWidgets('a file replaces a cancelled text share', (tester) async {
+      matrix.shareContent = {'msgtype': 'm.text', 'body': 'cancelled'};
+      final file = File('${Directory.systemTemp.path}/replaces_text_share.txt')
+        ..writeAsStringSync('hello');
+      addTearDown(file.deleteSync);
+
+      await receive(tester, [
+        SharedMediaFile(path: file.path, type: SharedMediaType.file),
+      ]);
+
+      expect(matrix.shareContent, isNull);
+      expect(matrix.shareContentList, hasLength(1));
+    });
   });
 }

@@ -14,19 +14,31 @@ import 'support/receive_sharing_intent_harness.dart';
 /// list asks to process the share once the rooms are loaded, and that may
 /// happen before the setup has read the initial share.
 class _FakeIntent extends ReceiveSharingIntent {
-  _FakeIntent(this._initial, {this.fails = false});
+  _FakeIntent(
+    this._initial, {
+    this.fails = false,
+    this.live = const Stream.empty(),
+    this.gate,
+  });
 
   final List<SharedMediaFile> _initial;
   final bool fails;
 
+  /// Shares that arrive while the app is running.
+  final Stream<List<SharedMediaFile>> live;
+
+  /// Holds the initial media back, as the plugin does while it copies a file.
+  final Future<void>? gate;
+
   @override
   Future<List<SharedMediaFile>> getInitialMedia() async {
+    await gate;
     if (fails) throw StateError('initial media unavailable');
     return List.of(_initial);
   }
 
   @override
-  Stream<List<SharedMediaFile>> getMediaStream() => const Stream.empty();
+  Stream<List<SharedMediaFile>> getMediaStream() => live;
 
   @override
   Future<dynamic> reset() async {}
@@ -56,8 +68,15 @@ void main() {
     WidgetTester tester,
     List<SharedMediaFile> initial, {
     bool fails = false,
+    Stream<List<SharedMediaFile>> live = const Stream.empty(),
+    Future<void>? gate,
   }) async {
-    ReceiveSharingIntent.instance = _FakeIntent(initial, fails: fails);
+    ReceiveSharingIntent.instance = _FakeIntent(
+      initial,
+      fails: fails,
+      live: live,
+      gate: gate,
+    );
     host = await pumpSharingHost(tester, matrix);
   }
 
@@ -136,6 +155,46 @@ void main() {
       await processingAskedFirst(tester);
 
       expect(matrix.handed, isEmpty);
+    });
+  });
+
+  group('a share that arrives while the processing waits for the setup', () {
+    testWidgets('a live share is still pending when the setup ends with no '
+        'initial share', (tester) async {
+      final live = StreamController<List<SharedMediaFile>>();
+      addTearDown(live.close);
+      // Born in the real zone, as the plugin's own futures are.
+      final release = (await tester.runAsync(() async => Completer<void>()))!;
+      await open(tester, const [], live: live.stream, gate: release.future);
+
+      late Future<void> processing;
+      await tester.runAsync(() async {
+        processing = host.processCachedSharingIntents();
+        final setup = host.setupSharingIntentStreams();
+        live.add([sharedText]);
+        await pumpEventQueue();
+        release.complete();
+        await setup.timeout(_timeout);
+      });
+      await tester.pump();
+      await tester.runAsync(() => processing.timeout(_timeout));
+      await tester.pump();
+
+      expect(matrix.shareContent, {
+        'msgtype': 'm.text',
+        'body': 'look at this',
+      });
+    });
+
+    testWidgets('what was left pending before the processing is cleared', (
+      tester,
+    ) async {
+      matrix.shareContent = {'msgtype': 'm.text', 'body': 'cancelled'};
+      await open(tester, const []);
+
+      await processingAskedFirst(tester);
+
+      expect(matrix.shareContent, isNull);
     });
   });
 
