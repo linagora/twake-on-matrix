@@ -92,15 +92,6 @@ void main() {
       expect(fileNames(target?.route), ['a.pdf']);
     });
 
-    test('with an app PIN set sends no text: the picker opens', () async {
-      final room = addRecordingRoom(alice, '!a:example.org');
-
-      final target = await pick('!a:example.org ${alice.userID}', pin: true);
-
-      expect(target, isNull);
-      expect(room.sent, isEmpty);
-    });
-
     test('with an app PIN set opens no room with files: the picker', () async {
       addRecordingRoom(alice, '!a:example.org');
 
@@ -114,7 +105,7 @@ void main() {
     });
 
     test(
-      'with an app PIN set sends nothing to another account either',
+      'with an app PIN set sends no text, switches no account: the picker opens',
       () async {
         final room = addRecordingRoom(bob, '!b:other.org');
 
@@ -130,24 +121,16 @@ void main() {
       expect(await pick('!gone:example.org ${alice.userID}'), isNull);
     });
 
-    test('to a room the user cannot post in opens the picker', () async {
-      final room = addRecordingRoom(alice, '!a:example.org');
-      makeReadOnly(room);
-
-      final target = await pick('!a:example.org ${alice.userID}');
-
-      expect(target, isNull);
-      expect(room.sent, isEmpty);
-    });
-
     test(
-      'to a room of another account the user cannot post in: no switch',
+      'to a room the user cannot post in opens the picker, no switch',
       () async {
-        makeReadOnly(addRecordingRoom(bob, '!b:other.org'));
+        final room = addRecordingRoom(bob, '!b:other.org');
+        makeReadOnly(room);
 
         final target = await pick('!b:other.org ${bob.userID}');
 
         expect(target, isNull);
+        expect(room.sent, isEmpty);
         expect(switched, isEmpty);
       },
     );
@@ -160,60 +143,42 @@ void main() {
       expect(room.sent, isEmpty);
     });
 
-    test('away from the rooms page opens the picker', () async {
-      final room = addRecordingRoom(alice, '!a:example.org');
-
-      final target = await pick(
-        '!a:example.org ${alice.userID}',
-        onRoomsPage: false,
-      );
-
-      expect(target, isNull);
-      expect(room.sent, isEmpty);
-    });
-
-    test('away from the rooms page switches no account', () async {
-      final room = addRecordingRoom(bob, '!b:other.org');
-
-      final target = await pick(
-        '!b:other.org ${bob.userID}',
-        onRoomsPage: false,
-      );
-
-      expect(target, isNull);
-      expect(switched, isEmpty);
-      expect(room.sent, isEmpty);
-    });
-
     test(
-      'when the account switch throws opens the picker, sends nothing',
+      'away from the rooms page opens the picker, switches no account',
       () async {
         final room = addRecordingRoom(bob, '!b:other.org');
 
         final target = await pick(
           '!b:other.org ${bob.userID}',
-          setActive: (_) async => throw StateError('boom'),
+          onRoomsPage: false,
         );
 
         expect(target, isNull);
         expect(room.sent, isEmpty);
+        expect(switched, isEmpty);
       },
     );
 
-    test(
-      'when the account switch fails opens the picker, sends nothing',
-      () async {
-        final room = addRecordingRoom(bob, '!b:other.org');
+    final failures = <String, Future<SetActiveClientState> Function(Client)>{
+      'throws': (_) async => throw StateError('boom'),
+      'fails': (_) async => SetActiveClientState.unavailable,
+    };
+    for (final failure in failures.entries) {
+      test(
+        'when the account switch ${failure.key} opens the picker, sends nothing',
+        () async {
+          final room = addRecordingRoom(bob, '!b:other.org');
 
-        final target = await pick(
-          '!b:other.org ${bob.userID}',
-          setActive: (_) async => SetActiveClientState.unavailable,
-        );
+          final target = await pick(
+            '!b:other.org ${bob.userID}',
+            setActive: failure.value,
+          );
 
-        expect(target, isNull);
-        expect(room.sent, isEmpty);
-      },
-    );
+          expect(target, isNull);
+          expect(room.sent, isEmpty);
+        },
+      );
+    }
   });
 
   group('a launcher shortcut', () {
