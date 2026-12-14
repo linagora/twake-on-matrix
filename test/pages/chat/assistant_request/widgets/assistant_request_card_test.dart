@@ -113,6 +113,12 @@ void _test(
 }
 
 void main() {
+  _showingTests();
+  _answeringTests();
+  _failureTests();
+}
+
+void _showingTests() {
   final request = _request();
 
   group('showing the request', () {
@@ -166,6 +172,10 @@ void main() {
       ]);
     });
   });
+}
+
+void _answeringTests() {
+  final request = _request();
 
   group('answering', () {
     _test('Accept saves a yes for the asked assistant', (harness) async {
@@ -206,6 +216,10 @@ void main() {
       await tester.pump();
     });
   });
+}
+
+void _failureTests() {
+  final request = _request();
 
   group('failing to answer', () {
     _test('a room without the right to answer shows an error, not a crash', (
