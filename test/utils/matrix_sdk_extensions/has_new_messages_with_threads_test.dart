@@ -35,14 +35,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    _client = _ThreadClient();
-    when(_client.clientName).thenReturn('account-a');
-    when(_client.userID).thenReturn(_me);
-    // Event.receipts of the SDK looks the user up in the database.
-    when(_client.database).thenReturn(MockDatabase());
-    when(
-      _client.roomPreviewLastEvents,
-    ).thenReturn({EventTypes.Message, EventTypes.Encrypted});
+    _client = _newClient();
   });
 
   group(
@@ -86,6 +79,19 @@ const _bob = '@bob:example.com';
 const _rootId = r'$root';
 
 late _ThreadClient _client;
+
+/// The account, as the app builds it at each start.
+_ThreadClient _newClient() {
+  final client = _ThreadClient();
+  when(client.clientName).thenReturn('account-a');
+  when(client.userID).thenReturn(_me);
+  // Event.receipts of the SDK looks the user up in the database.
+  when(client.database).thenReturn(MockDatabase());
+  when(
+    client.roomPreviewLastEvents,
+  ).thenReturn({EventTypes.Message, EventTypes.Encrypted});
+  return client;
+}
 
 DateTime _at(int minute) => DateTime.utc(2026, 11, 6, 10, minute);
 
@@ -420,6 +426,28 @@ void _sdkRulesTests() {
     _mainMessageAt(room, 3);
 
     expect(room.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an unread message before a ring keeps the room unread after a '
+      'restart', () async {
+    previewCalls();
+    final before = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+    _mainMessageAt(before, 3);
+    await pumpEventQueue();
+
+    // The database does not replay the message through the timeline.
+    _client = _newClient();
+    previewCalls();
+    await _client.threadUnread.restore();
+    final after = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+
+    expect(after.hasNewMessagesWithThreads, isTrue);
   });
 
   test('an own ring after an unread message is not a new message', () {

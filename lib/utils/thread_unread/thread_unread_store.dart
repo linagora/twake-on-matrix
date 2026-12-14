@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -260,7 +261,9 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
       return;
     }
     final ts = event.originServerTs.millisecondsSinceEpoch;
-    if (ts > (_newestMainTs[room.id] ?? 0)) _newestMainTs[room.id] = ts;
+    if (ts <= (_newestMainTs[room.id] ?? 0)) return;
+    _newestMainTs[room.id] = ts;
+    _persist();
   }
 
   int? newestMainMessageTs(Room room) => _newestMainTs[room.id];
@@ -296,6 +299,13 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
       _counts.putIfAbsent(room.key, () => room.value);
     }
     _followed.addAll(saved.followed);
+    for (final room in saved.newestMain.entries) {
+      _newestMainTs.update(
+        room.key,
+        (live) => math.max(live, room.value),
+        ifAbsent: () => room.value,
+      );
+    }
     _restoreReplyIds(saved);
     for (final roomId in _counts.keys.toList()) {
       _refreshBadge(RoomId(roomId));
@@ -377,6 +387,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     counts: _counts,
     followed: _followed,
     replies: _threadReplyIds,
+    newestMain: _newestMainTs,
   );
 
   void _refreshBadge(RoomId room) {

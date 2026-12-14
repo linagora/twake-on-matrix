@@ -51,9 +51,13 @@ class ThreadUnreadSnapshot {
     required this.counts,
     required this.followed,
     required this.replies,
+    this.newestMain = const {},
   });
 
   final Map<String, Map<String, ThreadCounts>> counts;
   final Set<ThreadRef> followed;
   final Map<String, Set<String>> replies;
+
+  /// Per room, the time of its newest main-timeline message seen live.
+  final Map<String, int> newestMain;
 }
