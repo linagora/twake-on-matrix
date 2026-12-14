@@ -13,6 +13,8 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
     {'set_tweak': 'sound', 'value': 'default'},
   ];
 
+  static final _lastAction = Expando<Future<void>>();
+
   final Client _client;
 
   Map<String, Object?> get _rooms =>
@@ -72,22 +74,32 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
   }
 
   @override
-  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
+  Future<bool> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
     // The server, not the cache: our last write or another client's may not
     // have synced back yet.
     final content = await _readServerPrefs();
-    if (content == null) return;
+    if (content == null) return false;
     final rooms = Map<String, Object?>.of(
       content.tryGetMap<String, Object?>('rooms') ?? const {},
     );
     final entry = rooms[roomId];
-    if (!_hasEnd(entry) || !_endsAt(entry, endingAt)) return;
+    if (!_hasEnd(entry) || !_endsAt(entry, endingAt)) return false;
     _removeEnd(rooms, roomId, entry as Map);
     await _client.setAccountData(
       _client.userID!,
       prefsType,
       Map<String, Object?>.of(content)..['rooms'] = rooms,
     );
+    return true;
+  }
+
+  @override
+  Future<T> exclusively<T>(Future<T> Function() action) {
+    final result = (_lastAction[_client] ?? Future<void>.value()).then(
+      (_) => action(),
+    );
+    _lastAction[_client] = result.then<void>((_) {}, onError: (_) {});
+    return result;
   }
 
   static bool _hasEnd(Object? entry) =>

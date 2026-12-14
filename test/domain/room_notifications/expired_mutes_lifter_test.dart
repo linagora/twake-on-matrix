@@ -27,8 +27,11 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   }
 
   @override
-  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async =>
-      ends.remove(roomId);
+  Future<bool> dropMuteEnd(String roomId, {DateTime? endingAt}) async =>
+      ends.remove(roomId) != null;
+
+  @override
+  Future<T> exclusively<T>(Future<T> Function() action) => action();
 }
 
 final _now = DateTime(2026, 12, 11, 14);

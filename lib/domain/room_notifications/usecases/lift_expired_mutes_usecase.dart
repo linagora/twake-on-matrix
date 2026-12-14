@@ -15,7 +15,10 @@ class LiftExpiredMutesUseCase {
     final failures = <String, Object>{};
     for (final roomId in _expiredRooms(now, skipping)) {
       try {
-        if (await _lift(roomId, now)) lifted.add(roomId);
+        // One at a time with the ends the user clears by changing a level.
+        if (await _repository.exclusively(() => _lift(roomId, now))) {
+          lifted.add(roomId);
+        }
       } on Exception catch (e) {
         // The end stays, so a later sync tries this room again.
         failures[roomId] = e;
@@ -36,7 +39,6 @@ class LiftExpiredMutesUseCase {
     final end = await _repository.muteEndOf(roomId);
     if (end == null || end.isAfter(now)) return false;
     await _repository.notifyEveryMessage(roomId);
-    await _repository.dropMuteEnd(roomId, endingAt: end);
-    return true;
+    return _repository.dropMuteEnd(roomId, endingAt: end);
   }
 }

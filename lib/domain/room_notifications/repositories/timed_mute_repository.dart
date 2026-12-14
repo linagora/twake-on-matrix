@@ -5,5 +5,9 @@ abstract class TimedMuteRepository {
 
   Future<void> notifyEveryMessage(String roomId);
 
-  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt});
+  /// Whether an end was removed.
+  Future<bool> dropMuteEnd(String roomId, {DateTime? endingAt});
+
+  /// Runs [action] after the ones started before it on this account.
+  Future<T> exclusively<T>(Future<T> Function() action);
 }

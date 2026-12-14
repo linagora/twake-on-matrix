@@ -31,10 +31,20 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   }
 
   @override
-  Future<void> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
+  Future<bool> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
     calls.add('drop $roomId');
-    if (endingAt != null && ends[roomId] != endingAt) return;
-    ends.remove(roomId);
+    if (endingAt != null && ends[roomId] != endingAt) return false;
+    return ends.remove(roomId) != null;
+  }
+
+  @override
+  Future<T> exclusively<T>(Future<T> Function() action) async {
+    calls.add('lock');
+    try {
+      return await action();
+    } finally {
+      calls.add('unlock');
+    }
   }
 }
 
@@ -54,10 +64,14 @@ void main() {
 
       expect(lifted, ['!past:x', '!now:x']);
       expect(repository.calls, [
+        'lock',
         'notify !past:x',
         'drop !past:x',
+        'unlock',
+        'lock',
         'notify !now:x',
         'drop !now:x',
+        'unlock',
       ]);
       expect(repository.ends.keys, ['!later:x']);
     },
@@ -98,7 +112,14 @@ void main() {
     final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
 
     expect(lifted, ['!a:x']);
-    expect(repository.calls, ['notify !a:x', 'drop !a:x']);
+    expect(repository.calls, [
+      'lock',
+      'notify !a:x',
+      'drop !a:x',
+      'unlock',
+      'lock',
+      'unlock',
+    ]);
     expect(repository.ends, {'!b:x': renewed});
   });
 
@@ -110,7 +131,7 @@ void main() {
     final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
 
     expect(lifted, isEmpty);
-    expect(repository.calls, isEmpty);
+    expect(repository.calls, ['lock', 'unlock']);
   });
 
   test('skips the rooms it is told to skip', () async {
@@ -125,6 +146,19 @@ void main() {
 
     expect(lifted, ['!b:x']);
     expect(repository.ends.keys, ['!a:x']);
+  });
+
+  test('does not count a room renewed during its own lift', () async {
+    final renewed = _now.add(const Duration(hours: 1));
+    final repository = _FakeTimedMuteRepository({
+      '!a:x': _now.subtract(const Duration(minutes: 1)),
+    });
+    repository.onNotify = (roomId) => repository.ends[roomId] = renewed;
+
+    final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
+
+    expect(lifted, isEmpty);
+    expect(repository.ends, {'!a:x': renewed});
   });
 
   test('reads every end once, whatever the number of rooms', () async {

@@ -5,5 +5,6 @@ class ClearMuteEndUseCase {
 
   final TimedMuteRepository _repository;
 
-  Future<void> execute(String roomId) => _repository.dropMuteEnd(roomId);
+  Future<void> execute(String roomId) =>
+      _repository.exclusively(() => _repository.dropMuteEnd(roomId));
 }

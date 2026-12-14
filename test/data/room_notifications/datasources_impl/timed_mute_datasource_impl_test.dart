@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -164,22 +166,24 @@ void main() {
     test('keeps an end renewed since it was read', () async {
       await _receiveTimedMute();
 
-      await _datasource.dropMuteEnd(
+      final dropped = await _datasource.dropMuteEnd(
         teamRoomId,
         endingAt: DateTime.fromMillisecondsSinceEpoch(_end - 3600000),
       );
 
+      expect(dropped, isFalse);
       expect(_server.callsTo(_prefsWrite), isEmpty);
     });
 
     test('removes the end it was given', () async {
       await _receiveTimedMute();
 
-      await _datasource.dropMuteEnd(
+      final dropped = await _datasource.dropMuteEnd(
         teamRoomId,
         endingAt: DateTime.fromMillisecondsSinceEpoch(_end),
       );
 
+      expect(dropped, isTrue);
       _expectRoomsWritten({});
     });
 
@@ -207,6 +211,36 @@ void main() {
       await _datasource.dropMuteEnd(_otherRoomId);
 
       expect(_server.callsTo(_prefsWrite), isEmpty);
+    });
+  });
+
+  group('exclusively', () {
+    test('runs the actions of one account one after another', () async {
+      final calls = <String>[];
+      final first = Completer<void>();
+
+      final firstRun = _datasource.exclusively(() async {
+        calls.add('first starts');
+        await first.future;
+        calls.add('first ends');
+      });
+      final secondRun = TimedMuteDatasourceImpl(
+        _account,
+      ).exclusively(() async => calls.add('second'));
+      await Future<void>.delayed(Duration.zero);
+      first.complete();
+      await Future.wait([firstRun, secondRun]);
+
+      expect(calls, ['first starts', 'first ends', 'second']);
+    });
+
+    test('runs the next action after one that failed', () async {
+      final failed = _datasource.exclusively<void>(
+        () async => throw Exception('down'),
+      );
+
+      await expectLater(failed, throwsException);
+      expect(await _datasource.exclusively(() async => 'next'), 'next');
     });
   });
 
