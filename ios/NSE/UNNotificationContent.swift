@@ -189,6 +189,9 @@ extension UNMutableNotificationContent {
         // receiving this message.
         interaction.direction = .incoming
 
+        // Lets the app delete the donations of a room the user leaves.
+        interaction.groupIdentifier = conversationID.isEmpty ? nil : conversationID
+
         // Donate the interaction before updating notification content.
         try await interaction.donate()
         // Update notification content before displaying the

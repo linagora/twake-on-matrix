@@ -26,6 +26,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Reopened from Recents, a task started by a share gets that share
+        // again: drop it before the sharing plugin reads it.
+        if (isShare(intent) && isFromRecents(intent)) {
+            intent = Intent(Intent.ACTION_MAIN).setClass(this, MainActivity::class.java)
+        }
         super.onCreate(savedInstanceState)
         // Only the ringing call shows over the lock screen, never the chats.
         showWhenLocked(false)
@@ -41,10 +46,16 @@ class MainActivity : FlutterActivity() {
     // The chat the user picked in the system share sheet: the id of the shortcut
     // that started each share not read by Dart yet, null when none.
     private fun rememberShareTarget(intent: Intent?) {
-        if (intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE) {
+        if (intent != null && isShare(intent) && !isFromRecents(intent)) {
             pendingShareTargetIds.add(intent.getStringExtra(Intent.EXTRA_SHORTCUT_ID))
         }
     }
+
+    private fun isShare(intent: Intent?) =
+        intent?.action == Intent.ACTION_SEND || intent?.action == Intent.ACTION_SEND_MULTIPLE
+
+    private fun isFromRecents(intent: Intent) =
+        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
 
     override fun provideFlutterEngine(context: Context): FlutterEngine? {
         return provideEngine(this)
@@ -113,8 +124,8 @@ class MainActivity : FlutterActivity() {
                 .setRank(rank)
                 .setPerson(Person.Builder().setName(name).build())
                 .setCategories(setOf(SHARE_TARGET_CATEGORY))
-                // Long-press on the launcher icon: opens the room by its link.
-                .setIntent(Intent(Intent.ACTION_VIEW, roomLink(map["id"] as String), this, MainActivity::class.java))
+                // Long-press on the launcher icon: opens the room on its account.
+                .setIntent(Intent(Intent.ACTION_VIEW, shortcutLink(map["id"] as String), this, MainActivity::class.java))
                 .setIcon(icon)
                 .addCapabilityBinding("actions.intent.SEND_MESSAGE")
                 .build()
@@ -123,9 +134,10 @@ class MainActivity : FlutterActivity() {
         return accepted
     }
 
-    // The id of a shortcut is "<roomId> <userId>".
-    private fun roomLink(shortcutId: String): Uri =
-        Uri.parse("https://matrix.to/#/" + Uri.encode(shortcutId.substringBefore(' ')))
+    // Read by shortcutLinkTargetId in share_targets.dart. The id of a shortcut
+    // is "<roomId> <userId>".
+    private fun shortcutLink(shortcutId: String): Uri =
+        Uri.parse("twake.chat://shareTarget?id=" + Uri.encode(shortcutId))
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         callScreenChannel(flutterEngine).setMethodCallHandler(null)

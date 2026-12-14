@@ -3,6 +3,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/share_targets.dart';
 
 import '../fake_client.dart';
+import 'share_test_support.dart';
 
 /// Need: the system share sheet lists the recent chats of Twake Chat as direct
 /// targets (at most 5, all accounts); a pick opens that room with the file
@@ -11,70 +12,14 @@ import '../fake_client.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  final now = DateTime.utc(2026, 12, 11, 12);
+  final now = testNow;
   late Client alice;
   late Client bob;
 
   setUp(() async {
     alice = await getClient();
-    bob = _Account('@bob:other.org');
+    bob = FakeAccount('@bob:other.org');
   });
-
-  /// Adds a room to [client]; [lastActivity] null = no message at all.
-  Room addRoom(
-    Client client,
-    String id, {
-    String name = 'A room',
-    DateTime? lastActivity,
-    Membership membership = Membership.join,
-    bool isSpace = false,
-    bool favourite = false,
-    Uri? avatar,
-  }) {
-    final room = Room(
-      id: id,
-      client: client,
-      membership: membership,
-      roomAccountData: favourite
-          ? {
-              'm.tag': BasicEvent(
-                type: 'm.tag',
-                content: {
-                  'tags': {'m.favourite': <String, Object?>{}},
-                },
-              ),
-            }
-          : null,
-    );
-    void state(String type, Map<String, Object?> content) => room.setState(
-      Event(
-        eventId: '\$$type$id',
-        stateKey: '',
-        type: type,
-        content: content,
-        room: room,
-        senderId: '@x:example.org',
-        originServerTs: lastActivity ?? now,
-      ),
-    );
-    state(EventTypes.RoomName, {'name': name});
-    if (isSpace) state(EventTypes.RoomCreate, {'type': 'm.space'});
-    if (avatar != null) {
-      state(EventTypes.RoomAvatar, {'url': avatar.toString()});
-    }
-    if (lastActivity != null) {
-      room.lastEvent = Event(
-        eventId: '\$msg$id',
-        type: EventTypes.Message,
-        content: {'msgtype': 'm.text', 'body': 'hi'},
-        room: room,
-        senderId: '@x:example.org',
-        originServerTs: lastActivity,
-      );
-    }
-    client.rooms.add(room);
-    return room;
-  }
 
   List<String> ids(List<ShareTarget> targets) =>
       targets.map((t) => t.roomId).toList();
@@ -82,7 +27,7 @@ void main() {
   group('pickShareTargets', () {
     test('offers a joined room with its name, avatar and account', () {
       final avatar = Uri.parse('mxc://example.org/abc');
-      addRoom(
+      addTestRoom(
         alice,
         '!a:example.org',
         name: 'Team',
@@ -100,14 +45,14 @@ void main() {
     });
 
     test('a room without avatar has a null avatarUrl', () {
-      addRoom(alice, '!a:example.org', lastActivity: now);
+      addTestRoom(alice, '!a:example.org', lastActivity: now);
 
       expect(pickShareTargets([alice], now).single.avatarUrl, isNull);
     });
 
     test('offers at most 5 targets, the most recent ones', () {
       for (var i = 0; i < 8; i++) {
-        addRoom(
+        addTestRoom(
           alice,
           '!r$i:example.org',
           lastActivity: now.subtract(Duration(hours: i + 1)),
@@ -124,8 +69,8 @@ void main() {
     });
 
     test('puts a favourite before a more recent room', () {
-      addRoom(alice, '!recent:example.org', lastActivity: now);
-      addRoom(
+      addTestRoom(alice, '!recent:example.org', lastActivity: now);
+      addTestRoom(
         alice,
         '!fav:example.org',
         lastActivity: now.subtract(const Duration(days: 3)),
@@ -139,14 +84,19 @@ void main() {
     });
 
     test('never offers a space', () {
-      addRoom(alice, '!space:example.org', lastActivity: now, isSpace: true);
-      addRoom(alice, '!room:example.org', lastActivity: now);
+      addTestRoom(
+        alice,
+        '!space:example.org',
+        lastActivity: now,
+        isSpace: true,
+      );
+      addTestRoom(alice, '!room:example.org', lastActivity: now);
 
       expect(ids(pickShareTargets([alice], now)), ['!room:example.org']);
     });
 
     test('never offers an invitation not yet accepted', () {
-      addRoom(
+      addTestRoom(
         alice,
         '!invite:example.org',
         lastActivity: now,
@@ -157,12 +107,12 @@ void main() {
     });
 
     test('never offers a room quiet for more than 30 days', () {
-      addRoom(
+      addTestRoom(
         alice,
         '!old:example.org',
         lastActivity: now.subtract(const Duration(days: 31)),
       );
-      addRoom(
+      addTestRoom(
         alice,
         '!fresh:example.org',
         lastActivity: now.subtract(const Duration(days: 29)),
@@ -172,7 +122,7 @@ void main() {
     });
 
     test('a favourite quiet for more than 30 days is not offered either', () {
-      addRoom(
+      addTestRoom(
         alice,
         '!oldfav:example.org',
         lastActivity: now.subtract(const Duration(days: 45)),
@@ -188,17 +138,17 @@ void main() {
     });
 
     test('merges the accounts by last activity and keeps each user id', () {
-      addRoom(
+      addTestRoom(
         alice,
         '!a1:example.org',
         lastActivity: now.subtract(const Duration(hours: 1)),
       );
-      addRoom(
+      addTestRoom(
         alice,
         '!a2:example.org',
         lastActivity: now.subtract(const Duration(hours: 5)),
       );
-      addRoom(
+      addTestRoom(
         bob,
         '!b1:example.org',
         lastActivity: now.subtract(const Duration(hours: 3)),
@@ -220,12 +170,12 @@ void main() {
 
     test('the cap of 5 holds across accounts', () {
       for (var i = 0; i < 4; i++) {
-        addRoom(
+        addTestRoom(
           alice,
           '!a$i:example.org',
           lastActivity: now.subtract(Duration(hours: 2 * i + 1)),
         );
-        addRoom(
+        addTestRoom(
           bob,
           '!b$i:example.org',
           lastActivity: now.subtract(Duration(hours: 2 * i + 2)),
@@ -241,7 +191,7 @@ void main() {
 
   group('resolveShareTarget', () {
     test('a compound id opens that room on the account named in it', () {
-      final room = addRoom(bob, '!r:example.org');
+      final room = addTestRoom(bob, '!r:example.org');
 
       final found = resolveShareTarget('!r:example.org ${bob.userID}', [
         alice,
@@ -253,7 +203,7 @@ void main() {
     });
 
     test('a compound id never falls back to another account with the room', () {
-      addRoom(alice, '!r:example.org');
+      addTestRoom(alice, '!r:example.org');
 
       expect(
         resolveShareTarget('!r:example.org ${bob.userID}', [alice, bob], alice),
@@ -262,8 +212,8 @@ void main() {
     });
 
     test('a bare room id (iOS) opens on the active account when it has it', () {
-      final room = addRoom(alice, '!r:example.org');
-      addRoom(bob, '!r:example.org');
+      final room = addTestRoom(alice, '!r:example.org');
+      addTestRoom(bob, '!r:example.org');
 
       final found = resolveShareTarget('!r:example.org', [bob, alice], alice);
 
@@ -272,7 +222,7 @@ void main() {
     });
 
     test('a bare room id opens on the other account that has it', () {
-      final room = addRoom(bob, '!r:example.org');
+      final room = addTestRoom(bob, '!r:example.org');
 
       final found = resolveShareTarget('!r:example.org', [alice, bob], alice);
 
@@ -281,7 +231,7 @@ void main() {
     });
 
     test('a bare room id without active account takes the first holder', () {
-      final room = addRoom(alice, '!r:example.org');
+      final room = addTestRoom(alice, '!r:example.org');
 
       final found = resolveShareTarget('!r:example.org', [alice, bob], null);
 
@@ -289,8 +239,8 @@ void main() {
     });
 
     test('a room the account is not in any more resolves to nothing', () {
-      addRoom(alice, '!r:example.org', membership: Membership.leave);
-      addRoom(alice, '!i:example.org', membership: Membership.invite);
+      addTestRoom(alice, '!r:example.org', membership: Membership.leave);
+      addTestRoom(alice, '!i:example.org', membership: Membership.invite);
 
       expect(
         resolveShareTarget('!r:example.org ${alice.userID}', [alice], alice),
@@ -300,7 +250,7 @@ void main() {
     });
 
     test('an unknown room resolves to nothing', () {
-      addRoom(alice, '!other:example.org');
+      addTestRoom(alice, '!other:example.org');
 
       expect(
         resolveShareTarget('!r:example.org ${alice.userID}', [alice], alice),
@@ -310,7 +260,7 @@ void main() {
     });
 
     test('an account that is not logged in resolves to nothing', () {
-      addRoom(alice, '!r:example.org');
+      addTestRoom(alice, '!r:example.org');
 
       expect(
         resolveShareTarget('!r:example.org @ghost:example.org', [alice], alice),
@@ -319,7 +269,7 @@ void main() {
     });
 
     test('no id, an empty id or garbage resolves to nothing', () {
-      addRoom(alice, '!r:example.org');
+      addTestRoom(alice, '!r:example.org');
 
       expect(resolveShareTarget(null, [alice], alice), isNull);
       expect(resolveShareTarget('', [alice], alice), isNull);
@@ -376,13 +326,4 @@ void main() {
       expect(parsed?.userId, target.userId);
     });
   });
-}
-
-/// A signed-in account that never syncs: only its user id and rooms matter.
-class _Account extends Client {
-  _Account(this._id) : super('account-$_id', database: MockDatabase());
-  final String _id;
-
-  @override
-  String? get userID => _id;
 }

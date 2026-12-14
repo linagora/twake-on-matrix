@@ -58,7 +58,7 @@ let shareTargetIdKey = "twakeShareTargetId"
     
     // The chat picked in the share sheet, written by the share extension.
     // Nothing to publish: iOS suggests the chats of the message intents the
-    // notification extension donates; `clear` deletes them.
+    // notification extension donates; `clear` and `remove` delete them.
     func createShareTargetsChannel(_ messenger: FlutterBinaryMessenger) {
         FlutterMethodChannel(name: "twake.chat/share_targets", binaryMessenger: messenger)
             .setMethodCallHandler { call, result in
@@ -72,6 +72,15 @@ let shareTargetIdKey = "twakeShareTargetId"
                     // The donations of the notification extension are the share
                     // suggestions: they leave with the account.
                     INInteraction.deleteAll { _ in DispatchQueue.main.async { result(nil) } }
+                case "remove":
+                    // The rooms the user left: the notification extension
+                    // groups its donations by these ids.
+                    for id in call.arguments as? [String] ?? [] {
+                        INInteraction.delete(with: id) { error in
+                            if let error { NSLog("Unable to delete a share suggestion: \(error)") }
+                        }
+                    }
+                    result(nil)
                 case "publish":
                     result(nil)
                 default:

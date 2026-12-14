@@ -1,15 +1,13 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/presentation/model/chat/chat_router_input_argument.dart';
 import 'package:twake_chat/utils/share_to_target.dart';
 import 'package:twake_chat/widgets/set_active_client_state.dart';
 
 import '../fake_client.dart';
+import 'share_test_support.dart';
 
 /// Need (PR #4072, threads on receive_sharing_intent_mixin.dart and
 /// share_to_room.dart): a share keeps its own payload and its own target.
@@ -36,37 +34,22 @@ import '../fake_client.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late Client alice;
-  late Client bob;
-
   setUp(() async {
     alice = await getClient();
-    bob = _Account('@bob:other.org');
+    bob = FakeAccount('@bob:other.org');
   });
 
-  _RecordingRoom roomOf(Client client, String id) {
-    final room = _RecordingRoom(id, client);
-    client.rooms.add(room);
-    return room;
-  }
+  _sendTests();
+  _concurrentShareTests();
+  _failedSwitchTests();
+}
 
-  PendingShare text(String body) =>
-      PendingShare(content: {'msgtype': 'm.text', 'body': body});
+late Client alice;
+late Client bob;
 
-  PendingShare file(String name) => PendingShare(
-    files: [
-      {
-        'msgtype': TwakeEventTypes.shareFileEventType,
-        'file': MatrixFile(bytes: Uint8List(1), name: name),
-      },
-    ],
-  );
-
-  Future<SetActiveClientState> never(Client _) =>
-      throw StateError('no account switch expected');
-
+void _sendTests() {
   test('a text goes to the room of the target on the active account', () async {
-    final room = roomOf(alice, '!a:example.org');
+    final room = addRecordingRoom(alice, '!a:example.org');
 
     final route = await shareToTarget(
       target: (client: alice, room: room),
@@ -75,12 +58,12 @@ void main() {
       setActiveClient: never,
     );
 
-    expect(room.sent.map((c) => c['body']), ['hello']);
+    expect(bodies(room), ['hello']);
     expect(route?.roomid, '!a:example.org');
   });
 
   test('files go to the room that opens, never sent as events', () async {
-    final room = roomOf(alice, '!a:example.org');
+    final room = addRecordingRoom(alice, '!a:example.org');
 
     final route = await shareToTarget(
       target: (client: alice, room: room),
@@ -90,13 +73,15 @@ void main() {
     );
 
     expect(room.sent, isEmpty);
-    final arg = route?.$extra as ChatRouterInputArgument;
-    expect(arg.type, ChatRouterInputArgumentType.share);
-    expect((arg.data as List).map((f) => (f as MatrixFile).name), ['a.pdf']);
+    expect(
+      (route?.$extra as ChatRouterInputArgument).type,
+      ChatRouterInputArgumentType.share,
+    );
+    expect(fileNames(route), ['a.pdf']);
   });
 
   test('the account of the target is made active first', () async {
-    final room = roomOf(bob, '!b:other.org');
+    final room = addRecordingRoom(bob, '!b:other.org');
     final switched = <Client>[];
 
     await shareToTarget(
@@ -110,13 +95,15 @@ void main() {
     );
 
     expect(switched, [bob]);
-    expect(room.sent.map((c) => c['body']), ['hello']);
+    expect(bodies(room), ['hello']);
   });
+}
 
+void _concurrentShareTests() {
   test('a second text share arriving during the account switch of the first '
       'sends each text to its own room', () async {
-    final roomA = roomOf(bob, '!a:other.org');
-    final roomB = roomOf(alice, '!b:example.org');
+    final roomA = addRecordingRoom(bob, '!a:other.org');
+    final roomB = addRecordingRoom(alice, '!b:example.org');
     final switchDone = Completer<SetActiveClientState>();
 
     final first = shareToTarget(
@@ -134,14 +121,14 @@ void main() {
     switchDone.complete(SetActiveClientState.success);
     await Future.wait([first, second]);
 
-    expect(roomA.sent.map((c) => c['body']), ['first']);
-    expect(roomB.sent.map((c) => c['body']), ['second']);
+    expect(bodies(roomA), ['first']);
+    expect(bodies(roomB), ['second']);
   });
 
   test('a second file share during the account switch of the first keeps '
       'each file for its own room', () async {
-    final roomA = roomOf(bob, '!a:other.org');
-    final roomB = roomOf(alice, '!b:example.org');
+    final roomA = addRecordingRoom(bob, '!a:other.org');
+    final roomB = addRecordingRoom(alice, '!b:example.org');
     final switchDone = Completer<SetActiveClientState>();
 
     final first = shareToTarget(
@@ -159,16 +146,14 @@ void main() {
     switchDone.complete(SetActiveClientState.success);
     final firstRoute = await first;
 
-    List<String?> names(RoomRoute? r) =>
-        ((r?.$extra as ChatRouterInputArgument).data as List)
-            .map((f) => (f as MatrixFile).name)
-            .toList();
     expect(firstRoute?.roomid, '!a:other.org');
-    expect(names(firstRoute), ['first.pdf']);
+    expect(fileNames(firstRoute), ['first.pdf']);
     expect(second?.roomid, '!b:example.org');
-    expect(names(second), ['second.pdf']);
+    expect(fileNames(second), ['second.pdf']);
   });
+}
 
+void _failedSwitchTests() {
   for (final result in [
     SetActiveClientState.superseded,
     SetActiveClientState.unavailable,
@@ -176,7 +161,7 @@ void main() {
   ]) {
     test('account switch ends $result: nothing is sent to the target room, '
         'the share stays available', () async {
-      final room = roomOf(bob, '!b:other.org');
+      final room = addRecordingRoom(bob, '!b:other.org');
       final share = text('hello');
 
       final route = await shareToTarget(
@@ -194,7 +179,7 @@ void main() {
     test(
       'account switch ends $result: files are not handed to the room',
       () async {
-        final room = roomOf(bob, '!b:other.org');
+        final room = addRecordingRoom(bob, '!b:other.org');
         final share = file('a.pdf');
 
         final route = await shareToTarget(
@@ -211,7 +196,7 @@ void main() {
   }
 
   test('the switch throwing sends nothing to the target room', () async {
-    final room = roomOf(bob, '!b:other.org');
+    final room = addRecordingRoom(bob, '!b:other.org');
 
     Object? error;
     try {
@@ -229,34 +214,4 @@ void main() {
     // either a null route or a thrown error is acceptable, never a send
     expect(error == null || error is StateError, isTrue);
   });
-}
-
-class _RecordingRoom extends Room {
-  _RecordingRoom(String id, Client client)
-    : super(id: id, client: client, membership: Membership.join);
-
-  final sent = <Map<String, dynamic>>[];
-
-  @override
-  Future<String?> sendEvent(
-    Map<String, dynamic> content, {
-    String type = EventTypes.Message,
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    bool displayPendingEvent = true,
-  }) async {
-    sent.add(content);
-    return 'event';
-  }
-}
-
-class _Account extends Client {
-  _Account(this._id) : super('account-$_id', database: MockDatabase());
-  final String _id;
-
-  @override
-  String? get userID => _id;
 }

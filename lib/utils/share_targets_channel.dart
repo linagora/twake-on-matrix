@@ -80,6 +80,17 @@ class ShareTargetsChannel {
     }
   }
 
+  /// Takes the chats the user left out of the share sheet of iOS, where
+  /// nothing else does; Android drops them at the next [publish].
+  static Future<void> remove(List<String> ids) async {
+    if (!PlatformInfos.isIOS || ids.isEmpty) return;
+    try {
+      await _channel.invokeMethod('remove', ids);
+    } catch (e, s) {
+      Logs().e('Unable to remove share targets', e, s);
+    }
+  }
+
   /// The chat the user picked in the share sheet, handed over once.
   static Future<String?> takeShareTargetId() async {
     if (!PlatformInfos.isMobile) return null;
@@ -97,9 +108,31 @@ class ShareTargetsChannel {
   ) async {
     final client = clients.where((c) => c.userID == target.userId).firstOrNull;
     if (client == null) return null;
-    final url = target.avatarUrl?.getThumbnail(client, width: 126, height: 126);
-    if (url == null) return null;
-    final File file = await DefaultCacheManager().getSingleFile(url.toString());
+    final request = await avatarRequest(client, target.avatarUrl);
+    if (request == null) return null;
+    final File file = await DefaultCacheManager().getSingleFile(
+      request.url.toString(),
+      headers: request.headers,
+    );
     return file.path;
+  }
+
+  /// The authenticated thumbnail of [avatar]: the token goes in a header, to
+  /// the homeserver of [client] only (a content scanner may be elsewhere).
+  @visibleForTesting
+  static Future<({Uri url, Map<String, String> headers})?> avatarRequest(
+    Client client,
+    Uri? avatar,
+  ) async {
+    final url = await avatar?.getThumbnailUri(client, width: 126, height: 126);
+    if (url == null || url.host.isEmpty) return null;
+    final token = client.accessToken;
+    return (
+      url: url,
+      headers: {
+        if (token != null && url.origin == client.homeserver?.origin)
+          HttpHeaders.authorizationHeader: 'Bearer $token',
+      },
+    );
   }
 }

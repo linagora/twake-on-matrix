@@ -654,6 +654,19 @@ class MatrixState extends ConsumerState<Matrix>
         }
       }).cancel,
     );
+    if (PlatformInfos.isIOS) {
+      _subscriptions.keep(
+        name,
+        'leftShareTargets',
+        () => currentClient.onSync.stream
+            .listen(
+              (update) => ShareTargetsChannel.remove(
+                leftShareTargetIds(update, currentClient.userID),
+              ),
+            )
+            .cancel,
+      );
+    }
     if (PlatformInfos.isMacOS) {
       _subscriptions.keep(
         name,
@@ -1957,12 +1970,17 @@ class MatrixState extends ConsumerState<Matrix>
     final clients = accountClients
         .where((c) => c != loggedOut && c.isLogged())
         .toList();
-    final targets = pickShareTargets(clients, DateTime.now());
-    // Empty targets may only mean rooms still loading: iOS cannot publish its
-    // donations again, so only a logout takes them away there.
-    final clearAll =
-        clients.isEmpty ||
-        (PlatformInfos.isIOS ? loggedOut != null : targets.isEmpty);
+    final targets = pickShareTargets(
+      clients,
+      DateTime.now(),
+      activeClient: clientOrNull,
+    );
+    final clearAll = shouldClearShareTargets(
+      hasAccounts: clients.isNotEmpty,
+      hasTargets: targets.isNotEmpty,
+      loggedOut: loggedOut != null,
+      isIOS: PlatformInfos.isIOS,
+    );
     unawaited(
       clearAll
           ? ShareTargetsChannel.clear()

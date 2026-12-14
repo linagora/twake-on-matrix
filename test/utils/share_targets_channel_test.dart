@@ -135,4 +135,65 @@ void main() {
     await ShareTargetsChannel.publish([target('!old:x')], []);
     expect(methods(), ['publish', 'publish']);
   });
+
+  group('clear', () {
+    for (final ios in [false, true]) {
+      test('${ios ? 'iOS' : 'Android'} asks the platform to clear', () async {
+        PlatformInfos.isTestingForAndroid = !ios;
+        PlatformInfos.isTestingForIOS = ios;
+        addTearDown(() => PlatformInfos.isTestingForIOS = false);
+
+        await ShareTargetsChannel.clear();
+
+        expect(methods(), ['clear']);
+      });
+    }
+  });
+
+  group('remove (the chats the user left, iOS)', () {
+    setUp(() {
+      PlatformInfos.isTestingForAndroid = false;
+      PlatformInfos.isTestingForIOS = true;
+    });
+
+    tearDown(() => PlatformInfos.isTestingForIOS = false);
+
+    test('hands the ids to the platform', () async {
+      await ShareTargetsChannel.remove(['!a:x @a:example.org']);
+
+      expect(methods(), ['remove']);
+      expect(calls.single.arguments, ['!a:x @a:example.org']);
+    });
+
+    test('with nothing left, calls nothing', () async {
+      await ShareTargetsChannel.remove([]);
+
+      expect(calls, isEmpty);
+    });
+
+    test('a platform that throws is survived', () async {
+      answer = (_) => throw PlatformException(code: 'boom');
+
+      await ShareTargetsChannel.remove(['!a:x @a:example.org']);
+
+      expect(methods(), ['remove']);
+    });
+
+    test(
+      'publish does nothing: iOS offers the donations of the notifications',
+      () async {
+        await ShareTargetsChannel.publish([target('!a:x')], []);
+
+        expect(calls, isEmpty);
+      },
+    );
+  });
+
+  group('remove on Android', () {
+    test('calls nothing: the next publish drops the chats', () async {
+      await ShareTargetsChannel.remove(['!a:x @a:example.org']);
+
+      expect(calls, isEmpty);
+    });
+  });
 }

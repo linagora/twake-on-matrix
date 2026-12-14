@@ -3,6 +3,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/secure_storage.dart';
 import 'package:twake_chat/utils/share_targets.dart';
 import 'package:twake_chat/utils/share_targets_channel.dart';
 import 'package:twake_chat/utils/share_to_target.dart';
@@ -60,11 +61,14 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     List<SharedMediaFile> files,
     String? rawId,
   ) async {
-    Logs().d('ReceiveSharingIntentMixin::_processIncomingSharedFiles: $files');
+    Logs().d(
+      'ReceiveSharingIntentMixin::_processIncomingSharedFiles: ${files.length} files',
+    );
     if (files.isEmpty) return;
+    // The sharing plugin reports opened links too: app_links handles these.
+    if (isShortcutLink(files.first.path)) return;
     if (files.length == 1 &&
         (files.first.isAndroidText() || files.first.isIOSTextAndUrl())) {
-      Logs().d('Received text: ${files.first.path}');
       return _processIncomingSharedText(files.first.path, rawId);
     }
     final converted = await Future.wait(
@@ -82,26 +86,17 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// Straight to the chat picked in the system share sheet, else (or when
   /// nothing could be sent there) the picker, with this share kept.
   Future<void> _openShare(String? rawId, PendingShare share) async {
-    final target = resolveShareTarget(
-      rawId,
-      matrixState.accountClients,
-      matrixState.clientOrNull,
+    final target = await shareToPickedChat(
+      rawId: rawId,
+      share: share,
+      clients: matrixState.accountClients,
+      activeClient: matrixState.clientOrNull,
+      onRoomsPage: !TwakeApp.isCurrentPageIsNotRooms(),
+      hasAppPin: hasAppPin,
+      setActiveClient: matrixState.setActiveClient,
     );
-    if (target != null && !TwakeApp.isCurrentPageIsNotRooms()) {
-      try {
-        final route = await shareToTarget(
-          target: target,
-          share: share,
-          activeClient: matrixState.clientOrNull,
-          setActiveClient: matrixState.setActiveClient,
-        );
-        if (route != null) {
-          TwakeApp.router.go(route.location, extra: route.$extra);
-          return;
-        }
-      } catch (e, s) {
-        Logs().e('Unable to share to the chat picked', e, s);
-      }
+    if (target != null) {
+      return openTargetRoute(target, TwakeApp.router.go);
     }
     matrixState.shareContent = share.content;
     matrixState.shareContentList = share.files;
@@ -142,10 +137,28 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Future<void> _openShortcut(String link) async {
+    try {
+      final target = await routeOfShortcut(
+        rawId: shortcutLinkTargetId(link),
+        clients: matrixState.accountClients,
+        activeClient: matrixState.clientOrNull,
+        setActiveClient: matrixState.setActiveClient,
+      );
+      if (target != null) await openTargetRoute(target, TwakeApp.router.go);
+    } catch (e, s) {
+      Logs().e('Unable to open the chat of a launcher shortcut', e, s);
+    }
+  }
+
   void _processIncomingUris(String? text) {
     Logs().d("ReceiveSharingIntentMixin: _processIncomingUris: $text");
     if (text == null) return;
     if (_intentOpenApp(text)) {
+      return;
+    }
+    if (isShortcutLink(text)) {
+      unawaited(_openShortcut(text));
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
