@@ -2,14 +2,20 @@ import 'dart:async';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources/presence_datasource.dart';
+import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 
 class PresenceDatasourceImpl implements PresenceDatasource {
-  const PresenceDatasourceImpl(this._client);
+  PresenceDatasourceImpl(
+    this._client, {
+    this.recheckEvery = const Duration(seconds: 30),
+  });
 
-  static const _doNotDisturbField = 'app.twake.chat.do_not_disturb';
+  static const _doNotDisturbField = DoNotDisturbReader.field;
 
   final Client? _client;
+  final Duration recheckEvery;
+  DoNotDisturbReader? _reader;
 
   @override
   Stream<PersonPresence?> watchPresence(
@@ -19,13 +25,19 @@ class PresenceDatasourceImpl implements PresenceDatasource {
     final client = _client;
     if (client == null) return Stream.value(null);
     StreamSubscription<CachedPresence>? changes;
+    _DoNotDisturbAwareEmitter? emitter;
     late final StreamController<PersonPresence?> controller;
     controller = StreamController<PersonPresence?>(
       onListen: () {
         var hasChanged = false;
-        final emitter = _DoNotDisturbAwareEmitter(client, userId, controller);
+        final awareEmitter = emitter = _DoNotDisturbAwareEmitter(
+          _reader ??= DoNotDisturbReader(client),
+          userId,
+          controller,
+          recheckEvery,
+        );
         void addRead(CachedPresence presence) {
-          if (!hasChanged) emitter.add(presence);
+          if (!hasChanged) awareEmitter.add(presence);
         }
 
         // Listen before reading: a change that lands during the reads wins
@@ -33,7 +45,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
             .where((presence) => presence.userid == userId)
             .listen((presence) {
               hasChanged = true;
-              emitter.add(presence);
+              awareEmitter.add(presence, refresh: true);
             });
         _read(
           client,
@@ -42,7 +54,10 @@ class PresenceDatasourceImpl implements PresenceDatasource {
           readFromServer: readFromServer,
         ).catchError(controller.addError);
       },
-      onCancel: () => changes?.cancel(),
+      onCancel: () {
+        emitter?.dispose();
+        return changes?.cancel();
+      },
     );
     return controller.stream;
   }
@@ -143,30 +158,50 @@ class PresenceDatasourceImpl implements PresenceDatasource {
 }
 
 class _DoNotDisturbAwareEmitter {
-  _DoNotDisturbAwareEmitter(this._client, this._userId, this._controller);
+  _DoNotDisturbAwareEmitter(
+    this._reader,
+    this._userId,
+    this._controller,
+    this._recheckEvery,
+  );
 
-  final Client _client;
+  final DoNotDisturbReader _reader;
   final String _userId;
   final StreamController<PersonPresence?> _controller;
+  final Duration _recheckEvery;
   int _ticket = 0;
   PersonPresence? _shown;
+  Timer? _recheck;
 
-  void add(CachedPresence cached) {
+  void add(CachedPresence cached, {bool refresh = false}) {
     final ticket = ++_ticket;
+    _recheck?.cancel();
     final presence = PresenceDatasourceImpl.toPersonPresence(cached);
     final isAway = presence.status == PresenceStatus.away;
     if (!isAway || _shown?.status != PresenceStatus.doNotDisturb) {
       _show(presence);
     }
-    if (!isAway) return;
+    if (isAway) _resolve(ticket, presence, refresh: refresh);
+  }
+
+  void dispose() => _recheck?.cancel();
+
+  void _resolve(int ticket, PersonPresence presence, {required bool refresh}) {
     unawaited(
-      _isDoNotDisturb()
+      _reader
+          .isOn(_userId, refresh: refresh)
           .then((isOn) {
-            if (ticket != _ticket) return;
+            if (ticket != _ticket || _controller.isClosed) return;
             final next = isOn
                 ? presence.copyWith(status: PresenceStatus.doNotDisturb)
                 : presence;
             if (next != _shown) _show(next);
+            if (!isOn) {
+              _recheck = Timer(
+                _recheckEvery,
+                () => _resolve(ticket, presence, refresh: true),
+              );
+            }
           })
           .catchError(_controller.addError),
     );
@@ -175,18 +210,5 @@ class _DoNotDisturbAwareEmitter {
   void _show(PersonPresence presence) {
     _shown = presence;
     _controller.add(presence);
-  }
-
-  Future<bool> _isDoNotDisturb() async {
-    const field = PresenceDatasourceImpl._doNotDisturbField;
-    try {
-      final value = await _client.getProfileField(_userId, field);
-      return value[field] == true;
-    } on MatrixException {
-      return false;
-    } on Exception catch (e) {
-      Logs().w('Failed to read Do not disturb', e);
-      return false;
-    }
   }
 }
