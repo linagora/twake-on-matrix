@@ -136,21 +136,23 @@ void _showingTests() {
       expect(find.text('Refuse'), findsOneWidget);
     });
 
-    _test('the card goes away once the request is answered', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.emit(
+    for (final (name, after) in [
+      (
+        'the card goes away once the request is answered',
         AssistantConsent(requests: [request], answers: [_answerTo(request)]),
-      );
+      ),
+      (
+        'the card goes away when the request is withdrawn',
+        const AssistantConsent(),
+      ),
+    ]) {
+      _test(name, (harness) async {
+        await harness.emit(AssistantConsent(requests: [request]));
+        await harness.emit(after);
 
-      expect(find.byKey(_cardKey), findsNothing);
-    });
-
-    _test('the card goes away when the request is withdrawn', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.emit(const AssistantConsent());
-
-      expect(find.byKey(_cardKey), findsNothing);
-    });
+        expect(find.byKey(_cardKey), findsNothing);
+      });
+    }
 
     _test('two requests wait one after the other', (harness) async {
       final second = _request(
