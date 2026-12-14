@@ -10,10 +10,14 @@ import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.dart';
 import 'package:twake_chat/domain/call/usecases/ensure_call_ring_push_rule_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_banner.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_state.dart';
 import 'package:twake_chat/utils/android_call_screen.dart';
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
@@ -86,6 +90,12 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   /// screen stays there until it ends, so that the user can hang up.
   bool get _isUpdateForced => ref.read(forcedStoreUpdateProvider).value != null;
 
+  /// The band of a minimized call shows above the gate: opened again from
+  /// there, the call must be on screen to be hung up.
+  bool get _isBackFromBand =>
+      ref.read(callControllerProvider) is CallConnected &&
+      ref.read(miniCallControllerProvider) is! MiniCallShown;
+
   void _onResume() {
     _onState(ref.read(incomingCallControllerProvider));
     // A call may ring from a push while the app is in the background.
@@ -134,7 +144,7 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   void _onCallRoutesChanged() {
     // Read now: a call answered before the gate applies stays on screen, even
     // when the check ends before the next frame.
-    final wasForced = _isUpdateForced;
+    final wasForced = _isUpdateForced && !_isBackFromBand;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final isOpen = widget.callNavigatorKey.currentState?.canPop() ?? false;

@@ -1,6 +1,6 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/app_update/datasources/forced_update_switch_datasource.dart';
 import 'package:twake_chat/data/app_update/datasources/store_version_datasource.dart';
-import 'package:twake_chat/data/app_update/datasources_impl/forced_update_switch.dart';
 import 'package:twake_chat/domain/app_update/entities/installed_app.dart';
 import 'package:twake_chat/domain/app_update/entities/store_release.dart';
 import 'package:twake_chat/domain/app_update/repositories/app_update_repository.dart';
@@ -9,7 +9,7 @@ class AppUpdateRepositoryImpl implements AppUpdateRepository {
   const AppUpdateRepositoryImpl(this._datasource, this._switch);
 
   final StoreVersionDatasource _datasource;
-  final ForcedUpdateSwitch _switch;
+  final ForcedUpdateSwitchDatasource _switch;
 
   @override
   Future<InstalledApp> installedApp() =>

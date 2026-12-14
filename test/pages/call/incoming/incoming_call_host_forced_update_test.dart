@@ -16,6 +16,7 @@ import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_host.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -98,11 +99,16 @@ Future<_App> _pumpApp(
         locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        builder: (context, child) => IncomingCallHost(
-          navigatorKey: app.appKey,
-          callNavigatorKey: app.callsKey,
-          backButtonDispatcher: app.back,
-          child: child!,
+        // As the app does: the band of a minimized call above the host.
+        builder: (context, child) => MiniCallHost(
+          navigatorKey: app.callsKey,
+          appNavigatorKey: app.appKey,
+          child: IncomingCallHost(
+            navigatorKey: app.appKey,
+            callNavigatorKey: app.callsKey,
+            backButtonDispatcher: app.back,
+            child: child!,
+          ),
         ),
         home: const Scaffold(body: Text('the update gate or the app')),
       ),
@@ -311,6 +317,89 @@ void _afterTheCallTests() {
   });
 }
 
+final _band = find.byKey(const Key('mini-call'));
+final _anyCallScreen = find.byType(CallScreen, skipOffstage: false);
+
+/// A call answered from its banner, then minimized to the band.
+Future<_App> _pumpMinimizedCall(WidgetTester tester) async {
+  final app = await _pumpApp(tester, isForced: false);
+  app.repository.rings.add([_ring]);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('answer-call')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const Key('call-minimize')));
+  await tester.pumpAndSettle();
+  return app;
+}
+
+Future<void> _forceTheUpdate(WidgetTester tester, _App app) async {
+  app.forced = StoreUpdate(version: '3.1.0', openStore: () async {});
+  await app.checkAgain(tester);
+  await tester.pumpAndSettle();
+}
+
+void _minimizedCallTests() {
+  testWidgets('forced_aMinimizedCallOpenedFromItsBand_isVisibleToHangUp', (
+    tester,
+  ) async {
+    final app = await _pumpMinimizedCall(tester);
+    expect(_band, findsOneWidget);
+    await _forceTheUpdate(tester, app);
+    expect(_band, findsOneWidget, reason: 'the band shows over the gate');
+
+    await tester.tap(_band);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CallScreen), findsOneWidget, reason: 'not Offstage');
+    expect(_band, findsNothing);
+    _expectConnected(app);
+
+    app.callsKey.currentState!.pop();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('forced_aCallMinimizedAgain_leavesTheGateAndTheBand', (
+    tester,
+  ) async {
+    final app = await _pumpMinimizedCall(tester);
+    await _forceTheUpdate(tester, app);
+    await tester.tap(_band);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('call-minimize')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CallScreen), findsNothing);
+    expect(_band, findsOneWidget);
+    _expectConnected(app);
+  });
+
+  testWidgets('forced_aRingWhileTheCallIsMinimized_showsNothingOverTheGate', (
+    tester,
+  ) async {
+    final app = await _pumpMinimizedCall(tester);
+    final next = CallRing(
+      eventId: r'$ring2',
+      room: const CallRoom('!other:hs.test'),
+      senderId: '@bob:hs.test',
+      isVideo: false,
+      expiresAt: DateTime(2100),
+      roomName: 'Bob',
+      isDirect: true,
+    );
+    app.repository.rings.add([next]);
+    await tester.pumpAndSettle();
+    expect(_banner, findsOneWidget, reason: 'it shows before the gate');
+
+    await _forceTheUpdate(tester, app);
+
+    expect(_banner, findsNothing);
+    expect(_ringScreen, findsNothing);
+    expect(_anyCallScreen, findsNothing);
+    _expectConnected(app);
+  });
+}
+
 void main() {
   setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
   tearDown(GetIt.instance.reset);
@@ -318,4 +407,5 @@ void main() {
   _callInProgressTests();
   _answerRaceTests();
   _afterTheCallTests();
+  _minimizedCallTests();
 }
