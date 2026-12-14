@@ -35,31 +35,42 @@ class AssistantConsentContent {
   }) {
     if (stateKey != senderId) return const [];
     final answers = content['answers'];
-    if (answers is Map) {
-      return [
-        for (final MapEntry(:key, :value) in answers.entries)
-          if (key is String && value is Map && value['accepted'] is bool)
-            AssistantAnswer(
-              assistantId: key,
-              userId: senderId,
-              accepted: value['accepted'] as bool,
-              at: _answeredAt(value['ts'], sentAt),
-            ),
-      ];
-    }
+    return answers is Map
+        ? _entriesOf(answers, senderId, sentAt)
+        : _flatAnswerOf(content, senderId, sentAt);
+  }
+
+  List<AssistantAnswer> _entriesOf(
+    Map<Object?, Object?> answers,
+    String senderId,
+    DateTime sentAt,
+  ) => [
+    for (final MapEntry(:key, :value) in answers.entries)
+      if (key is String && value is Map && value['accepted'] is bool)
+        AssistantAnswer(
+          assistantId: key,
+          userId: senderId,
+          accepted: value['accepted'] as bool,
+          at: _answeredAt(value['ts'], sentAt),
+        ),
+  ];
+
+  List<AssistantAnswer> _flatAnswerOf(
+    Map<String, Object?> content,
+    String senderId,
+    DateTime sentAt,
+  ) {
     final assistantId = content['assistant_id'];
     final accepted = content['accepted'];
-    if (assistantId is String && accepted is bool) {
-      return [
-        AssistantAnswer(
-          assistantId: assistantId,
-          userId: senderId,
-          accepted: accepted,
-          at: sentAt,
-        ),
-      ];
-    }
-    return const [];
+    if (assistantId is! String || accepted is! bool) return const [];
+    return [
+      AssistantAnswer(
+        assistantId: assistantId,
+        userId: senderId,
+        accepted: accepted,
+        at: sentAt,
+      ),
+    ];
   }
 
   Map<String, Object?> answerContent({
