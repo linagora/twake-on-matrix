@@ -666,6 +666,17 @@ void main() {
 
       expect(await const RoomDraftStorage().read(_roomId), isNull);
     });
+
+    testWidgets('the server is not asked outside Android and iOS', (
+      tester,
+    ) async {
+      PlatformInfos.isTestingForIOS = false;
+      await openChat(tester);
+
+      expect(await chat(tester).sendMenuActions(), isEmpty);
+      expect(scheduled.supportChecks, 0);
+      await leaveTheApp(tester);
+    });
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (

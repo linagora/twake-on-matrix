@@ -10,11 +10,15 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   final cancelErrors = <String, ScheduledMessageException>{};
   ScheduledMessageException? sendNowError;
   bool supported = true;
+  int supportChecks = 0;
   Completer<void>? scheduleGate;
   List<ScheduledMessage> messages = const [];
 
   @override
-  Future<bool> isSupported() async => supported;
+  Future<bool> isSupported() async {
+    supportChecks++;
+    return supported;
+  }
 
   @override
   Future<List<ScheduledMessage>> list(String roomId) async {
