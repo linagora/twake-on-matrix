@@ -1935,7 +1935,11 @@ class ChatController extends ConsumerState<Chat>
           (replyEvent != null && ThreadRules.threadRootOf(replyEvent) != null),
       isEditing: editEventNotifier.value != null,
       isCommand: room!.isKnownCommand(sendController.text.trim()),
-      canSchedule: !isThread && !room!.encrypted && await _supportsScheduling(),
+      canSchedule:
+          PlatformInfos.isMobile &&
+          !isThread &&
+          !room!.encrypted &&
+          await _supportsScheduling(),
     );
   }
 
