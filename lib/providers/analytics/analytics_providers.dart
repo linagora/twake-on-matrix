@@ -119,9 +119,16 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
 
   /// Writes the answer; a write that fails throws, and the state goes back to
   /// what is stored. After a yes the settings snapshot is told, if the week
-  /// was not.
-  Future<void> answer({required bool granted, required String language}) async {
+  /// was not. [account] is who answered: once another account is active (a
+  /// retry tapped after a switch), the answer is dropped, it is not theirs.
+  Future<void> answer({
+    required bool granted,
+    required String language,
+    required String? account,
+  }) async {
     final service = await ref.read(analyticsServiceProvider.future);
+    if (!ref.mounted) return;
+    if (ref.read(activeMatrixClientProvider)?.userID != account) return;
     try {
       await service?.answer(granted: granted);
       if (granted) await reportSettingsSnapshot(language: language);

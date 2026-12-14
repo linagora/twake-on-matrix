@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 
@@ -42,10 +43,19 @@ class AnalyticsConsentTile extends ConsumerWidget {
       title: Text(l10n.analyticsUsageMeasurement),
       subtitle: Text(l10n.analyticsUsageMeasurementDescription),
       value: status.granted,
-      onChanged: (granted) => _answer(
-        context,
-        () => controller.answer(granted: granted, language: language),
-      ),
+      onChanged: (granted) {
+        final account = ref.read(activeMatrixClientProvider)?.userID;
+        unawaited(
+          _answer(
+            context,
+            () => controller.answer(
+              granted: granted,
+              language: language,
+              account: account,
+            ),
+          ),
+        );
+      },
     );
   }
 }

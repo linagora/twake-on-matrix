@@ -54,15 +54,30 @@ class ConsentHarness {
     ),
   );
   late final AnalyticsService service;
+  late ProviderContainer _container;
 
   List<Override> get overrides => [
-    activeMatrixClientProvider.overrideWithValue(_Account(userId)),
+    _active.overrideWith(() => _ActiveAccount(this)),
+    activeMatrixClientProvider.overrideWith(
+      (ref) => _Account(ref.watch(_active).userId),
+    ),
     displayPreferencesRepositoryProvider.overrideWithValue(preferences),
     analyticsServiceProvider.overrideWith((ref) async {
-      await service.start();
-      return service;
+      final account = ref.watch(_active);
+      await account.service.start();
+      return account.service;
     }),
   ];
+
+  /// Makes [other] the active account, as an account switch does: its client
+  /// and its service replace the ones of this harness. Once pumped only; the
+  /// other one can switch back in turn.
+  Future<void> switchTo(WidgetTester tester, ConsentHarness other) async {
+    final container = _container;
+    other._container = container;
+    container.read(_active.notifier).use(other);
+    await tester.pumpAndSettle();
+  }
 
   Future<void> pump(
     WidgetTester tester,
@@ -74,6 +89,7 @@ class ConsentHarness {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
+        key: ObjectKey(this),
         overrides: overrides,
         child: MaterialApp(
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
@@ -83,6 +99,9 @@ class ConsentHarness {
           home: home,
         ),
       ),
+    );
+    _container = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
     );
     await tester.pump();
   }
@@ -105,4 +124,20 @@ class _Account extends Fake implements Client {
 
   @override
   final String? userID;
+}
+
+/// The account in use, which [ConsentHarness.switchTo] changes during a test.
+final _active = NotifierProvider<_ActiveAccount, ConsentHarness>(
+  () => throw StateError('overridden by ConsentHarness.overrides'),
+);
+
+class _ActiveAccount extends Notifier<ConsentHarness> {
+  _ActiveAccount(this._first);
+
+  final ConsentHarness _first;
+
+  @override
+  ConsentHarness build() => _first;
+
+  void use(ConsentHarness account) => state = account;
 }

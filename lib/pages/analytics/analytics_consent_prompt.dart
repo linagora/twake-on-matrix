@@ -14,7 +14,8 @@ abstract final class AnalyticsConsentPrompt {
 
   static Future<void> afterFirstSync(BuildContext context) async {
     final container = ProviderScope.containerOf(context, listen: false);
-    if (!_asked.add(container.read(activeMatrixClientProvider)?.userID)) return;
+    final account = container.read(activeMatrixClientProvider)?.userID;
+    if (!_asked.add(account)) return;
     final controller = container.read(
       analyticsConsentControllerProvider.notifier,
     );
@@ -24,21 +25,24 @@ abstract final class AnalyticsConsentPrompt {
         context: context,
         builder: (_) => const _ConsentSheet(),
       );
-      await _answer(controller, granted, language);
+      if (granted != null) {
+        await _save(
+          () => controller.answer(
+            granted: granted,
+            language: language,
+            account: account,
+          ),
+        );
+      }
     }
     await controller.reportSettingsSnapshot(language: language);
   }
 
   /// Closed without a choice: nothing is stored, it is asked next run. A
   /// choice that cannot be saved is asked again next run too.
-  static Future<void> _answer(
-    AnalyticsConsentController controller,
-    bool? granted,
-    String language,
-  ) async {
-    if (granted == null) return;
+  static Future<void> _save(Future<void> Function() answer) async {
     try {
-      await controller.answer(granted: granted, language: language);
+      await answer();
     } catch (_) {
       // Nothing is stored: the user is asked again at the next run.
     }

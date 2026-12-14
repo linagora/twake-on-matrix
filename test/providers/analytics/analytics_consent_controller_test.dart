@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/local/personalization/display_preferences_repository.provider.dart';
 import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 import 'package:twake_chat/domain/analytics/analytics_service.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_consent_state.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
@@ -14,6 +16,14 @@ import '../../domain/analytics/support/analytics_fakes.dart';
 import '../personalization/fake_display_preferences_repository.dart';
 
 final _now = DateTime.utc(2026, 12, 10, 9);
+const _user = '@me:example.com';
+
+class _Account extends Fake implements Client {
+  _Account(this.userID);
+
+  @override
+  final String? userID;
+}
 
 AnalyticsConsent _answered({required bool granted}) =>
     AnalyticsConsent(granted: granted, at: _now);
@@ -38,6 +48,7 @@ class _Harness {
     container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
+        activeMatrixClientProvider.overrideWithValue(_Account(_user)),
         displayPreferencesRepositoryProvider.overrideWithValue(preferences),
         analyticsServiceProvider.overrideWith((ref) async {
           await service.start();
@@ -61,7 +72,7 @@ class _Harness {
       container.read(analyticsConsentControllerProvider.future);
 
   Future<void> answer({required bool granted}) =>
-      controller.answer(granted: granted, language: 'fr');
+      controller.answer(granted: granted, language: 'fr', account: _user);
 
   /// The answer, whatever its failure: the caller of the screen ignores it.
   Future<void> answerIgnoringFailure({required bool granted}) =>
