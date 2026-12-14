@@ -38,15 +38,15 @@ class _Source implements AssistantAnswerSource {
   final gates = <Completer<void>>[];
 
   @override
-  Future<void> send({
+  Future<({Future<void> sent})> send({
     required String roomId,
     required String text,
     required String transactionId,
-  }) {
+  }) async {
     sent.add(text);
     final gate = Completer<void>();
     gates.add(gate);
-    return gate.future;
+    return (sent: gate.future);
   }
 }
 

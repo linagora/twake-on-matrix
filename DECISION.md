@@ -299,12 +299,10 @@ with the camera off:
 - the button opens the screen before the call; « Start Call » joins it;
 - in the call: one tile per device, with its avatar, its name, « Microphone
   off » and a ring while it speaks; a microphone button and « Leave the call »;
-- leaving the screen leaves the call: no call keeps running without a screen
-  that shows it.
+- leaving the screen minimizes the call (D47).
 
-Not yet: the camera and the videos, the speaker and device choice, a call
-that goes on in a small window, the number of people already in a call on
-the button.
+Not yet: the camera and the videos, the speaker and device choice, the number
+of people already in a call on the button.
 
 Joining a call writes the state event `org.matrix.msc3401.call.member`
 (decided by Johann, 2026-11-10):
@@ -1140,6 +1138,64 @@ now reads the Markdown of a message as the web client does:
 - headings are only the lines that start with `#`;
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
+
+## D47. A call goes on in a band while the user leaves its screen (decided by Johann, 2026-12-03; replaces « leaving the screen leaves the call » of D15)
+
+Testers could not reduce a call: leaving its screen left it. Johann decided on
+2026-12-03 that a running call can be minimized, as the band of Twake Space
+Chat on a phone (its D571).
+
+- **Minimize**: the arrow at the top left of a connected call, system Back,
+  or the screen closed by a navigation. The call goes on: its audio, its
+  camera and its connection.
+- **Band**: above the app, which it pushes down, on every screen: the name of
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
+- **Before the call is connected**, leaving the screen still leaves it: a
+  joining call has nothing to show in the band.
+- **Another call**: « Start Call » in another chat leaves the minimized call
+  first, as « Answer » does (D21).
+- **Not done**: picture-in-picture outside the app, and a call that goes on
+  when the app is in the background on Android (a foreground service), as
+  before this change. The band shows no duration, and keeps the name the
+  chat had when the call was minimized.
+
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11; numbering 2026-12-14)
+
+On iOS and Android, when the public store (App Store, Play Store) has a version
+whose `major.minor` is higher than the installed one, the app is replaced by a
+full screen « Update required » whose one button opens the store
+(`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
+app comes back to the foreground, and the store is asked at most once an hour.
+A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
+reached, nor web and desktop. Nor is the app blocked when the OS of the device
+is too old for the store build (iOS only, from the `minimumOsVersion` of the
+App Store lookup: the Play page gives no minimum, so an Android device below a
+raised minSdk stays blocked until its server turns the switch off), or
+when the app did not come from the store (the APK of a GitHub release, a
+TestFlight build). Nothing rings over that screen, but a call already open stays
+on it until it ends, so that the user can hang up, and the band of a minimized
+call (D47) still opens it. A call answered from its
+notification while the app is blocked is not joined.
+
+The homeserver turns the block off for its users with
+`"app.twake.chat": { "enable_forced_update": false }` in its
+`/.well-known/matrix/client`, read again before each block (cached 5 minutes):
+for a store version that must not be installed, or for an organisation whose
+MDM decides when the app is updated. Absent, or a server that never answered,
+means on.
+
+A patch release holds fixes only: a `feat` bumps the middle number, and
+`scripts/ci/check-semver-bump.sh` refuses a smaller bump. So each release with a
+feature blocks the older installs until they are updated. That is the aim: all
+the devices of the users must handle what a feature sends. With threads, a
+device still on the older version would have had problems. Publish such a version
+at 100 %: a staged or phased rollout announces it to users the store does not
+offer it to yet.
 
 ## D62. Do not disturb is a moon in the presence badge (proposed 2026-12-14, following Twake Space Chat D650 and D792; completes D25)
 

@@ -11,6 +11,25 @@ env:
   FLUTTER_VERSION: 3.47.8
 
 jobs:
+  check_version:
+    name: Check version bump
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # A version already tagged is released: only a new one is checked.
+      - name: Check the version of pubspec.yaml
+        run: |
+          version=$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::notice::v$version is already tagged, nothing to check"
+          else
+            ./scripts/ci/check-semver-bump.sh "$version" HEAD
+          fi
+
   code_analyze:
     name: Analyze code
     runs-on: ubuntu-latest

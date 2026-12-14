@@ -54,12 +54,19 @@ void main() {
     FakeMatrixApi.calledEndpoints.clear();
   });
 
-  Future<void> forward() => useCase.execute(
-    messages: [
-      {'msgtype': MessageTypes.Text, 'body': 'secret'},
-    ],
-    roomIds: [_roomId],
-  );
+  // A forward completes once shown: the server gets it afterwards.
+  Future<void> forward() async {
+    final Future<Event> sent = room.client.onTimelineEvent.stream.firstWhere(
+      (event) => event.roomId == _roomId && event.status.isSent,
+    );
+    await useCase.execute(
+      messages: [
+        {'msgtype': MessageTypes.Text, 'body': 'secret'},
+      ],
+      roomIds: [_roomId],
+    );
+    await sent;
+  }
 
   Event received(String type, Map<String, Object?> content) => Event(
     type: type,
