@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/open_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/pages/saved_messages/open_saved_messages_controller.dart';
 import 'package:twake_chat/pages/saved_messages/open_saved_messages_state.dart';
+
+import '../../providers/fake_active_account.dart';
 
 class _FakeOpenSavedMessagesRoomUseCase extends Fake
     implements OpenSavedMessagesRoomUseCase {
@@ -22,6 +25,13 @@ class _FakeOpenSavedMessagesRoomUseCase extends Fake
   }
 }
 
+class _FakeClient extends Fake implements Client {
+  _FakeClient(this.userID);
+
+  @override
+  final String? userID;
+}
+
 void main() {
   late _FakeOpenSavedMessagesRoomUseCase useCase;
   late ProviderContainer container;
@@ -33,6 +43,7 @@ void main() {
       retry: (_, _) => null,
       overrides: [
         openSavedMessagesRoomUseCaseProvider.overrideWithValue(useCase),
+        ...activeAccountOverridesFollowing(),
       ],
     );
     states = [];
@@ -109,5 +120,20 @@ void main() {
 
     // Assert
     expect(useCase.opens, hasLength(2));
+  });
+
+  test('open_whenTheAccountChangesMeanwhile_doesNotOpenTheRoom', () async {
+    // Arrange
+    final account = container.read(fakeActiveAccountProvider.notifier)
+      ..set(_FakeClient('@alice:server'));
+
+    // Act
+    final opening = controller().open(name: 'Saved');
+    account.set(_FakeClient('@bob:server'));
+    useCase.opens.single.complete('!saved:server');
+    await opening;
+
+    // Assert
+    expect(states.last, const OpenSavedMessagesState.idle());
   });
 }
