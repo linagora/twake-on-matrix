@@ -227,6 +227,34 @@ void main() {
       expect(_server.callsTo(overrideRule), hasLength(1));
     });
 
+    test('lets « @room » ring again when « Suppress @room » is on', () async {
+      const suppressActions = ServerRoute.put(
+        'pushrules/global/override/'
+        'app.twake.chat.suppress_room_mention.$teamRoomId/actions',
+      );
+
+      await _datasource.notifyEveryMessage(teamRoomId);
+
+      expect(_server.callsTo(suppressActions).single.body, {
+        'actions': [
+          'notify',
+          {'set_tweak': 'sound', 'value': 'default'},
+        ],
+      });
+    });
+
+    test('succeeds when « Suppress @room » is off', () async {
+      _server.fail(
+        const ServerRoute.put(
+          'pushrules/global/override/'
+          'app.twake.chat.suppress_room_mention.$teamRoomId/actions',
+        ),
+        ServerError.notFound,
+      );
+
+      await _datasource.notifyEveryMessage(teamRoomId);
+    });
+
     test('asks the server even when the room shows « notify » here', () async {
       await _account.receiveRoomState(const []);
       expect(

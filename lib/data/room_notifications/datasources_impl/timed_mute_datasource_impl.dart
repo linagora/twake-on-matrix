@@ -6,6 +6,12 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   static const prefsType = 'app.twake.chat.room_notification_prefs';
   static const _muteUntilKey = 'mute_until';
+  static const _suppressRoomMentionRulePrefix =
+      'app.twake.chat.suppress_room_mention.';
+  static const _notifyWithSound = [
+    'notify',
+    {'set_tweak': 'sound', 'value': 'default'},
+  ];
 
   final Client _client;
 
@@ -45,11 +51,23 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
     // The server, not the local level: an optimistic echo may already show
     // « notify » while its request is still pending.
     for (final kind in [PushRuleKind.override, PushRuleKind.room]) {
-      try {
-        await _client.deletePushRule(kind, roomId);
-      } on MatrixException catch (e) {
-        if (e.error != MatrixError.M_NOT_FOUND) rethrow;
-      }
+      await _unlessNotFound(() => _client.deletePushRule(kind, roomId));
+    }
+    // « Suppress @room » keeps its own rule, whose actions follow the level.
+    await _unlessNotFound(
+      () => _client.setPushRuleActions(
+        PushRuleKind.override,
+        '$_suppressRoomMentionRulePrefix$roomId',
+        _notifyWithSound,
+      ),
+    );
+  }
+
+  static Future<void> _unlessNotFound(Future<void> Function() request) async {
+    try {
+      await request();
+    } on MatrixException catch (e) {
+      if (e.error != MatrixError.M_NOT_FOUND) rethrow;
     }
   }
 
