@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/domain/room_notifications/exceptions/expired_mutes_not_lifted_exception.dart';
 import 'package:twake_chat/domain/room_notifications/repositories/timed_mute_repository.dart';
 import 'package:twake_chat/domain/room_notifications/usecases/lift_expired_mutes_usecase.dart';
 
@@ -60,17 +61,27 @@ void main() {
     },
   );
 
-  test('keeps the end of a room whose level could not be saved', () async {
-    final repository = _FakeTimedMuteRepository({
-      '!down:x': _now.subtract(const Duration(minutes: 2)),
-      '!past:x': _now.subtract(const Duration(minutes: 1)),
-    })..failingRoomId = '!down:x';
+  test(
+    'lifts the other rooms, then reports the one it could not lift',
+    () async {
+      final repository = _FakeTimedMuteRepository({
+        '!down:x': _now.subtract(const Duration(minutes: 2)),
+        '!past:x': _now.subtract(const Duration(minutes: 1)),
+      })..failingRoomId = '!down:x';
 
-    final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
-
-    expect(lifted, ['!past:x']);
-    expect(repository.ends.keys, ['!down:x']);
-  });
+      await expectLater(
+        LiftExpiredMutesUseCase(repository).execute(_now),
+        throwsA(
+          isA<ExpiredMutesNotLiftedException>().having(
+            (e) => e.causes.keys,
+            'rooms',
+            ['!down:x'],
+          ),
+        ),
+      );
+      expect(repository.ends.keys, ['!down:x']);
+    },
+  );
 
   test('skips a room another client renewed meanwhile', () async {
     final renewed = _now.add(const Duration(hours: 1));

@@ -93,18 +93,14 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
     try {
       final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
         future: () async {
+          // The end goes first: if it stays, a later lift would undo this choice.
+          await clearMuteEnd.execute(room.id);
           if (muteNotifier.value == PushRuleState.notify) {
             await room.changePushRuleState(PushRuleState.mentionsOnly);
             muteNotifier.value = PushRuleState.mentionsOnly;
           } else {
             await room.changePushRuleState(PushRuleState.notify);
             muteNotifier.value = PushRuleState.notify;
-          }
-          try {
-            await clearMuteEnd.execute(room.id);
-          } catch (e, s) {
-            // The level is saved: a stale end must not report it failed.
-            Logs().e('ChatDetailsController::onToggleNotification', e, s);
           }
         },
       );
