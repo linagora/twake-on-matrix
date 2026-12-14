@@ -170,7 +170,15 @@ void main() {
   setUpAll(
     () => VisibilityDetectorController.instance.updateInterval = Duration.zero,
   );
+  _blankListWhileAccountData();
+  _roomsReplaceLoading();
+  _remountShowsRooms();
+  _roomsStillLoading();
+  _failedReadNoWelcome();
+  _noChatWelcome();
+}
 
+void _blankListWhileAccountData() {
   testWidgets('rooms loaded but the account data still loading: the list '
       'shows its loading state, not a blank list', (tester) async {
     final screen = await _pump(tester);
@@ -183,7 +191,9 @@ void main() {
     expect(find.byType(ChatListItem), findsNothing);
     expect(find.textContaining("Let's start a chat"), findsNothing);
   });
+}
 
+void _roomsReplaceLoading() {
   testWidgets('once the account data is also loaded, the rooms replace the '
       'loading state', (tester) async {
     final screen = await _pump(tester);
@@ -199,7 +209,9 @@ void main() {
     expect(find.byType(ChatListSkeleton), findsNothing);
     expect(find.byType(ChatListItem), findsWidgets);
   });
+}
 
+void _remountShowsRooms() {
   testWidgets('a list mounted again once the rooms and the account data are '
       'loaded shows the rooms at once, never the skeleton', (tester) async {
     final screen = await _pump(tester);
@@ -222,7 +234,9 @@ void main() {
     expect(find.byType(ChatListSkeleton), findsNothing);
     expect(find.byType(ChatListItem), findsWidgets);
   });
+}
 
+void _roomsStillLoading() {
   testWidgets('account data loaded but the rooms still loading: the list '
       'keeps its loading state', (tester) async {
     final screen = await _pump(tester);
@@ -233,7 +247,9 @@ void main() {
     expect(find.byType(ChatListSkeleton), findsOneWidget);
     expect(find.textContaining("Let's start a chat"), findsNothing);
   });
+}
 
+void _failedReadNoWelcome() {
   testWidgets('an account that synced never sees the "start a chat" welcome '
       'when reading its rooms failed', (tester) async {
     final screen = await _pump(tester);
@@ -256,7 +272,9 @@ void main() {
         .isNotEmpty;
     expect(staysLoading || saysError, isTrue);
   });
+}
 
+void _noChatWelcome() {
   testWidgets('guard: an account with really no chat, fully loaded, gets '
       'the welcome', (tester) async {
     final screen = await _pump(tester);
