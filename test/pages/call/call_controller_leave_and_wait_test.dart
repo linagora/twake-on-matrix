@@ -83,26 +83,6 @@ void main() {
     expect(repository.calls, contains('leave !room'));
   });
 
-  test('leaveAndWait_whenTheLeaveNeverAnswers_completesAfterTenSeconds', () {
-    fakeAsync((async) {
-      // Arrange
-      controller().join('!room', isVideo: false);
-      async.flushMicrotasks();
-      repository.leaveGate = Completer<void>();
-      var done = false;
-
-      // Act
-      controller().leaveAndWait().then((_) => done = true);
-      async.elapse(const Duration(seconds: 9));
-      final doneAfterNineSeconds = done;
-      async.elapse(const Duration(seconds: 2));
-
-      // Assert
-      expect(doneAfterNineSeconds, isFalse);
-      expect(done, isTrue);
-    });
-  });
-
   test('leaveAndWait_whileTheCallConnects_waitsForTheJoinToEnd', () async {
     // Arrange
     final gate = repository.connectGate = Completer<void>();
@@ -122,26 +102,6 @@ void main() {
     expect(state(), isA<CallIdle>());
     expect(repository.calls.last, 'disconnect');
     expect(repository.calls, isNot(contains('join !room video=false')));
-  });
-
-  test('leaveAndWait_whileTheCallConnectsForever_completesAfterTenSeconds', () {
-    fakeAsync((async) {
-      // Arrange
-      repository.connectGate = Completer<void>();
-      controller().join('!room', isVideo: false);
-      async.flushMicrotasks();
-      var done = false;
-
-      // Act
-      controller().leaveAndWait().then((_) => done = true);
-      async.elapse(const Duration(seconds: 9));
-      final doneAfterNineSeconds = done;
-      async.elapse(const Duration(seconds: 2));
-
-      // Assert
-      expect(doneAfterNineSeconds, isFalse);
-      expect(done, isTrue);
-    });
   });
 
   test('leaveAndWait_whileAHangUpIsInProgress_waitsForIt', () async {
@@ -167,25 +127,53 @@ void main() {
     );
   });
 
-  test('leaveAndWait_whileAHangUpNeverAnswers_completesAfterTenSeconds', () {
-    fakeAsync((async) {
-      // Arrange
-      controller().join('!room', isVideo: false);
-      async.flushMicrotasks();
-      repository.leaveGate = Completer<void>();
-      controller().leave();
-      async.flushMicrotasks();
-      var done = false;
+  /// Each case sets up a different way for the logout to be left waiting.
+  final neverAnsweringCases = <(String, void Function(FakeAsync))>[
+    (
+      'leaveAndWait_whenTheLeaveNeverAnswers_completesAfterTenSeconds',
+      (async) {
+        controller().join('!room', isVideo: false);
+        async.flushMicrotasks();
+        repository.leaveGate = Completer<void>();
+      },
+    ),
+    (
+      'leaveAndWait_whileTheCallConnectsForever_completesAfterTenSeconds',
+      (async) {
+        repository.connectGate = Completer<void>();
+        controller().join('!room', isVideo: false);
+        async.flushMicrotasks();
+      },
+    ),
+    (
+      'leaveAndWait_whileAHangUpNeverAnswers_completesAfterTenSeconds',
+      (async) {
+        controller().join('!room', isVideo: false);
+        async.flushMicrotasks();
+        repository.leaveGate = Completer<void>();
+        controller().leave();
+        async.flushMicrotasks();
+      },
+    ),
+  ];
 
-      // Act
-      controller().leaveAndWait().then((_) => done = true);
-      async.elapse(const Duration(seconds: 9));
-      final doneAfterNineSeconds = done;
-      async.elapse(const Duration(seconds: 2));
+  for (final (name, arrange) in neverAnsweringCases) {
+    test(name, () {
+      fakeAsync((async) {
+        // Arrange
+        arrange(async);
+        var done = false;
 
-      // Assert
-      expect(doneAfterNineSeconds, isFalse);
-      expect(done, isTrue);
+        // Act
+        controller().leaveAndWait().then((_) => done = true);
+        async.elapse(const Duration(seconds: 9));
+        final doneAfterNineSeconds = done;
+        async.elapse(const Duration(seconds: 2));
+
+        // Assert
+        expect(doneAfterNineSeconds, isFalse);
+        expect(done, isTrue);
+      });
     });
-  });
+  }
 }
