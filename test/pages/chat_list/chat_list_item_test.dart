@@ -793,6 +793,18 @@ void main() {
 
       expect(shownBadge(tester), AvatarKindBadge.broadcast);
     });
+
+    testWidgets('build_whenWebVoiceRoom_showsVoiceBadge', (tester) async {
+      final room = buildRoom(name: 'Team');
+      when(room.isDirectChat).thenReturn(false);
+      when(room.joinRules).thenReturn(JoinRules.public);
+      makeFeed(room, type: 'app.twake.chat.voice_room');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.voice);
+    });
   });
 
   group('file preview', () {

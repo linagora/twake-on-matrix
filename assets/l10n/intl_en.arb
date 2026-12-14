@@ -2920,6 +2920,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
+    "type": "text",
+    "placeholders": {}
+  },
   "publicGroupJoinFailed": "This group could not be joined.",
   "@publicGroupJoinFailed": {
     "type": "text",

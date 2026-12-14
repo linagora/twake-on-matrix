@@ -165,12 +165,26 @@ void main() {
     expect((state() as CallConnected).participants, everyone);
   });
 
+  test('join_whenAskedForVideoInAVoiceRoom_keepsTheEarpiece', () async {
+    repository.roomInfo = const CallRoomInfo(
+      isEncrypted: false,
+      isDirect: false,
+      canJoin: true,
+      isVoiceRoom: true,
+    );
+
+    await controller().join('!voice', isVideo: true);
+
+    expect((state() as CallConnected).isSpeakerOn, isFalse);
+  });
+
   test('onParticipants_whenTheOtherLeavesADirectCall_leaves', () async {
     // Arrange
     repository.roomInfo = const CallRoomInfo(
       isEncrypted: false,
       isDirect: true,
       canJoin: true,
+      isVoiceRoom: false,
     );
     await controller().join('!dm', isVideo: false);
     repository.participants.add([
@@ -217,6 +231,7 @@ void main() {
       isEncrypted: false,
       isDirect: true,
       canJoin: true,
+      isVoiceRoom: false,
     );
 
     test('aDirectCallStillAlone_endsAsDeclined', () async {
@@ -438,6 +453,7 @@ void main() {
         isEncrypted: false,
         isDirect: true,
         canJoin: true,
+        isVoiceRoom: false,
       );
       await controller().join('!dm', isVideo: false);
       repository.participants.add([
@@ -550,6 +566,7 @@ void main() {
       isEncrypted: true,
       isDirect: false,
       canJoin: true,
+      isVoiceRoom: false,
     );
     await controller().join('!room', isVideo: false);
 

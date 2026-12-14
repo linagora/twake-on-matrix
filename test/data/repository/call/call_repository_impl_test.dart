@@ -39,8 +39,12 @@ class _FakeRtc implements MatrixRtcDatasource {
   Stream<void> watchRoomEncrypted(CallRoom room) => const Stream.empty();
 
   @override
-  CallRoomInfo getRoomInfo(CallRoom room) =>
-      const CallRoomInfo(isEncrypted: false, isDirect: true, canJoin: true);
+  CallRoomInfo getRoomInfo(CallRoom room) => const CallRoomInfo(
+    isEncrypted: false,
+    isDirect: true,
+    canJoin: true,
+    isVoiceRoom: false,
+  );
 
   @override
   ({String? displayName, Uri? avatarUrl}) getMemberProfile(

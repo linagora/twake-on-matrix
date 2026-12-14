@@ -139,7 +139,7 @@ class CallController extends _$CallController {
     state = CallState.connected(
       roomId: roomId,
       isDirect: room.isDirect,
-      isSpeakerOn: isVideo,
+      isSpeakerOn: isVideo && !room.isVoiceRoom,
     );
     _participants = ref
         .read(watchCallParticipantsUseCaseProvider)

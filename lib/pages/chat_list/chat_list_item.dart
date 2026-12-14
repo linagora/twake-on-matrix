@@ -268,6 +268,7 @@ class _ChatListAvatar extends StatelessWidget {
     if (room.isDirectChat) return null;
     if (room.isSpace) return AvatarKindBadge.space;
     if (room.isFeed) return AvatarKindBadge.broadcast;
+    if (room.isVoiceRoom) return AvatarKindBadge.voice;
     return room.joinRules == JoinRules.public
         ? AvatarKindBadge.public
         : AvatarKindBadge.people;

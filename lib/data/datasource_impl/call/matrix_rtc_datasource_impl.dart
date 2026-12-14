@@ -9,6 +9,7 @@ import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_media_keys.dart';
 import 'package:twake_chat/data/datasource_impl/call/outgoing_calls.dart';
 import 'package:twake_chat/data/model/call/call_member_content.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/data/model/call/sfu_token_request.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
@@ -116,6 +117,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
       isEncrypted: room.encrypted,
       isDirect: room.isDirectChat,
       canJoin: room.canChangeStateEvent(memberEventType),
+      isVoiceRoom: room.isVoiceRoom,
     );
   }
 
