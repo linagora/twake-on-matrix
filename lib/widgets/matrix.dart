@@ -1,4 +1,8 @@
+import 'package:twake_chat/data/presence/datasources_impl/presence_datasource_impl.dart';
+import 'package:twake_chat/data/presence/repositories/presence_repository_impl.dart';
+import 'package:twake_chat/domain/presence/usecases/publish_do_not_disturb_usecase.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
 import 'package:twake_chat/utils/dock_badge.dart';
@@ -663,6 +667,15 @@ class MatrixState extends ConsumerState<Matrix>
             .cancel,
       );
     }
+    _subscriptions.keep(name, 'doNotDisturb', () {
+      final publisher = DoNotDisturbPublisher(
+        currentClient,
+        PublishDoNotDisturbUseCase(
+          PresenceRepositoryImpl(PresenceDatasourceImpl(currentClient)),
+        ),
+      )..start();
+      return publisher.cancel;
+    });
     _subscriptions.keep(
       name,
       'uiaRequest',

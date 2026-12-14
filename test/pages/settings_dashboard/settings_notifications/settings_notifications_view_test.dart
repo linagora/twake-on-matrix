@@ -5,10 +5,6 @@ import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
-import 'package:twake_chat/domain/presence/entities/person_presence.dart';
-import 'package:twake_chat/domain/presence/repositories/presence_repository.dart';
-import 'package:twake_chat/domain/presence/usecases/publish_do_not_disturb_usecase.dart';
-import 'package:twake_chat/domain/presence/usecases/publish_do_not_disturb_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_notifications/settings_notifications.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_notifications/settings_notifications_view.dart';
@@ -27,27 +23,10 @@ class _FakeClient extends Fake implements Client {
       CachedStreamController();
 
   final List<bool> muteCalls = [];
-  bool muteFails = false;
 
   @override
-  Future<void> setMuteAllPushNotifications(bool muted) async {
-    if (muteFails) throw Exception('server refused');
-    muteCalls.add(muted);
-  }
-}
-
-class _FakePresenceRepository implements PresenceRepository {
-  final published = <bool>[];
-
-  @override
-  Stream<PersonPresence?> watchPresence(
-    String userId, {
-    required bool readFromServer,
-  }) => const Stream.empty();
-
-  @override
-  Future<void> publishDoNotDisturb({required bool isOn}) async =>
-      published.add(isOn);
+  Future<void> setMuteAllPushNotifications(bool muted) async =>
+      muteCalls.add(muted);
 }
 
 class _FakeController extends Fake implements SettingsNotificationsController {
@@ -60,32 +39,20 @@ class _FakeController extends Fake implements SettingsNotificationsController {
 }
 
 void main() {
-  late _FakePresenceRepository presenceRepository;
-
-  setUp(() {
-    presenceRepository = _FakePresenceRepository();
-    GetIt.instance.registerSingleton(ResponsiveUtils());
-  });
+  setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
 
   tearDown(() => GetIt.instance.reset());
 
   Future<_FakeClient> pumpView(
     WidgetTester tester, {
     required bool muted,
-    bool muteFails = false,
     Locale locale = const Locale('en'),
   }) async {
-    final client = _FakeClient(allPushNotificationsMuted: muted)
-      ..muteFails = muteFails;
+    final client = _FakeClient(allPushNotificationsMuted: muted);
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
-        overrides: [
-          matrixClientProvider.overrideWithValue(client),
-          publishDoNotDisturbUseCaseProvider.overrideWithValue(
-            PublishDoNotDisturbUseCase(presenceRepository),
-          ),
-        ],
+        overrides: [matrixClientProvider.overrideWithValue(client)],
         child: MaterialApp(
           navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
@@ -152,16 +119,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(client.muteCalls, [!muted]);
-      expect(presenceRepository.published, [!muted]);
     });
   }
-
-  testWidgets('a refused mute publishes nothing', (tester) async {
-    await pumpView(tester, muted: false, muteFails: true);
-
-    await tester.tap(masterSwitchFinder());
-    await tester.pumpAndSettle();
-
-    expect(presenceRepository.published, isEmpty);
-  });
 }
