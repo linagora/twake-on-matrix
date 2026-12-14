@@ -677,6 +677,20 @@ void main() {
       expect(scheduled.supportChecks, 0);
       await leaveTheApp(tester);
     });
+
+    testWidgets('a second long press while the server is being asked opens no '
+        'second menu', (tester) async {
+      scheduled.supportGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      final first = chat(tester).sendMenuActions();
+      expect(await chat(tester).sendMenuActions(), isEmpty);
+      scheduled.supportGate!.complete();
+
+      expect(await first, contains(SendMenuAction.scheduleMessage));
+      await leaveTheApp(tester);
+    });
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (

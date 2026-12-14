@@ -1927,7 +1927,19 @@ class ChatController extends ConsumerState<Chat>
 
   void onInputBarSubmitted() => _submitInput();
 
+  var _isLoadingSendMenu = false;
+
   Future<List<SendMenuAction>> sendMenuActions() async {
+    if (_isLoadingSendMenu) return const [];
+    _isLoadingSendMenu = true;
+    try {
+      return await _offeredSendMenuActions();
+    } finally {
+      _isLoadingSendMenu = false;
+    }
+  }
+
+  Future<List<SendMenuAction>> _offeredSendMenuActions() async {
     final replyEvent = replyEventNotifier.value;
     return SendMenuAction.offeredFor(
       isThreadReply:

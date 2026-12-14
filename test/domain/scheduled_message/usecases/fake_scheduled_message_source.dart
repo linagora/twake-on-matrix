@@ -12,11 +12,13 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   bool supported = true;
   int supportChecks = 0;
   Completer<void>? scheduleGate;
+  Completer<void>? supportGate;
   List<ScheduledMessage> messages = const [];
 
   @override
   Future<bool> isSupported() async {
     supportChecks++;
+    await supportGate?.future;
     return supported;
   }
 
