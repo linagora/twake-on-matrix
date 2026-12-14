@@ -71,8 +71,8 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
           forwardToken: forwardToken,
           backwardToken: backwardToken,
         );
-        forwardToken = expandResult.forward?.end;
-        backwardToken = expandResult.backward?.end;
+        forwardToken = _nextToken(forwardToken, expandResult.forward?.end);
+        backwardToken = _nextToken(backwardToken, expandResult.backward?.end);
         List<Event> forwardEvents =
             expandResult.forward?.chunk
                 .map((e) => Event.fromMatrixEvent(e, room))
@@ -88,13 +88,13 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
             decryptEvents(forwardEvents),
             decryptEvents(backwardEvents),
           ]);
-          forwardEvents = decrypted[0].mediaEventsOnly;
-          backwardEvents = decrypted[1].mediaEventsOnly;
+          forwardEvents = decrypted[0];
+          backwardEvents = decrypted[1];
         }
         initialMediaEvents = [
-          ...backwardEvents.reversed,
+          ...forwardEvents.mediaEventsOnly.reversed,
           ...initialMediaEvents,
-          ...forwardEvents,
+          ...backwardEvents.mediaEventsOnly,
         ];
       }
 
@@ -155,12 +155,36 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
       ]);
       return (
         backward: result.where((e) => e.start == backwardToken).firstOrNull,
-        forward: result.where((e) => e.end == forwardToken).firstOrNull,
+        forward: result.where((e) => e.start == forwardToken).firstOrNull,
       );
     } catch (e) {
       Logs().e('expand events error', e);
       return (backward: null, forward: null);
     }
+  }
+
+  final Set<Direction> _loadingDirections = {};
+
+  String? _nextToken(String? requested, String? returned) =>
+      returned == requested ? null : returned;
+
+  void _showEvent(String? eventId) {
+    final index = mediaEvents.indexWhere((e) => e.eventId == eventId);
+    if (index < 0 || index == currentPage.value || !pageController.hasClients) {
+      return;
+    }
+    // The longer list is not laid out yet, so the jump reports a page clamped
+    // to the old one.
+    _restoringPage = true;
+    pageController.jumpToPage(index);
+    _restoringPage = false;
+    currentPage.value = index;
+  }
+
+  bool _restoringPage = false;
+
+  void onPageChanged(int page) {
+    if (!_restoringPage) currentPage.value = page;
   }
 
   Future<void> loadMore(Direction direction, {int limit = 10}) async {
@@ -169,6 +193,8 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
         direction == Direction.f && forwardToken == null) {
       return;
     }
+    final isOutermost = limit == 10;
+    if (isOutermost && !_loadingDirections.add(direction)) return;
     setState(() {
       loadingMoreDirection = direction;
     });
@@ -192,17 +218,24 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
     loadMoreEvents = loadMoreEvents.mediaEventsOnly;
     if (direction == Direction.b) {
-      backwardToken = result.backward?.end;
+      backwardToken = _nextToken(backwardToken, result.backward?.end);
       mediaEvents = [...mediaEvents, ...loadMoreEvents];
     } else {
-      forwardToken = result.forward?.end;
-      mediaEvents = [...loadMoreEvents.reversed, ...mediaEvents];
+      final visibleEventId = currentPage.value < 0
+          ? null
+          : mediaEvents[currentPage.value].eventId;
+      setState(() {
+        forwardToken = _nextToken(forwardToken, result.forward?.end);
+        mediaEvents = [...loadMoreEvents.reversed, ...mediaEvents];
+      });
+      _showEvent(visibleEventId);
     }
     if (loadMoreEvents.isEmpty) {
       await loadMore(direction, limit: limit - 1);
     }
     loadingMoreDirection = null;
-    if (limit == 10) {
+    if (isOutermost) {
+      _loadingDirections.remove(direction);
       setState(() {});
     }
   }
@@ -210,9 +243,14 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void pageChangedListener() {
     if (currentPage.value == -1) return;
 
-    _resetImageZoom();
+    final event = mediaEvents[currentPage.value];
+    // Photos added in front move the same photo to a new index.
+    if (event.eventId != _shownEventId) {
+      _shownEventId = event.eventId;
+      _resetImageZoom();
+    }
 
-    if (mediaEvents[currentPage.value].messageType == MessageTypes.Video) {
+    if (event.messageType == MessageTypes.Video) {
       showAppBarAndPreview.value = true;
     }
 
@@ -223,6 +261,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
   }
 
+  String? _shownEventId;
   bool _isImageZoomed = false;
   bool _isPinching = false;
   bool _pageScrollLocked = false;
@@ -258,6 +297,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void initState() {
     super.initState();
     mediaEvents = [widget.event];
+    _shownEventId = widget.event.eventId;
     pageController = PageController();
     currentPage.addListener(pageChangedListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
