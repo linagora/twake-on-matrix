@@ -61,6 +61,8 @@ class ForwardScreenState extends ConsumerState<Forward> {
 
   String? _roomMovedToSavedMessages;
 
+  bool _wasSavedMessagesPicked = false;
+
   bool get isFullScreen => widget.isFullScreen == true;
 
   @override
@@ -131,11 +133,15 @@ class ForwardScreenState extends ConsumerState<Forward> {
     if (roomId == _roomMovedToSavedMessages) return;
     final previous = _roomMovedToSavedMessages;
     var ids = [...selectedRoomIds, ?previous];
+    if (previous != null) {
+      isSavedMessagesSelectedNotifier.value = _wasSavedMessagesPicked;
+    }
     _roomMovedToSavedMessages = null;
     if (ids.contains(roomId) &&
         _rooms.any((room) => room.isSavedMessagesRoom(roomId))) {
       ids = ids.where((id) => id != roomId).toList();
       _roomMovedToSavedMessages = roomId;
+      _wasSavedMessagesPicked = isSavedMessagesSelectedNotifier.value;
       isSavedMessagesSelectedNotifier.value = true;
     }
     selectedRoomIdsNotifier.value = ids;

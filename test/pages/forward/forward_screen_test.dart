@@ -402,4 +402,65 @@ void main() {
       expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
     },
   );
+
+  testWidgets(
+    'savedMessages_whenSavedMessagesMovesToAnUnselectedRoom_unticksIt',
+    (tester) async {
+      // Arrange
+      const first = '!first:example.com';
+      const second = '!second:example.com';
+      final client = MockClient();
+      final rooms = [notesRoom(client, first), notesRoom(client, second)];
+      when(client.rooms).thenReturn(rooms);
+      final savedRoomId = StreamController<String?>();
+      addTearDown(savedRoomId.close);
+      await pumpForwardScreen(
+        tester,
+        client: client,
+        savedMessagesRoomId: savedRoomId.stream,
+      );
+      screen(tester).onToggleSelectChat(first);
+
+      // Act
+      savedRoomId.add(first);
+      await tester.pumpAndSettle();
+      savedRoomId.add(second);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(screen(tester).selectedRoomIds, [first]);
+      expect(screen(tester).isSavedMessagesSelectedNotifier.value, isFalse);
+    },
+  );
+
+  testWidgets(
+    'savedMessages_whenPickedBeforeTheMove_staysTickedAfterTheRoomGoesBack',
+    (tester) async {
+      // Arrange
+      const first = '!first:example.com';
+      const second = '!second:example.com';
+      final client = MockClient();
+      final rooms = [notesRoom(client, first), notesRoom(client, second)];
+      when(client.rooms).thenReturn(rooms);
+      final savedRoomId = StreamController<String?>();
+      addTearDown(savedRoomId.close);
+      await pumpForwardScreen(
+        tester,
+        client: client,
+        savedMessagesRoomId: savedRoomId.stream,
+      );
+      screen(tester).onToggleSavedMessages();
+      screen(tester).onToggleSelectChat(first);
+
+      // Act
+      savedRoomId.add(first);
+      await tester.pumpAndSettle();
+      savedRoomId.add(second);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(screen(tester).selectedRoomIds, [first]);
+      expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
+    },
+  );
 }
