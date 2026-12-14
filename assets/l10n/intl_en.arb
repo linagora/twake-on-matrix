@@ -4565,6 +4565,36 @@
   "sendWithoutSound": "Send without sound",
   "@sendWithoutSound": {
   },
+  "scheduleMessage": "Schedule message",
+  "@scheduleMessage": {
+  },
+  "messageScheduled": "Message scheduled",
+  "@messageScheduled": {
+  },
+  "scheduleErrorTimeInPast": "Pick a time at least one minute ahead.",
+  "@scheduleErrorTimeInPast": {
+  },
+  "scheduleErrorDateOutOfRange": "Pick a date from today to one year ahead.",
+  "@scheduleErrorDateOutOfRange": {
+  },
+  "scheduleErrorDelayTooLong": "That is too far ahead. Pick an earlier date.",
+  "@scheduleErrorDelayTooLong": {
+  },
+  "scheduleErrorLimitReached": "You have too many scheduled messages. Cancel one and try again.",
+  "@scheduleErrorLimitReached": {
+  },
+  "scheduleErrorTextTooLong": "This message is too long to schedule.",
+  "@scheduleErrorTextTooLong": {
+  },
+  "scheduleErrorEncrypted": "Messages cannot be scheduled in an encrypted room.",
+  "@scheduleErrorEncrypted": {
+  },
+  "scheduleErrorUnsupported": "Your server does not support scheduled messages.",
+  "@scheduleErrorUnsupported": {
+  },
+  "scheduleErrorGeneric": "The message could not be scheduled. Try again.",
+  "@scheduleErrorGeneric": {
+  },
   "deleteGroup": "Delete group",
   "@deleteGroup": {
     "type": "text",

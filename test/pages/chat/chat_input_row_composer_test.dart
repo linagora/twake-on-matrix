@@ -109,7 +109,10 @@ class _Chat extends Fake implements ChatController {
   void onInputBarSubmitted() {}
 
   @override
-  List<SendMenuAction> sendMenuActions() => const [];
+  final schedulingNotifier = ValueNotifier(false);
+
+  @override
+  Future<List<SendMenuAction>> sendMenuActions() async => const [];
 
   @override
   void onSendMenuAction(SendMenuAction action) {}

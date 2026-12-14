@@ -464,6 +464,7 @@ class ChatInputRow extends StatelessWidget {
     child: ChatInputRowSendBtn(
       inputText: controller.inputText,
       onTap: controller.onInputBarSubmitted,
+      sendingNotifier: controller.schedulingNotifier,
       menuActions: controller.sendMenuActions,
       onMenuAction: controller.onSendMenuAction,
       onTapRecorderWeb: () => controller.onTapRecorderWeb(context: context),
