@@ -71,7 +71,12 @@ mixin ConnectPageMixin {
   /// WebView2 does not hand back: the window stayed open on the homeserver
   /// callback, and loading that page again failed with `missing_session`.
   static bool get usesLoopbackRedirect =>
-      PlatformInfos.isWindows || PlatformInfos.isLinux;
+      debugUsesLoopbackRedirect ??
+      (PlatformInfos.isWindows || PlatformInfos.isLinux);
+
+  /// Lets a spec choose the redirect, whatever the host it runs on.
+  @visibleForTesting
+  static bool? debugUsesLoopbackRedirect;
 
   static String _getRedirectUrlScheme(String redirectUrl) {
     return Uri.parse(redirectUrl).scheme;

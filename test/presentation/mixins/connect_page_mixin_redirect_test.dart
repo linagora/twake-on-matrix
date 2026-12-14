@@ -65,7 +65,8 @@ class _Host with ConnectPageMixin {
   }
 }
 
-/// The wait on the loopback address only exists on Windows and Linux hosts.
+/// The wait on the loopback address only exists on Windows and Linux hosts:
+/// flutter_web_auth_2 refuses its `http://127.0.0.1` scheme elsewhere.
 final bool _needsLoopbackHost = !ConnectPageMixin.usesLoopbackRedirect;
 
 void main() {
@@ -219,8 +220,10 @@ void main() {
 
     testWidgets(
       'on mobile and macOS the redirect is exactly twake.chat://login',
-      skip: ConnectPageMixin.usesLoopbackRedirect,
       (tester) async {
+        // Whatever the host: Linux and Windows would take the loopback.
+        ConnectPageMixin.debugUsesLoopbackRedirect = false;
+        addTearDown(() => ConnectPageMixin.debugUsesLoopbackRedirect = null);
         final platform = _FakeWebAuth(
           (redirect) async => '$redirect?loginToken=good',
         );
