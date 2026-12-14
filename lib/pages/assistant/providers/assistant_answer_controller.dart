@@ -28,7 +28,8 @@ class AssistantAnswerController extends _$AssistantAnswerController {
     state = const AssistantAnswerState.sending();
     final useCase = ref.read(sendAssistantAnswerUseCaseProvider(userId));
     try {
-      await ref
+      // The room's next send starts once the answer shows, not once it is sent.
+      final sending = await ref
           .read(roomSendQueueServiceProvider)
           .enqueue(
             roomId,
@@ -38,6 +39,7 @@ class AssistantAnswerController extends _$AssistantAnswerController {
               text: text,
             ),
           );
+      await sending.sent;
     } on AssistantAnswerNotSent {
       if (ref.mounted) state = AssistantAnswerState.failed(text: text);
     }
