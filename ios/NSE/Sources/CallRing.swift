@@ -42,6 +42,12 @@ struct CallRing: Equatable {
         return !mentionsOnlyOthers(content, receiverID: receiverID)
     }
 
+    /// A mention sounds whatever the room rule says; a room rule without a sound tweak silences;
+    /// without a room rule the call-start push rule plays the default sound.
+    static func callStartIsNoisy(mentioned: Bool, roomRuleSound: Bool?) -> Bool {
+        mentioned || roomRuleSound ?? true
+    }
+
     /// nil when the event does not ring the receiver: not a ring, their own, lapsed, or naming other people only.
     init?(event: [String: Any], receiverID: String, now: Date = Date()) {
         guard let type = event["type"] as? String,

@@ -78,16 +78,25 @@ struct NSEHTTPSession: MediaProviderProtocol {
               (event["unsigned"] as? [String: Any])?["redacted_because"] == nil else {
             return nil
         }
-        if CallRing.isCallStart(event) {
-            guard CallRing.isCallStart(event, for: credentials.userId) else { return .hidden }
-            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender))
-        }
-        if CallRing.isRingType(event["type"] as? String) {
-            guard let ring = CallRing(event: event, receiverID: credentials.userId),
-                  await callStillRings(ring, roomID: roomID, ringID: eventID) else { return .hidden }
-            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, ring: ring))
+        if let call = await callNotification(event, roomID: roomID, eventID: eventID, sender: sender) {
+            return call
         }
         return await notificationItem(event, roomID: roomID, eventID: eventID, sender: sender).map { .item($0) }
+    }
+
+    /// nil when the event is neither a ring nor a call started without ringing.
+    private func callNotification(_ event: [String: Any], roomID: String, eventID: String, sender: String) async -> HTTPNotification? {
+        if CallRing.isCallStart(event, for: credentials.userId) {
+            let mentioned = isMentioned(event["content"] as? [String: Any])
+            let roomRule = mentioned ? nil : await roomRuleSound(roomID)
+            let noisy = CallRing.callStartIsNoisy(mentioned: mentioned, roomRuleSound: roomRule)
+            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, isNoisy: noisy))
+        }
+        if CallRing.isCallStart(event) { return .hidden }
+        guard CallRing.isRingType(event["type"] as? String) else { return nil }
+        guard let ring = CallRing(event: event, receiverID: credentials.userId),
+              await callStillRings(ring, roomID: roomID, ringID: eventID) else { return .hidden }
+        return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, ring: ring))
     }
 
     /// A failed request rings: a late ring beats a missed call.
@@ -101,7 +110,7 @@ struct NSEHTTPSession: MediaProviderProtocol {
 
     /// A ring, or a call started without ringing when `ring` is nil. Both are sent in the clear (DECISION.md D21),
     /// also in an encrypted room: they hold no message.
-    private func callItem(roomID: String, eventID: String, sender: String, ring: CallRing? = nil) async -> HTTPNotificationItem {
+    private func callItem(roomID: String, eventID: String, sender: String, ring: CallRing? = nil, isNoisy: Bool = true) async -> HTTPNotificationItem {
         async let member = state(roomID, "m.room.member", sender)
         async let avatar = state(roomID, "m.room.avatar")
         async let name = state(roomID, "m.room.name")
@@ -120,7 +129,7 @@ struct NSEHTTPSession: MediaProviderProtocol {
                                     isRoomDirect: isDirect,
                                     body: nil,
                                     isInvite: false,
-                                    isNoisy: true,
+                                    isNoisy: isNoisy,
                                     isNeutral: false,
                                     threadRootID: nil,
                                     callRing: ring,

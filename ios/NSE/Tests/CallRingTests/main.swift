@@ -37,6 +37,10 @@ check("call start: names me or @room: shown", CallRing.isCallStart(ev(content: n
 check("call start: names others only: hidden", !CallRing.isCallStart(ev(content: notifWith(others["m.mentions"])), for: me))
 check("call start: no mentions: shown", CallRing.isCallStart(ev(content: notif), for: me))
 check("legacy call start: names others only: hidden", !CallRing.isCallStart(ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "notify", "m.mentions": ["user_ids": ["@carol:localhost"]]]), for: me))
+check("call start: mention sounds over a silent room rule", CallRing.callStartIsNoisy(mentioned: true, roomRuleSound: false))
+check("call start: silent room rule stays silent", !CallRing.callStartIsNoisy(mentioned: false, roomRuleSound: false))
+check("call start: room rule with sound sounds", CallRing.callStartIsNoisy(mentioned: false, roomRuleSound: true))
+check("call start: no room rule sounds", CallRing.callStartIsNoisy(mentioned: false, roomRuleSound: nil))
 check("call start: other type ignored", !CallRing.isCallStart(ev(type: "m.room.message", content: ["notification_type": "notification"])))
 let ringID = "$ring"
 func member(_ sender: String, device: String? = "DEV", createdMs: Int? = 1_000_000_000 - 10_000, expiresMs: Int? = 14_400_000, sentMs: Int = 1_000_000_000 - 10_000, id: String = "$join") -> [String: Any] {
