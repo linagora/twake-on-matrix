@@ -7,11 +7,10 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
-import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 
 const _alice = '@alice:server';
 const _dotKey = ValueKey('linagora-presence-dot');
-const _moonKey = PresenceStatusBadge.moonKey;
+const _moonKey = ValueKey('linagora-presence-moon');
 
 void main() {
   late StreamController<PersonPresence?> presence;

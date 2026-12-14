@@ -13,7 +13,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
@@ -157,8 +156,8 @@ class _ProfileInfoHeaderState extends ConsumerState<ProfileInfoHeader> {
           children: [
             Padding(
               padding: ProfileInfoBodyViewStyle.avatarPadding,
-              child: PresenceStatusBadge(
-                presence: presence,
+              child: LinagoraPresenceBadge(
+                presence: presence?.badge,
                 size: ProfileInfoBodyViewStyle.nonMobileAvatarSize,
                 child: _buildAvatarWidget(
                   context: context,
