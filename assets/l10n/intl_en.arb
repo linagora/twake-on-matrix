@@ -4786,5 +4786,20 @@
   "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
+  },
+  "roomMeetings": "Meetings",
+  "@roomMeetings": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomMeetingsSeeAll": "See all",
+  "@roomMeetingsSeeAll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomMeetingDetailsUnavailable": "Details unavailable",
+  "@roomMeetingDetailsUnavailable": {
+    "type": "text",
+    "placeholders": {}
   }
 }

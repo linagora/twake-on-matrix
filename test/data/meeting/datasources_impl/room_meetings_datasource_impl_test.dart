@@ -1,0 +1,309 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.dart';
+import 'package:twake_chat/domain/meeting/entities/meeting.dart';
+import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+
+import '../../datasource_impl/thread/thread_account.dart';
+
+const _pointedId = r'$card';
+
+Map<String, Object?> _card([String title = 'Roadmap review']) => {
+  'title': title,
+  'start': '2026-12-15T09:00:00Z',
+  'end': '2026-12-15T10:00:00Z',
+  'all_day': false,
+};
+
+StrippedStateEvent _link(String key, Map<String, Object?> content) =>
+    StrippedStateEvent(
+      type: Meeting.contentKey,
+      stateKey: key,
+      content: content,
+      senderId: '@other:example.org',
+    );
+
+StrippedStateEvent _encryption() => StrippedStateEvent(
+  type: EventTypes.Encryption,
+  stateKey: '',
+  content: const {'algorithm': 'm.megolm.v1.aes-sha2'},
+  senderId: '@other:example.org',
+);
+
+Map<String, Object?> _message({
+  Map<String, Object?>? content,
+  String id = _pointedId,
+  Map<String, Object?> unsigned = const {},
+  String type = EventTypes.Message,
+}) => {
+  'type': type,
+  'event_id': id,
+  'sender': '@other:example.org',
+  'origin_server_ts': 2,
+  'room_id': teamRoomId,
+  'content':
+      content ??
+      {
+        'msgtype': 'm.text',
+        'body': 'Roadmap review',
+        Meeting.contentKey: _card(),
+      },
+  'unsigned': unsigned,
+};
+
+Future<ThreadAccount> _open(
+  List<StrippedStateEvent> states, {
+  List<Map<String, Object?>> stored = const [],
+  ServerError eventLookup = ServerError.notFound,
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final server = RecordingHomeserver()
+    ..fail(const ServerRoute.get('rooms/'), eventLookup);
+  final account = ThreadAccount(
+    server,
+    storedTeamRoomStates: states,
+    storedTimeline: stored,
+  );
+  await account.start();
+  return account;
+}
+
+Future<List<RoomMeeting>> _read(ThreadAccount account) =>
+    RoomMeetingsDatasourceImpl(account).watchRoomMeetings(teamRoomId).first;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('in a room that is not encrypted', () {
+    test('reads the meeting held by the state event', () async {
+      final result = await _read(await _open([_link('a', _card())]));
+
+      expect(result.single.id, 'a');
+      expect(result.single.meeting?.title, 'Roadmap review');
+    });
+
+    test('ignores the state event of a removed meeting', () async {
+      expect(await _read(await _open([_link('a', const {})])), isEmpty);
+    });
+
+    test('has no details for content that is not a meeting', () async {
+      final result = await _read(
+        await _open([
+          _link('a', {'title': 42}),
+        ]),
+      );
+
+      expect(result.single.meeting, isNull);
+    });
+
+    test('reads every meeting of the room', () async {
+      final result = await _read(
+        await _open([_link('a', _card('One')), _link('b', _card('Two'))]),
+      );
+
+      expect(result.map((item) => item.meeting?.title).toSet(), {'One', 'Two'});
+    });
+  });
+
+  group('in an encrypted room', () {
+    Future<List<RoomMeeting>> readPointing({
+      required List<Map<String, Object?>> stored,
+      Map<String, Object?> pointer = const {'event_id': _pointedId},
+    }) async => _read(
+      await _open([_encryption(), _link('a', pointer)], stored: stored),
+    );
+
+    test('reads the meeting card of the event it points to', () async {
+      final result = await readPointing(stored: [_message()]);
+
+      expect(result.single.meeting?.title, 'Roadmap review');
+    });
+
+    test('reads the card as first sent, not the edit', () async {
+      final edit = _message(
+        id: r'$edit',
+        content: {
+          'msgtype': 'm.text',
+          'body': '* Moved',
+          'm.relates_to': {'rel_type': 'm.replace', 'event_id': _pointedId},
+          'm.new_content': {
+            'msgtype': 'm.text',
+            'body': 'Moved',
+            Meeting.contentKey: _card('Moved'),
+          },
+        },
+      );
+
+      final result = await readPointing(stored: [_message(), edit]);
+
+      expect(result.single.meeting?.title, 'Roadmap review');
+    });
+
+    test('has no details when the event is an edit', () async {
+      final edit = _message(
+        content: {
+          'msgtype': 'm.text',
+          'body': '* Moved',
+          'm.relates_to': {'rel_type': 'm.replace', 'event_id': r'$other'},
+          Meeting.contentKey: _card('Moved'),
+        },
+      );
+
+      expect((await readPointing(stored: [edit])).single.meeting, isNull);
+    });
+
+    test('has no details when the event is missing', () async {
+      expect((await readPointing(stored: const [])).single.meeting, isNull);
+    });
+
+    test('has no details when the homeserver cannot be reached', () async {
+      final account = await _open([
+        _encryption(),
+        _link('a', const {'event_id': _pointedId}),
+      ], eventLookup: ServerError.down);
+
+      expect((await _read(account)).single.meeting, isNull);
+    });
+
+    test('has no details when the event was redacted', () async {
+      final redacted = _message(
+        content: const {},
+        unsigned: {
+          'redacted_because': {
+            'type': 'm.room.redaction',
+            'event_id': r'$redaction',
+            'sender': '@other:example.org',
+            'origin_server_ts': 3,
+            'redacts': _pointedId,
+            'content': <String, Object?>{},
+          },
+        },
+      );
+
+      expect((await readPointing(stored: [redacted])).single.meeting, isNull);
+    });
+
+    test('has no details when the event cannot be decrypted', () async {
+      final encrypted = _message(
+        type: EventTypes.Encrypted,
+        content: {'algorithm': 'm.megolm.v1.aes-sha2', 'ciphertext': 'x'},
+      );
+
+      expect((await readPointing(stored: [encrypted])).single.meeting, isNull);
+    });
+
+    test('has no details without the id of an event', () async {
+      final result = await readPointing(
+        stored: [_message()],
+        pointer: {'event_id': 42},
+      );
+
+      expect(result.single.meeting, isNull);
+    });
+
+    test('does not trust a meeting written in the state event', () async {
+      final result = await readPointing(stored: const [], pointer: _card());
+
+      expect(result.single.meeting, isNull);
+    });
+
+    test('has no details when the event holds no meeting', () async {
+      final plain = _message(content: {'msgtype': 'm.text', 'body': 'hello'});
+
+      expect((await readPointing(stored: [plain])).single.meeting, isNull);
+    });
+  });
+
+  test('gives no meeting once the user left the room', () async {
+    final account = await _open([_link('a', _card())]);
+    account.getRoomById(teamRoomId)!.membership = Membership.leave;
+
+    expect(await _read(account), isEmpty);
+  });
+
+  test('looks the pointed event up in the room itself', () async {
+    final server = RecordingHomeserver()
+      ..fail(const ServerRoute.get('rooms/'), ServerError.notFound);
+    final account = ThreadAccount(
+      server,
+      storedTeamRoomStates: [
+        _encryption(),
+        _link('a', const {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+
+    await _read(account);
+
+    expect(
+      server.callsTo(const ServerRoute.get('rooms/$teamRoomId/event/')),
+      hasLength(1),
+    );
+  });
+
+  test('looks up a few pointed events at a time in a large room', () async {
+    final server = RecordingHomeserver();
+    const lookups = ServerRoute.get('rooms/');
+    server.hold(lookups);
+    final account = ThreadAccount(
+      server,
+      storedTeamRoomStates: [
+        _encryption(),
+        for (var i = 0; i < 200; i++) _link('m$i', {'event_id': '\$e$i'}),
+      ],
+    );
+    await account.start();
+    final read = _read(account);
+    await pumpEventQueue();
+
+    expect(server.callsTo(lookups).length, lessThanOrEqualTo(10));
+
+    server
+      ..fail(lookups, ServerError.notFound)
+      ..release(lookups);
+    expect(await read, hasLength(200));
+  });
+
+  test('gives no meeting for a room the account has not joined', () async {
+    final account = await _open(const []);
+
+    expect(
+      await RoomMeetingsDatasourceImpl(account).watchRoomMeetings('!x:y').first,
+      isEmpty,
+    );
+  });
+
+  test('reads again when a meeting is linked', () async {
+    final account = await _open([_link('a', _card('One'))]);
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync({
+      'rooms': {
+        'join': {
+          teamRoomId: {
+            'timeline': {
+              'events': [
+                {
+                  'type': Meeting.contentKey,
+                  'state_key': 'b',
+                  'content': _card('Two'),
+                  'sender': '@other:example.org',
+                  'event_id': r'$link-b',
+                  'origin_server_ts': 3,
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+
+    final result = await emissions;
+    expect(result.first.map((item) => item.id), ['a']);
+    expect(result.last.map((item) => item.id).toSet(), {'a', 'b'});
+  });
+}
