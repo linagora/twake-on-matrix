@@ -98,15 +98,23 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
     if (eventId is! String) return null;
     try {
       final event = await room.getEventById(eventId);
-      if (event == null || event.redacted) return null;
-      if (event.type != EventTypes.Message) return null;
-      if (event.relationshipType == RelationshipTypes.edit) return null;
-      final msgtype = event.content.tryGet<String>('msgtype');
-      if (msgtype != null && msgtype != MessageTypes.Text) return null;
-      return Meeting.fromContent(event.content[Meeting.contentKey]);
+      return event == null ? null : _cardOf(event);
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_firstSent()', e, s);
       return null;
     }
   }
+
+  Meeting? _cardOf(Event event) => _isFirstSentText(event)
+      ? Meeting.fromContent(event.content[Meeting.contentKey])
+      : null;
+
+  bool _isFirstSentText(Event event) =>
+      !event.redacted &&
+      event.type == EventTypes.Message &&
+      event.relationshipType != RelationshipTypes.edit &&
+      _isText(event.content.tryGet<String>('msgtype'));
+
+  bool _isText(String? msgtype) =>
+      msgtype == null || msgtype == MessageTypes.Text;
 }
