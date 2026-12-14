@@ -21,7 +21,10 @@ import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
 import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
 import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
+import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_call_extension.dart';
 import 'package:twake_chat/pages/translation/auto_translations_controller.dart';
 import 'package:twake_chat/presentation/mixins/message_avatar_mixin.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
@@ -306,6 +309,11 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
     final isOngoing =
         newestCallId == event.eventId &&
         ref.watch(callOngoingProvider(room.id));
+    final tokenServiceUrl = ref.watch(
+      loginHomeserverSummaryProvider.select(
+        (summary) => summary?.callTokenServiceUrl,
+      ),
+    );
     return CallStartedBubble(
       title: event.callStartedText(L10n.of(context)!),
       isOwn: event.isOwnMessage,
@@ -313,14 +321,16 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
       isOngoing: isOngoing,
       sentAt: event.originServerTs,
       isAlignedToEnd: event.shouldAlignOwnMessageInDifferentSide(alignOwnRight),
-      onJoin: () => unawaited(
-        CallScreen.open(
-          context,
-          roomId: room.id,
-          title: room.getLocalizedDisplayname(),
-          avatarUrl: room.avatar,
-        ),
-      ),
+      onJoin: room.canJoinInAppCall(tokenServiceUrl)
+          ? () => unawaited(
+              CallScreen.open(
+                context,
+                roomId: room.id,
+                title: room.getLocalizedDisplayname(),
+                avatarUrl: room.avatar,
+              ),
+            )
+          : null,
     );
   }
 

@@ -3,7 +3,8 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/call_bubble.dart';
 
-/// A call started without ringing (DECISION.md D62): Join while it goes on.
+/// A call started without ringing (DECISION.md D62): Join while it goes on,
+/// when the member may join it ([onJoin] not null).
 class CallStartedBubble extends StatelessWidget {
   const CallStartedBubble({
     super.key,
@@ -22,7 +23,7 @@ class CallStartedBubble extends StatelessWidget {
   final bool isOngoing;
   final DateTime sentAt;
   final bool isAlignedToEnd;
-  final VoidCallback onJoin;
+  final VoidCallback? onJoin;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +40,7 @@ class CallStartedBubble extends StatelessWidget {
           ? sysColors.success
           : LinagoraRefColors.material().tertiary[30]!,
       sentAt: sentAt,
-      action: isOngoing
+      action: isOngoing && onJoin != null
           ? LinagoraButton(
               key: const Key('call-started-join'),
               label: l10n.callLineJoin,

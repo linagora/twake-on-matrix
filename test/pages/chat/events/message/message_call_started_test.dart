@@ -7,10 +7,14 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/domain/model/homeserver_summary.dart';
+import 'package:twake_chat/domain/model/rtc_focus.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/providers/call_ongoing_provider.dart';
 import 'package:twake_chat/pages/chat/events/call_started_bubble.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -52,35 +56,80 @@ void main() {
     room: room,
   );
 
+  /// D15: the power level the call membership needs; the user has 0.
+  void callMemberNeeds(int powerLevel) => room.setState(
+    StrippedStateEvent(
+      type: EventTypes.RoomPowerLevels,
+      content: {
+        'events': {CallEventTypes.callMember: powerLevel},
+      },
+      senderId: '@bob:example.org',
+      stateKey: '',
+    ),
+  );
+
+  HomeserverSummary summaryOf({required bool withTokenService}) =>
+      HomeserverSummary(
+        discoveryInformation: DiscoveryInformation(
+          mHomeserver: HomeserverInformation(
+            baseUrl: Uri.parse('https://matrix.example.com'),
+          ),
+          additionalProperties: {
+            RtcFocus.rtcFociKey: [
+              {
+                'type': RtcFocus.liveKitType,
+                'livekit_base_url': 'https://meet.example.com/',
+                if (withTokenService)
+                  'livekit_service_url': 'https://rtc.example.com',
+              },
+            ],
+          },
+        ),
+        versions: GetVersionsResponse(versions: ['v1.11']),
+        loginFlows: [],
+      );
+
   Future<void> pump(
     WidgetTester tester,
     Event event, {
     required bool isOngoing,
     List<Event> newer = const [],
-  }) => tester.pumpWidget(
-    ProviderScope(
+    bool withTokenService = true,
+    int callMemberPowerLevel = 0,
+  }) {
+    callMemberNeeds(callMemberPowerLevel);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
       overrides: [callOngoingProvider(room.id).overrideWithValue(isOngoing)],
-      child: MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-        locale: const Locale('en'),
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: Message(
-            event,
-            timeline: Timeline(
-              room: room,
-              chunk: TimelineChunk(events: [...newer, event]),
+    );
+    container
+        .read(loginHomeserverSummaryProvider.notifier)
+        .set(summaryOf(withTokenService: withTokenService));
+    return tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Message(
+              event,
+              timeline: Timeline(
+                room: room,
+                chunk: TimelineChunk(events: [...newer, event]),
+              ),
+              isHoverNotifier: ValueNotifier(null),
+              listHorizontalActionMenu: const [],
+              listAction: const [],
+              maxWidth: 400,
             ),
-            isHoverNotifier: ValueNotifier(null),
-            listHorizontalActionMenu: const [],
-            listAction: const [],
-            maxWidth: 400,
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   testWidgets('a call that goes on offers to join it', (tester) async {
     await pump(tester, notification(r'$call'), isOngoing: true);
@@ -89,6 +138,32 @@ void main() {
     expect(find.text('Bob started a call'), findsOneWidget);
     expect(find.text('Ongoing'), findsOneWidget);
     expect(find.byKey(const Key('call-started-join')), findsOneWidget);
+  });
+
+  testWidgets('a member who may not write the call membership only sees '
+      'that it goes on', (tester) async {
+    await pump(
+      tester,
+      notification(r'$call'),
+      isOngoing: true,
+      callMemberPowerLevel: 50,
+    );
+
+    expect(find.text('Ongoing'), findsOneWidget);
+    expect(find.byKey(const Key('call-started-join')), findsNothing);
+  });
+
+  testWidgets('without a call token service, a call that goes on has '
+      'nothing to join', (tester) async {
+    await pump(
+      tester,
+      notification(r'$call'),
+      isOngoing: true,
+      withTokenService: false,
+    );
+
+    expect(find.text('Ongoing'), findsOneWidget);
+    expect(find.byKey(const Key('call-started-join')), findsNothing);
   });
 
   testWidgets('a call over says so, with nothing to join', (tester) async {
