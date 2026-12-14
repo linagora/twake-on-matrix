@@ -1343,8 +1343,8 @@ server without profile fields shows plain away.
   person has the same colour on both clients. It has the size and the ring of
   the dot.
 - The field is read when a presence arrives, and again every 30 seconds while
-  the person stays away and the field is not set, because a profile field
-  change is not pushed by `/sync` and the web client writes the field after
-  the presence.
+  the person stays away and the field is not set, at most ten times, because
+  a profile field change is not pushed by `/sync` and the web client writes
+  the field after the presence. A row that is gone stops reading.
 - The read is shared by every row of the same person and kept for 10 seconds,
   so a list of people costs one request per away person, not one per row.

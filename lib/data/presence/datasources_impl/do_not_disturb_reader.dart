@@ -19,9 +19,7 @@ class DoNotDisturbReader {
     final inFlight = _inFlight[userId];
     if (inFlight != null) return inFlight;
     final answer = _answers[userId];
-    if (!refresh &&
-        answer != null &&
-        DateTime.now().difference(answer.at) < cacheFor) {
+    if (!refresh && answer != null && _isFresh(answer.at)) {
       return Future.value(answer.isOn);
     }
     final read = _read(userId).whenComplete(() {
@@ -29,6 +27,8 @@ class DoNotDisturbReader {
     });
     return _inFlight[userId] = read;
   }
+
+  bool _isFresh(DateTime at) => DateTime.now().difference(at) < cacheFor;
 
   Future<bool> _read(String userId) async {
     final isOn = await _fetch(userId);
