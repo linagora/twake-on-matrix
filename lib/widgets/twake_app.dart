@@ -5,6 +5,7 @@ import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_host.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_drive_picker/ui.dart' show DrivePickerLocalizations;
 import 'package:twake_chat/utils/navigator_built_observer.dart';
@@ -126,18 +127,23 @@ class TwakeAppState extends State<TwakeApp> {
               final app = NavigationButtonsSafeArea(child: child);
               return ChosenTextSize(
                 child: Matrix(
-                  child: IncomingCallHost(
-                    navigatorKey: TwakeApp.routerKey,
-                    callNavigatorKey: TwakeApp.callNavigatorKey,
-                    callObservers: [TwakeApp.callNavigatorBuilt],
-                    backButtonDispatcher: TwakeApp.router.backButtonDispatcher,
-                    child: PlatformInfos.isMobile
-                        ? TwakeAppLock(
-                            dispatcher: TwakeApp.router.backButtonDispatcher,
-                            initiallyEnabled: widget.appLockEnabled,
-                            child: app,
-                          )
-                        : app,
+                  child: MiniCallHost(
+                    navigatorKey: TwakeApp.callNavigatorKey,
+                    appNavigatorKey: TwakeApp.routerKey,
+                    child: IncomingCallHost(
+                      navigatorKey: TwakeApp.routerKey,
+                      callNavigatorKey: TwakeApp.callNavigatorKey,
+                      callObservers: [TwakeApp.callNavigatorBuilt],
+                      backButtonDispatcher:
+                          TwakeApp.router.backButtonDispatcher,
+                      child: PlatformInfos.isMobile
+                          ? TwakeAppLock(
+                              dispatcher: TwakeApp.router.backButtonDispatcher,
+                              initiallyEnabled: widget.appLockEnabled,
+                              child: app,
+                            )
+                          : app,
+                    ),
                   ),
                 ),
               );

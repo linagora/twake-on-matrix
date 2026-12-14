@@ -4586,5 +4586,29 @@
       "zone": {},
       "offset": {}
     }
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   }
 }
