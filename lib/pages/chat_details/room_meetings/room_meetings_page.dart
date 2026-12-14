@@ -65,15 +65,11 @@ class _RoomMeetingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final meeting = item.meeting;
-    if (meeting == null) {
-      return ListTile(
-        leading: const Icon(Icons.event_busy_outlined),
-        title: Text(L10n.of(context)!.roomMeetingDetailsUnavailable),
-      );
-    }
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: MeetingContent(meeting: meeting, meetBaseUrl: meetBaseUrl),
+      child: meeting == null
+          ? const UnavailableMeetingContent()
+          : MeetingContent(meeting: meeting, meetBaseUrl: meetBaseUrl),
     );
   }
 }

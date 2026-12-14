@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 
+import '../../utils/rendered_text.dart';
+
 class _InfoScreen {
   _InfoScreen(this.tester);
 
@@ -16,7 +18,7 @@ class _InfoScreen {
 
   Rect get tabs => tester.getRect(find.byType(TabBar));
 
-  Future<void> pump() async {
+  Future<void> pump({List<String> tabTitles = const ['One', 'Two']}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: statusBarHeight);
     addTearDown(tester.view.reset);
@@ -25,7 +27,7 @@ class _InfoScreen {
         home: Scaffold(
           appBar: AppBar(title: const Text('Info')),
           body: DefaultTabController(
-            length: 2,
+            length: tabTitles.length,
             child: NestedScrollView(
               physics: const ClampingScrollPhysics(),
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -36,7 +38,7 @@ class _InfoScreen {
                   sliver: CollapsingTabsSliverAppBar(
                     backgroundColor: Colors.white,
                     headerHeight: headerHeight,
-                    tabTitles: const ['One', 'Two'],
+                    tabTitles: tabTitles,
                     tabController: null,
                     innerBoxIsScrolled: innerBoxIsScrolled,
                     header: const SizedBox(
@@ -92,6 +94,25 @@ void main() {
       await screen.collapse();
 
       expect(screen.tabs.top, screen.screenAppBar.bottom);
+    });
+  });
+
+  group('CollapsingTabsSliverAppBar tabs', () {
+    testWidgets('five tab titles are shown in full on a phone', (tester) async {
+      const titles = ['Members', 'Media', 'Links', 'Files', 'Meetings'];
+      tester.view.physicalSize = const Size(390, 844);
+      final screen = _InfoScreen(tester);
+      await screen.pump(tabTitles: titles);
+
+      for (final title in titles) {
+        final label = find.text(title);
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        final text = tester.getRect(label);
+        expect(tester.isFullyShown(label), isTrue);
+        expect(text.left, greaterThanOrEqualTo(screen.tabs.left));
+        expect(text.right, lessThanOrEqualTo(screen.tabs.right));
+      }
     });
   });
 }

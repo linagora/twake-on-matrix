@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Consumer, ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +20,7 @@ import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -70,8 +72,9 @@ Client _client() {
 
 Future<void> _pumpDetails(
   WidgetTester tester,
-  _ControlledRepository repository,
-) async {
+  _ControlledRepository repository, {
+  bool waitForMeetings = false,
+}) async {
   tester.view.physicalSize = const Size(800, 1800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -82,8 +85,19 @@ Future<void> _pumpDetails(
     routes: [
       GoRoute(
         path: '/details',
-        builder: (_, _) =>
-            const Scaffold(body: ChatDetails(roomId: _roomId, isInStack: true)),
+        builder: (_, _) => Scaffold(
+          body: Consumer(
+            builder: (_, ref, _) {
+              final meetings = ref.watch(
+                roomMeetingsControllerProvider(_roomId),
+              );
+              if (waitForMeetings && meetings.value == null) {
+                return const SizedBox();
+              }
+              return const ChatDetails(roomId: _roomId, isInStack: true);
+            },
+          ),
+        ),
       ),
     ],
   );
@@ -122,6 +136,13 @@ Future<void> _emit(
   List<RoomMeeting> meetings,
 ) async {
   repository.meetings.add(meetings);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openMeetings(WidgetTester tester) async {
+  await tester.ensureVisible(find.text('Meetings'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Meetings'));
   await tester.pumpAndSettle();
 }
 
@@ -171,10 +192,18 @@ void main() {
 
     expect(find.text('Meetings'), findsOneWidget);
 
-    await tester.tap(find.text('Meetings'));
-    await tester.pumpAndSettle();
+    await _openMeetings(tester);
 
     expect(find.text('Roadmap'), findsOneWidget);
+  });
+
+  testWidgets('shows the Meetings tab for meetings already loaded', (
+    tester,
+  ) async {
+    repository.meetings.add([_upcoming]);
+    await _pumpDetails(tester, repository, waitForMeetings: true);
+
+    expect(find.text('Meetings'), findsOneWidget);
   });
 
   testWidgets('the Meetings tab goes away when no meeting is left', (
@@ -182,8 +211,7 @@ void main() {
   ) async {
     await _pumpDetails(tester, repository);
     await _emit(tester, repository, [_upcoming]);
-    await tester.tap(find.text('Meetings'));
-    await tester.pumpAndSettle();
+    await _openMeetings(tester);
 
     await _emit(tester, repository, const []);
 
