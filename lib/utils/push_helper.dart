@@ -311,15 +311,17 @@ Future<void> _tryPushHelper(
       return;
     }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
-    await CallRingNotification.show(
+    final shown = await CallRingNotification.show(
       flutterLocalNotificationsPlugin,
       ring,
       receiverId: client.userID!,
       l10n: l10n,
     );
-    await CallRingNotification.markNotified(
-      await SharedPreferences.getInstance(),
-    );
+    if (shown) {
+      await CallRingNotification.markNotified(
+        await SharedPreferences.getInstance(),
+      );
+    }
     return;
   }
 
