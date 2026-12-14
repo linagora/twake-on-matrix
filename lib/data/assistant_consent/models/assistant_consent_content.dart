@@ -1,0 +1,89 @@
+import 'dart:math';
+
+import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
+
+class AssistantConsentContent {
+  const AssistantConsentContent();
+
+  static const requestType = 'app.twake.chat.assistant_request';
+  static const consentType = 'app.twake.chat.assistant_consent';
+
+  AssistantRequest? requestOf({
+    required String senderId,
+    required String? stateKey,
+    required Map<String, Object?> content,
+    required DateTime sentAt,
+  }) {
+    final assistantId = content['assistant_id'];
+    if (stateKey != senderId ||
+        content['requested'] != true ||
+        assistantId is! String) {
+      return null;
+    }
+    return AssistantRequest(
+      assistantId: assistantId,
+      requesterId: senderId,
+      at: sentAt,
+    );
+  }
+
+  List<AssistantAnswer> answersOf({
+    required String senderId,
+    required String? stateKey,
+    required Map<String, Object?> content,
+    required DateTime sentAt,
+  }) {
+    if (stateKey != senderId) return const [];
+    final answers = content['answers'];
+    if (answers is Map) {
+      return [
+        for (final MapEntry(:key, :value) in answers.entries)
+          if (key is String && value is Map && value['accepted'] is bool)
+            AssistantAnswer(
+              assistantId: key,
+              userId: senderId,
+              accepted: value['accepted'] as bool,
+              at: _answeredAt(value['ts'], sentAt),
+            ),
+      ];
+    }
+    final assistantId = content['assistant_id'];
+    final accepted = content['accepted'];
+    if (assistantId is String && accepted is bool) {
+      return [
+        AssistantAnswer(
+          assistantId: assistantId,
+          userId: senderId,
+          accepted: accepted,
+          at: sentAt,
+        ),
+      ];
+    }
+    return const [];
+  }
+
+  Map<String, Object?> answerContent({
+    required List<AssistantAnswer> previous,
+    required String assistantId,
+    required bool accepted,
+    required DateTime now,
+  }) => {
+    'answers': {
+      for (final answer in previous)
+        answer.assistantId: {
+          'accepted': answer.accepted,
+          'ts': answer.at.millisecondsSinceEpoch,
+        },
+      assistantId: {'accepted': accepted},
+    },
+    'assistant_id': assistantId,
+    'accepted': accepted,
+    'ts': now.millisecondsSinceEpoch,
+  };
+
+  DateTime _answeredAt(Object? ts, DateTime sentAt) => ts is int
+      ? DateTime.fromMillisecondsSinceEpoch(
+          min(ts, sentAt.millisecondsSinceEpoch),
+        )
+      : sentAt;
+}
