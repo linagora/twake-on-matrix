@@ -13,9 +13,6 @@ class MeetingContent extends StatelessWidget {
   final Meeting meeting;
   final String? meetBaseUrl;
 
-  static const _width = 400.0;
-  static const _borderRadius = 16.0;
-
   const MeetingContent({
     super.key,
     required this.meeting,
@@ -24,18 +21,10 @@ class MeetingContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final hasLinks =
         meeting.videoConferenceUrl != null || meeting.calendarUrl != null;
 
-    return Container(
-      width: _width,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: BorderRadius.circular(_borderRadius),
-        border: Border.all(color: colorScheme.outlineVariant),
-      ),
+    return _MeetingCard(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,11 +38,77 @@ class MeetingContent extends StatelessWidget {
   }
 }
 
+class UnavailableMeetingContent extends StatelessWidget {
+  const UnavailableMeetingContent({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final textTheme = theme.extension<LinagoraTextThemeExtension>()!;
+    final onSurface = theme.colorScheme.onSurface;
+
+    return _MeetingCard(
+      child: _MeetingTint(
+        child: Row(
+          children: [
+            Icon(Icons.event_busy_outlined, color: onSurface),
+            const SizedBox(width: _MeetingBand._tileGap),
+            Expanded(
+              child: Text(
+                L10n.of(context)!.roomMeetingDetailsUnavailable,
+                style: textTheme.bodyMedium4.copyWith(color: onSurface),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MeetingCard extends StatelessWidget {
+  static const _width = 400.0;
+  static const _borderRadius = 16.0;
+
+  final Widget child;
+
+  const _MeetingCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      width: _width,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: BorderRadius.circular(_borderRadius),
+        border: Border.all(color: colorScheme.outlineVariant),
+      ),
+      child: child,
+    );
+  }
+}
+
+class _MeetingTint extends StatelessWidget {
+  static const _tintOpacity = 0.16;
+  static const _padding = 14.0;
+
+  final Widget child;
+
+  const _MeetingTint({required this.child});
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: LinagoraSysColors.material().warning.withValues(alpha: _tintOpacity),
+    child: Padding(padding: const EdgeInsets.all(_padding), child: child),
+  );
+}
+
 class _MeetingBand extends StatelessWidget {
   final Meeting meeting;
 
-  static const _tintOpacity = 0.16;
-  static const _padding = 14.0;
   static const _tileGap = 12.0;
   static const _lineGap = 4.0;
 
@@ -68,48 +123,44 @@ class _MeetingBand extends StatelessWidget {
     final shown = meeting.isAllDay ? meeting.start : meeting.start.toLocal();
     final zone = meeting.isAllDay ? null : _zones(context, shown);
 
-    return ColoredBox(
-      color: sysColors.warning.withValues(alpha: _tintOpacity),
-      child: Padding(
-        padding: const EdgeInsets.all(_padding),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LinagoraEventDateIcon(
-              month: DateFormat.MMM(
-                Localizations.localeOf(context).toString(),
-              ).format(shown),
-              day: '${shown.day}',
-            ),
-            const SizedBox(width: _tileGap),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    meeting.title,
-                    style: textTheme.titleSemibold.copyWith(color: onSurface),
-                  ),
+    return _MeetingTint(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinagoraEventDateIcon(
+            month: DateFormat.MMM(
+              Localizations.localeOf(context).toString(),
+            ).format(shown),
+            day: '${shown.day}',
+          ),
+          const SizedBox(width: _tileGap),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  meeting.title,
+                  style: textTheme.titleSemibold.copyWith(color: onSurface),
+                ),
+                const SizedBox(height: _lineGap),
+                Text(
+                  _when(context),
+                  style: textTheme.bodyMedium4.copyWith(color: onSurface),
+                ),
+                if (zone != null) ...[
                   const SizedBox(height: _lineGap),
                   Text(
-                    _when(context),
-                    style: textTheme.bodyMedium4.copyWith(color: onSurface),
-                  ),
-                  if (zone != null) ...[
-                    const SizedBox(height: _lineGap),
-                    Text(
-                      zone,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: sysColors.onWarning,
-                      ),
+                    zone,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: sysColors.onWarning,
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

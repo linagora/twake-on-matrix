@@ -9,6 +9,7 @@ import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_page.dart';
+import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 const _roomId = '!team:example.org';
@@ -96,5 +97,7 @@ void main() {
 
     expect(find.text('Roadmap'), findsOneWidget);
     expect(find.text('Details unavailable'), findsOneWidget);
+    expect(find.byType(UnavailableMeetingContent), findsOneWidget);
+    expect(find.byType(ListTile), findsNothing);
   });
 }

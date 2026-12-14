@@ -16,7 +16,7 @@ class _InfoScreen {
 
   Rect get tabs => tester.getRect(find.byType(TabBar));
 
-  Future<void> pump() async {
+  Future<void> pump({List<String> tabTitles = const ['One', 'Two']}) async {
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(top: statusBarHeight);
     addTearDown(tester.view.reset);
@@ -25,7 +25,7 @@ class _InfoScreen {
         home: Scaffold(
           appBar: AppBar(title: const Text('Info')),
           body: DefaultTabController(
-            length: 2,
+            length: tabTitles.length,
             child: NestedScrollView(
               physics: const ClampingScrollPhysics(),
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
@@ -36,7 +36,7 @@ class _InfoScreen {
                   sliver: CollapsingTabsSliverAppBar(
                     backgroundColor: Colors.white,
                     headerHeight: headerHeight,
-                    tabTitles: const ['One', 'Two'],
+                    tabTitles: tabTitles,
                     tabController: null,
                     innerBoxIsScrolled: innerBoxIsScrolled,
                     header: const SizedBox(
@@ -93,5 +93,22 @@ void main() {
 
       expect(screen.tabs.top, screen.screenAppBar.bottom);
     });
+  });
+
+  group('CollapsingTabsSliverAppBar tabs', () {
+    for (final (titles, isScrollable) in [
+      (['Members', 'Media', 'Links', 'Files'], false),
+      (['Members', 'Media', 'Links', 'Files', 'Meetings'], true),
+    ]) {
+      testWidgets('${titles.length} tabs, scrollable: $isScrollable', (
+        tester,
+      ) async {
+        await _InfoScreen(tester).pump(tabTitles: titles);
+
+        final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+
+        expect(tabBar.isScrollable, isScrollable);
+      });
+    }
   });
 }

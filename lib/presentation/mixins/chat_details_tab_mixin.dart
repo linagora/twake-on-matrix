@@ -136,6 +136,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
         final hasMeetings = meetings.value?.isNotEmpty ?? false;
         if (hasMeetings != _hasMeetings) _showMeetingsTab(hasMeetings);
       },
+      fireImmediately: true,
     );
   }
 
