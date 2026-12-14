@@ -12,9 +12,22 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
 
   final Client _client;
 
+  /// The no written here that the sync has not given back: the account data
+  /// still holds the older yes, and an account switch builds a new store.
+  static final _unsyncedNo = Expando<AnalyticsConsent>();
+
   @override
   Future<AnalyticsConsent?> read() async {
     await _client.accountDataLoading;
+    final synced = _readSynced();
+    final no = _unsyncedNo[_client];
+    if (no == null) return synced;
+    if (synced == null || synced.at.isBefore(no.at)) return no;
+    _unsyncedNo[_client] = null;
+    return synced;
+  }
+
+  AnalyticsConsent? _readSynced() {
     final content =
         _client.accountData[analyticsConsentAccountDataType]?.content;
     final granted = content?['granted'];
@@ -38,9 +51,22 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
   );
 
   @override
-  Future<void> write(AnalyticsConsent consent) => _client.setAccountData(
-    _client.userID!,
-    analyticsConsentAccountDataType,
-    {'granted': consent.granted, 'at': consent.at.toUtc().toIso8601String()},
-  );
+  Future<void> write(AnalyticsConsent consent) async {
+    final previousNo = _unsyncedNo[_client];
+    if (!consent.granted) _unsyncedNo[_client] = consent;
+    try {
+      await _client.setAccountData(
+        _client.userID!,
+        analyticsConsentAccountDataType,
+        {
+          'granted': consent.granted,
+          'at': consent.at.toUtc().toIso8601String(),
+        },
+      );
+    } catch (_) {
+      _unsyncedNo[_client] = previousNo;
+      rethrow;
+    }
+    if (consent.granted) _unsyncedNo[_client] = null;
+  }
 }

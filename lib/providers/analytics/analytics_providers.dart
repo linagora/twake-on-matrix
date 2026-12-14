@@ -99,9 +99,14 @@ class AnalyticsConsentRevision extends _$AnalyticsConsentRevision {
   void bump() => state++;
 }
 
+/// While the service of an account loads, or failed, the provider still holds
+/// the one of the account before: it must not be given its events.
 @Riverpod(keepAlive: true)
-AnalyticsTracker analyticsTracker(Ref ref) =>
-    ref.watch(analyticsServiceProvider).value ?? const NoAnalyticsTracker();
+AnalyticsTracker analyticsTracker(Ref ref) {
+  final service = ref.watch(analyticsServiceProvider);
+  final current = service.isLoading || service.hasError ? null : service.value;
+  return current ?? const NoAnalyticsTracker();
+}
 
 /// What the screens read of the consent, and how they change it.
 @Riverpod(keepAlive: true)

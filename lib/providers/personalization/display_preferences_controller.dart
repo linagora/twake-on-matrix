@@ -8,6 +8,7 @@ import 'package:twake_chat/domain/analytics/display_settings_analytics.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/domain/analytics/analytics_tracker.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
 part 'display_preferences_controller.g.dart';
@@ -35,26 +36,35 @@ class DisplayPreferencesController extends _$DisplayPreferencesController {
   }
 
   void _choose(String setting, _Value valueOf, _Change change) {
+    final account = _account;
+    void choose(DisplayPreferencesState current) {
+      final next = change(current);
+      state = AsyncData(next);
+      if (valueOf(next) != valueOf(current)) {
+        _track(setting, valueOf(next), account);
+      }
+      unawaited(_save(next));
+    }
+
     final current = state.value;
-    if (current == null) {
-      unawaited(future.then((_) => _choose(setting, valueOf, change)));
-      return;
-    }
-    final next = change(current);
-    state = AsyncData(next);
-    if (valueOf(next) != valueOf(current)) {
-      _track(setting, valueOf(next));
-    }
-    unawaited(_save(next));
+    if (current != null) return choose(current);
+    unawaited(future.then((read) => choose(state.value ?? read)));
   }
 
+  String? get _account => ref.read(activeMatrixClientProvider)?.userID;
+
   /// Tracks now, or once the analytics service is ready if it is not yet;
-  /// the service itself drops the event without consent.
-  void _track(String setting, String value) {
-    void send() => ref.read(analyticsTrackerProvider).track(
-      'display_setting_changed',
-      {'setting': setting, 'value': value},
-    );
+  /// the service itself drops the event without consent. The event is of
+  /// [account], who made the choice: another one never sends it.
+  void _track(String setting, String value, String? account) {
+    void send() {
+      if (_account != account) return;
+      ref.read(analyticsTrackerProvider).track('display_setting_changed', {
+        'setting': setting,
+        'value': value,
+      });
+    }
+
     if (ref.read(analyticsTrackerProvider) is! NoAnalyticsTracker) {
       return send();
     }

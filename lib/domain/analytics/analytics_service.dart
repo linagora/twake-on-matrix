@@ -36,6 +36,19 @@ class AnalyticsService implements AnalyticsTracker {
   /// What the store held when last read or written.
   AnalyticsConsent? _stored;
 
+  /// The last answer given here, until its write ends: an older one that ends
+  /// meanwhile changes nothing.
+  AnalyticsConsent? _pending;
+
+  /// The answer being written: the sync may give it back before the write ends.
+  AnalyticsConsent? _writing;
+
+  /// Writes one answer at a time, so the server keeps the last one.
+  Future<void> _writes = Future.value();
+
+  /// A yes stored after a refusal it must not replace: its echo is ignored.
+  AnalyticsConsent? _overruledYes;
+
   /// The no said here that the store has not given back yet: reads follow the
   /// sync, so an older yes may still come out of it.
   AnalyticsConsent? _unreadNo;
@@ -64,12 +77,15 @@ class AnalyticsService implements AnalyticsTracker {
   /// A no drops what waits and forgets the visit.
   Future<void> start() async {
     final read = await _store.read();
+    if (_isSame(read, _writing) || _isSame(read, _overruledYes)) return;
     if (_isOlderThanUnreadNo(read) || _isOlderThanUnreadYes(read)) return;
     _unreadNo = null;
     _unreadYes = null;
-    _consent = read;
     if (read?.granted == false && !_isSame(read, _stored)) _refusals++;
     _stored = read;
+    // The answer being written decides, unless a refusal comes.
+    if (_pending != null && (read?.granted ?? false)) return;
+    _consent = read;
     if (!granted) await _revoke();
   }
 
@@ -96,38 +112,53 @@ class AnalyticsService implements AnalyticsTracker {
       a.granted == b.granted &&
       a.at.isAtSameMomentAs(b.at);
 
-  /// Writes the answer. A failed write throws and leaves the previous consent
-  /// in effect, unless a refusal was read meanwhile: it always wins.
-  Future<void> answer({required bool granted}) async {
-    final previous = _consent;
-    final previousUnreadNo = _unreadNo;
-    final previousUnreadYes = _unreadYes;
-    final refusals = _refusals;
+  /// Writes the answer, after those before it. A no applies at once, a yes
+  /// once written, and only the last answer counts. A failed write throws and
+  /// puts back what is stored.
+  Future<void> answer({required bool granted}) {
     final consent = AnalyticsConsent(granted: granted, at: _now());
-    if (!granted) {
-      _unreadNo = consent;
-      _unreadYes = null;
-    }
-    final revoking = granted ? Future<void>.value() : _applyNo(consent);
+    final refusals = _refusals;
+    _pending = consent;
+    if (!granted) unawaited(_applyNo(consent));
+    final write = _writes.then((_) => _write(consent, refusals));
+    _writes = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  Future<void> _write(AnalyticsConsent consent, int refusals) async {
+    final replaced = _stored;
+    _writing = consent;
     try {
       await _store.write(consent);
     } catch (_) {
-      if (refusals == _refusals) _consent = previous;
-      if (!granted) {
-        _unreadNo = previousUnreadNo;
-        _unreadYes = previousUnreadYes;
+      _writing = null;
+      if (_endPending(consent)) {
+        _consent = _stored;
+        // The server may have kept it all the same.
+        await start();
       }
       rethrow;
     }
-    _stored = consent;
-    await revoking;
-    if (granted) {
-      if (refusals != _refusals) return _keepRefusal();
-      _unreadNo = null;
-      _unreadYes = (yes: consent, replaced: previous);
-      _consent = consent;
-      track('analytics_consent_given');
+    _writing = null;
+    final isLast = _endPending(consent);
+    if (consent.granted && refusals != _refusals) {
+      _overruledYes = consent;
+      return isLast ? _keepRefusal() : null;
     }
+    _stored = consent;
+    _unreadNo = consent.granted ? null : consent;
+    _unreadYes = consent.granted ? (yes: consent, replaced: replaced) : null;
+    if (!isLast) return;
+    _consent = consent;
+    if (consent.granted) return track('analytics_consent_given');
+    await _visitWork;
+  }
+
+  /// True when [consent] is the last answer given here.
+  bool _endPending(AnalyticsConsent consent) {
+    if (!identical(_pending, consent)) return false;
+    _pending = null;
+    return true;
   }
 
   /// The yes was stored after a no read meanwhile, and may have replaced it
@@ -195,12 +226,25 @@ class AnalyticsService implements AnalyticsTracker {
     required String os,
     required String language,
   }) async {
-    if (!granted || sender == null) return;
-    if (!await _claimWeek(isoWeekOf(_now()))) return;
-    track(
-      'settings_snapshot',
-      settingsSnapshotProperties(state, os: os, language: language),
-    );
+    while (granted && sender != null) {
+      if (!await _claimWeek(isoWeekOf(_now()))) return;
+      if (granted) {
+        return track(
+          'settings_snapshot',
+          settingsSnapshotProperties(state, os: os, language: language),
+        );
+      }
+      // A no came during the claim: the next yes tells the week.
+      await _releaseWeek();
+    }
+  }
+
+  Future<void> _releaseWeek() async {
+    try {
+      await _device.writeSnapshotWeek('');
+    } catch (_) {
+      // The week stays claimed: one snapshot less, never one too many.
+    }
   }
 
   /// True when [week] was not told yet and is now kept as told.

@@ -54,6 +54,8 @@ class AnalyticsDeviceStoreImpl implements AnalyticsDeviceStore {
     // preferences themselves (the same instance the Store uses).
     final prefs = await SharedPreferences.getInstance();
     if (!await prefs.setString(SettingKeys.analyticsSnapshotWeek, week)) {
+      // The cache took the week before the disk refused it.
+      await prefs.reload();
       throw Exception('The snapshot week was not kept by the disk');
     }
   }

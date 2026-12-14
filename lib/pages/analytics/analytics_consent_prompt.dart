@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/analytics/save_analytics_consent.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
@@ -25,8 +26,10 @@ abstract final class AnalyticsConsentPrompt {
         context: context,
         builder: (_) => const _ConsentSheet(),
       );
-      if (granted != null) {
-        await _save(
+      // Closed without a choice: nothing is stored, it is asked next run.
+      if (granted != null && context.mounted) {
+        await saveAnalyticsConsent(
+          context,
           () => controller.answer(
             granted: granted,
             language: language,
@@ -36,16 +39,6 @@ abstract final class AnalyticsConsentPrompt {
       }
     }
     await controller.reportSettingsSnapshot(language: language);
-  }
-
-  /// Closed without a choice: nothing is stored, it is asked next run. A
-  /// choice that cannot be saved is asked again next run too.
-  static Future<void> _save(Future<void> Function() answer) async {
-    try {
-      await answer();
-    } catch (_) {
-      // Nothing is stored: the user is asked again at the next run.
-    }
   }
 }
 

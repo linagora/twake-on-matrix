@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/widgets/text_size/chosen_text_scaler.dart';
 import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import '../../providers/fake_active_account.dart';
 
 void main() {
   Future<(ProviderContainer, Element, Element)> pump(
@@ -17,7 +18,10 @@ void main() {
     SharedPreferences.setMockInitialValues({SettingKeys.textSize: stored.name});
     tester.platformDispatcher.textScaleFactorTestValue = systemScale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final container = ProviderContainer.test(retry: (_, _) => null);
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: activeAccountOverrides(null),
+    );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

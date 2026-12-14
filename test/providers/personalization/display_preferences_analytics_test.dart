@@ -12,6 +12,7 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 
 import '../../domain/analytics/support/analytics_fakes.dart';
 import 'fake_display_preferences_repository.dart';
+import '../fake_active_account.dart';
 
 void main() {
   late RecordingTracker tracker;
@@ -23,6 +24,7 @@ void main() {
     container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
+        ...activeAccountOverrides(null),
         displayPreferencesRepositoryProvider.overrideWithValue(
           FakeDisplayPreferencesRepository(),
         ),
@@ -112,6 +114,7 @@ void main() {
       final late = ProviderContainer.test(
         retry: (_, _) => null,
         overrides: [
+          ...activeAccountOverrides(null),
           displayPreferencesRepositoryProvider.overrideWithValue(
             FakeDisplayPreferencesRepository(),
           ),
