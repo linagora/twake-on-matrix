@@ -45,6 +45,7 @@ class _RoomMeetingsWatch {
     await _load(room);
     if (!_out.hasListener) return;
     _listenForLinks();
+    _listenForLeave();
     if (room != null) _listenForKeys(room);
     await _refresh();
   }
@@ -56,6 +57,12 @@ class _RoomMeetingsWatch {
               update.roomId == _roomId &&
               update.state.type == Meeting.contentKey,
         )
+        .listen((_) => unawaited(_refresh())),
+  );
+
+  void _listenForLeave() => _subscriptions.add(
+    _client.onSync.stream
+        .where((sync) => sync.rooms?.leave?.containsKey(_roomId) ?? false)
         .listen((_) => unawaited(_refresh())),
   );
 

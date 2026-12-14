@@ -329,4 +329,22 @@ void main() {
     expect(result.first.map((item) => item.id), ['a']);
     expect(result.last.map((item) => item.id).toSet(), {'a', 'b'});
   });
+
+  test('empties the list when the user is removed from the room', () async {
+    final account = await _open([_link('a', _card())]);
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync({
+      'rooms': {
+        'leave': {teamRoomId: <String, Object?>{}},
+      },
+    });
+
+    final result = await emissions;
+    expect(result.first, hasLength(1));
+    expect(result.last, isEmpty);
+  });
 }
