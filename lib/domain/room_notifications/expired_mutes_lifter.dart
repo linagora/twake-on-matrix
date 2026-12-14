@@ -7,18 +7,21 @@ class ExpiredMutesLifter {
     required this.onFailure,
     this.backoff = const Duration(minutes: 5),
     this.unexpectedBackoff = const Duration(minutes: 1),
-  });
+    DateTime Function() clock = DateTime.now,
+  }) : _clock = clock;
 
   final LiftExpiredMutesUseCase _liftExpiredMutes;
   final void Function(Object error, StackTrace stackTrace) onFailure;
   final Duration backoff;
   final Duration unexpectedBackoff;
+  final DateTime Function() _clock;
 
   bool _isLifting = false;
   final Map<String, DateTime> _retryAfter = {};
   DateTime? _pausedUntil;
 
-  Future<void> run(DateTime now) async {
+  Future<void> run() async {
+    final now = _clock();
     if (_isLifting) return;
     if (_pausedUntil case final until? when now.isBefore(until)) return;
     _isLifting = true;
@@ -27,11 +30,11 @@ class ExpiredMutesLifter {
       await _liftExpiredMutes.execute(now, skipping: _retryAfter.keys.toSet());
     } on ExpiredMutesNotLiftedException catch (e, s) {
       for (final roomId in e.causes.keys) {
-        _retryAfter[roomId] = now.add(backoff);
+        _retryAfter[roomId] = _clock().add(backoff);
       }
       onFailure(e, s);
     } catch (e, s) {
-      _pausedUntil = now.add(unexpectedBackoff);
+      _pausedUntil = _clock().add(unexpectedBackoff);
       onFailure(e, s);
     } finally {
       _isLifting = false;

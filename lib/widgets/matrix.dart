@@ -671,9 +671,7 @@ class MatrixState extends ConsumerState<Matrix>
         ref.read(liftExpiredMutesUseCaseProvider(currentClient)),
         onFailure: (e, s) => _report(e, s, 'expired mutes of $name'),
       );
-      return currentClient.onSync.stream
-          .listen((_) => lifter.run(DateTime.now()))
-          .cancel;
+      return currentClient.onSync.stream.listen((_) => lifter.run()).cancel;
     });
     _subscriptions.keep(
       name,
