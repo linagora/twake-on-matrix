@@ -70,6 +70,11 @@ jobs:
         shell: pwsh
         run: |
           $exe = Resolve-Path -LiteralPath 'build/windows/x64/runner/Release/Twake Chat.exe'
+          # The native assets must sit next to the exe: without sqlcipher.dll
+          # the app starts but cannot open its database, so login fails.
+          foreach ($dll in 'sqlcipher.dll', 'webcrypto.dll') {
+            if (-not (Test-Path -LiteralPath "build/windows/x64/runner/Release/$dll")) { throw "$dll is missing next to the exe" }
+          }
           $p = Start-Process -FilePath $exe -PassThru
           Start-Sleep -Seconds 60
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
