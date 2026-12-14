@@ -330,6 +330,48 @@ void main() {
     expect(result.last.map((item) => item.id).toSet(), {'a', 'b'});
   });
 
+  test('drops the details of a card redacted while watching', () async {
+    const lookups = ServerRoute.get('rooms/$teamRoomId/event/');
+    final server = RecordingHomeserver()..answer(lookups, _message());
+    final account = ThreadAccount(
+      server,
+      storedTeamRoomStates: [
+        _encryption(),
+        _link('a', const {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync({
+      'rooms': {
+        'join': {
+          teamRoomId: {
+            'timeline': {
+              'events': [
+                {
+                  'type': EventTypes.Redaction,
+                  'redacts': _pointedId,
+                  'content': {'redacts': _pointedId},
+                  'sender': '@other:example.org',
+                  'event_id': r'$redaction',
+                  'origin_server_ts': 4,
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+
+    final result = await emissions;
+    expect(result.first.single.meeting, isNotNull);
+    expect(result.last.single.meeting, isNull);
+  });
+
   test('empties the list when the user is removed from the room', () async {
     final account = await _open([_link('a', _card())]);
     final emissions = RoomMeetingsDatasourceImpl(
