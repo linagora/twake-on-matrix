@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
@@ -146,10 +147,12 @@ class CallRingTracker {
       event.type == CallEventTypes.callDeclineStable;
 
   /// The ring a decline relates to.
-  static String? ringIdOf(Event event) {
-    final relates = event.content['m.relates_to'];
-    final ringId = relates is Map ? relates['event_id'] : null;
-    return ringId is String ? ringId : null;
+  static String? ringIdOf(Event event) => _relatedId(event.content);
+
+  static String? _relatedId(Map<String, Object?> content) {
+    final relates = content['m.relates_to'];
+    final eventId = relates is Map ? relates['event_id'] : null;
+    return eventId is String ? eventId : null;
   }
 
   void _onRing(Event event) {
@@ -201,6 +204,59 @@ class CallRingTracker {
     return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
   }
 
+  static final _contextFilter = jsonEncode({
+    'types': [
+      CallEventTypes.callMember,
+      CallEventTypes.callDecline,
+      CallEventTypes.callDeclineStable,
+    ],
+  });
+
+  /// A ring read from a push, which may come late: from its `/context`, the
+  /// caller did not leave an empty call, and no device of the account joined
+  /// it or declined the ring. Without an answer it rings: a late ring is
+  /// better than a missed call.
+  static Future<bool> stillRings(Event event, Client client) async {
+    final EventContext context;
+    try {
+      context = await client
+          .getEventContext(
+            event.roomId!,
+            event.eventId,
+            limit: 50,
+            filter: _contextFilter,
+          )
+          .timeout(const Duration(seconds: 4));
+    } catch (error, stackTrace) {
+      Logs().w('CallRingTracker: ring context not read', error, stackTrace);
+      return true;
+    }
+    final state = context.state;
+    if (state == null) return true;
+    final userId = client.userID;
+    final members = state.where((e) => e.type == CallEventTypes.callMember);
+    final live = members.where(isLiveMembership);
+    if (live.any((member) => member.senderId == userId)) return false;
+    final membership = _relatedId(event.content);
+    if (live.isEmpty &&
+        membership != null &&
+        members.any(
+          (member) =>
+              member.senderId == event.senderId && member.eventId != membership,
+        )) {
+      return false;
+    }
+    return !(context.eventsAfter ?? []).any(
+      (after) =>
+          {
+            CallEventTypes.callDecline,
+            CallEventTypes.callDeclineStable,
+          }.contains(after.type) &&
+          after.senderId == userId &&
+          _relatedId(after.content) == event.eventId,
+    );
+  }
+
   static bool _isRing(Event event) {
     final key = event.type == CallEventTypes.callNotify
         ? 'notify_type'
@@ -234,7 +290,9 @@ class CallRingTracker {
     final expires = content['expires'];
     final createdTs =
         content['created_ts'] ??
-        (member is Event ? member.originServerTs.millisecondsSinceEpoch : null);
+        (member is MatrixEvent
+            ? member.originServerTs.millisecondsSinceEpoch
+            : null);
     return expires is! int ||
         createdTs is! int ||
         createdTs + expires >= DateTime.now().millisecondsSinceEpoch;

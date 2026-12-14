@@ -306,6 +306,10 @@ Future<void> _tryPushHelper(
       Logs().v('Push message is a call event. Do not display.');
       return;
     }
+    if (!await CallRingTracker.stillRings(event, client)) {
+      Logs().v('The call of the push rings no more. Do not display.');
+      return;
+    }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
     await CallRingNotification.show(
       flutterLocalNotificationsPlugin,

@@ -278,6 +278,26 @@ class _FakeClient extends Fake implements Client {
     ));
   }
 
+  /// What the server answers to the `/context` of an event.
+  EventContext context = EventContext(state: []);
+
+  /// When set, the `/context` request fails.
+  Exception? contextFailure;
+
+  ({String roomId, String eventId, String? filter})? contextRequest;
+
+  @override
+  Future<EventContext> getEventContext(
+    String roomId,
+    String eventId, {
+    int? limit,
+    String? filter,
+  }) async {
+    contextRequest = (roomId: roomId, eventId: eventId, filter: filter);
+    if (contextFailure case final error?) throw error;
+    return context;
+  }
+
   void receive(_Incoming incoming) =>
       onTimelineEvent.add(incoming.toEvent(room));
 
@@ -1225,6 +1245,121 @@ void main() {
       final ring = _Ring()..extra = {'notification_type': 'notification'};
 
       expect(ringFor(ring), isNull);
+    });
+  });
+
+  group('CallRingTracker.stillRings, read from a push', () {
+    final at = DateTime.now();
+
+    Future<bool> stillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..extra = {
+              'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$call'},
+            })
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
+    MatrixEvent member(_Who who, {String id = r'$call', bool left = false}) =>
+        MatrixEvent(
+          type: _memberType,
+          content: left
+              ? {}
+              : {'application': 'm.call', 'device_id': who.device},
+          senderId: who.user,
+          stateKey: '_${who.user}_${who.device}_m.call',
+          eventId: id,
+          originServerTs: at,
+        );
+
+    MatrixEvent decline(String sender, {String ringId = r'$ring'}) =>
+        MatrixEvent(
+          type: _declineType,
+          content: {
+            'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
+          },
+          senderId: sender,
+          eventId: r'$decline',
+          originServerTs: at,
+        );
+
+    test(
+      'asks the server for the call members and declines of the ring',
+      () async {
+        await stillRings();
+
+        expect(client.contextRequest?.roomId, _room.id);
+        expect(client.contextRequest?.eventId, r'$ring');
+        expect(client.contextRequest?.filter, contains(_memberType));
+        expect(client.contextRequest?.filter, contains(_declineType));
+        expect(client.contextRequest?.filter, contains(_stableDeclineType));
+      },
+    );
+
+    test('rings while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('does not ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('does not ring once answered on another device', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$answer'),
+        ],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('does not ring once declined on another device', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings when someone else declined', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline('@carol:hs.test')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the account declined another ring', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user, ringId: r'$other')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the server gives no state', () async {
+      client.context = EventContext();
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the request fails', () async {
+      client.contextFailure = Exception('offline');
+
+      expect(await stillRings(), isTrue);
     });
   });
 
