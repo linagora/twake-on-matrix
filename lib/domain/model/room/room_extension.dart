@@ -86,14 +86,6 @@ extension RoomExtension on Room {
     return EventTypeRules.messageContentTypes.contains(lastEvent?.type);
   }
 
-  Future<void> mute() async {
-    await setPushRuleState(PushRuleState.mentionsOnly);
-  }
-
-  Future<void> unmute() async {
-    await setPushRuleState(PushRuleState.notify);
-  }
-
   bool get isMuted {
     return pushRuleState != PushRuleState.notify;
   }

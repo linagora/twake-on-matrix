@@ -5,6 +5,8 @@ import 'package:matrix/matrix.dart';
 
 const String _markedUnreadType = 'm.marked_unread';
 const String _tagType = 'm.tag';
+const String _suppressRoomMentionRulePrefix =
+    'app.twake.chat.suppress_room_mention.';
 
 /// Shows a change before the server sends it back, as `Room.markUnread` does.
 extension RoomLocalEcho on Room {
@@ -102,7 +104,7 @@ extension RoomLocalEcho on Room {
     PushRuleState state, {
     required PushRuleState from,
   }) async {
-    if (state == from) return;
+    if (state == from) return sendSuppressRoomMentionActions(state);
     switch (state) {
       case PushRuleState.notify:
         break;
@@ -123,6 +125,32 @@ extension RoomLocalEcho on Room {
     if (from == PushRuleState.mentionsOnly) {
       await _deletePushRule(PushRuleKind.room);
     }
+    await sendSuppressRoomMentionActions(state);
+  }
+
+  Future<void> changePushRuleState(PushRuleState state) async {
+    await setPushRuleState(state);
+    await sendSuppressRoomMentionActions(state);
+  }
+
+  Future<void> sendSuppressRoomMentionActions(PushRuleState state) async {
+    final ruleId = '$_suppressRoomMentionRulePrefix$id';
+    final exists =
+        client.globalPushRules?.override?.any(
+          (rule) => rule.ruleId == ruleId,
+        ) ??
+        false;
+    if (!exists) return;
+    await client.setPushRuleActions(
+      PushRuleKind.override,
+      ruleId,
+      state == PushRuleState.notify
+          ? const [
+              'notify',
+              {'set_tweak': 'sound', 'value': 'default'},
+            ]
+          : const [],
+    );
   }
 
   // A retry after a half-done change finds the rule already deleted.
