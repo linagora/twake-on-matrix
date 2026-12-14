@@ -92,9 +92,9 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
           backwardEvents = decrypted[1].mediaEventsOnly;
         }
         initialMediaEvents = [
-          ...backwardEvents.reversed,
+          ...forwardEvents.reversed,
           ...initialMediaEvents,
-          ...forwardEvents,
+          ...backwardEvents,
         ];
       }
 
@@ -155,12 +155,26 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
       ]);
       return (
         backward: result.where((e) => e.start == backwardToken).firstOrNull,
-        forward: result.where((e) => e.end == forwardToken).firstOrNull,
+        forward: result.where((e) => e.start == forwardToken).firstOrNull,
       );
     } catch (e) {
       Logs().e('expand events error', e);
       return (backward: null, forward: null);
     }
+  }
+
+  final Set<Direction> _loadingDirections = {};
+
+  String? _nextToken(String? requested, String? returned) =>
+      returned == requested ? null : returned;
+
+  void _showEvent(String? eventId) {
+    final index = mediaEvents.indexWhere((e) => e.eventId == eventId);
+    if (index < 0 || index == currentPage.value || !pageController.hasClients) {
+      return;
+    }
+    pageController.jumpToPage(index);
+    currentPage.value = index;
   }
 
   Future<void> loadMore(Direction direction, {int limit = 10}) async {
@@ -169,6 +183,8 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
         direction == Direction.f && forwardToken == null) {
       return;
     }
+    final isOutermost = limit == 10;
+    if (isOutermost && !_loadingDirections.add(direction)) return;
     setState(() {
       loadingMoreDirection = direction;
     });
@@ -192,17 +208,24 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
     loadMoreEvents = loadMoreEvents.mediaEventsOnly;
     if (direction == Direction.b) {
-      backwardToken = result.backward?.end;
+      backwardToken = _nextToken(backwardToken, result.backward?.end);
       mediaEvents = [...mediaEvents, ...loadMoreEvents];
     } else {
-      forwardToken = result.forward?.end;
-      mediaEvents = [...loadMoreEvents.reversed, ...mediaEvents];
+      final visibleEventId = currentPage.value < 0
+          ? null
+          : mediaEvents[currentPage.value].eventId;
+      setState(() {
+        forwardToken = _nextToken(forwardToken, result.forward?.end);
+        mediaEvents = [...loadMoreEvents.reversed, ...mediaEvents];
+      });
+      _showEvent(visibleEventId);
     }
     if (loadMoreEvents.isEmpty) {
       await loadMore(direction, limit: limit - 1);
     }
     loadingMoreDirection = null;
-    if (limit == 10) {
+    if (isOutermost) {
+      _loadingDirections.remove(direction);
       setState(() {});
     }
   }
