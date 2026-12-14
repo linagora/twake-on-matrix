@@ -65,36 +65,16 @@ class LoginSessions {
     }
   }
 
-  /// The unlogged client for a login screen: the placeholder of a logged-out
-  /// boot, else the pending candidate, else a new one. Calls made while the
-  /// candidate is being made share it. The cleanups of the sessions that
-  /// failed before are retried first; the removals of logged-out accounts are
-  /// retried in the background.
   Future<Client> loginClient() async {
-    // Read before the retry starts, so a missing host fails this call only.
     final host = _host;
-    // The removals reach the server, which may not answer: they do not hold
-    // the screen back. The session cleanups are started here and awaited
-    // before a client is handed out. Everything up to the first await runs at
-    // once, so a candidate that is being made is already `_pending` when the
-    // user leaves and `discardPending` runs.
     unawaited(_retryRemovalsInBackground(host));
-    final retry = _retrySessionCleanups();
+    unawaited(_retrySessionCleanupsInBackground(host));
     _forgetDisposed();
     final reusable = _reusableClient();
-    if (reusable != null) {
-      await _settled(host, retry);
-      // The retry may have ended the client that was read before it.
-      return identical(host.reusableClient, reusable)
-          ? reusable
-          : loginClient();
-    }
+    if (reusable != null) return reusable;
     final pending = _pending;
-    if (pending != null && pending.isUsable) {
-      await _settled(host, retry);
-      return pending.isUsable ? pending.ready : loginClient();
-    }
-    return _newCandidate(host, retry);
+    if (pending != null && pending.isUsable) return pending.ready;
+    return _newCandidate(host);
   }
 
   /// The client the app already has for a login: the placeholder of a
@@ -117,13 +97,11 @@ class LoginSessions {
     return blocks ? null : reusable;
   }
 
-  Future<Client> _newCandidate(LoginHost host, Future<void> retry) async {
+  Future<Client> _newCandidate(LoginHost host) async {
     // After a rollback the failed session still holds the home server the
     // user picked: the new candidate takes it, as it has none yet.
     final retried = _pending?.homeserver;
     final session = _pending = LoginSession.candidate(host);
-    // Registered as soon as the client exists, not after the retry: an event
-    // of that client must find this session, not make a placeholder.
     final registered = session.ready.then<void>(
       (client) {
         client.homeserver ??= retried;
@@ -133,19 +111,8 @@ class LoginSessions {
         if (identical(_pending, session)) _pending = null;
       },
     );
-    await _settled(host, retry);
     await registered;
     return session.ready;
-  }
-
-  /// A retry that fails is reported and does not stop the login that waits
-  /// for it: the cleanups it could not finish stay recorded and run again.
-  Future<void> _settled(LoginHost host, Future<void> retry) async {
-    try {
-      await retry;
-    } catch (error, stackTrace) {
-      host.report(error, stackTrace, 'retry of the failed cleanups');
-    }
   }
 
   /// Runs a login of a screen for [client] so that leaving waits for it.
@@ -268,6 +235,14 @@ class LoginSessions {
       await host.retryPendingRemovals();
     } catch (error, stackTrace) {
       host.report(error, stackTrace, 'retry of the failed removals');
+    }
+  }
+
+  Future<void> _retrySessionCleanupsInBackground(LoginHost host) async {
+    try {
+      await _retrySessionCleanups();
+    } on Exception catch (error, stackTrace) {
+      host.report(error, stackTrace, 'retry of the failed cleanups');
     }
   }
 

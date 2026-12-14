@@ -55,8 +55,14 @@ class FakeLoginHost implements LoginHost {
     if (failing.contains(name)) throw StateError('$name failed');
   }
 
+  Object? isStoredError;
+
   @override
-  bool isStored(AccountId id) => stored.contains(id.value);
+  bool isStored(AccountId id) {
+    final error = isStoredError;
+    if (error != null) throw error;
+    return stored.contains(id.value);
+  }
 
   @override
   bool isLoggedIn(AccountId id) => loggedIn.contains(id.value);
