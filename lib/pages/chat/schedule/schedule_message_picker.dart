@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/utils/twake_snackbar.dart';
 
 class ScheduleMessagePicker {
   const ScheduleMessagePicker({DateTime Function()? clock})
@@ -13,6 +12,7 @@ class ScheduleMessagePicker {
   static const _farthestDay = Duration(days: 365);
 
   Future<DateTime?> pick(BuildContext context) async {
+    final l10n = L10n.of(context)!;
     final now = _clock();
     final today = DateTime(now.year, now.month, now.day);
     final suggestion = now.add(_firstSuggestion);
@@ -21,14 +21,16 @@ class ScheduleMessagePicker {
       initialDate: DateTime(suggestion.year, suggestion.month, suggestion.day),
       firstDate: today,
       lastDate: today.add(_farthestDay),
-      errorInvalidText: L10n.of(context)!.scheduleErrorDateOutOfRange,
+      errorInvalidText: l10n.scheduleErrorDateOutOfRange,
     );
     if (day == null) return null;
     var initialTime = TimeOfDay.fromDateTime(suggestion);
+    String? helpText;
     while (context.mounted) {
       final time = await showTimePicker(
         context: context,
         initialTime: initialTime,
+        helpText: helpText,
       );
       if (time == null) return null;
       final chosen = DateTime(
@@ -40,11 +42,7 @@ class ScheduleMessagePicker {
       );
       if (!chosen.isBefore(_clock().add(_shortestLead))) return chosen;
       initialTime = time;
-      if (!context.mounted) return null;
-      TwakeSnackBar.showError(
-        context,
-        L10n.of(context)!.scheduleErrorTimeInPast,
-      );
+      helpText = l10n.scheduleErrorTimeInPast;
     }
     return null;
   }

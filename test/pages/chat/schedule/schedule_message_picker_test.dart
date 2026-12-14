@@ -111,8 +111,13 @@ void _limitTests(_PickerHarness harness) {
     await harness.press(tester, 'OK');
     await harness.press(tester, 'OK');
 
-    expect(find.text('Pick a time at least one minute ahead.'), findsOneWidget);
-    expect(find.byType(TimePickerDialog), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.text('Pick a time at least one minute ahead.'),
+      ),
+      findsOneWidget,
+    );
     expect(harness.finished, isFalse);
 
     await harness.press(tester, 'OK');
