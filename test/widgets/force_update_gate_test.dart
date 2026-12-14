@@ -251,6 +251,29 @@ void main() {
     expect(find.byKey(_childKey), findsOneWidget);
   });
 
+  testWidgets('the server turning the update off lifts the gate on resume', (
+    tester,
+  ) async {
+    final repository = FakeAppUpdateRepository();
+    var now = DateTime.utc(2026, 12, 12, 9);
+    await _pumpWith(tester, [
+      checkForcedUpdateUseCaseProvider.overrideWithValue(
+        CheckForcedUpdateUseCase(repository, now: () => now),
+      ),
+    ]);
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+
+    repository.isOn = false;
+    now = now.add(const Duration(minutes: 10));
+    _resume(tester);
+    await tester.pump();
+    await tester.pump();
+
+    expect(repository.lookups, 1);
+    expect(find.byKey(_childKey), findsOneWidget);
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsNothing);
+  });
+
   testWidgets('a device that cannot install the store version is not gated', (
     tester,
   ) async {

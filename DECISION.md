@@ -1152,9 +1152,18 @@ reached, nor web and desktop. Nor is the app blocked when the OS of the device
 is too old for the store build (`minimumOsVersion` of the App Store lookup), or
 when the app did not come from the store (the APK of a GitHub release, a
 TestFlight build). Nothing rings over that screen, but a call already open stays
-on it until it ends, so that the user can hang up.
+on it until it ends, so that the user can hang up. A call answered from its
+notification while the app is blocked is not joined.
 
-Bumping the middle number of a release therefore cuts off every older install:
-do it when the older versions must stop. A version is blocking only once it is
+The homeserver turns the block off for its users with
+`"app.twake.chat": { "enable_forced_update": false }` in its
+`/.well-known/matrix/client`, read again before each block (cached 5 minutes):
+for a store version that must not be installed, or for an organisation whose
+MDM decides when the app is updated. Absent, or a server that never answered,
+means on.
+
+Regular releases are patch releases from 3.0.0 on (3.0.1, 3.0.2…), features
+included. Bumping the middle number cuts off every older install: do it only
+when the older versions must stop. A version is blocking only once it is
 in the public store at 100 %: a staged or phased rollout announces the version
 to users the store does not offer it to yet.

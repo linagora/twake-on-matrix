@@ -7,5 +7,8 @@ abstract class AppUpdateRepository {
   /// Null when the store has no answer. Throws when the lookup fails.
   Future<StoreRelease?> storeRelease();
 
+  /// False when the server of the account turned the forced update off.
+  Future<bool> isForcedUpdateOn();
+
   Future<void> openStore();
 }

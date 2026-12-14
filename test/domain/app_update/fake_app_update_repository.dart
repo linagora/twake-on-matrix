@@ -17,11 +17,15 @@ class FakeAppUpdateRepository implements AppUpdateRepository {
   /// What the store lookup gives, null when the store has no answer.
   StoreRelease? release;
 
+  /// What the server switch says: false when the server turned it off.
+  bool isOn = true;
+
   /// Thrown by the store lookup when set.
   Object? lookupError;
 
   var lookups = 0;
   var opened = 0;
+  var switchReads = 0;
 
   @override
   Future<InstalledApp> installedApp() async => installed;
@@ -32,6 +36,12 @@ class FakeAppUpdateRepository implements AppUpdateRepository {
     final error = lookupError;
     if (error != null) throw error;
     return release;
+  }
+
+  @override
+  Future<bool> isForcedUpdateOn() async {
+    switchReads++;
+    return isOn;
   }
 
   @override

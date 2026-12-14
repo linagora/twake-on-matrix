@@ -5,7 +5,8 @@ import 'package:twake_chat/domain/app_update/forced_update.dart';
 import 'package:twake_chat/domain/app_update/repositories/app_update_repository.dart';
 
 /// The update the user must install, or null. Asks the store at most once an
-/// hour; a failed lookup throws and is not remembered.
+/// hour; a lookup that failed or had no answer is not remembered. The switch of
+/// the server is read each time an update would block.
 class CheckForcedUpdateUseCase {
   CheckForcedUpdateUseCase(
     this._repository, {
@@ -21,6 +22,12 @@ class CheckForcedUpdateUseCase {
   StoreUpdate? _update;
 
   Future<StoreUpdate?> execute() async {
+    final update = await _storeUpdate();
+    if (update == null) return null;
+    return await _repository.isForcedUpdateOn() ? update : null;
+  }
+
+  Future<StoreUpdate?> _storeUpdate() async {
     final checkedAt = _checkedAt;
     if (checkedAt != null && _now().difference(checkedAt) < _storeCheckEvery) {
       return _update;
@@ -28,7 +35,8 @@ class CheckForcedUpdateUseCase {
     final app = await _repository.installedApp();
     if (!app.isFromStore) return null;
     final release = await _repository.storeRelease();
-    _update = release == null ? null : _forcedBy(app, release);
+    if (release == null) return null;
+    _update = _forcedBy(app, release);
     _checkedAt = _now();
     return _update;
   }

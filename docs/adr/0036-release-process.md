@@ -50,6 +50,8 @@ Rules:
 
 Edit **`pubspec.yaml`** — `version: x.y.z+2330`:
 - `x.y.z` matches the new release tag.
+- A regular release bumps `z`, features included. Bump `y` or `x` only when the
+  older versions must stop: the app blocks them until they are updated (D61).
 - `2330` (the integer after `+`) is managed by CI/CD. Don't touch it.
 
 

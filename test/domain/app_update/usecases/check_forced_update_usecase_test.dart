@@ -169,5 +169,89 @@ void main() {
       expect((await useCase.execute())?.version, '3.1.0');
       expect(repository.lookups, 2);
     });
+
+    test(
+      'execute_whenTheStoreHasNoAnswer_theNextCallAsksAgainAtOnce',
+      () async {
+        final repository = FakeAppUpdateRepository(release: null);
+        final useCase = CheckForcedUpdateUseCase(repository, now: () => now);
+        expect(await useCase.execute(), isNull);
+
+        repository.release = const StoreRelease(version: '3.1.0');
+        now = now.add(const Duration(minutes: 1));
+
+        expect((await useCase.execute())?.version, '3.1.0');
+        expect(repository.lookups, 2);
+      },
+    );
+
+    test('execute_whenTheStoreAnswered_theAnswerIsKeptTheHour', () async {
+      final repository = FakeAppUpdateRepository(
+        release: const StoreRelease(version: '3.0.9'),
+      );
+      final useCase = CheckForcedUpdateUseCase(repository, now: () => now);
+      await useCase.execute();
+
+      now = now.add(const Duration(minutes: 59));
+      await useCase.execute();
+
+      expect(repository.lookups, 1);
+    });
+  });
+
+  group('the switch of the server', () {
+    late DateTime now;
+    setUp(() => now = DateTime.utc(2026, 12, 12, 9));
+
+    test('execute_whenTheServerTurnedTheUpdateOff_forcesNothing', () async {
+      final repository = FakeAppUpdateRepository()..isOn = false;
+
+      expect(await CheckForcedUpdateUseCase(repository).execute(), isNull);
+    });
+
+    test(
+      'execute_whenTheServerTurnsItOffWithinTheHour_liftsTheBlock',
+      () async {
+        final repository = FakeAppUpdateRepository();
+        final useCase = CheckForcedUpdateUseCase(repository, now: () => now);
+        expect((await useCase.execute())?.version, '3.1.0');
+
+        repository.isOn = false;
+        now = now.add(const Duration(minutes: 10));
+
+        expect(await useCase.execute(), isNull);
+        expect(repository.lookups, 1, reason: 'the store is not asked again');
+      },
+    );
+
+    test('execute_whenTheServerTurnsItBackOn_blocksAgain', () async {
+      final repository = FakeAppUpdateRepository()..isOn = false;
+      final useCase = CheckForcedUpdateUseCase(repository, now: () => now);
+      expect(await useCase.execute(), isNull);
+
+      repository.isOn = true;
+
+      expect((await useCase.execute())?.version, '3.1.0');
+    });
+
+    test('execute_whenNoUpdateWouldBlock_readsNoWellKnown', () async {
+      final repository = FakeAppUpdateRepository(
+        release: const StoreRelease(version: '3.0.9'),
+      );
+      await CheckForcedUpdateUseCase(repository).execute();
+
+      final notFromStore = FakeAppUpdateRepository(
+        installed: _app(isFromStore: false),
+      );
+      await CheckForcedUpdateUseCase(notFromStore).execute();
+
+      final noAnswer = FakeAppUpdateRepository(release: null);
+      await CheckForcedUpdateUseCase(noAnswer).execute();
+
+      expect(
+        [repository, notFromStore, noAnswer].map((r) => r.switchReads),
+        everyElement(0),
+      );
+    });
   });
 }
