@@ -16,7 +16,7 @@ class BotCommandPolicy {
   static const sigil = '!';
 
   static final _typedCommand = RegExp(r'^/([^\s/]+)(?:\s|$)');
-  static final _syntaxPart = RegExp(r'[^\s{]*\{([^}]+)\}[^\s{]*|\S+');
+  static final _syntaxPart = RegExp(r'[^\s{]*\{(\{*[^{}]+)\}[^\s{]*|\S+');
   static final _variadic = RegExp(r'\.\.\.$');
   static final _spaces = RegExp(r'\s+');
 

@@ -1252,6 +1252,7 @@ class ChatController extends ConsumerState<Chat>
     }
     _storeInputTimeoutTimer?.cancel();
     await _clearDraft();
+    if (request != _sendRequests && sendController.text == typedText) return;
 
     final commandName = policy.typedName(typedText.trim());
     if (botCommand == null &&

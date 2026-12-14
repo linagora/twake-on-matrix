@@ -564,6 +564,40 @@ void main() {
     await leaveTheApp(tester);
   });
 
+  testWidgets('send tapped twice while the draft is removed sends once', (
+    tester,
+  ) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    tester.state<ChatController>(find.byType(Chat)).sendController.text =
+        'hello';
+
+    await tapSend(tester);
+    await tapSend(tester);
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.typed, ['hello']);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('two messages sent while the draft is removed both go out', (
+    tester,
+  ) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.sendController.text = 'hello';
+    await tapSend(tester);
+    chat.sendController.text = 'next message';
+    await tapSend(tester);
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.typed, ['hello', 'next message']);
+    await leaveTheApp(tester);
+  });
+
   testWidgets('a chat closed while the draft is removed still sends its text', (
     tester,
   ) async {

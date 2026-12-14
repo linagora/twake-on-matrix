@@ -158,6 +158,23 @@ void main() {
     },
   );
 
+  test('a syntax full of unclosed braces is read at once', () {
+    final watch = Stopwatch()..start();
+
+    _policy.messageFor('/status', [
+      _command('status ${'{a ' * 20000}'),
+    ], maxLength: 1000);
+
+    expect(watch.elapsed, lessThan(const Duration(milliseconds: 500)));
+  });
+
+  test('an argument name may start with a brace', () {
+    expect(_sentCommand('/gif cat', _command('gif {{search}}')), {
+      'syntax': 'gif {{search}}',
+      'arguments': {'{search': 'cat'},
+    });
+  });
+
   test('an unknown command is no bot command', () {
     expect(
       _policy.messageFor('/gift a cat', [
