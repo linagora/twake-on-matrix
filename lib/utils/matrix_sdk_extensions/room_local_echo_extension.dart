@@ -103,7 +103,7 @@ extension RoomLocalEcho on Room {
     PushRuleState state, {
     required PushRuleState from,
   }) async {
-    if (state == from) return;
+    if (state == from) return sendSuppressRoomMentionActions(state);
     switch (state) {
       case PushRuleState.notify:
         break;

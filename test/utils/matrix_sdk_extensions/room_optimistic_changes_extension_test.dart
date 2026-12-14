@@ -433,6 +433,31 @@ void main() {
       },
     );
 
+    testWidgets('Retry rewrites the rule after sync brought the level back', (
+      tester,
+    ) async {
+      final context = await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+      server.refuseOnly = 'suppress_room_mention';
+      await tester.runAsync(
+        () => runOptimistic(
+          context,
+          [room.pushRuleChange(PushRuleState.mentionsOnly)],
+          client: client,
+          canRetry: () => true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(
+        () => room.echoPushRuleState(PushRuleState.mentionsOnly),
+      );
+      server.writes.clear();
+      await retryAccepted(tester);
+
+      expect(suppressActions(), isEmpty);
+    });
+
     testWidgets('a level set from the room info screen rewrites the rule', (
       tester,
     ) async {
