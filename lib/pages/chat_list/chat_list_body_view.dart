@@ -240,6 +240,9 @@ class _RoomsLoadedState extends State<_RoomsLoaded> {
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
     future: _loaded,
+    // A list mounted again once all is read: no skeleton for a frame.
+    initialData:
+        widget.client.rooms.isNotEmpty && widget.client.accountData.isNotEmpty,
     builder: (context, loaded) =>
         loaded.data == true ? widget.builder(context) : widget.skeleton,
   );

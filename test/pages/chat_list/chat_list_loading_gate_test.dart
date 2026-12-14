@@ -62,12 +62,8 @@ class _Screen {
   }
 }
 
-Future<_Screen> _pump(WidgetTester tester, {int roomCount = 3}) async {
-  tester.view.physicalSize = mobileSize;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-
-  final client = (await tester.runAsync(() async {
+Future<_SyncedClient> _syncedClient(WidgetTester tester) async {
+  final client = await tester.runAsync(() async {
     final c = _SyncedClient();
     FakeMatrixApi.client = c;
     c.httpClient = FakeMatrixApi();
@@ -84,43 +80,48 @@ Future<_Screen> _pump(WidgetTester tester, {int roomCount = 3}) async {
     );
     c.rooms.clear();
     return c;
-  }))!;
+  });
+  return client!;
+}
 
-  late final _Screen screen;
-  final container = ProviderContainer.test(
-    overrides: [
-      connectionLossProvider.overrideWith(
-        (_) => Stream.value(ConnectionLoss.none),
+ProviderContainer _container(
+  Client client,
+  _Screen Function() screen,
+  int roomCount,
+) => ProviderContainer.test(
+  overrides: [
+    connectionLossProvider.overrideWith(
+      (_) => Stream.value(ConnectionLoss.none),
+    ),
+    ...activeAccountOverrides(client),
+    roomListContentProvider.overrideWith(
+      (ref, _) => RoomListContent(
+        visible: screen().showsEntries
+            ? [
+                for (var i = 0; i < roomCount; i++)
+                  RoomListEntry(id: '!room$i:fakeServer', name: 'Room $i'),
+              ]
+            : const [],
+        foldedSpaceIds: const {},
+        joinableBySpace: const {},
       ),
-      ...activeAccountOverrides(client),
-      roomListContentProvider.overrideWith(
-        (ref, _) => RoomListContent(
-          visible: screen.showsEntries
-              ? [
-                  for (var i = 0; i < roomCount; i++)
-                    RoomListEntry(id: '!room$i:fakeServer', name: 'Room $i'),
-                ]
-              : const [],
-          foldedSpaceIds: const {},
-          joinableBySpace: const {},
-        ),
-      ),
-      roomListFoldersProvider.overrideWithValue(const []),
-      foldedSpacesControllerProvider.overrideWith(_NoFold.new),
-      unreadMentionCountProvider.overrideWith((_) => const Stream<int>.empty()),
-    ],
-  );
-  screen = _Screen(client, container);
-  client.roomsLoading = screen.rooms.future;
-  client.pendingAccountData = screen.accountData.future;
+    ),
+    roomListFoldersProvider.overrideWithValue(const []),
+    foldedSpacesControllerProvider.overrideWith(_NoFold.new),
+    unreadMentionCountProvider.overrideWith((_) => const Stream<int>.empty()),
+  ],
+);
 
-  final matrix = FakeMatrixState(client);
-  final controller = FakeChatListController(matrix, client);
+/// Mounts the room list; calling it again mounts a new one, as when the phone
+/// search closes or the account changes.
+Future<void> _mount(WidgetTester tester, _Screen screen) async {
+  final matrix = FakeMatrixState(screen.client);
+  final controller = FakeChatListController(matrix, screen.client);
   await tester.pumpWidget(
     provider.Provider<MatrixState>.value(
       value: matrix,
       child: UncontrolledProviderScope(
-        container: container,
+        container: screen.container,
         child: MaterialApp(
           theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
           locale: const Locale('en'),
@@ -134,6 +135,20 @@ Future<_Screen> _pump(WidgetTester tester, {int roomCount = 3}) async {
       ),
     ),
   );
+}
+
+Future<_Screen> _pump(WidgetTester tester, {int roomCount = 3}) async {
+  tester.view.physicalSize = mobileSize;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final client = await _syncedClient(tester);
+  late final _Screen screen;
+  screen = _Screen(client, _container(client, () => screen, roomCount));
+  client.roomsLoading = screen.rooms.future;
+  client.pendingAccountData = screen.accountData.future;
+
+  await _mount(tester, screen);
   await _settle(tester);
   return screen;
 }
@@ -180,6 +195,29 @@ void main() {
     screen.showsEntries = true;
     screen.container.invalidate(roomListContentProvider);
     await _settle(tester);
+
+    expect(find.byType(ChatListSkeleton), findsNothing);
+    expect(find.byType(ChatListItem), findsWidgets);
+  });
+
+  testWidgets('a list mounted again once the rooms and the account data are '
+      'loaded shows the rooms at once, never the skeleton', (tester) async {
+    final screen = await _pump(tester);
+    await screen.give(tester, roomCount: 3);
+    screen.client.accountData['m.direct'] = BasicEvent(
+      type: 'm.direct',
+      content: {},
+    );
+    screen.rooms.complete();
+    screen.accountData.complete();
+    screen.showsEntries = true;
+    screen.container.invalidate(roomListContentProvider);
+    await _settle(tester);
+    expect(find.byType(ChatListItem), findsWidgets);
+
+    // The phone search opens and closes: the list is built again.
+    await tester.pumpWidget(const SizedBox());
+    await _mount(tester, screen); // its first frame, no further pump
 
     expect(find.byType(ChatListSkeleton), findsNothing);
     expect(find.byType(ChatListItem), findsWidgets);
