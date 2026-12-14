@@ -35,6 +35,10 @@ struct CallRing: Equatable {
         type.map { ringKeys[$0] != nil } ?? false
     }
 
+    static func isRingEvent(_ event: [String: Any]) -> Bool {
+        isRingType(event["type"] as? String) && !isQuiet(event: event)
+    }
+
     /// nil when the event does not ring the receiver: not a ring, their own, lapsed, or naming other people only.
     init?(event: [String: Any], receiverID: String, now: Date = Date()) {
         guard let type = event["type"] as? String,

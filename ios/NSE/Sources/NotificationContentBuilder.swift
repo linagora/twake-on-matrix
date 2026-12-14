@@ -48,6 +48,9 @@ struct NotificationContentBuilder {
         if item.callRing != nil {
             return try await processCallRing(notificationItem: item, roomName: item.callRoomName, mediaProvider: mediaProvider)
         }
+        if item.isQuietCall {
+            return try await processQuietCall(notificationItem: item, roomName: item.callRoomName, mediaProvider: mediaProvider)
+        }
         guard let body = item.body else {
             return processEmpty(notificationItem: item, body: encryptedBody)
         }

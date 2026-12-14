@@ -33,6 +33,10 @@ check("a ring is not quiet", !CallRing.isQuiet(event: ev(content: ring)))
 check("a quiet call does not ring", CallRing(event: ev(content: ["notification_type": "notification"]), receiverID: me, now: now) == nil)
 check("legacy key on new type is not quiet", !CallRing.isQuiet(event: ev(content: ["notify_type": "notify"])))
 check("a message is not quiet", !CallRing.isQuiet(event: ev(type: "m.room.message", content: ["notification_type": "notification"])))
+check("a quiet call is not a ring event", !CallRing.isRingEvent(ev(content: ["notification_type": "notification"])))
+check("a quiet legacy call is not a ring event", !CallRing.isRingEvent(ev(type: "org.matrix.msc4075.call.notify", content: ["notify_type": "notify"])))
+check("a ring is a ring event", CallRing.isRingEvent(ev(content: ring)))
+check("a message is not a ring event", !CallRing.isRingEvent(ev(type: "m.room.message", content: ring)))
 check("isRingType", CallRing.isRingType("org.matrix.msc4075.rtc.notification") && !CallRing.isRingType("m.room.message") && !CallRing.isRingType(nil))
 let ringID = "$ring"
 func member(_ sender: String, device: String? = "DEV", createdMs: Int? = 1_000_000_000 - 10_000, expiresMs: Int? = 14_400_000, sentMs: Int = 1_000_000_000 - 10_000, id: String = "$join") -> [String: Any] {

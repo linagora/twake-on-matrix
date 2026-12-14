@@ -31,7 +31,7 @@ struct NotificationItemProxy: NotificationItemProxyProtocol {
     var callRingEvent: [String: Any]? {
         guard let data = notificationItem.rawEvent.data(using: .utf8),
               let event = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              CallRing.isRingType(event["type"] as? String) else { return nil }
+              CallRing.isRingEvent(event) else { return nil }
         return event
     }
 
