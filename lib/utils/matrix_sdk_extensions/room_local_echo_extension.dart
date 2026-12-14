@@ -127,6 +127,11 @@ extension RoomLocalEcho on Room {
     await sendSuppressRoomMentionActions(state);
   }
 
+  Future<void> changePushRuleState(PushRuleState state) async {
+    await setPushRuleState(state);
+    await sendSuppressRoomMentionActions(state);
+  }
+
   Future<void> sendSuppressRoomMentionActions(PushRuleState state) async {
     final ruleId = '$_suppressRoomMentionRulePrefix$id';
     final exists =

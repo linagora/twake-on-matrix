@@ -11,6 +11,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_optimistic_changes_extension.dart';
 import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -431,6 +432,19 @@ void main() {
         expect(suppressActions(), isEmpty);
       },
     );
+
+    testWidgets('a level set from the room info screen rewrites the rule', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+
+      await tester.runAsync(
+        () => room.changePushRuleState(PushRuleState.mentionsOnly),
+      );
+
+      expect(suppressActions(), isEmpty);
+    });
 
     testWidgets('writes nothing for the rule when it does not exist', (
       tester,
