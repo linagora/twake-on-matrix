@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/domain/presence/usecases/publish_do_not_disturb_usecase.provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/widgets/layouts/max_width_body.dart';
 import 'settings_notifications.dart';
@@ -59,11 +60,14 @@ class SettingsNotificationsView extends ConsumerWidget {
                   ),
                   onChanged: (_) =>
                       TwakeDialog.showFutureLoadingDialogFullScreen(
-                        future: () {
+                        future: () async {
                           final activeClient = ref.read(matrixClientProvider);
-                          return activeClient.setMuteAllPushNotifications(
-                            !activeClient.allPushNotificationsMuted,
+                          final publishDoNotDisturb = ref.read(
+                            publishDoNotDisturbUseCaseProvider,
                           );
+                          final mute = !activeClient.allPushNotificationsMuted;
+                          await activeClient.setMuteAllPushNotifications(mute);
+                          await publishDoNotDisturb.execute(isOn: mute);
                         },
                       ),
                 ),

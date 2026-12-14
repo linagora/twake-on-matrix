@@ -7,4 +7,6 @@ abstract class PresenceRepository {
     String userId, {
     required bool readFromServer,
   });
+
+  Future<void> publishDoNotDisturb({required bool isOn});
 }

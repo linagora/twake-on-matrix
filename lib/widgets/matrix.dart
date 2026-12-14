@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
 import 'package:twake_chat/utils/dock_badge.dart';
@@ -373,9 +374,10 @@ class MatrixState extends ConsumerState<Matrix>
         final statusMsg = await store.getItem(SettingKeys.ownStatusMessage);
         if (statusMsg?.isNotEmpty ?? false) {
           Logs().v('Send cached status message: "$statusMsg"');
+          await client.accountDataLoading;
           await client.setPresence(
             client.userID!,
-            PresenceType.online,
+            client.ownPresenceType,
             statusMsg: statusMsg,
           );
         }

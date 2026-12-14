@@ -7,6 +7,11 @@ const _online = PersonPresence(status: PresenceStatus.online);
 
 class _FakeDatasource implements PresenceDatasource {
   final serverReads = <bool>[];
+  final published = <bool>[];
+
+  @override
+  Future<void> publishDoNotDisturb({required bool isOn}) async =>
+      published.add(isOn);
 
   @override
   Stream<PersonPresence?> watchPresence(
@@ -40,5 +45,15 @@ void main() {
     await repository.watchPresence('@alice:s', readFromServer: true).toList();
 
     expect(datasource.serverReads, [false, true]);
+  });
+
+  test('passes Do not disturb on to the datasource', () async {
+    final datasource = _FakeDatasource();
+    final repository = PresenceRepositoryImpl(datasource);
+
+    await repository.publishDoNotDisturb(isOn: true);
+    await repository.publishDoNotDisturb(isOn: false);
+
+    expect(datasource.published, [true, false]);
   });
 }

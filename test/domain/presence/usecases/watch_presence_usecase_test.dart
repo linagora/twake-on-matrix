@@ -19,6 +19,9 @@ class _FakePresenceRepository implements PresenceRepository {
     serverReads.add(readFromServer);
     return controller.stream;
   }
+
+  @override
+  Future<void> publishDoNotDisturb({required bool isOn}) async {}
 }
 
 const _online = PersonPresence(status: PresenceStatus.online);
