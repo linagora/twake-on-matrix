@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
@@ -80,8 +81,11 @@ void main() {
   Future<void> openInvitation(
     WidgetTester tester, {
     void Function(Room room)? setUpRoom,
+    void Function(MockClient client)? setUpClient,
   }) async {
     final client = MockClient();
+    when(client.onRoomState).thenReturn(CachedStreamController());
+    setUpClient?.call(client);
     final room = Room(id: _roomId, client: client);
     setUpRoom?.call(room);
     when(client.getRoomById(_roomId)).thenReturn(room);
@@ -429,6 +433,45 @@ void main() {
         ),
         ['@plain:server'],
       );
+    });
+
+    testWidgets('whenBanIsOnlyOnTheServer_tapExplainsAndStaysUnselected', (
+      tester,
+    ) async {
+      const unloaded = '@unloaded:server';
+      await openInvitation(
+        tester,
+        setUpRoom: (room) => room.membership = Membership.invite,
+        setUpClient: (client) =>
+            when(
+              client.getMembersByRoom(_roomId, membership: Membership.ban),
+            ).thenAnswer(
+              (_) async => [
+                MatrixEvent(
+                  type: EventTypes.RoomMember,
+                  content: {'membership': 'ban'},
+                  stateKey: unloaded,
+                  senderId: '@admin:server',
+                  eventId: r'$ban',
+                  originServerTs: DateTime(2026),
+                ),
+              ],
+            ),
+      );
+      final controller = tester.state<InvitationSelectionController>(
+        find.byType(InvitationSelection),
+      );
+      controller.textEditingController.text = unloaded;
+      await tester.pump();
+
+      await tester.tap(searchRow(unloaded));
+      await tester.pump();
+
+      expect(
+        find.textContaining('removed by an administrator'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
     });
 
     testWidgets('whenAlreadyInTheRoom_isDisabledAndCannotBeSelected', (
