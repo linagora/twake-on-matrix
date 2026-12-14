@@ -5,19 +5,36 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart' show Client;
 import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
+import 'package:twake_chat/data/app_update/repositories/app_update_repository_impl.provider.dart';
 import 'package:twake_chat/domain/app_update/entities/installed_app.dart';
 import 'package:twake_chat/domain/app_update/entities/store_release.dart';
 import 'package:twake_chat/domain/app_update/entities/store_update.dart';
 import 'package:twake_chat/domain/app_update/usecases/check_forced_update_usecase.dart';
 import 'package:twake_chat/domain/app_update/usecases/check_forced_update_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/widgets/force_update_gate.dart';
 
 import '../domain/app_update/fake_app_update_repository.dart';
+import '../fake_client.dart' show MockDatabase;
 
 const _childKey = Key('app-child');
+
+Client? _nobody() => null;
+
+/// Each homeserver has its own switch: only the account `on` has it on.
+class _SwitchOfTheActiveAccount extends FakeAppUpdateRepository {
+  _SwitchOfTheActiveAccount(this._active, {required this.on});
+
+  final Client? Function() _active;
+  final String on;
+
+  @override
+  Future<bool> isForcedUpdateOn() async => _active()?.clientName == on;
+}
 
 Future<void> _pump(
   WidgetTester tester,
@@ -30,10 +47,16 @@ Future<void> _pumpWith(
   WidgetTester tester,
   List<Override> overrides, {
   double textScale = 1,
+
+  /// The account on screen; nobody is signed in unless the test says so.
+  Client? Function() active = _nobody,
 }) async {
   final container = ProviderContainer.test(
     retry: (_, _) => null,
-    overrides: overrides,
+    overrides: [
+      activeMatrixClientProvider.overrideWith((ref) => active()),
+      ...overrides,
+    ],
   );
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -77,7 +100,7 @@ void _resume(WidgetTester tester) {
 L10n _l10n(WidgetTester tester) =>
     L10n.of(tester.element(find.byType(ForceUpdateGate)))!;
 
-void main() {
+void _showsTheGateTests() {
   testWidgets('no forced update: the app is shown, no update screen', (
     tester,
   ) async {
@@ -115,7 +138,9 @@ void main() {
 
     expect(opened, 1);
   });
+}
 
+void _keepsTheAppTests() {
   testWidgets('store check failing never blocks the app', (tester) async {
     await _pump(tester, () async => throw Exception('store unreachable'));
 
@@ -144,7 +169,9 @@ void main() {
     expect(find.byKey(_childKey), findsNothing);
     expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
   });
+}
 
+void _resumeTests() {
   testWidgets('the store is checked again when the app resumes', (
     tester,
   ) async {
@@ -188,7 +215,9 @@ void main() {
     expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
     expect(find.byKey(_childKey), findsNothing);
   });
+}
 
+void _hourOnResumeTests() {
   testWidgets('the gate goes away when the new check returns null', (
     tester,
   ) async {
@@ -250,7 +279,9 @@ void main() {
     expect(repository.lookups, 2);
     expect(find.byKey(_childKey), findsOneWidget);
   });
+}
 
+void _serverAndDeviceTests() {
   testWidgets('the server turning the update off lifts the gate on resume', (
     tester,
   ) async {
@@ -293,7 +324,38 @@ void main() {
 
     expect(find.byKey(_childKey), findsOneWidget);
   });
+}
 
+void _accountChangeTests() {
+  testWidgets('the account on screen changing checks again, without a resume', (
+    tester,
+  ) async {
+    final accountA = Client('A', database: MockDatabase());
+    final accountB = Client('B', database: MockDatabase());
+    var active = accountA;
+    await _pumpWith(tester, [
+      appUpdateRepositoryProvider.overrideWith(
+        (ref) => _SwitchOfTheActiveAccount(
+          () => ref.read(activeMatrixClientProvider),
+          on: 'B',
+        ),
+      ),
+    ], active: () => active);
+    expect(find.byKey(_childKey), findsOneWidget, reason: 'A has it off');
+
+    active = accountB;
+    ProviderScope.containerOf(
+      tester.element(find.byType(ForceUpdateGate)),
+    ).invalidate(activeMatrixClientProvider);
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text(_l10n(tester).forceUpdateTitle), findsOneWidget);
+    expect(find.byKey(_childKey), findsNothing);
+  });
+}
+
+void _layoutTests() {
   group('layout of the gate', () {
     const cases = <(String, Size, double)>[
       ('portrait 375x667, text scale 3.12', Size(375, 667), 3.12),
@@ -333,4 +395,14 @@ void main() {
       });
     }
   });
+}
+
+void main() {
+  _showsTheGateTests();
+  _keepsTheAppTests();
+  _resumeTests();
+  _hourOnResumeTests();
+  _serverAndDeviceTests();
+  _accountChangeTests();
+  _layoutTests();
 }

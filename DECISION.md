@@ -1140,7 +1140,7 @@ now reads the Markdown of a message as the web client does:
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
 
-## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11)
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11; numbering 2026-12-14)
 
 On iOS and Android, when the public store (App Store, Play Store) has a version
 whose `major.minor` is higher than the installed one, the app is replaced by a
@@ -1149,7 +1149,9 @@ full screen « Update required » whose one button opens the store
 app comes back to the foreground, and the store is asked at most once an hour.
 A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
 reached, nor web and desktop. Nor is the app blocked when the OS of the device
-is too old for the store build (`minimumOsVersion` of the App Store lookup), or
+is too old for the store build (iOS only, from the `minimumOsVersion` of the
+App Store lookup: the Play page gives no minimum, so an Android device below a
+raised minSdk stays blocked until its server turns the switch off), or
 when the app did not come from the store (the APK of a GitHub release, a
 TestFlight build). Nothing rings over that screen, but a call already open stays
 on it until it ends, so that the user can hang up. A call answered from its
@@ -1162,8 +1164,10 @@ for a store version that must not be installed, or for an organisation whose
 MDM decides when the app is updated. Absent, or a server that never answered,
 means on.
 
-Regular releases are patch releases from 3.0.0 on (3.0.1, 3.0.2…), features
-included. Bumping the middle number cuts off every older install: do it only
-when the older versions must stop. A version is blocking only once it is
-in the public store at 100 %: a staged or phased rollout announces the version
-to users the store does not offer it to yet.
+A patch release holds fixes only: a `feat` bumps the middle number, and
+`scripts/ci/check-semver-bump.sh` refuses a smaller bump. So each release with a
+feature blocks the older installs until they are updated. That is the aim: all
+the devices of the users must handle what a feature sends. With threads, a
+device still on the older version would have had problems. Publish such a version
+at 100 %: a staged or phased rollout announces it to users the store does not
+offer it to yet.

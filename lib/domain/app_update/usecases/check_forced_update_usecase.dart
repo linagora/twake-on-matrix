@@ -21,6 +21,9 @@ class CheckForcedUpdateUseCase {
   DateTime? _checkedAt;
   StoreUpdate? _update;
 
+  /// The lookup in progress: the calls made meanwhile wait for the same one.
+  Future<StoreUpdate?>? _lookup;
+
   Future<StoreUpdate?> execute() async {
     final update = await _storeUpdate();
     if (update == null) return null;
@@ -32,6 +35,10 @@ class CheckForcedUpdateUseCase {
     if (checkedAt != null && _now().difference(checkedAt) < _storeCheckEvery) {
       return _update;
     }
+    return _lookup ??= _askStore().whenComplete(() => _lookup = null);
+  }
+
+  Future<StoreUpdate?> _askStore() async {
     final app = await _repository.installedApp();
     if (!app.isFromStore) return null;
     final release = await _repository.storeRelease();

@@ -12,16 +12,19 @@ Map<String, Object?> _wellKnown(Object? app) => {
 };
 
 void main() {
-  late Client client;
+  /// A signed-in client, disposed at the end of the test that asked for it.
+  Future<Client> signedIn() async {
+    final client = await getClient();
+    addTearDown(() => client.dispose(closeDatabase: false));
+    return client;
+  }
 
   Future<bool> isOn(Object? app) async {
-    client = await getClient();
+    final client = await signedIn();
     FakeMatrixApi.currentApi!.api['GET']![_wellKnownPath] = (_) =>
         _wellKnown(app);
     return ForcedUpdateSwitch(() => client).isOn();
   }
-
-  tearDown(() async => client.dispose(closeDatabase: false));
 
   test('isOn_whenTheServerSaysFalse_isOff', () async {
     expect(await isOn({'enable_forced_update': false}), isFalse);
@@ -49,7 +52,7 @@ void main() {
   });
 
   test('isOn_whenTheServerNeverAnswers_isOn', () async {
-    client = await getClient();
+    final client = await signedIn();
     FakeMatrixApi.currentApi!.api['GET']![_wellKnownPath] = (_) =>
         throw Exception('offline');
 

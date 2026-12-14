@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -8,13 +11,17 @@ import 'package:twake_chat/domain/app_update/entities/store_update.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../domain/call/fake_call_repository.dart';
+import '../call_controller_test.dart' show summaryWithFoci;
 
 final _ring = CallRing(
   eventId: r'$ring',
@@ -39,6 +46,9 @@ class _App {
   /// What the store check gives: set it, then [checkAgain].
   StoreUpdate? forced;
 
+  /// When set, the store check waits for it.
+  Completer<StoreUpdate?>? check;
+
   Future<void> checkAgain(WidgetTester tester) async {
     container.invalidate(forcedStoreUpdateProvider);
     await tester.pump();
@@ -46,9 +56,18 @@ class _App {
   }
 }
 
-Future<_App> _pumpApp(WidgetTester tester, {required bool isForced}) async {
+Future<_App> _pumpApp(
+  WidgetTester tester, {
+  required bool isForced,
+  bool isCheckPending = false,
+}) async {
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('dexterous.com/flutter/local_notifications'),
+    (_) async => null,
+  );
   final app = _App();
+  if (isCheckPending) app.check = Completer<StoreUpdate?>();
   // As the router of the app does.
   app.back.addCallback(() async => true);
   if (isForced) {
@@ -59,9 +78,18 @@ Future<_App> _pumpApp(WidgetTester tester, {required bool isForced}) async {
     overrides: [
       callRepositoryProvider.overrideWithValue(app.repository),
       activeMatrixClientProvider.overrideWithValue(null),
-      forcedStoreUpdateProvider.overrideWith((ref) async => app.forced),
+      forcedStoreUpdateProvider.overrideWith(
+        (ref) async => app.check != null ? app.check!.future : app.forced,
+      ),
     ],
   );
+  app.container
+      .read(loginHomeserverSummaryProvider.notifier)
+      .set(
+        summaryWithFoci([
+          {'type': 'livekit', 'livekit_service_url': 'https://rtc.test/'},
+        ]),
+      );
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: app.container,
@@ -85,10 +113,13 @@ Future<_App> _pumpApp(WidgetTester tester, {required bool isForced}) async {
   return app;
 }
 
-void main() {
-  setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
-  tearDown(GetIt.instance.reset);
+void _expectConnected(_App app) => expect(
+  app.container.read(callControllerProvider),
+  isA<CallConnected>(),
+  reason: 'a call really joined',
+);
 
+void _ringTests() {
   testWidgets('notForced_aRing_showsItsBanner', (tester) async {
     final app = await _pumpApp(tester, isForced: false);
 
@@ -130,7 +161,9 @@ void main() {
 
     expect(_banner, findsNothing);
   });
+}
 
+void _callInProgressTests() {
   testWidgets('theUpdateBecomingForced_doesNotCutTheCallInProgress', (
     tester,
   ) async {
@@ -141,6 +174,7 @@ void main() {
     await tester.pumpAndSettle();
     final call = find.byType(CallScreen, skipOffstage: false);
     expect(call, findsOneWidget);
+    _expectConnected(app);
 
     app.forced = StoreUpdate(version: '3.1.0', openStore: () async {});
     await app.checkAgain(tester);
@@ -148,6 +182,7 @@ void main() {
 
     // Still mounted, so still in the call: leaving is what dispose does.
     expect(call, findsOneWidget);
+    _expectConnected(app);
     expect(app.repository.calls.where((c) => c.startsWith('leave')), isEmpty);
 
     // The call screen leaves its call on dispose, while the scope is alive.
@@ -164,6 +199,7 @@ void main() {
     await tester.tap(find.byKey(const Key('answer-call')));
     await tester.pumpAndSettle();
     expect(find.byType(CallScreen), findsOneWidget);
+    _expectConnected(app);
 
     app.forced = StoreUpdate(version: '3.1.0', openStore: () async {});
     await app.checkAgain(tester);
@@ -171,12 +207,60 @@ void main() {
 
     // On stage (not offstage): the user sees it and can hang up.
     expect(find.byType(CallScreen), findsOneWidget);
+    _expectConnected(app);
     expect(app.repository.calls.where((c) => c.startsWith('leave')), isEmpty);
 
     app.callsKey.currentState!.pop();
     await tester.pumpAndSettle();
   });
+}
 
+void _answerRaceTests() {
+  testWidgets('forcedBeforeTheHostRebuilt_aTapOnAnswer_answersNothing', (
+    tester,
+  ) async {
+    final app = await _pumpApp(tester, isForced: false);
+    app.repository.rings.add([_ring]);
+    await tester.pumpAndSettle();
+    expect(_banner, findsOneWidget);
+
+    // The check says forced; no frame has drawn it yet: the banner is there.
+    app.forced = StoreUpdate(version: '3.1.0', openStore: () async {});
+    app.container.invalidate(forcedStoreUpdateProvider);
+    await app.container.read(forcedStoreUpdateProvider.future);
+    await tester.tap(find.byKey(const Key('answer-call')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CallScreen, skipOffstage: false), findsNothing);
+    expect(app.repository.calls.where((c) => c.startsWith('join')), isEmpty);
+    // The ring was not used up: it shows again once the update is not forced.
+    app.forced = null;
+    await app.checkAgain(tester);
+    expect(_banner, findsOneWidget);
+  });
+
+  testWidgets('aCallAnsweredWhileTheCheckRuns_staysVisibleWhenItEndsForced', (
+    tester,
+  ) async {
+    final app = await _pumpApp(tester, isForced: false, isCheckPending: true);
+    app.repository.rings.add([_ring]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('answer-call')));
+
+    // The check ends as forced before the frame of the call opening.
+    app.check!.complete(StoreUpdate(version: '3.1.0', openStore: () async {}));
+    await app.container.read(forcedStoreUpdateProvider.future);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(CallScreen), findsOneWidget, reason: 'to hang up');
+    _expectConnected(app);
+
+    app.callsKey.currentState!.pop();
+    await tester.pumpAndSettle();
+  });
+}
+
+void _afterTheCallTests() {
   testWidgets('forced_afterTheCallEnded_aNewRingShowsNothing', (tester) async {
     final app = await _pumpApp(tester, isForced: false);
     app.repository.rings.add([_ring]);
@@ -225,4 +309,13 @@ void main() {
 
     expect(_ringScreen, findsOneWidget);
   });
+}
+
+void main() {
+  setUp(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
+  tearDown(GetIt.instance.reset);
+  _ringTests();
+  _callInProgressTests();
+  _answerRaceTests();
+  _afterTheCallTests();
 }

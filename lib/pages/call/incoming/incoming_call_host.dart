@@ -132,10 +132,13 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _onCallRoutesChanged() {
+    // Read now: a call answered before the gate applies stays on screen, even
+    // when the check ends before the next frame.
+    final wasForced = _isUpdateForced;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final isOpen = widget.callNavigatorKey.currentState?.canPop() ?? false;
-      final hasCalls = isOpen && (_hasCalls || !_isUpdateForced);
+      final hasCalls = isOpen && (_hasCalls || !wasForced);
       if (hasCalls) {
         _callBack.takePriority();
       } else {
@@ -198,6 +201,8 @@ class _IncomingCallHostState extends ConsumerState<IncomingCallHost> {
   }
 
   void _answer() {
+    // The banner may still be there for a frame after the gate applies.
+    if (_isUpdateForced) return;
     final ring = ref.read(incomingCallControllerProvider.notifier).answer();
     final context = widget.callNavigatorKey.currentContext;
     if (ring == null || context == null) return;
