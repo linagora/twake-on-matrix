@@ -73,7 +73,7 @@ class _OrderViewerController extends MediaViewerController {
   @override
   Widget build(BuildContext context) => PageView.builder(
     controller: pageController,
-    onPageChanged: (value) => currentPage.value = value,
+    onPageChanged: onPageChanged,
     itemCount: mediaEvents.length,
     itemBuilder: (_, index) => Text(mediaEvents[index].eventId),
   );
@@ -445,6 +445,29 @@ void main() {
       await tester.pump();
 
       expect(controller.scrollPhysics, isNull);
+    });
+
+    testWidgets('keeps the zoom lock when the photo moves past the end of the '
+        'old list', (tester) async {
+      final client = _FakeClient(
+        context: _sevenPhotosContext(end: 'newer-1'),
+        newerPages: [
+          GetRoomEventsResponse(
+            chunk: [for (var i = 7; i < 17; i++) _image(i)],
+            start: 'newer-1',
+            end: null,
+          ),
+        ],
+      );
+      final controller = await _openViewer(tester, opened: 6, client: client);
+      controller.onImageZoomChanged(true);
+
+      await controller.loadMore(Direction.f);
+      await tester.pumpAndSettle();
+
+      expect(find.text('photo6'), findsOneWidget);
+      expect(controller.currentPage.value, 10);
+      expect(controller.scrollPhysics, isA<NeverScrollableScrollPhysics>());
     });
   });
 }

@@ -22,9 +22,7 @@ class MediaViewerView extends StatelessWidget {
     final pageView = PageView.builder(
       controller: controller.pageController,
       physics: controller.scrollPhysics,
-      onPageChanged: (value) {
-        controller.currentPage.value = value;
-      },
+      onPageChanged: controller.onPageChanged,
       itemCount: controller.mediaEvents.length,
       // Newer photos are added in front, so a page has to follow its event.
       findChildIndexCallback: (key) {

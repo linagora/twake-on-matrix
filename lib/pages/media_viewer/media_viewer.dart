@@ -173,8 +173,18 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     if (index < 0 || index == currentPage.value || !pageController.hasClients) {
       return;
     }
+    // The longer list is not laid out yet, so the jump reports a page clamped
+    // to the old one.
+    _restoringPage = true;
     pageController.jumpToPage(index);
+    _restoringPage = false;
     currentPage.value = index;
+  }
+
+  bool _restoringPage = false;
+
+  void onPageChanged(int page) {
+    if (!_restoringPage) currentPage.value = page;
   }
 
   Future<void> loadMore(Direction direction, {int limit = 10}) async {
