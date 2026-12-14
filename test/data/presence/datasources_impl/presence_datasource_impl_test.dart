@@ -48,10 +48,10 @@ class _FakeClient extends Fake implements Client {
     String keyName,
   ) async {
     profileReads.add('$userId $keyName');
+    final field = doNotDisturbField;
     await profileGate?.future;
     final profileError = this.profileError;
     if (profileError != null) throw profileError;
-    final field = doNotDisturbField;
     if (field == null) throw _notFound;
     return {keyName: field};
   }
@@ -531,13 +531,30 @@ void main() {
       expect(values.last?.status, PresenceStatus.doNotDisturb);
     });
 
-    test('stops reading once the field is set', () async {
+    test('shows away again once a set field is cleared', () async {
       client.server = GetPresenceResponse(presence: PresenceType.unavailable);
       client.doNotDisturbField = true;
       await watch();
+
+      client.doNotDisturbField = null;
       await wait();
 
-      expect(client.profileReads, hasLength(1));
+      expect(values.last?.status, PresenceStatus.away);
+    });
+
+    test('a refresh does not take the answer of an older read', () async {
+      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+      client.doNotDisturbField = true;
+      client.profileGate = Completer<void>();
+      await watch();
+
+      client.doNotDisturbField = null;
+      client.onPresenceChanged.add(_presence(PresenceType.unavailable));
+      await pumpEventQueue();
+      client.profileGate!.complete();
+      await wait();
+
+      expect(values.last?.status, PresenceStatus.away);
     });
 
     test('stops reading when it is cancelled during a read', () async {

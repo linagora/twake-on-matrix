@@ -216,7 +216,7 @@ class _DoNotDisturbAwareEmitter {
                 ? presence.copyWith(status: PresenceStatus.doNotDisturb)
                 : presence;
             if (next != _shown) _show(next);
-            if (!isOn && _rechecks++ < _maxRechecks) {
+            if (_rechecks++ < _maxRechecks) {
               _recheck = Timer(
                 _recheckEvery,
                 () => _resolve(ticket, presence, refresh: false),
