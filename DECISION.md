@@ -1310,8 +1310,9 @@ the SDK picks the last event of a room by its type.
   type cannot change once the room exists.
 - **No duplicate**: the stored id is read from the server before creating and
   again before and after storing; a room another device stored meanwhile wins.
-  The one just created is left and forgotten only if its id was never stored:
-  once stored, another device may already use it. Account data has no
+  The one just created is left and forgotten only when another stored room is
+  read; after a failed read or sync it is kept, as another device may already
+  use it. Account data has no
   compare-and-swap, so two devices creating it within the same second can still
   end with two rooms; at the next opening, the other ones are left while the
   server shows no message back to their creation, and kept once they hold

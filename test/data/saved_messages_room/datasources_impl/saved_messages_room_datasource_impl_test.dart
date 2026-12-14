@@ -406,15 +406,12 @@ void main() {
     verifyNever(client.leaveRoom(any));
   });
 
-  test('createRoom_whenTheRoomNeverSyncs_discardsItAndThrows', () async {
+  test('createRoom_whenTheRoomNeverSyncs_keepsItAndThrows', () async {
     await expectLater(
       datasource.createRoom(name: 'Saved messages'),
       throwsA(isA<SavedMessagesRoomFailedException>()),
     );
-    verifyInOrder([
-      client.leaveRoom('!new:server'),
-      client.forgetRoom('!new:server'),
-    ]);
+    verifyNever(client.leaveRoom(any));
   });
 
   test('saveRoomId_always_writesTheRoomIdUnderTheWebKey', () async {

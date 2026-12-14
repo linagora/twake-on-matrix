@@ -14,8 +14,9 @@ class OpenSavedMessagesRoomUseCase {
   ///
   /// Account data has no compare-and-swap, so the stored id is read from the
   /// server again before and after the write: a room another device stored
-  /// meanwhile wins. The room created here is discarded only while its id was
-  /// never written, since another device may already use it afterwards.
+  /// meanwhile wins. The room created here is discarded only once another
+  /// stored room is read, since another device may already use it. Left
+  /// unused, the cleanup of a later opening reclaims it.
   ///
   /// Throws a `SavedMessagesRoomException`.
   Future<String> execute({required String name}) async {
@@ -33,13 +34,7 @@ class OpenSavedMessagesRoomUseCase {
     if (held != null) return _storeHeld(held, stored: stored);
 
     final created = await _repository.createRoom(name: name);
-    final String? before;
-    try {
-      before = await _otherUsableRoom(created, ignored: stored);
-    } on Object {
-      await _repository.discardRoom(created);
-      rethrow;
-    }
+    final before = await _otherUsableRoom(created, ignored: stored);
     if (before != null) {
       await _repository.discardRoom(created);
       return before;

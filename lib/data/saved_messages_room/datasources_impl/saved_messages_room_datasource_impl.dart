@@ -109,12 +109,8 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
         ],
       );
       if (client.getRoomById(roomId) != null) return roomId;
-      try {
-        await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
-      } on TimeoutException {
-        await discardRoom(roomId);
-        rethrow;
-      }
+      // Kept on timeout: another device may adopt it, the cleanup reclaims it.
+      await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
       return roomId;
     },
   );
