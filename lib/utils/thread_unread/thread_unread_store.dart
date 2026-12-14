@@ -102,7 +102,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     }
   }
 
-  /// True when the room held counters or follows.
+  /// True when the room held counters, follows or a newest main message.
   bool _forgetRoom(RoomId room) {
     final hadCounts = _counts.remove(room.value) != null;
     final hadFollow = _followed.length;
@@ -110,11 +110,11 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _notFollowed.removeWhere(room.owns);
     _activity.removeWhere((thread, _) => room.owns(thread));
     _badges.remove(room.value);
-    _newestMainTs.remove(room.value);
+    final hadNewestMain = _newestMainTs.remove(room.value) != null;
     _threadReplyIds.remove(room.value);
     _threadReplyOrder.removeWhere(room.ownsReply);
     _latestReplies.removeWhere((thread, _) => room.owns(thread));
-    return hadCounts || hadFollow != _followed.length;
+    return hadCounts || hadFollow != _followed.length || hadNewestMain;
   }
 
   /// True when the counters of the room changed.
