@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/pages/twake_welcome/twake_welcome.dart';
 import 'package:twake_chat/pages/twake_welcome/twake_welcome_view_style.dart';
+import 'package:twake_chat/pages/twake_welcome/widgets/twake_welcome_actions.dart';
+import 'package:twake_chat/pages/twake_welcome/widgets/twake_welcome_layout.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +19,7 @@ class TwakeWelcomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // TwakeWelcomeScreen sizes its buttons from MediaQuery.size.width, so a
+    // The buttons of the design system take their width from MediaQuery, so a
     // wide desktop window would stretch them across the whole window.
     final media = MediaQuery.of(context);
     return MediaQuery(
@@ -33,7 +34,9 @@ class TwakeWelcomeView extends StatelessWidget {
   }
 
   Widget _buildScreen(BuildContext context) {
-    return TwakeWelcomeScreen(
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      extendBody: true,
       appBar: controller.widget.arg?.isAddAnotherAccount == true
           ? AppBar(
               backgroundColor: Colors.transparent,
@@ -45,29 +48,42 @@ class TwakeWelcomeView extends StatelessWidget {
               elevation: 0,
             )
           : null,
-      focusColor: Colors.transparent,
-      hoverColor: Colors.transparent,
-      highlightColor: Colors.transparent,
-      overlayColor: WidgetStateProperty.all(Colors.transparent),
-      signInTitle: AppConfig.isSaasPlatForm ? L10n.of(context)!.signIn : null,
-      createTwakeIdTitle: AppConfig.isSaasPlatForm
-          ? L10n.of(context)!.createTwakeId
-          : null,
-      useCompanyServerTitle: L10n.of(context)!.useYourCompanyServer,
-      description: L10n.of(context)!.descriptionTwakeId,
-      onUseCompanyServerOnTap: controller.goToHomeserverPicker,
-      onSignInOnTap: AppConfig.isSaasPlatForm ? controller.onClickSignIn : null,
-      privacyPolicy: L10n.of(context)!.privacyPolicy,
-      descriptionPrivacyPolicy: L10n.of(context)!.byContinuingYourAgreeingToOur,
-      onPrivacyPolicyOnTap: controller.onClickPrivacyPolicy,
-      onCreateTwakeIdOnTap: AppConfig.isSaasPlatForm
-          ? controller.onClickCreateTwakeId
-          : null,
-      logo: SvgPicture.asset(
-        Assets.images.logoTwakeWelcome.path,
-        width: TwakeWelcomeViewStyle.logoWidth,
-        height: TwakeWelcomeViewStyle.logoHeight,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinagoraSysColors.material().linearGradientStartingPage,
+        ),
+        child: TwakeWelcomeLayout(
+          header: const _WelcomeHeader(),
+          actions: TwakeWelcomeActions(controller: controller),
+        ),
       ),
+    );
+  }
+}
+
+class _WelcomeHeader extends StatelessWidget {
+  const _WelcomeHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SvgPicture.asset(
+          Assets.images.logoTwakeWelcome.path,
+          width: TwakeWelcomeViewStyle.logoWidth,
+          height: TwakeWelcomeViewStyle.logoHeight,
+        ),
+        Text(
+          L10n.of(context)!.descriptionTwakeId,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w500,
+            color: Colors.black,
+          ),
+        ),
+      ],
     );
   }
 }
