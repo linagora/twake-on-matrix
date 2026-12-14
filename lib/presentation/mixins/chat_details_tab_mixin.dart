@@ -36,6 +36,9 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/scroll_controller_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_page.dart';
+import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
@@ -61,7 +64,11 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   StreamSubscription? _powerLevelsSubscription;
   ProviderSubscription<RoomMembersState>? _roomMembersSubscription;
 
-  late final List<ChatDetailsPage> tabList;
+  late List<ChatDetailsPage> tabList;
+
+  bool _hasMeetings = false;
+
+  ProviderSubscription<AsyncValue<List<RoomMeeting>>>? _meetingsSubscription;
 
   final removeUsersChangeNotifier = SelectedUsersMapChangeNotifier();
 
@@ -116,7 +123,35 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
         ChatDetailsPage.links,
         ChatDetailsPage.files,
       ],
+      if (_hasMeetings) ChatDetailsPage.meetings,
     ];
+  }
+
+  void _listenForMeetings() {
+    final roomId = room?.id;
+    if (roomId == null) return;
+    _meetingsSubscription = ref.listenManual(
+      roomMeetingsControllerProvider(roomId),
+      (_, meetings) {
+        final hasMeetings = meetings.value?.isNotEmpty ?? false;
+        if (hasMeetings != _hasMeetings) _showMeetingsTab(hasMeetings);
+      },
+    );
+  }
+
+  void _showMeetingsTab(bool hasMeetings) {
+    final previous = tabController;
+    final shown = previous == null ? null : tabList[previous.index];
+    setState(() {
+      _hasMeetings = hasMeetings;
+      _initTabList();
+      tabController = TabController(
+        length: tabList.length,
+        vsync: this,
+        initialIndex: max(0, tabList.indexOf(shown ?? tabList.first)),
+      );
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => previous?.dispose());
   }
 
   void _listenForRoomMembersChanged() {
@@ -364,6 +399,11 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
                   controller: _filesListController!,
                 ),
         );
+      case ChatDetailsPage.meetings:
+        return ChatDetailsPageModel(
+          page: page,
+          child: RoomMeetingsPage(roomId: room!.id),
+        );
       default:
         return ChatDetailsPageModel(page: page, child: const SizedBox());
     }
@@ -548,6 +588,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
       refreshDataInTabViewInit();
     });
     _listenForRoomMembersChanged();
+    _listenForMeetings();
     if (chatType == ChatDetailsScreenEnum.group && room != null) {
       _roomMembersSubscription = ref.listenManual(
         roomMembersControllerProvider(room!.id),
@@ -567,6 +608,7 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
     _powerLevelsSubscription?.cancel();
     removeUsersChangeNotifier.dispose();
     _roomMembersSubscription?.close();
+    _meetingsSubscription?.close();
     super.dispose();
   }
 }
