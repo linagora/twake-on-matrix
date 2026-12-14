@@ -9,6 +9,7 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   final Map<String, DateTime> ends = {};
   int reads = 0;
   final Set<String> downRooms = {};
+  bool isBroken = false;
   Completer<void>? pending;
 
   @override
@@ -23,6 +24,7 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   @override
   Future<void> notifyEveryMessage(String roomId) async {
     await pending?.future;
+    if (isBroken) throw StateError('broken');
     if (downRooms.contains(roomId)) throw Exception('down');
   }
 
@@ -94,5 +96,17 @@ void main() {
 
     expect(repository.ends.keys, ['!a:x']);
     expect(failures, hasLength(1));
+  });
+
+  test('pauses every room a minute after an unexpected error', () async {
+    repository.isBroken = true;
+    await lifter.run(_now);
+
+    await lifter.run(_now.add(const Duration(seconds: 30)));
+    expect(failures, hasLength(1));
+
+    await lifter.run(_now.add(const Duration(minutes: 1)));
+    expect(failures, hasLength(2));
+    expect(failures, everyElement(isA<StateError>()));
   });
 }
