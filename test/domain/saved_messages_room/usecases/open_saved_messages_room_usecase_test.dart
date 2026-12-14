@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
 import 'package:twake_chat/domain/saved_messages_room/repositories/saved_messages_room_repository.dart';
@@ -7,6 +9,8 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   _FakeRepository({String? stored}) : server = stored;
 
   String? server;
+  String? synced;
+  Future<void>? cleanup;
   final usableRooms = <String>{};
   final heldRooms = <String>[];
   final keptOverDuplicates = <String>[];
@@ -26,6 +30,9 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
     _reads++;
     return server;
   }
+
+  @override
+  Stream<String?> watchRoomId() => Stream.value(synced);
 
   @override
   Future<bool> isUsable(String roomId) async => usableRooms.contains(roomId);
@@ -55,8 +62,10 @@ class _FakeRepository extends Fake implements SavedMessagesRoomRepository {
   Future<void> discardRoom(String roomId) async => discarded.add(roomId);
 
   @override
-  Future<void> leaveEmptyDuplicates(String keptRoomId) async =>
-      keptOverDuplicates.add(keptRoomId);
+  Future<void> leaveEmptyDuplicates(String keptRoomId) {
+    keptOverDuplicates.add(keptRoomId);
+    return cleanup ?? Future.value();
+  }
 }
 
 void main() {
@@ -269,5 +278,83 @@ void main() {
       throwsA(isA<SavedMessagesRoomFailedException>()),
     );
     expect(repository.stored, isEmpty);
+  });
+
+  test('execute_whenTheServerCannotBeRead_reusesTheSyncedRoom', () async {
+    // Arrange
+    final repository = _FakeRepository()
+      ..synced = existing
+      ..usableRooms.add(existing);
+    repository.beforeReads.add(
+      () => throw SavedMessagesRoomFailedException(Exception('offline')),
+    );
+
+    // Act
+    final roomId = await OpenSavedMessagesRoomUseCase(
+      repository,
+    ).execute(name: name);
+
+    // Assert
+    expect(roomId, existing);
+    expect(repository.created, isEmpty);
+    expect(repository.stored, isEmpty);
+  });
+
+  test(
+    'execute_whenTheServerCannotBeReadAndNoRoomIsSynced_throwsWithoutCreating',
+    () async {
+      // Arrange
+      final repository = _FakeRepository()..heldRooms.add(web);
+      repository.beforeReads.add(
+        () => throw SavedMessagesRoomFailedException(Exception('offline')),
+      );
+
+      // Act & Assert
+      await expectLater(
+        OpenSavedMessagesRoomUseCase(repository).execute(name: name),
+        throwsA(isA<SavedMessagesRoomFailedException>()),
+      );
+      expect(repository.created, isEmpty);
+      expect(repository.stored, isEmpty);
+    },
+  );
+
+  test(
+    'execute_whenAnotherDeviceStoredARoomBeforeStoringTheHeldOne_keepsTheirs',
+    () async {
+      // Arrange
+      final repository = _FakeRepository()..heldRooms.add(web);
+      repository.beforeReads.addAll([
+        () {},
+        () => repository
+          ..server = otherDevice
+          ..usableRooms.add(otherDevice),
+      ]);
+
+      // Act
+      final roomId = await OpenSavedMessagesRoomUseCase(
+        repository,
+      ).execute(name: name);
+
+      // Assert
+      expect(roomId, otherDevice);
+      expect(repository.stored, isEmpty);
+    },
+  );
+
+  test('execute_returnsBeforeTheDuplicatesAreCleanedUp', () async {
+    // Arrange
+    final repository = _FakeRepository(stored: existing)
+      ..usableRooms.add(existing)
+      ..cleanup = Completer<void>().future;
+
+    // Act
+    final roomId = await OpenSavedMessagesRoomUseCase(
+      repository,
+    ).execute(name: name);
+
+    // Assert
+    expect(roomId, existing);
+    expect(repository.keptOverDuplicates, [existing]);
   });
 }

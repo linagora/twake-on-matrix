@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:twake_chat/domain/saved_messages_room/exceptions/saved_messages_room_exception.dart';
 import 'package:twake_chat/domain/saved_messages_room/repositories/saved_messages_room_repository.dart';
 
 class OpenSavedMessagesRoomUseCase {
@@ -6,7 +9,8 @@ class OpenSavedMessagesRoomUseCase {
   final SavedMessagesRoomRepository _repository;
 
   /// Returns the id of the user's notes room: the stored one, else the oldest
-  /// one held, else a new one.
+  /// one held, else a new one. When the server cannot be read, only the synced
+  /// room is reused, nothing is created.
   ///
   /// Account data has no compare-and-swap, so the stored id is read from the
   /// server again before and after the write: a room another device stored
@@ -15,15 +19,24 @@ class OpenSavedMessagesRoomUseCase {
   ///
   /// Throws a `SavedMessagesRoomException`.
   Future<String> execute({required String name}) async {
-    final stored = await _repository.fetchRoomId();
+    final String? stored;
+    try {
+      stored = await _repository.fetchRoomId();
+    } on SavedMessagesRoomFailedException {
+      final synced = await _repository.watchRoomId().first;
+      if (synced != null && await _repository.isUsable(synced)) return synced;
+      rethrow;
+    }
     if (stored != null && await _repository.isUsable(stored)) {
       return _keep(stored);
     }
 
     final held = await _repository.findOldestRoom();
     if (held != null) {
+      final before = await _otherUsableRoom(held, ignored: stored);
+      if (before != null) return _keep(before);
       await _repository.saveRoomId(held);
-      return _keep(held);
+      return _keep(await _otherUsableRoom(held) ?? held);
     }
 
     final created = await _repository.createRoom(name: name);
@@ -43,8 +56,8 @@ class OpenSavedMessagesRoomUseCase {
     return await _otherUsableRoom(created) ?? created;
   }
 
-  Future<String> _keep(String roomId) async {
-    await _repository.leaveEmptyDuplicates(roomId);
+  String _keep(String roomId) {
+    unawaited(_repository.leaveEmptyDuplicates(roomId));
     return roomId;
   }
 
