@@ -382,6 +382,32 @@ void _sdkRulesTests() {
     expect(room.hasNewMessagesWithThreads, isFalse);
   });
 
+  test('a ring as last event is not a new message, a call started is', () {
+    when(
+      _client.roomPreviewLastEvents,
+    ).thenReturn({EventTypes.Message, RtcNotificationContent.eventType});
+    Event notification(Room room, String kind) => Event(
+      type: RtcNotificationContent.eventType,
+      content: {'notification_type': kind, 'm.mentions': {}},
+      eventId: r'$last',
+      senderId: _bob,
+      originServerTs: _at(5),
+      room: room,
+    );
+
+    final ringing = _roomWith(
+      receipts: stale(),
+      lastEvent: (room) => notification(room, 'ring'),
+    );
+    final started = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => notification(room, 'notification'),
+    );
+
+    expect(ringing.hasNewMessagesWithThreads, isFalse);
+    expect(started.hasNewMessagesWithThreads, isTrue);
+  });
+
   test('a room without last event has no new message', () {
     final room = Room(id: _roomId, client: _client, receiptState: stale());
 

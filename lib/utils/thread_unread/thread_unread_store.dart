@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/data/thread/models/thread_unread_snapshot_json.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
@@ -246,7 +247,10 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   /// receipt, even if a thread reply came after it.
   void rememberMainTimelineEvent(Event event) {
     if (event.senderId == _client.userID) return;
-    if (!_client.roomPreviewLastEvents.contains(event.type)) return;
+    if (!_client.roomPreviewLastEvents.contains(event.type) ||
+        CallEventTypes.isRing(event.type, event.content)) {
+      return;
+    }
     final room = event.room;
     final known = knownThreadReplyIds(room);
     if (ThreadRules.newestMainTimelineEvent([

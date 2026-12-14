@@ -1,9 +1,16 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/chat/chat_horizontal_action_menu.dart';
 import 'package:twake_chat/pages/chat/context_item_chat_action.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/providers/call_ongoing_provider.dart';
 import 'package:twake_chat/pages/chat/events/call_line_bubble.dart';
+import 'package:twake_chat/pages/chat/events/call_started_bubble.dart';
 import 'package:twake_chat/pages/chat/events/message/message_container.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_extension.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_with_timestamp_builder.dart';
@@ -287,6 +294,36 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
     });
   }
 
+  // Only the newest call of the timeline may still go on.
+  Widget _callStartedBubble(bool alignOwnRight) {
+    final event = widget.event;
+    final room = event.room;
+    final newestCallId = widget.timeline.events
+        .firstWhereOrNull(
+          (other) => CallEventTypes.isCallNotification(other.type),
+        )
+        ?.eventId;
+    final isOngoing =
+        newestCallId == event.eventId &&
+        ref.watch(callOngoingProvider(room.id));
+    return CallStartedBubble(
+      title: event.callStartedText(L10n.of(context)!),
+      isOwn: event.isOwnMessage,
+      isVideo: event.content['m.call.intent'] == 'video',
+      isOngoing: isOngoing,
+      sentAt: event.originServerTs,
+      isAlignedToEnd: event.shouldAlignOwnMessageInDifferentSide(alignOwnRight),
+      onJoin: () => unawaited(
+        CallScreen.open(
+          context,
+          roomId: room.id,
+          title: room.getLocalizedDisplayname(),
+          avatarUrl: room.avatar,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final displayTime =
@@ -296,7 +333,8 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
           widget.nextEvent!.originServerTs,
         );
     final callLine = widget.event.callLine;
-    if (callLine == null &&
+    final isCallBubble = callLine != null || widget.event.isCallStarted;
+    if (!isCallBubble &&
         !EventTypeRules.userContentTypes.contains(widget.event.type)) {
       if (widget.event.isJoinedByRoomCreator()) {
         return const SizedBox.shrink();
@@ -348,7 +386,7 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
           ),
         ),
       Expanded(
-        child: callLine != null
+        child: isCallBubble
             ? Container(
                 alignment: MessageStyle.messageAlignmentGeometry(
                   widget.event,
@@ -361,12 +399,16 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
                   widget.event,
                   false,
                 ),
-                child: CallLineBubble(
-                  line: callLine,
-                  sentAt: widget.event.originServerTs,
-                  isAlignedToEnd: widget.event
-                      .shouldAlignOwnMessageInDifferentSide(alignOwnRight),
-                ),
+                child: callLine != null
+                    ? CallLineBubble(
+                        line: callLine,
+                        sentAt: widget.event.originServerTs,
+                        isAlignedToEnd: widget.event
+                            .shouldAlignOwnMessageInDifferentSide(
+                              alignOwnRight,
+                            ),
+                      )
+                    : _callStartedBubble(alignOwnRight),
               )
             : MessageContentWithTimestampBuilder(
                 event: widget.event,
@@ -433,11 +475,11 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
         MessageContainer(
           event: widget.event,
           row: row,
-          selected: callLine == null && widget.selected,
-          selectMode: callLine == null && widget.selectMode,
+          selected: !isCallBubble && widget.selected,
+          selectMode: !isCallBubble && widget.selectMode,
           highlightedEventIdNotifier: widget.highlightedEventIdNotifier,
-          onHover: callLine == null ? widget.onHover : null,
-          onSwipe: callLine == null ? widget.onSwipe : null,
+          onHover: isCallBubble ? null : widget.onHover,
+          onSwipe: isCallBubble ? null : widget.onSwipe,
           onSelect: widget.onSelect,
           hideKeyboardChatScreen: widget.hideKeyboardChatScreen,
           autoScrollController: widget.autoScrollController,
