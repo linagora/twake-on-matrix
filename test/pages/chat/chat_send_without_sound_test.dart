@@ -27,6 +27,7 @@ import 'package:twake_chat/pages/chat/chat_input_row_send_btn.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/pages/chat/send_menu_action.dart';
+import 'package:twake_chat/utils/room_draft_storage.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
@@ -418,6 +419,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> startScheduling(WidgetTester tester) async {
+    await tester.tap(find.text(_scheduleLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
   group('Schedule message', () {
     testWidgets('a long press on Send offers it, and a picked time schedules '
         'the text instead of sending it', (tester) async {
@@ -526,12 +536,7 @@ void main() {
       await openChat(tester);
       await type(tester, 'hello');
       await longPressSend(tester);
-      await tester.tap(find.text(_scheduleLabel));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await startScheduling(tester);
 
       expect(sendSpinner, findsOneWidget);
       expect(sendButton, findsNothing);
@@ -621,6 +626,27 @@ void main() {
       await longPressSend(tester);
 
       expect(find.text(_scheduleLabel), findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('text typed while it is scheduling stays in the composer', (
+      tester,
+    ) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      chat(tester).replyEventNotifier.value = room.messages.first;
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      await type(tester, 'next one');
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(chat(tester).sendController.text, 'next one');
+      expect(await const RoomDraftStorage().read(_roomId), 'next one');
+      expect(chat(tester).replyEventNotifier.value, isNull);
+      expect(find.text('Message scheduled'), findsOneWidget);
       await leaveTheApp(tester);
     });
   });
