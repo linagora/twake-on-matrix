@@ -4586,5 +4586,39 @@
       "zone": {},
       "offset": {}
     }
+  },
+  "assistantRequestTitle": "{name} asks to bring their assistant into this conversation. Do you agree?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "The assistant would read the messages sent once it is in, to propose actions to {name} alone. It never writes here. If a member refuses, it does not come.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accept",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuse",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Your answer cannot be saved: this conversation does not let members answer yet. Ask an admin of the conversation.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Your answer could not be saved. Try again.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
   }
 }

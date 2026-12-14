@@ -135,6 +135,7 @@ void main() {
   _kindTests();
   _kindDirectTests();
   _kindPowerLevelTests();
+  _assistantRequestTests();
 }
 
 late Client _client;
@@ -460,6 +461,53 @@ void _kindPowerLevelTests() {
 
         expect(kind, RoomKind.space);
       });
+    });
+  });
+}
+
+class _Me extends Fake implements Client {
+  @override
+  String? get userID => '@me:example.com';
+}
+
+void _assistantRequestTests() {
+  group('mentionCount with a waiting assistant request', () {
+    MockRoom roomAsked({required bool encrypted}) {
+      final room = _room('!dm:example.com');
+      when(room.client).thenReturn(_Me());
+      when(room.encrypted).thenReturn(encrypted);
+      when(room.highlightCount).thenReturn(2);
+      when(room.states).thenReturn({
+        'app.twake.chat.assistant_request': {
+          '@asker:example.com': Event(
+            type: 'app.twake.chat.assistant_request',
+            stateKey: '@asker:example.com',
+            senderId: '@asker:example.com',
+            eventId: r'$request',
+            originServerTs: DateTime.fromMillisecondsSinceEpoch(2000),
+            content: {'assistant_id': '@hermes:example.com', 'requested': true},
+            room: room,
+          ),
+        },
+      });
+      return room;
+    }
+
+    test('adds one to the mentions of an encrypted room', () {
+      expect(entriesOf([roomAsked(encrypted: true)]).single.mentionCount, 3);
+    });
+
+    test('adds nothing in an unencrypted room', () {
+      expect(entriesOf([roomAsked(encrypted: false)]).single.mentionCount, 2);
+    });
+
+    test('adds nothing without a request', () {
+      final room = _room('!quiet:example.com');
+      when(room.client).thenReturn(_Me());
+      when(room.encrypted).thenReturn(true);
+      when(room.states).thenReturn({});
+
+      expect(entriesOf([room]).single.mentionCount, 0);
     });
   });
 }

@@ -1,4 +1,5 @@
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/image_placeholder.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_file_preview.dart';
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_image_preview_style.dart';
@@ -188,6 +189,14 @@ mixin ChatListItemMixin {
     );
   }
 
+  bool showsMentionMarker(Room room) {
+    final waitingRequests = const RoomAssistantConsentReader().waitingCountOf(
+      room,
+    );
+    return room.highlightCount + waitingRequests > 0 &&
+        (room.isUnreadOrInvitedWithThreads || waitingRequests > 0);
+  }
+
   Color? notificationColor({
     required BuildContext context,
     required Room room,
@@ -196,7 +205,8 @@ mixin ChatListItemMixin {
       return Theme.of(context).colorScheme.primary;
     }
 
-    if (room.highlightCountWithThreads > 0) {
+    if (room.highlightCountWithThreads > 0 ||
+        const RoomAssistantConsentReader().waitingCountOf(room) > 0) {
       return _handleNotificationColorHasNewMessage(room, context);
     }
 

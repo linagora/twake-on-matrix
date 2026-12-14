@@ -90,7 +90,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                 lastEvent == null) {
               return const SizedBox.shrink();
             }
-            final isMentioned = room.highlightCount > 0;
+            final showsMention = showsMentionMarker(room);
             return lastEvent.senderId == room.client.userID
                 ? SeenByRow(
                     eventStatus: lastEvent.status,
@@ -103,7 +103,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                     curve: TwakeThemes.animationCurve,
                     padding: const .only(bottom: 4),
                     height: ChatListItemStyle.mentionIconWidth,
-                    width: isMentioned && room.isUnreadOrInvitedWithThreads
+                    width: showsMention
                         ? ChatListItemStyle.mentionIconWidth
                         : 0,
                     decoration: BoxDecoration(
@@ -111,7 +111,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                       borderRadius: .circular(AppConfig.borderRadius),
                     ),
                     child: Center(
-                      child: isMentioned && room.isUnreadOrInvitedWithThreads
+                      child: showsMention
                           ? Text(
                               '@',
                               style: TextStyle(
