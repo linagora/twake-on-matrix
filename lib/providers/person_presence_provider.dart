@@ -11,8 +11,10 @@ Stream<PersonPresence?> personPresence(Ref ref, String userId) => ref
     .watch(watchPresenceUseCaseProvider)
     .execute(userId, readFromServer: true);
 
-/// The presence of [userId] as the `/sync` keeps it, without a server read,
-/// for the people of a list.
+/// The presence of [userId] as the `/sync` keeps it, without a server read of
+/// the presence, for the people of a list. An away person costs one read of
+/// the Do not disturb field, shared by every row of that person and kept for a
+/// few seconds.
 @riverpod
 Stream<PersonPresence?> syncedPersonPresence(Ref ref, String userId) => ref
     .watch(watchPresenceUseCaseProvider)
