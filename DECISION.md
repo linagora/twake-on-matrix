@@ -507,7 +507,8 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row.
+server for the presence of each row (an away person costs one read of the
+Do not disturb field, see D63).
 
 In a group, the avatar beside a message carries the dot of its author, from
 the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
@@ -1329,3 +1330,21 @@ the SDK picks the last event of a room by its type.
   forwarding to Saved messages copies it into the room. The two stay apart.
 - **Name**: « Saved messages » for now. It is close to Activity's « Saved »
   filter, which means something else; a better name is still open.
+
+## D63. Do not disturb is a moon in the presence badge (proposed 2026-12-14, following Twake Space Chat D650 and D792; completes D25)
+
+A person who muted all their notifications is shown with a moon instead of
+the amber away dot, on every avatar that carries the presence dot. The state
+is the profile field `app.twake.chat.do_not_disturb` (MSC4133), read only for
+a person whose presence is `unavailable`; any error, an absent field or a
+server without profile fields shows plain away.
+
+- The moon is red, like the web client (`palette.error.main`), so the same
+  person has the same colour on both clients. It has the size and the ring of
+  the dot.
+- The field is read when a presence arrives, and again every 30 seconds while
+  the person stays away and the field is not set, because a profile field
+  change is not pushed by `/sync` and the web client writes the field after
+  the presence.
+- The read is shared by every row of the same person and kept for 10 seconds,
+  so a list of people costs one request per away person, not one per row.
