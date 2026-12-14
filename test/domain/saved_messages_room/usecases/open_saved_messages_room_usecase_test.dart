@@ -74,20 +74,23 @@ void main() {
   const otherDevice = '!otherDevice:server';
   const web = '!web:server';
 
-  test('execute_whenStoredRoomIsUsable_returnsItWithoutCreating', () async {
-    // Arrange
-    final repository = _FakeRepository(stored: existing)
-      ..usableRooms.add(existing);
+  Future<void> expectReturnsTheExistingRoom(_FakeRepository repository) async {
+    repository.usableRooms.add(existing);
 
-    // Act
     final roomId = await OpenSavedMessagesRoomUseCase(
       repository,
     ).execute(name: name);
 
-    // Assert
     expect(roomId, existing);
     expect(repository.created, isEmpty);
     expect(repository.stored, isEmpty);
+  }
+
+  test('execute_whenStoredRoomIsUsable_returnsItWithoutCreating', () async {
+    final repository = _FakeRepository(stored: existing);
+
+    await expectReturnsTheExistingRoom(repository);
+
     expect(repository.keptOverDuplicates, [existing]);
   });
 
@@ -266,20 +269,7 @@ void main() {
   });
 
   test('execute_whenTheServerCannotBeRead_reusesTheSyncedRoom', () async {
-    // Arrange
-    final repository = failingRead(0)
-      ..synced = existing
-      ..usableRooms.add(existing);
-
-    // Act
-    final roomId = await OpenSavedMessagesRoomUseCase(
-      repository,
-    ).execute(name: name);
-
-    // Assert
-    expect(roomId, existing);
-    expect(repository.created, isEmpty);
-    expect(repository.stored, isEmpty);
+    await expectReturnsTheExistingRoom(failingRead(0)..synced = existing);
   });
 
   test(
