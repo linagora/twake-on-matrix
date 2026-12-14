@@ -6,11 +6,25 @@ class ScheduledMessageErrorText {
 
   String of(L10n l10n, ScheduledMessageException error) => switch (error) {
     ScheduledMessageTimeInPast() => l10n.scheduleErrorTimeInPast,
-    ScheduledMessageDelayTooLong() => l10n.scheduleErrorDelayTooLong,
+    ScheduledMessageDelayTooLong(:final maxDelay) =>
+      maxDelay == null
+          ? l10n.scheduleErrorDelayTooLong
+          : l10n.scheduleErrorDelayTooLongMax(_length(l10n, maxDelay)),
     ScheduledMessageLimitReached() => l10n.scheduleErrorLimitReached,
     ScheduledMessageTextTooLong() => l10n.scheduleErrorTextTooLong,
     ScheduledMessageRoomEncrypted() => l10n.scheduleErrorEncrypted,
     ScheduledMessagesUnsupported() => l10n.scheduleErrorUnsupported,
     _ => l10n.scheduleErrorGeneric,
   };
+
+  String _length(L10n l10n, Duration duration) {
+    final seconds = duration.inSeconds.remainder(60);
+    final parts = [
+      if (duration.inHours > 0) l10n.durationHoursShort(duration.inHours),
+      if (duration.inMinutes.remainder(60) > 0)
+        l10n.durationMinutesShort(duration.inMinutes.remainder(60)),
+      if (seconds > 0) l10n.durationSecondsShort(seconds),
+    ];
+    return parts.isEmpty ? l10n.durationSecondsShort(0) : parts.join(' ');
+  }
 }

@@ -21,20 +21,34 @@ void main() {
     );
   });
 
-  test('says when the delay is too long, with or without a maximum', () {
-    const text = ScheduledMessageErrorText();
-
+  test('says the delay is too long when the server names no maximum', () {
     expect(
-      text.of(l10n, const ScheduledMessageDelayTooLong()),
-      l10n.scheduleErrorDelayTooLong,
-    );
-    expect(
-      text.of(
+      const ScheduledMessageErrorText().of(
         l10n,
-        const ScheduledMessageDelayTooLong(maxDelay: Duration(days: 7)),
+        const ScheduledMessageDelayTooLong(),
       ),
       l10n.scheduleErrorDelayTooLong,
     );
+  });
+
+  test('names the longest delay in its non-zero parts', () {
+    const text = ScheduledMessageErrorText();
+    String of(Duration maxDelay) =>
+        text.of(l10n, ScheduledMessageDelayTooLong(maxDelay: maxDelay));
+
+    expect(
+      of(const Duration(days: 7)),
+      'That time is too far away: 168 hr at most',
+    );
+    expect(
+      of(const Duration(hours: 1, seconds: 5)),
+      'That time is too far away: 1 hr 5 sec at most',
+    );
+    expect(
+      of(const Duration(minutes: 90)),
+      'That time is too far away: 1 hr 30 min at most',
+    );
+    expect(of(Duration.zero), 'That time is too far away: 0 sec at most');
   });
 
   test('says when too many messages are scheduled', () {

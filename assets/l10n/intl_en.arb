@@ -4580,6 +4580,42 @@
   "scheduleErrorDelayTooLong": "That is too far ahead. Pick an earlier date.",
   "@scheduleErrorDelayTooLong": {
   },
+  "scheduleErrorDelayTooLongMax": "That time is too far away: {max} at most",
+  "@scheduleErrorDelayTooLongMax": {
+    "type": "text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursShort": "{count} hr",
+  "@durationHoursShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesShort": "{count} min",
+  "@durationMinutesShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSecondsShort": "{count} sec",
+  "@durationSecondsShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "scheduleErrorLimitReached": "You have too many scheduled messages. Cancel one and try again.",
   "@scheduleErrorLimitReached": {
   },
