@@ -285,6 +285,12 @@ Future<void> _tryPushHelper(
       lifecycle: WidgetsBinding.instance.lifecycleState,
     );
     final ring = rings ? CallRingTracker.ringFor(event, client) : null;
+    if (PlatformInfos.isAndroid &&
+        ring != null &&
+        !await CallRingTracker.stillRingsOnServer(client, event)) {
+      Logs().v('Call no longer rings. Do not display.');
+      return;
+    }
     if (!PlatformInfos.isAndroid || ring == null) {
       Logs().v('Push message is a call event. Do not display.');
       return;

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
@@ -141,12 +142,12 @@ class CallRingTracker {
     if (ringIdOf(event) case final ringId?) dismiss(ringId);
   }
 
-  static bool isDecline(Event event) =>
+  static bool isDecline(MatrixEvent event) =>
       event.type == CallEventTypes.callDecline ||
       event.type == CallEventTypes.callDeclineStable;
 
   /// The ring a decline relates to.
-  static String? ringIdOf(Event event) {
+  static String? ringIdOf(MatrixEvent event) {
     final relates = event.content['m.relates_to'];
     final ringId = relates is Map ? relates['event_id'] : null;
     return ringId is String ? ringId : null;
@@ -201,6 +202,66 @@ class CallRingTracker {
     return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
   }
 
+  static final _contextFilter = jsonEncode({
+    'types': [
+      CallEventTypes.callMember,
+      CallEventTypes.callDecline,
+      CallEventTypes.callDeclineStable,
+    ],
+  });
+
+  static const _contextTimeout = Duration(seconds: 2);
+
+  static Future<bool> stillRingsOnServer(Client client, Event ring) async {
+    try {
+      final context = await client
+          .getEventContext(
+            ring.roomId!,
+            ring.eventId,
+            limit: 50,
+            filter: _contextFilter,
+          )
+          .timeout(_contextTimeout);
+      return stillRings(context, ring: ring, receiverId: client.userID!);
+    } on Exception catch (error, stackTrace) {
+      Logs().w('CallRingTracker: call not checked', error, stackTrace);
+      return true;
+    }
+  }
+
+  static bool stillRings(
+    EventContext context, {
+    required Event ring,
+    required String receiverId,
+  }) {
+    final state = context.state;
+    if (state == null) return true;
+    final members = state.where((e) => e.type == CallEventTypes.callMember);
+    final live = members.where(isLiveMembership);
+    if (live.any((member) => member.senderId == receiverId)) return false;
+    final membership = _ringMembershipOf(ring);
+    if (live.isEmpty &&
+        membership != null &&
+        members.any(
+          (member) =>
+              member.senderId == ring.senderId && member.eventId != membership,
+        )) {
+      return false;
+    }
+    return !(context.eventsAfter ?? const []).any(
+      (event) =>
+          event.senderId == receiverId &&
+          isDecline(event) &&
+          ringIdOf(event) == ring.eventId,
+    );
+  }
+
+  static String? _ringMembershipOf(Event ring) =>
+      switch (ring.content['m.relates_to']) {
+        {'event_id': final String id} => id,
+        _ => null,
+      };
+
   /// A ring rings the whole room unless it names other people only.
   static bool _mentionsOnlyOthers(Event event, String userId) {
     final mentions = event.content['m.mentions'];
@@ -242,7 +303,9 @@ class CallRingTracker {
     final expires = content['expires'];
     final createdTs =
         content['created_ts'] ??
-        (member is Event ? member.originServerTs.millisecondsSinceEpoch : null);
+        (member is MatrixEvent
+            ? member.originServerTs.millisecondsSinceEpoch
+            : null);
     return expires is! int ||
         createdTs is! int ||
         createdTs + expires >= DateTime.now().millisecondsSinceEpoch;
