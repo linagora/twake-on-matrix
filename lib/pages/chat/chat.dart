@@ -3012,7 +3012,9 @@ class ChatController extends ConsumerState<Chat>
 
     if (allMembershipEvents || canRequestHistory) {
       try {
-        await requestHistory(historyCount: _defaultEventCountDisplay);
+        if (!await requestHistory(historyCount: _defaultEventCountDisplay)) {
+          return;
+        }
         Logs().v('Chat::_tryRequestHistory():: Try request history success');
         // Search jump may have replaced the timeline mid-await. Do not keep
         // requesting on the new contextual window (room-C failure mode).

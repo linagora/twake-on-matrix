@@ -22,6 +22,8 @@ import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
+import 'package:twake_chat/pages/chat/chat_event_list.dart';
+import 'package:twake_chat/pages/chat/chat_loading_view.dart';
 import 'package:twake_chat/domain/connection/entities/connection_loss.dart';
 import 'package:twake_chat/providers/connection_loss_provider.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -85,13 +87,16 @@ class _Room extends Room {
 
 /// A timeline whose server history request always fails, and counts them.
 class _Timeline extends Timeline {
-  _Timeline(Room room, void Function()? onUpdate)
+  _Timeline(Room room, void Function()? onUpdate, {List<Event>? events})
     : super(
         room: room,
         chunk: TimelineChunk(
-          events: [
-            for (var i = 0; i < 25; i++) _message(room, '\$m$i', 'Message $i'),
-          ],
+          events:
+              events ??
+              [
+                for (var i = 0; i < 25; i++)
+                  _message(room, '\$m$i', 'Message $i'),
+              ],
         ),
         onUpdate: onUpdate,
       );
@@ -176,6 +181,41 @@ class _OnlineConnectivity extends Fake implements Connectivity {
   ];
 }
 
+Future<void> _pumpChat(WidgetTester tester, _Client client) async {
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const Chat(roomId: _roomId),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        activeMatrixClientProvider.overrideWithValue(client),
+        connectionLossProvider.overrideWithValue(
+          const AsyncData(ConnectionLoss.none),
+        ),
+      ],
+      child: Provider<MatrixState>.value(
+        value: _FakeMatrix(client),
+        child: Builder(
+          builder: (context) => MaterialApp.router(
+            routerConfig: router,
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump();
+}
+
 void main() {
   late _Client client;
 
@@ -205,38 +245,7 @@ void main() {
     addTearDown(tester.view.reset);
     _Timeline.historyRequests = 0;
     client.room.load = (room, onUpdate) async => _Timeline(room, onUpdate);
-    final router = GoRouter(
-      routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => const Chat(roomId: _roomId),
-        ),
-      ],
-    );
-    addTearDown(router.dispose);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          activeMatrixClientProvider.overrideWithValue(client),
-          connectionLossProvider.overrideWithValue(
-            const AsyncData(ConnectionLoss.none),
-          ),
-        ],
-        child: Provider<MatrixState>.value(
-          value: _FakeMatrix(client),
-          child: Builder(
-            builder: (context) => MaterialApp.router(
-              routerConfig: router,
-              theme: TwakeThemes.buildTheme(context, Brightness.light),
-              localizationsDelegates: L10n.localizationsDelegates,
-              supportedLocales: L10n.supportedLocales,
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-    await tester.pump();
+    await _pumpChat(tester, client);
     await tester.pump(const Duration(seconds: 1));
 
     final scroll = tester
@@ -252,7 +261,42 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
 
     // The first scroll into the band may ask once; the others must not.
-    expect(_Timeline.historyRequests, lessThanOrEqualTo(beforeScrolling + 1));
+    expect(_Timeline.historyRequests, beforeScrolling + 1);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('when the first history request of a room with nothing but '
+      'membership events fails, the second one is not sent, one error is '
+      'shown, and the list is no longer blocked', (tester) async {
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    _Timeline.historyRequests = 0;
+    client.room.load = (room, onUpdate) async => _Timeline(
+      room,
+      onUpdate,
+      events: [
+        Event(
+          content: {'membership': 'join'},
+          type: EventTypes.RoomMember,
+          eventId: r'$join',
+          senderId: _me,
+          stateKey: _me,
+          originServerTs: DateTime(2026, 11, 23),
+          room: room,
+        ),
+      ],
+    );
+    await _pumpChat(tester, client);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(_Timeline.historyRequests, 1);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.byType(ChatLoadingView), findsNothing);
+    expect(find.byType(ChatEventList), findsOneWidget);
+    // A second error would wait in the queue and show once the first is gone.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(SnackBar), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
