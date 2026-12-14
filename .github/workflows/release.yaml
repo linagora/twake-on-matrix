@@ -19,9 +19,23 @@ env:
 name: Release
 
 jobs:
+  # Before the stores: a version smaller than its commits require is not published.
+  check_version:
+    name: Check version bump
+    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - run: ./scripts/ci/check-semver-bump.sh "$GITHUB_REF_NAME"
+
   release_mobile:
     name: Release on mobile
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Nightlies skip check_version: !failure() lets them run, a failed check stops the rest.
+    if: ${{ !failure() && !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    needs: check_version
     runs-on: ${{ matrix.runner }}
     environment: prod
 
@@ -162,7 +176,8 @@ jobs:
   # (Settings > Secrets and variables > Actions > Variables), once match is seeded.
   release_macos:
     name: Release on macOS
-    if: vars.MACOS_TESTFLIGHT_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.')
+    if: ${{ !failure() && !cancelled() && vars.MACOS_TESTFLIGHT_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-nightly.') }}
+    needs: check_version
     runs-on: xcode-27
     environment: prod
 

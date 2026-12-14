@@ -4562,6 +4562,18 @@
     "type": "text",
     "placeholders": {}
   },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deleteGroupFailed": "Failed to delete the group.",
   "@deleteGroupFailed": {
     "type": "text",
@@ -4615,6 +4627,30 @@
     "placeholders": {
       "zone": {},
       "offset": {}
+    }
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
     }
   }
 }
