@@ -61,6 +61,31 @@ void main() {
     }
   });
 
+  void recordShow(Object? arguments) {
+    shown.add(Map<Object?, Object?>.from(arguments! as Map));
+    final deliver = onFirstShow;
+    onFirstShow = null;
+    if (deliver != null) unawaited(deliver());
+    if (shown.length == failingShow) throw PlatformException(code: 'show');
+  }
+
+  Future<Object?> handlePluginCall(MethodCall call) async {
+    switch (call.method) {
+      case 'show':
+        recordShow(call.arguments);
+        return null;
+      case 'getActiveNotifications':
+        return [
+          if (!dismissed)
+            for (final n in shown) {'id': n['id']},
+        ];
+      case 'initialize':
+        await Future.delayed(initializeDelay);
+        return true;
+    }
+    return null;
+  }
+
   setUp(() {
     shown.clear();
     onFirstShow = null;
@@ -69,29 +94,7 @@ void main() {
     dismissed = false;
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'show') {
-            shown.add(Map<Object?, Object?>.from(call.arguments as Map));
-            final deliver = onFirstShow;
-            onFirstShow = null;
-            if (deliver != null) unawaited(deliver());
-            if (shown.length == failingShow) {
-              throw PlatformException(code: 'show');
-            }
-          }
-          if (call.method == 'getActiveNotifications') {
-            return dismissed
-                ? <Object?>[]
-                : [
-                    for (final n in shown) {'id': n['id']},
-                  ];
-          }
-          if (call.method == 'initialize') {
-            await Future.delayed(initializeDelay);
-            return true;
-          }
-          return null;
-        });
+        .setMockMethodCallHandler(channel, handlePluginCall);
   });
 
   tearDown(() {
