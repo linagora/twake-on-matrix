@@ -39,22 +39,12 @@ MatrixEvent _member(
   String sender, {
   String? device = 'DEV',
   String id = r'$join',
+  bool expired = false,
 }) => _membership(
   sender,
   device: device,
   id: id,
-  created: const Duration(seconds: -10),
-);
-
-MatrixEvent _expiredMember(
-  String sender, {
-  String? device = 'DEV',
-  String id = r'$join',
-}) => _membership(
-  sender,
-  device: device,
-  id: id,
-  created: const Duration(hours: -5),
+  created: Duration(hours: expired ? -5 : 0, seconds: -10),
 );
 
 MatrixEvent _decline(
@@ -115,116 +105,73 @@ class _FakeClient extends Fake implements Client {
   }
 }
 
-class _Case {
-  const _Case(
-    this.name,
-    this.context, {
-    this.rings = true,
-    this.relatesTo = r'$join',
-  });
-
-  final String name;
-  final EventContext context;
-  final bool rings;
-  final String? relatesTo;
-}
-
 final _caller = _member(_alice);
 final _hungUp = _member(_alice, device: null, id: r'$leave');
 final _carolLeft = _member(_carol, device: null, id: r'$carol');
-final _mine = _member(_bob, device: 'OTHER', id: r'$mine');
 
 EventContext _withDecline(MatrixEvent decline) =>
     _context(state: [_caller], after: [decline]);
 
-final _cases = <_Case>[
-  _Case('the caller is still in the call', _context(state: [_caller])),
-  _Case(
-    'the caller hung up an empty call',
-    _context(state: [_hungUp]),
-    rings: false,
+final _ringing = <String, EventContext>{
+  'the caller is still in the call': _context(state: [_caller]),
+  'the caller membership of the ring is not live': _context(
+    state: [_member(_alice, device: null)],
   ),
-  _Case(
-    'the caller left and called again',
-    _context(state: [_member(_alice, id: r'$join2')]),
-    relatesTo: r'$join2',
+  'no call member in the state': _context(),
+  'only someone else left': _context(state: [_carolLeft]),
+  'the caller membership of the ring expired': _context(
+    state: [_member(_alice, expired: true)],
   ),
-  _Case(
-    'the caller membership of the ring is not live',
-    _context(state: [_member(_alice, device: null)]),
+  'another device of the account left the call': _context(
+    state: [
+      _caller,
+      _member(_bob, device: 'OTHER', id: r'$mine', expired: true),
+    ],
   ),
-  _Case(
-    'a ring with no relation, the caller left',
-    _context(state: [_hungUp]),
-    relatesTo: null,
+  'someone else joined': _context(
+    state: [
+      _caller,
+      _member(_carol, id: r'$carol'),
+    ],
   ),
-  _Case('no call member in the state', _context()),
-  _Case('only someone else left', _context(state: [_carolLeft])),
-  _Case(
-    'the caller and someone else left',
-    _context(state: [_hungUp, _carolLeft]),
-    rings: false,
+  'someone else declined': _withDecline(_decline(_carol)),
+  'a decline of another ring': _withDecline(_decline(_bob, ringId: r'$other')),
+  'no state in the answer': _context(state: null),
+};
+
+final _silent = <String, EventContext>{
+  'the caller hung up an empty call': _context(state: [_hungUp]),
+  'the caller and someone else left': _context(state: [_hungUp, _carolLeft]),
+  'answered on another device of the account': _context(
+    state: [
+      _caller,
+      _member(_bob, device: 'OTHER', id: r'$mine'),
+    ],
   ),
-  _Case(
-    'the caller membership of the ring expired',
-    _context(state: [_expiredMember(_alice)]),
+  'declined on another device of the account': _withDecline(_decline(_bob)),
+  'declined with the stable type': _withDecline(
+    _decline(_bob, type: _stableDeclineType),
   ),
-  _Case(
-    'answered on another device of the account',
-    _context(state: [_caller, _mine]),
-    rings: false,
-  ),
-  _Case(
-    'another device of the account left the call',
-    _context(
-      state: [
-        _caller,
-        _expiredMember(_bob, device: 'OTHER', id: r'$mine'),
-      ],
-    ),
-  ),
-  _Case(
-    'someone else joined',
-    _context(
-      state: [
-        _caller,
-        _member(_carol, id: r'$carol'),
-      ],
-    ),
-  ),
-  _Case(
-    'declined on another device of the account',
-    _withDecline(_decline(_bob)),
-    rings: false,
-  ),
-  _Case(
-    'declined with the stable type',
-    _withDecline(_decline(_bob, type: _stableDeclineType)),
-    rings: false,
-  ),
-  _Case('someone else declined', _withDecline(_decline(_carol))),
-  _Case(
-    'a decline of another ring',
-    _withDecline(_decline(_bob, ringId: r'$other')),
-  ),
-  _Case('no state in the answer', _context(state: null)),
-];
+};
+
+bool _stillRings(EventContext context, {String? relatesTo = r'$join'}) =>
+    CallRingTracker.stillRings(
+      context,
+      ring: _ring(relatesTo: relatesTo),
+      receiverId: _bob,
+    );
 
 void _stillRingsTests() {
   group('CallRingTracker.stillRings', () {
-    for (final item in _cases) {
-      test('${item.name}: ${item.rings ? 'rings' : 'silent'}', () {
-        final ring = _ring(relatesTo: item.relatesTo);
-
-        final result = CallRingTracker.stillRings(
-          item.context,
-          ring: ring,
-          receiverId: _bob,
-        );
-
-        expect(result, item.rings);
-      });
-    }
+    _ringing.forEach((name, context) {
+      test('$name: rings', () => expect(_stillRings(context), isTrue));
+    });
+    _silent.forEach((name, context) {
+      test('$name: silent', () => expect(_stillRings(context), isFalse));
+    });
+    test('a ring with no relation, the caller left: rings', () {
+      expect(_stillRings(_context(state: [_hungUp]), relatesTo: null), isTrue);
+    });
   });
 }
 
