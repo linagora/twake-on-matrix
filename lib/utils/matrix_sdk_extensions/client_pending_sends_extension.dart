@@ -21,10 +21,10 @@ extension ClientPendingSendsExtension on Client {
     MessageTypes.File,
   };
 
-  /// Sends again the texts a previous run left pending, oldest first and
+  /// Sends again the messages a previous run left pending, oldest first and
   /// before any new send of their room. The transaction id stays: the server
-  /// keeps one copy of a text it already got. Other sends of a previous run
-  /// cannot resume and fail.
+  /// keeps one copy of a message it already got. A file whose upload had not
+  /// ended cannot resume and fails.
   Future<void> resumePendingSends(RoomSendQueueService sendQueue) async {
     final List<({String roomId, List<Future<String?>> sends})> resumed;
     try {
@@ -130,11 +130,15 @@ extension ClientPendingSendsExtension on Client {
   bool _isWaiting(Event event, String txid, Room room) =>
       event.status.isSending && !room.sendingQueueEventsByTxId.contains(txid);
 
-  // A caption edit keeps the media msgtype but has no file to upload.
   bool _isResendable(Event event) =>
-      event.type == EventTypes.Message &&
-      (!_files.contains(event.messageType) ||
-          event.relationshipType == RelationshipTypes.edit);
+      event.type == EventTypes.Message && !_needsUpload(event);
+
+  // A caption edit or an uploaded file (a forward) has nothing to upload.
+  bool _needsUpload(Event event) =>
+      _files.contains(event.messageType) &&
+      event.relationshipType != RelationshipTypes.edit &&
+      !event.content.containsKey('url') &&
+      !event.content.containsKey('file');
 
   // A sync may have stored the server's copy meanwhile: that one stays.
   Future<void> _markFailed(Room room, List<Event> events) =>

@@ -45,8 +45,14 @@ void main() {
     String type = EventTypes.Message,
     DateTime? sentAt,
     Map<String, Object?>? relatesTo,
+    Map<String, Object?> media = const {},
   }) => Event(
-    content: {'msgtype': msgtype, 'body': txid, 'm.relates_to': ?relatesTo},
+    content: {
+      'msgtype': msgtype,
+      'body': txid,
+      'm.relates_to': ?relatesTo,
+      ...media,
+    },
     type: type,
     eventId: txid,
     senderId: me,
@@ -165,6 +171,35 @@ void main() {
 
     // Assert
     expect(sentTxids, equals(['captionEdit']));
+    verifyNever(client.handleSync(any));
+  });
+
+  test('should send a pending file again when its upload was done before '
+      'the restart, as a forward', () async {
+    // Arrange
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored(
+          'forwarded',
+          msgtype: MessageTypes.Image,
+          media: {'url': 'mxc://example.org/image'},
+        ),
+        stored(
+          'encrypted',
+          msgtype: MessageTypes.File,
+          media: {
+            'file': {'url': 'mxc://example.org/file'},
+          },
+        ),
+      ],
+    );
+
+    // Act
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    // Assert
+    expect(sentTxids, equals(['encrypted', 'forwarded']));
     verifyNever(client.handleSync(any));
   });
 
