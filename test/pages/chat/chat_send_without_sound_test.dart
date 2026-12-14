@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io' show File;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +14,9 @@ import 'package:provider/provider.dart' show Provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/report_content_interactor.dart';
@@ -35,11 +39,13 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
+import '../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../lenient_database.dart';
 
 const _roomId = '!room:example.org';
 const _me = '@alice:example.org';
 const _label = 'Send without sound';
+const _scheduleLabel = 'Schedule message';
 
 class _Client extends Client {
   _Client()
@@ -176,8 +182,10 @@ class _OnlineConnectivity extends Fake implements Connectivity {
 void main() {
   late _Client client;
   late _Room room;
+  late FakeScheduledMessageSource scheduled;
 
   setUp(() {
+    scheduled = FakeScheduledMessageSource();
     SharedPreferences.setMockInitialValues({});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     final threadsEnabled = AppConfig.threadsEnabled;
@@ -223,7 +231,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [activeMatrixClientProvider.overrideWithValue(client)],
+        overrides: [
+          activeMatrixClientProvider.overrideWithValue(client),
+          scheduledMessageSourceProvider.overrideWithValue(scheduled),
+        ],
         child: Provider<MatrixState>.value(
           value: _FakeMatrix(client),
           child: Builder(
@@ -249,6 +260,11 @@ void main() {
   final sendButton = find.descendant(
     of: find.byType(ChatInputRowSendBtn),
     matching: find.byType(InkWell),
+  );
+
+  final sendSpinner = find.descendant(
+    of: find.byType(ChatInputRowSendBtn),
+    matching: find.byType(CupertinoActivityIndicator),
   );
 
   Future<void> type(WidgetTester tester, String text) async {
@@ -393,6 +409,222 @@ void main() {
     await leaveTheApp(tester);
   });
 
+  Future<void> pickScheduleTime(WidgetTester tester) async {
+    await tester.tap(find.text(_scheduleLabel));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
+  group('Schedule message', () {
+    testWidgets('a long press on Send offers it, and a picked time schedules '
+        'the text instead of sending it', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await pickScheduleTime(tester);
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(client.sentContents, isEmpty);
+      expect(chat(tester).sendController.text, isEmpty);
+      expect(find.text('Message scheduled'), findsOneWidget);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a reply is scheduled as a reply to the same message', (
+      tester,
+    ) async {
+      await openChat(tester);
+      chat(tester).replyEventNotifier.value = room.messages.first;
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await pickScheduleTime(tester);
+
+      expect(scheduled.calls, [r'schedule hello $first']);
+      expect(chat(tester).replyEventNotifier.value, isNull);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('dismissing the date picker schedules nothing and keeps the '
+        'text', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).sendController.text, 'hello');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a refusal keeps the text and says why', (tester) async {
+      scheduled.scheduleError = const ScheduledMessageLimitReached();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await pickScheduleTime(tester);
+
+      expect(
+        find.text(
+          'You have too many scheduled messages. Cancel one and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(chat(tester).sendController.text, 'hello');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('it is hidden when the server does not support it', (
+      tester,
+    ) async {
+      scheduled.supported = false;
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+
+      expect(find.text(_label), findsOneWidget);
+      expect(find.text(_scheduleLabel), findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('it is hidden once the room is encrypted', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      expect(
+        await chat(tester).sendMenuActions(),
+        contains(SendMenuAction.scheduleMessage),
+      );
+
+      room.states[EventTypes.Encryption] = {
+        '': StrippedStateEvent(
+          type: EventTypes.Encryption,
+          content: {'algorithm': 'm.megolm.v1.aes-sha2'},
+          senderId: _me,
+          stateKey: '',
+        ),
+      };
+
+      expect(await chat(tester).sendMenuActions(), [
+        SendMenuAction.sendWithoutSound,
+      ]);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a second tap or menu pick while it is scheduling does '
+        'nothing', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(sendSpinner, findsOneWidget);
+      expect(sendButton, findsNothing);
+      chat(tester).onInputBarSubmitted();
+      chat(tester).onSendMenuAction(SendMenuAction.scheduleMessage);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('OK'), findsNothing);
+      expect(client.sentContents, isEmpty);
+      expect(scheduled.calls, ['schedule hello null']);
+
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(sendSpinner, findsNothing);
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(chat(tester).sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a very long message is refused before any picker opens', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await type(tester, 'a' * (AppConfig.maxMessageLength + 1));
+
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+
+      expect(find.text('OK'), findsNothing);
+      expect(
+        find.text('This message is too long to schedule.'),
+        findsOneWidget,
+      );
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).sendController.text, isNotEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('it is hidden while editing a message', (tester) async {
+      await openChat(tester);
+      chat(tester).editEventNotifier.value = room.messages.first;
+      await type(tester, 'hello');
+
+      expect(await chat(tester).sendMenuActions(), isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a room encrypted while the pickers are open is refused and '
+        'keeps the text', (tester) async {
+      scheduled.scheduleError = const ScheduledMessageRoomEncrypted();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await pickScheduleTime(tester);
+
+      expect(
+        find.text('Messages cannot be scheduled in an encrypted room.'),
+        findsOneWidget,
+      );
+      expect(chat(tester).sendController.text, 'hello');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a server that dropped delayed events after the menu opened '
+        'is reported and keeps the text', (tester) async {
+      scheduled.scheduleError = const ScheduledMessagesUnsupported();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+      await pickScheduleTime(tester);
+
+      expect(
+        find.text('Your server does not support scheduled messages.'),
+        findsOneWidget,
+      );
+      expect(chat(tester).sendController.text, 'hello');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('it is hidden for a command', (tester) async {
+      await openChat(tester);
+      await type(tester, '/me waves');
+
+      await longPressSend(tester);
+
+      expect(find.text(_scheduleLabel), findsNothing);
+      await leaveTheApp(tester);
+    });
+  });
+
   testWidgets('an action picked after the Send button is gone does nothing', (
     tester,
   ) async {
@@ -410,7 +642,7 @@ void main() {
               child: ChatInputRowSendBtn(
                 inputText: inputText,
                 onTap: () {},
-                menuActions: () => SendMenuAction.values,
+                menuActions: () async => SendMenuAction.values,
                 onMenuAction: picked.add,
                 audioRecordStateNotifier: ValueNotifier(
                   AudioRecordState.initial,

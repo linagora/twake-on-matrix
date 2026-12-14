@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/sources/scheduled_message_source.dart';
@@ -8,6 +10,7 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   final cancelErrors = <String, ScheduledMessageException>{};
   ScheduledMessageException? sendNowError;
   bool supported = true;
+  Completer<void>? scheduleGate;
   List<ScheduledMessage> messages = const [];
 
   @override
@@ -27,6 +30,7 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
     String? replyToEventId,
   }) async {
     calls.add('schedule $text $replyToEventId');
+    await scheduleGate?.future;
     if (scheduleError case final error?) throw error;
     return 'new';
   }

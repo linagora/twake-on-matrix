@@ -425,7 +425,7 @@ void main() {
     await tester.pump();
 
     expect(
-      tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
+      await tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
       isEmpty,
     );
     await leaveTheApp(tester);
