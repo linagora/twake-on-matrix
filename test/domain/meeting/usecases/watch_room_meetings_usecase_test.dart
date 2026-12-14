@@ -1,3 +1,4 @@
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
@@ -12,6 +13,16 @@ class _FakeRepository implements RoomMeetingsRepository {
   @override
   Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) =>
       Stream.value(meetings);
+}
+
+class _OpenRepository implements RoomMeetingsRepository {
+  _OpenRepository(this.meetings);
+
+  final List<RoomMeeting> meetings;
+
+  @override
+  Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) =>
+      Stream.multi((out) => out.add(meetings));
 }
 
 final _now = DateTime.utc(2026, 12, 14, 10);
@@ -95,5 +106,31 @@ void main() {
 
   test('gives no meeting when the room has none', () async {
     expect(await _ids(const []), isEmpty);
+  });
+
+  test('drops a meeting when it ends while the list is watched', () {
+    fakeAsync((async) {
+      final seen = <List<String>>[];
+      final subscription =
+          WatchRoomMeetingsUseCase(
+                _OpenRepository([
+                  _timed('first', startsInHours: 0),
+                  _timed('second', startsInHours: 2),
+                  _allDay('day', day: DateTime.utc(2026, 12, 14)),
+                ]),
+                clock: () => _now.add(async.elapsed),
+              )
+              .execute('!room:example.org')
+              .listen((list) => seen.add([for (final item in list) item.id]));
+
+      async.elapse(const Duration(hours: 1));
+      expect(seen.last, ['day', 'second']);
+      async.elapse(const Duration(days: 2));
+      expect(seen.last, isEmpty);
+
+      subscription.cancel();
+      async.flushMicrotasks();
+      expect(async.pendingTimers, isEmpty);
+    });
   });
 }
