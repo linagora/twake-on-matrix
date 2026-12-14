@@ -54,7 +54,7 @@ class PresenceStatusBadge extends StatelessWidget {
               child: Icon(
                 Icons.bedtime,
                 size: moonSize,
-                color: tokens.awayColor,
+                color: LinagoraSysColors.material().error,
               ),
             ),
           ),
