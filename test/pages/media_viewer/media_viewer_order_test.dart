@@ -43,14 +43,17 @@ class _FakeClient extends Fake implements Client {
   }) async => context;
 
   @override
-  Future<GetRoomEventsResponse> getRoomEvents(
-    String roomId,
-    Direction dir, {
-    String? from,
-    String? to,
-    int? limit,
-    String? filter,
-  }) async {
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName != #getRoomEvents) {
+      return super.noSuchMethod(invocation);
+    }
+    return _roomEvents(
+      invocation.positionalArguments[1] as Direction,
+      invocation.namedArguments[#from] as String?,
+    );
+  }
+
+  Future<GetRoomEventsResponse> _roomEvents(Direction dir, String? from) async {
     messageCalls++;
     await gate?.future;
     return (dir == Direction.b ? olderPages : newerPages).firstWhere(
