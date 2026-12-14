@@ -92,6 +92,9 @@ platform :mac do
 
   desc "Seed the macOS certificate and profile, then store them in the prod environment secrets"
   lane :seed_export do
+    repo = ENV.fetch("GITHUB_REPOSITORY")
+    # Fails before the seed revokes anything when the token cannot reach prod.
+    sh("gh secret list --env prod --repo #{Shellwords.escape(repo)}", log: false)
     seed
     keychain_path = FastlaneCore::Helper.keychain_path(ENV["MATCH_KEYCHAIN_NAME"])
     p12_path = File.join(Dir.pwd, "macos-signing.p12")
@@ -110,7 +113,6 @@ platform :mac do
     # secrets itself, so only jobs with `environment: prod` can read them.
     # gh reads GH_TOKEN; in CI it is a token with Environments write on this
     # repository, locally the maintainer's own gh session.
-    repo = ENV.fetch("GITHUB_REPOSITORY")
     sh("gh secret set MACOS_CERTIFICATE_P12_BASE64 --env prod --repo #{Shellwords.escape(repo)} " \
        "< #{Shellwords.escape(p12_base64)}", log: false)
     sh("gh secret set MACOS_PROVISIONING_PROFILE_BASE64 --env prod --repo #{Shellwords.escape(repo)} " \
