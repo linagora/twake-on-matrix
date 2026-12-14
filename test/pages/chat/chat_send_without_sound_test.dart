@@ -678,6 +678,15 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('the server is asked about scheduling as the chat opens', (
+      tester,
+    ) async {
+      await openChat(tester);
+
+      expect(scheduled.supportChecks, 1);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('a second long press while the server is being asked opens no '
         'second menu', (tester) async {
       scheduled.supportGate = Completer<void>();
