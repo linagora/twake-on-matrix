@@ -79,6 +79,11 @@ class _Harness {
     await tester.pump();
   }
 
+  Future<void> askAndTap(AssistantRequest request, ValueKey<String> key) async {
+    await emit(AssistantConsent(requests: [request]));
+    await tap(key);
+  }
+
   Future<void> close() => source.consents.close();
 }
 
@@ -185,8 +190,7 @@ void _answeringTests() {
       ('Refuse saves a no', _refuseKey, false),
     ]) {
       _test(name, (harness) async {
-        await harness.emit(AssistantConsent(requests: [request]));
-        await harness.tap(key);
+        await harness.askAndTap(request, key);
 
         expect(harness.source.saved, [
           (assistantId: request.assistantId, accepted: accepted),
@@ -198,8 +202,7 @@ void _answeringTests() {
       harness,
     ) async {
       harness.source.hold = Completer<void>();
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_acceptKey);
+      await harness.askAndTap(request, _acceptKey);
 
       final tester = harness.tester;
       for (final key in [_acceptKey, _refuseKey]) {
@@ -228,8 +231,7 @@ void _failureTests() {
       ),
     ]) {
       _test(name, (harness) async {
-        await harness.emit(AssistantConsent(requests: [request]));
-        await harness.tap(_acceptKey);
+        await harness.askAndTap(request, _acceptKey);
 
         expect(find.textContaining(message), findsOneWidget);
         expect(find.byKey(_cardKey), findsOneWidget);
@@ -238,8 +240,7 @@ void _failureTests() {
     }
 
     _test('an error does not stay on the next request', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_acceptKey);
+      await harness.askAndTap(request, _acceptKey);
       expect(find.textContaining('Try again'), findsOneWidget);
 
       await harness.emit(const AssistantConsent());
