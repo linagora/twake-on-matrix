@@ -10,19 +10,9 @@ class LiftExpiredMutesUseCase {
   Future<List<String>> execute(DateTime now) async {
     final lifted = <String>[];
     final failures = <String, Object>{};
-    final expired = [
-      for (final MapEntry(key: roomId, value: end)
-          in _repository.muteEnds().entries)
-        if (!end.isAfter(now)) roomId,
-    ];
-    for (final roomId in expired) {
-      // Read again: another client may have renewed it meanwhile.
-      final end = _repository.muteEndOf(roomId);
-      if (end == null || end.isAfter(now)) continue;
+    for (final roomId in _expiredRooms(now)) {
       try {
-        await _repository.notifyEveryMessage(roomId);
-        await _repository.dropMuteEnd(roomId, endingAt: end);
-        lifted.add(roomId);
+        if (await _lift(roomId, now)) lifted.add(roomId);
       } on Exception catch (e) {
         // The end stays, so a later sync tries this room again.
         failures[roomId] = e;
@@ -30,5 +20,20 @@ class LiftExpiredMutesUseCase {
     }
     if (failures.isNotEmpty) throw ExpiredMutesNotLiftedException(failures);
     return lifted;
+  }
+
+  List<String> _expiredRooms(DateTime now) => [
+    for (final MapEntry(key: roomId, value: end)
+        in _repository.muteEnds().entries)
+      if (!end.isAfter(now)) roomId,
+  ];
+
+  Future<bool> _lift(String roomId, DateTime now) async {
+    // Read again: another client may have renewed it meanwhile.
+    final end = _repository.muteEndOf(roomId);
+    if (end == null || end.isAfter(now)) return false;
+    await _repository.notifyEveryMessage(roomId);
+    await _repository.dropMuteEnd(roomId, endingAt: end);
+    return true;
   }
 }
