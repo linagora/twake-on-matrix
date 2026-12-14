@@ -599,6 +599,45 @@ void main() {
     await leaveTheApp(tester);
   });
 
+  testWidgets('a command still goes out when its second tap is dropped', (
+    tester,
+  ) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.sendController.text = '/status';
+    await tapSend(tester);
+
+    room.loadGate = Completer<void>();
+    await tapSend(tester);
+    chat.sendController.text = 'next message';
+    store.removal.complete();
+    await tester.pump(const Duration(milliseconds: 200));
+    room.loadGate!.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.events.single['body'], '!status');
+    expect(chat.sendController.text, 'next message');
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('two messages edited to the same text while the draft is removed '
+      'are both edited', (tester) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    for (final id in [r'$first', r'$second']) {
+      chat.editAction(editEvent: message(id));
+      chat.sendController.text = 'fixed';
+      await tapSend(tester);
+    }
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.edits, [r'$first', r'$second']);
+    await leaveTheApp(tester);
+  });
+
   testWidgets('two messages sent while the draft is removed both go out', (
     tester,
   ) async {
