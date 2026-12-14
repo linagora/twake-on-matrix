@@ -2033,12 +2033,15 @@ class ChatController extends ConsumerState<Chat>
           (replyEvent != null && ThreadRules.threadRootOf(replyEvent) != null),
       isEditing: editEventNotifier.value != null,
       isCommand: room!.isKnownCommand(sendController.text.trim()),
-      canSchedule:
-          PlatformInfos.isMobile &&
-          !isThread &&
-          !room!.encrypted &&
-          await _supportsScheduling(),
+      canSchedule: _offersScheduling && await _supportsScheduling(),
     );
+  }
+
+  bool get _offersScheduling =>
+      PlatformInfos.isMobile && !isThread && !room!.encrypted;
+
+  Future<void> _warmUpSchedulingSupport() async {
+    if (_offersScheduling) await _supportsScheduling();
   }
 
   Future<bool> _supportsScheduling() async {
@@ -3864,6 +3867,7 @@ class ChatController extends ConsumerState<Chat>
       _handleReceivedShareFiles();
       _listenRoomUpdateEvent();
       _listenUnreadMentionSyncChanges();
+      unawaited(_warmUpSchedulingSupport());
       // The thread screen shows no presence (its app bar is the thread one),
       // but its composer needs the participants (mentions, possibly opened by
       // deep link with no room Chat) and the blocked state of a DM.
