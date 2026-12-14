@@ -247,14 +247,16 @@ class CallRingTracker {
         )) {
       return false;
     }
+    // A device that joined since answered, even if it left already.
     return !(context.eventsAfter ?? []).any(
       (after) =>
-          {
-            CallEventTypes.callDecline,
-            CallEventTypes.callDeclineStable,
-          }.contains(after.type) &&
           after.senderId == userId &&
-          _relatedId(after.content) == event.eventId,
+          switch (after.type) {
+            CallEventTypes.callMember => isLiveMembership(after),
+            CallEventTypes.callDecline || CallEventTypes.callDeclineStable =>
+              _relatedId(after.content) == event.eventId,
+            _ => false,
+          },
     );
   }
 

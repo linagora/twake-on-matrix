@@ -1380,6 +1380,24 @@ void main() {
       },
     );
 
+    test(
+      'does not ring once answered on another device that left since',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+          eventsAfter: [
+            member(_bobPhone, id: r'$answer'),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+        );
+
+        expect(await stillRings(), isFalse);
+      },
+    );
+
     test('does not ring once declined on another device', () async {
       client.context = EventContext(
         state: [member(_alice)],
