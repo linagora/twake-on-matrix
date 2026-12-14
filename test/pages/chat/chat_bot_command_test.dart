@@ -36,6 +36,7 @@ import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/utils/background_push.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -320,6 +321,9 @@ void main() {
         'org.matrix.msc4332.command': {
           'syntax': 'status {detail}',
           'arguments': {'detail': 'all of it'},
+        },
+        'm.mentions': {
+          'user_ids': [_bot],
         },
       },
     ]);
@@ -632,6 +636,61 @@ void main() {
 
     expect(room.events, isEmpty);
     expect(find.text('/status of the build'), findsOneWidget);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a lookup that does not answer holds the command a few seconds '
+      'at most', (tester) async {
+    assistant = () => Completer<String?>().future;
+    await openChat(tester);
+
+    await send(tester, '/status');
+    expect(room.events, isEmpty);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(room.events.single['body'], '!status');
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a keyboard closed while the assistant is looked up stays '
+      'closed', (tester) async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    final lookup = Completer<String?>();
+    assistant = () => lookup.future;
+    await openChat(tester);
+    await send(tester, '/status');
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    expect(chat.inputFocus.hasFocus, isTrue);
+
+    chat.inputFocus.unfocus();
+    await tester.pump();
+    lookup.complete(null);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.events, hasLength(1));
+    expect(chat.inputFocus.hasFocus, isFalse);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a message sent keeps the keyboard, after the invalid command '
+      'dialog too', (tester) async {
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+
+    await send(tester, 'hello');
+    expect(chat.inputFocus.hasFocus, isTrue);
+
+    await send(tester, '/nope');
+    await tester.tap(
+      find.textContaining(RegExp('^send as text\$', caseSensitive: false)),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.typed, ['hello', '/nope']);
+    expect(chat.inputFocus.hasFocus, isTrue);
     await leaveTheApp(tester);
   });
 

@@ -1,5 +1,6 @@
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/domain/assistant/sources/bot_command_source.dart';
 
 class MatrixBotCommandSource implements BotCommandSource {
@@ -22,7 +23,7 @@ class MatrixBotCommandSource implements BotCommandSource {
     for (final type in _stateTypes) {
       for (final MapEntry(key: botId, value: state)
           in (room.states[type] ?? const {}).entries) {
-        for (final command in _commandsOf(state.content)) {
+        for (final command in _commandsOf(botId, state.content)) {
           (announced[botId] ??= {}).putIfAbsent(command.syntax, () => command);
         }
       }
@@ -47,7 +48,12 @@ class MatrixBotCommandSource implements BotCommandSource {
     return member?.membership == Membership.join;
   }
 
-  Iterable<BotCommand> _commandsOf(Map<String, Object?> content) sync* {
+  Iterable<BotCommand> _commandsOf(
+    String botId,
+    Map<String, Object?> content,
+  ) sync* {
+    const sigil = BotCommandPolicy.sigil;
+    if ((content['sigil'] ?? sigil) != sigil) return;
     final entries = content['commands'];
     if (entries is! List) return;
     for (final Object? entry in entries) {
@@ -55,6 +61,7 @@ class MatrixBotCommandSource implements BotCommandSource {
         final name = syntax.trim().split(RegExp(r'\s+')).first;
         if (name.isEmpty || name.contains(RegExp('[/{]'))) continue;
         yield BotCommand(
+          botId: botId,
           name: name,
           syntax: syntax,
           description: _descriptionOf(entry['description']),

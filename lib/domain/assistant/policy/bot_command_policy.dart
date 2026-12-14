@@ -4,7 +4,7 @@ import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 typedef BotCommandMessage = ({String text, Map<String, Object?> content});
 
 typedef _CommandMatch = ({
-  String syntax,
+  BotCommand command,
   int literalWords,
   Map<String, Object> arguments,
 });
@@ -13,6 +13,7 @@ class BotCommandPolicy {
   const BotCommandPolicy();
 
   static const contentKey = 'org.matrix.msc4332.command';
+  static const sigil = '!';
 
   static final _typedCommand = RegExp(r'^/([^\s/]+)(?:\s|$)');
   static final _syntaxPart = RegExp(r'[^\s{]*\{([^}]+)\}[^\s{]*|\S+');
@@ -35,22 +36,28 @@ class BotCommandPolicy {
     final match = maxBy(
       commands
           .where((command) => command.name.toLowerCase() == name)
-          .map((command) => _match(command.syntax, words))
+          .map((command) => _match(command, words))
           .nonNulls,
       (match) => match.literalWords,
     );
     if (match == null) return null;
     if (text.length > maxLength) return (text: text, content: const {});
     return (
-      text: '!${text.substring(1)}',
+      text: '$sigil${text.substring(1)}',
       content: {
-        contentKey: {'syntax': match.syntax, 'arguments': match.arguments},
+        contentKey: {
+          'syntax': match.command.syntax,
+          'arguments': match.arguments,
+        },
+        'm.mentions': {
+          'user_ids': [match.command.botId],
+        },
       },
     );
   }
 
-  _CommandMatch? _match(String syntax, List<String> words) {
-    final parts = _syntaxPart.allMatches(syntax).skip(1).toList();
+  _CommandMatch? _match(BotCommand command, List<String> words) {
+    final parts = _syntaxPart.allMatches(command.syntax).skip(1).toList();
     final lastArgument = parts.lastIndexWhere((part) => part[1] != null);
     final arguments = <String, Object>{};
     var position = 0;
@@ -66,19 +73,23 @@ class BotCommandPolicy {
           ? words.length - (parts.length - 1 - index)
           : position + 1;
       if (position >= end || end > words.length) continue;
-      final value = words.sublist(position, end);
-      final key = name.replaceFirst(_variadic, '');
-      if (isLast && name.endsWith('...')) {
-        arguments['$key...'] = value;
-      } else {
-        arguments[key] = value.join(' ');
-      }
+      arguments.addEntries([
+        _argument(name, words.sublist(position, end), isLast: isLast),
+      ]);
       position = end;
     }
     return (
-      syntax: syntax,
+      command: command,
       literalWords: parts.where((part) => part[1] == null).length,
       arguments: arguments,
     );
   }
+
+  MapEntry<String, Object> _argument(
+    String name,
+    List<String> words, {
+    required bool isLast,
+  }) => isLast && _variadic.hasMatch(name)
+      ? MapEntry(name, words)
+      : MapEntry(name.replaceFirst(_variadic, ''), words.join(' '));
 }

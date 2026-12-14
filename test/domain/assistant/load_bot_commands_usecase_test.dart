@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
@@ -11,7 +13,7 @@ const _mine = '@helper:example.com';
 const _other = '@bot_bob:example.com';
 
 BotCommand _command(String name) =>
-    BotCommand(name: name, syntax: name, description: '');
+    BotCommand(botId: _mine, name: name, syntax: name, description: '');
 
 class _Source implements BotCommandSource {
   _Source(this.announced, {Set<String>? joined})
@@ -38,6 +40,7 @@ void main() {
     _Source source, {
     Future<String?> Function()? assistant,
     Set<String> reserved = const {},
+    Duration? lookupTimeout,
   }) async {
     final commands =
         await LoadBotCommandsUseCase(
@@ -47,6 +50,7 @@ void main() {
           roomId: '!room:example.com',
           userId: _me,
           reservedNames: reserved,
+          lookupTimeout: lookupTimeout,
           assistantId: () {
             lookups++;
             return assistant?.call() ?? Future.value(_mine);
@@ -87,6 +91,23 @@ void main() {
       await load(
         source,
         assistant: () async => throw const AssistantUnavailable(),
+      ),
+      ['named'],
+    );
+  });
+
+  test('when the lookup takes too long, offers those of the bot named after '
+      'me', () async {
+    final source = _Source({
+      _mine: [_command('status')],
+      _named: [_command('named')],
+    });
+
+    expect(
+      await load(
+        source,
+        assistant: () => Completer<String?>().future,
+        lookupTimeout: const Duration(milliseconds: 1),
       ),
       ['named'],
     );

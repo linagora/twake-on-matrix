@@ -120,6 +120,34 @@ void main() {
     });
   });
 
+  test('a mention in the extra keys joins those of the text and the '
+      'reply', () async {
+    const bot = {
+      'm.mentions': {
+        'user_ids': ['@bot:example.com'],
+      },
+    };
+    await interactor.execute(room: room, text: '!status', extraContent: bot);
+    await interactor.execute(
+      room: room,
+      text: '!a @me:b.c',
+      inReplyTo: message(const {}),
+      extraContent: bot,
+    );
+
+    expect(
+      [for (final content in _sentMessages()) content['m.mentions']],
+      [
+        {
+          'user_ids': ['@bot:example.com'],
+        },
+        {
+          'user_ids': ['@me:b.c', '@bob:example.com', '@bot:example.com'],
+        },
+      ],
+    );
+  });
+
   test('extra keys never replace the text', () async {
     await interactor.execute(
       room: room,

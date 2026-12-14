@@ -58,11 +58,17 @@ class _FakeMatrixState extends Fake implements MatrixState {
 
 const _commands = [
   BotCommand(
+    botId: '@bot_me:example.org',
     name: 'status',
     syntax: 'status',
     description: 'How the assistant is doing',
   ),
-  BotCommand(name: 'set-home', syntax: 'set-home {room}', description: ''),
+  BotCommand(
+    botId: '@bot_me:example.org',
+    name: 'set-home',
+    syntax: 'set-home {room}',
+    description: '',
+  ),
 ];
 
 Future<(TextEditingController, SuggestionsController<Map<String, String?>>)>
@@ -172,8 +178,18 @@ void main() {
       tester,
       isDirectChat: true,
       loadBotCommands: () async => const [
-        BotCommand(name: 'task', syntax: 'task add {title}', description: ''),
-        BotCommand(name: 'task', syntax: 'task done {id}', description: ''),
+        BotCommand(
+          botId: '@bot_me:example.org',
+          name: 'task',
+          syntax: 'task add {title}',
+          description: '',
+        ),
+        BotCommand(
+          botId: '@bot_me:example.org',
+          name: 'task',
+          syntax: 'task done {id}',
+          description: '',
+        ),
       ],
     );
 
@@ -194,6 +210,7 @@ void main() {
       isDirectChat: true,
       loadBotCommands: () async => const [
         BotCommand(
+          botId: '@bot_me:example.org',
           name: 'ticket.create',
           syntax: 'ticket.create {title}',
           description: '',

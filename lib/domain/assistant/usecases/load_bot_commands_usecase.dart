@@ -18,11 +18,13 @@ class LoadBotCommandsUseCase {
     required String userId,
     required Set<String> reservedNames,
     required Future<String?> Function() assistantId,
+    Duration? lookupTimeout,
   }) async {
     final announced = await _source.announcedIn(roomId);
     if (announced.isEmpty) return const [];
     final botId =
-        await _lookUp(assistantId) ?? _policy.assistantIdNamedAfter(userId);
+        await _lookUp(assistantId, lookupTimeout) ??
+        _policy.assistantIdNamedAfter(userId);
     final commands = announced[botId];
     if (commands == null || !await _source.hasJoined(roomId, botId)) {
       return const [];
@@ -33,9 +35,15 @@ class LoadBotCommandsUseCase {
     ];
   }
 
-  Future<String?> _lookUp(Future<String?> Function() assistantId) async {
+  Future<String?> _lookUp(
+    Future<String?> Function() assistantId,
+    Duration? timeout,
+  ) async {
     try {
-      return await assistantId();
+      final lookup = assistantId();
+      return await (timeout == null
+          ? lookup
+          : lookup.timeout(timeout, onTimeout: () => null));
     } on AssistantException {
       return null;
     }

@@ -93,7 +93,8 @@ void main() {
     ).announcedIn(_roomId)).entries)
       key: [
         for (final command in value)
-          (command.name, command.syntax, command.description),
+          if (command.botId == key)
+            (command.name, command.syntax, command.description),
       ],
   };
 
@@ -157,6 +158,24 @@ void main() {
     expect(await announced(), {
       _bot: [('a', 'a', ''), ('b', 'b', ''), ('c', 'c', '')],
     });
+  });
+
+  test('reads only the commands sent with "!", the default', () async {
+    for (final (sigil, isRead) in [('!', true), (null, true), ('?', false)]) {
+      room.setState(
+        StrippedStateEvent(
+          type: 'org.matrix.msc4332.commands',
+          stateKey: _bot,
+          senderId: _bot,
+          content: {
+            'sigil': sigil,
+            'commands': [_entry('status')],
+          },
+        ),
+      );
+
+      expect((await announced()).containsKey(_bot), isRead, reason: '$sigil');
+    }
   });
 
   test('a room of another account is not read', () async {

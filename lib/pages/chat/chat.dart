@@ -1170,7 +1170,9 @@ class ChatController extends ConsumerState<Chat>
 
   int _sendRequests = 0;
 
-  Future<List<BotCommand>> loadBotCommands() async {
+  static const _assistantLookupTimeout = Duration(seconds: 3);
+
+  Future<List<BotCommand>> loadBotCommands({Duration? lookupTimeout}) async {
     final room = this.room;
     final userId = room?.client.userID;
     if (room == null || userId == null) return const [];
@@ -1178,6 +1180,7 @@ class ChatController extends ConsumerState<Chat>
       userId: userId,
       roomId: room.id,
       reservedNames: room.client.commands.keys.toSet(),
+      lookupTimeout: lookupTimeout,
     );
   }
 
@@ -1192,7 +1195,7 @@ class ChatController extends ConsumerState<Chat>
     }
     return policy.messageFor(
       text,
-      await loadBotCommands(),
+      await loadBotCommands(lookupTimeout: _assistantLookupTimeout),
       maxLength: AppConfig.maxMessageLength,
     );
   }
@@ -1208,10 +1211,12 @@ class ChatController extends ConsumerState<Chat>
       return;
     }
     if (sendController.text != typedText) return;
+    final isFocused = inputFocus.enclosingScope?.focusedChild == inputFocus;
     sendController.value = TextEditingValue(
       text: pendingText,
       selection: const TextSelection.collapsed(offset: 0),
     );
+    if (!isFocused) inputFocus.unfocus();
     inputText.value = pendingText;
     setState(() {
       editEventNotifier.value = null;
@@ -2006,9 +2011,9 @@ class ChatController extends ConsumerState<Chat>
     final roomId = room?.id;
     if (roomId != null && ref.read(scribeControllerProvider(roomId))) return;
     await Future.delayed(const Duration(milliseconds: 100));
-    await send(extraContent: extraContent);
     if (!mounted) return;
     FocusScope.of(context).requestFocus(inputFocus);
+    await send(extraContent: extraContent);
   }
 
   void unpinEvent(String eventId) async {

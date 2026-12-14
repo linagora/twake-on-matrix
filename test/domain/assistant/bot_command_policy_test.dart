@@ -4,8 +4,14 @@ import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 
 const _policy = BotCommandPolicy();
 
-BotCommand _command(String syntax) =>
-    BotCommand(name: syntax.split(' ').first, syntax: syntax, description: '');
+const _bot = '@bot_alice:example.com';
+
+BotCommand _command(String syntax) => BotCommand(
+  botId: _bot,
+  name: syntax.split(' ').first,
+  syntax: syntax,
+  description: '',
+);
 
 Object? _sentCommand(String text, BotCommand command, {int maxLength = 1000}) =>
     _policy.messageFor(text, [
@@ -30,7 +36,8 @@ void main() {
     expect(_policy.typedName('/home/alice'), isNull);
   });
 
-  test('a known command goes out with "!" and names itself', () {
+  test('a known command goes out with "!", names itself and mentions its '
+      'bot', () {
     final message = _policy.messageFor('/GIF a cat', [
       _command('gif {search...}'),
     ], maxLength: 1000);
@@ -42,6 +49,9 @@ void main() {
         'arguments': {
           'search...': ['a', 'cat'],
         },
+      },
+      'm.mentions': {
+        'user_ids': [_bot],
       },
     });
   });
@@ -140,6 +150,9 @@ void main() {
         'org.matrix.msc4332.command': {
           'syntax': 'status',
           'arguments': <String, Object>{},
+        },
+        'm.mentions': {
+          'user_ids': [_bot],
         },
       });
     },

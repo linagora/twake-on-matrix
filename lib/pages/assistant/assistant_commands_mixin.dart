@@ -12,6 +12,7 @@ mixin AssistantCommandsMixin<T extends ConsumerStatefulWidget>
     required String userId,
     required String roomId,
     required Set<String> reservedNames,
+    Duration? lookupTimeout,
   }) async {
     final useCase = ref.read(loadBotCommandsUseCaseProvider(userId));
     if (useCase == null) return const [];
@@ -19,6 +20,7 @@ mixin AssistantCommandsMixin<T extends ConsumerStatefulWidget>
       roomId: roomId,
       userId: userId,
       reservedNames: reservedNames,
+      lookupTimeout: lookupTimeout,
       assistantId: () => _assistantIdOf(userId),
     );
   }

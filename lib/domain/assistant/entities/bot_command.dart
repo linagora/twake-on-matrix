@@ -5,6 +5,7 @@ part 'bot_command.freezed.dart';
 @freezed
 abstract class BotCommand with _$BotCommand {
   const factory BotCommand({
+    required String botId,
     required String name,
     required String syntax,
     required String description,
