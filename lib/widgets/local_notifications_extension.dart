@@ -6,11 +6,9 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 
-import 'package:desktop_lifecycle/desktop_lifecycle.dart';
 import 'package:desktop_notifications/desktop_notifications.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -18,15 +16,12 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/macos_message_notifier.dart';
 import 'package:twake_chat/utils/message_notification_decision.dart';
-import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 extension LocalNotificationsExtension on MatrixState {
-  /// Whether the app window is in front: the one fact that differs by
-  /// platform in the notification decision.
-  bool get _appInForeground => PlatformInfos.isLinux
-      ? DesktopLifecycle.instance.isActive.value
-      : WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+  /// Whether the app window is in front.
+  bool get _appInForeground =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   MessageNotificationCandidate _notificationCandidate(
     EventUpdate eventUpdate,
@@ -91,7 +86,33 @@ extension LocalNotificationsExtension on MatrixState {
     }
   }
 
-  void showLocalNotification(EventUpdate eventUpdate) async {
+  /// The avatar of [room] as a file, null when it has none or cannot be
+  /// fetched: the notification is then shown without it.
+  Future<File?> _notificationAvatar(Room room) async {
+    final avatar = room.avatar;
+    if (avatar == null) return null;
+    try {
+      final supportDirectory = await getApplicationSupportDirectory();
+      final directory = await Directory(
+        '${supportDirectory.path}/notiavatars',
+      ).create(recursive: true);
+      final file = File(
+        '${directory.path}/${Uri.encodeComponent(avatar.toString())}',
+      );
+      if (await file.exists()) return file;
+      final response = await room.client.httpClient.get(
+        await avatar.getThumbnailUri(room.client, width: 56, height: 56),
+        headers: {'authorization': 'Bearer ${room.client.accessToken}'},
+      );
+      if (response.statusCode != 200) return null;
+      return await file.writeAsBytes(response.bodyBytes);
+    } on Exception catch (e, s) {
+      Logs().w('Notification avatar of ${room.id} not fetched', e, s);
+      return null;
+    }
+  }
+
+  Future<void> showLocalNotification(EventUpdate eventUpdate) async {
     final roomId = eventUpdate.roomID;
     final room = client.getRoomById(roomId);
     if (room == null) {
@@ -130,25 +151,7 @@ extension LocalNotificationsExtension on MatrixState {
       removeMarkdown: true,
     );
     if (Platform.isLinux) {
-      final appIconUrl = room.avatar?.getThumbnail(
-        room.client,
-        width: 56,
-        height: 56,
-      );
-      File? appIconFile;
-      if (appIconUrl != null) {
-        final tempDirectory = await getApplicationSupportDirectory();
-        final avatarDirectory = await Directory(
-          '${tempDirectory.path}/notiavatars/',
-        ).create();
-        appIconFile = File(
-          '${avatarDirectory.path}/${Uri.encodeComponent(appIconUrl.toString())}',
-        );
-        if (await appIconFile.exists() == false) {
-          final response = await http.get(appIconUrl);
-          await appIconFile.writeAsBytes(response.bodyBytes);
-        }
-      }
+      final appIconFile = await _notificationAvatar(room);
       final notification = await linuxNotifications!.notify(
         title,
         body: body,

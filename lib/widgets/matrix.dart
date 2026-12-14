@@ -731,9 +731,11 @@ class MatrixState extends ConsumerState<Matrix>
                     e.content['sender'] != currentClient.userID,
               )
               .listen((e) {
-                if (!PlatformInfos.isMacOS) return showLocalNotification(e);
+                final shown = PlatformInfos.isMacOS
+                    ? showMacosNotification(currentClient, e)
+                    : showLocalNotification(e);
                 unawaited(
-                  showMacosNotification(currentClient, e).catchError(
+                  shown.catchError(
                     (Object err, StackTrace s) =>
                         _report(err, s, 'notification of $name'),
                   ),
