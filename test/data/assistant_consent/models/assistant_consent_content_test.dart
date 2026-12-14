@@ -8,17 +8,52 @@ void main() {
   const me = '@me:example.com';
   const assistant = '@hermes_asker:example.com';
   const otherAssistant = '@hermes_other:example.com';
+  const lateAssistant = '@hermes_late:example.com';
   final sentAt = DateTime.fromMillisecondsSinceEpoch(2000);
+
+  DateTime at(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
+
+  AssistantRequest? requestFrom(
+    Map<String, Object?> body, {
+    String stateKey = asker,
+  }) => content.requestOf(
+    senderId: asker,
+    stateKey: stateKey,
+    content: body,
+    sentAt: sentAt,
+  );
+
+  List<AssistantAnswer> answersFrom(
+    Map<String, Object?> body, {
+    String sender = me,
+    String stateKey = me,
+  }) => content.answersOf(
+    senderId: sender,
+    stateKey: stateKey,
+    content: body,
+    sentAt: sentAt,
+  );
+
+  AssistantAnswer mine(String assistantId, bool accepted, DateTime when) =>
+      AssistantAnswer(
+        assistantId: assistantId,
+        userId: me,
+        accepted: accepted,
+        at: when,
+      );
+
+  Map<String, Object?> written(List<AssistantAnswer> previous, bool accepted) =>
+      content.answerContent(
+        previous: previous,
+        assistantId: assistant,
+        accepted: accepted,
+        now: at(3000),
+      );
 
   group('requestOf', () {
     test('reads a standing request keyed by its sender', () {
       expect(
-        content.requestOf(
-          senderId: asker,
-          stateKey: asker,
-          content: {'assistant_id': assistant, 'requested': true, 'ts': 1},
-          sentAt: sentAt,
-        ),
+        requestFrom({'assistant_id': assistant, 'requested': true, 'ts': 1}),
         AssistantRequest(
           assistantId: assistant,
           requesterId: asker,
@@ -29,128 +64,71 @@ void main() {
 
     test('ignores a withdrawn request', () {
       expect(
-        content.requestOf(
-          senderId: asker,
-          stateKey: asker,
-          content: {'assistant_id': assistant, 'requested': false},
-          sentAt: sentAt,
-        ),
+        requestFrom({'assistant_id': assistant, 'requested': false}),
         isNull,
       );
     });
 
     test('ignores a request written under another member key', () {
       expect(
-        content.requestOf(
-          senderId: asker,
-          stateKey: me,
-          content: {'assistant_id': assistant, 'requested': true},
-          sentAt: sentAt,
-        ),
+        requestFrom({
+          'assistant_id': assistant,
+          'requested': true,
+        }, stateKey: me),
         isNull,
       );
     });
 
     test('ignores a request without an assistant id', () {
-      expect(
-        content.requestOf(
-          senderId: asker,
-          stateKey: asker,
-          content: {'requested': true},
-          sentAt: sentAt,
-        ),
-        isNull,
-      );
+      expect(requestFrom({'requested': true}), isNull);
     });
   });
 
   group('answersOf', () {
-    test(
-      'reads every entry of answers, dated by its ts capped at the event',
-      () {
-        expect(
-          content.answersOf(
-            senderId: me,
-            stateKey: me,
-            content: {
-              'answers': {
-                assistant: {'accepted': true},
-                otherAssistant: {'accepted': false, 'ts': 1000},
-                '@hermes_late:example.com': {'accepted': true, 'ts': 9000},
-              },
-              'assistant_id': assistant,
-              'accepted': true,
-              'ts': 2000,
-            },
-            sentAt: sentAt,
-          ),
-          [
-            AssistantAnswer(
-              assistantId: assistant,
-              userId: me,
-              accepted: true,
-              at: sentAt,
-            ),
-            AssistantAnswer(
-              assistantId: otherAssistant,
-              userId: me,
-              accepted: false,
-              at: DateTime.fromMillisecondsSinceEpoch(1000),
-            ),
-            AssistantAnswer(
-              assistantId: '@hermes_late:example.com',
-              userId: me,
-              accepted: true,
-              at: sentAt,
-            ),
-          ],
-        );
-      },
-    );
+    test('reads every entry, dated by its ts capped at the event', () {
+      expect(
+        answersFrom({
+          'answers': {
+            assistant: {'accepted': true},
+            otherAssistant: {'accepted': false, 'ts': 1000},
+            lateAssistant: {'accepted': true, 'ts': 9000},
+          },
+          'assistant_id': assistant,
+          'accepted': true,
+          'ts': 2000,
+        }),
+        [
+          mine(assistant, true, sentAt),
+          mine(otherAssistant, false, at(1000)),
+          mine(lateAssistant, true, sentAt),
+        ],
+      );
+    });
 
     test('reads the older flat format as one answer', () {
       expect(
-        content.answersOf(
-          senderId: me,
-          stateKey: me,
-          content: {'assistant_id': assistant, 'accepted': false, 'ts': 5},
-          sentAt: sentAt,
-        ),
-        [
-          AssistantAnswer(
-            assistantId: assistant,
-            userId: me,
-            accepted: false,
-            at: sentAt,
-          ),
-        ],
+        answersFrom({'assistant_id': assistant, 'accepted': false, 'ts': 5}),
+        [mine(assistant, false, sentAt)],
       );
     });
 
     test('ignores an answer written under another member key', () {
       expect(
-        content.answersOf(
-          senderId: asker,
-          stateKey: me,
-          content: {'assistant_id': assistant, 'accepted': true},
-          sentAt: sentAt,
-        ),
+        answersFrom({
+          'assistant_id': assistant,
+          'accepted': true,
+        }, sender: asker),
         isEmpty,
       );
     });
 
     test('skips an entry without a boolean accepted', () {
       expect(
-        content.answersOf(
-          senderId: me,
-          stateKey: me,
-          content: {
-            'answers': {
-              assistant: {'accepted': 'yes'},
-            },
+        answersFrom({
+          'answers': {
+            assistant: {'accepted': 'yes'},
           },
-          sentAt: sentAt,
-        ),
+        }),
         isEmpty,
       );
     });
@@ -161,25 +139,10 @@ void main() {
       'merges the new answer and keeps the other answers with their date',
       () {
         expect(
-          content.answerContent(
-            previous: [
-              AssistantAnswer(
-                assistantId: otherAssistant,
-                userId: me,
-                accepted: true,
-                at: DateTime.fromMillisecondsSinceEpoch(1000),
-              ),
-              AssistantAnswer(
-                assistantId: assistant,
-                userId: me,
-                accepted: true,
-                at: DateTime.fromMillisecondsSinceEpoch(1500),
-              ),
-            ],
-            assistantId: assistant,
-            accepted: false,
-            now: DateTime.fromMillisecondsSinceEpoch(3000),
-          ),
+          written([
+            mine(otherAssistant, true, at(1000)),
+            mine(assistant, true, at(1500)),
+          ], false),
           {
             'answers': {
               otherAssistant: {'accepted': true, 'ts': 1000},
@@ -194,22 +157,14 @@ void main() {
     );
 
     test('writes a first answer with the flat fields', () {
-      expect(
-        content.answerContent(
-          previous: const [],
-          assistantId: assistant,
-          accepted: true,
-          now: DateTime.fromMillisecondsSinceEpoch(3000),
-        ),
-        {
-          'answers': {
-            assistant: {'accepted': true},
-          },
-          'assistant_id': assistant,
-          'accepted': true,
-          'ts': 3000,
+      expect(written(const [], true), {
+        'answers': {
+          assistant: {'accepted': true},
         },
-      );
+        'assistant_id': assistant,
+        'accepted': true,
+        'ts': 3000,
+      });
     });
   });
 }

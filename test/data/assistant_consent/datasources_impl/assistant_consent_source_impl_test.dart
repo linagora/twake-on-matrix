@@ -12,6 +12,10 @@ import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent
 
 import 'assistant_consent_source_impl_test.mocks.dart';
 
+class _OtherFailure implements Exception {
+  const _OtherFailure();
+}
+
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
 void main() {
   const roomId = '!dm:example.com';
@@ -19,6 +23,7 @@ void main() {
   const me = '@me:example.com';
   const assistant = '@hermes_asker:example.com';
   const otherAssistant = '@hermes_other:example.com';
+  const consentType = AssistantConsentContent.consentType;
   final now = DateTime.fromMillisecondsSinceEpoch(9000);
 
   late MockClient client;
@@ -30,18 +35,20 @@ void main() {
     String senderId,
     Map<String, Object?> content, {
     required int ts,
-    String? stateKey,
   }) => Event(
     content: content,
     type: type,
     eventId: '\$$type$senderId$ts',
     senderId: senderId,
     originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
-    stateKey: stateKey ?? senderId,
+    stateKey: senderId,
     room: room,
   );
 
   void put(Event event) => (states[event.type] ??= {})[event.stateKey!] = event;
+
+  void putAnswer(String sender, Map<String, Object?> content, int ts) =>
+      put(state(consentType, sender, content, ts: ts));
 
   Event request({bool requested = true, int ts = 2000}) => state(
     AssistantConsentContent.requestType,
@@ -52,6 +59,35 @@ void main() {
 
   AssistantConsentSourceImpl source({List<Client>? clients}) =>
       AssistantConsentSourceImpl(clients ?? [client], now: () => now);
+
+  Future<void> save({
+    String userId = me,
+    String roomId = roomId,
+    List<Client>? clients,
+  }) => source(clients: clients).saveAnswer(
+    userId: userId,
+    roomId: roomId,
+    assistantId: assistant,
+    accepted: true,
+  );
+
+  Map<String, Object?> yesToAssistant(Map<String, Object?> kept) => {
+    'answers': {
+      ...kept,
+      assistant: {'accepted': true},
+    },
+    'assistant_id': assistant,
+    'accepted': true,
+    'ts': 9000,
+  };
+
+  void verifyWritten(Client on, String userId, Map<String, Object?> content) =>
+      verify(
+        on.setRoomStateWithKey(roomId, consentType, userId, content),
+      ).called(1);
+
+  void allowEveryAnswer(MockRoom target) =>
+      when(target.canChangeStateEvent(consentType)).thenReturn(true);
 
   setUp(() {
     client = MockClient();
@@ -64,9 +100,7 @@ void main() {
     when(room.client).thenReturn(client);
     when(room.encrypted).thenReturn(true);
     when(room.states).thenAnswer((_) => states);
-    when(
-      room.canChangeStateEvent(AssistantConsentContent.consentType),
-    ).thenReturn(true);
+    allowEveryAnswer(room);
   });
 
   group('reading the room', () {
@@ -80,16 +114,14 @@ void main() {
 
     test('the request no longer waits once I answered', () {
       put(request());
-      put(
-        state(AssistantConsentContent.consentType, me, {
-          'answers': {
-            assistant: {'accepted': true},
-          },
-          'assistant_id': assistant,
-          'accepted': true,
-          'ts': 3000,
-        }, ts: 3000),
-      );
+      putAnswer(me, {
+        'answers': {
+          assistant: {'accepted': true},
+        },
+        'assistant_id': assistant,
+        'accepted': true,
+        'ts': 3000,
+      }, 3000);
 
       expect(reader.waitingCountOf(room), 0);
     });
@@ -101,23 +133,20 @@ void main() {
     });
 
     test('two assistants asked in one room both wait, each until answered', () {
-      const second = '@second:example.com';
       put(request());
       put(
-        state(AssistantConsentContent.requestType, second, {
+        state(AssistantConsentContent.requestType, '@second:example.com', {
           'assistant_id': '@hermes_second:example.com',
           'requested': true,
         }, ts: 2500),
       );
       expect(reader.waitingCountOf(room), 2);
 
-      put(
-        state(AssistantConsentContent.consentType, me, {
-          'answers': {
-            assistant: {'accepted': true},
-          },
-        }, ts: 3000),
-      );
+      putAnswer(me, {
+        'answers': {
+          assistant: {'accepted': true},
+        },
+      }, 3000);
 
       expect(reader.waitingCountOf(room), 1);
     });
@@ -135,108 +164,55 @@ void main() {
       'writes my answer under my user id and keeps my other answers',
       () async {
         put(request());
-        put(
-          state(AssistantConsentContent.consentType, me, {
-            'answers': {
-              otherAssistant: {'accepted': true, 'ts': 1000},
-            },
-            'assistant_id': otherAssistant,
-            'accepted': true,
-            'ts': 1000,
-          }, ts: 1500),
-        );
+        putAnswer(me, {
+          'answers': {
+            otherAssistant: {'accepted': true, 'ts': 1000},
+          },
+          'assistant_id': otherAssistant,
+          'accepted': true,
+          'ts': 1000,
+        }, 1500);
 
-        await source().saveAnswer(
-          userId: me,
-          roomId: roomId,
-          assistantId: assistant,
-          accepted: false,
-        );
+        await save();
 
-        verify(
-          client.setRoomStateWithKey(
-            roomId,
-            AssistantConsentContent.consentType,
-            me,
-            {
-              'answers': {
-                otherAssistant: {'accepted': true, 'ts': 1000},
-                assistant: {'accepted': false},
-              },
-              'assistant_id': assistant,
-              'accepted': false,
-              'ts': 9000,
-            },
-          ),
-        ).called(1);
+        verifyWritten(
+          client,
+          me,
+          yesToAssistant({
+            otherAssistant: {'accepted': true, 'ts': 1000},
+          }),
+        );
       },
     );
 
     test('an older flat answer to another assistant is kept', () async {
-      put(
-        state(AssistantConsentContent.consentType, me, {
-          'assistant_id': otherAssistant,
-          'accepted': true,
-          'ts': 1000,
-        }, ts: 1500),
-      );
+      putAnswer(me, {
+        'assistant_id': otherAssistant,
+        'accepted': true,
+        'ts': 1000,
+      }, 1500);
 
-      await source().saveAnswer(
-        userId: me,
-        roomId: roomId,
-        assistantId: assistant,
-        accepted: true,
-      );
+      await save();
 
-      verify(
-        client.setRoomStateWithKey(
-          roomId,
-          AssistantConsentContent.consentType,
-          me,
-          {
-            'answers': {
-              otherAssistant: {'accepted': true, 'ts': 1500},
-              assistant: {'accepted': true},
-            },
-            'assistant_id': assistant,
-            'accepted': true,
-            'ts': 9000,
-          },
-        ),
-      ).called(1);
+      verifyWritten(
+        client,
+        me,
+        yesToAssistant({
+          otherAssistant: {'accepted': true, 'ts': 1500},
+        }),
+      );
     });
 
     test('an answer of another member is never merged into mine', () async {
-      put(
-        state(AssistantConsentContent.consentType, asker, {
-          'answers': {
-            otherAssistant: {'accepted': true},
-          },
-        }, ts: 1500),
-      );
+      putAnswer(asker, {
+        'answers': {
+          otherAssistant: {'accepted': true},
+        },
+      }, 1500);
 
-      await source().saveAnswer(
-        userId: me,
-        roomId: roomId,
-        assistantId: assistant,
-        accepted: true,
-      );
+      await save();
 
-      verify(
-        client.setRoomStateWithKey(
-          roomId,
-          AssistantConsentContent.consentType,
-          me,
-          {
-            'answers': {
-              assistant: {'accepted': true},
-            },
-            'assistant_id': assistant,
-            'accepted': true,
-            'ts': 9000,
-          },
-        ),
-      ).called(1);
+      verifyWritten(client, me, yesToAssistant(const {}));
     });
 
     test('each account answers with its own client', () async {
@@ -248,24 +224,12 @@ void main() {
       when(secondRoom.client).thenReturn(second);
       when(secondRoom.encrypted).thenReturn(true);
       when(secondRoom.states).thenReturn({});
-      when(
-        secondRoom.canChangeStateEvent(AssistantConsentContent.consentType),
-      ).thenReturn(true);
+      allowEveryAnswer(secondRoom);
 
-      await source(clients: [client, second]).saveAnswer(
-        userId: secondId,
-        roomId: roomId,
-        assistantId: assistant,
-        accepted: true,
-      );
+      await save(userId: secondId, clients: [client, second]);
 
       verify(
-        second.setRoomStateWithKey(
-          roomId,
-          AssistantConsentContent.consentType,
-          secondId,
-          any,
-        ),
+        second.setRoomStateWithKey(roomId, consentType, secondId, any),
       ).called(1);
       verifyNever(client.setRoomStateWithKey(any, any, any, any));
     });
@@ -273,17 +237,10 @@ void main() {
     test(
       'a room without the right to answer throws forbidden and writes nothing',
       () async {
-        when(
-          room.canChangeStateEvent(AssistantConsentContent.consentType),
-        ).thenReturn(false);
+        when(room.canChangeStateEvent(consentType)).thenReturn(false);
 
         await expectLater(
-          source().saveAnswer(
-            userId: me,
-            roomId: roomId,
-            assistantId: assistant,
-            accepted: true,
-          ),
+          save(),
           throwsA(isA<AssistantConsentAnswerForbidden>()),
         );
         verifyNever(client.setRoomStateWithKey(any, any, any, any));
@@ -299,12 +256,7 @@ void main() {
       );
 
       await expectLater(
-        source().saveAnswer(
-          userId: me,
-          roomId: roomId,
-          assistantId: assistant,
-          accepted: true,
-        ),
+        save(),
         throwsA(isA<AssistantConsentAnswerForbidden>()),
       );
     });
@@ -312,27 +264,14 @@ void main() {
     test('another failure throws answer failed', () async {
       when(
         client.setRoomStateWithKey(any, any, any, any),
-      ).thenThrow(const SocketLikeException());
+      ).thenThrow(const _OtherFailure());
 
-      await expectLater(
-        source().saveAnswer(
-          userId: me,
-          roomId: roomId,
-          assistantId: assistant,
-          accepted: true,
-        ),
-        throwsA(isA<AssistantConsentAnswerFailed>()),
-      );
+      await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
     });
 
     test('an unknown room throws room not found', () async {
       await expectLater(
-        source().saveAnswer(
-          userId: me,
-          roomId: '!unknown:example.com',
-          assistantId: assistant,
-          accepted: true,
-        ),
+        save(roomId: '!unknown:example.com'),
         throwsA(isA<AssistantConsentRoomNotFound>()),
       );
     });
@@ -372,8 +311,4 @@ void main() {
       },
     );
   });
-}
-
-class SocketLikeException implements Exception {
-  const SocketLikeException();
 }
