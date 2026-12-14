@@ -7,58 +7,88 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 
 const _roomId = '!room:hs.test';
-const _ringId = r'$ring';
-const _alice = '@alice:hs.test';
-const _bob = '@bob:hs.test';
-const _carol = '@carol:hs.test';
 const _memberType = 'org.matrix.msc3401.call.member';
-const _declineType = 'org.matrix.msc4310.rtc.decline';
-const _stableDeclineType = 'm.rtc.decline';
 
 final _now = DateTime.now();
 
-MatrixEvent _membership(
-  String sender, {
-  required String? device,
-  required String id,
-  required Duration created,
-}) => MatrixEvent(
-  type: _memberType,
-  eventId: id,
-  senderId: sender,
-  stateKey: '_${sender}_${device ?? ''}_m.call',
-  originServerTs: _now.add(created),
-  content: {
-    if (device != null) 'device_id': device,
-    'expires': const Duration(hours: 4).inMilliseconds,
-    'created_ts': _now.add(created).millisecondsSinceEpoch,
-  },
-);
+enum _User {
+  alice('@alice:hs.test'),
+  bob('@bob:hs.test'),
+  carol('@carol:hs.test');
+
+  const _User(this.id);
+
+  final String id;
+}
+
+enum _Device {
+  main('DEV'),
+  other('OTHER'),
+  none(null);
+
+  const _Device(this.id);
+
+  final String? id;
+}
+
+enum _EventId {
+  ring(r'$ring'),
+  otherRing(r'$other'),
+  join(r'$join'),
+  leave(r'$leave'),
+  mine(r'$mine'),
+  carol(r'$carol'),
+  decline(r'$decline');
+
+  const _EventId(this.value);
+
+  final String value;
+}
+
+enum _DeclineType {
+  unstable('org.matrix.msc4310.rtc.decline'),
+  stable('m.rtc.decline');
+
+  const _DeclineType(this.value);
+
+  final String value;
+}
+
+const _justJoined = Duration(seconds: 10);
+const _longAgo = Duration(hours: 5);
 
 MatrixEvent _member(
-  String sender, {
-  String? device = 'DEV',
-  String id = r'$join',
-  bool expired = false,
-}) => _membership(
-  sender,
-  device: device,
-  id: id,
-  created: Duration(hours: expired ? -5 : 0, seconds: -10),
+  _User sender, {
+  _Device device = _Device.main,
+  _EventId id = _EventId.join,
+  Duration age = _justJoined,
+}) => MatrixEvent(
+  type: _memberType,
+  eventId: id.value,
+  senderId: sender.id,
+  stateKey: '_${sender.id}_${device.id ?? ''}_m.call',
+  originServerTs: _now.subtract(age),
+  content: {
+    if (device.id case final deviceId?) 'device_id': deviceId,
+    'expires': const Duration(hours: 4).inMilliseconds,
+    'created_ts': _now.subtract(age).millisecondsSinceEpoch,
+  },
 );
 
+Map<String, Object> _reference(_EventId target) => {
+  'm.relates_to': {'rel_type': 'm.reference', 'event_id': target.value},
+};
+
 MatrixEvent _decline(
-  String sender, {
-  String type = _declineType,
-  String ringId = _ringId,
+  _User sender, {
+  _DeclineType type = _DeclineType.unstable,
+  _EventId ring = _EventId.ring,
 }) => MatrixEvent(
-  type: type,
-  eventId: r'$decline',
-  senderId: sender,
+  type: type.value,
+  eventId: _EventId.decline.value,
+  senderId: sender.id,
   originServerTs: _now,
-  content: {
-    'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
-  },
+  content: _reference(ring),
 );
 
 EventContext _context({
@@ -66,16 +96,15 @@ EventContext _context({
   List<MatrixEvent> after = const [],
 }) => EventContext(state: state, eventsAfter: after);
 
-Event _ring({String? relatesTo = r'$join'}) => Event.fromMatrixEvent(
+Event _ring({Map<String, Object>? relation}) => Event.fromMatrixEvent(
   MatrixEvent(
     type: 'org.matrix.msc4075.rtc.notification',
-    eventId: _ringId,
-    senderId: _alice,
+    eventId: _EventId.ring.value,
+    senderId: _User.alice.id,
     originServerTs: _now,
     content: {
       'notification_type': 'ring',
-      if (relatesTo != null)
-        'm.relates_to': {'rel_type': 'm.reference', 'event_id': relatesTo},
+      ...relation ?? _reference(_EventId.join),
     },
   ),
   Room(id: _roomId, client: _FakeClient()),
@@ -89,7 +118,7 @@ class _FakeClient extends Fake implements Client {
   final requests = <({String roomId, String eventId, String? filter})>[];
 
   @override
-  String? get userID => _bob;
+  String? get userID => _User.bob.id;
 
   @override
   Future<EventContext> getEventContext(
@@ -105,9 +134,18 @@ class _FakeClient extends Fake implements Client {
   }
 }
 
-final _caller = _member(_alice);
-final _hungUp = _member(_alice, device: null, id: r'$leave');
-final _carolLeft = _member(_carol, device: null, id: r'$carol');
+final _caller = _member(_User.alice);
+final _hungUp = _member(_User.alice, device: _Device.none, id: _EventId.leave);
+final _carolLeft = _member(
+  _User.carol,
+  device: _Device.none,
+  id: _EventId.carol,
+);
+final _bobElsewhere = _member(
+  _User.bob,
+  device: _Device.other,
+  id: _EventId.mine,
+);
 
 EventContext _withDecline(MatrixEvent decline) =>
     _context(state: [_caller], after: [decline]);
@@ -115,27 +153,34 @@ EventContext _withDecline(MatrixEvent decline) =>
 final _ringing = <String, EventContext>{
   'the caller is still in the call': _context(state: [_caller]),
   'the caller membership of the ring is not live': _context(
-    state: [_member(_alice, device: null)],
+    state: [_member(_User.alice, device: _Device.none)],
   ),
   'no call member in the state': _context(),
   'only someone else left': _context(state: [_carolLeft]),
   'the caller membership of the ring expired': _context(
-    state: [_member(_alice, expired: true)],
+    state: [_member(_User.alice, age: _longAgo)],
   ),
   'another device of the account left the call': _context(
     state: [
       _caller,
-      _member(_bob, device: 'OTHER', id: r'$mine', expired: true),
+      _member(
+        _User.bob,
+        device: _Device.other,
+        id: _EventId.mine,
+        age: _longAgo,
+      ),
     ],
   ),
   'someone else joined': _context(
     state: [
       _caller,
-      _member(_carol, id: r'$carol'),
+      _member(_User.carol, id: _EventId.carol),
     ],
   ),
-  'someone else declined': _withDecline(_decline(_carol)),
-  'a decline of another ring': _withDecline(_decline(_bob, ringId: r'$other')),
+  'someone else declined': _withDecline(_decline(_User.carol)),
+  'a decline of another ring': _withDecline(
+    _decline(_User.bob, ring: _EventId.otherRing),
+  ),
   'no state in the answer': _context(state: null),
 };
 
@@ -143,22 +188,21 @@ final _silent = <String, EventContext>{
   'the caller hung up an empty call': _context(state: [_hungUp]),
   'the caller and someone else left': _context(state: [_hungUp, _carolLeft]),
   'answered on another device of the account': _context(
-    state: [
-      _caller,
-      _member(_bob, device: 'OTHER', id: r'$mine'),
-    ],
+    state: [_caller, _bobElsewhere],
   ),
-  'declined on another device of the account': _withDecline(_decline(_bob)),
+  'declined on another device of the account': _withDecline(
+    _decline(_User.bob),
+  ),
   'declined with the stable type': _withDecline(
-    _decline(_bob, type: _stableDeclineType),
+    _decline(_User.bob, type: _DeclineType.stable),
   ),
 };
 
-bool _stillRings(EventContext context, {String? relatesTo = r'$join'}) =>
+bool _stillRings(EventContext context, {Event? ring}) =>
     CallRingTracker.stillRings(
       context,
-      ring: _ring(relatesTo: relatesTo),
-      receiverId: _bob,
+      ring: ring ?? _ring(),
+      receiverId: _User.bob.id,
     );
 
 void _stillRingsTests() {
@@ -170,7 +214,9 @@ void _stillRingsTests() {
       test('$name: silent', () => expect(_stillRings(context), isFalse));
     });
     test('a ring with no relation, the caller left: rings', () {
-      expect(_stillRings(_context(state: [_hungUp]), relatesTo: null), isTrue);
+      final ring = _ring(relation: const {});
+
+      expect(_stillRings(_context(state: [_hungUp]), ring: ring), isTrue);
     });
   });
 }
@@ -185,19 +231,18 @@ void _serverTests() {
         await CallRingTracker.stillRingsOnServer(client, _ring());
 
         expect(client.requests.single.roomId, _roomId);
-        expect(client.requests.single.eventId, _ringId);
+        expect(client.requests.single.eventId, _EventId.ring.value);
         expect(jsonDecode(client.requests.single.filter!), {
-          'types': [_memberType, _declineType, _stableDeclineType],
+          'types': [
+            _memberType,
+            ..._DeclineType.values.map((type) => type.value),
+          ],
         });
       },
     );
 
     test('a call that ended: silent', () async {
-      final client = _FakeClient(
-        context: _context(
-          state: [_member(_alice, device: null, id: r'$leave')],
-        ),
-      );
+      final client = _FakeClient(context: _context(state: [_hungUp]));
 
       expect(
         await CallRingTracker.stillRingsOnServer(client, _ring()),
@@ -221,7 +266,7 @@ void _serverTests() {
     });
 
     test('the same ring checked twice gives the same answer', () async {
-      final client = _FakeClient(context: _context(state: [_member(_alice)]));
+      final client = _FakeClient(context: _context(state: [_caller]));
 
       final first = await CallRingTracker.stillRingsOnServer(client, _ring());
       final second = await CallRingTracker.stillRingsOnServer(client, _ring());
