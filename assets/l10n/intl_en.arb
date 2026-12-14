@@ -1236,6 +1236,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "doNotDisturb": "Do not disturb",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
   "aWhileAgo": "a while ago",
   "@aWhileAgo": {
     "type": "text",

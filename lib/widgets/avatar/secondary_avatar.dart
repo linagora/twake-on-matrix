@@ -1,4 +1,6 @@
+import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
+import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 import 'package:twake_chat/widgets/avatar/avatar_gradient_placeholder.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
@@ -13,7 +15,7 @@ class SecondaryAvatar extends StatelessWidget {
   final List<BoxShadow>? boxShadows;
   final Color? textColor;
   final bool keepAlive;
-  final LinagoraPresence? presence;
+  final PersonPresence? presence;
 
   /// The colour behind the avatar, around the presence dot.
   final Color? presenceRingColor;
@@ -47,7 +49,7 @@ class SecondaryAvatar extends StatelessWidget {
       ),
       alignment: Alignment.topCenter,
       // The dot belongs to the round avatar, not to the expanded picture
-      child: LinagoraPresenceBadge(
+      child: PresenceStatusBadge(
         presence: animationController.value == 0 ? presence : null,
         size: size,
         style: LinagoraPresenceBadgeStyle.material().copyWith(

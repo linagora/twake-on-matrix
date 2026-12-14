@@ -18,6 +18,7 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_account_avatar.dart';
 
@@ -179,6 +180,18 @@ void _stateTests() {
           .presence,
       LinagoraPresence.online,
     );
+  });
+
+  testWidgets('carries the Do not disturb moon of the account', (tester) async {
+    await _pumpHeader(
+      tester,
+      const _Header(
+        presence: PersonPresence(status: PresenceStatus.doNotDisturb),
+      ),
+    );
+
+    expect(find.byKey(PresenceStatusBadge.moonKey), findsOneWidget);
+    expect(find.byType(LinagoraPresenceBadge), findsNothing);
   });
 
   testWidgets('is not in the select mode app bar', (tester) async {
