@@ -241,6 +241,23 @@ class CallController extends _$CallController {
     return _leaveCurrent();
   }
 
+  /// [leave], then waits for the join it cancels and for the running cleanup,
+  /// so the membership ends while the session is still valid. Bounded by
+  /// [_cleanupWait]; never throws.
+  Future<void> leaveAndWait() async {
+    final joining = _joining;
+    try {
+      await (() async {
+        await leave();
+        await joining;
+        // A cancelled join may start its cleanup only once it ends.
+        await _cleanup;
+      }()).timeout(_cleanupWait, onTimeout: () {});
+    } catch (error, stackTrace) {
+      _log('leave and wait failed', error, stackTrace);
+    }
+  }
+
   Future<void> _leaveCurrent() async {
     final current = state;
     if (current is CallConnecting) {
@@ -271,7 +288,7 @@ class CallController extends _$CallController {
     final LeaveCallUseCase leaveCall =
         _leaveCall ?? ref.read(leaveCallUseCaseProvider);
     _leaveCall = null;
-    final participants = _participants;
+    unawaited(_participants?.cancel());
     _participants = null;
     unawaited(_encryption?.cancel());
     _encryption = null;
@@ -279,7 +296,6 @@ class CallController extends _$CallController {
     _declined = null;
     state = then;
     return _cleanup = () async {
-      await participants?.cancel();
       try {
         await leaveCall.execute(current.roomId);
       } on Exception catch (error, stackTrace) {

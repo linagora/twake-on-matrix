@@ -42,6 +42,7 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
@@ -222,6 +223,10 @@ class BackgroundPush {
     // runs again on the next launch.
     if (context == null || !context.mounted) return;
     final l10n = L10n.of(context)!;
+    // A call belongs to the active account.
+    final call = _isActiveClient(targetClient)
+        ? _matrixState?.ref.read(callControllerProvider.notifier)
+        : null;
     await showOkAlertDialog(
       context: context,
       title: l10n.deviceIdentityRenewTitle,
@@ -235,6 +240,8 @@ class BackgroundPush {
     } catch (e, s) {
       Logs().w('[Push] Unable to prepare the session renewal', e, s);
     }
+    // The leave needs the access token: before the session closes.
+    await call?.leaveAndWait();
     await logoutAndCleanUp(
       targetClient,
       twakeSupported: _matrixState?.twakeSupported ?? false,
