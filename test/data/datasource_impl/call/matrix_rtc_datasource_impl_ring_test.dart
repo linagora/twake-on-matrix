@@ -1271,17 +1271,22 @@ void main() {
       client,
     );
 
-    MatrixEvent member(_Who who, {String id = r'$call', bool left = false}) =>
-        MatrixEvent(
-          type: _memberType,
-          content: left
-              ? {}
-              : {'application': 'm.call', 'device_id': who.device},
-          senderId: who.user,
-          stateKey: '_${who.user}_${who.device}_m.call',
-          eventId: id,
-          originServerTs: at,
-        );
+    MatrixEvent member(
+      _Who who, {
+      String id = r'$call',
+      bool left = false,
+      String application = 'm.call',
+      DateTime? sentAt,
+    }) => MatrixEvent(
+      type: _memberType,
+      content: left
+          ? {}
+          : {'application': application, 'device_id': who.device},
+      senderId: who.user,
+      stateKey: '_${who.user}_${who.device}_m.call',
+      eventId: id,
+      originServerTs: sentAt ?? at,
+    );
 
     MatrixEvent decline(String sender, {String ringId = r'$ring'}) =>
         MatrixEvent(
@@ -1345,6 +1350,35 @@ void main() {
 
       expect(await stillRings(), isFalse);
     });
+
+    test('rings when another device is in another application', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$other', application: 'm.other'),
+        ],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test(
+      'rings when another device kept a membership without expiry over four hours',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(
+              _bobPhone,
+              id: r'$stale',
+              sentAt: at.subtract(const Duration(hours: 5)),
+            ),
+          ],
+        );
+
+        expect(await stillRings(), isTrue);
+      },
+    );
 
     test('does not ring once declined on another device', () async {
       client.context = EventContext(

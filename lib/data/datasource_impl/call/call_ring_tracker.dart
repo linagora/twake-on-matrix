@@ -284,20 +284,24 @@ class CallRingTracker {
       false;
 
   /// A membership of someone in the call, not left nor expired. Without
-  /// `created_ts` it expires from the server time of its event.
+  /// `created_ts` it expires from the server time of its event, without
+  /// `expires` after four hours.
   static bool isLiveMembership(StrippedStateEvent member) {
     final content = member.content;
     if (content['device_id'] is! String) return false;
+    if ((content['application'] ?? 'm.call') != 'm.call') return false;
     final expires = content['expires'];
     final createdTs =
         content['created_ts'] ??
         (member is MatrixEvent
             ? member.originServerTs.millisecondsSinceEpoch
             : null);
-    return expires is! int ||
-        createdTs is! int ||
-        createdTs + expires >= DateTime.now().millisecondsSinceEpoch;
+    return createdTs is! int ||
+        createdTs + (expires is int ? expires : _defaultExpiry) >=
+            DateTime.now().millisecondsSinceEpoch;
   }
+
+  static final _defaultExpiry = const Duration(hours: 4).inMilliseconds;
 
   void _lapse(String ringId) {
     final missed = _pending[ringId];
