@@ -23,6 +23,7 @@ class FolderEmojiButton extends StatelessWidget {
     final picked = await showAdaptiveBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (_) => _EmojiSheet(canClear: emoji != null),
     );
     if (picked == null) return;
@@ -55,46 +56,49 @@ class _EmojiSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final navigator = Navigator.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: SettingsFoldersStyle.sheetPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: SettingsFoldersStyle.rowGap,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.folderEmoji,
-                    style: LinagoraTextStyle.material().titleMedium,
+    return Padding(
+      padding: MediaQuery.viewInsetsOf(context),
+      child: SafeArea(
+        child: Padding(
+          padding: SettingsFoldersStyle.sheetPadding,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: SettingsFoldersStyle.rowGap,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.folderEmoji,
+                      style: LinagoraTextStyle.material().titleMedium,
+                    ),
                   ),
-                ),
-                if (canClear)
-                  LinagoraButton(
-                    key: const ValueKey('folder_emoji_clear'),
-                    variant: LinagoraButtonVariant.text,
-                    size: LinagoraButtonSize.xs,
-                    label: l10n.clear,
-                    onPressed: () => navigator.pop(''),
+                  if (canClear)
+                    LinagoraButton(
+                      key: const ValueKey('folder_emoji_clear'),
+                      variant: LinagoraButtonVariant.text,
+                      size: LinagoraButtonSize.xs,
+                      label: l10n.clear,
+                      onPressed: () => navigator.pop(''),
+                    ),
+                ],
+              ),
+              // Shrinks on a short screen instead of overflowing the sheet.
+              Flexible(
+                child: SizedBox(
+                  height: SettingsFoldersStyle.emojiPickerHeight,
+                  child: emoji_mart.EmojiPicker(
+                    emojiData: ref.read(emojiDataProvider).requireValue,
+                    configuration: emoji_mart.EmojiPickerConfiguration(
+                      emojiStyle: Theme.of(context).textTheme.headlineLarge!,
+                    ),
+                    onEmojiSelected: (emojiId, emoji) => navigator.pop(emoji),
                   ),
-              ],
-            ),
-            // Shrinks on a short screen instead of overflowing the sheet.
-            Flexible(
-              child: SizedBox(
-                height: SettingsFoldersStyle.emojiPickerHeight,
-                child: emoji_mart.EmojiPicker(
-                  emojiData: ref.read(emojiDataProvider).requireValue,
-                  configuration: emoji_mart.EmojiPickerConfiguration(
-                    emojiStyle: Theme.of(context).textTheme.headlineLarge!,
-                  ),
-                  onEmojiSelected: (emojiId, emoji) => navigator.pop(emoji),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
