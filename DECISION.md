@@ -1158,3 +1158,9 @@ server without profile fields shows plain away.
   the presence.
 - The read is shared by every row of the same person and kept for 10 seconds,
   so a list of people costs one request per away person, not one per row.
+- Muting all notifications on the phone publishes the state for each
+  account, not only from the settings switch: at start and at each change of
+  the push rules, the app compares the rule with the field and writes the
+  field (then the presence, so readers find the field), or deletes it. An
+  account muted before this update, or from another client, so gets its moon,
+  and a failed write is repaired the next time.
