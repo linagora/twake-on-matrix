@@ -87,11 +87,11 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isChild = depth > 0;
-    final isSavedMessages =
-        ref.watch(
-          savedMessagesRoomIdProvider.select((id) => id.value == room.id),
-        ) &&
-        room.isNotesRoom;
+    final isSavedMessages = ref.watch(
+      savedMessagesRoomIdProvider.select(
+        (id) => room.isSavedMessagesRoom(id.value),
+      ),
+    );
     final compact = ref.watch(
       displayPreferencesProvider.select(
         (preferences) => preferences.density == ChatListDensity.compact,

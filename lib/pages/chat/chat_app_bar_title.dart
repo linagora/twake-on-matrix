@@ -90,13 +90,11 @@ class ChatAppBarTitle extends StatelessWidget {
           final contacts =
               ref.watch(contactsControllerProvider).asData?.value ??
               const <UnifiedContact>[];
-          final isSavedMessages =
-              ref.watch(
-                savedMessagesRoomIdProvider.select(
-                  (id) => id.value == room!.id,
-                ),
-              ) &&
-              room!.isNotesRoom;
+          final isSavedMessages = ref.watch(
+            savedMessagesRoomIdProvider.select(
+              (id) => room!.isSavedMessagesRoom(id.value),
+            ),
+          );
           final resolvedRoomName = isSavedMessages
               ? L10n.of(context)!.savedMessagesRoom
               : _getRoomName(context, contacts);

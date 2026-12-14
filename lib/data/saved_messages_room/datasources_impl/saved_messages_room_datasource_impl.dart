@@ -12,7 +12,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     this.syncTimeout = const Duration(seconds: 10),
   });
 
-  static const accountDataType = 'app.twake.chat.notes_room';
+  static const accountDataType = NotesRoomClientExtension.accountDataType;
   static const roomType = NotesRoomExtension.type;
   static const _roomIdKey = 'room_id';
   static const _typeKey = 'type';
@@ -237,8 +237,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     }
   }
 
-  String? _syncedRoomId(Client client) =>
-      _roomIdOf(client.accountData[accountDataType]?.content);
+  String? _syncedRoomId(Client client) => client.savedMessagesRoomId;
 
   String? _roomIdOf(Map<String, Object?>? content) {
     final roomId = content?[_roomIdKey];

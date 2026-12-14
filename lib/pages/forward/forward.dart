@@ -132,9 +132,8 @@ class ForwardScreenState extends ConsumerState<Forward> {
     final previous = _roomMovedToSavedMessages;
     var ids = [...selectedRoomIds, ?previous];
     _roomMovedToSavedMessages = null;
-    if (roomId != null &&
-        ids.contains(roomId) &&
-        _rooms.any((room) => room.id == roomId && room.isNotesRoom)) {
+    if (ids.contains(roomId) &&
+        _rooms.any((room) => room.isSavedMessagesRoom(roomId))) {
       ids = ids.where((id) => id != roomId).toList();
       _roomMovedToSavedMessages = roomId;
       isSavedMessagesSelectedNotifier.value = true;

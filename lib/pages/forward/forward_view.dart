@@ -29,7 +29,7 @@ class ForwardView extends ConsumerWidget {
     final state = ref.watch(forwardControllerProvider);
     final savedMessagesRoomId = ref.watch(savedMessagesRoomIdProvider).value;
     final rooms = screen.recentChats
-        .where((room) => room.id != savedMessagesRoomId || !room.isNotesRoom)
+        .where((room) => !room.isSavedMessagesRoom(savedMessagesRoomId))
         .toList();
     return Scaffold(
       appBar: PreferredSize(
