@@ -101,6 +101,7 @@ class MediaViewerView extends StatelessWidget {
       child: SizedBox(
         height: 46,
         child: ListView.separated(
+          controller: controller.thumbnailController,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           scrollDirection: Axis.horizontal,
           itemCount: controller.mediaEvents.length,
