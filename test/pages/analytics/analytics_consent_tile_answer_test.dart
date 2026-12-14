@@ -41,7 +41,13 @@ void main() {
       getIt.registerSingleton(ResponsiveUtils());
     }
   });
+  _turningItOn();
+  _turningItOff();
+  _failedAnswers();
+  _retries();
+}
 
+void _turningItOn() {
   testWidgets('turning it on writes a granted consent', (tester) async {
     final harness = ConsentHarness(stored: consent(granted: false));
     await _toggle(tester, harness);
@@ -74,7 +80,9 @@ void main() {
 
     expect(harness.snapshots, isEmpty);
   });
+}
 
+void _turningItOff() {
   testWidgets('turning it off writes a refused consent', (tester) async {
     final harness = ConsentHarness(stored: consent(granted: true));
     await _toggle(tester, harness);
@@ -82,7 +90,9 @@ void main() {
     expect(harness.store.writes.map((c) => c.granted), [false]);
     expect(tester.widget<Switch>(_switch).value, isFalse);
   });
+}
 
+void _failedAnswers() {
   testWidgets('a yes that cannot be saved leaves the switch off', (
     tester,
   ) async {
@@ -125,7 +135,9 @@ void main() {
       expect(find.widgetWithText(TwakeToast, 'Retry'), findsOneWidget);
     },
   );
+}
 
+void _retries() {
   testWidgets('the retry of the toast answers again', (tester) async {
     final harness = ConsentHarness(stored: consent(granted: false))
       ..store.failWritesWith = Exception('offline');

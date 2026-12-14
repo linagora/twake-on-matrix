@@ -39,6 +39,10 @@ class AnalyticsService implements AnalyticsTracker {
   /// The no said here that the store has not given back yet: reads follow the
   /// sync, so an older yes may still come out of it.
   AnalyticsConsent? _unreadNo;
+
+  /// The yes said here that the store has not given back yet, with the consent
+  /// it replaced: the sync may still bring that older one.
+  ({AnalyticsConsent yes, AnalyticsConsent? replaced})? _unreadYes;
   Timer? _timer;
   AnalyticsVisit? _visit;
   Future<void> _visitWork = Future.value();
@@ -60,8 +64,9 @@ class AnalyticsService implements AnalyticsTracker {
   /// A no drops what waits and forgets the visit.
   Future<void> start() async {
     final read = await _store.read();
-    if (_isOlderThanUnreadNo(read)) return;
+    if (_isOlderThanUnreadNo(read) || _isOlderThanUnreadYes(read)) return;
     _unreadNo = null;
+    _unreadYes = null;
     _consent = read;
     if (read?.granted == false && !_isSame(read, _stored)) _refusals++;
     _stored = read;
@@ -73,6 +78,15 @@ class AnalyticsService implements AnalyticsTracker {
     if (no == null) return false;
     if (read == null || read.at.isBefore(no.at)) return true;
     return read.granted && read.at.isAtSameMomentAs(no.at);
+  }
+
+  /// Only the no this yes replaced is ignored, never one of another device,
+  /// whatever its date: clocks differ, and a refusal always wins.
+  bool _isOlderThanUnreadYes(AnalyticsConsent? read) {
+    final unread = _unreadYes;
+    if (unread == null) return false;
+    if (read == null || _isSame(read, unread.replaced)) return true;
+    return read.granted && read.at.isBefore(unread.yes.at);
   }
 
   /// The store gives the date back in UTC: `==` would tell them apart.
@@ -87,15 +101,22 @@ class AnalyticsService implements AnalyticsTracker {
   Future<void> answer({required bool granted}) async {
     final previous = _consent;
     final previousUnreadNo = _unreadNo;
+    final previousUnreadYes = _unreadYes;
     final refusals = _refusals;
     final consent = AnalyticsConsent(granted: granted, at: _now());
-    if (!granted) _unreadNo = consent;
+    if (!granted) {
+      _unreadNo = consent;
+      _unreadYes = null;
+    }
     final revoking = granted ? Future<void>.value() : _applyNo(consent);
     try {
       await _store.write(consent);
     } catch (_) {
       if (refusals == _refusals) _consent = previous;
-      if (!granted) _unreadNo = previousUnreadNo;
+      if (!granted) {
+        _unreadNo = previousUnreadNo;
+        _unreadYes = previousUnreadYes;
+      }
       rethrow;
     }
     _stored = consent;
@@ -103,6 +124,7 @@ class AnalyticsService implements AnalyticsTracker {
     if (granted) {
       if (refusals != _refusals) return _keepRefusal();
       _unreadNo = null;
+      _unreadYes = (yes: consent, replaced: previous);
       _consent = consent;
       track('analytics_consent_given');
     }

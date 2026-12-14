@@ -323,6 +323,75 @@ void main() {
       expect(service.granted, isTrue);
     });
 
+    /// A service that read [before], then the user says yes here.
+    Future<AnalyticsService> yesOver(AnalyticsConsent? before) async {
+      consent = synced = SyncedConsentStore(before);
+      final service = serviceWith();
+      await service.start();
+      await service.answer(granted: true);
+      return service;
+    }
+
+    final oldNo = AnalyticsConsent(
+      granted: false,
+      at: launch.subtract(const Duration(days: 30)),
+    );
+
+    test('a no, then a yes a second later, holds when the sync echoes the no '
+        'first, and when it echoes the yes', () async {
+      synced = SyncedConsentStore();
+      consent = synced;
+      final service = serviceWith();
+      await service.start();
+      await service.answer(granted: false);
+      clock = clock.add(const Duration(seconds: 1));
+      await service.answer(granted: true);
+
+      synced.echo(synced.writes.first);
+      await service.start();
+      expect(service.granted, isTrue);
+      await service.flush();
+      expect(sender.batches.single.single.name, 'analytics_consent_given');
+
+      synced.echo(synced.writes.last);
+      await service.start();
+      expect(service.granted, isTrue);
+    });
+
+    for (final before in <String, AnalyticsConsent?>{
+      'a long stored no': oldNo,
+      'nothing stored': null,
+    }.entries) {
+      test('a yes over ${before.key} holds when the store is read again '
+          'before it echoes the yes', () async {
+        final service = await yesOver(before.value);
+
+        await service.start();
+        expect(service.granted, isTrue);
+        await service.flush();
+        expect(sender.batches.single.single.name, 'analytics_consent_given');
+
+        synced.echo();
+        await service.start();
+        expect(service.granted, isTrue);
+      });
+
+      test('a refusal of another device, read after a yes over '
+          '${before.key}, revokes it even when older than the yes', () async {
+        final service = await yesOver(before.value);
+
+        synced.echo(
+          AnalyticsConsent(
+            granted: false,
+            at: launch.subtract(const Duration(days: 1)),
+          ),
+        );
+        await service.start();
+
+        await expectSilent(service);
+      });
+    }
+
     test(
       'the own no read back, in UTC, does not cancel a yes being written',
       () async {

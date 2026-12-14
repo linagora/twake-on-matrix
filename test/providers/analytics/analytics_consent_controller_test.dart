@@ -13,35 +13,27 @@ import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import '../../domain/analytics/support/analytics_fakes.dart';
 import '../personalization/fake_display_preferences_repository.dart';
 
-void main() {
-  final now = DateTime.utc(2026, 12, 10, 9);
-  late FakeConsentStore consent;
-  late FakeDeviceStore device;
-  late FakeSender sender;
-  late FakeDisplayPreferencesRepository preferences;
-  late AnalyticsService service;
-  late ProviderContainer container;
+final _now = DateTime.utc(2026, 12, 10, 9);
 
-  AnalyticsConsentController controller() =>
-      container.read(analyticsConsentControllerProvider.notifier);
+AnalyticsConsent _answered({required bool granted}) =>
+    AnalyticsConsent(granted: granted, at: _now);
 
-  Future<AnalyticsConsentState> status() =>
-      container.read(analyticsConsentControllerProvider.future);
-
-  void build({AnalyticsConsent? stored}) {
-    consent = FakeConsentStore(stored);
-    device = FakeDeviceStore();
-    sender = FakeSender();
-    preferences = FakeDisplayPreferencesRepository(
-      stored: const DisplayPreferencesState(
-        searchStyle: ChatListSearchStyle.collapsing,
-      ),
-    );
+/// The controller on its fakes, with the display choices of the user stored.
+class _Harness {
+  _Harness({AnalyticsConsent? stored})
+    : consent = FakeConsentStore(stored),
+      device = FakeDeviceStore(),
+      sender = FakeSender(),
+      preferences = FakeDisplayPreferencesRepository(
+        stored: const DisplayPreferencesState(
+          searchStyle: ChatListSearchStyle.collapsing,
+        ),
+      ) {
     service = AnalyticsService(
       consent: consent,
       device: device,
       sender: sender,
-      now: () => now,
+      now: () => _now,
     );
     container = ProviderContainer.test(
       retry: (_, _) => null,
@@ -55,139 +47,169 @@ void main() {
     );
   }
 
+  final FakeConsentStore consent;
+  final FakeDeviceStore device;
+  final FakeSender sender;
+  final FakeDisplayPreferencesRepository preferences;
+  late final AnalyticsService service;
+  late final ProviderContainer container;
+
+  AnalyticsConsentController get controller =>
+      container.read(analyticsConsentControllerProvider.notifier);
+
+  Future<AnalyticsConsentState> status() =>
+      container.read(analyticsConsentControllerProvider.future);
+
+  Future<void> answer({required bool granted}) =>
+      controller.answer(granted: granted, language: 'fr');
+
+  /// The answer, whatever its failure: the caller of the screen ignores it.
+  Future<void> answerIgnoringFailure({required bool granted}) =>
+      answer(granted: granted).then((_) {}, onError: (_) {});
+
+  Future<void> reportSnapshot() =>
+      controller.reportSettingsSnapshot(language: 'fr');
+
   List<Map<String, Object?>> snapshots() => [
     for (final batch in sender.batches)
       for (final event in batch)
         if (event.name == 'settings_snapshot') event.properties,
   ];
+}
 
+/// A harness whose first status is read, as when the screen is open.
+Future<_Harness> _open({AnalyticsConsent? stored}) async {
+  final harness = _Harness(stored: stored);
+  await harness.status();
+  return harness;
+}
+
+Future<_Harness> _openOffline({AnalyticsConsent? stored}) async {
+  final harness = await _open(stored: stored);
+  harness.consent.failWritesWith = Exception('offline');
+  return harness;
+}
+
+void main() {
+  _consentThatCannotBeWritten();
+  _settingsSnapshot();
+  _providerDisposedDuringAwait();
+}
+
+void _consentThatCannotBeWritten() {
   group('a consent that cannot be written', () {
     test('the failure reaches the caller', () async {
-      build();
-      await status();
-      consent.failWritesWith = Exception('offline');
+      final harness = await _openOffline();
 
-      await expectLater(
-        controller().answer(granted: true, language: 'fr'),
-        throwsException,
-      );
+      await expectLater(harness.answer(granted: true), throwsException);
     });
 
     test('the switch shows what is stored: a refused yes stays off', () async {
-      build();
-      await status();
-      consent.failWritesWith = Exception('offline');
+      final harness = await _openOffline();
 
-      await controller()
-          .answer(granted: true, language: 'fr')
-          .then((_) {}, onError: (_) {});
+      await harness.answerIgnoringFailure(granted: true);
 
-      final shown = await status();
+      final shown = await harness.status();
       expect(shown.granted, isFalse);
       expect(shown.needsAsking, isTrue);
     });
 
     test('the switch shows what is stored: a refused no stays on', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      await status();
-      consent.failWritesWith = Exception('offline');
+      final harness = await _openOffline(stored: _answered(granted: true));
 
-      await controller()
-          .answer(granted: false, language: 'fr')
-          .then((_) {}, onError: (_) {});
+      await harness.answerIgnoringFailure(granted: false);
 
-      expect((await status()).granted, isTrue);
-      expect(service.granted, isTrue);
+      expect((await harness.status()).granted, isTrue);
+      expect(harness.service.granted, isTrue);
     });
   });
+}
 
+void _settingsSnapshot() {
   group('the settings snapshot', () {
     test('waits for the stored display choices, never the defaults', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      await status();
-      preferences.holdLoads();
+      final harness = await _open(stored: _answered(granted: true));
+      harness.preferences.holdLoads();
 
-      final reporting = controller().reportSettingsSnapshot(language: 'fr');
+      final reporting = harness.reportSnapshot();
       await pumpEventQueue();
-      await service.flush();
-      expect(sender.batches, isEmpty);
+      await harness.service.flush();
+      expect(harness.sender.batches, isEmpty);
 
-      preferences.answer();
+      harness.preferences.answer();
       await reporting;
-      await service.flush();
+      await harness.service.flush();
 
-      expect(snapshots().single['searchStyle'], 'collapsing');
+      expect(harness.snapshots().single['searchStyle'], 'collapsing');
     });
 
     test('is told once a week even when asked twice', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      await status();
+      final harness = await _open(stored: _answered(granted: true));
 
-      await controller().reportSettingsSnapshot(language: 'fr');
-      await controller().reportSettingsSnapshot(language: 'fr');
-      await service.flush();
+      await harness.reportSnapshot();
+      await harness.reportSnapshot();
+      await harness.service.flush();
 
-      expect(snapshots(), hasLength(1));
+      expect(harness.snapshots(), hasLength(1));
     });
 
     test('a yes in the settings sends it if the week was not told', () async {
-      build(stored: AnalyticsConsent(granted: false, at: now));
-      await status();
+      final harness = await _open(stored: _answered(granted: false));
 
-      await controller().answer(granted: true, language: 'fr');
-      await service.flush();
+      await harness.answer(granted: true);
+      await harness.service.flush();
 
-      expect(snapshots().single['searchStyle'], 'collapsing');
-      expect(snapshots().single['language'], 'fr');
+      expect(harness.snapshots().single['searchStyle'], 'collapsing');
+      expect(harness.snapshots().single['language'], 'fr');
     });
 
     test(
       'a yes in the settings sends nothing more if the week was told',
       () async {
-        build(stored: AnalyticsConsent(granted: false, at: now));
-        device.snapshotWeek = '2026-W50';
-        await status();
+        final harness = _Harness(stored: _answered(granted: false));
+        harness.device.snapshotWeek = '2026-W50';
+        await harness.status();
 
-        await controller().answer(granted: true, language: 'fr');
-        await service.flush();
+        await harness.answer(granted: true);
+        await harness.service.flush();
 
-        expect(snapshots(), isEmpty);
+        expect(harness.snapshots(), isEmpty);
       },
     );
 
     test('a no sends no snapshot', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      await status();
+      final harness = await _open(stored: _answered(granted: true));
 
-      await controller().answer(granted: false, language: 'fr');
-      await service.flush();
+      await harness.answer(granted: false);
+      await harness.service.flush();
 
-      expect(sender.batches, isEmpty);
+      expect(harness.sender.batches, isEmpty);
     });
   });
+}
 
+void _providerDisposedDuringAwait() {
   group('a provider disposed during an await', () {
     test('needsAsking raises nothing', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      await status();
-      consent.readGate = Completer();
-      final asking = controller().needsAsking();
+      final harness = await _open(stored: _answered(granted: true));
+      harness.consent.readGate = Completer();
+      final asking = harness.controller.needsAsking();
       await pumpEventQueue();
 
-      container.dispose();
-      consent.readGate!.complete();
+      harness.container.dispose();
+      harness.consent.readGate!.complete();
 
       await expectLater(asking, completes);
     });
 
     test('reportSettingsSnapshot raises nothing', () async {
-      build(stored: AnalyticsConsent(granted: true, at: now));
-      consent.readGate = Completer();
-      final reporting = controller().reportSettingsSnapshot(language: 'fr');
+      final harness = _Harness(stored: _answered(granted: true));
+      harness.consent.readGate = Completer();
+      final reporting = harness.reportSnapshot();
       await pumpEventQueue();
 
-      container.dispose();
-      consent.readGate!.complete();
+      harness.container.dispose();
+      harness.consent.readGate!.complete();
 
       await expectLater(reporting, completes);
     });
