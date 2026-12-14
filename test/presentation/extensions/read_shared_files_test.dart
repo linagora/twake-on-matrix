@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 
 /// Need (PR #4081, threads on receive_sharing_intent_mixin.dart):
 /// - Android ACTION_SEND with EXTRA_STREAM + EXTRA_TEXT makes the plugin
@@ -90,5 +91,42 @@ void main() {
 
     expect(batch.files.map((f) => f.name), ['a.pdf', 'b.pdf']);
     expect(batch.unreadableCount, 0);
+  });
+  test('the text shared next to the files is returned', () async {
+    final batch = await readSharedFiles([readable('a.pdf'), text('caption')]);
+
+    expect(batch.text, 'caption');
+  });
+
+  test('a link shared next to the files is returned as the text', () async {
+    final batch = await readSharedFiles([
+      unreadable('preview.jpg'),
+      SharedMediaFile(path: 'https://twake.app', type: SharedMediaType.url),
+    ]);
+
+    expect(batch.text, 'https://twake.app');
+  });
+
+  test('no text shared: the text is null', () async {
+    final batch = await readSharedFiles([readable('a.pdf')]);
+
+    expect(batch.text, isNull);
+  });
+
+  test('on iOS the file is never deleted, even in a folder named like the '
+      'Android cache folder of the plugin', () async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    final folder = Directory(
+      '${dir.path}/${ReceiveSharingIntent.androidSharedFilesFolder}',
+    )..createSync();
+    final file = File('${folder.path}/a.pdf')..writeAsStringSync('content');
+
+    final batch = await readSharedFiles([
+      SharedMediaFile(path: file.path, type: SharedMediaType.file),
+    ]);
+
+    expect(batch.files.single.bytes, 'content'.codeUnits);
+    expect(file.existsSync(), isTrue);
   });
 }

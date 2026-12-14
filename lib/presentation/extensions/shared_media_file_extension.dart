@@ -6,10 +6,17 @@ import 'package:matrix/matrix.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
 class SharedFilesBatch {
-  const SharedFilesBatch({required this.files, required this.unreadableCount});
+  const SharedFilesBatch({
+    required this.files,
+    required this.unreadableCount,
+    this.text,
+  });
 
   final List<MatrixFile> files;
   final int unreadableCount;
+
+  /// The text or link shared next to the files.
+  final String? text;
 }
 
 /// Reads the files of a share. Android sends a caption as an entry of its own:
@@ -20,9 +27,32 @@ Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
     (entry) => entry.type != SharedMediaType.unreadable,
   );
   return SharedFilesBatch(
-    files: await Future.wait(readable.map((entry) => entry.toMatrixFile())),
+    files: await Future.wait(readable.map(_readAndDeleteCopy)),
     unreadableCount: files.length - readable.length,
+    text: entries.where((entry) => entry.isLiteral).firstOrNull?.path,
   );
+}
+
+/// On Android the plugin copies each shared file in clear into the cache, with
+/// a thumbnail for a video: gone once read. Any other path is the file of the
+/// user, left alone.
+Future<MatrixFile> _readAndDeleteCopy(SharedMediaFile entry) async {
+  final file = await entry.toMatrixFile();
+  if (PlatformInfos.isAndroid) {
+    await Future.wait([entry.path, ?entry.thumbnail].map(_deleteCopy));
+  }
+  return file;
+}
+
+Future<void> _deleteCopy(String path) async {
+  final copy = File(path);
+  final folder = copy.parent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+  if (folder != ReceiveSharingIntent.androidSharedFilesFolder) return;
+  try {
+    await copy.delete();
+  } on FileSystemException catch (e) {
+    Logs().w('readSharedFiles: a shared copy was not deleted', e.osError);
+  }
 }
 
 extension SharedMediaFileExtension on SharedMediaFile {

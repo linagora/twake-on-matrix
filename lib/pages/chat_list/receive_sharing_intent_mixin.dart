@@ -67,7 +67,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         L10n.of(context)!.sharedFilesNotOpened(batch.unreadableCount),
       );
     }
-    if (batch.files.isEmpty) return;
+    if (batch.files.isEmpty) return _processIncomingSharedText(batch.text);
     matrixState.shareContentList = [
       for (final file in batch.files)
         {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
