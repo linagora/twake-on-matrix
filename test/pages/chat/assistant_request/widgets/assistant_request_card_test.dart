@@ -178,23 +178,19 @@ void _answeringTests() {
   final request = _request();
 
   group('answering', () {
-    _test('Accept saves a yes for the asked assistant', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_acceptKey);
+    for (final (name, key, accepted) in [
+      ('Accept saves a yes for the asked assistant', _acceptKey, true),
+      ('Refuse saves a no', _refuseKey, false),
+    ]) {
+      _test(name, (harness) async {
+        await harness.emit(AssistantConsent(requests: [request]));
+        await harness.tap(key);
 
-      expect(harness.source.saved, [
-        (assistantId: request.assistantId, accepted: true),
-      ]);
-    });
-
-    _test('Refuse saves a no', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_refuseKey);
-
-      expect(harness.source.saved, [
-        (assistantId: request.assistantId, accepted: false),
-      ]);
-    });
+        expect(harness.source.saved, [
+          (assistantId: request.assistantId, accepted: accepted),
+        ]);
+      });
+    }
 
     _test('the buttons are disabled while the answer is saved', (
       harness,
@@ -204,14 +200,9 @@ void _answeringTests() {
       await harness.tap(_acceptKey);
 
       final tester = harness.tester;
-      expect(
-        tester.widget<TextButton>(find.byKey(_acceptKey)).onPressed,
-        isNull,
-      );
-      expect(
-        tester.widget<TextButton>(find.byKey(_refuseKey)).onPressed,
-        isNull,
-      );
+      for (final key in [_acceptKey, _refuseKey]) {
+        expect(tester.widget<TextButton>(find.byKey(key)).onPressed, isNull);
+      }
       harness.source.hold!.complete();
       await tester.pump();
     });
@@ -222,26 +213,27 @@ void _failureTests() {
   final request = _request();
 
   group('failing to answer', () {
-    _test('a room without the right to answer shows an error, not a crash', (
-      harness,
-    ) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_acceptKey);
+    for (final (name, failure, message) in [
+      (
+        'a room without the right to answer shows an error, not a crash',
+        const AssistantConsentAnswerForbidden(),
+        'does not let members answer',
+      ),
+      (
+        'another failure shows the retry message',
+        const AssistantConsentAnswerFailed(),
+        'Try again',
+      ),
+    ]) {
+      _test(name, (harness) async {
+        await harness.emit(AssistantConsent(requests: [request]));
+        await harness.tap(_acceptKey);
 
-      expect(
-        find.textContaining('does not let members answer'),
-        findsOneWidget,
-      );
-      expect(find.byKey(_cardKey), findsOneWidget);
-      expect(harness.tester.takeException(), isNull);
-    }, failure: const AssistantConsentAnswerForbidden());
-
-    _test('another failure shows the retry message', (harness) async {
-      await harness.emit(AssistantConsent(requests: [request]));
-      await harness.tap(_refuseKey);
-
-      expect(find.textContaining('Try again'), findsOneWidget);
-    }, failure: const AssistantConsentAnswerFailed());
+        expect(find.textContaining(message), findsOneWidget);
+        expect(find.byKey(_cardKey), findsOneWidget);
+        expect(harness.tester.takeException(), isNull);
+      }, failure: failure);
+    }
 
     _test('an error does not stay on the next request', (harness) async {
       await harness.emit(AssistantConsent(requests: [request]));
