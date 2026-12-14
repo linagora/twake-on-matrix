@@ -297,17 +297,17 @@ Future<void> _tryPushHelper(
   }
 
   if (CallEventTypes.isCallEvent(event.type)) {
-    final rings = CallRingNotification.ringsFromPush(
+    bool ringsHere() => CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
       lifecycle: WidgetsBinding.instance.lifecycleState,
     );
-    final ring = rings ? CallRingTracker.ringFor(event, client) : null;
+    final ring = ringsHere() ? CallRingTracker.ringFor(event, client) : null;
     if (!PlatformInfos.isAndroid || ring == null) {
       Logs().v('Push message is a call event. Do not display.');
       return;
     }
-    if (!await CallRingTracker.stillRings(event, client)) {
-      Logs().v('The call of the push rings no more. Do not display.');
+    if (!await CallRingTracker.stillRings(event, client) || !ringsHere()) {
+      Logs().v('The call of the push rings no more here. Do not display.');
       return;
     }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
