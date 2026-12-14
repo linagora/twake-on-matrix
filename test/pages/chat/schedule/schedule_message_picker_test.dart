@@ -7,12 +7,9 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 final _now = DateTime(2026, 12, 14, 9, 30);
 
-void main() {
-  late DateTime? picked;
-  var finished = false;
-
-  setUp(() => getIt.registerSingleton(ResponsiveUtils()));
-  tearDown(() => getIt.reset());
+class _PickerHarness {
+  DateTime? picked;
+  bool finished = false;
 
   Future<void> open(WidgetTester tester, {DateTime Function()? clock}) async {
     picked = null;
@@ -41,8 +38,57 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> press(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label));
+    await tester.pumpAndSettle();
+  }
+}
+
+void main() {
+  setUp(() => getIt.registerSingleton(ResponsiveUtils()));
+  tearDown(() => getIt.reset());
+
+  _chosenMomentTests(_PickerHarness());
+  _limitTests(_PickerHarness());
+}
+
+void _chosenMomentTests(_PickerHarness harness) {
+  testWidgets('returns the chosen day and time together', (tester) async {
+    await harness.open(tester);
+
+    await tester.tap(find.text('16'));
+    await harness.press(tester, 'OK');
+    expect(find.byType(TimePickerDialog), findsOneWidget);
+    await harness.press(tester, 'OK');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, DateTime(2026, 12, 16, 9, 45));
+  });
+
+  testWidgets('returns null when the date picker is dismissed', (tester) async {
+    await harness.open(tester);
+
+    await harness.press(tester, 'Cancel');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, isNull);
+    expect(find.byType(TimePickerDialog), findsNothing);
+  });
+
+  testWidgets('returns null when the time picker is dismissed', (tester) async {
+    await harness.open(tester);
+
+    await harness.press(tester, 'OK');
+    await harness.press(tester, 'Cancel');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, isNull);
+  });
+}
+
+void _limitTests(_PickerHarness harness) {
   testWidgets('starts on today and rejects days before it', (tester) async {
-    await open(tester);
+    await harness.open(tester);
 
     final dialog = tester.widget<CalendarDatePicker>(
       find.byType(CalendarDatePicker),
@@ -52,23 +98,9 @@ void main() {
     expect(dialog.lastDate.isAfter(dialog.firstDate), isTrue);
   });
 
-  testWidgets('returns the chosen day and time together', (tester) async {
-    await open(tester);
-
-    await tester.tap(find.text('16'));
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TimePickerDialog), findsOneWidget);
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-
-    expect(finished, isTrue);
-    expect(picked, DateTime(2026, 12, 16, 9, 45));
-  });
-
   testWidgets('asks again for a time less than a minute ahead', (tester) async {
     final clock = [_now, DateTime(2026, 12, 14, 9, 45, 30), _now].iterator;
-    await open(
+    await harness.open(
       tester,
       clock: () {
         clock.moveNext();
@@ -76,59 +108,32 @@ void main() {
       },
     );
 
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await harness.press(tester, 'OK');
+    await harness.press(tester, 'OK');
 
     expect(find.text('Pick a time at least one minute ahead.'), findsOneWidget);
     expect(find.byType(TimePickerDialog), findsOneWidget);
-    expect(finished, isFalse);
+    expect(harness.finished, isFalse);
 
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await harness.press(tester, 'OK');
 
-    expect(picked, DateTime(2026, 12, 14, 9, 45));
+    expect(harness.picked, DateTime(2026, 12, 14, 9, 45));
   });
 
   testWidgets('says the limit when a typed date is out of range', (
     tester,
   ) async {
-    await open(tester);
+    await harness.open(tester);
 
     await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '12/14/2028');
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
+    await harness.press(tester, 'OK');
 
     expect(
       find.text('Pick a date from today to one year ahead.'),
       findsOneWidget,
     );
-    expect(finished, isFalse);
-  });
-
-  testWidgets('returns null when the date picker is dismissed', (tester) async {
-    await open(tester);
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(finished, isTrue);
-    expect(picked, isNull);
-    expect(find.byType(TimePickerDialog), findsNothing);
-  });
-
-  testWidgets('returns null when the time picker is dismissed', (tester) async {
-    await open(tester);
-
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-
-    expect(finished, isTrue);
-    expect(picked, isNull);
+    expect(harness.finished, isFalse);
   });
 }
