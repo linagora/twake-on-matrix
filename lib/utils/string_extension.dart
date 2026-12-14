@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:twake_chat/utils/search/steps/diacritic_strip_step.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -226,26 +227,66 @@ extension StringCasingExtension on String {
       return [TextSpan(text: this, style: style, recognizer: recognizer)];
     }
 
-    // Escape special characters in the highlightText
-    final escapedHighlightText = RegExp.escape(highlightText);
-
-    // Split the text into parts by the search word and create a TextSpan for
-    // each part. The search word is not case sensitive.
-    final List<TextSpan> spans = splitMapJoinToList<TextSpan>(
-      RegExp(escapedHighlightText, caseSensitive: false),
-      onMatch: (Match match) {
-        return TextSpan(
-          text: match.group(0),
+    final ranges = _diacriticInsensitiveMatchRanges(highlightText);
+    final List<TextSpan> spans = [];
+    var cursor = 0;
+    for (final range in ranges) {
+      spans.add(
+        TextSpan(
+          text: substring(cursor, range.start),
+          style: style,
+          recognizer: recognizer,
+        ),
+      );
+      spans.add(
+        TextSpan(
+          text: substring(range.start, range.end),
           style: highlightStyle,
           recognizer: recognizer,
-        );
-      },
-      onNonMatch: (String nonMatch) {
-        return TextSpan(text: nonMatch, style: style, recognizer: recognizer);
-      },
+        ),
+      );
+      cursor = range.end;
+    }
+    spans.add(
+      TextSpan(text: substring(cursor), style: style, recognizer: recognizer),
     );
-
     return spans;
+  }
+
+  static const _highlightNormalizer = DiacriticStripStep();
+
+  static String _normalizeForHighlight(String input) =>
+      _highlightNormalizer.normalize(input).toLowerCase();
+
+  List<({int start, int end})> _diacriticInsensitiveMatchRanges(
+    String keyword,
+  ) {
+    final needle = _normalizeForHighlight(keyword);
+    if (needle.isEmpty) return const [];
+
+    final normalized = StringBuffer();
+    final starts = <int>[];
+    final ends = <int>[];
+    var offset = 0;
+    for (final rune in runes) {
+      final char = String.fromCharCode(rune);
+      final piece = _normalizeForHighlight(char);
+      if (piece.isEmpty && ends.isNotEmpty) {
+        ends[ends.length - 1] = offset + char.length;
+      }
+      for (var i = 0; i < piece.length; i++) {
+        starts.add(offset);
+        ends.add(offset + char.length);
+      }
+      normalized.write(piece);
+      offset += char.length;
+    }
+
+    final ranges = <({int start, int end})>[];
+    for (final match in needle.allMatches(normalized.toString())) {
+      ranges.add((start: starts[match.start], end: ends[match.end - 1]));
+    }
+    return ranges;
   }
 
   List<T> splitMapJoinToList<T>(
