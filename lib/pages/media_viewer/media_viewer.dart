@@ -88,13 +88,13 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
             decryptEvents(forwardEvents),
             decryptEvents(backwardEvents),
           ]);
-          forwardEvents = decrypted[0].mediaEventsOnly;
-          backwardEvents = decrypted[1].mediaEventsOnly;
+          forwardEvents = decrypted[0];
+          backwardEvents = decrypted[1];
         }
         initialMediaEvents = [
-          ...forwardEvents.reversed,
+          ...forwardEvents.mediaEventsOnly.reversed,
           ...initialMediaEvents,
-          ...backwardEvents,
+          ...backwardEvents.mediaEventsOnly,
         ];
       }
 

@@ -91,6 +91,14 @@ MatrixEvent _image(int position) => MatrixEvent(
   originServerTs: DateTime(2026, 1, 1, 0, position),
 );
 
+MatrixEvent _text(int position) => MatrixEvent(
+  type: EventTypes.Message,
+  content: {'msgtype': MessageTypes.Text, 'body': 'text$position'},
+  senderId: '@alice:server',
+  eventId: 'text$position',
+  originServerTs: DateTime(2026, 1, 1, 0, position),
+);
+
 Event _openedEvent(int position) =>
     Event.fromMatrixEvent(_image(position), _FakeRoom());
 
@@ -253,6 +261,35 @@ void main() {
         'photo-1',
         'photo-2',
       ]);
+    });
+
+    testWidgets('leaves out messages that are not media when photos are '
+        'fetched to fill the first context', (tester) async {
+      final client = _FakeClient(
+        context: EventContext(
+          event: _image(3),
+          start: 'older-1',
+          end: 'newer-1',
+        ),
+        olderPages: [
+          GetRoomEventsResponse(
+            chunk: [_text(2), _image(1)],
+            start: 'older-1',
+            end: null,
+          ),
+        ],
+        newerPages: [
+          GetRoomEventsResponse(
+            chunk: [_text(4), _image(5)],
+            start: 'newer-1',
+            end: null,
+          ),
+        ],
+      );
+
+      final controller = await _openViewer(tester, opened: 3, client: client);
+
+      expect(_ids(controller.mediaEvents), ['photo5', 'photo3', 'photo1']);
     });
 
     testWidgets('a single photo room shows it and requests nothing', (

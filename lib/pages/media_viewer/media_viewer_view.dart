@@ -26,10 +26,20 @@ class MediaViewerView extends StatelessWidget {
         controller.currentPage.value = value;
       },
       itemCount: controller.mediaEvents.length,
+      // Newer photos are added in front, so a page has to follow its event.
+      findChildIndexCallback: (key) {
+        final eventId = (key as ValueKey<String>).value;
+        final index = controller.mediaEvents.indexWhere(
+          (event) => event.eventId == eventId,
+        );
+        return index < 0 ? null : index;
+      },
       itemBuilder: (context, index) {
         final event = controller.mediaEvents[index];
+        final key = ValueKey(event.eventId);
         if (event.messageType == MessageTypes.Image) {
           return ImageViewer(
+            key: key,
             event: event,
             showAppBar: false,
             onZoomChanged: controller.onImageZoomChanged,
@@ -37,14 +47,14 @@ class MediaViewerView extends StatelessWidget {
         }
 
         if (event.messageType == MessageTypes.Video) {
-          return DownloadVideoWidget(event: event, showAppBar: false);
+          return DownloadVideoWidget(key: key, event: event, showAppBar: false);
         }
 
         if (event.type == EventTypes.Encrypted) {
-          return Center(child: Text(L10n.of(context)!.encrypted));
+          return Center(key: key, child: Text(L10n.of(context)!.encrypted));
         }
 
-        return const SizedBox();
+        return SizedBox(key: key);
       },
     );
 
