@@ -649,6 +649,23 @@ void main() {
       expect(find.text('Message scheduled'), findsOneWidget);
       await leaveTheApp(tester);
     });
+
+    testWidgets('leaving the chat while it is scheduling still drops the '
+        'draft', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      await longPressSend(tester);
+      await startScheduling(tester);
+      expect(await const RoomDraftStorage().read(_roomId), 'hello');
+
+      await tester.pumpWidget(const SizedBox());
+      scheduled.scheduleGate!.complete();
+      await tester.pump(const Duration(seconds: 31));
+
+      expect(await const RoomDraftStorage().read(_roomId), isNull);
+    });
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (
