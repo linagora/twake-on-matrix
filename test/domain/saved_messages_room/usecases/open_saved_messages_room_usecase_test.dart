@@ -102,6 +102,23 @@ void main() {
     expect(repository.keptOverDuplicates, [web]);
   }
 
+  Future<void> expectFailsKeepingTheCreatedRoom(
+    _FakeRepository repository,
+  ) async {
+    await expectLater(
+      OpenSavedMessagesRoomUseCase(repository).execute(name: name),
+      throwsA(isA<SavedMessagesRoomFailedException>()),
+    );
+    expect(repository.discarded, isEmpty);
+  }
+
+  _FakeRepository failingRead(int read) =>
+      _FakeRepository()
+        ..beforeReads.addAll([
+          for (var i = 0; i < read; i++) () {},
+          () => throw SavedMessagesRoomFailedException(Exception('offline')),
+        ]);
+
   test('execute_whenTheWebMadeARoom_reusesAndStoresIt', () async {
     await expectReusesTheWebRoom(
       _FakeRepository()..heldRooms.addAll([web, otherDevice]),
@@ -194,21 +211,9 @@ void main() {
   test(
     'execute_whenTheCheckAfterTheWriteFails_keepsThePublishedRoom',
     () async {
-      // Arrange
-      final repository = _FakeRepository();
-      repository.beforeReads.addAll([
-        () {},
-        () {},
-        () => throw SavedMessagesRoomFailedException(Exception('offline')),
-      ]);
-
-      // Act & Assert
-      await expectLater(
-        OpenSavedMessagesRoomUseCase(repository).execute(name: name),
-        throwsA(isA<SavedMessagesRoomFailedException>()),
-      );
+      final repository = failingRead(2);
+      await expectFailsKeepingTheCreatedRoom(repository);
       expect(repository.stored, repository.created);
-      expect(repository.discarded, isEmpty);
     },
   );
 
@@ -235,33 +240,16 @@ void main() {
   );
 
   test('execute_whenTheCheckBeforeTheWriteFails_keepsTheCreatedRoom', () async {
-    // Arrange
-    final repository = _FakeRepository();
-    repository.beforeReads.addAll([
-      () {},
-      () => throw SavedMessagesRoomFailedException(Exception('offline')),
-    ]);
-
-    // Act & Assert
-    await expectLater(
-      OpenSavedMessagesRoomUseCase(repository).execute(name: name),
-      throwsA(isA<SavedMessagesRoomFailedException>()),
-    );
+    final repository = failingRead(1);
+    await expectFailsKeepingTheCreatedRoom(repository);
     expect(repository.stored, isEmpty);
-    expect(repository.discarded, isEmpty);
   });
 
   test('execute_whenSavingTheRoomFails_keepsTheCreatedRoom', () async {
-    // Arrange
-    final repository = _FakeRepository()
-      ..saveError = SavedMessagesRoomFailedException(Exception('offline'));
-
-    // Act & Assert
-    await expectLater(
-      OpenSavedMessagesRoomUseCase(repository).execute(name: name),
-      throwsA(isA<SavedMessagesRoomFailedException>()),
+    await expectFailsKeepingTheCreatedRoom(
+      _FakeRepository()
+        ..saveError = SavedMessagesRoomFailedException(Exception('offline')),
     );
-    expect(repository.discarded, isEmpty);
   });
 
   test('execute_whenCreationFails_throwsAndStoresNothing', () async {
@@ -279,12 +267,9 @@ void main() {
 
   test('execute_whenTheServerCannotBeRead_reusesTheSyncedRoom', () async {
     // Arrange
-    final repository = _FakeRepository()
+    final repository = failingRead(0)
       ..synced = existing
       ..usableRooms.add(existing);
-    repository.beforeReads.add(
-      () => throw SavedMessagesRoomFailedException(Exception('offline')),
-    );
 
     // Act
     final roomId = await OpenSavedMessagesRoomUseCase(
@@ -301,10 +286,7 @@ void main() {
     'execute_whenTheServerCannotBeReadAndNoRoomIsSynced_throwsWithoutCreating',
     () async {
       // Arrange
-      final repository = _FakeRepository()..heldRooms.add(web);
-      repository.beforeReads.add(
-        () => throw SavedMessagesRoomFailedException(Exception('offline')),
-      );
+      final repository = failingRead(0)..heldRooms.add(web);
 
       // Act & Assert
       await expectLater(
