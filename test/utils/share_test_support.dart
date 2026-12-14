@@ -8,6 +8,9 @@ import 'package:twake_chat/utils/share_to_target.dart';
 import 'package:twake_chat/widgets/set_active_client_state.dart';
 
 import '../fake_client.dart';
+import 'share_recording_room.dart';
+
+export 'share_recording_room.dart';
 
 /// The day the share specs live on.
 final testNow = DateTime.utc(2026, 12, 11, 12);
@@ -19,36 +22,6 @@ class FakeAccount extends Client {
 
   @override
   String? get userID => _id;
-}
-
-/// A joined room that records the events sent to it.
-class RecordingRoom extends Room {
-  RecordingRoom(String id, Client client)
-    : super(id: id, client: client, membership: Membership.join);
-
-  final sent = <Map<String, dynamic>>[];
-
-  @override
-  Future<String?> sendEvent(
-    Map<String, dynamic> content, {
-    String type = EventTypes.Message,
-    String? txid,
-    Event? inReplyTo,
-    String? editEventId,
-    String? threadRootEventId,
-    String? threadLastEventId,
-    bool displayPendingEvent = true,
-  }) async {
-    sent.add(content);
-    return 'event';
-  }
-}
-
-/// A joined [RecordingRoom] of [client].
-RecordingRoom addRecordingRoom(Client client, String id) {
-  final room = RecordingRoom(id, client);
-  client.rooms.add(room);
-  return room;
 }
 
 void setRoomState(Room room, String type, Map<String, Object?> content) =>
@@ -78,45 +51,44 @@ void makeUpgraded(Room room) => setRoomState(room, EventTypes.RoomTombstone, {
 Room addTestRoom(
   Client client,
   String id, {
-  String name = 'A room',
   DateTime? lastActivity,
   Membership membership = Membership.join,
-  bool isSpace = false,
-  bool favourite = false,
-  Uri? avatar,
 }) {
-  final room = Room(
-    id: id,
-    client: client,
-    membership: membership,
-    roomAccountData: favourite
-        ? {
-            'm.tag': BasicEvent(
-              type: 'm.tag',
-              content: {
-                'tags': {'m.favourite': <String, Object?>{}},
-              },
-            ),
-          }
-        : null,
-  );
-  setRoomState(room, EventTypes.RoomName, {'name': name});
-  if (isSpace) setRoomState(room, EventTypes.RoomCreate, {'type': 'm.space'});
-  if (avatar != null) {
-    setRoomState(room, EventTypes.RoomAvatar, {'url': avatar.toString()});
-  }
-  if (lastActivity != null) {
-    room.lastEvent = Event(
-      eventId: '\$msg$id',
-      type: EventTypes.Message,
-      content: {'msgtype': 'm.text', 'body': 'hi'},
-      room: room,
-      senderId: '@x:example.org',
-      originServerTs: lastActivity,
-    );
-  }
+  final room = Room(id: id, client: client, membership: membership);
+  setName(room, 'A room');
+  if (lastActivity != null) setLastActivity(room, lastActivity);
   client.rooms.add(room);
   return room;
+}
+
+void setName(Room room, String name) =>
+    setRoomState(room, EventTypes.RoomName, {'name': name});
+
+void setAvatar(Room room, Uri avatar) =>
+    setRoomState(room, EventTypes.RoomAvatar, {'url': avatar.toString()});
+
+/// [room] is a space, not a chat.
+void makeSpace(Room room) =>
+    setRoomState(room, EventTypes.RoomCreate, {'type': 'm.space'});
+
+void makeFavourite(Room room) {
+  room.roomAccountData['m.tag'] = BasicEvent(
+    type: 'm.tag',
+    content: {
+      'tags': {'m.favourite': <String, Object?>{}},
+    },
+  );
+}
+
+void setLastActivity(Room room, DateTime at) {
+  room.lastEvent = Event(
+    eventId: '\$msg${room.id}',
+    type: EventTypes.Message,
+    content: {'msgtype': 'm.text', 'body': 'hi'},
+    room: room,
+    senderId: '@x:example.org',
+    originServerTs: at,
+  );
 }
 
 PendingShare text(String body) =>

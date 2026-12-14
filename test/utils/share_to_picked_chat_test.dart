@@ -37,20 +37,25 @@ void main() {
     return SetActiveClientState.success;
   }
 
+  ShareAccounts accounts([
+    Future<SetActiveClientState> Function(Client)? setActive,
+  ]) => ShareAccounts(
+    clients: [alice, bob],
+    activeClient: alice,
+    setActiveClient: setActive ?? switcher,
+  );
+
   Future<TargetRoute?> pick(
     String? rawId, {
     PendingShare? share,
     bool onRoomsPage = true,
     bool pin = false,
     Future<SetActiveClientState> Function(Client)? setActive,
-  }) => shareToPickedChat(
+  }) => accounts(setActive).shareToPickedChat(
     rawId: rawId,
     share: share ?? text('hello'),
-    clients: [alice, bob],
-    activeClient: alice,
     onRoomsPage: onRoomsPage,
     hasAppPin: () async => pin,
-    setActiveClient: setActive ?? switcher,
   );
 
   group('a share to a picked chat', () {
@@ -117,6 +122,7 @@ void main() {
 
         expect(target, isNull);
         expect(room.sent, isEmpty);
+        expect(switched, isEmpty);
       },
     );
 
@@ -133,6 +139,18 @@ void main() {
       expect(target, isNull);
       expect(room.sent, isEmpty);
     });
+
+    test(
+      'to a room of another account the user cannot post in: no switch',
+      () async {
+        makeReadOnly(addRecordingRoom(bob, '!b:other.org'));
+
+        final target = await pick('!b:other.org ${bob.userID}');
+
+        expect(target, isNull);
+        expect(switched, isEmpty);
+      },
+    );
 
     test('to an upgraded room opens the picker', () async {
       final room = addRecordingRoom(alice, '!a:example.org');
@@ -154,6 +172,34 @@ void main() {
       expect(room.sent, isEmpty);
     });
 
+    test('away from the rooms page switches no account', () async {
+      final room = addRecordingRoom(bob, '!b:other.org');
+
+      final target = await pick(
+        '!b:other.org ${bob.userID}',
+        onRoomsPage: false,
+      );
+
+      expect(target, isNull);
+      expect(switched, isEmpty);
+      expect(room.sent, isEmpty);
+    });
+
+    test(
+      'when the account switch throws opens the picker, sends nothing',
+      () async {
+        final room = addRecordingRoom(bob, '!b:other.org');
+
+        final target = await pick(
+          '!b:other.org ${bob.userID}',
+          setActive: (_) async => throw StateError('boom'),
+        );
+
+        expect(target, isNull);
+        expect(room.sent, isEmpty);
+      },
+    );
+
     test(
       'when the account switch fails opens the picker, sends nothing',
       () async {
@@ -171,13 +217,8 @@ void main() {
   });
 
   group('a launcher shortcut', () {
-    Future<TargetRoute?> open(String? rawId, {List<Client>? clients}) =>
-        routeOfShortcut(
-          rawId: rawId,
-          clients: clients ?? [alice, bob],
-          activeClient: alice,
-          setActiveClient: switcher,
-        );
+    Future<TargetRoute?> open(String? rawId) =>
+        accounts().routeOfShortcut(rawId);
 
     test('opens the room of the active account, no switch, no send', () async {
       final room = addRecordingRoom(alice, '!a:example.org');
@@ -214,12 +255,9 @@ void main() {
     test('whose account does not become active opens nothing', () async {
       addRecordingRoom(bob, '!b:other.org');
 
-      final target = await routeOfShortcut(
-        rawId: '!b:other.org ${bob.userID}',
-        clients: [alice, bob],
-        activeClient: alice,
-        setActiveClient: (_) async => SetActiveClientState.superseded,
-      );
+      final target = await accounts(
+        (_) async => SetActiveClientState.superseded,
+      ).routeOfShortcut('!b:other.org ${bob.userID}');
 
       expect(target, isNull);
     });

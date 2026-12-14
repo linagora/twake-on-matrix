@@ -14,6 +14,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
+
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
@@ -83,17 +84,20 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     await _openShare(rawId, PendingShare(files: converted));
   }
 
+  ShareAccounts get _accounts => ShareAccounts(
+    clients: matrixState.accountClients,
+    activeClient: matrixState.clientOrNull,
+    setActiveClient: matrixState.setActiveClient,
+  );
+
   /// Straight to the chat picked in the system share sheet, else (or when
   /// nothing could be sent there) the picker, with this share kept.
   Future<void> _openShare(String? rawId, PendingShare share) async {
-    final target = await shareToPickedChat(
+    final target = await _accounts.shareToPickedChat(
       rawId: rawId,
       share: share,
-      clients: matrixState.accountClients,
-      activeClient: matrixState.clientOrNull,
       onRoomsPage: !TwakeApp.isCurrentPageIsNotRooms(),
       hasAppPin: hasAppPin,
-      setActiveClient: matrixState.setActiveClient,
     );
     if (target != null) {
       return openTargetRoute(target, TwakeApp.router.go);
@@ -139,11 +143,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   Future<void> _openShortcut(String link) async {
     try {
-      final target = await routeOfShortcut(
-        rawId: shortcutLinkTargetId(link),
-        clients: matrixState.accountClients,
-        activeClient: matrixState.clientOrNull,
-        setActiveClient: matrixState.setActiveClient,
+      final target = await _accounts.routeOfShortcut(
+        shortcutLinkTargetId(link),
       );
       if (target != null) await openTargetRoute(target, TwakeApp.router.go);
     } catch (e, s) {

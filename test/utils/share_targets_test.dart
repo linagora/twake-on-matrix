@@ -27,13 +27,13 @@ void main() {
   group('pickShareTargets', () {
     test('offers a joined room with its name, avatar and account', () {
       final avatar = Uri.parse('mxc://example.org/abc');
-      addTestRoom(
+      final room = addTestRoom(
         alice,
         '!a:example.org',
-        name: 'Team',
         lastActivity: now.subtract(const Duration(hours: 1)),
-        avatar: avatar,
       );
+      setName(room, 'Team');
+      setAvatar(room, avatar);
 
       final targets = pickShareTargets([alice], now);
 
@@ -70,11 +70,12 @@ void main() {
 
     test('puts a favourite before a more recent room', () {
       addTestRoom(alice, '!recent:example.org', lastActivity: now);
-      addTestRoom(
-        alice,
-        '!fav:example.org',
-        lastActivity: now.subtract(const Duration(days: 3)),
-        favourite: true,
+      makeFavourite(
+        addTestRoom(
+          alice,
+          '!fav:example.org',
+          lastActivity: now.subtract(const Duration(days: 3)),
+        ),
       );
 
       expect(ids(pickShareTargets([alice], now)), [
@@ -84,12 +85,7 @@ void main() {
     });
 
     test('never offers a space', () {
-      addTestRoom(
-        alice,
-        '!space:example.org',
-        lastActivity: now,
-        isSpace: true,
-      );
+      makeSpace(addTestRoom(alice, '!space:example.org', lastActivity: now));
       addTestRoom(alice, '!room:example.org', lastActivity: now);
 
       expect(ids(pickShareTargets([alice], now)), ['!room:example.org']);
@@ -122,11 +118,12 @@ void main() {
     });
 
     test('a favourite quiet for more than 30 days is not offered either', () {
-      addTestRoom(
-        alice,
-        '!oldfav:example.org',
-        lastActivity: now.subtract(const Duration(days: 45)),
-        favourite: true,
+      makeFavourite(
+        addTestRoom(
+          alice,
+          '!oldfav:example.org',
+          lastActivity: now.subtract(const Duration(days: 45)),
+        ),
       );
 
       expect(pickShareTargets([alice], now), isEmpty);
