@@ -14,9 +14,13 @@ class DeleteGroupController extends _$DeleteGroupController {
   Stream<bool> build(String roomId) =>
       ref.watch(watchCanDeleteGroupUseCaseProvider).execute(roomId);
 
-  Future<DeleteGroupOutcome> delete() async {
+  Future<DeleteGroupOutcome> delete({
+    void Function(int current, int total)? onRemovingMember,
+  }) async {
     try {
-      await ref.read(deleteGroupUseCaseProvider).execute(roomId);
+      await ref
+          .read(deleteGroupUseCaseProvider)
+          .execute(roomId, onRemovingMember: onRemovingMember);
       return DeleteGroupOutcome.deleted;
     } on DeleteGroupMembersNotRemovedException {
       return DeleteGroupOutcome.membersNotRemoved;

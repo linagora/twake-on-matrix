@@ -4532,6 +4532,18 @@
     "type": "text",
     "placeholders": {}
   },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deleteGroupFailed": "Failed to delete the group.",
   "@deleteGroupFailed": {
     "type": "text",
