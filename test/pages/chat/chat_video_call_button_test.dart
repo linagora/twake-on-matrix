@@ -10,6 +10,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
 import 'package:twake_chat/domain/model/rtc_focus.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.provider.dart';
 import 'package:twake_chat/domain/exception/video_call/video_call_exception.dart';
@@ -18,6 +19,7 @@ import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_button.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
@@ -106,10 +108,14 @@ void main() {
     WidgetTester tester, {
     bool withVideoCall = true,
     bool withTokenService = false,
+    String? savedMessagesRoomId,
   }) async {
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
+        savedMessagesRoomIdProvider.overrideWith(
+          (ref) => Stream.value(savedMessagesRoomId),
+        ),
         startVideoCallUseCaseProvider(
           mockClient,
         ).overrideWithValue(mockUseCase),
@@ -142,6 +148,50 @@ void main() {
   tearDown(() => GetIt.instance.reset());
 
   group('ChatVideoCallButton', () {
+    void markAsNotesRoom() =>
+        when(mockRoom.getState(EventTypes.RoomCreate)).thenReturn(
+          Event(
+            content: {'type': NotesRoomExtension.type},
+            type: EventTypes.RoomCreate,
+            eventId: '\$create',
+            senderId: '@alice:example.com',
+            originServerTs: DateTime(2026),
+            stateKey: '',
+            room: mockRoom,
+          ),
+        );
+
+    testWidgets('build_inSavedMessages_isHidden', (tester) async {
+      // Arrange
+      markAsNotesRoom();
+
+      // Act
+      await pumpButton(
+        tester,
+        withTokenService: true,
+        savedMessagesRoomId: testRoomId,
+      );
+      await tester.pump();
+
+      // Assert
+      expect(find.byTooltip('Start Call'), findsNothing);
+    });
+
+    testWidgets('build_inAStoredRoomOfAnotherType_offersTheCall', (
+      tester,
+    ) async {
+      // Act
+      await pumpButton(
+        tester,
+        withTokenService: true,
+        savedMessagesRoomId: testRoomId,
+      );
+      await tester.pump();
+
+      // Assert
+      expect(find.byTooltip('Start Call'), findsOneWidget);
+    });
+
     testWidgets('build_whenHomeserverHasNoVideoCall_isHidden', (tester) async {
       // Act
       await pumpButton(tester, withVideoCall: false);

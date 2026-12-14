@@ -1322,6 +1322,7 @@ the SDK picks the last event of a room by its type.
 - **In the chat list**: its own title « Saved messages » and a bookmark avatar,
   sorted by its last message like any chat, not pinned. In the forward picker
   it is always the first row.
+- No call button in Saved messages (decided by Johann, 2026-12-14).
 - **« Save » on a message (D59 of the web, #3878)**: it stays a bookmark.
   « Save » keeps the message in Activity › Saved, synced with the web;
   forwarding to Saved messages copies it into the room. The two stay apart.
