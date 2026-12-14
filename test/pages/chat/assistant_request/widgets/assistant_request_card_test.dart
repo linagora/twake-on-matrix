@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/domain/assistant_consent/sources/assistant_consent_source.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/assistant_request/widgets/assistant_request_card.dart';
+
+import 'assistant_request_card_test.mocks.dart';
 
 const _me = '@me:example.com';
 const _cardKey = ValueKey('assistant_request_card');
@@ -17,29 +21,36 @@ const _refuseKey = ValueKey('assistant_request_refuse');
 
 typedef _Saved = ({String assistantId, bool accepted});
 
-class _FakeSource implements AssistantConsentSource {
+@GenerateNiceMocks([MockSpec<AssistantConsentSource>()])
+class _SourceStub {
+  _SourceStub() {
+    when(
+      mock.watchConsent(userId: anyNamed('userId'), roomId: anyNamed('roomId')),
+    ).thenAnswer((_) => consents.stream);
+    when(
+      mock.saveAnswer(
+        userId: anyNamed('userId'),
+        roomId: anyNamed('roomId'),
+        assistantId: anyNamed('assistantId'),
+        accepted: anyNamed('accepted'),
+      ),
+    ).thenAnswer(_save);
+  }
+
+  final mock = MockAssistantConsentSource();
   final consents = StreamController<AssistantConsent>();
   final saved = <_Saved>[];
   Exception? failure;
   Completer<void>? hold;
 
-  @override
-  Stream<AssistantConsent> watchConsent({
-    required String userId,
-    required String roomId,
-  }) => consents.stream;
-
-  @override
-  Future<void> saveAnswer({
-    required String userId,
-    required String roomId,
-    required String assistantId,
-    required bool accepted,
-  }) async {
+  Future<void> _save(Invocation call) async {
     await hold?.future;
     final error = failure;
     if (error != null) throw error;
-    saved.add((assistantId: assistantId, accepted: accepted));
+    saved.add((
+      assistantId: call.namedArguments[#assistantId] as String,
+      accepted: call.namedArguments[#accepted] as bool,
+    ));
   }
 }
 
@@ -47,12 +58,14 @@ class _Harness {
   _Harness(this.tester);
 
   final WidgetTester tester;
-  final source = _FakeSource();
+  final source = _SourceStub();
 
   Future<void> pump() => tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
-      overrides: [assistantConsentSourceProvider.overrideWithValue(source)],
+      overrides: [
+        assistantConsentSourceProvider.overrideWithValue(source.mock),
+      ],
       child: MaterialApp(
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
