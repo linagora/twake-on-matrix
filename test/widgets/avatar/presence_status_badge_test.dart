@@ -40,6 +40,24 @@ void main() {
     expect(find.byKey(const ValueKey('linagora-presence-dot')), findsNothing);
   });
 
+  testWidgets('draws the moon in the error colour, not the away colour', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const PersonPresence(status: PresenceStatus.doNotDisturb),
+    );
+
+    final moon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(PresenceStatusBadge.moonKey),
+        matching: find.byType(Icon),
+      ),
+    );
+    expect(moon.color, LinagoraSysColors.material().error);
+    expect(moon.color, isNot(LinagoraPresenceBadgeStyle.material().awayColor));
+  });
+
   for (final presence in [
     null,
     const PersonPresence(status: PresenceStatus.online),
