@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
-import 'package:twake_chat/widgets/avatar/presence_status_badge.dart';
 
 /// The presence dot of [userId] on its avatar in a list, kept current by the
 /// `/sync`.
@@ -19,8 +20,8 @@ class PersonPresenceBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return PresenceStatusBadge(
-      presence: ref.watch(syncedPersonPresenceProvider(userId)).value,
+    return LinagoraPresenceBadge(
+      presence: ref.watch(syncedPersonPresenceProvider(userId)).value?.badge,
       size: size,
       child: child,
     );

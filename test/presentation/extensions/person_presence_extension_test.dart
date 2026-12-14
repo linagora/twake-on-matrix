@@ -24,7 +24,7 @@ void main() {
           LinagoraPresence.online,
           LinagoraPresence.away,
           LinagoraPresence.offline,
-          LinagoraPresence.away,
+          LinagoraPresence.doNotDisturb,
         ],
       );
     });

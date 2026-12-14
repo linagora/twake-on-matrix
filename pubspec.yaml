@@ -116,7 +116,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: v0.4.4
+      ref: 44e12010f896e678ee451d33f28d8c74e8e047c7
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -277,6 +277,11 @@ dependency_overrides:
       ref: 4786b54861a7b8b41c93cd6d689e98ddedf22619
       path: flutter_avif_platform_interface
   flutter_svg: ^2.0.4
+  # TODO: Remove with the ref above once linagora-design-flutter#158 (Do not disturb moon) is merged and the ref is back on a release tag
+  linagora_design_flutter:
+    git:
+      url: https://github.com/linagora/linagora-design-flutter.git
+      ref: 44e12010f896e678ee451d33f28d8c74e8e047c7
   # Required by freezed 4 while flutter_emoji_mart still pins
   # freezed_annotation ^2.4.1.
   freezed_annotation: 3.1.0
