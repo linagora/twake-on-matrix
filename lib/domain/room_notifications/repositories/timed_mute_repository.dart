@@ -1,7 +1,7 @@
 abstract class TimedMuteRepository {
   Map<String, DateTime> muteEnds();
 
-  DateTime? muteEndOf(String roomId);
+  Future<DateTime?> muteEndOf(String roomId);
 
   Future<void> notifyEveryMessage(String roomId);
 

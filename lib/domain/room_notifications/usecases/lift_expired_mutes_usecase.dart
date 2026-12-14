@@ -7,10 +7,13 @@ class LiftExpiredMutesUseCase {
   final TimedMuteRepository _repository;
 
   /// Throws [ExpiredMutesNotLiftedException] once every other room is lifted.
-  Future<List<String>> execute(DateTime now) async {
+  Future<List<String>> execute(
+    DateTime now, {
+    Set<String> skipping = const {},
+  }) async {
     final lifted = <String>[];
     final failures = <String, Object>{};
-    for (final roomId in _expiredRooms(now)) {
+    for (final roomId in _expiredRooms(now, skipping)) {
       try {
         if (await _lift(roomId, now)) lifted.add(roomId);
       } on Exception catch (e) {
@@ -22,15 +25,15 @@ class LiftExpiredMutesUseCase {
     return lifted;
   }
 
-  List<String> _expiredRooms(DateTime now) => [
+  List<String> _expiredRooms(DateTime now, Set<String> skipping) => [
     for (final MapEntry(key: roomId, value: end)
         in _repository.muteEnds().entries)
-      if (!end.isAfter(now)) roomId,
+      if (!end.isAfter(now) && !skipping.contains(roomId)) roomId,
   ];
 
   Future<bool> _lift(String roomId, DateTime now) async {
-    // Read again: another client may have renewed it meanwhile.
-    final end = _repository.muteEndOf(roomId);
+    // Read again: another client may have renewed or cleared it meanwhile.
+    final end = await _repository.muteEndOf(roomId);
     if (end == null || end.isAfter(now)) return false;
     await _repository.notifyEveryMessage(roomId);
     await _repository.dropMuteEnd(roomId, endingAt: end);

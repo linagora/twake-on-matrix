@@ -10,7 +10,7 @@ class TimedMuteRepositoryImpl implements TimedMuteRepository {
   Map<String, DateTime> muteEnds() => _datasource.muteEnds();
 
   @override
-  DateTime? muteEndOf(String roomId) => _datasource.muteEndOf(roomId);
+  Future<DateTime?> muteEndOf(String roomId) => _datasource.muteEndOf(roomId);
 
   @override
   Future<void> notifyEveryMessage(String roomId) =>

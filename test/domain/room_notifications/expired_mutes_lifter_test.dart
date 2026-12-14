@@ -8,7 +8,7 @@ import 'package:twake_chat/domain/room_notifications/usecases/lift_expired_mutes
 class _FakeTimedMuteRepository implements TimedMuteRepository {
   final Map<String, DateTime> ends = {};
   int reads = 0;
-  bool isDown = false;
+  final Set<String> downRooms = {};
   Completer<void>? pending;
 
   @override
@@ -18,12 +18,12 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   }
 
   @override
-  DateTime? muteEndOf(String roomId) => ends[roomId];
+  Future<DateTime?> muteEndOf(String roomId) async => ends[roomId];
 
   @override
   Future<void> notifyEveryMessage(String roomId) async {
     await pending?.future;
-    if (isDown) throw Exception('down');
+    if (downRooms.contains(roomId)) throw Exception('down');
   }
 
   @override
@@ -61,7 +61,7 @@ void main() {
   });
 
   test('reports a failed lift', () async {
-    repository.isDown = true;
+    repository.downRooms.add('!a:x');
 
     await lifter.run(_now);
 
@@ -70,15 +70,26 @@ void main() {
   });
 
   test('waits five minutes after a failure before trying again', () async {
-    repository.isDown = true;
+    repository.downRooms.add('!a:x');
     await lifter.run(_now);
-    repository.isDown = false;
+    repository.downRooms.clear();
 
     await lifter.run(_now.add(const Duration(minutes: 4)));
     expect(repository.ends.keys, ['!a:x']);
 
     await lifter.run(_now.add(const Duration(minutes: 5)));
     expect(repository.ends, isEmpty);
+    expect(failures, hasLength(1));
+  });
+
+  test('lifts another room while a failed one waits', () async {
+    repository.downRooms.add('!a:x');
+    await lifter.run(_now);
+    repository.ends['!b:x'] = _now;
+
+    await lifter.run(_now.add(const Duration(minutes: 1)));
+
+    expect(repository.ends.keys, ['!a:x']);
     expect(failures, hasLength(1));
   });
 }

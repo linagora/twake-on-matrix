@@ -8,6 +8,7 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
 
   final Map<String, DateTime> ends;
   final List<String> calls = [];
+  Map<String, DateTime>? serverEnds;
   String? failingRoomId;
   int fullReads = 0;
   void Function(String roomId)? onNotify;
@@ -19,7 +20,8 @@ class _FakeTimedMuteRepository implements TimedMuteRepository {
   }
 
   @override
-  DateTime? muteEndOf(String roomId) => ends[roomId];
+  Future<DateTime?> muteEndOf(String roomId) async =>
+      (serverEnds ?? ends)[roomId];
 
   @override
   Future<void> notifyEveryMessage(String roomId) async {
@@ -98,6 +100,31 @@ void main() {
     expect(lifted, ['!a:x']);
     expect(repository.calls, ['notify !a:x', 'drop !a:x']);
     expect(repository.ends, {'!b:x': renewed});
+  });
+
+  test('leaves a room alone once the server no longer holds its end', () async {
+    final repository = _FakeTimedMuteRepository({
+      '!a:x': _now.subtract(const Duration(minutes: 1)),
+    })..serverEnds = {};
+
+    final lifted = await LiftExpiredMutesUseCase(repository).execute(_now);
+
+    expect(lifted, isEmpty);
+    expect(repository.calls, isEmpty);
+  });
+
+  test('skips the rooms it is told to skip', () async {
+    final repository = _FakeTimedMuteRepository({
+      '!a:x': _now.subtract(const Duration(minutes: 2)),
+      '!b:x': _now.subtract(const Duration(minutes: 1)),
+    });
+
+    final lifted = await LiftExpiredMutesUseCase(
+      repository,
+    ).execute(_now, skipping: {'!a:x'});
+
+    expect(lifted, ['!b:x']);
+    expect(repository.ends.keys, ['!a:x']);
   });
 
   test('reads every end once, whatever the number of rooms', () async {

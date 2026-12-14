@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/room_notifications/exceptions/expired_mutes_not_lifted_exception.dart';
 import 'package:twake_chat/domain/room_notifications/usecases/lift_expired_mutes_usecase.dart';
 
 class ExpiredMutesLifter {
@@ -12,19 +13,20 @@ class ExpiredMutesLifter {
   final Duration backoff;
 
   bool _isLifting = false;
-  DateTime? _retryAfter;
+  final Map<String, DateTime> _retryAfter = {};
 
   Future<void> run(DateTime now) async {
     if (_isLifting) return;
-    if (_retryAfter case final retryAfter? when now.isBefore(retryAfter)) {
-      return;
-    }
     _isLifting = true;
+    _retryAfter.removeWhere((_, retryAt) => !now.isBefore(retryAt));
     try {
-      await _liftExpiredMutes.execute(now);
-      _retryAfter = null;
+      await _liftExpiredMutes.execute(now, skipping: _retryAfter.keys.toSet());
+    } on ExpiredMutesNotLiftedException catch (e, s) {
+      for (final roomId in e.causes.keys) {
+        _retryAfter[roomId] = now.add(backoff);
+      }
+      onFailure(e, s);
     } catch (e, s) {
-      _retryAfter = now.add(backoff);
       onFailure(e, s);
     } finally {
       _isLifting = false;

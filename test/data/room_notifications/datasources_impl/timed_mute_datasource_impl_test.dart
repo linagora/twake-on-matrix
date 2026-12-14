@@ -90,11 +90,24 @@ void main() {
       await _receiveTimedMute();
 
       expect(
-        _datasource.muteEndOf(teamRoomId),
+        await _datasource.muteEndOf(teamRoomId),
         DateTime.fromMillisecondsSinceEpoch(_end),
       );
-      expect(_datasource.muteEndOf(_otherRoomId), isNull);
+      expect(await _datasource.muteEndOf(_otherRoomId), isNull);
     });
+
+    test(
+      'reads the end of one room from the server, not a stale sync',
+      () async {
+        await _receiveSyncedPrefs({
+          'rooms': {
+            teamRoomId: {'mute_until': _end},
+          },
+        });
+
+        expect(await _datasource.muteEndOf(teamRoomId), isNull);
+      },
+    );
 
     test('ignores rooms that are not a map', () async {
       await _receivePrefs({'rooms': 'nope'});
