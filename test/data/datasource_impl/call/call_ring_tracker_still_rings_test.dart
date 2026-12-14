@@ -115,115 +115,116 @@ class _FakeClient extends Fake implements Client {
   }
 }
 
-bool _rings(EventContext context, {String? relatesTo = r'$join'}) =>
-    CallRingTracker.stillRings(
-      context,
-      ring: _ring(relatesTo: relatesTo),
-      receiverId: _bob,
-    );
+class _Case {
+  const _Case(
+    this.name,
+    this.context, {
+    this.rings = true,
+    this.relatesTo = r'$join',
+  });
+
+  final String name;
+  final EventContext context;
+  final bool rings;
+  final String? relatesTo;
+}
 
 final _caller = _member(_alice);
 final _hungUp = _member(_alice, device: null, id: r'$leave');
+final _carolLeft = _member(_carol, device: null, id: r'$carol');
+final _mine = _member(_bob, device: 'OTHER', id: r'$mine');
 
-void _callerTests() {
-  group('CallRingTracker.stillRings, the _caller', () {
-    test('the _caller is still in the call: rings', () {
-      expect(_rings(_context(state: [_caller])), isTrue);
-    });
+EventContext _withDecline(MatrixEvent decline) =>
+    _context(state: [_caller], after: [decline]);
 
-    test('the _caller hung up an empty call: silent', () {
-      expect(_rings(_context(state: [_hungUp])), isFalse);
-    });
+final _cases = <_Case>[
+  _Case('the caller is still in the call', _context(state: [_caller])),
+  _Case(
+    'the caller hung up an empty call',
+    _context(state: [_hungUp]),
+    rings: false,
+  ),
+  _Case(
+    'the caller left and called again',
+    _context(state: [_member(_alice, id: r'$join2')]),
+    relatesTo: r'$join2',
+  ),
+  _Case(
+    'the caller membership of the ring is not live',
+    _context(state: [_member(_alice, device: null)]),
+  ),
+  _Case(
+    'a ring with no relation, the caller left',
+    _context(state: [_hungUp]),
+    relatesTo: null,
+  ),
+  _Case('no call member in the state', _context()),
+  _Case('only someone else left', _context(state: [_carolLeft])),
+  _Case(
+    'the caller and someone else left',
+    _context(state: [_hungUp, _carolLeft]),
+    rings: false,
+  ),
+  _Case(
+    'the caller membership of the ring expired',
+    _context(state: [_expiredMember(_alice)]),
+  ),
+  _Case(
+    'answered on another device of the account',
+    _context(state: [_caller, _mine]),
+    rings: false,
+  ),
+  _Case(
+    'another device of the account left the call',
+    _context(
+      state: [
+        _caller,
+        _expiredMember(_bob, device: 'OTHER', id: r'$mine'),
+      ],
+    ),
+  ),
+  _Case(
+    'someone else joined',
+    _context(
+      state: [
+        _caller,
+        _member(_carol, id: r'$carol'),
+      ],
+    ),
+  ),
+  _Case(
+    'declined on another device of the account',
+    _withDecline(_decline(_bob)),
+    rings: false,
+  ),
+  _Case(
+    'declined with the stable type',
+    _withDecline(_decline(_bob, type: _stableDeclineType)),
+    rings: false,
+  ),
+  _Case('someone else declined', _withDecline(_decline(_carol))),
+  _Case(
+    'a decline of another ring',
+    _withDecline(_decline(_bob, ringId: r'$other')),
+  ),
+  _Case('no state in the answer', _context(state: null)),
+];
 
-    test('the _caller left and called again: the new ring rings', () {
-      final again = _member(_alice, id: r'$join2');
+void _stillRingsTests() {
+  group('CallRingTracker.stillRings', () {
+    for (final item in _cases) {
+      test('${item.name}: ${item.rings ? 'rings' : 'silent'}', () {
+        final ring = _ring(relatesTo: item.relatesTo);
 
-      expect(_rings(_context(state: [again]), relatesTo: r'$join2'), isTrue);
-    });
+        final result = CallRingTracker.stillRings(
+          item.context,
+          ring: ring,
+          receiverId: _bob,
+        );
 
-    test('the _caller membership of the ring is not live: rings', () {
-      expect(_rings(_context(state: [_member(_alice, device: null)])), isTrue);
-    });
-
-    test('a ring with no relation, the _caller left: rings', () {
-      expect(_rings(_context(state: [_hungUp]), relatesTo: null), isTrue);
-    });
-
-    test('no call member in the state: rings', () {
-      expect(_rings(_context()), isTrue);
-    });
-
-    test('only someone else left: rings', () {
-      final left = _member(_carol, device: null, id: r'$carol');
-
-      expect(_rings(_context(state: [left])), isTrue);
-    });
-
-    test('the _caller left and someone else left: silent', () {
-      final left = _member(_carol, device: null, id: r'$carol');
-
-      expect(_rings(_context(state: [_hungUp, left])), isFalse);
-    });
-
-    test('the _caller membership of the ring expired: rings', () {
-      final expired = _expiredMember(_alice);
-
-      expect(_rings(_context(state: [expired])), isTrue);
-    });
-  });
-}
-
-void _accountTests() {
-  group('CallRingTracker.stillRings, the call members', () {
-    test('answered on another device of the account: silent', () {
-      final mine = _member(_bob, device: 'OTHER', id: r'$mine');
-
-      expect(_rings(_context(state: [_caller, mine])), isFalse);
-    });
-
-    test('another device of the account left the call: rings', () {
-      final expired = _expiredMember(_bob, device: 'OTHER', id: r'$mine');
-
-      expect(_rings(_context(state: [_caller, expired])), isTrue);
-    });
-
-    test('someone else joined: rings', () {
-      final other = _member(_carol, id: r'$carol');
-
-      expect(_rings(_context(state: [_caller, other])), isTrue);
-    });
-  });
-}
-
-void _declineTests() {
-  group('CallRingTracker.stillRings, the declines', () {
-    test('declined on another device of the account: silent', () {
-      final context = _context(state: [_caller], after: [_decline(_bob)]);
-
-      expect(_rings(context), isFalse);
-    });
-
-    test('declined with the stable type: silent', () {
-      final decline = _decline(_bob, type: _stableDeclineType);
-
-      expect(_rings(_context(state: [_caller], after: [decline])), isFalse);
-    });
-
-    test('someone else declined: rings', () {
-      final context = _context(state: [_caller], after: [_decline(_carol)]);
-
-      expect(_rings(context), isTrue);
-    });
-
-    test('a decline of another ring: rings', () {
-      final decline = _decline(_bob, ringId: r'$other');
-
-      expect(_rings(_context(state: [_caller], after: [decline])), isTrue);
-    });
-
-    test('no state in the answer: rings', () {
-      expect(_rings(_context(state: null)), isTrue);
-    });
+        expect(result, item.rings);
+      });
+    }
   });
 }
 
@@ -290,8 +291,6 @@ void _serverTests() {
 }
 
 void main() {
-  _callerTests();
-  _accountTests();
-  _declineTests();
+  _stillRingsTests();
   _serverTests();
 }
