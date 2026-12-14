@@ -176,13 +176,21 @@ mixin ConnectPageMixin {
   Future<SsoLoginState> ssoLoginAction({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
-    return ssoLoginActionMobile(context: context, id: id);
+    return ssoLoginActionMobile(
+      context: context,
+      id: id,
+      onBrowserWait: onBrowserWait,
+    );
   }
 
+  /// [onBrowserWait] hears true while the system browser is awaited, the only
+  /// time [cancelWebAuthenticate] can stop the login.
   Future<SsoLoginState> ssoLoginActionMobile({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
@@ -198,7 +206,13 @@ mixin ConnectPageMixin {
         token = tokens.value;
       } else {
         tokens = null;
-        final result = await authenticateWithWebAuth(context: context, id: id);
+        final String result;
+        if (usesLoopbackRedirect) onBrowserWait?.call(true);
+        try {
+          result = await authenticateWithWebAuth(context: context, id: id);
+        } finally {
+          if (usesLoopbackRedirect) onBrowserWait?.call(false);
+        }
         if (!context.mounted) return SsoLoginState.error;
         final loginToken = Uri.parse(result).queryParameters['loginToken'];
         if (loginToken == null || loginToken.isEmpty) {
