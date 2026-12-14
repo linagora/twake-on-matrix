@@ -135,11 +135,18 @@ class _BootClient extends FakeAccountClient {
   final _onToDeviceEvent = CachedStreamController<ToDeviceEvent>();
   final _onSync = CachedStreamController<SyncUpdate>();
   final _onSessionCleared = CachedStreamController<SessionClearReason>();
+  final _onAccountData = CachedStreamController<BasicEvent>();
   final _httpClient = http.Client();
 
   @override
   CachedStreamController<SessionClearReason> get onSessionCleared =>
       _onSessionCleared;
+
+  @override
+  CachedStreamController<BasicEvent> get onAccountData => _onAccountData;
+
+  @override
+  Future<void>? get accountDataLoading => Future.value();
 
   @override
   DateTime? get accessTokenExpiresAt => null;
