@@ -166,6 +166,50 @@ void main() {
     expect(controller.text, '/set-home ');
   });
 
+  testWidgets('commands with the same name are told apart by their literal '
+      'words', (tester) async {
+    final (controller, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () async => const [
+        BotCommand(name: 'task', syntax: 'task add {title}', description: ''),
+        BotCommand(name: 'task', syntax: 'task done {id}', description: ''),
+      ],
+    );
+
+    await _type(tester, '/ta');
+    expect(_names(suggestions), ['task add', 'task done']);
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('/task done'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller.text, '/task done ');
+  });
+
+  testWidgets('a command name with a dot is suggested until it is complete', (
+    tester,
+  ) async {
+    final (controller, suggestions) = await _pumpInputBar(
+      tester,
+      isDirectChat: true,
+      loadBotCommands: () async => const [
+        BotCommand(
+          name: 'ticket.create',
+          syntax: 'ticket.create {title}',
+          description: '',
+        ),
+      ],
+    );
+
+    await _type(tester, '/ticket.');
+    expect(_names(suggestions), ['ticket.create']);
+
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('/ticket.create'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(controller.text, '/ticket.create ');
+  });
+
   testWidgets('a direct chat still suggests no member', (tester) async {
     final (_, suggestions) = await _pumpInputBar(
       tester,

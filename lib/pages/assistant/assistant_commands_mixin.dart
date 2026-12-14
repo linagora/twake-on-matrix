@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
-import 'package:twake_chat/pages/assistant/providers/bot_command_providers.dart';
+import 'package:twake_chat/domain/assistant/usecases/load_bot_commands_usecase.provider.dart';
 
 mixin AssistantCommandsMixin<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {

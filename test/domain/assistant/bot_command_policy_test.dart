@@ -63,12 +63,87 @@ void main() {
     });
   });
 
-  test('a word of the syntax that is not an argument is ignored', () {
-    expect(_sentCommand('/task add milk', _command('task add {title}')), {
+  test('a literal word of the syntax is no argument', () {
+    expect(_sentCommand('/task Add milk', _command('task add {title}')), {
       'syntax': 'task add {title}',
-      'arguments': {'title': 'add milk'},
+      'arguments': {'title': 'milk'},
+    });
+    expect(
+      _sentCommand('/meet Bob at noon', _command('meet {who} at {time}')),
+      {
+        'syntax': 'meet {who} at {time}',
+        'arguments': {'who': 'Bob', 'time': 'noon'},
+      },
+    );
+    expect(
+      _sentCommand('/note buy milk please', _command('note {text} please')),
+      {
+        'syntax': 'note {text} please',
+        'arguments': {'text': 'buy milk'},
+      },
+    );
+  });
+
+  test('an argument name may hold spaces or be quoted', () {
+    expect(
+      _sentCommand('/lookup Alice Doe', _command('lookup {display name}')),
+      {
+        'syntax': 'lookup {display name}',
+        'arguments': {'display name': 'Alice Doe'},
+      },
+    );
+    expect(_sentCommand('/gif cat', _command('gif "{search}"')), {
+      'syntax': 'gif "{search}"',
+      'arguments': {'search': 'cat'},
     });
   });
+
+  test('of commands with the same name, the one whose literal words are typed '
+      'goes out', () {
+    Object? sent(String text) => _policy.messageFor(text, [
+      _command('task {title}'),
+      _command('task add {title}'),
+      _command('task done {id}'),
+    ], maxLength: 1000)?.content['org.matrix.msc4332.command'];
+
+    expect(sent('/task done 3'), {
+      'syntax': 'task done {id}',
+      'arguments': {'id': '3'},
+    });
+    expect(sent('/task add milk'), {
+      'syntax': 'task add {title}',
+      'arguments': {'title': 'milk'},
+    });
+    expect(sent('/task milk'), {
+      'syntax': 'task {title}',
+      'arguments': {'title': 'milk'},
+    });
+  });
+
+  test('a command whose literal words are not typed is no bot command', () {
+    final commands = [_command('task add {title}'), _command('task done {id}')];
+
+    for (final text in ['/task', '/task remove milk']) {
+      expect(_policy.messageFor(text, commands, maxLength: 1000), isNull);
+    }
+  });
+
+  test(
+    'words typed after a command without arguments are left in the text',
+    () {
+      final message = _policy.messageFor('/status please', [
+        _command('status'),
+      ], maxLength: 1000);
+
+      expect(message?.text, '!status please');
+      expect(message?.content, {
+        'org.matrix.msc4332.command': {
+          'syntax': 'status',
+          'arguments': <String, Object>{},
+        },
+      });
+    },
+  );
 
   test('an unknown command is no bot command', () {
     expect(

@@ -1,7 +1,7 @@
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
-import 'package:twake_chat/pages/assistant/providers/bot_command_providers.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.provider.dart';
 import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_read_marker.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/sync_update_extension.dart';
@@ -1197,6 +1197,28 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
+  bool _editStartedSince(Event? editEvent, String typedText) =>
+      editEventNotifier.value != null &&
+      editEventNotifier.value != editEvent &&
+      pendingText == typedText;
+
+  void _clearComposerOf(String typedText, Event? editEvent) {
+    if (_editStartedSince(editEvent, typedText)) {
+      pendingText = '';
+      return;
+    }
+    if (sendController.text != typedText) return;
+    sendController.value = TextEditingValue(
+      text: pendingText,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    inputText.value = pendingText;
+    setState(() {
+      editEventNotifier.value = null;
+      pendingText = '';
+    });
+  }
+
   Future<void> send({Map<String, Object?> extraContent = const {}}) async {
     showEmojiPickerNotifier.value = false;
 
@@ -1219,13 +1241,14 @@ class ChatController extends ConsumerState<Chat>
     );
     if (!mounted ||
         request != _sendRequests ||
-        sendController.text != typedText) {
+        (sendController.text != typedText &&
+            !_editStartedSince(editEvent, typedText))) {
       return;
     }
     _storeInputTimeoutTimer?.cancel();
     await _clearDraft();
 
-    final commandName = policy.typedName(sendController.text.trim());
+    final commandName = policy.typedName(typedText.trim());
     if (botCommand == null &&
         commandName != null &&
         !room!.client.commands.keys.contains(commandName)) {
@@ -1244,7 +1267,7 @@ class ChatController extends ConsumerState<Chat>
     unawaited(
       sendTextMessageInteractor.execute(
         room: room!,
-        text: botCommand?.text ?? sendController.text.trim(),
+        text: botCommand?.text ?? typedText.trim(),
         inReplyTo: inReplyTo,
         editEvent: editEvent,
         editVersion: editVersion,
@@ -1252,18 +1275,9 @@ class ChatController extends ConsumerState<Chat>
         extraContent: {...extraContent, ...?botCommand?.content},
       ),
     );
-    sendController.value = TextEditingValue(
-      text: pendingText,
-      selection: const TextSelection.collapsed(offset: 0),
-    );
-    inputText.value = pendingText;
+    if (!mounted) return;
     if (replyEventNotifier.value == inReplyTo) _updateReplyEvent();
-    setState(() {
-      if (editEventNotifier.value == editEvent) {
-        editEventNotifier.value = null;
-      }
-      pendingText = '';
-    });
+    _clearComposerOf(typedText, editEvent);
     // Scroll after reply widget collapses and setState rebuilds the layout,
     // so maxScrollExtent is already correct before we jump.
     WidgetsBinding.instance.addPostFrameCallback((_) => scrollDown());

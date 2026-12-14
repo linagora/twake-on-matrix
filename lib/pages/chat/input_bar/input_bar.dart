@@ -120,7 +120,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         'everyone',
       ].any((word) => word.startsWith(query.toLowerCase()));
 
-  static final _commandQuery = RegExp(r'^/([-\w\p{L}]*)$', unicode: true);
+  static final _commandQuery = RegExp(r'^/([^\s/]*)$');
 
   RegExpMatch? _commandMatch() {
     final selection = widget.controller!.selection;
@@ -154,7 +154,7 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         if (engine.matchesText(commandMatch[1]!, command.name, options: opts)) {
           ret.add({
             'type': 'command',
-            'name': command.name,
+            'name': command.invocation,
             'description': command.description.isEmpty
                 ? command.syntax
                 : command.description,

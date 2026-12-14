@@ -53,7 +53,7 @@ class MatrixBotCommandSource implements BotCommandSource {
     for (final Object? entry in entries) {
       if (entry case {'syntax': final String syntax}) {
         final name = syntax.trim().split(RegExp(r'\s+')).first;
-        if (name.isEmpty || name.contains('/')) continue;
+        if (name.isEmpty || name.contains(RegExp('[/{]'))) continue;
         yield BotCommand(
           name: name,
           syntax: syntax,

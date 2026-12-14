@@ -9,4 +9,12 @@ abstract class BotCommand with _$BotCommand {
     required String syntax,
     required String description,
   }) = _BotCommand;
+
+  const BotCommand._();
+
+  String get invocation => syntax
+      .trim()
+      .split(RegExp(r'\s+'))
+      .takeWhile((word) => !word.contains('{'))
+      .join(' ');
 }

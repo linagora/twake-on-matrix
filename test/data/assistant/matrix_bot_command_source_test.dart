@@ -136,6 +136,7 @@ void main() {
         {'syntax': 3},
         {'syntax': '   '},
         {'syntax': '/slash'},
+        {'syntax': '{argument} first'},
         {'syntax': 'a', 'description': 'text'},
         {
           'syntax': 'b',

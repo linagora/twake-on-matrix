@@ -1,3 +1,5 @@
+// ignore_for_file: depend_on_referenced_packages
+
 import 'dart:async';
 import 'dart:io';
 
@@ -12,6 +14,7 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -44,6 +47,18 @@ const _roomId = '!room:example.org';
 const _me = '@alice:example.org';
 const _bot = '@bot_alice:example.org';
 final _cancel = find.textContaining(RegExp(r'^cancel$', caseSensitive: false));
+
+class _HeldPrefsStore extends InMemorySharedPreferencesStore {
+  _HeldPrefsStore() : super.empty();
+
+  final removal = Completer<void>();
+
+  @override
+  Future<bool> remove(String key) async {
+    await removal.future;
+    return super.remove(key);
+  }
+}
 
 class _Client extends Client {
   _Client()
@@ -485,25 +500,82 @@ void main() {
     await leaveTheApp(tester);
   });
 
-  testWidgets(
-    'an edit started while the assistant is looked up does not take the '
-    'command',
-    (tester) async {
-      final lookup = Completer<String?>();
-      assistant = () => lookup.future;
-      await openChat(tester);
-      await send(tester, '/status');
+  testWidgets('a command still goes out when an edit starts while the '
+      'assistant is looked up, and the edit stays', (tester) async {
+    final lookup = Completer<String?>();
+    assistant = () => lookup.future;
+    await openChat(tester);
+    await send(tester, '/status');
 
-      final chat = tester.state<ChatController>(find.byType(Chat));
-      chat.editEventNotifier.value = message(r'$original');
-      lookup.complete(null);
-      await tester.pump(const Duration(seconds: 1));
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.editAction(editEvent: message(r'$original'));
+    lookup.complete(null);
+    await tester.pump(const Duration(seconds: 1));
 
-      expect(room.edits, [null]);
-      expect(chat.editEventNotifier.value?.eventId, r'$original');
-      await leaveTheApp(tester);
-    },
-  );
+    expect(room.events.single['body'], '!status');
+    expect(room.edits, [null]);
+    expect(chat.editEventNotifier.value?.eventId, r'$original');
+    expect(chat.sendController.text, r'$original');
+
+    chat.cancelEditEventAction();
+    expect(chat.sendController.text, isEmpty);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('an edit goes out with its own text when another edit starts '
+      'while the draft is removed', (tester) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.editAction(editEvent: message(r'$first'));
+    chat.sendController.text = 'first, edited';
+
+    await tapSend(tester);
+    chat.editAction(editEvent: message(r'$second'));
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.typed, ['first, edited']);
+    expect(room.edits, [r'$first']);
+    expect(chat.editEventNotifier.value?.eventId, r'$second');
+    expect(chat.sendController.text, r'$second');
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('text typed while the draft is removed stays in the composer', (
+    tester,
+  ) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.sendController.text = 'hello';
+
+    await tapSend(tester);
+    chat.sendController.text = 'next message';
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(room.typed, ['hello']);
+    expect(chat.sendController.text, 'next message');
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a chat closed while the draft is removed still sends its text', (
+    tester,
+  ) async {
+    final store = SharedPreferencesStorePlatform.instance = _HeldPrefsStore();
+    await openChat(tester);
+    tester.state<ChatController>(find.byType(Chat)).sendController.text =
+        'hello';
+
+    await tapSend(tester);
+    await leaveTheApp(tester);
+    store.removal.complete();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(tester.takeException(), isNull);
+    expect(room.typed, ['hello']);
+  });
 
   testWidgets('a reply is closed once its command is sent', (tester) async {
     await openChat(tester);
