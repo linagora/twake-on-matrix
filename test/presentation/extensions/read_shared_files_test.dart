@@ -113,6 +113,50 @@ void main() {
     expect(batch.text, isNull);
   });
 
+  SharedMediaFile missing(String name) =>
+      SharedMediaFile(path: '${dir.path}/$name', type: SharedMediaType.file);
+
+  test('a file that cannot be read does not lose the others: it is shared '
+      'without it and counted as not opened', () async {
+    final batch = await readSharedFiles([
+      readable('a.pdf'),
+      missing('gone.pdf'),
+      readable('c.pdf'),
+    ]);
+
+    expect(batch.files.map((f) => f.name), ['a.pdf', 'c.pdf']);
+    expect(batch.unreadableCount, 1);
+  });
+
+  test(
+    'a file that fails to read adds to the entries typed unreadable',
+    () async {
+      final batch = await readSharedFiles([
+        readable('a.pdf'),
+        unreadable('b.pdf'),
+        missing('gone.pdf'),
+      ]);
+
+      expect(batch.files.map((f) => f.name), ['a.pdf']);
+      expect(batch.unreadableCount, 2);
+    },
+  );
+
+  test(
+    'every file failing: nothing to share, all counted, caption kept',
+    () async {
+      final batch = await readSharedFiles([
+        missing('a.pdf'),
+        missing('b.pdf'),
+        text('caption'),
+      ]);
+
+      expect(batch.files, isEmpty);
+      expect(batch.unreadableCount, 2);
+      expect(batch.text, 'caption');
+    },
+  );
+
   test('on iOS the file is never deleted, even in a folder named like the '
       'Android cache folder of the plugin', () async {
     PlatformInfos.isTestingForIOS = true;

@@ -138,4 +138,26 @@ void main() {
       expect(thumb.existsSync(), isTrue);
     },
   );
+
+  test('a file at the root of the filesystem, with no parent folder name, '
+      'is counted as not opened instead of failing the share', () async {
+    final batch = await readSharedFiles([
+      SharedMediaFile(path: '/x.pdf', type: SharedMediaType.file),
+    ]);
+
+    expect(batch.files, isEmpty);
+    expect(batch.unreadableCount, 1);
+  });
+
+  test('on Android too, a failing file leaves the others shared', () async {
+    final ok = fileIn('Documents', 'ok.pdf', 'fine');
+
+    final batch = await readSharedFiles([
+      entry(ok),
+      SharedMediaFile(path: '${dir.path}/gone.pdf', type: SharedMediaType.file),
+    ]);
+
+    expect(batch.files.map((f) => f.name), ['ok.pdf']);
+    expect(batch.unreadableCount, 1);
+  });
 }

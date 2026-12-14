@@ -26,11 +26,24 @@ Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
   final readable = files.where(
     (entry) => entry.type != SharedMediaType.unreadable,
   );
+  final read = await Future.wait(readable.map(_readOrNull));
+  final opened = read.nonNulls.toList();
   return SharedFilesBatch(
-    files: await Future.wait(readable.map(_readAndDeleteCopy)),
-    unreadableCount: files.length - readable.length,
+    files: opened,
+    unreadableCount: files.length - opened.length,
     text: entries.where((entry) => entry.isLiteral).firstOrNull?.path,
   );
+}
+
+/// Null when the file cannot be read: the others of the share still go.
+Future<MatrixFile?> _readOrNull(SharedMediaFile entry) async {
+  try {
+    return await _readAndDeleteCopy(entry);
+  } on Exception catch (e, stackTrace) {
+    // Not logged with its text: the path names the file of the user.
+    Logs().w('readSharedFiles: ${e.runtimeType}', null, stackTrace);
+    return null;
+  }
 }
 
 /// On Android the plugin copies each shared file in clear into the cache, with
@@ -46,7 +59,9 @@ Future<MatrixFile> _readAndDeleteCopy(SharedMediaFile entry) async {
 
 Future<void> _deleteCopy(String path) async {
   final copy = File(path);
-  final folder = copy.parent.uri.pathSegments.where((s) => s.isNotEmpty).last;
+  final folder = copy.parent.uri.pathSegments
+      .where((segment) => segment.isNotEmpty)
+      .lastOrNull;
   if (folder != ReceiveSharingIntent.androidSharedFilesFolder) return;
   try {
     await copy.delete();
