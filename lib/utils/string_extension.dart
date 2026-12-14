@@ -316,7 +316,9 @@ extension StringCasingExtension on String {
 
   String substringToHighlight(String highlightText, {int prefixLength = 0}) {
     if (prefixLength < 0) return this;
-    final index = toLowerCase().indexOf(highlightText.toLowerCase());
+    final index =
+        _diacriticInsensitiveMatchRanges(highlightText).firstOrNull?.start ??
+        -1;
     if (index > prefixLength) {
       final enterIndex = substring(
         index - prefixLength,
