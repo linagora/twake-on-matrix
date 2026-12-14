@@ -177,6 +177,16 @@ Event _message(
   room: room,
 );
 
+/// A MatrixRTC notification of bob at minute 5: a ring or a call started.
+Event _notification(Room room, String kind, {String sender = _bob}) => Event(
+  type: RtcNotificationContent.eventType,
+  content: {'notification_type': kind, 'm.mentions': {}},
+  eventId: r'$last',
+  senderId: sender,
+  originServerTs: _at(5),
+  room: room,
+);
+
 /// A reply of the thread of [_rootId], sent at minute 5.
 Event _reply(Room room) =>
     _message(room, eventId: r'$reply', relatesTo: _threadRelation(_rootId));
@@ -382,30 +392,58 @@ void _sdkRulesTests() {
     expect(room.hasNewMessagesWithThreads, isFalse);
   });
 
-  test('a ring as last event is not a new message, a call started is', () {
-    when(
-      _client.roomPreviewLastEvents,
-    ).thenReturn({EventTypes.Message, RtcNotificationContent.eventType});
-    Event notification(Room room, String kind) => Event(
-      type: RtcNotificationContent.eventType,
-      content: {'notification_type': kind, 'm.mentions': {}},
-      eventId: r'$last',
-      senderId: _bob,
-      originServerTs: _at(5),
-      room: room,
-    );
+  void previewCalls() => when(
+    _client.roomPreviewLastEvents,
+  ).thenReturn({EventTypes.Message, RtcNotificationContent.eventType});
 
+  test('a ring as last event is not a new message, a call started is', () {
+    previewCalls();
     final ringing = _roomWith(
       receipts: stale(),
-      lastEvent: (room) => notification(room, 'ring'),
+      lastEvent: (room) => _notification(room, 'ring'),
     );
     final started = _roomWith(
       receipts: _staleAnd(_readBefore),
-      lastEvent: (room) => notification(room, 'notification'),
+      lastEvent: (room) => _notification(room, 'notification'),
     );
 
     expect(ringing.hasNewMessagesWithThreads, isFalse);
     expect(started.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an unread message before a ring keeps the room unread', () {
+    previewCalls();
+    final room = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+    _mainMessageAt(room, 3);
+
+    expect(room.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an own ring after an unread message is not a new message', () {
+    previewCalls();
+    final room = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring', sender: _me),
+    );
+    _mainMessageAt(room, 3);
+
+    expect(room.hasNewMessagesWithThreads, isFalse);
+  });
+
+  test('with threads off, a ring of a read room is no new message', () {
+    previewCalls();
+    AppConfig.threadsEnabled = false;
+    final room = _roomWith(
+      receipts: stale(),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+
+    // The SDK reads the type only, not the content.
+    expect(room.hasNewMessages, isTrue);
+    expect(room.hasNewMessagesWithThreads, isFalse);
   });
 
   test('a room without last event has no new message', () {

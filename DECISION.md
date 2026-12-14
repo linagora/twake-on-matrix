@@ -1213,8 +1213,8 @@ offer it to yet.
 
 Twake Space Chat can start a call without ringing: it sends the MatrixRTC
 notification with `notification_type: "notification"` (the legacy
-`m.call.notify` with `notify_type: "notify"`) instead of a ring. Twake Chat
-reads it as the web does:
+`org.matrix.msc4075.call.notify` with `notify_type: "notify"`) instead of a
+ring. Twake Chat reads it as the web does:
 
 - **In the chat**: a call bubble « Bob started a call » (« You started a
   call » for its caller). While someone is in the call it reads « Ongoing »
@@ -1224,7 +1224,9 @@ reads it as the web does:
 - **In the chat list**: the same words are the preview, and the room is
   unread as after a message. It never counts as a missed call.
 - **A ring** still never shows (D12): it is told apart by its content, so it
-  is neither the preview nor makes the room unread.
+  is neither the preview nor makes the room unread; an unread message before
+  it keeps the room unread. With threads off, the app keeps no newest
+  message of its own: a ring as last event reads as no new message.
 
 Deviations from Twake Space Chat: in a channel the web keeps the root of the
 call thread (« Meeting started at 14:32 ») as the only card of the call;

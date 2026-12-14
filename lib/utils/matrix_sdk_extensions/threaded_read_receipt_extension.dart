@@ -44,11 +44,15 @@ extension ThreadedReadReceiptExtension on Room {
   /// room is also unread when its newest main message (seen live) is newer
   /// than the main or unthreaded receipt.
   bool get hasNewMessagesWithThreads {
-    if (!AppConfig.threadsEnabled) return hasNewMessages;
     final last = lastEvent;
-    if (last == null ||
-        !client.roomPreviewLastEvents.contains(last.type) ||
-        CallEventTypes.isRing(last.type, last.content)) {
+    // A ring is no message: only an unread message before it counts.
+    if (last != null && CallEventTypes.isRing(last.type, last.content)) {
+      return AppConfig.threadsEnabled &&
+          last.senderId != client.userID &&
+          _hasUnreadMainMessage;
+    }
+    if (!AppConfig.threadsEnabled) return hasNewMessages;
+    if (last == null || !client.roomPreviewLastEvents.contains(last.type)) {
       return false;
     }
     final rootId = last.threadRootId;
