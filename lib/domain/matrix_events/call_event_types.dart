@@ -25,6 +25,14 @@ abstract final class CallEventTypes {
         _ => false,
       };
 
+  /// A call notification that names other people only: not for [userId].
+  static bool mentionsOnlyOthers(Map<String, Object?> content, String userId) {
+    final mentions = content['m.mentions'];
+    if (mentions is! Map || mentions['room'] == true) return false;
+    final userIds = mentions['user_ids'];
+    return userIds is List && userIds.isNotEmpty && !userIds.contains(userId);
+  }
+
   /// Call signalling and MatrixRTC events, legacy ones included.
   static bool isCallEvent(String type) =>
       type == callMember ||

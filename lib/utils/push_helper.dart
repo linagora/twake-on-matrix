@@ -281,6 +281,10 @@ Future<void> _tryPushHelper(
   }
 
   if (CallEventTypes.isCallStarted(event.type, event.content)) {
+    if (CallEventTypes.mentionsOnlyOthers(event.content, client.userID!)) {
+      Logs().v('Call started for other people only. Do not display.');
+      return;
+    }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
     await _showNotification(
       flutterLocalNotificationsPlugin,

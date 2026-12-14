@@ -69,11 +69,12 @@ void main() {
     String type,
     Map<String, Object?> content, {
     String? eventId,
+    String room = roomId,
   }) => pushHelper(
     PushNotification.fromJson({
       'devices': [],
       'event_id': eventId ?? '\$push${type.hashCode}',
-      'room_id': roomId,
+      'room_id': room,
       'sender': '@alice:example.com',
       'type': type,
       'content': content,
@@ -137,6 +138,45 @@ void main() {
     test('the legacy call.notify reads the same', () async {
       await push(CallEventTypes.callNotify, {'notify_type': 'notify'});
       expect((shown.single as Map)['body'], startedIn());
+    });
+
+    test('a direct chat says only who started it', () async {
+      const dmId = '!direct:example.com';
+      client.rooms.add(
+        Room(id: dmId, client: client, membership: Membership.join),
+      );
+      final direct = client.accountData['m.direct']?.content ?? {};
+      client.accountData['m.direct'] = BasicEvent(
+        type: 'm.direct',
+        content: {
+          ...direct,
+          '@alice:example.com': [dmId],
+        },
+      );
+      await push(RtcNotificationContent.eventType, {
+        'notification_type': 'notification',
+      }, room: dmId);
+      expect((shown.single as Map)['body'], l10n.startedACall('Alice'));
+    });
+
+    test('is not shown when it mentions other people only', () async {
+      await push(RtcNotificationContent.eventType, {
+        'notification_type': 'notification',
+        'm.mentions': {
+          'user_ids': ['@charlie:example.com'],
+        },
+      });
+      expect(shown, isEmpty);
+    });
+
+    test('is shown when it mentions this account', () async {
+      await push(RtcNotificationContent.eventType, {
+        'notification_type': 'notification',
+        'm.mentions': {
+          'user_ids': ['@charlie:example.com', client.userID],
+        },
+      });
+      expect(shown, hasLength(1));
     });
 
     test('a ring is not shown as a started call', () async {

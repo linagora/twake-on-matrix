@@ -54,7 +54,7 @@ private enum RoomEncryption {
     case clear, encrypted, unknown
 }
 
-/// `hidden`: a ring that no longer rings for the receiver, nothing shows.
+/// `hidden`: a ring that no longer rings for the receiver, or a call start naming other people only: nothing shows.
 enum HTTPNotification {
     case item(HTTPNotificationItem)
     case hidden
@@ -79,6 +79,7 @@ struct NSEHTTPSession: MediaProviderProtocol {
             return nil
         }
         if CallRing.isCallStart(event) {
+            guard CallRing.isCallStart(event, for: credentials.userId) else { return .hidden }
             return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender))
         }
         if CallRing.isRingType(event["type"] as? String) {

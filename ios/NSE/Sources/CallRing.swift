@@ -36,6 +36,12 @@ struct CallRing: Equatable {
         return content[key] as? String == callStartValues[type]
     }
 
+    /// A call start the receiver is meant to see: not one naming other people only.
+    static func isCallStart(_ event: [String: Any], for receiverID: String) -> Bool {
+        guard isCallStart(event), let content = event["content"] as? [String: Any] else { return false }
+        return !mentionsOnlyOthers(content, receiverID: receiverID)
+    }
+
     /// nil when the event does not ring the receiver: not a ring, their own, lapsed, or naming other people only.
     init?(event: [String: Any], receiverID: String, now: Date = Date()) {
         guard let type = event["type"] as? String,

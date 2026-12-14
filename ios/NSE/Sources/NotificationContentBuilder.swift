@@ -84,8 +84,7 @@ struct NotificationContentBuilder {
            case .messageLike(content: .rtcNotification(notificationType: .ring, expirationTs: _, callIntent: _)) = try? event.content() {
             return try await processCallRing(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
         }
-        if case .timeline(let event) = notificationItem.event,
-           case .messageLike(content: .rtcNotification(notificationType: .notification, expirationTs: _, callIntent: _)) = try? event.content() {
+        if notificationItem.callStartEvent != nil {
             return try await processCallStart(notificationItem: notificationItem, roomName: notificationItem.roomDisplayName, mediaProvider: mediaProvider)
         }
         // Encrypted rooms never show content, even when the extension could decrypt it.
