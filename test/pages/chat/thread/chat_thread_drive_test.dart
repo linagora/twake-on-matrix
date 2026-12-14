@@ -442,9 +442,7 @@ class _Screen {
       ...activeAccountOverrides(client),
       ...threadOverrides,
       ..._driveOverrides(),
-      scheduledMessageSourceProvider.overrideWithValue(
-        FakeScheduledMessageSource(),
-      ),
+      ..._scheduleOverrides(),
     ],
     child: provider.Provider<MatrixState>.value(
       value: _FakeMatrixState(client),
@@ -463,6 +461,12 @@ class _Screen {
       ),
     ),
   );
+
+  List<Override> _scheduleOverrides() => [
+    scheduledMessageSourceProvider.overrideWithValue(
+      FakeScheduledMessageSource(),
+    ),
+  ];
 
   List<Override> _driveOverrides() => [
     driveConfigProvider.overrideWithValue(
