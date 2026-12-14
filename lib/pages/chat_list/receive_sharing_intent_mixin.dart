@@ -34,8 +34,9 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   /// Completer to ensure setupSharingIntentStreams completes before
   /// processCachedSharingIntents processes the cached values.
-  /// Prevents race condition when app is opened from terminated state.
-  Completer<void>? _setupCompleter;
+  /// It exists before the setup starts: at a cold start the chat list may be
+  /// ready first, and must still wait for the initial share.
+  final _setupCompleter = Completer<void>();
 
   bool _intentOpenApp(String text) {
     return text.contains('twake.chat://openApp');
@@ -140,9 +141,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// and processCachedSharingIntents() is called before initial intents are cached.
   Future<void> setupSharingIntentStreams() async {
     if (!PlatformInfos.isMobile) return;
-
-    // Initialize completer to coordinate with processCachedSharingIntents
-    _setupCompleter = Completer<void>();
 
     Logs().d(
       'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setting up streams and caching initial values',
@@ -252,8 +250,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
     } finally {
       // Complete the setup completer to signal processCachedSharingIntents can proceed
-      if (_setupCompleter != null && !_setupCompleter!.isCompleted) {
-        _setupCompleter!.complete();
+      if (!_setupCompleter.isCompleted) {
+        _setupCompleter.complete();
         Logs().d(
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setup complete, completer signaled',
         );
@@ -271,15 +269,11 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     if (!PlatformInfos.isMobile) return;
 
     // Wait for setup to complete before processing cached values
-    if (_setupCompleter == null) {
-      Logs().d(
-        'ReceiveSharingIntentMixin::processCachedSharingIntents: No setup completer, skipping wait',
-      );
-    } else if (!_setupCompleter!.isCompleted) {
+    if (!_setupCompleter.isCompleted) {
       Logs().d(
         'ReceiveSharingIntentMixin::processCachedSharingIntents: Waiting for setup to complete',
       );
-      await _setupCompleter!.future;
+      await _setupCompleter.future;
     }
 
     Logs().d(
