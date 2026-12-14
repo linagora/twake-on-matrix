@@ -201,7 +201,6 @@ class CallRingTracker {
     return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
   }
 
-  /// A ring rings the whole room unless it names other people only.
   static bool _isRing(Event event) {
     final key = event.type == CallEventTypes.callNotify
         ? 'notify_type'
