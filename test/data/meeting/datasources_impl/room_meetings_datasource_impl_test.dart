@@ -168,31 +168,6 @@ Future<_SlowRoom> _slowRoom(Future<void> Function() load) async {
   return room;
 }
 
-class _RateLimitedRoom extends Room {
-  _RateLimitedRoom(Client client, {required this.retryAfterHeader})
-    : super(id: teamRoomId, client: client, membership: Membership.join) {
-    setState(_encryption());
-    setState(_link('a', const {'event_id': _pointedId}));
-  }
-
-  final String retryAfterHeader;
-  var refusing = true;
-  var lookups = 0;
-
-  @override
-  Future<Event?> getEventById(String eventID) async {
-    lookups++;
-    if (!refusing) return Event.fromJson(_message(), this);
-    throw MatrixException(
-      http.Response(
-        jsonEncode({'errcode': 'M_LIMIT_EXCEEDED', 'error': 'Too many'}),
-        429,
-        headers: {'retry-after': retryAfterHeader},
-      ),
-    );
-  }
-}
-
 class _RefusingHomeserver extends RecordingHomeserver {
   _RefusingHomeserver(this._status, this._error);
 
@@ -687,43 +662,21 @@ void main() {
     expect(watch.shown?.title, 'Roadmap review');
   });
 
-  test('waits the delay of the Retry-After header of a rate limit', () async {
+  test('waits the delay in the body of a rate limit', () async {
     var now = _start;
-    final account = await _open(const []);
-    final room = _RateLimitedRoom(account, retryAfterHeader: '300');
-    account.rooms.add(room);
-    final watch = _Watch(account, clock: () => now, random: _Jitter());
-    addTearDown(watch.close);
-    await pumpEventQueue();
+    final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
+      ..answer(_lookups, _message());
+    final watch = await _watch(server, clock: () => now);
 
     now = now.add(const Duration(minutes: 4));
     await watch.receiveKeys();
-    expect(room.lookups, 1);
+    expect(server.callsTo(_lookups), hasLength(1));
 
-    room.refusing = false;
+    server.refusing = false;
     now = now.add(const Duration(minutes: 2));
     await watch.receiveKeys();
     expect(watch.shown?.title, 'Roadmap review');
   });
-
-  test(
-    'waits the delay in the body of a rate limit without a header',
-    () async {
-      var now = _start;
-      final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
-        ..answer(_lookups, _message());
-      final watch = await _watch(server, clock: () => now);
-
-      now = now.add(const Duration(minutes: 4));
-      await watch.receiveKeys();
-      expect(server.callsTo(_lookups), hasLength(1));
-
-      server.refusing = false;
-      now = now.add(const Duration(minutes: 2));
-      await watch.receiveKeys();
-      expect(watch.shown?.title, 'Roadmap review');
-    },
-  );
 
   test('asks for no other card while the server is rate limited', () async {
     final server = _rateLimited(const Duration(minutes: 5).inMilliseconds);

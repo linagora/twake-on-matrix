@@ -245,10 +245,6 @@ class _RoomMeetingsWatch {
       (0.5 + _random.nextDouble() / 2);
 
   Duration? _serverDelayOf(MatrixException error) {
-    final seconds = int.tryParse(
-      error.response?.headers['retry-after']?.trim() ?? '',
-    );
-    if (seconds != null && seconds >= 0) return Duration(seconds: seconds);
     final millis = error.retryAfterMs;
     return millis == null || millis < 0 ? null : Duration(milliseconds: millis);
   }
