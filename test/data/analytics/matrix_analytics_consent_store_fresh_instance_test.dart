@@ -46,14 +46,45 @@ void main() {
     },
   );
 
-  test('a No that failed to write is not read: the cached yes is', () async {
+  test('a No that failed to write is still read as no', () async {
     account.writeFailure = Exception('offline');
     await expectLater(
       writer.write(answer(granted: false, at: noAt)),
       throwsException,
     );
 
-    expect(await readByNewStore(), isTrue);
+    expect(await readByNewStore(), isFalse);
+  });
+
+  test(
+    'a Yes that failed to write after a refused No: the no is read',
+    () async {
+      account.writeFailure = Exception('offline');
+      await expectLater(
+        writer.write(answer(granted: false, at: noAt)),
+        throwsException,
+      );
+      await expectLater(
+        writer.write(
+          answer(granted: true, at: noAt.add(const Duration(minutes: 1))),
+        ),
+        throwsException,
+      );
+
+      expect(await readByNewStore(), isFalse);
+    },
+  );
+
+  test('a Retry that saves the refused No keeps it read as no', () async {
+    account.writeFailure = Exception('offline');
+    await expectLater(
+      writer.write(answer(granted: false, at: noAt)),
+      throwsException,
+    );
+    account.writeFailure = null;
+    await writer.write(answer(granted: false, at: noAt));
+
+    expect(await readByNewStore(), isFalse);
   });
 
   test('a later Yes written is read as yes', () async {
