@@ -76,6 +76,20 @@ void _menuTests(FakeScheduledMessageSource Function() source) {
     expect(_enabled(tester), ['Cancel']);
   });
 
+  testWidgets('a tap beside the menu closes it and asks the server nothing', (
+    tester,
+  ) async {
+    await pumpView(tester, source());
+    await _longPress(tester, 'text a');
+    source().calls.clear();
+
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PullDownMenuItem), findsNothing);
+    expect(source().calls, isEmpty);
+  });
+
   testWidgets('every action is disabled while one runs', (tester) async {
     source().actionGate = Completer<void>();
     await pumpView(tester, source());
@@ -304,6 +318,22 @@ void _changeTimeTests(FakeScheduledMessageSource Function() source) {
 
     expect(source().calls, ['again a null', 'cancel a', 'list $roomId']);
     expect(source().rescheduledAt, [DateTime(2026, 6, 20, 10)]);
+  });
+
+  testWidgets('Change time closed without a time asks the server nothing', (
+    tester,
+  ) async {
+    await pumpView(tester, source());
+    await _longPress(tester, 'text a');
+    await _pick(tester, 'Change time');
+    source().calls.clear();
+
+    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DatePickerDialog), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(source().calls, isEmpty);
   });
 
   for (final (error, text) in [

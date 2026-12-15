@@ -5,24 +5,29 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
 
+Future<void> _pumpApp(WidgetTester tester, Widget home) => tester.pumpWidget(
+  MaterialApp(
+    localizationsDelegates: L10n.localizationsDelegates,
+    supportedLocales: L10n.supportedLocales,
+    home: home,
+  ),
+);
+
 void main() {
   for (final blank in ['', '   ']) {
     testWidgets('Save is off and asks nothing while the text is "$blank"', (
       tester,
     ) async {
       final saved = <String>[];
-      await tester.pumpWidget(
-        MaterialApp(
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: ScheduledMessageEditDialog(
-              initialText: 'later',
-              onSave: (text) async {
-                saved.add(text);
-                return null;
-              },
-            ),
+      await _pumpApp(
+        tester,
+        Scaffold(
+          body: ScheduledMessageEditDialog(
+            initialText: 'later',
+            onSave: (text) async {
+              saved.add(text);
+              return null;
+            },
           ),
         ),
       );
@@ -46,15 +51,12 @@ void main() {
     tester,
   ) async {
     final answer = Completer<String?>();
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: ScheduledMessageEditDialog(
-            initialText: 'later',
-            onSave: (_) => answer.future,
-          ),
+    await _pumpApp(
+      tester,
+      Scaffold(
+        body: ScheduledMessageEditDialog(
+          initialText: 'later',
+          onSave: (_) => answer.future,
         ),
       ),
     );
@@ -72,21 +74,18 @@ void main() {
   testWidgets('Save that throws surfaces the error and unlocks the dialog', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Builder(
-          builder: (context) => TextButton(
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (_) => ScheduledMessageEditDialog(
-                initialText: 'later',
-                onSave: (_) async => throw StateError('boom'),
-              ),
+    await _pumpApp(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (_) => ScheduledMessageEditDialog(
+              initialText: 'later',
+              onSave: (_) async => throw StateError('boom'),
             ),
-            child: const Text('open'),
           ),
+          child: const Text('open'),
         ),
       ),
     );
