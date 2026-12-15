@@ -99,6 +99,12 @@ Future<List<RoomMeeting>> _read(ThreadAccount account) =>
 
 const _lookups = ServerRoute.get('rooms/$teamRoomId/event/');
 
+const _leaveSync = <String, Object?>{
+  'rooms': {
+    'leave': {teamRoomId: <String, Object?>{}},
+  },
+};
+
 const _redactionSync = <String, Object?>{
   'rooms': {
     'join': {
@@ -601,6 +607,63 @@ void main() {
     expect(watch.shown?.title, 'Roadmap review');
   });
 
+  group('while a card is looked up', () {
+    late RecordingHomeserver server;
+    late ThreadAccount account;
+    late Future<List<List<RoomMeeting>>> emissions;
+
+    setUp(() async {
+      server = RecordingHomeserver()
+        ..answer(_lookups, _message())
+        ..hold(_lookups);
+      account = await _openLinked(server);
+      emissions = RoomMeetingsDatasourceImpl(
+        account,
+      ).watchRoomMeetings(teamRoomId).take(2).toList();
+      await pumpEventQueue();
+    });
+
+    test('reads again when a meeting is linked', () async {
+      await account.receiveSync(_linkSync('b', _card('Two')));
+      server.release(_lookups);
+
+      expect((await emissions).last, hasLength(2));
+    });
+
+    test('reads again when a room key arrives', () async {
+      account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+      server.release(_lookups);
+
+      expect(await emissions, hasLength(2));
+    });
+
+    test('empties the list when the user is removed from the room', () async {
+      await account.receiveSync(_leaveSync);
+      server.release(_lookups);
+
+      expect((await emissions).last, isEmpty);
+    });
+  });
+
+  test('gives no meeting without an account', () async {
+    expect(
+      await const RoomMeetingsDatasourceImpl(
+        null,
+      ).watchRoomMeetings(teamRoomId).toList(),
+      isEmpty,
+    );
+  });
+
+  test('reads the meetings of a room that fails to load', () async {
+    final room = await _slowRoom(() async => throw Exception('unreadable'));
+
+    final result = await RoomMeetingsDatasourceImpl(
+      room.client,
+    ).watchRoomMeetings(teamRoomId).first;
+
+    expect(result.single.meeting?.title, 'Roadmap review');
+  });
+
   test('empties the list when the user is removed from the room', () async {
     final account = await _open([_link('a', _card())]);
     final emissions = RoomMeetingsDatasourceImpl(
@@ -608,11 +671,7 @@ void main() {
     ).watchRoomMeetings(teamRoomId).take(2).toList();
     await pumpEventQueue();
 
-    await account.receiveSync({
-      'rooms': {
-        'leave': {teamRoomId: <String, Object?>{}},
-      },
-    });
+    await account.receiveSync(_leaveSync);
 
     final result = await emissions;
     expect(result.first, hasLength(1));
