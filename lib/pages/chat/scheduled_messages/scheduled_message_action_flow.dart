@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/chat/schedule/schedule_message_picker.dart';
 import 'package:twake_chat/pages/chat/schedule/scheduled_message_error_text.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_message_action.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_menu.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -89,12 +90,16 @@ class ScheduledMessageActionFlow {
           if (text == message.text) return null;
           if (!isActiveAccount()) return l10n.scheduleErrorGeneric;
           try {
-            await actions.reschedule(
+            final result = await actions.reschedule(
               message,
               sendAt: message.sendAt,
               text: text,
             );
-            return null;
+            return switch (result) {
+              ScheduledMessageActionResult.done => null,
+              ScheduledMessageActionResult.ignoredWhileBusy =>
+                l10n.scheduleErrorGeneric,
+            };
           } on ScheduledMessageTimeInPast {
             return l10n.scheduledAlreadyGone;
           } on ScheduledMessageException catch (error) {

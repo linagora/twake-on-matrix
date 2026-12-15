@@ -15,17 +15,17 @@ class ScheduledMessageActionsController
   ScheduledMessageActionsState build(String roomId) =>
       const ScheduledMessageActionsState();
 
-  Future<void> cancel(ScheduledMessage message) {
+  Future<ScheduledMessageActionResult> cancel(ScheduledMessage message) {
     final useCase = ref.read(cancelScheduledMessageUseCaseProvider);
     return _run(() => useCase.execute(message.id));
   }
 
-  Future<void> sendNow(ScheduledMessage message) {
+  Future<ScheduledMessageActionResult> sendNow(ScheduledMessage message) {
     final useCase = ref.read(sendScheduledMessageNowUseCaseProvider);
     return _run(() => useCase.execute(message));
   }
 
-  Future<void> reschedule(
+  Future<ScheduledMessageActionResult> reschedule(
     ScheduledMessage message, {
     required DateTime sendAt,
     String? text,
@@ -34,8 +34,10 @@ class ScheduledMessageActionsController
     return _run(() => useCase.execute(message, sendAt: sendAt, text: text));
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    if (state.isBusy) return;
+  Future<ScheduledMessageActionResult> _run(
+    Future<void> Function() action,
+  ) async {
+    if (state.isBusy) return ScheduledMessageActionResult.ignoredWhileBusy;
     state = state.copyWith(isBusy: true);
     final link = ref.keepAlive();
     try {
@@ -48,6 +50,7 @@ class ScheduledMessageActionsController
         link.close();
       }
     }
+    return ScheduledMessageActionResult.done;
   }
 
   Future<void> _readAgain() async {

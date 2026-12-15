@@ -8,3 +8,5 @@ abstract class ScheduledMessageActionsState
   const factory ScheduledMessageActionsState({@Default(false) bool isBusy}) =
       _ScheduledMessageActionsState;
 }
+
+enum ScheduledMessageActionResult { done, ignoredWhileBusy }

@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
@@ -29,6 +32,7 @@ void main() {
   _editTests(() => source);
   _changeTimeTests(() => source);
   _editRefusalTests(() => source);
+  _editWhileBusyTests(() => source);
 }
 
 Future<void> _longPress(WidgetTester tester, String text) async {
@@ -205,6 +209,37 @@ void _editTests(FakeScheduledMessageSource Function() source) {
     await tester.pumpAndSettle();
 
     expect(source().calls, isEmpty);
+  });
+}
+
+void _editWhileBusyTests(FakeScheduledMessageSource Function() source) {
+  testWidgets('an Edit saved while another action runs keeps the dialog and '
+      'says it was not saved', (tester) async {
+    await pumpView(tester, source());
+    await _longPress(tester, 'text a');
+    await _pick(tester, 'Edit');
+    await tester.enterText(find.byType(TextField), 'changed');
+    await tester.pump();
+    source().actionGate = Completer<void>();
+    final running =
+        ProviderScope.containerOf(
+              tester.element(
+                find.byType(ScheduledMessagesView, skipOffstage: false),
+              ),
+            )
+            .read(scheduledMessageActionsControllerProvider(roomId).notifier)
+            .cancel(scheduledMessage('b'));
+    source().calls.clear();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(TextField, 'changed'), findsOneWidget);
+    expect(find.text(_generic), findsOneWidget);
+    expect(source().calls, isEmpty);
+    source().actionGate!.complete();
+    await running;
+    await tester.pumpAndSettle();
   });
 }
 

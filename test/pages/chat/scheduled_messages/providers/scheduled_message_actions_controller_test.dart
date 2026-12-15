@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 
 import '../../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 
@@ -34,10 +35,13 @@ void main() {
     final actions = container.read(busy.notifier);
 
     final first = actions.cancel(message);
-    await actions.sendNow(message);
+    expect(
+      await actions.sendNow(message),
+      ScheduledMessageActionResult.ignoredWhileBusy,
+    );
     expect(container.read(busy).isBusy, isTrue);
     source.actionGate!.complete();
-    await first;
+    expect(await first, ScheduledMessageActionResult.done);
 
     expect(source.calls, ['cancel a', 'list $_roomId']);
     expect(container.read(busy).isBusy, isFalse);
