@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.dart';
@@ -157,6 +159,66 @@ Future<_SlowRoom> _slowRoom(Future<void> Function() load) async {
   final room = _SlowRoom(account, load);
   account.rooms.add(room);
   return room;
+}
+
+class _RefusingHomeserver extends RecordingHomeserver {
+  _RefusingHomeserver(this._status, this._error);
+
+  final int _status;
+  final Map<String, Object?> _error;
+  var refusing = true;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final call = ServerCall(request);
+    if (!refusing || !call.hits(_lookups)) return super.send(request);
+    calls.add(call);
+    return http.StreamedResponse(
+      Stream.value(utf8.encode(jsonEncode(_error))),
+      _status,
+      headers: {'content-type': 'application/json'},
+    );
+  }
+}
+
+_RefusingHomeserver _rateLimited(int retryAfterMs) => _RefusingHomeserver(429, {
+  'errcode': 'M_LIMIT_EXCEEDED',
+  'error': 'Too many requests',
+  'retry_after_ms': retryAfterMs,
+});
+
+class _Watch {
+  _Watch(this.account, {required DateTime Function() clock}) {
+    _subscription = RoomMeetingsDatasourceImpl(
+      account,
+      clock: clock,
+    ).watchRoomMeetings(teamRoomId).listen(emissions.add);
+  }
+
+  final ThreadAccount account;
+  final emissions = <List<RoomMeeting>>[];
+  late final StreamSubscription<List<RoomMeeting>> _subscription;
+
+  Meeting? get shown => emissions.last.single.meeting;
+
+  Future<void> receiveKeys([int count = 1]) async {
+    for (var i = 0; i < count; i++) {
+      account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session$i');
+      await pumpEventQueue();
+    }
+  }
+
+  Future<void> close() => _subscription.cancel();
+}
+
+Future<_Watch> _watch(
+  RecordingHomeserver server, {
+  DateTime Function() clock = DateTime.now,
+}) async {
+  final watch = _Watch(await _openLinked(server), clock: clock);
+  await pumpEventQueue();
+  addTearDown(watch.close);
+  return watch;
 }
 
 void main() {
@@ -468,6 +530,75 @@ void main() {
 
     final result = await emissions;
     expect(result.map((list) => list.single.meeting), everyElement(isNull));
+  });
+
+  group('asks the server once while room keys arrive, for', () {
+    final servers = <String, RecordingHomeserver Function()>{
+      'a missing event': () =>
+          RecordingHomeserver()..fail(_lookups, ServerError.notFound),
+      'a server that is down': () =>
+          RecordingHomeserver()..fail(_lookups, ServerError.down),
+      'a rate limited server': () => _rateLimited(1000),
+      'a session logged out by the server': () => _RefusingHomeserver(401, {
+        'errcode': 'M_UNKNOWN_TOKEN',
+        'error': 'Soft logged out',
+        'soft_logout': true,
+      }),
+      'an event without a card': () => RecordingHomeserver()
+        ..answer(
+          _lookups,
+          _message(content: {'msgtype': 'm.text', 'body': 'hello'}),
+        ),
+      'an event it cannot decrypt': () => RecordingHomeserver()
+        ..answer(
+          _lookups,
+          _message(
+            type: EventTypes.Encrypted,
+            content: {'algorithm': 'm.megolm.v1.aes-sha2', 'ciphertext': 'x'},
+          ),
+        ),
+    };
+    for (final MapEntry(key: name, value: server) in servers.entries) {
+      test(name, () async {
+        final homeserver = server();
+        final watch = await _watch(homeserver);
+
+        await watch.receiveKeys(5);
+
+        expect(homeserver.callsTo(_lookups), hasLength(1));
+        expect(watch.shown, isNull);
+      });
+    }
+  });
+
+  test('shows the card once the server is back', () async {
+    var now = DateTime.utc(2026, 12, 15);
+    final server = RecordingHomeserver()..fail(_lookups, ServerError.down);
+    final watch = await _watch(server, clock: () => now);
+
+    server
+      ..recover(_lookups)
+      ..answer(_lookups, _message());
+    now = now.add(const Duration(minutes: 1));
+    await watch.receiveKeys();
+
+    expect(watch.shown?.title, 'Roadmap review');
+  });
+
+  test('waits the delay a rate limited server asks for', () async {
+    var now = DateTime.utc(2026, 12, 15);
+    final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
+      ..answer(_lookups, _message());
+    final watch = await _watch(server, clock: () => now);
+
+    now = now.add(const Duration(minutes: 4));
+    await watch.receiveKeys();
+    expect(server.callsTo(_lookups), hasLength(1));
+
+    server.refusing = false;
+    now = now.add(const Duration(minutes: 2));
+    await watch.receiveKeys();
+    expect(watch.shown?.title, 'Roadmap review');
   });
 
   test('empties the list when the user is removed from the room', () async {
