@@ -50,18 +50,27 @@ class MatrixOwnPresenceSource
     if (userId == null || !_client.isLogged()) return;
     final isOn = _client.allPushNotificationsMuted;
     final published = await _publishedField(userId);
-    if (published == _PublishedField.unknown || !_client.isLogged()) return;
-    if (published == _PublishedField.unsupported) {
-      if (isOn) await _writePresence(userId);
-      return;
-    }
-    if ((published == _PublishedField.on) == isOn) {
-      if (_owesPresence) await _writePresence(userId);
-      return;
-    }
-    await _writeField(userId, isOn: isOn);
-    await _writePresence(userId);
+    if (!_client.isLogged()) return;
+    final fieldDiffers = _fieldDiffers(published, isOn: isOn);
+    final presenceNeeded = _presenceNeeded(published, isOn: isOn);
+    if (fieldDiffers) await _writeField(userId, isOn: isOn);
+    if (presenceNeeded) await _writePresence(userId);
   }
+
+  bool _fieldDiffers(_PublishedField published, {required bool isOn}) =>
+      switch (published) {
+        _PublishedField.on => !isOn,
+        _PublishedField.off => isOn,
+        _PublishedField.unsupported || _PublishedField.unknown => false,
+      };
+
+  bool _presenceNeeded(_PublishedField published, {required bool isOn}) =>
+      switch (published) {
+        _PublishedField.unknown => false,
+        _PublishedField.unsupported => isOn,
+        _PublishedField.on || _PublishedField.off =>
+          _owesPresence || _fieldDiffers(published, isOn: isOn),
+      };
 
   Future<_PublishedField> _publishedField(String userId) async {
     try {
