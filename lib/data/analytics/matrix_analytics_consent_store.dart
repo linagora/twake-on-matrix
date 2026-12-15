@@ -50,23 +50,13 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
   Future<void> write(AnalyticsConsent consent) async {
     final previousNo = _unsyncedNo[_client];
     if (!consent.granted) _unsyncedNo[_client] = consent;
-    try {
-      await _client.setAccountData(
-        _client.userID!,
-        analyticsConsentAccountDataType,
-        {
-          'granted': consent.granted,
-          'at': consent.at.toUtc().toIso8601String(),
-        },
-      );
-    } catch (_) {
-      _replaceNo(consent, previousNo);
-      rethrow;
+    await _client.setAccountData(
+      _client.userID!,
+      analyticsConsentAccountDataType,
+      {'granted': consent.granted, 'at': consent.at.toUtc().toIso8601String()},
+    );
+    if (consent.granted && identical(_unsyncedNo[_client], previousNo)) {
+      _unsyncedNo[_client] = null;
     }
-    if (consent.granted) _replaceNo(previousNo, null);
-  }
-
-  void _replaceNo(AnalyticsConsent? from, AnalyticsConsent? to) {
-    if (identical(_unsyncedNo[_client], from)) _unsyncedNo[_client] = to;
   }
 }
