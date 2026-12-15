@@ -375,28 +375,36 @@ class _RoomMeetingsWatch {
 
   void _lookUpFailed(String eventId, [Exception? error]) {
     final count = (_failedLookups[eventId]?.count ?? 0) + 1;
-    final backoff = _backoff(count);
-    final rateLimited =
-        error is MatrixException && error.error == MatrixError.M_LIMIT_EXCEEDED;
-    final serverDelay = rateLimited ? _serverDelayOf(error) : null;
+    final rateLimit = _rateLimitOf(error);
     final retryAt = _clock().add(
-      serverDelay != null && serverDelay > backoff ? serverDelay : backoff,
+      _longestOf(_backoff(count), _serverDelayOf(rateLimit)),
     );
     _failedLookups[eventId] = (count: count, retryAt: retryAt);
-    final rateLimitedUntil = _rateLimitedUntil;
-    if (rateLimited &&
-        (rateLimitedUntil == null || retryAt.isAfter(rateLimitedUntil))) {
+    if (rateLimit != null && _extendsRateLimit(retryAt)) {
       _rateLimitedUntil = retryAt;
     }
   }
+
+  MatrixException? _rateLimitOf(Exception? error) =>
+      error is MatrixException && error.error == MatrixError.M_LIMIT_EXCEEDED
+      ? error
+      : null;
+
+  bool _extendsRateLimit(DateTime retryAt) {
+    final rateLimitedUntil = _rateLimitedUntil;
+    return rateLimitedUntil == null || retryAt.isAfter(rateLimitedUntil);
+  }
+
+  Duration _longestOf(Duration backoff, Duration? serverDelay) =>
+      serverDelay != null && serverDelay > backoff ? serverDelay : backoff;
 
   Duration _backoff(int failures) =>
       _firstRetryDelay *
       (1 << (failures - 1)) *
       (0.5 + _random.nextDouble() / 2);
 
-  Duration? _serverDelayOf(MatrixException error) {
-    final millis = error.retryAfterMs;
+  Duration? _serverDelayOf(MatrixException? rateLimit) {
+    final millis = rateLimit?.retryAfterMs;
     return millis == null ? null : Duration(milliseconds: millis);
   }
 
