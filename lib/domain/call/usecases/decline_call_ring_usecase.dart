@@ -7,8 +7,6 @@ class DeclineCallRingUseCase {
   final CallRepository _repository;
 
   Future<void> execute(CallRing ring) async {
-    // As for a join: a ring declined while the app opens comes before the
-    // rooms are read, and its room would look absent.
     await _repository.waitForRooms();
     await _repository.declineRing(ring);
   }

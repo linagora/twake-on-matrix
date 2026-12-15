@@ -81,7 +81,6 @@ class FakeCallRepository implements CallRepository {
   @override
   Stream<void> watchRoomEncrypted(CallRoom room) => encryptions.stream;
 
-  /// The rooms are read only once this completes.
   Completer<void>? roomsGate;
 
   @override
