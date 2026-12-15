@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:math';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/data/presence/datasources_impl/presence_datasource_impl.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 
@@ -71,7 +74,20 @@ class _FakeClient extends Fake implements Client {
   }
 }
 
+class _NoJitter implements Random {
+  @override
+  double nextDouble() => 0;
+
+  @override
+  bool nextBool() => false;
+
+  @override
+  int nextInt(int max) => 0;
+}
+
 const _alice = '@alice:server';
+const _firstRecheck = Duration(seconds: 30);
+final _start = DateTime(2026, 12, 15);
 const _field = 'app.twake.chat.do_not_disturb';
 
 MatrixException _matrixError(String errcode) =>
@@ -102,7 +118,6 @@ void main() {
   }) async {
     final subscription = (datasource ??= PresenceDatasourceImpl(
       client,
-      recheckEvery: const Duration(milliseconds: 40),
     )).watchPresence(_alice, readFromServer: readFromServer).listen(values.add);
     addTearDown(subscription.cancel);
     await pumpEventQueue();
@@ -360,126 +375,216 @@ void main() {
   });
 
   group('Do not disturb read again', () {
-    Future<void> wait() =>
-        Future<void>.delayed(const Duration(milliseconds: 120));
+    StreamSubscription<PersonPresence?> watchAt(
+      FakeAsync async, {
+      bool readFromServer = true,
+    }) {
+      final subscription =
+          (datasource ??= PresenceDatasourceImpl(
+                client,
+                doNotDisturbReader: DoNotDisturbReader(
+                  client,
+                  now: async.getClock(_start).now,
+                  random: _NoJitter(),
+                ),
+              ))
+              .watchPresence(_alice, readFromServer: readFromServer)
+              .listen(values.add);
+      async.flushMicrotasks();
+      return subscription;
+    }
 
-    test('shows the moon once the field is set after the first read', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      await watch();
+    test('shows the moon once the field is set after the first read', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        watchAt(async);
 
-      client.doNotDisturbField = true;
-      await wait();
+        client.doNotDisturbField = true;
+        async.elapse(_firstRecheck);
 
-      expect(values.map((presence) => presence?.status), [
-        PresenceStatus.away,
-        PresenceStatus.doNotDisturb,
-      ]);
+        expect(values.map((presence) => presence?.status), [
+          PresenceStatus.away,
+          PresenceStatus.doNotDisturb,
+        ]);
+      });
     });
 
-    test('reads again after a failed read', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      client.profileError = Exception('no network');
-      await watch();
+    test('reads again after a failed read', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.profileError = Exception('no network');
+        watchAt(async);
 
-      client.profileError = null;
-      client.doNotDisturbField = true;
-      await wait();
+        client.profileError = null;
+        client.doNotDisturbField = true;
+        async.elapse(_firstRecheck);
 
-      expect(values.last?.status, PresenceStatus.doNotDisturb);
+        expect(values.last?.status, PresenceStatus.doNotDisturb);
+      });
     });
 
-    test('shows away again once a set field is cleared', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      client.doNotDisturbField = true;
-      await watch();
+    test('shows away again once a set field is cleared', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = true;
+        watchAt(async);
 
-      client.doNotDisturbField = null;
-      await wait();
+        client.doNotDisturbField = null;
+        async.elapse(_firstRecheck);
 
-      expect(values.last?.status, PresenceStatus.away);
+        expect(values.last?.status, PresenceStatus.away);
+      });
     });
 
-    test('a refresh does not take the answer of an older read', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      client.doNotDisturbField = true;
-      client.profileGate = Completer<void>();
-      await watch();
+    test('keeps the moon when a read fails', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = true;
+        watchAt(async);
 
-      client.doNotDisturbField = null;
-      client.onPresenceChanged.add(_presence(PresenceType.unavailable));
-      await pumpEventQueue();
-      client.profileGate!.complete();
-      await wait();
+        client.profileError = TimeoutException('no answer');
+        async.elapse(_firstRecheck);
 
-      expect(values.last?.status, PresenceStatus.away);
+        expect(client.profileReads, hasLength(2));
+        expect(values.map((presence) => presence?.status), [
+          PresenceStatus.away,
+          PresenceStatus.doNotDisturb,
+        ]);
+      });
     });
 
-    test('stops reading when it is cancelled during a read', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      client.profileGate = Completer<void>();
-      final subscription = await watch();
-      await subscription.cancel();
+    test('waits longer between each read', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        watchAt(async);
 
-      client.profileGate!.complete();
-      await wait();
-      final reads = client.profileReads.length;
-      await wait();
-
-      expect(client.profileReads, hasLength(reads));
+        async.elapse(_firstRecheck);
+        expect(client.profileReads, hasLength(2));
+        async.elapse(_firstRecheck * 2 - const Duration(seconds: 1));
+        expect(client.profileReads, hasLength(2));
+        async.elapse(const Duration(seconds: 1));
+        expect(client.profileReads, hasLength(3));
+      });
     });
 
-    test('gives up after a few reads', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      await watch();
+    test('keeps the moon and waits out a rate limit', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = true;
+        watchAt(async);
 
-      await Future<void>.delayed(const Duration(milliseconds: 800));
+        client.profileError = MatrixException.fromJson({
+          'errcode': 'M_LIMIT_EXCEEDED',
+          'error': 'Too many requests',
+          'retry_after_ms': 120000,
+        });
+        async.elapse(_firstRecheck);
+        expect(client.profileReads, hasLength(2));
+        async.elapse(const Duration(seconds: 119));
+        expect(client.profileReads, hasLength(2));
+        async.elapse(const Duration(seconds: 1));
 
-      expect(client.profileReads.length, lessThanOrEqualTo(11));
+        expect(client.profileReads, hasLength(3));
+        expect(values.last?.status, PresenceStatus.doNotDisturb);
+      });
     });
 
-    test('stops reading when nobody listens any more', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      final subscription = await watch();
-      await subscription.cancel();
-      final reads = client.profileReads.length;
+    test('a refresh does not take the answer of an older read', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.doNotDisturbField = true;
+        client.profileGate = Completer<void>();
+        watchAt(async);
 
-      await wait();
+        client.doNotDisturbField = null;
+        client.onPresenceChanged.add(_presence(PresenceType.unavailable));
+        async.flushMicrotasks();
+        client.profileGate!.complete();
+        async.flushMicrotasks();
 
-      expect(client.profileReads, hasLength(reads));
+        expect(values.last?.status, PresenceStatus.away);
+      });
     });
 
-    test('stops reading when the person is no longer away', () async {
-      client.server = GetPresenceResponse(presence: PresenceType.unavailable);
-      await watch();
+    test('stops reading when it is cancelled during a read', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        client.profileGate = Completer<void>();
+        final subscription = watchAt(async);
+        unawaited(subscription.cancel());
+        async.flushMicrotasks();
 
-      client.onPresenceChanged.add(_presence(PresenceType.online));
-      await pumpEventQueue();
-      final reads = client.profileReads.length;
-      await wait();
+        client.profileGate!.complete();
+        async.elapse(const Duration(hours: 2));
 
-      expect(client.profileReads, hasLength(reads));
+        expect(client.profileReads, hasLength(1));
+      });
     });
 
-    test('shares one read between the rows of the same person', () async {
-      client.cached = _presence(PresenceType.unavailable);
-      client.profileGate = Completer<void>();
-      await watch(readFromServer: false);
-      await watch(readFromServer: false);
-      await watch(readFromServer: false);
-      expect(client.profileReads, hasLength(1));
+    test('gives up after ten rechecks', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        watchAt(async);
 
-      client.profileGate!.complete();
-      await pumpEventQueue();
+        async.elapse(const Duration(hours: 2));
+
+        expect(client.profileReads, hasLength(11));
+      });
     });
 
-    test('keeps the answer for a few seconds', () async {
-      client.cached = _presence(PresenceType.unavailable);
-      client.doNotDisturbField = true;
-      final first = await watch(readFromServer: false);
-      await first.cancel();
-      await watch(readFromServer: false);
+    test('stops reading when nobody listens any more', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        final subscription = watchAt(async);
+        unawaited(subscription.cancel());
+        async.flushMicrotasks();
 
-      expect(client.profileReads, hasLength(1));
+        async.elapse(const Duration(hours: 2));
+
+        expect(client.profileReads, hasLength(1));
+      });
+    });
+
+    test('stops reading when the person is no longer away', () {
+      fakeAsync((async) {
+        client.server = GetPresenceResponse(presence: PresenceType.unavailable);
+        watchAt(async);
+
+        client.onPresenceChanged.add(_presence(PresenceType.online));
+        async.elapse(const Duration(hours: 2));
+
+        expect(client.profileReads, hasLength(1));
+      });
+    });
+
+    test('shares one read between the rows of the same person', () {
+      fakeAsync((async) {
+        client.cached = _presence(PresenceType.unavailable);
+        client.profileGate = Completer<void>();
+        watchAt(async, readFromServer: false);
+        watchAt(async, readFromServer: false);
+        watchAt(async, readFromServer: false);
+        expect(client.profileReads, hasLength(1));
+
+        client.profileGate!.complete();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('keeps the answer for ten seconds', () {
+      fakeAsync((async) {
+        client.cached = _presence(PresenceType.unavailable);
+        client.doNotDisturbField = true;
+        unawaited(watchAt(async, readFromServer: false).cancel());
+        async.elapse(const Duration(seconds: 9));
+        unawaited(watchAt(async, readFromServer: false).cancel());
+        async.flushMicrotasks();
+        expect(client.profileReads, hasLength(1));
+
+        async.elapse(const Duration(seconds: 1));
+        watchAt(async, readFromServer: false);
+        expect(client.profileReads, hasLength(2));
+      });
     });
   });
 

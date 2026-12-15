@@ -494,8 +494,8 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for the presence of each row (an away person costs one read of the
-Do not disturb field, see D62).
+server for the presence of each row (an away person costs reads of the Do
+not disturb field, see D62).
 
 In a group, the avatar beside a message carries the dot of its author, from
 the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
@@ -1201,17 +1201,28 @@ offer it to yet.
 
 A person who muted all their notifications is shown with a moon instead of
 the amber away dot, on every avatar that carries the presence dot. The state
-is the profile field `app.twake.chat.do_not_disturb` (MSC4133), read only for
-a person whose presence is `unavailable`; any error, an absent field or a
-server without profile fields shows plain away.
+is the profile field `app.twake.chat.do_not_disturb` (MSC4133, read with
+[`GET /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3profileuseridkeyname)),
+read only for a person whose presence is `unavailable`. An absent field
+(`M_NOT_FOUND`) or a server without profile fields (`M_UNRECOGNIZED`) shows
+plain away.
 
 - The moon is red, like the web client (`palette.error.main`), so the same
   person has the same colour on both clients. It has the size and the ring of
   the dot.
-- The field is read when a presence arrives, and again every 30 seconds while
-  the person stays away, at most ten times (also when it is set, so a cleared
-  field shows away again), because
-  a profile field change is not pushed by `/sync` and the web client writes
-  the field after the presence. A row that is gone stops reading.
-- The read is shared by every row of the same person and kept for 10 seconds,
-  so a list of people costs one request per away person, not one per row.
+- An away person costs one read when a presence arrives, then up to ten
+  rechecks while the person stays away (also when the field is set, so a
+  cleared field shows away again), because a profile field change is not
+  pushed by `/sync` and the web client writes the field after the presence.
+  The rechecks start 30 seconds apart and double up to 5 minutes, with jitter.
+  Each presence change from `/sync` forces a new read past the cache and
+  restarts the rechecks. A row that is gone stops reading.
+- A read that fails (rate limit, unknown token, timeout, network) keeps the
+  last known answer, so a shown moon stays. A rate limit
+  ([`M_LIMIT_EXCEEDED`](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting))
+  holds back every read of the field for its `retry_after_ms`, or 30 seconds
+  without it. The `Retry-After` header is not read: Matrix Dart SDK 13.0.0
+  builds the error from the response body only.
+- A read is shared by every row of the same person and its answer kept for
+  10 seconds, so rows that show up together cost one request per away person;
+  the rechecks and the forced reads come on top of it.
