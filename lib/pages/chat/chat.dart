@@ -2127,7 +2127,7 @@ class ChatController extends ConsumerState<Chat>
     try {
       final draft = await _draftStorage.read(roomId);
       if (draft?.trim() == text) await _draftStorage.remove(roomId);
-    } catch (e, s) {
+    } on Exception catch (e, s) {
       Logs().w('Chat::_removeScheduledDraft(): failed', e, s);
     }
   }
