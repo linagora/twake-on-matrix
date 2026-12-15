@@ -323,7 +323,9 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
         case ChatDetailsPage.files:
           _filesListController?.loadMore();
           break;
-        default:
+        case ChatDetailsPage.members:
+        case ChatDetailsPage.meetings:
+        case ChatDetailsPage.downloads:
           break;
       }
     }
