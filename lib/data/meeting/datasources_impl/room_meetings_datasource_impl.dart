@@ -48,6 +48,7 @@ class _RoomMeetingsWatch {
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _firstSentCards = <String, Meeting?>{};
+  final _readingCards = <String, Future<Meeting?>>{};
   final _undecrypted = <String, Event>{};
   final _failedLookups = <String, ({int count, DateTime retryAt})>{};
   final _redacted = <String>{};
@@ -215,7 +216,16 @@ class _RoomMeetingsWatch {
   }
 
   Future<Meeting?> _firstSent(Room room, Object? eventId) async {
-    if (eventId is! String || _redacted.contains(eventId)) return null;
+    if (eventId is! String) return null;
+    return _readingCards[eventId] ??= _firstSentOf(room, eventId).whenComplete(
+      () {
+        _readingCards.remove(eventId);
+      },
+    );
+  }
+
+  Future<Meeting?> _firstSentOf(Room room, String eventId) async {
+    if (_redacted.contains(eventId)) return null;
     if (_firstSentCards.containsKey(eventId)) return _firstSentCards[eventId];
     final stored = _undecrypted[eventId] ?? await _lookUp(room, eventId);
     if (stored == null) return null;

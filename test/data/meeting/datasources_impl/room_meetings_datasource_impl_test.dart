@@ -392,6 +392,28 @@ void main() {
     expect(server.callsTo(lookups), hasLength(1));
   });
 
+  test('looks a card linked twice up once and shows it twice', () async {
+    final server = RecordingHomeserver()..answer(_lookups, _message());
+    SharedPreferences.setMockInitialValues({});
+    final account = ThreadAccount(
+      server,
+      storedTeamRoomStates: [
+        _encryption(),
+        _link('a', const {'event_id': _pointedId}),
+        _link('b', const {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+
+    final result = await _read(account);
+
+    expect(server.callsTo(_lookups), hasLength(1));
+    expect(result.map((item) => item.meeting?.title), [
+      'Roadmap review',
+      'Roadmap review',
+    ]);
+  });
+
   group('in a room that is not encrypted', () {
     test('reads the meeting held by the state event', () async {
       final result = await _read(await _open([_link('a', _card())]));
