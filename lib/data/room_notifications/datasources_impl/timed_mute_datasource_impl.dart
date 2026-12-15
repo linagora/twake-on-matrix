@@ -27,7 +27,6 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<DateTime?> muteEndOf(String roomId) async {
-    // The server, not the cache: a stale sync may still hold a cleared end.
     final rooms = (await _readServerPrefs())?.tryGetMap<String, Object?>(
       'rooms',
     );

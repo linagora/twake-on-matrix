@@ -93,7 +93,6 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
     try {
       final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
         future: () async {
-          // The end goes first: if it stays, a later lift would undo this choice.
           await clearMuteEnd.execute(room.id);
           if (muteNotifier.value == PushRuleState.notify) {
             await room.changePushRuleState(PushRuleState.mentionsOnly);

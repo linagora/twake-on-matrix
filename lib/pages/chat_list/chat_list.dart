@@ -434,7 +434,6 @@ class ChatListController extends ConsumerState<ChatList>
     ),
   ]);
 
-  // The end goes first: if it stays, a later lift would undo this choice.
   OptimisticChange _levelChange(Room room, PushRuleState state) =>
       room.pushRuleChange(state).precededBy(_clearMuteEnd(room));
 
