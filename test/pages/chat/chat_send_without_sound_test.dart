@@ -700,6 +700,20 @@ void main() {
       expect(await first, contains(SendMenuAction.scheduleMessage));
       await leaveTheApp(tester);
     });
+
+    testWidgets('an edit started while the server is being asked gets no '
+        'menu', (tester) async {
+      scheduled.supportGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      final actions = chat(tester).sendMenuActions();
+      chat(tester).editEventNotifier.value = room.messages.first;
+      scheduled.supportGate!.complete();
+
+      expect(await actions, isEmpty);
+      await leaveTheApp(tester);
+    });
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (
