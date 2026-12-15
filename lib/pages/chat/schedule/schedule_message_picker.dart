@@ -9,7 +9,6 @@ class ScheduleMessagePicker {
 
   static const _firstSuggestion = Duration(minutes: 15);
   static const _shortestLead = Duration(minutes: 1);
-  static const _farthestDay = Duration(days: 365);
 
   Future<DateTime?> pick(BuildContext context) async {
     final l10n = L10n.of(context)!;
@@ -21,7 +20,7 @@ class ScheduleMessagePicker {
       context: context,
       initialDate: DateTime(suggestion.year, suggestion.month, suggestion.day),
       firstDate: DateTime(earliest.year, earliest.month, earliest.day),
-      lastDate: today.add(_farthestDay),
+      lastDate: _oneYearAfter(today),
       errorInvalidText: l10n.scheduleErrorDateOutOfRange,
     );
     if (day == null) return null;
@@ -42,7 +41,7 @@ class ScheduleMessagePicker {
         time.minute,
       );
       final current = _clock();
-      if (chosen.isAfter(current.add(_farthestDay))) {
+      if (chosen.isAfter(_oneYearAfter(current))) {
         helpText = l10n.scheduleErrorDateOutOfRange;
       } else if (chosen.isBefore(current.add(_shortestLead))) {
         helpText = l10n.scheduleErrorTimeInPast;
@@ -53,4 +52,13 @@ class ScheduleMessagePicker {
     }
     return null;
   }
+
+  DateTime _oneYearAfter(DateTime moment) => DateTime(
+    moment.year + 1,
+    moment.month,
+    moment.day,
+    moment.hour,
+    moment.minute,
+    moment.second,
+  );
 }
