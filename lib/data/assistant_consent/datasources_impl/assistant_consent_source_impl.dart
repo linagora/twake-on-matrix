@@ -80,14 +80,16 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     if (!room.canChangeStateEvent(AssistantConsentContent.consentType)) {
       throw const AssistantConsentAnswerForbidden();
     }
+    final client = room.client;
+    final deviceId = client.deviceID;
     try {
       await _saves.enqueue('$userId $roomId', () async {
         final previous = await _savedAnswersOf(
-          _loggedIn(room.client),
+          _inSession(client, deviceId),
           roomId,
           userId,
         );
-        await _loggedIn(room.client).setRoomStateWithKey(
+        await _inSession(client, deviceId).setRoomStateWithKey(
           roomId,
           AssistantConsentContent.consentType,
           userId,
@@ -135,8 +137,10 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     }
   }
 
-  Client _loggedIn(Client client) =>
-      client.isLogged() ? client : throw const AssistantConsentAnswerFailed();
+  Client _inSession(Client client, String? deviceId) =>
+      client.isLogged() && client.deviceID == deviceId
+      ? client
+      : throw const AssistantConsentAnswerFailed();
 
   Room _roomOf(String userId, String roomId) =>
       _clients

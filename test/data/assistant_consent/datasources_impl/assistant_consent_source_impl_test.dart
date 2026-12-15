@@ -603,6 +603,35 @@ void main() {
       },
     );
 
+    test('saves queued before the account logs out and in again throw answer '
+        'failed and write nothing', () async {
+      final firstRead = Completer<Map<String, Object?>>();
+      when(client.deviceID).thenReturn('FIRSTDEVICE');
+      when(
+        client.getRoomStateWithKey(
+          roomId,
+          consentType,
+          me,
+          format: Format.event,
+        ),
+      ).thenAnswer((_) => firstRead.future);
+      final first = save(assistantId: otherAssistant);
+      final second = save();
+      await pumpEventQueue();
+
+      when(client.deviceID).thenReturn('NEXTDEVICE');
+      firstRead.completeError(serverError('M_NOT_FOUND'));
+
+      await Future.wait([
+        expectLater(first, throwsA(isA<AssistantConsentAnswerFailed>())),
+        expectLater(second, throwsA(isA<AssistantConsentAnswerFailed>())),
+      ]);
+      verify(
+        client.getRoomStateWithKey(any, any, any, format: Format.event),
+      ).called(1);
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
+
     test('an account that logs out during the read throws answer failed and '
         'writes nothing', () async {
       final read = Completer<Map<String, Object?>>();
