@@ -7,7 +7,7 @@ import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.d
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message_menu_backdrop.dart';
 import 'package:twake_chat/pages/chat/events/message/message_pull_down_menu.dart';
-import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_message_action.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_action.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_row.dart';
 
 class ScheduledMessageMenu extends StatelessWidget {

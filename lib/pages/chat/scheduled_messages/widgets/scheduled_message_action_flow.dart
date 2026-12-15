@@ -7,7 +7,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/schedule/schedule_message_picker.dart';
 import 'package:twake_chat/pages/chat/schedule/scheduled_message_error_text.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
-import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_message_action.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_action.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_menu.dart';
