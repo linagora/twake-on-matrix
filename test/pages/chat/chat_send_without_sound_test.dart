@@ -764,6 +764,26 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('asks nothing on our message once the room is of another '
+        'account, even with the list open', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      activeClient = _Client();
+      ProviderScope.containerOf(
+        tester.element(find.byType(Chat, skipOffstage: false)),
+      ).invalidate(activeMatrixClientProvider);
+      await tester.pumpAndSettle();
+      scheduled.calls.clear();
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('asks nothing on a message while none is scheduled', (
       tester,
     ) async {

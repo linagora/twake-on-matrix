@@ -2081,8 +2081,9 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
-  void _readScheduledMessagesOnArrival(String roomId) {
-    final scheduled = roomScheduledMessagesProvider(roomId);
+  void _readScheduledMessagesOnArrival(Room room) {
+    if (!_isActiveAccount(room.client)) return;
+    final scheduled = roomScheduledMessagesProvider(room.id);
     if (!ref.exists(scheduled)) return;
     if (ref.read(scheduled) case AsyncData(value: [])) return;
     ref.read(scheduled.notifier).readAgain();
@@ -3322,7 +3323,7 @@ class ChatController extends ConsumerState<Chat>
       if (room?.id != eventUpdate.roomID) return;
       if (eventUpdate.type == EventUpdateType.timeline &&
           eventUpdate.content['sender'] == room?.client.userID) {
-        _readScheduledMessagesOnArrival(eventUpdate.roomID);
+        _readScheduledMessagesOnArrival(room!);
       }
       if (eventUpdate.isPinnedEventsHasChanged) {
         eventUpdate.updatePinnedMessage(
