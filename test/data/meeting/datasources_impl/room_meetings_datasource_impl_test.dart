@@ -155,9 +155,9 @@ Future<ThreadAccount> _openLinked(
 }
 
 class _SlowRoom extends Room {
-  _SlowRoom(Client client, this._load)
+  _SlowRoom(Client client, this._load, {bool linked = true})
     : super(id: teamRoomId, client: client, membership: Membership.join) {
-    setState(_link('a', _card()));
+    if (linked) setState(_link('a', _card()));
   }
 
   final Future<void> Function() _load;
@@ -170,9 +170,12 @@ class _SlowRoom extends Room {
   }
 }
 
-Future<_SlowRoom> _slowRoom(Future<void> Function() load) async {
+Future<_SlowRoom> _slowRoom(
+  Future<void> Function() load, {
+  bool linked = true,
+}) async {
   final account = await _open(const []);
-  final room = _SlowRoom(account, load);
+  final room = _SlowRoom(account, load, linked: linked);
   account.rooms.add(room);
   return room;
 }
@@ -1052,6 +1055,18 @@ void main() {
     ).watchRoomMeetings(teamRoomId).first;
 
     expect(result.single.meeting?.title, 'Roadmap review');
+  });
+
+  test('reports a room whose meetings cannot load instead of none', () async {
+    final room = await _slowRoom(
+      () async => throw Exception('unreadable'),
+      linked: false,
+    );
+
+    final failures = await _watchFailures(room.client);
+
+    expect(failures.emissions, isEmpty);
+    expect(failures.reported.single, isA<RoomMeetingsReadException>());
   });
 
   test(
