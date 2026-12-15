@@ -7,18 +7,14 @@ import 'package:twake_chat/domain/analytics/analytics_event.dart';
 import 'package:twake_chat/domain/analytics/analytics_sender.dart';
 import 'package:twake_chat/domain/analytics/analytics_tracker.dart';
 
-/// The consent kept in the account data, in memory.
 class FakeConsentStore implements AnalyticsConsentStore {
   FakeConsentStore([this.stored]);
 
   AnalyticsConsent? stored;
   final writes = <AnalyticsConsent>[];
 
-  /// While set, every write throws it (offline) and keeps nothing.
   Object? failWritesWith;
 
-  /// While set and not completed, a read or a write waits (a slow network).
-  /// A write that waits checks [failWritesWith] once released.
   Completer<void>? readGate;
   Completer<void>? writeGate;
 
@@ -27,7 +23,6 @@ class FakeConsentStore implements AnalyticsConsentStore {
   @override
   Stream<void> get changes => _changes.stream;
 
-  /// Another device may have changed the answer.
   void changed() => _changes.add(null);
 
   @override
@@ -47,9 +42,6 @@ class FakeConsentStore implements AnalyticsConsentStore {
   }
 }
 
-/// The account data as a device sees it: a write reaches the server, and reads
-/// answer what was last synced until [echo] brings the write back, its date
-/// parsed in UTC as the store does.
 class SyncedConsentStore extends FakeConsentStore {
   SyncedConsentStore([super.stored]);
 
@@ -60,7 +52,6 @@ class SyncedConsentStore extends FakeConsentStore {
     stored = synced;
   }
 
-  /// The sync brings [consent], or the last write of this device.
   void echo([AnalyticsConsent? consent]) {
     final value = consent ?? writes.last;
     stored = AnalyticsConsent(
@@ -70,14 +61,12 @@ class SyncedConsentStore extends FakeConsentStore {
   }
 }
 
-/// What the device keeps: the visit and the week of the last snapshot.
 class FakeDeviceStore implements AnalyticsDeviceStore {
   FakeDeviceStore({this.visit, this.snapshotWeek});
 
   AnalyticsVisit? visit;
   String? snapshotWeek;
 
-  /// A storage that refuses to write, as a blocked one.
   bool failWrites = false;
 
   @override
@@ -89,7 +78,6 @@ class FakeDeviceStore implements AnalyticsDeviceStore {
     visit = value;
   }
 
-  /// While set and not completed, forgetting the visit waits.
   Completer<void>? forgetGate;
 
   @override
@@ -108,14 +96,12 @@ class FakeDeviceStore implements AnalyticsDeviceStore {
   }
 }
 
-/// A sender that keeps every batch it was given; it can fail or wait.
 class FakeSender implements AnalyticsSender {
   final batches = <List<AnalyticsEvent>>[];
   final visits = <String>[];
   final stillAllowed = <bool Function()>[];
   Object? failWith;
 
-  /// While set and not completed, a send waits, as for a token.
   Completer<void>? gate;
 
   @override
@@ -133,7 +119,6 @@ class FakeSender implements AnalyticsSender {
   }
 }
 
-/// A tracker that only remembers what it was told.
 class RecordingTracker implements AnalyticsTracker {
   final tracked = <({String name, Map<String, Object?> properties})>[];
 

@@ -43,25 +43,22 @@ void main() {
     });
   });
 
-  test(
-    'Allow pending, then No: the Allow succeeds and the No write fails: '
-    'the error is thrown and the Allow the server holds is the consent',
-    () async {
-      await h.service.start();
-      final allow = h.tap(granted: true);
-      await pumpEventQueue();
-      final (_, noFailed) = h.tapFailing(granted: false);
-      await pumpEventQueue();
+  test('Allow pending, then No: the Allow succeeds and the No write fails: '
+      'the error is thrown and the No still applies here', () async {
+    await h.service.start();
+    final allow = h.tap(granted: true);
+    await pumpEventQueue();
+    final (_, noFailed) = h.tapFailing(granted: false);
+    await pumpEventQueue();
 
-      h.store.finish(0);
-      await pumpEventQueue();
-      h.store.fail(1);
-      await Future.wait([allow, noFailed]);
+    h.store.finish(0);
+    await pumpEventQueue();
+    h.store.fail(1);
+    await Future.wait([allow, noFailed]);
 
-      expect(h.service.granted, isTrue);
-      expect(h.store.writes.map((c) => c.granted), [true]);
-    },
-  );
+    expect(h.service.granted, isFalse);
+    expect(h.store.writes.map((c) => c.granted), [true]);
+  });
 
   group('No tapped twice', () {
     test('the first write fails, the second succeeds: off in between and at '
@@ -81,7 +78,7 @@ void main() {
       await h.expectOff();
     });
 
-    test('both writes fail: back to the stored consent', () async {
+    test('both writes fail: the No still applies here', () async {
       await h.startGranted();
       final (_, firstFailed) = h.tapFailing(granted: false);
       final (_, secondFailed) = h.tapFailing(granted: false);
@@ -90,7 +87,7 @@ void main() {
       await h.store.settleAll(failing: true);
       await Future.wait([firstFailed, secondFailed]);
 
-      expect(h.service.granted, isTrue, reason: 'the stored yes holds');
+      expect(h.service.granted, isFalse, reason: 'a refusal is kept');
     });
   });
 
@@ -149,7 +146,7 @@ void main() {
     });
 
     test('No being written and already read back, then the older yes read '
-        'again and the write fails: the stored yes is back', () async {
+        'again and the write fails: the No still applies here', () async {
       await h.startGranted();
       final olderYes = h.store.stored!;
       final (_, failed) = h.tapFailing(granted: false);
@@ -162,7 +159,7 @@ void main() {
       h.store.fail(0);
       await failed;
 
-      expect(h.service.granted, isTrue);
+      expect(h.service.granted, isFalse);
     });
   });
 }

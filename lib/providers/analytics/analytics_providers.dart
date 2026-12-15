@@ -20,19 +20,15 @@ import 'package:twake_chat/utils/platform_infos.dart';
 
 part 'analytics_providers.g.dart';
 
-/// `ios`, `android`, `macos`, `windows`, `linux` or `web`.
 String analyticsOs() =>
     kIsWeb ? 'web' : defaultTargetPlatform.name.toLowerCase();
 
-/// What the device keeps of the measurement: the visit and the last week told.
 @Riverpod(keepAlive: true)
 AnalyticsDeviceStore analyticsDeviceStore(Ref ref) => AnalyticsDeviceStoreImpl(
   ref.watch(storeProvider),
   userId: ref.watch(activeMatrixClientProvider)?.userID,
 );
 
-/// The measurement of the active account; null without one. Without a side
-/// service in the well-known it has no sender: nothing is asked or sent.
 @Riverpod(keepAlive: true)
 Future<AnalyticsService?> analyticsService(Ref ref) async {
   final client = ref.watch(activeMatrixClientProvider);
@@ -47,8 +43,6 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
   );
   AnalyticsService? service;
   StreamSubscription<void>? changes;
-  // Registered before any await: an account switch during one disposes this
-  // provider, and what is built after it is dropped (see the ref.mounted).
   ref.onDispose(() {
     unawaited(changes?.cancel());
     final flushed = service?.flush() ?? Future<void>.value();
@@ -76,9 +70,7 @@ Future<AnalyticsService?> analyticsService(Ref ref) async {
   );
   await built.start();
   if (!ref.mounted) return null;
-  // The answer of another device comes with the sync; a no drops the queue.
   changes = consent.changes.listen((_) => unawaited(_readAgain(ref, built)));
-  // The stream does not replay: read what was synced while the service started.
   await built.start();
   if (!ref.mounted) return null;
   return built;
@@ -89,8 +81,6 @@ Future<void> _readAgain(Ref ref, AnalyticsService service) async {
   if (ref.mounted) ref.read(analyticsConsentRevisionProvider.notifier).bump();
 }
 
-/// Counts the consent changes the sync brought: the controller rebuilds on
-/// each. It cannot be invalidated from [analyticsService], which it watches.
 @Riverpod(keepAlive: true)
 class AnalyticsConsentRevision extends _$AnalyticsConsentRevision {
   @override
@@ -99,8 +89,6 @@ class AnalyticsConsentRevision extends _$AnalyticsConsentRevision {
   void bump() => state++;
 }
 
-/// While the service of an account loads, or failed, the provider still holds
-/// the one of the account before: it must not be given its events.
 @Riverpod(keepAlive: true)
 AnalyticsTracker analyticsTracker(Ref ref) {
   final service = ref.watch(analyticsServiceProvider);
@@ -108,7 +96,6 @@ AnalyticsTracker analyticsTracker(Ref ref) {
   return current ?? const NoAnalyticsTracker();
 }
 
-/// What the screens read of the consent, and how they change it.
 @Riverpod(keepAlive: true)
 class AnalyticsConsentController extends _$AnalyticsConsentController {
   @override
@@ -122,10 +109,6 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
     );
   }
 
-  /// Writes the answer; a write that fails throws, and the state goes back to
-  /// what is stored. After a yes the settings snapshot is told, if the week
-  /// was not. [account] is who answered: once another account is active (a
-  /// retry tapped after a switch), the answer is dropped, it is not theirs.
   Future<void> answer({
     required bool granted,
     required String language,
@@ -142,8 +125,6 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
     }
   }
 
-  /// Reads the consent again (the first sync may have brought it), then says
-  /// whether the user is still to be asked.
   Future<bool> needsAsking() async {
     final service = await ref.read(analyticsServiceProvider.future);
     await service?.start();
@@ -152,8 +133,6 @@ class AnalyticsConsentController extends _$AnalyticsConsentController {
     return service?.needsAsking ?? false;
   }
 
-  /// Once per ISO week and device, if the user said yes, with the choices the
-  /// device keeps: never the defaults before they are read.
   Future<void> reportSettingsSnapshot({required String language}) async {
     final service = await ref.read(analyticsServiceProvider.future);
     if (!ref.mounted) return;

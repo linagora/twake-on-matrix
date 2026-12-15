@@ -7,7 +7,6 @@ import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
 import 'support/measured_accounts.dart';
 
-/// The tracker of the screens, after the user switched account.
 void main() {
   late MeasuredAccount alice;
   late MeasuredAccount bob;

@@ -6,8 +6,6 @@ import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart
 import 'support/consent_harness.dart';
 import 'support/prompt_harness.dart';
 
-/// Allow tapped in the sheet while the write fails (offline). The prompt asks
-/// once per account and run: each spec has an account of its own.
 void main() {
   setUpAll(() {
     if (!getIt.isRegistered<ResponsiveUtils>()) {

@@ -28,7 +28,6 @@ class _Account extends Fake implements Client {
 AnalyticsConsent _answered({required bool granted}) =>
     AnalyticsConsent(granted: granted, at: _now);
 
-/// The controller on its fakes, with the display choices of the user stored.
 class _Harness {
   _Harness({AnalyticsConsent? stored})
     : consent = FakeConsentStore(stored),
@@ -74,7 +73,6 @@ class _Harness {
   Future<void> answer({required bool granted}) =>
       controller.answer(granted: granted, language: 'fr', account: _user);
 
-  /// The answer, whatever its failure: the caller of the screen ignores it.
   Future<void> answerIgnoringFailure({required bool granted}) =>
       answer(granted: granted).then((_) {}, onError: (_) {});
 
@@ -88,7 +86,6 @@ class _Harness {
   ];
 }
 
-/// A harness whose first status is read, as when the screen is open.
 Future<_Harness> _open({AnalyticsConsent? stored}) async {
   final harness = _Harness(stored: stored);
   await harness.status();
@@ -125,13 +122,13 @@ void _consentThatCannotBeWritten() {
       expect(shown.needsAsking, isTrue);
     });
 
-    test('the switch shows what is stored: a refused no stays on', () async {
+    test('a no that cannot be saved still turns the switch off', () async {
       final harness = await _openOffline(stored: _answered(granted: true));
 
       await harness.answerIgnoringFailure(granted: false);
 
-      expect((await harness.status()).granted, isTrue);
-      expect(harness.service.granted, isTrue);
+      expect((await harness.status()).granted, isFalse);
+      expect(harness.service.granted, isFalse);
     });
   });
 }

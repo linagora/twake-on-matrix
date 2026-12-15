@@ -53,9 +53,6 @@ class DisplayPreferencesController extends _$DisplayPreferencesController {
 
   String? get _account => ref.read(activeMatrixClientProvider)?.userID;
 
-  /// Tracks now, or once the analytics service is ready if it is not yet;
-  /// the service itself drops the event without consent. The event is of
-  /// [account], who made the choice: another one never sends it.
   void _track(String setting, String value, String? account) {
     void send() {
       if (_account != account) return;

@@ -7,8 +7,6 @@ import 'package:twake_chat/pages/analytics/save_analytics_consent.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 
-/// The switch of the usage measurement: the same consent as the banner. It
-/// does not show where the homeserver has no side service.
 class AnalyticsConsentTile extends ConsumerWidget {
   const AnalyticsConsentTile({super.key});
 

@@ -1,5 +1,3 @@
-/// One thing the user did, as sent to the side service. [properties] hold
-/// choices only, never message text, names or ids.
 class AnalyticsEvent {
   const AnalyticsEvent({
     required this.name,

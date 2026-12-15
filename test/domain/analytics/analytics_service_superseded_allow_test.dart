@@ -3,15 +3,11 @@ import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 
 import 'support/answer_harness.dart';
 
-/// A refusal of another device is read while a local Allow is being written:
-/// the service writes the refusal again. The sync echo of that Allow, which
-/// the refusal superseded, must not grant.
 void main() {
   late AnswerHarness h;
   late Future<void> allow;
   late AnalyticsConsent supersededAllow;
 
-  /// The Allow is stored, and the repair write of the refusal is pending.
   setUp(() async {
     h = AnswerHarness();
     await h.service.start();

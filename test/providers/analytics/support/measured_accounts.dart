@@ -18,9 +18,6 @@ class _Client extends Fake implements Client {
   final String? userID;
 }
 
-/// An account with a measurement of its own: [sender] receives what its
-/// service sends. Its service is ready once [loading], if set, is completed
-/// (or fails with the error it is completed with).
 class MeasuredAccount {
   MeasuredAccount(String userId)
     : client = _Client(userId),
@@ -39,7 +36,6 @@ class MeasuredAccount {
   late final AnalyticsService service;
   Completer<void>? loading;
 
-  /// The names of the events this account sent so far.
   Future<List<String>> sentNames() async {
     await service.flush();
     return [
@@ -49,8 +45,6 @@ class MeasuredAccount {
   }
 }
 
-/// A container where the active account is [first], and the service of the
-/// active account is that of its [MeasuredAccount].
 ProviderContainer containerOf(
   List<MeasuredAccount> accounts, {
   List<Override> overrides = const [],

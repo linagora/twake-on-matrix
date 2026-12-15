@@ -16,7 +16,6 @@ Future<void> _toggle(WidgetTester tester, ConsentHarness harness) async {
   await tester.pumpAndSettle();
 }
 
-/// Answers offline from a settings page, then leaves it: the toast stays.
 Future<void> _failThenLeave(WidgetTester tester, ConsentHarness harness) async {
   harness.store.failWritesWith = Exception('offline');
   await harness.pump(tester, const Scaffold(body: Text('Settings')));
@@ -106,7 +105,7 @@ void _failedAnswers() {
     expect(harness.sender.batches, isEmpty);
   });
 
-  testWidgets('a no that cannot be saved leaves the switch on, as stored', (
+  testWidgets('a no that cannot be saved still turns the switch off', (
     tester,
   ) async {
     final harness = ConsentHarness(stored: consent(granted: true))
@@ -114,7 +113,7 @@ void _failedAnswers() {
     await _toggle(tester, harness);
 
     expect(tester.takeException(), isNull);
-    expect(tester.widget<Switch>(_switch).value, isTrue);
+    expect(tester.widget<Switch>(_switch).value, isFalse);
     expect(harness.store.stored!.granted, isTrue);
   });
 

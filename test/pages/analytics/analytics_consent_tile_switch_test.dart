@@ -6,8 +6,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import 'support/consent_harness.dart';
 
-/// Account A answers a yes that fails: the toast offers a retry. Returns B,
-/// which was not asked, with the tile still on screen.
 Future<ConsentHarness> _failedYes(WidgetTester tester, ConsentHarness a) async {
   a.store.failWritesWith = Exception('offline');
   await a.pump(tester, const Scaffold(body: AnalyticsConsentTile()));

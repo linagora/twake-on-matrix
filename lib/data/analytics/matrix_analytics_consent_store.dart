@@ -5,15 +5,11 @@ import 'package:twake_chat/domain/analytics/analytics_consent_store.dart';
 const String analyticsConsentAccountDataType =
     'app.twake.chat.analytics_consent';
 
-/// The consent in the account data, `{"granted": bool, "at": ISO string}`: the
-/// type the web client writes, so the choice follows the user.
 class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
   const MatrixAnalyticsConsentStore(this._client);
 
   final Client _client;
 
-  /// The no written here that the sync has not given back: the account data
-  /// still holds the older yes, and an account switch builds a new store.
   static final _unsyncedNo = Expando<AnalyticsConsent>();
 
   @override
@@ -70,8 +66,6 @@ class MatrixAnalyticsConsentStore implements AnalyticsConsentStore {
     if (consent.granted) _replaceNo(previousNo, null);
   }
 
-  /// Only when [from] is still the no kept: the store of before an account
-  /// switch may end its write after a newer no.
   void _replaceNo(AnalyticsConsent? from, AnalyticsConsent? to) {
     if (identical(_unsyncedNo[_client], from)) _unsyncedNo[_client] = to;
   }

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/consent_harness.dart';
 import 'support/prompt_harness.dart';
 
-/// Closed without a choice: the user still has to be asked.
 Future<void> _dismiss(WidgetTester tester) async {
   tester.state<NavigatorState>(find.byType(Navigator)).pop();
   await tester.pumpAndSettle();

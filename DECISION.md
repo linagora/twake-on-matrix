@@ -1195,6 +1195,16 @@ each. Settings › Personalization has a switch « Usage measurement » on the s
 consent. Closing the sheet without a button stores nothing: it asks again at
 the next launch.
 
+A no that cannot be saved still applies on this device: the measurement stops
+and what waits is dropped, the user is offered Retry, and an older yes read
+back from the sync does not resume it. Until a Retry succeeds the server keeps
+the yes, so the other devices and the next launch still measure. A yes that
+cannot be saved changes nothing: the stored consent stays.
+
+An answer given for an account that is no longer the active one (a Retry
+tapped after a switch) is dropped without a message, and that account is not
+asked again during this run: it is asked at the next launch.
+
 The chain: the app posts batches (every 5 s, and when it goes to the
 background) to `POST /analytics/events` of the side service, with a Matrix
 OpenID token, then the side service publishes to twake-user-activity, which

@@ -6,8 +6,6 @@ import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 
 import 'support/slow_account.dart';
 
-/// The store of an account is built again (the provider rebuilds) while the
-/// account data still holds the answer given before the write.
 void main() {
   const yesAt = '2026-12-10T09:00:00.000Z';
   final noAt = DateTime.utc(2026, 12, 10, 10);
@@ -83,8 +81,6 @@ void main() {
       other = MatrixAnalyticsConsentStore(account);
     });
 
-    /// The first store writes [first] and waits; the other one writes [second]
-    /// and its write succeeds.
     Future<void> firstPendingSecondDone(
       AnalyticsConsent first,
       AnalyticsConsent second,

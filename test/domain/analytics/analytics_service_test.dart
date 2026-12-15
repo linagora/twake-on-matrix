@@ -220,7 +220,6 @@ void main() {
   group('reads that answer the old consent until the sync echoes a write', () {
     late SyncedConsentStore synced;
 
-    /// A user who said yes before, on a service that has read it.
     Future<AnalyticsService> grantedBefore() async {
       consent = synced = SyncedConsentStore(
         AnalyticsConsent(
@@ -304,8 +303,8 @@ void main() {
       expect(sender.batches.single.single.name, 'analytics_consent_given');
     });
 
-    test('a no that could not be saved leaves the stored yes in effect, '
-        'read again or not', () async {
+    test('a no that could not be saved still applies here, read again or '
+        'not', () async {
       final service = await grantedBefore();
       synced.writeGate = Completer();
       final failed = expectLater(
@@ -318,12 +317,11 @@ void main() {
       synced.writeGate!.complete();
       await failed;
 
-      expect(service.granted, isTrue);
+      expect(service.granted, isFalse);
       await service.start();
-      expect(service.granted, isTrue);
+      expect(service.granted, isFalse);
     });
 
-    /// A service that read [before], then the user says yes here.
     Future<AnalyticsService> yesOver(AnalyticsConsent? before) async {
       consent = synced = SyncedConsentStore(before);
       final service = serviceWith();
@@ -529,8 +527,8 @@ void main() {
       expect(sender.batches, isEmpty);
     });
 
-    test('a no that fails keeps the yes in effect, as it is stored, '
-        'and the failure reaches the caller', () async {
+    test('a no that fails still stops the measurement here, and the failure '
+        'reaches the caller', () async {
       consent.stored = answer(granted: true);
       final service = serviceWith();
       await service.start();
@@ -540,9 +538,9 @@ void main() {
       service.track('later');
       await service.flush();
 
-      expect(service.granted, isTrue);
+      expect(service.granted, isFalse);
       expect(consent.stored!.granted, isTrue);
-      expect(sender.batches.expand((b) => b).map((e) => e.name), ['later']);
+      expect(sender.batches, isEmpty);
     });
   });
 

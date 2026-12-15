@@ -6,8 +6,6 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/analytics/matrix_analytics_consent_store.dart';
 
-/// An account whose `setAccountData` waits for the test, and whose
-/// `accountData` only changes when the test says the sync brought it.
 class SlowAccount extends Fake implements Client {
   @override
   final String? userID = '@me:example.com';
@@ -21,23 +19,17 @@ class SlowAccount extends Fake implements Client {
   @override
   final onSync = CachedStreamController<SyncUpdate>();
 
-  /// While set and not completed, a write waits; it then fails with
-  /// [writeFailure] if set.
   Completer<void>? writeGate;
   Object? writeFailure;
   int writes = 0;
 
-  /// While [gateEach], every write waits for its own end: see [end], [fail].
   bool gateEach = false;
   final _gates = <Completer<void>>[];
 
-  /// The [index]th write started ends well.
   void end(int index) => _gates[index].complete();
 
-  /// The [index]th write started fails.
   void fail(int index) => _gates[index].completeError(Exception('offline'));
 
-  /// The sync brought this consent into the account data.
   void synced({required bool granted, required String at}) =>
       accountData[analyticsConsentAccountDataType] = BasicEvent(
         type: analyticsConsentAccountDataType,

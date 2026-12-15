@@ -10,7 +10,6 @@ import 'package:twake_chat/utils/famedlysdk_store.dart';
 
 import '../../../domain/analytics/support/analytics_fakes.dart';
 
-/// A disk that refuses every write: `setString` answers false, as Android does.
 class _FullDisk extends InMemorySharedPreferencesStore {
   _FullDisk() : super.empty();
 

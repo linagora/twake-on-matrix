@@ -7,9 +7,6 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 
-/// Asks for the usage measurement once per run of the app and per account, when
-/// the user has not answered, then reports the settings snapshot if the answer is yes. The
-/// caller runs it once the first sync is done.
 abstract final class AnalyticsConsentPrompt {
   static final _asked = <String?>{};
 
@@ -26,7 +23,6 @@ abstract final class AnalyticsConsentPrompt {
         context: context,
         builder: (_) => const _ConsentSheet(),
       );
-      // Closed without a choice: nothing is stored, it is asked next run.
       if (granted != null && context.mounted) {
         await saveAnalyticsConsent(
           context,

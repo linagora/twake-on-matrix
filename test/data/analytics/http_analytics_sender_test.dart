@@ -97,8 +97,6 @@ void main() {
     },
   );
 
-  // The bridge keeps web, desktop and mobile only; the precise system stays
-  // in the properties of the events (`os`).
   for (final entry in {
     'ios': 'mobile',
     'android': 'mobile',

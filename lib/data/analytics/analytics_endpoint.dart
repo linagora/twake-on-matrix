@@ -1,6 +1,3 @@
-/// The side service of the well-known: `app.twake.chat.side_service`, or the
-/// former `assistants`. Only an https address counts, as the OpenID token goes
-/// with every request. Null when there is none, which turns analytics off.
 Uri? analyticsBaseUrl(Map<String, Object?> wellKnown) {
   final chat = wellKnown['app.twake.chat'];
   if (chat is! Map) return null;

@@ -18,11 +18,6 @@ import '../../../providers/personalization/fake_display_preferences_repository.d
 
 const phone = Size(390, 844);
 
-/// The measurement of an account: [stored] is what its account data already
-/// holds, [hasSideService] says whether its well-known names one. The device
-/// holds the display choices (search at the top), and [snapshotWeek] when the
-/// settings snapshot was last told. It is the Thursday 10 December 2026, ISO
-/// week 2026-W50.
 class ConsentHarness {
   ConsentHarness({
     AnalyticsConsent? stored,
@@ -43,7 +38,6 @@ class ConsentHarness {
 
   final Locale locale;
 
-  /// The account in use.
   final String userId;
   final FakeConsentStore store;
   final FakeDeviceStore device;
@@ -69,9 +63,6 @@ class ConsentHarness {
     }),
   ];
 
-  /// Makes [other] the active account, as an account switch does: its client
-  /// and its service replace the ones of this harness. Once pumped only; the
-  /// other one can switch back in turn.
   Future<void> switchTo(WidgetTester tester, ConsentHarness other) async {
     final container = _container;
     other._container = container;
@@ -110,7 +101,6 @@ class ConsentHarness {
 AnalyticsConsent consent({required bool granted}) =>
     AnalyticsConsent(granted: granted, at: DateTime.utc(2026, 12, 10));
 
-/// The `settings_snapshot` events the sender was given, in order.
 extension SnapshotsSent on ConsentHarness {
   List<Map<String, Object?>> get snapshots => [
     for (final batch in sender.batches)
@@ -126,7 +116,6 @@ class _Account extends Fake implements Client {
   final String? userID;
 }
 
-/// The account in use, which [ConsentHarness.switchTo] changes during a test.
 final _active = NotifierProvider<_ActiveAccount, ConsentHarness>(
   () => throw StateError('overridden by ConsentHarness.overrides'),
 );

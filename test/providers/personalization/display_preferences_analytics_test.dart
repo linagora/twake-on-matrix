@@ -80,7 +80,6 @@ void main() {
 
   test('text size medium is reported as normal', () {
     controller.setTextSize(TextSize.medium);
-    // medium is the default: choosing it again changes nothing.
     expect(tracker.tracked, isEmpty);
     controller.setTextSize(TextSize.large);
     tracker.tracked.clear();

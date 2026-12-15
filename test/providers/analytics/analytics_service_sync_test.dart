@@ -76,8 +76,6 @@ class _Account extends Fake implements Client {
   );
 }
 
-/// Every connection goes to the plain [server] on this machine, whatever the
-/// host: the app believes it talks to the https side service.
 class _ToLocalServer extends HttpOverrides {
   _ToLocalServer(this.server);
 

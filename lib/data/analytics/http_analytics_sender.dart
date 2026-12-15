@@ -6,7 +6,6 @@ import 'package:twake_chat/data/gif/datasources_impl/openid_token_cache.dart';
 import 'package:twake_chat/domain/analytics/analytics_event.dart';
 import 'package:twake_chat/domain/analytics/analytics_sender.dart';
 
-/// `POST {side service}/analytics/events` with a Matrix OpenID token.
 class HttpAnalyticsSender implements AnalyticsSender {
   HttpAnalyticsSender({
     required Dio dio,
@@ -29,7 +28,6 @@ class HttpAnalyticsSender implements AnalyticsSender {
   final String _version;
   final String _platform;
 
-  // The bridge accepts web, desktop and mobile only.
   static String _platformOf(String os) => switch (os) {
     'ios' || 'android' => 'mobile',
     'web' => 'web',
@@ -69,7 +67,6 @@ class HttpAnalyticsSender implements AnalyticsSender {
           validateStatus: (_) => true,
         ),
       );
-      // The batch is lost like any other; the next one asks for a new token.
       if (response.statusCode == HttpStatus.unauthorized) {
         _tokens.invalidate(token);
       }

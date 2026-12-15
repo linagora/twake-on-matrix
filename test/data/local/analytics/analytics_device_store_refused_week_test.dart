@@ -5,7 +5,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 import 'package:twake_chat/data/local/analytics/analytics_device_store_impl.dart';
 import 'package:twake_chat/utils/famedlysdk_store.dart';
 
-/// A disk that refuses its writes while [refusing]: `setString` answers false.
 class _FlakyDisk extends InMemorySharedPreferencesStore {
   _FlakyDisk() : super.empty();
 

@@ -5,12 +5,9 @@ import 'package:twake_chat/domain/analytics/analytics_consent.dart';
 
 import 'analytics_fakes.dart';
 
-/// A synced consent store whose every write waits for the test to finish it
-/// (or fail it), and which logs when each write starts and ends.
 class ScriptedConsentStore extends SyncedConsentStore {
   ScriptedConsentStore([super.stored]);
 
-  /// `start yes`, `end yes`, `failed no`... in the order they happened.
   final log = <String>[];
   final _gates = <Completer<void>>[];
 
@@ -31,13 +28,10 @@ class ScriptedConsentStore extends SyncedConsentStore {
     log.add('end ${_name(consent)}');
   }
 
-  /// The [index]th write started ends well.
   void finish(int index) => _gates[index].complete();
 
-  /// The [index]th write started fails.
   void fail(int index) => _gates[index].completeError(Exception('offline'));
 
-  /// Ends every write, those that start meanwhile too, one after the other.
   Future<void> settleAll({bool failing = false}) async {
     await pumpEventQueue();
     for (var i = 0; i < _gates.length; i++) {
@@ -48,7 +42,6 @@ class ScriptedConsentStore extends SyncedConsentStore {
   }
 }
 
-/// A device whose write of the snapshot week waits while [snapshotGate] is set.
 class SnapshotGatedDeviceStore extends FakeDeviceStore {
   Completer<void>? snapshotGate;
 

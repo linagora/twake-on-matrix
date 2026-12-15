@@ -10,8 +10,6 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 import '../analytics/support/measured_accounts.dart';
 import 'fake_display_preferences_repository.dart';
 
-/// A display setting changed before the measurement is ready, then the user
-/// switches account: the event is of the account that was active.
 void main() {
   late MeasuredAccount alice;
   late MeasuredAccount bob;

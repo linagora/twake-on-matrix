@@ -1,14 +1,11 @@
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 
-/// The values of the web client: `own-right` for [BubbleAlign.ownRight],
-/// `normal` for [TextSize.medium].
 String bubbleAlignValue(BubbleAlign align) =>
     align == BubbleAlign.ownRight ? 'own-right' : align.name;
 
 String textSizeValue(TextSize size) =>
     size == TextSize.medium ? 'normal' : size.name;
 
-/// The display choices, the system and the language: nothing else.
 Map<String, Object?> settingsSnapshotProperties(
   DisplayPreferencesState state, {
   required String os,

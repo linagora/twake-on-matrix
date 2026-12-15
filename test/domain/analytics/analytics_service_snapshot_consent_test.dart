@@ -8,8 +8,6 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'support/analytics_fakes.dart';
 import 'support/scripted_consent_store.dart';
 
-/// The settings snapshot of the week against an answer that changes while the
-/// week is being claimed in the device storage.
 void main() {
   final monday = DateTime.utc(2026, 12, 10, 9);
   late FakeConsentStore consent;
@@ -50,7 +48,6 @@ void main() {
     ];
   }
 
-  /// The week is being claimed when the user says no.
   Future<void> noWhileClaiming() async {
     device.snapshotGate = Completer();
     claiming = tellSettings();

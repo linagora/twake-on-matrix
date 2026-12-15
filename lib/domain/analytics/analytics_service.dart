@@ -10,8 +10,6 @@ import 'package:twake_chat/domain/analytics/analytics_tracker.dart';
 import 'package:twake_chat/domain/analytics/display_settings_analytics.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 
-/// The usage measurement (DECISION.md D60): nothing is queued or sent
-/// before a yes, nor without a [sender] (no side service in the well-known).
 class AnalyticsService implements AnalyticsTracker {
   AnalyticsService({
     required AnalyticsConsentStore consent,
@@ -33,48 +31,32 @@ class AnalyticsService implements AnalyticsTracker {
   final _queue = <AnalyticsEvent>[];
   AnalyticsConsent? _consent;
 
-  /// What the store held when last read or written.
   AnalyticsConsent? _stored;
 
-  /// The last answer given here, until its write ends: an older one that ends
-  /// meanwhile changes nothing.
   AnalyticsConsent? _pending;
 
-  /// The answer being written: the sync may give it back before the write ends.
   AnalyticsConsent? _writing;
 
-  /// Writes one answer at a time, so the server keeps the last one.
   Future<void> _writes = Future.value();
 
-  /// A yes stored after a refusal it must not replace: its echo is ignored.
   AnalyticsConsent? _overruledYes;
 
-  /// The no said here that the store has not given back yet: reads follow the
-  /// sync, so an older yes may still come out of it.
   AnalyticsConsent? _unreadNo;
 
-  /// The yes said here that the store has not given back yet, with the consent
-  /// it replaced: the sync may still bring that older one.
   ({AnalyticsConsent yes, AnalyticsConsent? replaced})? _unreadYes;
   Timer? _timer;
   AnalyticsVisit? _visit;
   Future<void> _visitWork = Future.value();
   Future<void>? _snapshot;
 
-  /// Counts the nos: a batch handed out under an older one is never posted.
   int _generation = 0;
 
-  /// Counts the new refusals read from the store: one that arrives while a
-  /// local answer is being written outranks that answer. The no already known,
-  /// read again, is not one: the user may be changing it.
   int _refusals = 0;
 
   bool get granted => _consent?.granted ?? false;
 
   bool get needsAsking => sender != null && _consent == null;
 
-  /// Reads the consent again: at start, and when another device changed it.
-  /// A no drops what waits and forgets the visit.
   Future<void> start() async {
     final read = await _store.read();
     if (_isSame(read, _writing) || _isSame(read, _overruledYes)) return;
@@ -83,7 +65,6 @@ class AnalyticsService implements AnalyticsTracker {
     _unreadYes = null;
     if (read?.granted == false && !_isSame(read, _stored)) _refusals++;
     _stored = read;
-    // The answer being written decides, unless a refusal comes.
     if (_pending != null && (read?.granted ?? false)) return;
     _consent = read;
     if (!granted) await _revoke();
@@ -96,8 +77,6 @@ class AnalyticsService implements AnalyticsTracker {
     return read.granted && read.at.isAtSameMomentAs(no.at);
   }
 
-  /// Only the no this yes replaced is ignored, never one of another device,
-  /// whatever its date: clocks differ, and a refusal always wins.
   bool _isOlderThanUnreadYes(AnalyticsConsent? read) {
     final unread = _unreadYes;
     if (unread == null) return false;
@@ -105,16 +84,12 @@ class AnalyticsService implements AnalyticsTracker {
     return read.granted && read.at.isBefore(unread.yes.at);
   }
 
-  /// The store gives the date back in UTC: `==` would tell them apart.
   static bool _isSame(AnalyticsConsent? a, AnalyticsConsent? b) =>
       a != null &&
       b != null &&
       a.granted == b.granted &&
       a.at.isAtSameMomentAs(b.at);
 
-  /// Writes the answer, after those before it. A no applies at once, a yes
-  /// once written, and only the last answer counts. A failed write throws and
-  /// puts back what is stored.
   Future<void> answer({required bool granted}) {
     final consent = AnalyticsConsent(granted: granted, at: _now());
     final refusals = _refusals;
@@ -130,14 +105,17 @@ class AnalyticsService implements AnalyticsTracker {
     _writing = consent;
     try {
       await _store.write(consent);
-    } catch (_) {
+    } catch (error, stack) {
       _writing = null;
       if (_endPending(consent)) {
-        _consent = _stored;
-        // The server may have kept it all the same.
-        await start();
+        if (consent.granted) {
+          _consent = _stored;
+          await _readAgain();
+        } else {
+          _unreadNo = consent;
+        }
       }
-      rethrow;
+      Error.throwWithStackTrace(error, stack);
     }
     _writing = null;
     final isLast = _endPending(consent);
@@ -154,24 +132,27 @@ class AnalyticsService implements AnalyticsTracker {
     await _visitWork;
   }
 
-  /// True when [consent] is the last answer given here.
+  Future<void> _readAgain() async {
+    try {
+      await start();
+    } catch (_) {
+      return;
+    }
+  }
+
   bool _endPending(AnalyticsConsent consent) {
     if (!identical(_pending, consent)) return false;
     _pending = null;
     return true;
   }
 
-  /// The yes was stored after a no read meanwhile, and may have replaced it
-  /// on the server: write the no again, so the next sync does not grant.
   Future<void> _keepRefusal() async {
     final refusal = _consent;
     if (refusal == null) return;
     try {
       await _store.write(refusal);
       _stored = refusal;
-    } catch (_) {
-      // The no is held here; another sync will say what the server keeps.
-    }
+    } catch (_) {}
   }
 
   @override
@@ -183,9 +164,6 @@ class AnalyticsService implements AnalyticsTracker {
     _timer ??= Timer(flushInterval, () => unawaited(flush()));
   }
 
-  /// Once per ISO week and device, if the user said yes: the week is claimed
-  /// in the device storage before the event is queued, and a storage that
-  /// cannot keep it sends nothing.
   Future<void> trackSettingsSnapshot(
     DisplayPreferencesState state, {
     required String os,
@@ -196,7 +174,6 @@ class AnalyticsService implements AnalyticsTracker {
     language: language,
   ).whenComplete(() => _snapshot = null);
 
-  /// Sends what waits, once. A failed batch is dropped, never sent again.
   Future<void> flush() async {
     _timer?.cancel();
     _timer = null;
@@ -214,9 +191,7 @@ class AnalyticsService implements AnalyticsTracker {
         visit: visit.id,
         isStillAllowed: () => granted && generation == _generation,
       );
-    } catch (_) {
-      // A batch that fails is lost, by design.
-    }
+    } catch (_) {}
   }
 
   Future<void> onBackground() => flush();
@@ -234,7 +209,6 @@ class AnalyticsService implements AnalyticsTracker {
           settingsSnapshotProperties(state, os: os, language: language),
         );
       }
-      // A no came during the claim: the next yes tells the week.
       await _releaseWeek();
     }
   }
@@ -242,12 +216,9 @@ class AnalyticsService implements AnalyticsTracker {
   Future<void> _releaseWeek() async {
     try {
       await _device.writeSnapshotWeek('');
-    } catch (_) {
-      // The week stays claimed: one snapshot less, never one too many.
-    }
+    } catch (_) {}
   }
 
-  /// True when [week] was not told yet and is now kept as told.
   Future<bool> _claimWeek(String week) async {
     try {
       if (await _device.readSnapshotWeek() == week) return false;
@@ -275,14 +246,9 @@ class AnalyticsService implements AnalyticsTracker {
     _visit = null;
     try {
       await _device.forgetVisit();
-    } catch (_) {
-      // The memory is clear; the device will be at the next no.
-    }
+    } catch (_) {}
   }
 
-  /// Keeps the visit of an event at [at]: the one in progress, or a new one
-  /// after more than 30 minutes without an event. A storage that fails
-  /// leaves the visit in memory.
   Future<void> _touchVisit(DateTime at) async {
     try {
       _visit ??= await _device.readVisit();
