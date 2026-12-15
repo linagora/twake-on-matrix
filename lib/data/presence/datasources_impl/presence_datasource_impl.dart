@@ -6,15 +6,12 @@ import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 
 class PresenceDatasourceImpl implements PresenceDatasource {
-  PresenceDatasourceImpl(
-    this._client, {
-    this.recheckEvery = const Duration(seconds: 30),
-  });
+  PresenceDatasourceImpl(this._client, {DoNotDisturbReader? doNotDisturbReader})
+    : _reader = doNotDisturbReader;
 
   static const _doNotDisturbField = DoNotDisturbReader.field;
 
   final Client? _client;
-  final Duration recheckEvery;
   DoNotDisturbReader? _reader;
 
   @override
@@ -31,10 +28,9 @@ class PresenceDatasourceImpl implements PresenceDatasource {
       onListen: () {
         var hasChanged = false;
         final awareEmitter = emitter = _DoNotDisturbAwareEmitter(
-          _reader ??= DoNotDisturbReader(client, cacheFor: recheckEvery ~/ 3),
+          _reader ??= DoNotDisturbReader(client),
           userId,
           controller,
-          recheckEvery,
         );
         void addRead(CachedPresence presence) {
           if (!hasChanged) awareEmitter.add(presence);
@@ -170,17 +166,11 @@ class PresenceDatasourceImpl implements PresenceDatasource {
 }
 
 class _DoNotDisturbAwareEmitter {
-  _DoNotDisturbAwareEmitter(
-    this._reader,
-    this._userId,
-    this._controller,
-    this._recheckEvery,
-  );
+  _DoNotDisturbAwareEmitter(this._reader, this._userId, this._controller);
 
   final DoNotDisturbReader _reader;
   final String _userId;
   final StreamController<PersonPresence?> _controller;
-  final Duration _recheckEvery;
   int _ticket = 0;
   PersonPresence? _shown;
   Timer? _recheck;
@@ -216,9 +206,9 @@ class _DoNotDisturbAwareEmitter {
                 ? presence.copyWith(status: PresenceStatus.doNotDisturb)
                 : presence;
             if (next != _shown) _show(next);
-            if (_rechecks++ < _maxRechecks) {
+            if (_rechecks < _maxRechecks) {
               _recheck = Timer(
-                _recheckEvery,
+                _reader.recheckDelay(_rechecks++),
                 () => _resolve(ticket, presence, refresh: false),
               );
             }
