@@ -97,6 +97,27 @@ Future<List<RoomMeeting>> _read(ThreadAccount account) =>
 
 const _lookups = ServerRoute.get('rooms/$teamRoomId/event/');
 
+const _redactionSync = <String, Object?>{
+  'rooms': {
+    'join': {
+      teamRoomId: {
+        'timeline': {
+          'events': [
+            {
+              'type': EventTypes.Redaction,
+              'redacts': _pointedId,
+              'content': {'redacts': _pointedId},
+              'sender': '@other:example.org',
+              'event_id': r'$redaction',
+              'origin_server_ts': 4,
+            },
+          ],
+        },
+      },
+    },
+  },
+};
+
 final _manyIds = [for (var i = 0; i < 20; i++) '\$e$i'];
 
 Future<ThreadAccount> _openLinked(
@@ -425,30 +446,28 @@ void main() {
     ).watchRoomMeetings(teamRoomId).take(2).toList();
     await pumpEventQueue();
 
-    await account.receiveSync({
-      'rooms': {
-        'join': {
-          teamRoomId: {
-            'timeline': {
-              'events': [
-                {
-                  'type': EventTypes.Redaction,
-                  'redacts': _pointedId,
-                  'content': {'redacts': _pointedId},
-                  'sender': '@other:example.org',
-                  'event_id': r'$redaction',
-                  'origin_server_ts': 4,
-                },
-              ],
-            },
-          },
-        },
-      },
-    });
+    await account.receiveSync(_redactionSync);
 
     final result = await emissions;
     expect(result.first.single.meeting, isNotNull);
     expect(result.last.single.meeting, isNull);
+  });
+
+  test('never shows a card redacted while it is looked up', () async {
+    final server = RecordingHomeserver()
+      ..answer(_lookups, _message())
+      ..hold(_lookups);
+    final account = await _openLinked(server);
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync(_redactionSync);
+    server.release(_lookups);
+
+    final result = await emissions;
+    expect(result.map((list) => list.single.meeting), everyElement(isNull));
   });
 
   test('empties the list when the user is removed from the room', () async {

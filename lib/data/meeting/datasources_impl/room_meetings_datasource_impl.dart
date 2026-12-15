@@ -163,8 +163,8 @@ class _RoomMeetingsWatch {
       final stored = await room.getEventById(eventId);
       final event = await stored?.decryptedBy(_client);
       final card = event == null ? null : _cardOf(event);
-      if (card != null) _firstSentCards[eventId] = card;
-      return card;
+      if (card == null || _redacted.contains(eventId)) return null;
+      return _firstSentCards[eventId] = card;
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_firstSent()', e, s);
       return null;
