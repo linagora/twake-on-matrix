@@ -4,10 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
-import 'package:twake_chat/data/presence/datasources/own_presence_datasource.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 
-class _OwnPresence implements OwnPresenceDatasource {
+class _OwnPresence implements DoNotDisturbPublishSource {
   _OwnPresence(this._client);
 
   final _Client _client;
@@ -20,10 +20,6 @@ class _OwnPresence implements OwnPresenceDatasource {
     final error = this.error;
     if (error != null) throw error;
   }
-
-  @override
-  Future<void> publishStatusMessage(String statusMessage) =>
-      throw UnimplementedError();
 }
 
 class _Client extends Fake implements Client {

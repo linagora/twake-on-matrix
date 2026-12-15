@@ -4,7 +4,7 @@ import 'dart:math';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/data/presence/datasources_impl/own_presence_datasource_impl.dart';
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.dart';
 
 class _FakeClient extends Fake implements Client {
   Object? field;
@@ -32,11 +32,16 @@ class _FakeClient extends Fake implements Client {
   @override
   bool isLogged() => isLoggedIn;
 
+  void _failWhenLoggedOut() {
+    if (!isLoggedIn) throw TypeError();
+  }
+
   @override
   Future<Map<String, Object?>> getProfileField(
     String userId,
     String keyName,
   ) async {
+    _failWhenLoggedOut();
     fieldReads++;
     await fieldReadGate?.future;
     final error = fieldReadError;
@@ -52,6 +57,7 @@ class _FakeClient extends Fake implements Client {
     String keyName,
     Map<String, Object?> body,
   ) async {
+    _failWhenLoggedOut();
     writes.add('set $userId $keyName $body');
     final error = fieldWriteError;
     if (error != null) throw error;
@@ -64,6 +70,7 @@ class _FakeClient extends Fake implements Client {
     String userId,
     String keyName,
   ) async {
+    _failWhenLoggedOut();
     writes.add('delete $userId $keyName');
     final error = fieldWriteError;
     if (error != null) throw error;
@@ -73,6 +80,7 @@ class _FakeClient extends Fake implements Client {
 
   @override
   Future<GetPresenceResponse> getPresence(String userId) async {
+    _failWhenLoggedOut();
     final statusMsg = this.statusMsg;
     await presenceReadGate?.future;
     final error = presenceReadError;
@@ -89,6 +97,7 @@ class _FakeClient extends Fake implements Client {
     PresenceType presence, {
     String? statusMsg,
   }) async {
+    _failWhenLoggedOut();
     presenceWrites++;
     if (presenceWriteErrors.isNotEmpty) throw presenceWriteErrors.removeAt(0);
     writes.add('presence $userId ${presence.name} $statusMsg');
@@ -129,15 +138,11 @@ final _unknownFieldStates = <String, Exception>{
 
 void main() {
   late _FakeClient client;
-  late OwnPresenceDatasourceImpl datasource;
+  late MatrixOwnPresenceSource datasource;
 
   setUp(() {
     client = _FakeClient();
-    datasource = OwnPresenceDatasourceImpl(
-      client,
-      firstRetry: Duration.zero,
-      random: _NoJitter(),
-    );
+    datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
   });
 
   group('publishDoNotDisturb', () {
@@ -231,24 +236,25 @@ void main() {
       }
     }
 
-    test('retries the presence once the field is written', () async {
-      client.allPushNotificationsMuted = true;
-      client.presenceWriteErrors.add(Exception('no network'));
+    test('retries the presence once the field is written', () {
+      fakeAsync((async) {
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        client.allPushNotificationsMuted = true;
+        client.presenceWriteErrors.add(Exception('no network'));
 
-      await datasource.publishDoNotDisturb();
+        unawaited(datasource.publishDoNotDisturb());
+        async.elapse(const Duration(seconds: 2));
 
-      expect(client.writes, [
-        'set $_me $_field {$_field: true}',
-        'presence $_me unavailable In a meeting',
-      ]);
+        expect(client.writes, [
+          'set $_me $_field {$_field: true}',
+          'presence $_me unavailable In a meeting',
+        ]);
+      });
     });
 
     test('backs off between presence retries and gives up after three', () {
       fakeAsync((async) {
-        final datasource = OwnPresenceDatasourceImpl(
-          client,
-          random: _NoJitter(),
-        );
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.addAll([
           Exception('no network'),
@@ -271,29 +277,31 @@ void main() {
       });
     });
 
-    test('writes the presence it owes at the next publish', () async {
-      client.allPushNotificationsMuted = true;
-      client.presenceWriteErrors.addAll([
-        Exception('no network'),
-        Exception('no network'),
-        Exception('no network'),
-      ]);
-      await datasource.publishDoNotDisturb();
+    test('writes the presence it owes at the next publish', () {
+      fakeAsync((async) {
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        client.allPushNotificationsMuted = true;
+        client.presenceWriteErrors.addAll([
+          Exception('no network'),
+          Exception('no network'),
+          Exception('no network'),
+        ]);
+        unawaited(datasource.publishDoNotDisturb());
+        async.elapse(const Duration(minutes: 1));
 
-      await datasource.publishDoNotDisturb();
+        unawaited(datasource.publishDoNotDisturb());
+        async.flushMicrotasks();
 
-      expect(client.writes, [
-        'set $_me $_field {$_field: true}',
-        'presence $_me unavailable In a meeting',
-      ]);
+        expect(client.writes, [
+          'set $_me $_field {$_field: true}',
+          'presence $_me unavailable In a meeting',
+        ]);
+      });
     });
 
     test('waits the delay of a rate limited presence write', () {
       fakeAsync((async) {
-        final datasource = OwnPresenceDatasourceImpl(
-          client,
-          random: _NoJitter(),
-        );
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.add(
           _matrixError('M_LIMIT_EXCEEDED', extra: {'retry_after_ms': 10000}),
@@ -407,5 +415,178 @@ void main() {
         expect(client.writes, ['presence $_me online Focus']);
       },
     );
+  });
+
+  group('logout', () {
+    test('while the field is read writes nothing', () async {
+      client.allPushNotificationsMuted = true;
+      client.fieldReadGate = Completer<void>();
+      final publishing = datasource.publishDoNotDisturb();
+      await pumpEventQueue();
+
+      client.isLoggedIn = false;
+      client.fieldReadGate!.complete();
+      await publishing;
+
+      expect(client.writes, isEmpty);
+    });
+
+    test('while the own presence is read writes no presence', () async {
+      client.allPushNotificationsMuted = true;
+      client.presenceReadGate = Completer<void>();
+      final publishing = datasource.publishDoNotDisturb();
+      await pumpEventQueue();
+
+      client.isLoggedIn = false;
+      client.presenceReadGate!.complete();
+      await publishing;
+
+      expect(client.writes, ['set $_me $_field {$_field: true}']);
+      expect(client.presenceWrites, 0);
+    });
+
+    test('during the delay before a presence retry stops the retries', () {
+      fakeAsync((async) {
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        client.allPushNotificationsMuted = true;
+        client.presenceWriteErrors.add(Exception('no network'));
+        Object? error;
+        datasource.publishDoNotDisturb().catchError((Object e) => error = e);
+        async.flushMicrotasks();
+
+        client.isLoggedIn = false;
+        async.elapse(const Duration(minutes: 1));
+
+        expect(error, isNull);
+        expect(client.presenceWrites, 1);
+      });
+    });
+
+    test('while the account data loads writes no status', () async {
+      final loaded = Completer<void>();
+      client.accountDataLoading = loaded.future;
+      final publishing = datasource.publishStatusMessage('Focus');
+      await pumpEventQueue();
+
+      client.isLoggedIn = false;
+      loaded.complete();
+      await publishing;
+
+      expect(client.writes, isEmpty);
+    });
+  });
+
+  group('write failures', () {
+    final causes = <String, Exception>{
+      'an unknown token': _matrixError('M_UNKNOWN_TOKEN'),
+      'a soft logout': _matrixError(
+        'M_UNKNOWN_TOKEN',
+        extra: {'soft_logout': true},
+      ),
+      'a rate limit': _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 2000},
+      ),
+      'a timeout': TimeoutException('no answer'),
+    };
+
+    for (final MapEntry(key: cause, value: error) in causes.entries) {
+      for (final muted in [true, false]) {
+        test('a field write failing on $cause (muted: $muted) still writes '
+            'the presence and is repaired at the next publish', () async {
+          client.allPushNotificationsMuted = muted;
+          client.field = muted ? null : true;
+          client.fieldWriteError = error;
+          await datasource.publishDoNotDisturb();
+
+          client.fieldWriteError = null;
+          await datasource.publishDoNotDisturb();
+
+          final fieldWrite = muted
+              ? 'set $_me $_field {$_field: true}'
+              : 'delete $_me $_field';
+          final presence = muted ? 'unavailable' : 'online';
+          expect(client.writes, [
+            fieldWrite,
+            'presence $_me $presence In a meeting',
+            fieldWrite,
+            'presence $_me $presence In a meeting',
+          ]);
+        });
+      }
+    }
+
+    for (final cause in ['an unknown token', 'a soft logout']) {
+      test('a presence write failing on $cause is not retried', () {
+        fakeAsync((async) {
+          final datasource = MatrixOwnPresenceSource(
+            client,
+            random: _NoJitter(),
+          );
+          client.allPushNotificationsMuted = true;
+          client.presenceWriteErrors.add(causes[cause]!);
+          unawaited(datasource.publishDoNotDisturb());
+          async.elapse(const Duration(minutes: 1));
+
+          expect(client.presenceWrites, 1);
+        });
+      });
+    }
+
+    final retried = <String, (Exception, Duration)>{
+      'a rate limit with its delay': (
+        _matrixError('M_LIMIT_EXCEEDED', extra: {'retry_after_ms': 5000}),
+        const Duration(seconds: 5),
+      ),
+      'a rate limit without delay': (
+        _matrixError('M_LIMIT_EXCEEDED'),
+        const Duration(seconds: 2),
+      ),
+      'a timeout': (TimeoutException('no answer'), const Duration(seconds: 2)),
+    };
+    for (final MapEntry(key: cause, value: (error, delay)) in retried.entries) {
+      test('a presence write failing on $cause is retried after $delay', () {
+        fakeAsync((async) {
+          final datasource = MatrixOwnPresenceSource(
+            client,
+            random: _NoJitter(),
+          );
+          client.allPushNotificationsMuted = true;
+          client.presenceWriteErrors.add(error);
+          unawaited(datasource.publishDoNotDisturb());
+          async.flushMicrotasks();
+
+          async.elapse(delay - const Duration(milliseconds: 1));
+          expect(client.presenceWrites, 1);
+          async.elapse(const Duration(milliseconds: 1));
+
+          expect(client.presenceWrites, 2);
+          expect(client.writes.last, 'presence $_me unavailable In a meeting');
+        });
+      });
+    }
+
+    test('logs the first failed presence write as an error, '
+        'the retries as warnings', () {
+      fakeAsync((async) {
+        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        client.allPushNotificationsMuted = true;
+        client.presenceWriteErrors.addAll([
+          Exception('no network'),
+          Exception('no network'),
+          Exception('no network'),
+        ]);
+        Logs().outputEvents.clear();
+        unawaited(datasource.publishDoNotDisturb());
+        async.elapse(const Duration(minutes: 1));
+
+        expect(
+          Logs().outputEvents
+              .where((event) => event.title.contains('presence'))
+              .map((event) => event.level),
+          [Level.error, Level.warning, Level.warning],
+        );
+      });
+    });
   });
 }

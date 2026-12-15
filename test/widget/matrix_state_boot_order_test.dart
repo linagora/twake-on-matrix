@@ -24,8 +24,9 @@ import 'package:shared_preferences_platform_interface/shared_preferences_platfor
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/types.dart';
 import 'package:twake_chat/config/setting_keys.dart';
-import 'package:twake_chat/data/presence/datasources/own_presence_datasource.dart';
-import 'package:twake_chat/data/presence/datasources_impl/own_presence_datasource_impl.provider.dart';
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
+import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/data/cached_files/repositories/cached_files_repository.provider.dart';
 import 'package:twake_chat/domain/cached_files/repositories/cached_files_repository.dart';
 import 'package:twake_chat/app_state/failure.dart';
@@ -817,10 +818,11 @@ class _RecordingOwnPresence {
   final published = <String>[];
   final statuses = <String>[];
 
-  OwnPresenceDatasource of(Client client) => _OwnPresenceOf(this, client);
+  _OwnPresenceOf of(Client client) => _OwnPresenceOf(this, client);
 }
 
-class _OwnPresenceOf implements OwnPresenceDatasource {
+class _OwnPresenceOf
+    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
   _OwnPresenceOf(this._recorder, this._client);
 
   final _RecordingOwnPresence _recorder;
@@ -896,7 +898,10 @@ class _Harness {
            cachedFilesRepositoryProvider.overrideWithValue(
              cachedFiles ?? _RecordingCachedFiles(),
            ),
-           ownPresenceDatasourceProvider.overrideWith(
+           doNotDisturbPublishSourceProvider.overrideWith(
+             (ref, client) => ownPresence.of(client),
+           ),
+           statusMessagePublishSourceProvider.overrideWith(
              (ref, client) => ownPresence.of(client),
            ),
            ...overrides,
@@ -1550,6 +1555,36 @@ void main() {
     });
 
     expect(harness.ownPresence.statuses, ['a Focus']);
+  });
+
+  testWidgets('a Matrix disposed while the launch reads the cached status '
+      'sends nothing and reports nothing', (tester) async {
+    final gate = Completer<void>();
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = _HeldPreferences(gate, {
+      'flutter.${SettingKeys.ownStatusMessage}': 'Focus',
+    });
+    final client = _BootClient('a', userID: '@a:s');
+    final harness = _Harness(tester, [client]);
+    final loginStateErrors = <Object>[];
+
+    await harness.run(() async {
+      await harness.mount();
+      await harness.settle();
+      final errors = client.onLoginStateChanged.stream.listen(
+        null,
+        onError: (Object error) => loginStateErrors.add(error),
+      );
+      addTearDown(errors.cancel);
+      await harness.unmount();
+
+      gate.complete();
+      await harness.settle();
+      await harness.settle();
+    });
+
+    expect(harness.ownPresence.statuses, isEmpty);
+    expect(loginStateErrors, isEmpty);
   });
 
   testWidgets('the launch starts the cache sweep once', (tester) async {

@@ -1246,6 +1246,7 @@ plain away.
   (`M_UNRECOGNIZED`) only gets the `unavailable` presence, and only when muted.
   A failed field write is repaired at the next publish; a failed presence
   write is tried up to three times with backoff (or after its
-  `retry_after_ms`), then again at the next publish. The writes of one
+  `retry_after_ms`), then again at the next publish while the app keeps
+  running (an owed write is lost at a restart). The writes of one
   account, with the status message the app sends at launch, run one after the
   other, so a publish cannot put an older status back.

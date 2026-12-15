@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/data/presence/datasources/own_presence_datasource.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
 
 class DoNotDisturbPublisher {
-  DoNotDisturbPublisher(this._client, this._ownPresence);
+  DoNotDisturbPublisher(this._client, this._source);
 
   final Client _client;
-  final OwnPresenceDatasource _ownPresence;
+  final DoNotDisturbPublishSource _source;
   StreamSubscription<BasicEvent>? _changes;
   var _isCancelled = false;
 
@@ -27,7 +27,7 @@ class DoNotDisturbPublisher {
     try {
       if (afterAccountData) await _client.accountDataLoading;
       if (_isCancelled || !_client.isLogged()) return;
-      await _ownPresence.publishDoNotDisturb();
+      await _source.publishDoNotDisturb();
     } on Exception catch (e, s) {
       Logs().w('Failed to publish Do not disturb', e, s);
     }

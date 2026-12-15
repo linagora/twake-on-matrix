@@ -2,25 +2,23 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/data/presence/datasources/own_presence_datasource.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
+import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 
 enum _PublishedField { on, off, unsupported, unknown }
 
-class OwnPresenceDatasourceImpl implements OwnPresenceDatasource {
-  OwnPresenceDatasourceImpl(
-    this._client, {
-    this.firstRetry = const Duration(seconds: 2),
-    this.maxAttempts = 3,
-    Random? random,
-  }) : _random = random ?? Random();
+class MatrixOwnPresenceSource
+    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
+  MatrixOwnPresenceSource(this._client, {Random? random})
+    : _random = random ?? Random();
 
   static const _field = DoNotDisturbReader.field;
+  static const _firstRetry = Duration(seconds: 2);
+  static const _maxAttempts = 3;
 
   final Client _client;
-  final Duration firstRetry;
-  final int maxAttempts;
   final Random _random;
   Future<void> _queue = Future.value();
   var _owesPresence = false;
@@ -33,7 +31,7 @@ class OwnPresenceDatasourceImpl implements OwnPresenceDatasource {
       _serialize(() async {
         await _client.accountDataLoading;
         final userId = _client.userID;
-        if (userId == null) return;
+        if (userId == null || !_client.isLogged()) return;
         await _client.setPresence(
           userId,
           _client.ownPresenceType,
@@ -52,7 +50,7 @@ class OwnPresenceDatasourceImpl implements OwnPresenceDatasource {
     if (userId == null || !_client.isLogged()) return;
     final isOn = _client.allPushNotificationsMuted;
     final published = await _publishedField(userId);
-    if (published == _PublishedField.unknown) return;
+    if (published == _PublishedField.unknown || !_client.isLogged()) return;
     if (published == _PublishedField.unsupported) {
       if (isOn) await _writePresence(userId);
       return;
@@ -100,6 +98,7 @@ class OwnPresenceDatasourceImpl implements OwnPresenceDatasource {
       int? retryAfterMs;
       try {
         final current = await _client.getPresence(userId);
+        if (!_client.isLogged()) return;
         await _client.setPresence(
           userId,
           _client.ownPresenceType,
@@ -108,20 +107,29 @@ class OwnPresenceDatasourceImpl implements OwnPresenceDatasource {
         _owesPresence = false;
         return;
       } on MatrixException catch (e) {
-        Logs().w('Failed to publish the presence of Do not disturb', e);
+        _logPresenceFailure(attempt, e);
         if (e.error == MatrixError.M_UNKNOWN_TOKEN) return;
         retryAfterMs = e.retryAfterMs;
       } on Exception catch (e) {
-        Logs().w('Failed to publish the presence of Do not disturb', e);
+        _logPresenceFailure(attempt, e);
       }
-      if (attempt >= maxAttempts) return;
+      if (attempt >= _maxAttempts) return;
       await Future<void>.delayed(_retryDelay(attempt, retryAfterMs));
+    }
+  }
+
+  void _logPresenceFailure(int attempt, Exception e) {
+    const title = 'Failed to publish the presence of Do not disturb';
+    if (attempt == 1) {
+      Logs().e(title, e);
+    } else {
+      Logs().w(title, e);
     }
   }
 
   Duration _retryDelay(int attempt, int? retryAfterMs) {
     if (retryAfterMs != null) return Duration(milliseconds: retryAfterMs);
-    final backoff = firstRetry * pow(2, attempt - 1);
+    final backoff = _firstRetry * pow(2, attempt - 1);
     return backoff * (1 - _random.nextDouble() / 2);
   }
 }

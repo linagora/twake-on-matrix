@@ -1,4 +1,4 @@
-import 'package:twake_chat/data/presence/datasources_impl/own_presence_datasource_impl.provider.dart';
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
@@ -379,14 +379,14 @@ class MatrixState extends ConsumerState<Matrix>
         final statusMsg = await store.getItem(SettingKeys.ownStatusMessage);
         if (statusMsg != null && statusMsg.isNotEmpty && mounted) {
           Logs().v('Send cached status message: "$statusMsg"');
-          final ownPresence = ref.listenManual(
-            ownPresenceDatasourceProvider(client),
+          final statusSource = ref.listenManual(
+            statusMessagePublishSourceProvider(client),
             (_, _) {},
           );
           try {
-            await ownPresence.read().publishStatusMessage(statusMsg);
+            await statusSource.read().publishStatusMessage(statusMsg);
           } finally {
-            ownPresence.close();
+            statusSource.close();
           }
         }
       }
@@ -672,14 +672,16 @@ class MatrixState extends ConsumerState<Matrix>
       );
     }
     _subscriptions.keep(name, 'doNotDisturb', () {
-      final ownPresence = ref.listenManual(
-        ownPresenceDatasourceProvider(currentClient),
+      final publishSource = ref.listenManual(
+        doNotDisturbPublishSourceProvider(currentClient),
         (_, _) {},
       );
-      final publisher = DoNotDisturbPublisher(currentClient, ownPresence.read())
-        ..start();
+      final publisher = DoNotDisturbPublisher(
+        currentClient,
+        publishSource.read(),
+      )..start();
       return () {
-        ownPresence.close();
+        publishSource.close();
         return publisher.cancel();
       };
     });
