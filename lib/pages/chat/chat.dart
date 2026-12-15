@@ -2097,21 +2097,21 @@ class ChatController extends ConsumerState<Chat>
             sendAt: sendAt,
             replyToEventId: replyEvent?.eventId,
           );
+      if (mounted && sendController.text.trim() == text) {
+        _storeInputTimeoutTimer?.cancel();
+      }
+      await _removeScheduledDraft(room.id, text);
+      if (!mounted) return;
+      if (sendController.text.trim() == text) {
+        _resetComposer();
+      } else if (replyEventNotifier.value == replyEvent) {
+        _updateReplyEvent();
+      }
     } on ScheduledMessageException catch (error) {
       _showScheduleError(error);
       return;
     } finally {
       if (mounted) schedulingNotifier.value = false;
-    }
-    if (mounted && sendController.text.trim() == text) {
-      _storeInputTimeoutTimer?.cancel();
-    }
-    await _removeScheduledDraft(room.id, text);
-    if (!mounted) return;
-    if (sendController.text.trim() == text) {
-      _resetComposer();
-    } else if (replyEventNotifier.value == replyEvent) {
-      _updateReplyEvent();
     }
     TwakeSnackBar.show(context, L10n.of(context)!.messageScheduled);
   }
