@@ -8,7 +8,7 @@ import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.
 
 class _FakeClient extends Fake implements Client {
   final fields = <String, Object?>{};
-  Exception? error;
+  Object? error;
   bool isGated = false;
   final gates = <Completer<void>>[];
   final reads = <String>[];
@@ -166,6 +166,19 @@ void main() {
       );
     });
   }
+
+  test('keeps the last known value on a reply that is not an object', () async {
+    final reader = DoNotDisturbReader(client);
+    client.fields[_alice] = true;
+    expect(await reader.isOn(_alice, isWanted: _wanted), isTrue);
+
+    client.error = TypeError();
+
+    expect(
+      await reader.isOn(_alice, refresh: true, isWanted: _wanted),
+      isTrue,
+    );
+  });
 
   test('gives up a read that gets no answer within 35 seconds', () {
     fakeAsync((async) {

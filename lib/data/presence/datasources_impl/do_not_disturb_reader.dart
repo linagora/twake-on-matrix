@@ -132,6 +132,9 @@ class DoNotDisturbReader {
       }
       Logs().w('Failed to read Do not disturb', e);
       return _lastKnown(userId);
+    } on TypeError catch (e) {
+      Logs().w('Malformed Do not disturb reply', e);
+      return _lastKnown(userId);
     } on Exception catch (e) {
       Logs().w('Failed to read Do not disturb', e);
       return _lastKnown(userId);
