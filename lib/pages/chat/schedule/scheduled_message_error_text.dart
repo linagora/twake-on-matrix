@@ -14,7 +14,12 @@ class ScheduledMessageErrorText {
     ScheduledMessageTextTooLong() => l10n.scheduleErrorTextTooLong,
     ScheduledMessageRoomEncrypted() => l10n.scheduleErrorEncrypted,
     ScheduledMessagesUnsupported() => l10n.scheduleErrorUnsupported,
-    _ => l10n.scheduleErrorGeneric,
+    ScheduledMessageRequestFailed() ||
+    ScheduledMessageRoomNotFound() ||
+    ScheduledMessageTextEmpty() ||
+    ScheduledMessageCommandNotSupported() ||
+    ScheduledMessageThreadNotSupported() ||
+    ScheduledMessageNotFound() => l10n.scheduleErrorGeneric,
   };
 
   String _length(L10n l10n, Duration duration) {
