@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/domain/meeting/exceptions/room_meetings_exception.dart';
 
 import '../../../fake_client.dart';
 import '../../datasource_impl/thread/thread_account.dart';
@@ -195,6 +196,42 @@ class _RefusingHomeserver extends RecordingHomeserver {
     );
   }
 }
+
+const _brokenId = r'$broken';
+
+class _BrokenRoom extends Room {
+  _BrokenRoom(Client client)
+    : super(id: teamRoomId, client: client, membership: Membership.join) {
+    setState(_encryption());
+    setState(_link(_pointedId, const {'event_id': _pointedId}));
+    setState(_link(_brokenId, const {'event_id': _brokenId}));
+  }
+
+  @override
+  Future<Event?> getEventById(String eventID) async {
+    if (eventID == _brokenId) throw TypeError();
+    return Event.fromJson(_message(id: eventID), this);
+  }
+}
+
+Future<List<Object>> _errorsOf(
+  Client client, {
+  List<List<RoomMeeting>>? emissions,
+}) async {
+  final errors = <Object>[];
+  final watch = RoomMeetingsDatasourceImpl(client)
+      .watchRoomMeetings(teamRoomId)
+      .listen((list) => emissions?.add(list), onError: errors.add);
+  addTearDown(watch.cancel);
+  await pumpEventQueue();
+  return errors;
+}
+
+Matcher _readFailure<T>() => isA<RoomMeetingsReadException>().having(
+  (failure) => failure.cause,
+  'cause',
+  isA<T>(),
+);
 
 class _UnreadableAccount extends ThreadAccount {
   _UnreadableAccount(super.server, {super.storedTeamRoomStates});
@@ -989,6 +1026,39 @@ void main() {
     ).watchRoomMeetings(teamRoomId).first;
 
     expect(result.single.meeting?.title, 'Roadmap review');
+  });
+
+  test('reports a room that breaks while it loads', () async {
+    final room = await _slowRoom(() async => throw StateError('closed'));
+
+    final errors = await _errorsOf(room.client);
+
+    expect(errors.single, _readFailure<StateError>());
+  });
+
+  test('reports a room that breaks while it is read', () async {
+    var loads = 0;
+    final room = await _slowRoom(() async {
+      if (loads++ > 0) throw StateError('closed');
+    });
+
+    final errors = await _errorsOf(room.client);
+
+    expect(errors.single, _readFailure<StateError>());
+  });
+
+  test('shows the other cards and reports a lookup that breaks', () async {
+    final account = await _open(const []);
+    account.rooms.add(_BrokenRoom(account));
+    final emissions = <List<RoomMeeting>>[];
+
+    final errors = await _errorsOf(account, emissions: emissions);
+
+    expect(errors.single, _readFailure<TypeError>());
+    expect(
+      {for (final item in emissions.single) item.id: item.meeting?.title},
+      {_pointedId: 'Roadmap review', _brokenId: null},
+    );
   });
 
   test('empties the list when the user is removed from the room', () async {

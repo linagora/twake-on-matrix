@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/domain/meeting/exceptions/room_meetings_exception.dart';
 import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_meeting_links_extension.dart';
@@ -62,14 +63,25 @@ class _RoomMeetingsWatch {
   Stream<List<RoomMeeting>> get stream => _out.stream;
 
   Future<void> _start() async {
-    final room = _client.getRoomById(_roomId);
-    await _load(room);
-    if (!_out.hasListener) return;
-    _listenForLinks();
-    _listenForRedactions();
-    _listenForLeave();
-    if (room != null) _listenForKeys(room);
+    try {
+      final room = _client.getRoomById(_roomId);
+      await _load(room);
+      if (!_out.hasListener) return;
+      _listenForLinks();
+      _listenForRedactions();
+      _listenForLeave();
+      if (room != null) _listenForKeys(room);
+    } on Object catch (e, s) {
+      return _fail(e, s);
+    }
     await _refresh();
+  }
+
+  void _fail(Object error, StackTrace stackTrace) {
+    Logs().e('RoomMeetingsDatasourceImpl::_fail()', error, stackTrace);
+    if (_out.hasListener) {
+      _out.addError(RoomMeetingsReadException(error), stackTrace);
+    }
   }
 
   void _listenForLinks() => _subscriptions.add(
@@ -130,6 +142,8 @@ class _RoomMeetingsWatch {
         _missingDetails = meetings.any((item) => item.meeting == null);
         if (_out.hasListener) _out.add(meetings);
       } while (_changedWhileReading && _out.hasListener);
+    } on Object catch (e, s) {
+      _fail(e, s);
     } finally {
       _reading = false;
     }
@@ -176,12 +190,19 @@ class _RoomMeetingsWatch {
     Room room,
     String id,
     Map<String, Object?> content,
-  ) async => RoomMeeting(
-    id: id,
-    meeting: room.encrypted
-        ? await _firstSent(room, content['event_id'])
-        : Meeting.fromContent(content),
-  );
+  ) async {
+    try {
+      return RoomMeeting(
+        id: id,
+        meeting: room.encrypted
+            ? await _firstSent(room, content['event_id'])
+            : Meeting.fromContent(content),
+      );
+    } on Object catch (e, s) {
+      _fail(e, s);
+      return RoomMeeting(id: id);
+    }
+  }
 
   Future<Meeting?> _firstSent(Room room, Object? eventId) async {
     if (eventId is! String || _redacted.contains(eventId)) return null;
