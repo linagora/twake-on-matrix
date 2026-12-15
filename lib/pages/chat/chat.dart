@@ -2088,52 +2088,75 @@ class ChatController extends ConsumerState<Chat>
       );
 
   void _listenScheduling(Room room) {
+    final scheduling = _scheduling(room);
     final subscription = ref.listenManual(
-      _scheduling(room),
-      (_, next) => _onSchedulingChanged(next),
+      scheduling,
+      (_, next) => _onSchedulingChanged(scheduling, next),
     );
-    _onSchedulingChanged(subscription.read());
+    _onSchedulingChanged(scheduling, subscription.read());
   }
 
-  void _onSchedulingChanged(ScheduleMessageState state) {
-    if (state case ScheduleMessageScheduled(:final text)) {
-      _clearScheduledInput(text);
+  void _onSchedulingChanged(
+    ScheduleMessageControllerProvider scheduling,
+    ScheduleMessageState state,
+  ) {
+    switch (state) {
+      case ScheduleMessageScheduled(:final text):
+        _clearScheduledInput(text);
+      case ScheduleMessageFailed(:final error):
+        _showScheduleError(error);
+        ref.read(scheduling.notifier).acknowledgeFailure();
+      case ScheduleMessageIdle() || ScheduleMessageSending():
+        break;
     }
     schedulingNotifier.value = state is ScheduleMessageSending;
   }
+
+  var _isPickingScheduleTime = false;
 
   Future<void> _scheduleInput() async {
     final room = this.room;
     final text = sendController.text.trim();
     if (room == null || text.isEmpty) return;
-    if (schedulingNotifier.value) return;
+    if (schedulingNotifier.value || _isPickingScheduleTime) return;
     try {
       ref.read(scheduledTextPolicyProvider).check(text);
     } on ScheduledMessageException catch (error) {
       _showScheduleError(error);
       return;
     }
-    if (!await _confirmUnknownCommand(sendController.text) || !mounted) return;
-    final sendAt = await const ScheduleMessagePicker().pick(context);
+    final replyEvent = replyEventNotifier.value;
+    final sendAt = await _pickScheduleTime();
     if (sendAt == null || !mounted || schedulingNotifier.value) return;
     if (!_isActiveAccount(room.client)) return;
-    final replyEvent = replyEventNotifier.value;
-    try {
-      await ref
-          .read(_scheduling(room).notifier)
-          .schedule(
-            text: text,
-            sendAt: sendAt,
-            replyToEventId: replyEvent?.eventId,
-          );
-    } on ScheduledMessageException catch (error) {
-      _showScheduleError(error);
+    if (sendController.text.trim() != text ||
+        replyEventNotifier.value != replyEvent ||
+        editEventNotifier.value != null) {
       return;
     }
+    final scheduled = await ref
+        .read(_scheduling(room).notifier)
+        .schedule(
+          text: text,
+          sendAt: sendAt,
+          replyToEventId: replyEvent?.eventId,
+        );
+    if (!scheduled) return;
     await _removeScheduledDraft(room.id, text);
     if (!mounted) return;
     if (replyEventNotifier.value == replyEvent) _updateReplyEvent();
     TwakeSnackBar.show(context, L10n.of(context)!.messageScheduled);
+  }
+
+  Future<DateTime?> _pickScheduleTime() async {
+    _isPickingScheduleTime = true;
+    try {
+      if (!await _confirmUnknownCommand(sendController.text)) return null;
+      if (!mounted) return null;
+      return await const ScheduleMessagePicker().pick(context);
+    } finally {
+      _isPickingScheduleTime = false;
+    }
   }
 
   void _clearScheduledInput(String text) {
@@ -3912,7 +3935,7 @@ class ChatController extends ConsumerState<Chat>
       _handleReceivedShareFiles();
       _listenRoomUpdateEvent();
       _listenUnreadMentionSyncChanges();
-      _listenScheduling(room!);
+      if (!isThread) _listenScheduling(room!);
       unawaited(_checkSchedulingSupport());
       // The thread screen shows no presence (its app bar is the thread one),
       // but its composer needs the participants (mentions, possibly opened by

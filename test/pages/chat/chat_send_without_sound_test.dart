@@ -666,6 +666,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('a refusal that arrives after leaving the chat is said once '
+        'the chat is open again, and the text is kept', (tester) async {
+      scheduled
+        ..scheduleGate = Completer<void>()
+        ..scheduleError = const ScheduledMessageLimitReached();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      await longPressSend(tester);
+      await startScheduling(tester);
+      chatShown.value = false;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      scheduled.scheduleGate!.complete();
+      await tester.pump(const Duration(seconds: 1));
+
+      chatShown.value = true;
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'You have too many scheduled messages. Cancel one and try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(chat(tester).sendController.text, 'hello');
+      expect(chat(tester).schedulingNotifier.value, isFalse);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('a room encrypted while the pickers are open is refused and '
         'keeps the text', (tester) async {
       scheduled.scheduleError = const ScheduledMessageRoomEncrypted();
@@ -979,31 +1009,80 @@ void main() {
       await leaveTheApp(tester);
     });
 
-    testWidgets('pickers answered after another scheduling took the composer '
-        'schedule nothing', (tester) async {
+    testWidgets('a second Schedule while the pickers are open opens no second '
+        'picker and schedules once', (tester) async {
       await openChat(tester);
       await type(tester, 'hello');
       await longPressSend(tester);
       await tester.tap(find.text(_scheduleLabel));
       await tester.pumpAndSettle();
+
       chat(tester).onSendMenuAction(SendMenuAction.scheduleMessage);
       await tester.pumpAndSettle();
-      scheduled.scheduleGate = Completer<void>();
 
-      final ok = find.text('OK').hitTestable();
-      await tester.tap(ok);
+      expect(find.text('OK'), findsOneWidget);
+      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
-      await tester.tap(ok);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(ok);
-      await tester.pump(const Duration(seconds: 1));
-      await tester.tap(ok);
-      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.text('OK'), findsNothing);
+      expect(scheduled.calls, ['schedule hello null']);
+      await leaveTheApp(tester);
+    });
 
-      expect(scheduled.calls, ['schedule hello null']);
-      scheduled.scheduleGate!.complete();
-      await settleSend(tester);
-      expect(scheduled.calls, ['schedule hello null']);
+    Future<void> openTimePicker(WidgetTester tester, String text) async {
+      await openChat(tester);
+      await type(tester, text);
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> confirmTime(WidgetTester tester) async {
+      await tester.tap(find.text('OK'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a text sent while the pickers are open is not scheduled too', (
+      tester,
+    ) async {
+      await openTimePicker(tester, 'hello');
+
+      chat(tester).onInputBarSubmitted();
+      await tester.pump(const Duration(seconds: 1));
+      await confirmTime(tester);
+
+      expect(client.sentContents.single['body'], 'hello');
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a reply changed while the pickers are open schedules '
+        'nothing', (tester) async {
+      await openTimePicker(tester, 'hello');
+
+      chat(tester).replyEventNotifier.value = room.messages.first;
+      await tester.pump();
+      await confirmTime(tester);
+
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).sendController.text, 'hello');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an edit of a message with the same text started while the '
+        'pickers are open schedules nothing', (tester) async {
+      await openTimePicker(tester, 'Hello');
+
+      chat(tester).editAction(editEvent: room.messages.first);
+      await tester.pump();
+      await confirmTime(tester);
+
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).editEventNotifier.value, room.messages.first);
       await leaveTheApp(tester);
     });
 
