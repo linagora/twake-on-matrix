@@ -49,6 +49,8 @@ class _FixedRandom implements Random {
   int nextInt(int max) => 0;
 }
 
+bool _wanted() => true;
+
 const _alice = '@alice:server';
 const _bob = '@bob:server';
 final _start = DateTime(2026, 12, 15);
@@ -67,14 +69,22 @@ void main() {
       final reader = DoNotDisturbReader(client);
       client.fields[_alice] = true;
       client.isGated = true;
-      unawaited(reader.isOn(_alice));
-      final firstRefresh = reader.isOn(_alice, refresh: true);
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
+      final firstRefresh = reader.isOn(
+        _alice,
+        refresh: true,
+        isWanted: _wanted,
+      );
       client.releaseNext();
       await pumpEventQueue();
       expect(client.reads, hasLength(2));
 
       client.fields.remove(_alice);
-      final secondRefresh = reader.isOn(_alice, refresh: true);
+      final secondRefresh = reader.isOn(
+        _alice,
+        refresh: true,
+        isWanted: _wanted,
+      );
       client.releaseNext();
       await pumpEventQueue();
       expect(client.reads, hasLength(3));
@@ -88,7 +98,7 @@ void main() {
   test('does not send a follow-up read that nobody wants any more', () async {
     final reader = DoNotDisturbReader(client);
     client.isGated = true;
-    unawaited(reader.isOn(_alice));
+    unawaited(reader.isOn(_alice, isWanted: _wanted));
     var isWanted = true;
     final refresh = reader.isOn(
       _alice,
@@ -106,9 +116,9 @@ void main() {
   test('sends a follow-up read that one caller still wants', () async {
     final reader = DoNotDisturbReader(client);
     client.isGated = true;
-    unawaited(reader.isOn(_alice));
+    unawaited(reader.isOn(_alice, isWanted: _wanted));
     unawaited(reader.isOn(_alice, refresh: true, isWanted: () => false));
-    unawaited(reader.isOn(_alice, refresh: true));
+    unawaited(reader.isOn(_alice, refresh: true, isWanted: _wanted));
 
     client.releaseNext();
     await pumpEventQueue();
@@ -136,17 +146,23 @@ void main() {
     test('keeps the last known value on $cause', () async {
       final reader = DoNotDisturbReader(client);
       client.fields[_alice] = true;
-      expect(await reader.isOn(_alice), isTrue);
+      expect(await reader.isOn(_alice, isWanted: _wanted), isTrue);
 
       client.error = error;
 
-      expect(await reader.isOn(_alice, refresh: true), isTrue);
+      expect(
+        await reader.isOn(_alice, refresh: true, isWanted: _wanted),
+        isTrue,
+      );
     });
 
     test('reads as off on $cause without a known value', () async {
       client.error = error;
 
-      expect(await DoNotDisturbReader(client).isOn(_alice), isFalse);
+      expect(
+        await DoNotDisturbReader(client).isOn(_alice, isWanted: _wanted),
+        isFalse,
+      );
     });
   }
 
@@ -154,11 +170,14 @@ void main() {
     test('reads as off once the server answers $errcode', () async {
       final reader = DoNotDisturbReader(client);
       client.fields[_alice] = true;
-      expect(await reader.isOn(_alice), isTrue);
+      expect(await reader.isOn(_alice, isWanted: _wanted), isTrue);
 
       client.error = _matrixError(errcode);
 
-      expect(await reader.isOn(_alice, refresh: true), isFalse);
+      expect(
+        await reader.isOn(_alice, refresh: true, isWanted: _wanted),
+        isFalse,
+      );
     });
   }
 
@@ -172,19 +191,23 @@ void main() {
         'M_LIMIT_EXCEEDED',
         extra: {'retry_after_ms': 5000},
       );
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
       client.error = null;
       client.fields[_bob] = true;
 
       bool? bobIsOn;
-      unawaited(reader.isOn(_bob).then((isOn) => bobIsOn = isOn));
+      unawaited(
+        reader.isOn(_bob, isWanted: _wanted).then((isOn) => bobIsOn = isOn),
+      );
       async.flushMicrotasks();
       expect(client.reads, [_alice]);
       expect(bobIsOn, isFalse);
 
       async.elapse(const Duration(seconds: 5));
-      unawaited(reader.isOn(_bob).then((isOn) => bobIsOn = isOn));
+      unawaited(
+        reader.isOn(_bob, isWanted: _wanted).then((isOn) => bobIsOn = isOn),
+      );
       async.flushMicrotasks();
       expect(client.reads, [_alice, _bob]);
       expect(bobIsOn, isTrue);
@@ -202,7 +225,7 @@ void main() {
         'M_LIMIT_EXCEEDED',
         extra: {'retry_after_ms': 120000},
       );
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
 
       expect(reader.recheckDelay(0), const Duration(minutes: 2));
@@ -222,7 +245,7 @@ void main() {
         'M_LIMIT_EXCEEDED',
         extra: {'retry_after_ms': 120000},
       );
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
 
       expect(
@@ -239,17 +262,17 @@ void main() {
         now: async.getClock(_start).now,
       );
       client.error = _matrixError('M_LIMIT_EXCEEDED');
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
       client.error = null;
 
       async.elapse(const Duration(seconds: 29));
-      unawaited(reader.isOn(_bob));
+      unawaited(reader.isOn(_bob, isWanted: _wanted));
       async.flushMicrotasks();
       expect(client.reads, [_alice]);
 
       async.elapse(const Duration(seconds: 1));
-      unawaited(reader.isOn(_bob));
+      unawaited(reader.isOn(_bob, isWanted: _wanted));
       async.flushMicrotasks();
       expect(client.reads, [_alice, _bob]);
     });
@@ -283,16 +306,16 @@ void main() {
         client,
         now: async.getClock(_start).now,
       );
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
 
       async.elapse(const Duration(seconds: 9));
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
       expect(client.reads, hasLength(1));
 
       async.elapse(const Duration(seconds: 1));
-      unawaited(reader.isOn(_alice));
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
       async.flushMicrotasks();
       expect(client.reads, hasLength(2));
     });

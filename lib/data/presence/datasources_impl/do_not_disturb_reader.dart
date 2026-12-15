@@ -31,13 +31,11 @@ class DoNotDisturbReader {
   Future<bool> isOn(
     String userId, {
     bool refresh = false,
-    bool Function()? isWanted,
+    required bool Function() isWanted,
   }) {
     final inFlight = _inFlight[userId];
     if (inFlight != null) {
-      return refresh
-          ? _followUp(userId, inFlight, isWanted ?? () => true)
-          : inFlight;
+      return refresh ? _followUp(userId, inFlight, isWanted) : inFlight;
     }
     final cached = refresh ? null : _freshAnswer(userId);
     if (cached != null) return Future.value(cached);
