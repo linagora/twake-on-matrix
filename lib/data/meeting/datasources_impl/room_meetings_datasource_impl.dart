@@ -255,7 +255,7 @@ class _RoomMeetingsWatch {
 
   Duration? _serverDelayOf(MatrixException error) {
     final millis = error.retryAfterMs;
-    return millis == null || millis < 0 ? null : Duration(milliseconds: millis);
+    return millis == null ? null : Duration(milliseconds: millis);
   }
 
   Meeting? _cardOf(Event event) => _isFirstSentText(event)
