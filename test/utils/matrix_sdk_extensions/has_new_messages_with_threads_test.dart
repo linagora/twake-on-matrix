@@ -80,12 +80,10 @@ const _rootId = r'$root';
 
 late _ThreadClient _client;
 
-/// The account, as the app builds it at each start.
 _ThreadClient _newClient() {
   final client = _ThreadClient();
   when(client.clientName).thenReturn('account-a');
   when(client.userID).thenReturn(_me);
-  // Event.receipts of the SDK looks the user up in the database.
   when(client.database).thenReturn(MockDatabase());
   when(
     client.roomPreviewLastEvents,
@@ -183,7 +181,6 @@ Event _message(
   room: room,
 );
 
-/// A MatrixRTC notification of bob at minute 5: a ring or a call started.
 Event _notification(Room room, String kind, {String sender = _bob}) => Event(
   type: RtcNotificationContent.eventType,
   content: {'notification_type': kind, 'm.mentions': {}},
@@ -438,7 +435,6 @@ void _sdkRulesTests() {
     _mainMessageAt(before, 3);
     await pumpEventQueue();
 
-    // The database does not replay the message through the timeline.
     _client = _newClient();
     previewCalls();
     await _client.threadUnread.restore();
@@ -469,7 +465,6 @@ void _sdkRulesTests() {
       lastEvent: (room) => _notification(room, 'ring'),
     );
 
-    // The SDK reads the type only, not the content.
     expect(room.hasNewMessages, isTrue);
     expect(room.hasNewMessagesWithThreads, isFalse);
   });

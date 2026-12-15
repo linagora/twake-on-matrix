@@ -102,7 +102,6 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     }
   }
 
-  /// True when the room held counters, follows or a newest main message.
   bool _forgetRoom(RoomId room) {
     final hadCounts = _counts.remove(room.value) != null;
     final hadFollow = _followed.length;

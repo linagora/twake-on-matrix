@@ -42,11 +42,9 @@ abstract final class CallEventTypes {
       type == callDeclineStable ||
       _prefixes.any(type.startsWith);
 
-  /// The MatrixRTC notification that starts a call, ringing or not.
   static bool isCallNotification(String type) =>
       type == RtcNotificationContent.eventType || type == callNotify;
 
-  /// A call notification that rings: never a line of the chat (D12).
   static bool isRing(String type, Map<String, Object?> content) =>
       isCallNotification(type) && !isCallStarted(type, content);
 }

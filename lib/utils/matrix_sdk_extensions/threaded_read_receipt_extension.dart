@@ -45,7 +45,6 @@ extension ThreadedReadReceiptExtension on Room {
   /// than the main or unthreaded receipt.
   bool get hasNewMessagesWithThreads {
     final last = lastEvent;
-    // A ring is no message: only an unread message before it counts.
     if (last != null && CallEventTypes.isRing(last.type, last.content)) {
       return AppConfig.threadsEnabled &&
           last.senderId != client.userID &&

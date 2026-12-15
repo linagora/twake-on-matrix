@@ -156,7 +156,6 @@ abstract final class EventTypeRules {
       group: EventVisibilityGroup.alwaysVisible,
       showInChatList: true,
     ),
-    // A call started without ringing; its ring is hidden by content.
     RtcNotificationContent.eventType: EventTypeRule(
       group: EventVisibilityGroup.alwaysVisible,
       showInChatList: true,

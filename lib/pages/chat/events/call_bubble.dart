@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
-/// One call as a bubble of the chat: its kind, what became of it and when.
 class CallBubble extends StatelessWidget {
   const CallBubble({
     super.key,

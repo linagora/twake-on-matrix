@@ -168,9 +168,6 @@ class TwakeClient extends Client
       if (AppConfig.threadsEnabled) activityReactions.see(event, live: false);
     });
 
-    // The SDK adds call events after the given set: a call would mark the
-    // room unread. A call started without ringing is a line of the chat; a
-    // ring stays out of the preview and the unread state by its content.
     roomPreviewLastEvents
       ..removeWhere(CallEventTypes.isCallEvent)
       ..add(CallEventTypes.callLine)

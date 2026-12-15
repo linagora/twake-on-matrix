@@ -88,7 +88,7 @@ void main() {
         loginFlows: [],
       );
 
-  Future<void> pump(
+  Future<ProviderContainer> pump(
     WidgetTester tester,
     Event event, {
     required bool isOngoing,
@@ -96,16 +96,22 @@ void main() {
     bool withTokenService = true,
     int callMemberPowerLevel = 0,
     bool liveWindow = true,
-  }) {
+    Timeline? timeline,
+    ProviderContainer? reuse,
+  }) async {
     callMemberNeeds(callMemberPowerLevel);
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [callOngoingProvider(room.id).overrideWithValue(isOngoing)],
-    );
+    final container =
+        reuse ??
+        ProviderContainer.test(
+          retry: (_, _) => null,
+          overrides: [
+            callOngoingProvider(room.id).overrideWithValue(isOngoing),
+          ],
+        );
     container
         .read(loginHomeserverSummaryProvider.notifier)
         .set(summaryOf(withTokenService: withTokenService));
-    return tester.pumpWidget(
+    await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
@@ -116,10 +122,12 @@ void main() {
           home: Scaffold(
             body: Message(
               event,
-              timeline: Timeline(
-                room: room,
-                chunk: TimelineChunk(events: [...newer, event]),
-              )..allowNewEvent = liveWindow,
+              timeline:
+                  timeline ??
+                  (Timeline(
+                    room: room,
+                    chunk: TimelineChunk(events: [...newer, event]),
+                  )..allowNewEvent = liveWindow),
               isHoverNotifier: ValueNotifier(null),
               listHorizontalActionMenu: const [],
               listAction: const [],
@@ -129,6 +137,7 @@ void main() {
         ),
       ),
     );
+    return container;
   }
 
   testWidgets('a call that goes on offers to join it', (tester) async {
@@ -177,6 +186,34 @@ void main() {
 
     expect(find.text('Call ended'), findsOneWidget);
     expect(find.byKey(const Key('call-started-join')), findsNothing);
+  });
+
+  testWidgets('back at the live end, the newest call offers to join it '
+      'again', (tester) async {
+    final call = notification(r'$call');
+    final timeline = Timeline(
+      room: room,
+      chunk: TimelineChunk(events: [call]),
+    )..allowNewEvent = false;
+    final container = await pump(
+      tester,
+      call,
+      isOngoing: true,
+      timeline: timeline,
+    );
+    expect(find.byKey(const Key('call-started-join')), findsNothing);
+
+    timeline.allowNewEvent = true;
+    await pump(
+      tester,
+      call,
+      isOngoing: true,
+      timeline: timeline,
+      reuse: container,
+    );
+
+    expect(find.text('Ongoing'), findsOneWidget);
+    expect(find.byKey(const Key('call-started-join')), findsOneWidget);
   });
 
   testWidgets('a call over says so, with nothing to join', (tester) async {

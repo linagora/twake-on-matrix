@@ -57,7 +57,5 @@ class ThreadUnreadSnapshot {
   final Map<String, Map<String, ThreadCounts>> counts;
   final Set<ThreadRef> followed;
   final Map<String, Set<String>> replies;
-
-  /// Per room, the time of its newest main-timeline message seen live.
   final Map<String, int> newestMain;
 }
