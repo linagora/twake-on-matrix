@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:async/async.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
@@ -22,6 +23,14 @@ class MatrixOwnPresenceSource
   final Random _random;
   Future<void> _queue = Future.value();
   var _owesPresence = false;
+
+  @override
+  Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
+    Stream.fromFuture(_client.accountDataLoading ?? Future.value()),
+    _client.onAccountData.stream.where(
+      (event) => event.type == EventTypes.PushRules,
+    ),
+  ]);
 
   @override
   Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);

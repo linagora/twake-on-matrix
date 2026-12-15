@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:async/async.dart' show StreamGroup;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:dio/dio.dart';
@@ -827,6 +828,14 @@ class _OwnPresenceOf
 
   final _RecordingOwnPresence _recorder;
   final Client _client;
+
+  @override
+  Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
+    Stream.value(null),
+    _client.onAccountData.stream.where(
+      (event) => event.type == EventTypes.PushRules,
+    ),
+  ]);
 
   @override
   Future<void> publishDoNotDisturb() async =>

@@ -676,10 +676,7 @@ class MatrixState extends ConsumerState<Matrix>
         doNotDisturbPublishSourceProvider(currentClient),
         (_, _) {},
       );
-      final publisher = DoNotDisturbPublisher(
-        currentClient,
-        publishSource.read(),
-      )..start();
+      final publisher = DoNotDisturbPublisher(publishSource.read())..start();
       return () {
         publishSource.close();
         return publisher.cancel();

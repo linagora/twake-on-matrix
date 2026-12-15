@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.dart';
 
 class _FakeClient extends Fake implements Client {
@@ -22,6 +24,10 @@ class _FakeClient extends Fake implements Client {
 
   @override
   Future<void>? accountDataLoading = Future.value();
+
+  @override
+  final CachedStreamController<BasicEvent> onAccountData =
+      CachedStreamController();
 
   @override
   bool allPushNotificationsMuted = false;
@@ -143,6 +149,69 @@ void main() {
   setUp(() {
     client = _FakeClient();
     datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+  });
+
+  group('watchDoNotDisturbRule', () {
+    test('emits once the stored account data is loaded', () async {
+      final loaded = Completer<void>();
+      client.accountDataLoading = loaded.future;
+      var emitted = 0;
+      final rule = datasource.watchDoNotDisturbRule().listen((_) => emitted++);
+      addTearDown(rule.cancel);
+      await pumpEventQueue();
+      expect(emitted, 0);
+
+      loaded.complete();
+      await pumpEventQueue();
+
+      expect(emitted, 1);
+    });
+
+    test(
+      'emits on each push rule change and not on other account data',
+      () async {
+        var emitted = 0;
+        final rule = datasource.watchDoNotDisturbRule().listen(
+          (_) => emitted++,
+        );
+        addTearDown(rule.cancel);
+        await pumpEventQueue();
+
+        client.onAccountData.add(
+          BasicEvent(type: EventTypes.PushRules, content: {}),
+        );
+        client.onAccountData.add(BasicEvent(type: 'm.direct', content: {}));
+        client.onAccountData.add(
+          BasicEvent(type: EventTypes.PushRules, content: {}),
+        );
+        await pumpEventQueue();
+
+        expect(emitted, 3);
+      },
+    );
+
+    test('emits nothing once cancelled while the account data loads', () async {
+      final loaded = Completer<void>();
+      client.accountDataLoading = loaded.future;
+      var emitted = 0;
+      final rule = datasource.watchDoNotDisturbRule().listen((_) => emitted++);
+      await pumpEventQueue();
+
+      await rule.cancel();
+      loaded.complete();
+      await pumpEventQueue();
+
+      expect(emitted, 0);
+    });
+
+    test('passes on a failed load of the account data', () async {
+      client.accountDataLoading = Future.error(Exception('database closed'));
+
+      await expectLater(
+        datasource.watchDoNotDisturbRule(),
+        emitsError(isA<Exception>()),
+      );
+    });
   });
 
   group('publishDoNotDisturb', () {
