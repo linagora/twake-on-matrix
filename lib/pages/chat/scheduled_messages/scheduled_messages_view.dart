@@ -8,6 +8,8 @@ import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_mes
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_day_list.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class ScheduledMessagesView extends ConsumerWidget {
   const ScheduledMessagesView({
@@ -65,7 +67,9 @@ class ScheduledMessagesView extends ConsumerWidget {
       );
     }
     if (list == null) {
-      return const Center(child: CircularProgressIndicator.adaptive());
+      return const CenterLoadingIndicator(
+        size: TwakeProgressIndicatorSize.large,
+      );
     }
     if (list.isEmpty) return Center(child: Text(l10n.scheduledEmpty));
     return ScheduledMessageDayList(

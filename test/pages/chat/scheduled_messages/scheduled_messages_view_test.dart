@@ -6,9 +6,17 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import 'scheduled_messages_view_harness.dart';
+
+final _largeLoader = find.byWidgetPredicate(
+  (widget) =>
+      widget is CenterLoadingIndicator &&
+      widget.size == TwakeProgressIndicatorSize.large,
+);
 
 void main() {
   late FakeScheduledMessageSource source;
@@ -32,7 +40,7 @@ void main() {
     source.listGate = Completer<void>();
     await pumpView(tester, source, settle: false);
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(_largeLoader, findsOneWidget);
     source.listGate!.complete();
     await tester.pumpAndSettle();
   });
@@ -67,7 +75,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pump();
 
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(_largeLoader, findsOneWidget);
     expect(find.text('Scheduled messages could not be loaded'), findsNothing);
     source.listGate!.complete();
     await tester.pumpAndSettle();
