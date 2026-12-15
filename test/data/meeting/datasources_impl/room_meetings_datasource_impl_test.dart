@@ -206,20 +206,32 @@ class _Failures {
   final reported = <Object>[];
   final uncaught = <Object>[];
   final emissions = <List<RoomMeeting>>[];
+  final events = <Object>[];
+  late final StreamSubscription<List<RoomMeeting>> watch;
+
+  void _emit(List<RoomMeeting> meetings) {
+    emissions.add(meetings);
+    events.add(meetings);
+  }
+
+  void _report(Object error) {
+    reported.add(error);
+    events.add(error);
+  }
 }
 
 Future<_Failures> _watchFailures(Client client) async {
   final failures = _Failures();
   runZonedGuarded(() {
-    final watch =
+    failures.watch =
         RoomMeetingsDatasourceImpl(
               client,
               clock: _startClock,
               random: _Jitter(),
             )
             .watchRoomMeetings(teamRoomId)
-            .listen(failures.emissions.add, onError: failures.reported.add);
-    addTearDown(watch.cancel);
+            .listen(failures._emit, onError: failures._report);
+    addTearDown(failures.watch.cancel);
   }, (error, _) => failures.uncaught.add(error));
   await pumpEventQueue();
   return failures;
@@ -1267,6 +1279,52 @@ void main() {
         );
       });
     }
+  });
+
+  group('while a read fails', () {
+    test('reports the failure of each read once, after its list', () async {
+      final server = RecordingHomeserver()..hold(_lookups);
+      final account = await _openLinked(server, eventIds: _manyIds);
+      final failures = await _watchFailures(account);
+
+      account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+      account.accessToken = null;
+      server
+        ..fail(_lookups, ServerError.notFound)
+        ..release(_lookups);
+      await pumpEventQueue();
+
+      expect(failures.events, [
+        isA<List<RoomMeeting>>(),
+        isA<RoomMeetingsLoggedOutException>(),
+        isA<List<RoomMeeting>>(),
+        isA<RoomMeetingsLoggedOutException>(),
+      ]);
+      expect(failures.uncaught, isEmpty);
+    });
+
+    test('sends nothing once the list is closed', () async {
+      Completer<void>? loading;
+      final room = await _slowRoom(() async {
+        final load = loading;
+        if (load == null) return;
+        await load.future;
+        throw Exception('unreadable');
+      }, linked: false);
+      final failures = await _watchFailures(room.client);
+      final load = loading = Completer<void>();
+      room.setState(_link('a', const {}));
+      await pumpEventQueue();
+      await failures.watch.cancel();
+      final events = failures.events.length;
+
+      load.complete();
+      await pumpEventQueue();
+
+      expect(room.loads, 3);
+      expect(failures.events, hasLength(events));
+      expect(failures.uncaught, isEmpty);
+    });
   });
 
   test('lets an error thrown by a lookup surface unreported', () async {
