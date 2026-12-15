@@ -28,7 +28,11 @@ class _ObservedSyncs extends CachedStreamController<SyncUpdate> {
   Stream<SyncUpdate> get stream => _syncs.stream;
 }
 
-@GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
+@GenerateNiceMocks([
+  MockSpec<Client>(),
+  MockSpec<Room>(),
+  MockSpec<DatabaseApi>(),
+])
 void main() {
   const roomId = '!dm:example.com';
   const asker = '@asker:example.com';
@@ -40,6 +44,7 @@ void main() {
 
   late MockClient client;
   late MockRoom room;
+  late MockDatabaseApi database;
   late Map<String, Map<String, StrippedStateEvent>> states;
   late RoomSendQueueService saves;
 
@@ -143,6 +148,8 @@ void main() {
     room = MockRoom();
     states = {};
     saves = RoomSendQueueService();
+    database = MockDatabaseApi();
+    when(client.database).thenReturn(database);
     when(client.userID).thenReturn(me);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
@@ -480,6 +487,82 @@ void main() {
   });
 
   group('watchConsent', () {
+    void storedBeforeTheyWereImportant(Future<List<Event>> Function() stored) =>
+        when(
+          database.getUnimportantRoomEventStatesForRoom(any, room),
+        ).thenAnswer((_) => stored());
+
+    setUp(() {
+      when(room.setState(any)).thenAnswer(
+        (invocation) => put(invocation.positionalArguments.first as Event),
+      );
+      when(room.getState(any, any)).thenAnswer(
+        (invocation) =>
+            states[invocation.positionalArguments[0]]?[invocation
+                .positionalArguments[1]],
+      );
+    });
+
+    test(
+      'a request stored before its type was important is read once the watch '
+      'starts, and other stored states are left out',
+      () async {
+        final topic = state(EventTypes.RoomTopic, asker, {
+          'topic': 'old',
+        }, ts: 1000);
+        storedBeforeTheyWereImportant(() async => [request(), topic]);
+
+        final first = await source()
+            .watchConsent(userId: me, roomId: roomId)
+            .first;
+
+        expect(first.requests.single.requesterId, asker);
+        expect(states[EventTypes.RoomTopic], isNull);
+      },
+    );
+
+    test('a state the room already holds wins over the stored one', () async {
+      put(request(requested: false, ts: 4000));
+      storedBeforeTheyWereImportant(() async => [request()]);
+
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
+
+      expect(first.requests, isEmpty);
+    });
+
+    test('a failed read of the stored states still emits the room', () async {
+      put(request());
+      storedBeforeTheyWereImportant(() async => throw Exception('database'));
+
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
+
+      expect(first.requests, hasLength(1));
+    });
+
+    test(
+      'a watch cancelled while the stored states load never listens to syncs',
+      () async {
+        final syncs = _ObservedSyncs();
+        when(client.onSync).thenReturn(syncs);
+        final stored = Completer<List<Event>>();
+        storedBeforeTheyWereImportant(() => stored.future);
+
+        final subscription = source()
+            .watchConsent(userId: me, roomId: roomId)
+            .listen((_) {});
+        await pumpEventQueue();
+        await subscription.cancel();
+        stored.complete([request()]);
+        await pumpEventQueue();
+
+        expect(syncs.isListened, isFalse);
+      },
+    );
+
     test('an unencrypted room emits no request', () async {
       when(room.encrypted).thenReturn(false);
       put(request());

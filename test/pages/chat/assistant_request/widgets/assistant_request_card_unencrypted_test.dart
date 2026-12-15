@@ -8,12 +8,17 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source_impl.dart';
+import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/assistant_request/widgets/assistant_request_card.dart';
 
 import 'assistant_request_card_unencrypted_test.mocks.dart';
 
-@GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
+@GenerateNiceMocks([
+  MockSpec<Client>(),
+  MockSpec<Room>(),
+  MockSpec<DatabaseApi>(),
+])
 void main() {
   const me = '@me:example.com';
   const roomId = '!room:example.com';
@@ -27,6 +32,7 @@ void main() {
     when(client.userID).thenReturn(me);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
+    when(client.database).thenReturn(MockDatabaseApi());
     when(room.client).thenReturn(client);
     when(room.encrypted).thenReturn(encrypted);
     when(room.states).thenReturn({
@@ -47,7 +53,7 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           assistantConsentSourceProvider.overrideWithValue(
-            AssistantConsentSourceImpl([client]),
+            AssistantConsentSourceImpl([client], saves: RoomSendQueueService()),
           ),
         ],
         child: MaterialApp(

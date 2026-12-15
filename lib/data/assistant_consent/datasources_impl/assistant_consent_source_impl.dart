@@ -27,6 +27,11 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
   final AssistantConsentContent _content;
   final DateTime Function() _now;
 
+  static const _stateTypes = {
+    AssistantConsentContent.requestType,
+    AssistantConsentContent.consentType,
+  };
+
   @override
   Stream<AssistantConsent> watchConsent({
     required String userId,
@@ -41,8 +46,10 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
       unawaited(controller.close());
     }
 
-    controller.onListen = () {
+    controller.onListen = () async {
       try {
+        await _loadStatesStoredBeforeTheyWereImportant(_roomOf(userId, roomId));
+        if (!controller.hasListener) return;
         final room = _roomOf(userId, roomId);
         var current = _reader.consentOf(room);
         controller.add(current);
@@ -98,6 +105,25 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     } on Exception catch (e, s) {
       Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
       throw const AssistantConsentAnswerFailed();
+    }
+  }
+
+  Future<void> _loadStatesStoredBeforeTheyWereImportant(Room room) async {
+    try {
+      final stored = await room.client.database
+          .getUnimportantRoomEventStatesForRoom(
+            room.client.importantStateEvents.difference(_stateTypes).toList(),
+            room,
+          );
+      for (final event in stored) {
+        if (!_stateTypes.contains(event.type) ||
+            room.getState(event.type, event.stateKey ?? '') != null) {
+          continue;
+        }
+        room.setState(event);
+      }
+    } on Exception catch (e, s) {
+      Logs().w('AssistantConsentSourceImpl::watchConsent', e, s);
     }
   }
 

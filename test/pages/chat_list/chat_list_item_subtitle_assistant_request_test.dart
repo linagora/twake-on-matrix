@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
@@ -57,13 +58,15 @@ void main() {
 
   Future<void> pumpRow(WidgetTester tester) async {
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: ChatListItemSubtitle(
-            room: room,
-            previewResult: RoomPreviewFound(myLastMessage()),
+      ProviderScope(
+        child: MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: ChatListItemSubtitle(
+              room: room,
+              previewResult: RoomPreviewFound(myLastMessage()),
+            ),
           ),
         ),
       ),
@@ -81,6 +84,19 @@ void main() {
     expect(find.text('@'), findsOneWidget);
     expect(find.byType(SeenByRow), findsNothing);
   });
+
+  testWidgets(
+    'an unread mention without a request still shows who saw my message',
+    (tester) async {
+      when(room.highlightCount).thenReturn(1);
+      when(room.notificationCount).thenReturn(1);
+
+      await pumpRow(tester);
+
+      expect(find.text('@'), findsNothing);
+      expect(find.byType(SeenByRow), findsOneWidget);
+    },
+  );
 
   testWidgets('my own last message without a request shows who saw it', (
     tester,
