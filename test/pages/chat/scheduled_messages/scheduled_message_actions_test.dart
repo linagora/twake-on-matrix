@@ -138,8 +138,8 @@ void _oneTapTests(FakeScheduledMessageSource Function() source) {
     expect(find.text('text a'), findsOneWidget);
   });
 
-  testWidgets('a Cancel the server refuses, a refused session or a timeout '
-      'included, says the action failed and keeps the row', (tester) async {
+  testWidgets('a Cancel the server refuses says the action failed and keeps '
+      'the row', (tester) async {
     source().cancelErrors['a'] = const ScheduledMessageRequestFailed();
     await pumpView(tester, source());
     await _longPress(tester, 'text a');
