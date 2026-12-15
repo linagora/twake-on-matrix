@@ -53,6 +53,7 @@ bool _wanted() => true;
 
 const _alice = '@alice:server';
 const _bob = '@bob:server';
+const _carol = '@carol:server';
 final _start = DateTime(2026, 12, 15);
 
 MatrixException _matrixError(String errcode, {Map<String, Object?>? extra}) =>
@@ -234,6 +235,42 @@ void main() {
       async.flushMicrotasks();
       expect(client.reads, [_alice, _bob]);
       expect(bobIsOn, isTrue);
+    });
+  });
+
+  test('a shorter rate limit does not end a longer one early', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+      );
+      client.isGated = true;
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 120000},
+      );
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 5000},
+      );
+      unawaited(reader.isOn(_bob, isWanted: _wanted));
+      client.releaseNext();
+      client.releaseNext();
+      async.flushMicrotasks();
+      client
+        ..isGated = false
+        ..error = null;
+
+      async.elapse(const Duration(seconds: 5));
+      unawaited(reader.isOn(_carol, isWanted: _wanted));
+      async.flushMicrotasks();
+      expect(client.reads, [_alice, _bob]);
+
+      async.elapse(const Duration(seconds: 115));
+      unawaited(reader.isOn(_carol, isWanted: _wanted));
+      async.flushMicrotasks();
+      expect(client.reads, [_alice, _bob, _carol]);
     });
   });
 

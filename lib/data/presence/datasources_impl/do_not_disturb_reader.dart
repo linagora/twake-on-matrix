@@ -108,11 +108,15 @@ class DoNotDisturbReader {
       }
       if (e.error == MatrixError.M_LIMIT_EXCEEDED) {
         final retryAfterMs = e.retryAfterMs;
-        _heldUntil = _now().add(
+        final heldUntil = _now().add(
           retryAfterMs == null
               ? firstRecheck
               : Duration(milliseconds: retryAfterMs),
         );
+        final current = _heldUntil;
+        if (current == null || heldUntil.isAfter(current)) {
+          _heldUntil = heldUntil;
+        }
       }
       Logs().w('Failed to read Do not disturb', e);
       return _lastKnown(userId);
