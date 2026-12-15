@@ -39,27 +39,32 @@ class AssistantRequestCard extends ConsumerWidget {
       key: const ValueKey('assistant_request_card'),
       color: theme.colorScheme.secondaryContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: const EdgeInsets.fromLTRB(
+          LinagoraSpacing.base * 2,
+          LinagoraSpacing.base * 1.5,
+          LinagoraSpacing.base * 2,
+          LinagoraSpacing.base,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               l10n.assistantRequestTitle(name),
-              style: theme.textTheme.titleSmall,
+              style: LinagoraTextStyle.material().titleSmall,
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: LinagoraSpacing.base * 0.5),
             Text(
               l10n.assistantRequestHelp(name),
-              style: theme.textTheme.bodySmall,
+              style: LinagoraTextStyle.material().bodySmall,
             ),
             if (answer.error case final error?)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.only(top: LinagoraSpacing.base),
                 child: Text(
                   error is AssistantConsentAnswerForbidden
                       ? l10n.assistantRequestAnswerForbidden
                       : l10n.assistantRequestAnswerFailed,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: LinagoraTextStyle.material().bodySmall.copyWith(
                     color: theme.colorScheme.error,
                   ),
                 ),
