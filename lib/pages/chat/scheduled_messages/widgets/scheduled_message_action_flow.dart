@@ -42,6 +42,14 @@ class ScheduledMessageActionFlow {
       ),
     );
     if (action == null || !_isStillActive(context)) return;
+    await _performAndReport(context, action, message);
+  }
+
+  Future<void> _performAndReport(
+    BuildContext context,
+    ScheduledMessageAction action,
+    ScheduledMessage message,
+  ) async {
     try {
       final result = await _perform(context, action, message);
       if (result == null || !context.mounted) return;
