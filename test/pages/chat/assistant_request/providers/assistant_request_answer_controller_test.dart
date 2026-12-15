@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
+import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/domain/assistant_consent/sources/assistant_consent_source.dart';
 import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_controller.dart';
 
@@ -17,6 +18,7 @@ typedef _Saved = ({
 class _HeldSource implements AssistantConsentSource {
   final hold = Completer<void>();
   final saved = <_Saved>[];
+  Object? failure;
 
   @override
   Stream<AssistantConsent> watchConsent({
@@ -44,6 +46,7 @@ class _HeldSource implements AssistantConsentSource {
       accepted: accepted,
     ));
     await hold.future;
+    if (failure case final failure?) throw failure;
   }
 }
 
@@ -117,5 +120,47 @@ void main() {
     source.hold.complete();
 
     await expectLater(answering, completes);
+  });
+
+  test('a refused save is the state of the answer', () async {
+    source
+      ..failure = const AssistantConsentAnswerForbidden()
+      ..hold.complete();
+    container.listen(answerOf, (_, _) {});
+
+    await container.read(answerOf.notifier).answer(accepted: true);
+
+    expect(
+      container.read(answerOf).error,
+      isA<AssistantConsentAnswerForbidden>(),
+    );
+  });
+
+  test(
+    'a save that fails with an error that is not typed is rethrown',
+    () async {
+      source
+        ..failure = StateError('bug')
+        ..hold.complete();
+      container.listen(answerOf, (_, _) {});
+
+      await expectLater(
+        container.read(answerOf.notifier).answer(accepted: true),
+        throwsStateError,
+      );
+    },
+  );
+
+  test('a second answer while the first is saving is ignored', () async {
+    container.listen(answerOf, (_, _) {});
+    final notifier = container.read(answerOf.notifier);
+
+    unawaited(notifier.answer(accepted: true));
+    await pumpEventQueue();
+    await notifier.answer(accepted: false);
+    source.hold.complete();
+    await pumpEventQueue();
+
+    expect(source.saved.map((save) => save.accepted), [true]);
   });
 }

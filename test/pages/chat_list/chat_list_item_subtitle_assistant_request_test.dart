@@ -59,6 +59,7 @@ void main() {
   Future<void> pumpRow(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         child: MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,

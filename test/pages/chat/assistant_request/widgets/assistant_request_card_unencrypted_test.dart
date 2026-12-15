@@ -8,6 +8,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source_impl.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/assistant_request/widgets/assistant_request_card.dart';
@@ -61,7 +62,11 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           assistantConsentSourceProvider.overrideWithValue(
-            AssistantConsentSourceImpl([client], saves: RoomSendQueueService()),
+            AssistantConsentSourceImpl(
+              [client],
+              saves: RoomSendQueueService(),
+              reader: const RoomAssistantConsentReader(),
+            ),
           ),
         ],
         child: MaterialApp(

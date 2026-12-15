@@ -195,7 +195,7 @@ mixin ChatListItemMixin {
   Color? notificationColor({
     required BuildContext context,
     required Room room,
-    int waitingAssistantRequests = 0,
+    required int waitingAssistantRequests,
   }) {
     if (room.membership == Membership.invite) {
       return Theme.of(context).colorScheme.primary;

@@ -116,8 +116,8 @@ RoomListEntry _entryOf(
   isFavourite: room.isFavourite,
   isMarkedUnread: room.markedUnread || room.membership == Membership.invite,
   unreadCount: room.unreadBadgeCount,
-  mentionCount:
-      room.highlightCountWithThreads + assistantConsent.waitingCountOf(room),
+  mentionCount: room.highlightCountWithThreads,
+  waitingAssistantRequests: assistantConsent.waitingCountOf(room),
   parentSpaceIds: parentSpaceIds,
   childIds: childIds,
   folders: room.tags.keys

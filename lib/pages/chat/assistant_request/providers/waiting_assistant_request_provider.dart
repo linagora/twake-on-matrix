@@ -15,6 +15,7 @@ Stream<AssistantRequest?> waitingAssistantRequest(
   final policy = ref.watch(assistantRequestWaitingPolicyProvider);
   final source = ref.watch(assistantConsentSourceProvider);
   await source.loadStoredConsent(userId: userId, roomId: roomId);
+  if (!ref.mounted) return;
   yield* source
       .watchConsent(userId: userId, roomId: roomId)
       .map((consent) => policy.requestsWaitingFor(consent, userId).firstOrNull);

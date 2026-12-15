@@ -480,7 +480,7 @@ class _Me extends Fake implements Client {
 }
 
 void _assistantRequestTests() {
-  group('mentionCount with a waiting assistant request', () {
+  group('a waiting assistant request', () {
     MockRoom roomAsked({required bool encrypted}) {
       final room = _room('!dm:example.com');
       when(room.client).thenReturn(_Me());
@@ -502,12 +502,18 @@ void _assistantRequestTests() {
       return room;
     }
 
-    test('adds one to the mentions of an encrypted room', () {
-      expect(entriesOf([roomAsked(encrypted: true)]).single.mentionCount, 3);
+    test('is counted apart from the mentions of an encrypted room', () {
+      final entry = entriesOf([roomAsked(encrypted: true)]).single;
+
+      expect(entry.waitingAssistantRequests, 1);
+      expect(entry.mentionCount, 2);
     });
 
-    test('adds nothing in an unencrypted room', () {
-      expect(entriesOf([roomAsked(encrypted: false)]).single.mentionCount, 2);
+    test('is not counted in an unencrypted room', () {
+      final entry = entriesOf([roomAsked(encrypted: false)]).single;
+
+      expect(entry.waitingAssistantRequests, 0);
+      expect(entry.mentionCount, 2);
     });
 
     test('a read room with a waiting request counts as unread: it shows in '
@@ -530,13 +536,13 @@ void _assistantRequestTests() {
       );
     });
 
-    test('adds nothing without a request', () {
+    test('is not counted without a request', () {
       final room = _room('!quiet:example.com');
       when(room.client).thenReturn(_Me());
       when(room.encrypted).thenReturn(true);
       when(room.states).thenReturn({});
 
-      expect(entriesOf([room]).single.mentionCount, 0);
+      expect(entriesOf([room]).single.waitingAssistantRequests, 0);
     });
   });
 }

@@ -160,6 +160,7 @@ Future<void> _pumpChat(
   addTearDown(router.dispose);
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         activeMatrixClientProvider.overrideWithValue(client),
         connectionLossProvider.overrideWithValue(

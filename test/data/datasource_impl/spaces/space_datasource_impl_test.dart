@@ -404,7 +404,7 @@ void main() {
       assistantConsent: const _OneWaitingRequest(),
     );
 
-    expect(asked.getRoomListEntries().single.mentionCount, 1);
+    expect(asked.getRoomListEntries().single.waitingAssistantRequests, 1);
   });
 
   group('getAddableSpaces', () {

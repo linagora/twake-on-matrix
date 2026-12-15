@@ -271,8 +271,7 @@ abstract class ClientManager {
     'im.ponies.room_emotes',
     EventTypes.RoomPowerLevels,
     EventTypes.RoomJoinRules,
-    AssistantConsentContent.requestType,
-    AssistantConsentContent.consentType,
+    ...AssistantConsentContent.stateTypes,
   };
 
   static Future<Client> createClient(String clientName) async {

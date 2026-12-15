@@ -81,6 +81,7 @@ void main() {
       AssistantConsentSourceImpl(
         clients ?? [client],
         saves: saves,
+        reader: const RoomAssistantConsentReader(),
         now: () => now,
       );
 
@@ -771,6 +772,26 @@ void main() {
       );
       expect(logged.exception, isNull);
       expect(logged.stackTrace, isNotNull);
+    });
+
+    test('a stored row the SDK cannot decode is rethrown as its error and '
+        'sets nothing', () async {
+      Logs().outputEvents.clear();
+      storedBeforeTheyWereImportant(
+        () async => [
+          Event.fromJson({
+            'type': 1,
+            'state_key': asker,
+            'sender': asker,
+            'content': <String, Object?>{},
+          }, room),
+        ],
+      );
+
+      await expectLater(load(), throwsA(isA<TypeError>()));
+
+      verifyNever(room.setState(any));
+      expect(Logs().outputEvents, isEmpty);
     });
 
     test('an unknown room throws room not found', () async {

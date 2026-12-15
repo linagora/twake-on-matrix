@@ -14,7 +14,7 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
   AssistantConsentSourceImpl(
     this._clients, {
     required RoomSendQueueService saves,
-    RoomAssistantConsentReader reader = const RoomAssistantConsentReader(),
+    required RoomAssistantConsentReader reader,
     AssistantConsentContent content = const AssistantConsentContent(),
     DateTime Function()? now,
   }) : _saves = saves,
@@ -27,11 +27,6 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
   final RoomAssistantConsentReader _reader;
   final AssistantConsentContent _content;
   final DateTime Function() _now;
-
-  static const _stateTypes = {
-    AssistantConsentContent.requestType,
-    AssistantConsentContent.consentType,
-  };
 
   @override
   Stream<AssistantConsent> watchConsent({
@@ -83,11 +78,13 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     try {
       final stored = await room.client.database
           .getUnimportantRoomEventStatesForRoom(
-            room.client.importantStateEvents.difference(_stateTypes).toList(),
+            room.client.importantStateEvents
+                .difference(AssistantConsentContent.stateTypes)
+                .toList(),
             room,
           );
       for (final event in stored) {
-        if (!_stateTypes.contains(event.type) ||
+        if (!AssistantConsentContent.stateTypes.contains(event.type) ||
             room.getState(event.type, event.stateKey ?? '') != null) {
           continue;
         }
