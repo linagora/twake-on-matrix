@@ -19,6 +19,7 @@ import 'package:twake_chat/data/room_members/repositories/room_members_repositor
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/domain/meeting/exceptions/room_meetings_exception.dart';
 import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
@@ -273,6 +274,37 @@ void main() {
     await _emit(tester, repository, const []);
 
     expect(find.text('Meetings'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a room whose meetings cannot be read has no Meetings tab', (
+    tester,
+  ) async {
+    await _pumpDetails(tester, repository);
+
+    repository.meetings.addError(
+      RoomMeetingsReadException(Exception('unreadable')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meetings'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('keeps the meetings shown when a later read fails', (
+    tester,
+  ) async {
+    await _pumpDetails(tester, repository);
+    await _emit(tester, repository, [_upcoming]);
+    await _openMeetings(tester);
+
+    repository.meetings.addError(
+      RoomMeetingsReadException(Exception('unreadable')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Meetings'), findsOneWidget);
+    expect(find.text('Roadmap'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
