@@ -288,7 +288,11 @@ class _RoomMeetingsWatch {
     _ensureLoggedIn();
     try {
       final event = await _fetch(room, eventId);
-      if (event == null) _lookUpFailed(eventId);
+      if (event == null) {
+        _lookUpFailed(eventId);
+      } else {
+        _failedLookups.remove(eventId);
+      }
       return event;
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_lookUp()', e, s);
@@ -350,16 +354,39 @@ class _RoomMeetingsWatch {
 
   void _armNextLookUp() {
     _nextLookUpTimer?.cancel();
+    if (!_out.hasListener) return;
     final now = _clock();
-    final retries = [
-      for (final failed in _failedLookups.values)
-        if (failed.retryAt.isAfter(now)) failed.retryAt,
+    final waits = [
+      for (final eventId in _eventIdsToAskAgain)
+        _nextLookUpOf(eventId).difference(now),
     ]..sort();
-    if (retries.isEmpty || !_out.hasListener) return;
+    if (waits.isEmpty) return;
     _nextLookUpTimer = Timer(
-      retries.first.difference(now),
+      waits.first.isNegative ? Duration.zero : waits.first,
       () => unawaited(_refresh()),
     );
+  }
+
+  Iterable<String> get _eventIdsToAskAgain sync* {
+    final room = _joinedRoom;
+    if (room == null) return;
+    for (final link in room.meetingLinks.values) {
+      final eventId = link.content['event_id'];
+      final failed = eventId is String ? _failedLookups[eventId] : null;
+      if (failed != null &&
+          failed.count < _lookupsPerEvent &&
+          !_redacted.contains(eventId)) {
+        yield eventId as String;
+      }
+    }
+  }
+
+  DateTime _nextLookUpOf(String eventId) {
+    final retryAt = _failedLookups[eventId]!.retryAt;
+    final rateLimitedUntil = _rateLimitedUntil;
+    return rateLimitedUntil != null && rateLimitedUntil.isAfter(retryAt)
+        ? rateLimitedUntil
+        : retryAt;
   }
 
   bool _mayLookUp(String eventId) {

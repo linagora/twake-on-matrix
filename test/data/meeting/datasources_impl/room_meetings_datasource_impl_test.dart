@@ -1038,6 +1038,29 @@ void main() {
     });
   });
 
+  test(
+    'asks again a failed lookup whose wait ended during a slow read',
+    () async {
+      const brokenRoute = ServerRoute.get('rooms/$teamRoomId/event/$_brokenId');
+      const pointedRoute = ServerRoute.get(
+        'rooms/$teamRoomId/event/$_pointedId',
+      );
+      var now = _start;
+      final server = RecordingHomeserver()
+        ..fail(brokenRoute, ServerError.notFound)
+        ..answer(pointedRoute, _message())
+        ..hold(pointedRoute);
+      await _watch(server, clock: () => now, eventIds: [_pointedId, _brokenId]);
+      server.recover(brokenRoute);
+      now = _start.add(const Duration(seconds: 31));
+
+      server.release(pointedRoute);
+      await pumpEventQueue();
+
+      expect(server.callsTo(brokenRoute), hasLength(2));
+    },
+  );
+
   test('gives up after 35 seconds a lookup the server never answers', () {
     fakeAsync((async) {
       final server = RecordingHomeserver()..hold(_lookups);
