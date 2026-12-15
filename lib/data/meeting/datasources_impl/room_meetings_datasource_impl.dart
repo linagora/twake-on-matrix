@@ -316,20 +316,23 @@ class _RoomMeetingsWatch {
     }
   }
 
-  bool _isEvent(Map<String, Object?> json) {
-    final unsigned = json['unsigned'];
-    final redactedBy = unsigned is Map<String, Object?>
-        ? unsigned['redacted_because']
-        : null;
-    return json['type'] is String &&
-        json['content'] is Map<String, Object?> &&
-        json['event_id'] is String &&
-        json['sender'] is String &&
-        json['origin_server_ts'] is int &&
-        json['room_id'] is String? &&
-        json['redacts'] is String? &&
-        unsigned is Map<String, Object?>? &&
-        (redactedBy is! Map<String, Object?> || _isEvent(redactedBy));
+  bool _isEvent(Map<String, Object?> json) =>
+      _hasEventFields(json) && _hasEventUnsigned(json['unsigned']);
+
+  bool _hasEventFields(Map<String, Object?> json) =>
+      json['type'] is String &&
+      json['content'] is Map<String, Object?> &&
+      json['event_id'] is String &&
+      json['sender'] is String &&
+      json['origin_server_ts'] is int &&
+      json['room_id'] is String? &&
+      json['redacts'] is String?;
+
+  bool _hasEventUnsigned(Object? unsigned) {
+    if (unsigned == null) return true;
+    if (unsigned is! Map<String, Object?>) return false;
+    final redactedBy = unsigned['redacted_because'];
+    return redactedBy is! Map<String, Object?> || _isEvent(redactedBy);
   }
 
   Future<Event?> _stored(Room room, String eventId) async {
