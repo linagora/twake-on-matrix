@@ -288,6 +288,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           activeMatrixClientProvider.overrideWith((_) => activeClient),
           scheduledMessageSourceProvider.overrideWithValue(scheduled),

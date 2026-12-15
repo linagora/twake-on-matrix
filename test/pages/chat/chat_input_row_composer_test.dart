@@ -172,6 +172,7 @@ Future<void> _pumpField(
   chat ??= _Chat(Room(id: '!room:example.org', client: _Client()));
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: overrides,
       child: MaterialApp(
         theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
