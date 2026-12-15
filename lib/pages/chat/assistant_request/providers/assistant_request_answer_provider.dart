@@ -9,12 +9,13 @@ part 'assistant_request_answer_provider.g.dart';
 @riverpod
 class AssistantRequestAnswer extends _$AssistantRequestAnswer {
   @override
-  FutureOr<void> build({required String userId, required String roomId}) {}
+  FutureOr<void> build({
+    required String userId,
+    required String roomId,
+    required AssistantRequest request,
+  }) {}
 
-  Future<void> answer(
-    AssistantRequest request, {
-    required bool accepted,
-  }) async {
+  Future<void> answer({required bool accepted}) async {
     final source = ref.read(assistantConsentSourceProvider);
     state = const AsyncLoading();
     final result = await AsyncValue.guard(

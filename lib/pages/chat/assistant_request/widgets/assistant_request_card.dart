@@ -26,13 +26,14 @@ class AssistantRequestCard extends ConsumerWidget {
     final answerProvider = assistantRequestAnswerProvider(
       userId: userId,
       roomId: roomId,
+      request: request,
     );
     final answer = ref.watch(answerProvider);
     final l10n = L10n.of(context)!;
     final theme = Theme.of(context);
     final name = displayNameOf(request.requesterId);
     void send(bool accepted) =>
-        ref.read(answerProvider.notifier).answer(request, accepted: accepted);
+        ref.read(answerProvider.notifier).answer(accepted: accepted);
     return Material(
       key: const ValueKey('assistant_request_card'),
       color: theme.colorScheme.secondaryContainer,

@@ -224,6 +224,32 @@ void _answeringTests() {
       harness.source.hold!.complete();
       await tester.pump();
     });
+
+    _test(
+      'the next request has enabled buttons while the first one still saves',
+      (harness) async {
+        final second = _request(
+          assistantId: '@hermes_second:example.com',
+          requesterId: '@second:example.com',
+          at: 2500,
+        );
+        harness.source.hold = Completer<void>();
+        await harness.emit(AssistantConsent(requests: [request, second]));
+        await harness.tap(_acceptKey);
+
+        await harness.emit(AssistantConsent(requests: [second]));
+
+        final tester = harness.tester;
+        for (final key in [_acceptKey, _refuseKey]) {
+          expect(
+            tester.widget<TextButton>(find.byKey(key)).onPressed,
+            isNotNull,
+          );
+        }
+        harness.source.hold!.complete();
+        await tester.pump();
+      },
+    );
   });
 }
 
@@ -251,6 +277,26 @@ void _failureTests() {
         expect(harness.tester.takeException(), isNull);
       }, failure: failure);
     }
+
+    _test(
+      'an error does not move to the next request when the first one leaves',
+      (harness) async {
+        final second = _request(
+          assistantId: '@hermes_second:example.com',
+          requesterId: '@second:example.com',
+          at: 2500,
+        );
+        await harness.emit(AssistantConsent(requests: [request, second]));
+        await harness.tap(_acceptKey);
+        expect(find.textContaining('Try again'), findsOneWidget);
+
+        await harness.emit(AssistantConsent(requests: [second]));
+
+        expect(find.textContaining('Alice asks'), findsOneWidget);
+        expect(find.textContaining('Try again'), findsNothing);
+      },
+      failure: const AssistantConsentAnswerFailed(),
+    );
 
     _test('an error does not stay on the next request', (harness) async {
       await harness.askAndTap(request, _acceptKey);
