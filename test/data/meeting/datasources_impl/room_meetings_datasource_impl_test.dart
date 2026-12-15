@@ -213,6 +213,16 @@ class _RefusingHomeserver extends RecordingHomeserver {
   }
 }
 
+class _DisconnectedHomeserver extends RecordingHomeserver {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final call = ServerCall(request);
+    if (!call.hits(_lookups)) return super.send(request);
+    calls.add(call);
+    throw http.ClientException('Connection refused', request.url);
+  }
+}
+
 _RefusingHomeserver _rateLimited(int retryAfterMs) => _RefusingHomeserver(429, {
   'errcode': 'M_LIMIT_EXCEEDED',
   'error': 'Too many requests',
@@ -628,6 +638,9 @@ void main() {
       'a server that is down': () =>
           RecordingHomeserver()..fail(_lookups, ServerError.down),
       'a rate limited server': () => _rateLimited(1000),
+      'a lookup that times out': () =>
+          RecordingHomeserver()..loseResponses(_lookups),
+      'a connection that fails': _DisconnectedHomeserver.new,
       'a session logged out by the server': () => _RefusingHomeserver(401, {
         'errcode': 'M_UNKNOWN_TOKEN',
         'error': 'Soft logged out',
