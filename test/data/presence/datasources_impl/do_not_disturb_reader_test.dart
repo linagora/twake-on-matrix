@@ -274,6 +274,34 @@ void main() {
     });
   });
 
+  test('a longer rate limit after a shorter one holds for its own delay', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+      );
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 5000},
+      );
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
+      async.flushMicrotasks();
+      async.elapse(const Duration(seconds: 5));
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 120000},
+      );
+      unawaited(reader.isOn(_bob, isWanted: _wanted));
+      async.flushMicrotasks();
+      client.error = null;
+
+      async.elapse(const Duration(seconds: 60));
+      unawaited(reader.isOn(_carol, isWanted: _wanted));
+      async.flushMicrotasks();
+      expect(client.reads, [_alice, _bob]);
+    });
+  });
+
   test('waits the delay of a rate limit before the next recheck', () {
     fakeAsync((async) {
       final reader = DoNotDisturbReader(
