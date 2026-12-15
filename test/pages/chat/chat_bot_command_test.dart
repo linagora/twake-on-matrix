@@ -300,11 +300,16 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
   }
 
+  Future<void> settleSends(WidgetTester tester) async {
+    await tester.runAsync(() async {});
+    await tester.pump(const Duration(seconds: 1));
+  }
+
   Future<void> send(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField), text);
     await tester.pump(const Duration(milliseconds: 200));
     await tapSend(tester);
-    await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
   }
 
   testWidgets('a command of my assistant goes out with "!" and names itself, '
@@ -576,6 +581,7 @@ void main() {
     await tapSend(tester);
     store.removal.complete();
     await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
 
     expect(room.typed, ['hello']);
     await leaveTheApp(tester);
@@ -593,6 +599,7 @@ void main() {
     chat.sendController.text = 'next message';
     store.removal.complete();
     await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
 
     expect(room.typed, ['hello']);
     expect(chat.sendController.text, 'next message');
@@ -633,6 +640,7 @@ void main() {
     }
     store.removal.complete();
     await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
 
     expect(room.edits, [r'$first', r'$second']);
     await leaveTheApp(tester);
@@ -650,6 +658,7 @@ void main() {
     await tapSend(tester);
     store.removal.complete();
     await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
 
     expect(room.typed, ['hello', 'next message']);
     await leaveTheApp(tester);
@@ -708,6 +717,7 @@ void main() {
     await tapSend(tester);
     lookup.complete(null);
     await tester.pump(const Duration(seconds: 1));
+    await settleSends(tester);
 
     expect(room.events, hasLength(1));
     await leaveTheApp(tester);
