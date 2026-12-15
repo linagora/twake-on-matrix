@@ -26,6 +26,12 @@ class _OwnPresence implements DoNotDisturbPublishSource {
   }
 }
 
+Future<List<Object>> uncaughtErrorsOf(Future<void> Function() body) async {
+  final errors = <Object>[];
+  await runZonedGuarded(body, (error, _) => errors.add(error));
+  return errors;
+}
+
 void main() {
   late _OwnPresence ownPresence;
   late DoNotDisturbPublisher publisher;
@@ -71,40 +77,35 @@ void main() {
 
   test('lets a programming error through', () async {
     ownPresence.error = StateError('bug');
-    final errors = <Object>[];
 
-    await runZonedGuarded(() async {
+    final errors = await uncaughtErrorsOf(() async {
       publisher.start();
       ownPresence.setMuted(muted: false);
       await pumpEventQueue();
-    }, (error, _) => errors.add(error));
+    });
 
     expect(errors, [isA<StateError>()]);
   });
 
   test('keeps publishing after the rule fails to be read', () async {
-    final errors = <Object>[];
-
-    await runZonedGuarded(() async {
+    final errors = await uncaughtErrorsOf(() async {
       publisher.start();
       ownPresence.rule.addError(Exception('database closed'));
       await pumpEventQueue();
       ownPresence.setMuted(muted: true);
       await pumpEventQueue();
-    }, (error, _) => errors.add(error));
+    });
 
     expect(errors, isEmpty);
     expect(ownPresence.published, [true]);
   });
 
   test('lets a programming error of the rule through', () async {
-    final errors = <Object>[];
-
-    await runZonedGuarded(() async {
+    final errors = await uncaughtErrorsOf(() async {
       publisher.start();
       ownPresence.rule.addError(StateError('bug'));
       await pumpEventQueue();
-    }, (error, _) => errors.add(error));
+    });
 
     expect(errors, [isA<StateError>()]);
   });
