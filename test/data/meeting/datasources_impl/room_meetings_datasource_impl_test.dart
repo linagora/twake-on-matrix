@@ -538,6 +538,32 @@ void main() {
     expect(result.map((list) => list.single.meeting), everyElement(isNull));
   });
 
+  test('never shows a card redacted while another card is looked up', () async {
+    const otherId = r'$other';
+    const otherLookup = ServerRoute.get('rooms/$teamRoomId/event/$otherId');
+    final server = RecordingHomeserver()
+      ..answer(
+        const ServerRoute.get('rooms/$teamRoomId/event/$_pointedId'),
+        _message(),
+      )
+      ..answer(otherLookup, _message(id: otherId))
+      ..hold(otherLookup);
+    final account = await _openLinked(server, eventIds: [_pointedId, otherId]);
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync(_redactionSync);
+    server.release(otherLookup);
+
+    final result = await emissions;
+    expect(
+      result.map((list) => list.firstWhere((item) => item.id == _pointedId)),
+      everyElement(predicate<RoomMeeting>((item) => item.meeting == null)),
+    );
+  });
+
   group('asks the server once while room keys arrive, for', () {
     final servers = <String, RecordingHomeserver Function()>{
       'a missing event': () =>

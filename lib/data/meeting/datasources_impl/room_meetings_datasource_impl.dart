@@ -149,8 +149,16 @@ class _RoomMeetingsWatch {
         ]),
       );
     }
-    return meetings;
+    return [
+      for (final (index, item) in meetings.indexed)
+        _redactedWhileRead(room, links[index].value.content)
+            ? RoomMeeting(id: item.id)
+            : item,
+    ];
   }
+
+  bool _redactedWhileRead(Room room, Map<String, Object?> content) =>
+      room.encrypted && _redacted.contains(content['event_id']);
 
   Future<RoomMeeting> _resolve(
     Room room,
