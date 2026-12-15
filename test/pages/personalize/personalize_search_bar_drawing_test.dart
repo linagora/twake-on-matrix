@@ -11,6 +11,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_drawings.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
+import '../../providers/fake_active_account.dart';
 
 // The drawing of the « search bar » step must look like the real phone chat
 // list (FloatingNavigationBar): a floating capsule of tabs and, for the
@@ -42,7 +43,10 @@ Future<void> _pump(
   tester.view.physicalSize = _phone;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer.test(retry: (_, _) => null);
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: activeAccountOverrides(null),
+  );
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
