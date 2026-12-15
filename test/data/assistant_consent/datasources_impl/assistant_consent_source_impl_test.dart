@@ -21,13 +21,13 @@ class _OtherFailure implements Exception {
   const _OtherFailure();
 }
 
-class _ObservedSyncs extends CachedStreamController<SyncUpdate> {
-  final _syncs = StreamController<SyncUpdate>.broadcast();
+class _Observed<T> extends CachedStreamController<T> {
+  final _events = StreamController<T>.broadcast();
 
-  bool get isListened => _syncs.hasListener;
+  bool get isListened => _events.hasListener;
 
   @override
-  Stream<SyncUpdate> get stream => _syncs.stream;
+  Stream<T> get stream => _events.stream;
 }
 
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
@@ -149,6 +149,9 @@ void main() {
     when(client.isLogged()).thenReturn(true);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
+    when(
+      client.onLoginStateChanged,
+    ).thenReturn(CachedStreamController<LoginState>());
     when(room.id).thenReturn(roomId);
     when(room.client).thenReturn(client);
     when(room.encrypted).thenReturn(true);
@@ -705,6 +708,27 @@ void main() {
       await expectation;
     });
 
+    test('an account that logs out with no sync after errors with room not '
+        'found and closes', () async {
+      final logins = CachedStreamController<LoginState>();
+      when(client.onLoginStateChanged).thenReturn(logins);
+      put(request());
+
+      final expectation = expectLater(
+        source().watchConsent(userId: me, roomId: roomId),
+        emitsInOrder([
+          isA<AssistantConsent>(),
+          emitsError(isA<AssistantConsentRoomNotFound>()),
+          emitsDone,
+        ]),
+      );
+      await pumpEventQueue();
+      when(client.userID).thenReturn(null);
+      logins.add(LoginState.loggedOut);
+
+      await expectation;
+    });
+
     for (final (name, userId, roomId) in [
       ('an unknown room', me, '!unknown:example.com'),
       ('an unknown account', '@nobody:example.com', roomId),
@@ -722,7 +746,7 @@ void main() {
 
     test('a paused watch whose room is gone stops listening to the syncs and '
         'survives the next ones', () async {
-      final syncs = _ObservedSyncs();
+      final syncs = _Observed<SyncUpdate>();
       when(client.onSync).thenReturn(syncs);
       put(request());
       final subscription = source()
@@ -732,28 +756,31 @@ void main() {
       subscription.pause();
 
       when(client.getRoomById(roomId)).thenReturn(null);
-      syncs._syncs.add(SyncUpdate(nextBatch: '1'));
+      syncs._events.add(SyncUpdate(nextBatch: '1'));
       await pumpEventQueue();
-      syncs._syncs.add(SyncUpdate(nextBatch: '2'));
+      syncs._events.add(SyncUpdate(nextBatch: '2'));
       await pumpEventQueue();
 
       expect(syncs.isListened, isFalse);
       await subscription.cancel();
     });
 
-    test('cancelling the watch stops listening to the syncs', () async {
-      final syncs = _ObservedSyncs();
+    test('cancelling the watch stops listening to the syncs and the login '
+        'state', () async {
+      final syncs = _Observed<SyncUpdate>();
+      final logins = _Observed<LoginState>();
       when(client.onSync).thenReturn(syncs);
+      when(client.onLoginStateChanged).thenReturn(logins);
 
       final subscription = source()
           .watchConsent(userId: me, roomId: roomId)
           .listen((_) {});
       await pumpEventQueue();
-      expect(syncs.isListened, isTrue);
+      expect([syncs.isListened, logins.isListened], [isTrue, isTrue]);
 
       await subscription.cancel();
 
-      expect(syncs.isListened, isFalse);
+      expect([syncs.isListened, logins.isListened], [isFalse, isFalse]);
     });
   });
 }
