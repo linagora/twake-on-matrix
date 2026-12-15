@@ -202,6 +202,15 @@ class _RoomMeetingsWatch {
       _moveFailureOfRead((current) => current ?? failureOfLoad);
       return null;
     }
+    final meetings = await _resolveAll(room, links);
+    if (_joinedRoom == null) return const [];
+    return _withoutRedactedWhileRead(room, links, meetings);
+  }
+
+  Future<List<RoomMeeting>> _resolveAll(
+    Room room,
+    List<MapEntry<String, StrippedStateEvent>> links,
+  ) async {
     final meetings = <RoomMeeting>[];
     for (
       var first = 0;
@@ -215,14 +224,19 @@ class _RoomMeetingsWatch {
         ]),
       );
     }
-    if (_joinedRoom == null) return const [];
-    return [
-      for (final (index, item) in meetings.indexed)
-        _redactedWhileRead(room, links[index].value.content)
-            ? RoomMeeting(id: item.id)
-            : item,
-    ];
+    return meetings;
   }
+
+  List<RoomMeeting> _withoutRedactedWhileRead(
+    Room room,
+    List<MapEntry<String, StrippedStateEvent>> links,
+    List<RoomMeeting> meetings,
+  ) => [
+    for (final (index, item) in meetings.indexed)
+      _redactedWhileRead(room, links[index].value.content)
+          ? RoomMeeting(id: item.id)
+          : item,
+  ];
 
   bool _redactedWhileRead(Room room, Map<String, Object?> content) =>
       room.encrypted && _redacted.contains(content['event_id']);
