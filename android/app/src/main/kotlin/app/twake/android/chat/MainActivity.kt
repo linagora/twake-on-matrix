@@ -90,6 +90,7 @@ class MainActivity : FlutterActivity() {
     private fun takeShareTargetId(): String? {
         if (sharesToSkip > 0) {
             sharesToSkip--
+            pendingShareTargetIds.clear()
             return null
         }
         val single = pendingShareTargetIds.singleOrNull()

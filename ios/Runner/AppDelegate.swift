@@ -95,13 +95,14 @@ let sharesToSkipKey = "twakeSharesToSkip"
     private static func takeShareTargetId() -> String? {
         let group = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as? String
         guard let defaults = group.flatMap({ UserDefaults(suiteName: $0) }) else { return nil }
+        let pending = defaults.stringArray(forKey: shareTargetIdsKey) ?? []
+        let appended = (defaults.stringArray(forKey: shareTargetIdsKey) ?? []).dropFirst(pending.count)
+        defaults.set(Array(appended), forKey: shareTargetIdsKey)
         let toSkip = defaults.integer(forKey: sharesToSkipKey)
         if toSkip > 0 {
             defaults.set(toSkip - 1, forKey: sharesToSkipKey)
             return nil
         }
-        let pending = defaults.stringArray(forKey: shareTargetIdsKey) ?? []
-        defaults.removeObject(forKey: shareTargetIdsKey)
         if pending.count > 1 { defaults.set(pending.count - 1, forKey: sharesToSkipKey) }
         guard pending.count == 1, let id = pending.first, !id.isEmpty else { return nil }
         return id
