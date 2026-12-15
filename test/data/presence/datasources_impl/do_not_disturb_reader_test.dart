@@ -166,6 +166,29 @@ void main() {
     });
   }
 
+  test('gives up a read that gets no answer within 35 seconds', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+      );
+      client.isGated = true;
+      bool? isOn;
+      unawaited(
+        reader.isOn(_alice, isWanted: _wanted).then((value) => isOn = value),
+      );
+
+      async.elapse(const Duration(seconds: 34));
+      expect(isOn, isNull);
+      async.elapse(const Duration(seconds: 1));
+      expect(isOn, isFalse);
+
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
+      async.flushMicrotasks();
+      expect(client.reads, hasLength(2));
+    });
+  });
+
   for (final errcode in ['M_NOT_FOUND', 'M_UNRECOGNIZED']) {
     test('reads as off once the server answers $errcode', () async {
       final reader = DoNotDisturbReader(client);

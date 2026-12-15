@@ -15,6 +15,7 @@ class DoNotDisturbReader {
        _random = random ?? Random();
 
   static const field = 'app.twake.chat.do_not_disturb';
+  static const _readTimeout = Duration(seconds: 35);
 
   final Client _client;
   final Duration cacheFor;
@@ -96,7 +97,9 @@ class DoNotDisturbReader {
 
   Future<bool> _read(String userId) async {
     try {
-      final value = await _client.getProfileField(userId, field);
+      final value = await _client
+          .getProfileField(userId, field)
+          .timeout(_readTimeout);
       return _remember(userId, value[field] == true);
     } on MatrixException catch (e) {
       if (e.error == MatrixError.M_NOT_FOUND ||

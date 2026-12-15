@@ -35,7 +35,9 @@ class _FakeClient extends Fake implements Client {
   Exception? profileError;
   Completer<void>? profileGate;
   final profileReads = <String>[];
+  final profileReadStarts = <DateTime>[];
   final profileAnswers = <bool?>[];
+  DateTime Function() now = DateTime.now;
 
   @override
   final _CountedChanges onPresenceChanged = _CountedChanges();
@@ -46,6 +48,8 @@ class _FakeClient extends Fake implements Client {
     String keyName,
   ) async {
     profileReads.add('$userId $keyName');
+    final startedAt = now();
+    profileReadStarts.add(startedAt);
     final field = doNotDisturbField;
     await profileGate?.future;
     final profileError = this.profileError;
@@ -53,7 +57,8 @@ class _FakeClient extends Fake implements Client {
       profileAnswers.add(null);
       throw profileError;
     }
-    profileAnswers.add(field == true);
+    final isTooLate = now().difference(startedAt) >= _doNotDisturbReadTimeout;
+    profileAnswers.add(isTooLate ? null : field == true);
     if (field == null) throw _notFound;
     return {keyName: field};
   }
@@ -93,6 +98,7 @@ class _NoJitter implements Random {
 const _alice = '@alice:server';
 const _firstRecheck = Duration(seconds: 30);
 final _start = DateTime(2026, 12, 15);
+const _doNotDisturbReadTimeout = Duration(seconds: 35);
 const _field = 'app.twake.chat.do_not_disturb';
 
 MatrixException _matrixError(String errcode) =>
@@ -599,6 +605,7 @@ void main() {
         fakeAsync((async) {
           final random = Random(seed);
           client.cached = _presence(PresenceType.unavailable);
+          client.now = async.getClock(_start).now;
           final subscription = PresenceDatasourceImpl(
             client,
             doNotDisturbReader: DoNotDisturbReader(
@@ -611,20 +618,31 @@ void main() {
           var readsSinceChange = 0;
           var isCancelled = false;
 
+          int readsAwaited() => [
+            for (
+              var i = client.profileAnswers.length;
+              i < client.profileReads.length;
+              i++
+            )
+              if (client.now().difference(client.profileReadStarts[i]) <
+                  _doNotDisturbReadTimeout)
+                i,
+          ].length;
+
           void step(void Function() event) {
             final readsBefore = client.profileReads.length;
             final valuesBefore = values.length;
             event();
             async.flushMicrotasks();
             final reads = client.profileReads.length - readsBefore;
+            final awaited = readsAwaited();
             if (isCancelled) {
               expect(reads, 0);
               expect(values, hasLength(valuesBefore));
-              expect(async.pendingTimers, isEmpty);
+              expect(async.pendingTimers, hasLength(awaited));
               return;
             }
-            final isReading =
-                client.profileReads.length > client.profileAnswers.length;
+            final isReading = awaited > 0;
             final knownOn =
                 client.profileAnswers.lastWhere(
                   (answer) => answer != null,
@@ -633,7 +651,7 @@ void main() {
                 false;
             readsSinceChange += reads;
             expect(readsSinceChange, lessThanOrEqualTo(11));
-            expect(async.pendingTimers.length, lessThanOrEqualTo(1));
+            expect(async.pendingTimers.length, lessThanOrEqualTo(1 + awaited));
             if (latest == PresenceType.unavailable) {
               expect(
                 values.last?.status,
@@ -650,7 +668,7 @@ void main() {
                     ? PresenceStatus.online
                     : PresenceStatus.offline,
               );
-              expect(async.pendingTimers, isEmpty);
+              expect(async.pendingTimers, hasLength(awaited));
             }
           }
 
