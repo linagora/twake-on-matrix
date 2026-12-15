@@ -17,6 +17,7 @@ class AssistantRequestAnswer extends _$AssistantRequestAnswer {
 
   Future<void> answer({required bool accepted}) async {
     final source = ref.read(assistantConsentSourceProvider);
+    final keepSaving = ref.keepAlive();
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
       () => source.saveAnswer(
@@ -26,6 +27,7 @@ class AssistantRequestAnswer extends _$AssistantRequestAnswer {
         accepted: accepted,
       ),
     );
+    keepSaving.close();
     if (!ref.mounted) return;
     state = result;
   }
