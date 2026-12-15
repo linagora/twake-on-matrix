@@ -70,35 +70,35 @@ void main() {
   });
 
   group('notificationColor', () {
-    Future<Color?> colorOf(WidgetTester tester) async {
+    Future<({Color? color, Color primary})> colorOf(WidgetTester tester) async {
       Color? color;
-      late ThemeData theme;
+      late Color primary;
       await tester.pumpWidget(
         MaterialApp(
           home: Builder(
             builder: (context) {
-              theme = Theme.of(context);
+              primary = Theme.of(context).colorScheme.primary;
               color = item.notificationColor(context: context, room: room);
               return const SizedBox();
             },
           ),
         ),
       );
-      expect(theme, isNotNull);
-      return color;
+      return (color: color, primary: primary);
     }
 
-    testWidgets('a waiting request colours the row', (tester) async {
+    testWidgets('a waiting request colours the row in the primary colour', (
+      tester,
+    ) async {
       askFromAnotherMember();
 
-      final color = await colorOf(tester);
+      final (:color, :primary) = await colorOf(tester);
 
-      expect(color, isNot(Colors.transparent));
-      expect(color, isNotNull);
+      expect(color, primary);
     });
 
     testWidgets('a quiet room stays transparent', (tester) async {
-      expect(await colorOf(tester), Colors.transparent);
+      expect((await colorOf(tester)).color, Colors.transparent);
     });
   });
 }

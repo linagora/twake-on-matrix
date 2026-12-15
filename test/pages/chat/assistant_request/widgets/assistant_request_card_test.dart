@@ -140,6 +140,22 @@ void _showingTests() {
   final request = _request();
 
   group('showing the request', () {
+    _test('shows nothing while the consent is still loading', (harness) async {
+      await harness.tester.pump();
+
+      expect(find.byKey(_cardKey), findsNothing);
+      expect(harness.tester.takeException(), isNull);
+    });
+
+    _test('shows nothing when reading the consent fails', (harness) async {
+      harness.source.consents.addError(const AssistantConsentRoomNotFound());
+      await harness.tester.pump();
+      await harness.tester.pump();
+
+      expect(find.byKey(_cardKey), findsNothing);
+      expect(harness.tester.takeException(), isNull);
+    });
+
     _test('shows nothing without a standing request', (harness) async {
       await harness.emit(const AssistantConsent());
 
