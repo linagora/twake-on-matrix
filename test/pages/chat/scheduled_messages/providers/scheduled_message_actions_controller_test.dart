@@ -90,6 +90,27 @@ void main() {
     expect(container.read(busy).isBusy, isFalse);
   });
 
+  test('a read of the list that fails with an Error still ends the busy '
+      'state and lets the controller go', () async {
+    final source = _ListFailsWithError()..messages = [message];
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+    );
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    final listener = container.listen(busy, (_, _) {});
+
+    await expectLater(
+      container.read(busy.notifier).cancel(message),
+      throwsStateError,
+    );
+    expect(container.read(busy).isBusy, isFalse);
+    listener.close();
+    await container.pump();
+
+    expect(container.exists(busy), isFalse);
+  });
+
   test('an action that ends after the container is gone throws '
       'nothing', () async {
     final source = FakeScheduledMessageSource()
@@ -109,4 +130,10 @@ void main() {
     await expectLater(action, completes);
     expect(source.calls, ['cancel a']);
   });
+}
+
+class _ListFailsWithError extends FakeScheduledMessageSource {
+  @override
+  Future<List<ScheduledMessage>> list(String roomId) async =>
+      throw StateError('list');
 }

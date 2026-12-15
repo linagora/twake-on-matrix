@@ -41,9 +41,12 @@ class ScheduledMessageActionsController
     try {
       await action();
     } finally {
-      await _readAgain();
-      if (ref.mounted) state = state.copyWith(isBusy: false);
-      link.close();
+      try {
+        await _readAgain();
+      } finally {
+        if (ref.mounted) state = state.copyWith(isBusy: false);
+        link.close();
+      }
     }
   }
 
