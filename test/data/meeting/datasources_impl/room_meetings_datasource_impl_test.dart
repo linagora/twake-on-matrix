@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,8 +95,85 @@ Future<ThreadAccount> _open(
 Future<List<RoomMeeting>> _read(ThreadAccount account) =>
     RoomMeetingsDatasourceImpl(account).watchRoomMeetings(teamRoomId).first;
 
+const _lookups = ServerRoute.get('rooms/$teamRoomId/event/');
+
+final _manyIds = [for (var i = 0; i < 20; i++) '\$e$i'];
+
+Future<ThreadAccount> _openLinked(
+  RecordingHomeserver server, {
+  List<String> eventIds = const [_pointedId],
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final account = ThreadAccount(
+    server,
+    storedTeamRoomStates: [
+      _encryption(),
+      for (final id in eventIds) _link(id, {'event_id': id}),
+    ],
+  );
+  await account.start();
+  return account;
+}
+
+class _SlowRoom extends Room {
+  _SlowRoom(Client client, this._load)
+    : super(id: teamRoomId, client: client, membership: Membership.join) {
+    setState(_link('a', _card()));
+  }
+
+  final Future<void> Function() _load;
+  var loads = 0;
+
+  @override
+  Future<void> postLoad() {
+    loads++;
+    return _load();
+  }
+}
+
+Future<_SlowRoom> _slowRoom(Future<void> Function() load) async {
+  final account = await _open(const []);
+  final room = _SlowRoom(account, load);
+  account.rooms.add(room);
+  return room;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  group('once the watch is cancelled', () {
+    test('looks no more cards up', () async {
+      final server = RecordingHomeserver()..hold(_lookups);
+      final account = await _openLinked(server, eventIds: _manyIds);
+      final watch = RoomMeetingsDatasourceImpl(
+        account,
+      ).watchRoomMeetings(teamRoomId).listen((_) {});
+      await pumpEventQueue();
+
+      await watch.cancel();
+      server
+        ..fail(_lookups, ServerError.notFound)
+        ..release(_lookups);
+      await pumpEventQueue();
+
+      expect(server.callsTo(_lookups), hasLength(10));
+    });
+
+    test('reads nothing when the room finishes loading', () async {
+      final loading = Completer<void>();
+      final room = await _slowRoom(() => loading.future);
+      final watch = RoomMeetingsDatasourceImpl(
+        room.client,
+      ).watchRoomMeetings(teamRoomId).listen((_) {});
+      await pumpEventQueue();
+
+      await watch.cancel();
+      loading.complete();
+      await pumpEventQueue();
+
+      expect(room.loads, 1);
+    });
+  });
+
   test('fetches a card once while the room is watched', () async {
     const lookups = ServerRoute.get('rooms/$teamRoomId/event/');
     final server = RecordingHomeserver()..answer(lookups, _message());

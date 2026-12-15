@@ -108,8 +108,8 @@ class _RoomMeetingsWatch {
         _changedWhileReading = false;
         final meetings = await _read();
         _missingDetails = meetings.any((item) => item.meeting == null);
-        if (!_out.isClosed) _out.add(meetings);
-      } while (_changedWhileReading && !_out.isClosed);
+        if (_out.hasListener) _out.add(meetings);
+      } while (_changedWhileReading && _out.hasListener);
     } finally {
       _reading = false;
     }
@@ -129,7 +129,11 @@ class _RoomMeetingsWatch {
     await _load(room);
     final links = room.meetingLinks.entries.toList();
     final meetings = <RoomMeeting>[];
-    for (var first = 0; first < links.length; first += _lookupsAtOnce) {
+    for (
+      var first = 0;
+      first < links.length && _out.hasListener;
+      first += _lookupsAtOnce
+    ) {
       meetings.addAll(
         await Future.wait([
           for (final link in links.skip(first).take(_lookupsAtOnce))
