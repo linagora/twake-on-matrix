@@ -13,7 +13,7 @@ Future<void> _pumpApp(WidgetTester tester, Widget home) => tester.pumpWidget(
   ),
 );
 
-void main() {
+void _blankTextTests() {
   for (final blank in ['', '   ']) {
     testWidgets('Save is off and asks nothing while the text is "$blank"', (
       tester,
@@ -46,7 +46,9 @@ void main() {
       expect(saved, isEmpty);
     });
   }
+}
 
+void _lateAnswerTests() {
   testWidgets('the dialog removed while Save runs ignores the late answer', (
     tester,
   ) async {
@@ -70,7 +72,9 @@ void main() {
 
     expect(tester.takeException(), isNull);
   });
+}
 
+void _throwingSaveTests() {
   testWidgets('Save that throws surfaces the error and unlocks the dialog', (
     tester,
   ) async {
@@ -109,4 +113,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ScheduledMessageEditDialog), findsNothing);
   });
+}
+
+void main() {
+  _blankTextTests();
+  _lateAnswerTests();
+  _throwingSaveTests();
 }
