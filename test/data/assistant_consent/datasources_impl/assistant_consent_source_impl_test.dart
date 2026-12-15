@@ -598,9 +598,6 @@ void main() {
             format: Format.event,
           ),
         );
-        when(client.setRoomStateWithKey(any, any, any, any)).thenAnswer(
-          (_) => loggedOut.setRoomStateWithKey(roomId, consentType, me, {}),
-        );
         firstRead.completeError(serverError('M_UNKNOWN_TOKEN'));
 
         await Future.wait([
@@ -609,6 +606,27 @@ void main() {
         ]);
       },
     );
+
+    test('an account that logs out during the read throws answer failed and '
+        'writes nothing', () async {
+      final read = Completer<Map<String, Object?>>();
+      when(
+        client.getRoomStateWithKey(
+          roomId,
+          consentType,
+          me,
+          format: Format.event,
+        ),
+      ).thenAnswer((_) => read.future);
+      final saving = save();
+      await pumpEventQueue();
+
+      when(client.isLogged()).thenReturn(false);
+      read.completeError(serverError('M_NOT_FOUND'));
+
+      await expectLater(saving, throwsA(isA<AssistantConsentAnswerFailed>()));
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
 
     test('an unknown room throws room not found', () async {
       await expectLater(
