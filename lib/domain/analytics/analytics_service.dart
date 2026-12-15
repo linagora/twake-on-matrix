@@ -61,9 +61,14 @@ class AnalyticsService implements AnalyticsTracker {
     final read = await _store.read();
     if (_isSame(read, _writing) || _isSame(read, _overruledYes)) return;
     if (_isOlderThanUnreadNo(read) || _isOlderThanUnreadYes(read)) return;
+    final knownNo = _unreadNo;
     _unreadNo = null;
     _unreadYes = null;
-    if (read?.granted == false && !_isSame(read, _stored)) _refusals++;
+    if (read?.granted == false &&
+        !_isSame(read, _stored) &&
+        !_isSame(read, knownNo)) {
+      _refusals++;
+    }
     _stored = read;
     if (_pending != null && (read?.granted ?? false)) return;
     _consent = read;

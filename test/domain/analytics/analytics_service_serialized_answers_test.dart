@@ -145,6 +145,26 @@ void main() {
       expect(h.store.writes.map((c) => c.granted), [false, true]);
     });
 
+    test('a failed No kept by the store, then Allow pending and a sync reads '
+        'that No again: the Allow holds and no No is written again', () async {
+      await h.startGranted();
+      final (_, failed) = h.tapFailing(granted: false);
+      final noAt = h.clock;
+      await pumpEventQueue();
+      h.store.fail(0);
+      await failed;
+      final allow = h.tap(granted: true);
+      await pumpEventQueue();
+
+      h.store.echo(noAt.asNo());
+      await h.service.start();
+      await h.store.settleAll();
+      await allow;
+
+      expect(h.service.granted, isTrue);
+      expect(h.store.writes.map((c) => c.granted), [true]);
+    });
+
     test('No being written and already read back, then the older yes read '
         'again and the write fails: the No still applies here', () async {
       await h.startGranted();
