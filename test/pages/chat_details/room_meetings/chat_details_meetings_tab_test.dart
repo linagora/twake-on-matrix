@@ -129,6 +129,7 @@ Future<void> _pumpDetails(
   addTearDown(repository.meetings.close);
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         matrixClientProvider.overrideWithValue(client),
         activeUserIdProvider.overrideWithValue('@me:example.com'),
