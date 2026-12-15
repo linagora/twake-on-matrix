@@ -6,7 +6,6 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
-import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_messages_clock_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_action_flow.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_day_list.dart';
@@ -32,7 +31,6 @@ class ScheduledMessagesView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final messages = ref.watch(roomScheduledMessagesProvider(roomId));
-    ref.watch(scheduledMessageActionsControllerProvider(roomId));
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(

@@ -57,6 +57,9 @@ class ScheduledMessageActionFlow {
     }
   }
 
+  ScheduledMessageActionsController get _actions =>
+      ref.read(scheduledMessageActionsControllerProvider(roomId).notifier);
+
   bool _isStillActive(BuildContext context) =>
       context.mounted && isActiveAccount();
 
@@ -65,23 +68,20 @@ class ScheduledMessageActionFlow {
     ScheduledMessageAction action,
     ScheduledMessage message,
   ) async {
-    final actions = ref.read(
-      scheduledMessageActionsControllerProvider(roomId).notifier,
-    );
     switch (action) {
       case ScheduledMessageAction.edit:
-        await _edit(context, actions, message);
+        await _edit(context, message);
         return null;
       case ScheduledMessageAction.changeTime:
         final sendAt = await ScheduleMessagePicker(
           clock: clock,
         ).pick(context, current: message.sendAt);
         if (sendAt == null || !_isStillActive(context)) return null;
-        return actions.reschedule(message, sendAt: sendAt);
+        return _actions.reschedule(message, sendAt: sendAt);
       case ScheduledMessageAction.sendNow:
-        return actions.sendNow(message);
+        return _actions.sendNow(message);
       case ScheduledMessageAction.cancel:
-        return actions.cancel(message);
+        return _actions.cancel(message);
     }
   }
 
@@ -92,11 +92,7 @@ class ScheduledMessageActionFlow {
           l10n.scheduleErrorGeneric,
       };
 
-  Future<void> _edit(
-    BuildContext context,
-    ScheduledMessageActionsController actions,
-    ScheduledMessage message,
-  ) {
+  Future<void> _edit(BuildContext context, ScheduledMessage message) {
     final l10n = L10n.of(context)!;
     return showDialog<void>(
       context: context,
@@ -106,7 +102,7 @@ class ScheduledMessageActionFlow {
           if (text == message.text) return null;
           if (!_isStillActive(context)) return l10n.scheduleErrorGeneric;
           try {
-            final result = await actions.reschedule(
+            final result = await _actions.reschedule(
               message,
               sendAt: message.sendAt,
               text: text,

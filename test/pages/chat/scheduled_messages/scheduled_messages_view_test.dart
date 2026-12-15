@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
@@ -34,6 +36,20 @@ void main() {
     expect(
       find.widgetWithText(TwakeAppBar, 'Scheduled messages'),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('does not hold the actions controller while no action runs', (
+    tester,
+  ) async {
+    await pumpView(tester, source);
+
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ScheduledMessagesView)),
+    );
+    expect(
+      container.exists(scheduledMessageActionsControllerProvider(roomId)),
+      isFalse,
     );
   });
 
