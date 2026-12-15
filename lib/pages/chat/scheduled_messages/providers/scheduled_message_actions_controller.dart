@@ -38,7 +38,7 @@ class ScheduledMessageActionsController
     Future<void> Function() action,
   ) async {
     if (state.isBusy) return ScheduledMessageActionResult.ignoredWhileBusy;
-    state = state.copyWith(isBusy: true);
+    _setBusy(isBusy: true);
     final link = ref.keepAlive();
     try {
       await action();
@@ -46,12 +46,15 @@ class ScheduledMessageActionsController
       try {
         await _readAgain();
       } finally {
-        if (ref.mounted) state = state.copyWith(isBusy: false);
+        if (ref.mounted) _setBusy(isBusy: false);
         link.close();
       }
     }
     return ScheduledMessageActionResult.done;
   }
+
+  void _setBusy({required bool isBusy}) =>
+      state = state.copyWith(isBusy: isBusy);
 
   Future<void> _readAgain() async {
     if (!ref.mounted) return;
