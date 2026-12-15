@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
+import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
@@ -58,6 +59,34 @@ void main() {
 
     expect(source.calls, ['cancel a', 'list $_roomId']);
     expect(source.messages, isEmpty);
+    expect(container.read(busy).isBusy, isFalse);
+  });
+
+  test('an action that ends once no account is active is done and no longer '
+      'busy', () async {
+    var hasActiveAccount = true;
+    final source = FakeScheduledMessageSource()
+      ..messages = [message]
+      ..actionGate = Completer<void>();
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        scheduledMessageSourceProvider.overrideWith(
+          (_) =>
+              hasActiveAccount ? source : throw const NoActiveClientException(),
+        ),
+      ],
+    );
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    container.listen(busy, (_, _) {});
+
+    final action = container.read(busy.notifier).cancel(message);
+    hasActiveAccount = false;
+    container.invalidate(scheduledMessageSourceProvider);
+    source.actionGate!.complete();
+
+    await expectLater(action, completes);
+    expect(source.calls, ['cancel a']);
     expect(container.read(busy).isBusy, isFalse);
   });
 
