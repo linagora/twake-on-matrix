@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/meeting/datasources/room_meetings_datasource.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 import 'package:twake_chat/domain/meeting/exceptions/room_meetings_exception.dart';
-import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_meeting_links_extension.dart';
 
-class RoomMeetingsDatasourceImpl implements RoomMeetingsRepository {
+class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
   const RoomMeetingsDatasourceImpl(
     this._client, {
     DateTime Function() clock = DateTime.now,

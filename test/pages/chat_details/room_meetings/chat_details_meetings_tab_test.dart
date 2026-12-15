@@ -14,7 +14,7 @@ import 'package:provider/provider.dart' show Provider;
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/config/themes.dart';
-import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.provider.dart';
+import 'package:twake_chat/data/meeting/repositories/room_meetings_repository_impl.provider.dart';
 import 'package:twake_chat/data/room_members/repositories/room_members_repository_impl.provider.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
