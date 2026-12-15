@@ -184,6 +184,7 @@ void main() {
   late _Client client;
   late _Room room;
   late FakeScheduledMessageSource scheduled;
+  late Client activeClient;
 
   setUp(() {
     scheduled = FakeScheduledMessageSource();
@@ -209,6 +210,7 @@ void main() {
       ..registerSingleton<UploadManager>(_NoUploads())
       ..registerSingleton(const SearchEngine());
     client = _Client();
+    activeClient = client;
     room = client.room;
   });
 
@@ -233,7 +235,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          activeMatrixClientProvider.overrideWithValue(client),
+          activeMatrixClientProvider.overrideWith((_) => activeClient),
           scheduledMessageSourceProvider.overrideWithValue(scheduled),
         ],
         child: Provider<MatrixState>.value(
@@ -698,6 +700,41 @@ void main() {
       scheduled.supportGate!.complete();
 
       expect(await first, contains(SendMenuAction.scheduleMessage));
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('it is hidden while the composer sends from an account that '
+        'is not the active one', (tester) async {
+      await openChat(tester);
+      chat(tester).setSendingClient(_Client());
+      await tester.pump();
+      await type(tester, 'hello');
+
+      expect(await chat(tester).sendMenuActions(), [
+        SendMenuAction.sendWithoutSound,
+      ]);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an account switch while the pickers are open schedules '
+        'nothing and keeps the text', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+
+      activeClient = _Client();
+      ProviderScope.containerOf(
+        tester.element(find.byType(Chat)),
+      ).invalidate(activeMatrixClientProvider);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).sendController.text, 'hello');
       await leaveTheApp(tester);
     });
 
