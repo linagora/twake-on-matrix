@@ -228,17 +228,23 @@ Future<_Failures> _watchFailures(Client client) async {
 class _UnreadableAccount extends ThreadAccount {
   _UnreadableAccount(super.server, {super.storedTeamRoomStates});
 
-  var eventsUnreadable = false;
+  Object? eventsUnreadableBy;
 
   @override
-  DatabaseApi get database =>
-      eventsUnreadable ? _UnreadableEvents() : super.database;
+  DatabaseApi get database {
+    final failure = eventsUnreadableBy;
+    return failure == null ? super.database : _UnreadableEvents(failure);
+  }
 }
 
 class _UnreadableEvents extends MockDatabase {
+  _UnreadableEvents(this._failure);
+
+  final Object _failure;
+
   @override
   Future<Event?> getEventById(String eventId, Room room) async =>
-      throw Exception('The device storage is unreadable');
+      throw _failure;
 }
 
 class _DisconnectedHomeserver extends RecordingHomeserver {
@@ -943,7 +949,7 @@ void main() {
     addTearDown(watch.close);
     await pumpEventQueue();
 
-    account.eventsUnreadable = true;
+    account.eventsUnreadableBy = Exception('The device storage is unreadable');
     await watch.receiveKeys();
 
     expect(watch.emissions, hasLength(2));
@@ -1191,6 +1197,25 @@ void main() {
         );
       });
     }
+  });
+
+  test('lets an error thrown by a lookup surface unreported', () async {
+    SharedPreferences.setMockInitialValues({});
+    final account = _UnreadableAccount(
+      RecordingHomeserver()..answer(_lookups, _message()),
+      storedTeamRoomStates: [
+        _encryption(),
+        _link(_pointedId, {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+    await account.getRoomById(teamRoomId)!.postLoad();
+    account.eventsUnreadableBy = TypeError();
+
+    final failures = await _watchFailures(account);
+
+    expect(failures.uncaught.single, isA<TypeError>());
+    expect(failures.reported, isEmpty);
   });
 
   test('empties the list when the user is removed from the room', () async {
