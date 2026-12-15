@@ -5,10 +5,6 @@ import 'package:twake_chat/utils/share_targets.dart';
 import '../fake_client.dart';
 import 'share_test_support.dart';
 
-/// Need: the system share sheet lists the recent chats of Twake Chat as direct
-/// targets (at most 5, all accounts); a pick opens that room with the file
-/// ready. Android shortcut ids are "<roomId> <userId>", iOS gives a bare
-/// roomId.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

@@ -6,8 +6,6 @@ const secureStorage = FlutterSecureStorage(
   mOptions: MacOsOptions(useDataProtectionKeyChain: false),
 );
 
-/// Whether the app is locked by a PIN. A PIN that cannot be read counts as
-/// set: the caller is about to act without the unlock.
 Future<bool> hasAppPin() async {
   try {
     final pin = await secureStorage.read(key: SettingKeys.appLockKey);

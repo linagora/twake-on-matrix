@@ -9,28 +9,6 @@ import 'package:twake_chat/widgets/set_active_client_state.dart';
 import '../fake_client.dart';
 import 'share_test_support.dart';
 
-/// Need (PR #4072, threads on receive_sharing_intent_mixin.dart and
-/// share_to_room.dart): a share keeps its own payload and its own target.
-/// - a second share arriving while the first waits (file conversion, account
-///   switch) never sends content to the other one's room;
-/// - when the account switch does not succeed (superseded, unavailable,
-///   unknown), nothing is sent to the target room; the caller keeps the
-///   payload and opens the picker (the function returns null, and does not
-///   touch the payload it was given).
-///
-/// Seam (to be written by the code author), lib/utils/share_to_target.dart,
-/// no read of MatrixState and no package:matrix import under lib/pages,
-/// lib/widgets, lib/presentation:
-///   class PendingShare { const PendingShare({this.content, this.files = const []});
-///     final Map<String, dynamic>? content;          // a text event content
-///     final List<Map<String, dynamic>?> files; }    // {'msgtype': shareFileEventType, 'file': MatrixFile}
-///   Future<RoomRoute?> shareToTarget({
-///     required ShareTargetRoom target,
-///     required PendingShare share,
-///     required Client? activeClient,
-///     required Future<SetActiveClientState> Function(Client) setActiveClient,
-///   })
-/// Returns the route to open, or null when nothing was sent.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -211,7 +189,6 @@ void _failedSwitchTests() {
     }
 
     expect(room.sent, isEmpty);
-    // either a null route or a thrown error is acceptable, never a send
     expect(error == null || error is StateError, isTrue);
   });
 }

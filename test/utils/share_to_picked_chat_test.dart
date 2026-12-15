@@ -8,17 +8,6 @@ import 'package:twake_chat/widgets/set_active_client_state.dart';
 import '../fake_client.dart';
 import 'share_test_support.dart';
 
-/// Need (PR #4072, review of the share to a picked chat): the chat picked in
-/// the share sheet gets the share only when that is safe, else the picker
-/// opens (the function answers null).
-/// - with an app PIN set nothing is sent nor opened: the lock page only covers
-///   the app, which keeps running behind it;
-/// - no such chat, a chat the user cannot post in, the app away from its
-///   rooms, a failed account switch: the picker too;
-/// - a chat of another account makes that account active, and the caller is
-///   told (so that the shell follows); the same account is not switched.
-/// - a launcher shortcut opens the room on its account and sends nothing; a
-///   room that is gone opens nothing and switches nothing.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

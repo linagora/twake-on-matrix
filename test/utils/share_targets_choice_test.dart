@@ -5,14 +5,6 @@ import 'package:twake_chat/utils/share_targets.dart';
 import '../fake_client.dart';
 import 'share_test_support.dart';
 
-/// Need (PR #4072, review): the share sheet offers only chats a share can go
-/// to, and stays true to the accounts.
-/// - at most 5 chats; one the user cannot post in (read-only, upgraded) takes
-///   no slot; a chat of two accounts shows once, on the active account unless
-///   only the other can post;
-/// - the sheet is emptied (Android and iOS, logout and pause, with and without
-///   account) or published to; on iOS a chat the user left is removed;
-/// - a launcher shortcut link carries the whole "<roomId> <userId>" id.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

@@ -4,7 +4,8 @@ import Intents
 import receive_sharing_intent
 
 let apnTokenKey = "apnToken"
-let shareTargetIdKey = "twakeShareTargetId"
+let shareTargetIdsKey = "twakeShareTargetIds"
+let sharesToSkipKey = "twakeSharesToSkip"
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -27,6 +28,7 @@ let shareTargetIdKey = "twakeShareTargetId"
         GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
         twakeApnChannel = createApnChannel(engineBridge.applicationRegistrar.messenger())
         createShareTargetsChannel(engineBridge.applicationRegistrar.messenger())
+        deleteLegacyShareSuggestionsOnce()
         // Registering the plugins hands the notification center to fcm_shared_isolate:
         // take it back so taps and foreground pushes reach this delegate again.
         UNUserNotificationCenter.current().delegate = self
@@ -64,29 +66,58 @@ let shareTargetIdKey = "twakeShareTargetId"
             .setMethodCallHandler { call, result in
                 switch call.method {
                 case "takeShareTargetId":
-                    let group = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as? String
-                    let defaults = group.flatMap { UserDefaults(suiteName: $0) }
-                    result(defaults?.string(forKey: shareTargetIdKey))
-                    defaults?.removeObject(forKey: shareTargetIdKey)
+                    result(Self.takeShareTargetId())
                 case "clear":
-                    // The donations of the notification extension are the share
-                    // suggestions: they leave with the account.
-                    INInteraction.deleteAll { _ in DispatchQueue.main.async { result(nil) } }
+                    INInteraction.deleteAll { error in
+                        DispatchQueue.main.async { result(Self.flutterResult(of: error)) }
+                    }
                 case "remove":
-                    // The rooms the user left: the notification extension
-                    // groups its donations by these ids.
+                    let group = DispatchGroup()
+                    var failure: Error?
                     for id in call.arguments as? [String] ?? [] {
+                        group.enter()
                         INInteraction.delete(with: id) { error in
-                            if let error { NSLog("Unable to delete a share suggestion: \(error)") }
+                            DispatchQueue.main.async {
+                                if let error { failure = error }
+                                group.leave()
+                            }
                         }
                     }
-                    result(nil)
+                    group.notify(queue: .main) { result(Self.flutterResult(of: failure)) }
                 case "publish":
                     result(nil)
                 default:
                     result(FlutterMethodNotImplemented)
                 }
             }
+    }
+
+    private static func takeShareTargetId() -> String? {
+        let group = Bundle.main.object(forInfoDictionaryKey: "AppGroupId") as? String
+        guard let defaults = group.flatMap({ UserDefaults(suiteName: $0) }) else { return nil }
+        let toSkip = defaults.integer(forKey: sharesToSkipKey)
+        if toSkip > 0 {
+            defaults.set(toSkip - 1, forKey: sharesToSkipKey)
+            return nil
+        }
+        let pending = defaults.stringArray(forKey: shareTargetIdsKey) ?? []
+        defaults.removeObject(forKey: shareTargetIdsKey)
+        if pending.count > 1 { defaults.set(pending.count - 1, forKey: sharesToSkipKey) }
+        guard pending.count == 1, let id = pending.first, !id.isEmpty else { return nil }
+        return id
+    }
+
+    private static func flutterResult(of error: Error?) -> Any? {
+        guard let error else { return nil }
+        return FlutterError(code: "share_suggestions", message: error.localizedDescription, details: nil)
+    }
+
+    private func deleteLegacyShareSuggestionsOnce() {
+        let key = "legacyShareSuggestionsDeleted"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        INInteraction.deleteAll { error in
+            if error == nil { UserDefaults.standard.set(true, forKey: key) }
+        }
     }
 
     override func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

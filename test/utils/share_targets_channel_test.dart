@@ -6,23 +6,6 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/share_targets.dart';
 import 'package:twake_chat/utils/share_targets_channel.dart';
 
-/// Need (PR #4072, threads on share_targets_channel.dart): the recent chats
-/// of the share sheet stay true to the app.
-/// - a new avatar alone is published again;
-/// - a publication the platform rejects (answers false, or throws) is
-///   retried at the next publish, not remembered as done;
-/// - a clear() or a newer publish issued while an older publish still
-///   downloads avatars wins: the old one sends nothing and does not mark
-///   itself published.
-///
-/// Seams (to be written by the code author):
-///   PlatformInfos.isTestingForAndroid  (static bool, false; isAndroid is
-///     `isTestingForAndroid || Platform.isAndroid`, like isTestingForIOS)
-///   @visibleForTesting ShareTargetsChannel.avatarPathOf
-///     (static Future<String?> Function(ShareTarget, Iterable<Client>), the
-///     avatar download, default = today's _avatarPath)
-///   @visibleForTesting ShareTargetsChannel.resetForTest() (forgets what was
-///     published and any pending publication)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -70,6 +53,19 @@ void main() {
 
     expect(methods(), ['publish']);
   });
+
+  test(
+    'the targets published before a rejected publication are sent again',
+    () async {
+      await ShareTargetsChannel.publish([target('!a:x')], []);
+      answer = (_) => false;
+      await ShareTargetsChannel.publish([target('!b:x')], []);
+      answer = (_) => true;
+      await ShareTargetsChannel.publish([target('!a:x')], []);
+
+      expect(methods(), ['publish', 'publish', 'publish']);
+    },
+  );
 
   test('a room whose avatar alone changed is published again', () async {
     await ShareTargetsChannel.publish([
@@ -177,6 +173,29 @@ void main() {
       await ShareTargetsChannel.remove(['!a:x @a:example.org']);
 
       expect(methods(), ['remove']);
+    });
+
+    test('ids that failed are sent again with the next removal', () async {
+      answer = (_) => throw PlatformException(code: 'boom');
+      await ShareTargetsChannel.remove(['!a:x @a:example.org']);
+      answer = (_) => null;
+
+      await ShareTargetsChannel.remove([]);
+      await ShareTargetsChannel.remove([]);
+
+      expect(methods(), ['remove', 'remove']);
+      expect(calls.last.arguments, ['!a:x @a:example.org']);
+    });
+
+    test('a clear that failed is done again at the next publish', () async {
+      answer = (_) => throw PlatformException(code: 'boom');
+      await ShareTargetsChannel.clear();
+      answer = (_) => null;
+
+      await ShareTargetsChannel.publish([target('!a:x')], []);
+      await ShareTargetsChannel.publish([target('!a:x')], []);
+
+      expect(methods(), ['clear', 'clear']);
     });
 
     test(

@@ -4,10 +4,6 @@ import 'package:twake_chat/utils/share_targets_channel.dart';
 
 import '../fake_client.dart';
 
-/// Need (PR #4072): the icon of a chat in the share sheet is fetched from the
-/// authenticated media path of the homeserver (spec v1.11), the access token
-/// in the Authorization header only, never in the URL, and never sent to an
-/// origin other than the homeserver.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 

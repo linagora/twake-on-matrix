@@ -1962,10 +1962,6 @@ class MatrixState extends ConsumerState<Matrix>
     await _refreshHomeserverInformation(client);
   }
 
-  /// Offers the recent chats of every account in the share sheet of the
-  /// system; with no account left, takes them away. [loggedOut] is the account
-  /// that just left: iOS cannot tell its donations from the others, so they
-  /// all go and the next notifications donate again.
   void publishShareTargets({Client? loggedOut}) {
     final clients = accountClients
         .where((c) => c != loggedOut && c.isLogged())

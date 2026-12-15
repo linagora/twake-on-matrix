@@ -8,8 +8,6 @@ import 'package:twake_chat/utils/share_targets.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
 import 'package:twake_chat/widgets/set_active_client_state.dart';
 
-/// What the user shares: a text event content, or the files to upload. Each
-/// share carries its own, so two shares never mix.
 class PendingShare {
   const PendingShare({this.content, this.files = const []});
 
@@ -17,9 +15,6 @@ class PendingShare {
   final List<Map<String, dynamic>?> files;
 }
 
-/// Hands [share] to [room]: a text goes out at once, files go to the room,
-/// which uploads them when it opens. Returns the route of the room to open,
-/// or null when there is nothing to share.
 RoomRoute? shareToRoom(Room room, PendingShare share) {
   Logs().d('shareToRoom() room: ${room.id} files: ${share.files.length}');
   if (share.files.isNotEmpty) {
@@ -45,9 +40,6 @@ RoomRoute? shareToRoom(Room room, PendingShare share) {
   return RoomRoute(roomid: room.id);
 }
 
-/// [shareToRoom] for the chat picked in the share sheet, on the account it
-/// belongs to. Null when nothing was sent (the account did not become the
-/// active one): the caller keeps the share and opens the picker.
 Future<RoomRoute?> shareToTarget({
   required ShareTargetRoom target,
   required PendingShare share,
@@ -61,10 +53,8 @@ Future<RoomRoute?> shareToTarget({
   return shareToRoom(target.room, share);
 }
 
-/// A room to open; [switchedTo] is the account that became active for it.
 typedef TargetRoute = ({RoomRoute route, Client? switchedTo});
 
-/// The accounts of the app, and how one becomes the active one.
 class ShareAccounts {
   const ShareAccounts({
     required this.clients,
@@ -76,11 +66,6 @@ class ShareAccounts {
   final Client? activeClient;
   final Future<SetActiveClientState> Function(Client) setActiveClient;
 
-  /// Sends [share] to the chat picked in the share sheet ([rawId]). Null when
-  /// nothing was sent, the caller then opens the picker: no such chat, one the
-  /// user cannot post in, the app not on its rooms, or a PIN set. The lock page
-  /// only covers the app, which keeps running behind it: the picker sends
-  /// nothing before the user unlocks and taps send.
   Future<TargetRoute?> shareToPickedChat({
     required String? rawId,
     required PendingShare share,
@@ -109,8 +94,6 @@ class ShareAccounts {
     }
   }
 
-  /// The room of a launcher shortcut ([rawId]), its account made active first.
-  /// Null when the room is gone or the account did not become active.
   Future<TargetRoute?> routeOfShortcut(String? rawId) async {
     final target = resolveShareTarget(rawId, clients, activeClient);
     if (target == null) return null;
@@ -125,10 +108,6 @@ class ShareAccounts {
   }
 }
 
-/// Opens [target] with [go]. After an account switch the chat list comes
-/// first, for a frame: the shell follows the new account only when it is built
-/// with [SwitchActiveAccountBodyArgs], and a chat of the same room left open by
-/// the other account is closed.
 Future<void> openTargetRoute(
   TargetRoute target,
   void Function(String location, {Object? extra}) go,

@@ -7,17 +7,15 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/share_targets.dart';
 
-/// The recent chats offered by the system share sheet. Android keeps them as
-/// dynamic shortcuts; iOS offers them from the message intents the
-/// notification extension donates, so `publish` does nothing there and
-/// `clear` deletes the donations.
 class ShareTargetsChannel {
   static const _channel = MethodChannel('twake.chat/share_targets');
 
   static String? _published;
 
-  /// Counts the requests: a publication that is no longer the latest sends
-  /// nothing and is not remembered.
+  static bool _clearFailed = false;
+
+  static final _failedRemovals = <String>{};
+
   static int _latest = 0;
 
   @visibleForTesting
@@ -28,6 +26,8 @@ class ShareTargetsChannel {
   static void resetForTest() {
     _published = null;
     _latest++;
+    _clearFailed = false;
+    _failedRemovals.clear();
     avatarPathOf = _avatarPath;
   }
 
@@ -35,6 +35,7 @@ class ShareTargetsChannel {
     List<ShareTarget> targets,
     Iterable<Client> clients,
   ) async {
+    if (_clearFailed) await clear();
     if (!PlatformInfos.isAndroid) return;
     final request = ++_latest;
     final key = targets
@@ -49,7 +50,6 @@ class ShareTargetsChannel {
         try {
           avatarPath = await avatarPathOf(target, clients);
         } catch (e, s) {
-          // The icon of the app stands in; the next publish tries again.
           complete = false;
           Logs().e('Unable to get the avatar of ${target.roomId}', e, s);
         }
@@ -60,6 +60,7 @@ class ShareTargetsChannel {
         });
       }
       if (request != _latest) return;
+      _published = null;
       final accepted = await _channel.invokeMethod<bool>('publish', entries);
       if (accepted == true && complete && request == _latest) {
         _published = key;
@@ -75,23 +76,26 @@ class ShareTargetsChannel {
     _published = null;
     try {
       await _channel.invokeMethod('clear');
+      _clearFailed = false;
     } catch (e, s) {
+      _clearFailed = true;
       Logs().e('Unable to clear the share targets', e, s);
     }
   }
 
-  /// Takes the chats the user left out of the share sheet of iOS, where
-  /// nothing else does; Android drops them at the next [publish].
   static Future<void> remove(List<String> ids) async {
-    if (!PlatformInfos.isIOS || ids.isEmpty) return;
+    if (!PlatformInfos.isIOS) return;
+    final pending = {..._failedRemovals, ...ids}.toList();
+    if (pending.isEmpty) return;
+    _failedRemovals.clear();
     try {
-      await _channel.invokeMethod('remove', ids);
+      await _channel.invokeMethod('remove', pending);
     } catch (e, s) {
+      _failedRemovals.addAll(pending);
       Logs().e('Unable to remove share targets', e, s);
     }
   }
 
-  /// The chat the user picked in the share sheet, handed over once.
   static Future<String?> takeShareTargetId() async {
     if (!PlatformInfos.isMobile) return null;
     try {
@@ -117,8 +121,6 @@ class ShareTargetsChannel {
     return file.path;
   }
 
-  /// The authenticated thumbnail of [avatar]: the token goes in a header, to
-  /// the homeserver of [client] only (a content scanner may be elsewhere).
   @visibleForTesting
   static Future<({Uri url, Map<String, String> headers})?> avatarRequest(
     Client client,

@@ -87,11 +87,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // With more than one share waiting (two in a row, or one that never reached
-    // Dart), nothing says which is being read: no target, so the app shows its
-    // picker rather than risk the wrong chat.
-    private fun takeShareTargetId(): String? =
-        pendingShareTargetIds.singleOrNull().also { pendingShareTargetIds.clear() }
+    private fun takeShareTargetId(): String? {
+        if (sharesToSkip > 0) {
+            sharesToSkip--
+            return null
+        }
+        val single = pendingShareTargetIds.singleOrNull()
+        if (pendingShareTargetIds.size > 1) sharesToSkip = pendingShareTargetIds.size - 1
+        pendingShareTargetIds.clear()
+        return single
+    }
 
     // The ids of the shortcuts of the app, dynamic and cached by the system.
     private fun ownShortcutIds(): List<String> =
@@ -178,6 +183,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val SHARE_TARGET_CATEGORY = "app.twake.android.chat.sharing.CATEGORY_SHARE_TARGET"
         private val pendingShareTargetIds = mutableListOf<String?>()
+        private var sharesToSkip = 0
         var engine: FlutterEngine? = null
         fun provideEngine(context: Context): FlutterEngine {
             val eng = engine ?: FlutterEngine(context, emptyArray(), true, false)

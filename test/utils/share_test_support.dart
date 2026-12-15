@@ -12,10 +12,8 @@ import 'share_recording_room.dart';
 
 export 'share_recording_room.dart';
 
-/// The day the share specs live on.
 final testNow = DateTime.utc(2026, 12, 11, 12);
 
-/// A signed-in account that never syncs: only its user id and rooms matter.
 class FakeAccount extends Client {
   FakeAccount(this._id) : super('account-$_id', database: MockDatabase());
   final String _id;
@@ -37,17 +35,14 @@ void setRoomState(Room room, String type, Map<String, Object?> content) =>
       ),
     );
 
-/// Only moderators post in [room] (a read-only announcement room).
 void makeReadOnly(Room room) =>
     setRoomState(room, EventTypes.RoomPowerLevels, {'events_default': 50});
 
-/// [room] was upgraded: it points at its successor.
 void makeUpgraded(Room room) => setRoomState(room, EventTypes.RoomTombstone, {
   'body': 'upgraded',
   'replacement_room': '!new:example.org',
 });
 
-/// Adds a room to [client]; [lastActivity] null = no message at all.
 Room addTestRoom(
   Client client,
   String id, {
@@ -67,7 +62,6 @@ void setName(Room room, String name) =>
 void setAvatar(Room room, Uri avatar) =>
     setRoomState(room, EventTypes.RoomAvatar, {'url': avatar.toString()});
 
-/// [room] is a space, not a chat.
 void makeSpace(Room room) =>
     setRoomState(room, EventTypes.RoomCreate, {'type': 'm.space'});
 

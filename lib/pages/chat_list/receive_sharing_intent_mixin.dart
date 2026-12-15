@@ -14,7 +14,6 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
-
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
@@ -31,8 +30,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// Both file and URI caches can have values simultaneously
   List<SharedMediaFile>? _cachedSharedMediaFiles;
 
-  /// The chat picked in the share sheet for [_cachedSharedMediaFiles]: taken
-  /// when the share arrives, so a later share never reads it.
   String? _cachedShareTargetId;
 
   /// Cached shared URI (last-write-wins among URI sources)
@@ -57,7 +54,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     return uri.toLowerCase().startsWith('sharemedia-');
   }
 
-  /// [rawId] is the chat picked in the share sheet for this share, if any.
   Future<void> _processIncomingSharedFiles(
     List<SharedMediaFile> files,
     String? rawId,
@@ -66,7 +62,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       'ReceiveSharingIntentMixin::_processIncomingSharedFiles: ${files.length} files',
     );
     if (files.isEmpty) return;
-    // The sharing plugin reports opened links too: app_links handles these.
     if (isShortcutLink(files.first.path)) return;
     if (files.length == 1 &&
         (files.first.isAndroidText() || files.first.isIOSTextAndUrl())) {
@@ -90,8 +85,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     setActiveClient: matrixState.setActiveClient,
   );
 
-  /// Straight to the chat picked in the system share sheet, else (or when
-  /// nothing could be sent there) the picker, with this share kept.
   Future<void> _openShare(String? rawId, PendingShare share) async {
     final target = await _accounts.shareToPickedChat(
       rawId: rawId,

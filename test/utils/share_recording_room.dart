@@ -1,8 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
-/// A joined room that records the events sent to it. The rest of the room is
-/// a real [Room] of the SDK, so the rights and the state work as in the app.
 class RecordingRoom extends Fake implements Room {
   RecordingRoom(String id, Client client)
     : _room = Room(id: id, client: client, membership: Membership.join);
@@ -42,7 +40,6 @@ class RecordingRoom extends Fake implements Room {
   }
 }
 
-/// A joined [RecordingRoom] of [client].
 RecordingRoom addRecordingRoom(Client client, String id) {
   final room = RecordingRoom(id, client);
   client.rooms.add(room);

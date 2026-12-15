@@ -4,8 +4,6 @@ import 'package:twake_chat/utils/secure_storage.dart';
 
 import 'fake_keychain.dart';
 
-/// Need (PR #4072): a share to a picked chat is sent without unlocking only
-/// when no app PIN guards the app. A PIN that cannot be read counts as set.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
