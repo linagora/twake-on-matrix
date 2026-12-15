@@ -463,4 +463,35 @@ void main() {
       expect(screen(tester).isSavedMessagesSelectedNotifier.value, isTrue);
     },
   );
+
+  testWidgets(
+    'savedMessages_whenUntickedDuringTheMove_staysUntickedAfterTheRoomGoesBack',
+    (tester) async {
+      // Arrange
+      const first = '!first:example.com';
+      const second = '!second:example.com';
+      final client = MockClient();
+      final rooms = [notesRoom(client, first), notesRoom(client, second)];
+      when(client.rooms).thenReturn(rooms);
+      final savedRoomId = StreamController<String?>();
+      addTearDown(savedRoomId.close);
+      await pumpForwardScreen(
+        tester,
+        client: client,
+        savedMessagesRoomId: savedRoomId.stream,
+      );
+      screen(tester).onToggleSelectChat(first);
+      savedRoomId.add(first);
+      await tester.pumpAndSettle();
+
+      // Act
+      screen(tester).onToggleSavedMessages();
+      savedRoomId.add(second);
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(screen(tester).selectedRoomIds, isEmpty);
+      expect(screen(tester).isSavedMessagesSelectedNotifier.value, isFalse);
+    },
+  );
 }
