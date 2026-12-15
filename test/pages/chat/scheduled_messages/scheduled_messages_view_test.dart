@@ -74,6 +74,7 @@ void main() {
     tester,
   ) async {
     source.messages = [
+      scheduledMessage('d', sendAt: now.add(const Duration(hours: 6))),
       scheduledMessage('a'),
       scheduledMessage('b', sendAt: tomorrow.add(const Duration(minutes: 2))),
       scheduledMessage('c', sendAt: DateTime(2027, 1, 2, 9, 5)),
@@ -82,6 +83,8 @@ void main() {
 
     final rows = [
       for (final text in [
+        'Today',
+        'text d',
         'June 16',
         'text a',
         'text b',

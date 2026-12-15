@@ -4,6 +4,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_messages_clock_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_day_list.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
@@ -13,13 +14,11 @@ class ScheduledMessagesView extends ConsumerWidget {
     required this.roomId,
     required this.isEncrypted,
     required this.isActiveAccount,
-    this.clock = DateTime.now,
   });
 
   final String roomId;
   final bool Function() isEncrypted;
   final bool Function() isActiveAccount;
-  final DateTime Function() clock;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -74,7 +73,7 @@ class ScheduledMessagesView extends ConsumerWidget {
     return ScheduledMessageDayList(
       messages: list,
       isEncrypted: isEncrypted(),
-      today: clock(),
+      today: ref.watch(scheduledMessagesClockProvider)(),
     );
   }
 }

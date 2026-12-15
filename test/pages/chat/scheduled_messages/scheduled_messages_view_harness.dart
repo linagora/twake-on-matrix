@@ -8,6 +8,7 @@ import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_mes
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_messages_clock_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
@@ -45,6 +46,7 @@ Future<void> pumpView(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
+        scheduledMessagesClockProvider.overrideWithValue(() => now),
         scheduledMessageSourceProvider.overrideWith(
           (_) => isActiveAccount()
               ? source
@@ -68,7 +70,6 @@ Future<void> pumpView(
           roomId: roomId,
           isEncrypted: () => isEncrypted,
           isActiveAccount: isActiveAccount,
-          clock: () => now,
         ),
       ),
     ),
