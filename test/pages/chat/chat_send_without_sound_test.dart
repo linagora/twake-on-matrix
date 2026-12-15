@@ -496,20 +496,22 @@ void main() {
       content: const {},
     );
 
-    void deliver({EventUpdateType type = EventUpdateType.timeline}) =>
-        client.onEvent.add(
-          EventUpdate(
-            roomID: _roomId,
-            type: type,
-            content: {
-              'type': EventTypes.Message,
-              'event_id': r'$delivered',
-              'sender': _me,
-              'origin_server_ts': 0,
-              'content': {'msgtype': MessageTypes.Text, 'body': 'later'},
-            },
-          ),
-        );
+    void deliver({
+      EventUpdateType type = EventUpdateType.timeline,
+      String sender = _me,
+    }) => client.onEvent.add(
+      EventUpdate(
+        roomID: _roomId,
+        type: type,
+        content: {
+          'type': EventTypes.Message,
+          'event_id': r'$delivered',
+          'sender': sender,
+          'origin_server_ts': 0,
+          'content': {'msgtype': MessageTypes.Text, 'body': 'later'},
+        },
+      ),
+    );
 
     testWidgets('is hidden while the room has no scheduled message', (
       tester,
@@ -715,6 +717,17 @@ void main() {
         await leaveTheApp(tester);
       });
     }
+
+    testWidgets('reads nothing on a message of another member', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      deliver(sender: '@bob:example.org');
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
 
     testWidgets('opens nothing once the room is gone', (tester) async {
       scheduled.messages = [one];

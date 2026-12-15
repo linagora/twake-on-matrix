@@ -3320,7 +3320,8 @@ class ChatController extends ConsumerState<Chat>
         'Chat::_listenRoomUpdateEvent():: Event Update Content ${eventUpdate.content}',
       );
       if (room?.id != eventUpdate.roomID) return;
-      if (eventUpdate.type == EventUpdateType.timeline) {
+      if (eventUpdate.type == EventUpdateType.timeline &&
+          eventUpdate.content['sender'] == room?.client.userID) {
         _readScheduledMessagesOnArrival(eventUpdate.roomID);
       }
       if (eventUpdate.isPinnedEventsHasChanged) {
