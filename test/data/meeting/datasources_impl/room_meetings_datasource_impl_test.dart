@@ -202,21 +202,6 @@ class _RefusingHomeserver extends RecordingHomeserver {
 
 const _brokenId = r'$broken';
 
-class _BrokenRoom extends Room {
-  _BrokenRoom(Client client)
-    : super(id: teamRoomId, client: client, membership: Membership.join) {
-    setState(_encryption());
-    setState(_link(_pointedId, const {'event_id': _pointedId}));
-    setState(_link(_brokenId, const {'event_id': _brokenId}));
-  }
-
-  @override
-  Future<Event?> getEventById(String eventID) async {
-    if (eventID == _brokenId) throw TypeError();
-    return Event.fromJson(_message(id: eventID), this);
-  }
-}
-
 class _Failures {
   final reported = <Object>[];
   final uncaught = <Object>[];
@@ -1128,14 +1113,48 @@ void main() {
     },
   );
 
-  test('lets an error thrown by a lookup surface unreported', () async {
-    final account = await _open(const []);
-    account.rooms.add(_BrokenRoom(account));
+  group('shows the other cards when the server sends an event', () {
+    Map<String, Object?> broken(String field, Object? value) =>
+        {..._message(id: _brokenId), field: value}
+          ..removeWhere((_, value) => value == null);
+    final malformed = <String, Map<String, Object?>>{
+      'without a type': broken('type', null),
+      'with content that is not an object': broken('content', 'text'),
+      'without an id': broken('event_id', null),
+      'with a sender that is not text': broken('sender', 42),
+      'without a time': broken('origin_server_ts', null),
+      'with a room id that is not text': broken('room_id', 42),
+      'with a redacted id that is not text': broken('redacts', 42),
+      'with unsigned data that is not an object': broken('unsigned', 'text'),
+      'with a redaction without a type': broken('unsigned', {
+        'redacted_because': {'sender': '@other:example.org', 'content': {}},
+      }),
+    };
+    for (final MapEntry(key: name, value: event) in malformed.entries) {
+      test(name, () async {
+        final server = RecordingHomeserver()
+          ..answer(
+            const ServerRoute.get('rooms/$teamRoomId/event/$_brokenId'),
+            event,
+          )
+          ..answer(_lookups, _message());
+        final account = await _openLinked(
+          server,
+          eventIds: [_pointedId, _brokenId],
+        );
 
-    final failures = await _watchFailures(account);
+        final failures = await _watchFailures(account);
 
-    expect(failures.uncaught.single, isA<TypeError>());
-    expect(failures.reported, isEmpty);
+        expect(failures.uncaught, isEmpty);
+        expect(
+          {
+            for (final item in failures.emissions.single)
+              item.id: item.meeting?.title,
+          },
+          {_pointedId: 'Roadmap review', _brokenId: null},
+        );
+      });
+    }
   });
 
   test('empties the list when the user is removed from the room', () async {
