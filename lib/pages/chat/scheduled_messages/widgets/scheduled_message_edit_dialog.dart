@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ScheduledMessageEditDialog extends StatefulWidget {
@@ -48,33 +50,48 @@ class _ScheduledMessageEditDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
+    final colors = LinagoraSysColors.material();
     return PopScope(
       canPop: !_isSaving,
-      child: AlertDialog(
-        title: Text(l10n.edit),
-        content: TextField(
-          controller: _text,
-          autofocus: true,
-          minLines: 1,
-          maxLines: 8,
-          decoration: InputDecoration(errorText: _error, errorMaxLines: 3),
-        ),
-        actions: [
-          TextButton(
-            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          _saveButton(l10n),
-        ],
+      child: ValueListenableBuilder(
+        valueListenable: _text,
+        builder: (context, value, _) {
+          final canSave = !_isSaving && value.text.trim().isNotEmpty;
+          return ConfirmationDialogBuilder(
+            title: l10n.edit,
+            confirmText: l10n.save,
+            cancelText: l10n.cancel,
+            isScrollContentEnabled: true,
+            confirmBackgroundButtonColor: canSave
+                ? colors.primary
+                : colors.surfaceVariant,
+            confirmLabelButtonColor: canSave
+                ? Colors.white
+                : colors.onSurfaceVariant,
+            cancelLabelButtonColor: _isSaving ? colors.onSurfaceVariant : null,
+            additionalWidgetContent: _field(colors),
+            onConfirmButtonAction: canSave ? _save : null,
+            onCancelButtonAction: _isSaving
+                ? null
+                : () => Navigator.of(context).pop(),
+          );
+        },
       ),
     );
   }
 
-  Widget _saveButton(L10n l10n) => ValueListenableBuilder(
-    valueListenable: _text,
-    builder: (context, value, _) => TextButton(
-      onPressed: _isSaving || value.text.trim().isEmpty ? null : _save,
-      child: Text(l10n.save),
+  Widget _field(LinagoraSysColors colors) => TextField(
+    controller: _text,
+    autofocus: true,
+    minLines: 1,
+    maxLines: 8,
+    decoration: InputDecoration(
+      errorText: _error,
+      errorMaxLines: 3,
+      border: OutlineInputBorder(
+        borderSide: BorderSide(color: colors.outline),
+        borderRadius: BorderRadius.circular(4),
+      ),
     ),
   );
 }

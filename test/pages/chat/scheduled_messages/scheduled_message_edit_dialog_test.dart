@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
 
@@ -115,7 +116,53 @@ void _throwingSaveTests() {
   });
 }
 
+void _frameTests() {
+  testWidgets('is the design system confirmation dialog with Edit as title', (
+    tester,
+  ) async {
+    await _pumpApp(
+      tester,
+      Scaffold(
+        body: ScheduledMessageEditDialog(
+          initialText: 'later',
+          onSave: (_) async => null,
+        ),
+      ),
+    );
+
+    expect(find.byType(ConfirmationDialogBuilder), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Edit'), findsOneWidget);
+  });
+
+  testWidgets('keeps the lines of a long text and shows at most 8 of them', (
+    tester,
+  ) async {
+    final saved = <String>[];
+    final lines = List.generate(12, (i) => 'line $i').join('\n');
+    await _pumpApp(
+      tester,
+      Scaffold(
+        body: ScheduledMessageEditDialog(
+          initialText: lines,
+          onSave: (text) async {
+            saved.add(text);
+            return null;
+          },
+        ),
+      ),
+    );
+
+    expect(tester.widget<TextField>(find.byType(TextField)).maxLines, 8);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(saved, [lines]);
+  });
+}
+
 void main() {
+  _frameTests();
   _blankTextTests();
   _lateAnswerTests();
   _throwingSaveTests();
