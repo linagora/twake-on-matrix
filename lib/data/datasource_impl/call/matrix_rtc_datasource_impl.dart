@@ -21,37 +21,52 @@ import 'package:twake_chat/domain/model/call/call_ring.dart';
 /// The own membership event of a call: its room and its state key.
 typedef _Slot = ({String roomId, String stateKey});
 
-/// An underride push rule that rings for a call notification (MSC4075).
-class _RingPushRule {
-  _RingPushRule(this.id, String type, String typeKey)
+/// An underride push rule for a call notification (MSC4075): the ring rings,
+/// a call started without ringing notifies like a message.
+class _CallPushRule {
+  _CallPushRule(this.id, String type, String typeKey, String value)
     : conditions = [
         PushCondition(kind: 'event_match', key: 'type', pattern: type),
         PushCondition(
           kind: 'event_match',
           key: 'content.$typeKey',
-          pattern: 'ring',
+          pattern: value,
         ),
+      ],
+      actions = [
+        'notify',
+        {'set_tweak': 'sound', 'value': value == 'ring' ? 'ring' : 'default'},
       ];
-
-  static const actions = [
-    'notify',
-    {'set_tweak': 'sound', 'value': 'ring'},
-  ];
 
   final String id;
   final List<PushCondition> conditions;
+  final List<Object?> actions;
 }
 
-final _ringPushRules = [
-  _RingPushRule(
+final _callPushRules = [
+  _CallPushRule(
     'app.twake.chat.call_ring',
     RtcNotificationContent.eventType,
     'notification_type',
+    'ring',
   ),
-  _RingPushRule(
+  _CallPushRule(
     'app.twake.chat.call_ring_legacy',
     CallEventTypes.callNotify,
     'notify_type',
+    'ring',
+  ),
+  _CallPushRule(
+    'app.twake.chat.call_quiet',
+    RtcNotificationContent.eventType,
+    'notification_type',
+    'notification',
+  ),
+  _CallPushRule(
+    'app.twake.chat.call_quiet_legacy',
+    CallEventTypes.callNotify,
+    'notify_type',
+    'notify',
   ),
 ];
 
@@ -527,13 +542,13 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
         final rules = client.globalPushRules;
         if (rules == null) return;
         final underride = rules.underride ?? const [];
-        for (final rule in _ringPushRules) {
+        for (final rule in _callPushRules) {
           // Only when absent: a rule that differs is left to its owner.
           if (underride.any((r) => r.ruleId == rule.id)) continue;
           await client.setPushRule(
             PushRuleKind.underride,
             rule.id,
-            _RingPushRule.actions,
+            rule.actions,
             conditions: rule.conditions,
           );
         }
