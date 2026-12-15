@@ -54,7 +54,7 @@ List<String> _enabled(WidgetTester tester) => [
 ];
 
 void _menuTests(FakeScheduledMessageSource Function() source) {
-  testWidgets('a long press offers the actions in the order of the web', (
+  testWidgets('a long press offers Edit, Change time, Send now and Cancel', (
     tester,
   ) async {
     await pumpView(tester, source());
