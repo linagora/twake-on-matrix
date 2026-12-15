@@ -53,6 +53,7 @@ class _RoomMeetingsWatch {
   final _failedLookups = <String, ({int count, DateTime retryAt})>{};
   final _redacted = <String>{};
   DateTime? _rateLimitedUntil;
+  Timer? _nextLookUpTimer;
   late final StreamController<List<RoomMeeting>> _out = StreamController(
     onListen: () => unawaited(_start()),
     onCancel: _cancel,
@@ -136,6 +137,7 @@ class _RoomMeetingsWatch {
   );
 
   Future<void> _cancel() async {
+    _nextLookUpTimer?.cancel();
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
@@ -157,6 +159,7 @@ class _RoomMeetingsWatch {
         }
         _reportFailureOfRead();
       } while (_changedWhileReading && _out.hasListener);
+      _armNextLookUp();
     } finally {
       _reading = false;
     }
@@ -311,6 +314,20 @@ class _RoomMeetingsWatch {
 
   void _ensureLoggedIn() {
     if (!_client.isLogged()) throw const RoomMeetingsLoggedOutException();
+  }
+
+  void _armNextLookUp() {
+    _nextLookUpTimer?.cancel();
+    final now = _clock();
+    final retries = [
+      for (final failed in _failedLookups.values)
+        if (failed.retryAt.isAfter(now)) failed.retryAt,
+    ]..sort();
+    if (retries.isEmpty || !_out.hasListener) return;
+    _nextLookUpTimer = Timer(
+      retries.first.difference(now),
+      () => unawaited(_refresh()),
+    );
   }
 
   bool _mayLookUp(String eventId) {

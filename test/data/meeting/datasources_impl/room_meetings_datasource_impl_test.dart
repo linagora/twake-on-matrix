@@ -797,6 +797,42 @@ void main() {
     expect(watch.shown?.title, 'Roadmap review');
   });
 
+  group('asks again once without a room event when the wait is over', () {
+    final cases = <String, (RecordingHomeserver Function(), Duration)>{
+      'of a failed lookup': (
+        () => RecordingHomeserver()..fail(_lookups, ServerError.down),
+        const Duration(milliseconds: 22500),
+      ),
+      'of a rate limit': (
+        () => _rateLimited(const Duration(minutes: 5).inMilliseconds),
+        const Duration(minutes: 5),
+      ),
+    };
+    for (final MapEntry(key: name, value: (serverOf, wait)) in cases.entries) {
+      test(name, () async {
+        var now = _start;
+        final server = serverOf();
+        final watch = await _watch(server, clock: () => now);
+        now = _start.add(wait - const Duration(milliseconds: 50));
+        await watch.receiveKeys();
+        expect(server.callsTo(_lookups), hasLength(1));
+
+        if (server is _RefusingHomeserver) server.refusing = false;
+        server
+          ..recover(_lookups)
+          ..answer(_lookups, _message());
+        now = _start.add(wait + const Duration(seconds: 1));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await pumpEventQueue();
+
+        expect(watch.shown?.title, 'Roadmap review');
+        final reads = watch.emissions.length;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(watch.emissions, hasLength(reads));
+      });
+    }
+  });
+
   test('waits the delay in the body of a rate limit', () async {
     var now = _start;
     final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
