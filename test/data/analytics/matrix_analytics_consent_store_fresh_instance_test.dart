@@ -75,6 +75,20 @@ void main() {
     },
   );
 
+  test('a Yes saved after a refused No is read as yes', () async {
+    account.writeFailure = Exception('offline');
+    await expectLater(
+      writer.write(answer(granted: false, at: noAt)),
+      throwsException,
+    );
+    account.writeFailure = null;
+    await writer.write(
+      answer(granted: true, at: noAt.add(const Duration(minutes: 1))),
+    );
+
+    expect(await readByNewStore(), isTrue);
+  });
+
   test('a Retry that saves the refused No keeps it read as no', () async {
     account.writeFailure = Exception('offline');
     await expectLater(
