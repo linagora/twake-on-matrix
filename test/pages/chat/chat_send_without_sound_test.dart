@@ -185,6 +185,8 @@ class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
   final Object _error;
   bool _failed = false;
 
+  bool get removalFailed => _failed;
+
   @override
   Future<bool> remove(String key) async {
     if (_failed) return super.remove(key);
@@ -974,16 +976,18 @@ void main() {
         'message still clears the composer and says it is scheduled', (
       tester,
     ) async {
+      final store = _PrefsStoreFailingFirstRemove(
+        PlatformException(code: 'storage-unavailable'),
+      );
+      SharedPreferencesStorePlatform.instance = store;
       await openChat(tester);
       await type(tester, 'hello');
       await tester.pump(const Duration(seconds: 1));
       await longPressSend(tester);
-      SharedPreferencesStorePlatform.instance = _PrefsStoreFailingFirstRemove(
-        PlatformException(code: 'storage-unavailable'),
-      );
 
       await pickScheduleTime(tester);
 
+      expect(store.removalFailed, isTrue);
       expect(scheduled.calls, ['schedule hello null']);
       expect(chat(tester).sendController.text, isEmpty);
       expect(find.text('Message scheduled'), findsOneWidget);
