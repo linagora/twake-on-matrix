@@ -98,6 +98,17 @@ void _limitTests(_PickerHarness harness) {
     expect(dialog.lastDate.isAfter(dialog.firstDate), isTrue);
   });
 
+  testWidgets('starts on tomorrow in the last minute of the day, when no '
+      'time of today is a minute ahead', (tester) async {
+    await harness.open(tester, clock: () => DateTime(2026, 12, 14, 23, 59, 30));
+
+    final dialog = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    expect(dialog.initialDate, DateTime(2026, 12, 15));
+    expect(dialog.firstDate, DateTime(2026, 12, 15));
+  });
+
   testWidgets('asks again for a time less than a minute ahead', (tester) async {
     final clock = [_now, DateTime(2026, 12, 14, 9, 45, 30), _now].iterator;
     await harness.open(

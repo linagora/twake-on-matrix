@@ -15,11 +15,12 @@ class ScheduleMessagePicker {
     final l10n = L10n.of(context)!;
     final now = _clock();
     final today = DateTime(now.year, now.month, now.day);
+    final earliest = now.add(_shortestLead);
     final suggestion = now.add(_firstSuggestion);
     final day = await showDatePicker(
       context: context,
       initialDate: DateTime(suggestion.year, suggestion.month, suggestion.day),
-      firstDate: today,
+      firstDate: DateTime(earliest.year, earliest.month, earliest.day),
       lastDate: today.add(_farthestDay),
       errorInvalidText: l10n.scheduleErrorDateOutOfRange,
     );
