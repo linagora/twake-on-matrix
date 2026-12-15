@@ -58,7 +58,11 @@ void _menuTests(FakeScheduledMessageSource Function() source) {
   });
 
   testWidgets('only Cancel is enabled in an encrypted room', (tester) async {
-    await pumpView(tester, source(), isEncrypted: true);
+    await pumpView(
+      tester,
+      source(),
+      setup: const ScheduledViewSetup(isEncrypted: true),
+    );
 
     await _longPress(tester, 'text a');
 

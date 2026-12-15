@@ -22,7 +22,11 @@ void main() {
   tearDown(() => getIt.reset());
 
   Future<void> openMenu(WidgetTester tester) async {
-    await pumpView(tester, source, isActiveAccount: () => isActive);
+    await pumpView(
+      tester,
+      source,
+      setup: ScheduledViewSetup(isActiveAccount: () => isActive),
+    );
     await tester.longPress(find.text('text a'));
     await tester.pumpAndSettle();
     source.calls.clear();
