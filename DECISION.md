@@ -1250,3 +1250,15 @@ plain away.
   running (an owed write is lost at a restart). The writes of one
   account, with the status message the app sends at launch, run one after the
   other, so a publish cannot put an older status back.
+- A presence write refused with `M_UNKNOWN_TOKEN`, with or without
+  `soft_logout`, is not retried
+  ([soft logout](https://spec.matrix.org/v1.16/client-server-api/#soft-logout)).
+  One refused with `M_LIMIT_EXCEEDED` waits the server delay
+  ([rate limiting](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting)).
+  The Matrix SDK 13.0.0 drops the `Retry-After` header on its generated
+  calls and gives only the deprecated `retry_after_ms` body field
+  (`MatrixException.retryAfterMs`), so the app reads that field and the
+  header is waived. As a client policy, the app waits at most 30 seconds,
+  whatever the server asks, so one rate limit does not hold the other writes
+  of the account. These expected failures, and a lost connection, are logged
+  as warnings; any other first failure is logged as an error.
