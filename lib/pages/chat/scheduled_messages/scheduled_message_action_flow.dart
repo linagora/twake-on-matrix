@@ -37,7 +37,7 @@ class ScheduledMessageActionFlow {
         ),
       ),
     );
-    if (action == null || !context.mounted || !isActiveAccount()) return;
+    if (action == null || !_isStillActive(context)) return;
     try {
       await _perform(context, action, message);
     } on ScheduledMessageException catch (error) {
@@ -45,6 +45,9 @@ class ScheduledMessageActionFlow {
       TwakeSnackBar.showError(context, _failure(L10n.of(context)!, error));
     }
   }
+
+  bool _isStillActive(BuildContext context) =>
+      context.mounted && isActiveAccount();
 
   Future<void> _perform(
     BuildContext context,
@@ -61,7 +64,7 @@ class ScheduledMessageActionFlow {
         final sendAt = await ScheduleMessagePicker(
           clock: clock,
         ).pick(context, current: message.sendAt);
-        if (sendAt == null || !context.mounted || !isActiveAccount()) return;
+        if (sendAt == null || !_isStillActive(context)) return;
         await actions.reschedule(message, sendAt: sendAt);
       case ScheduledMessageAction.sendNow:
         await actions.sendNow(message);
