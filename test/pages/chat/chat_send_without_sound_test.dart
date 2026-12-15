@@ -41,6 +41,7 @@ import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
+import 'package:twake_chat/utils/permission_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
@@ -1226,9 +1227,7 @@ void main() {
       await leaveTheApp(tester);
     });
 
-    testWidgets('the camera while it is scheduling asks for no permission', (
-      tester,
-    ) async {
+    List<String> recordPermissionRequests(WidgetTester tester) {
       const permissions = MethodChannel(
         'flutter.baseflow.com/permissions/methods',
       );
@@ -1246,6 +1245,38 @@ void main() {
           null,
         ),
       );
+      return asked;
+    }
+
+    testWidgets('the media picker while it is scheduling asks for no '
+        'permission', (tester) async {
+      final asked = recordPermissionRequests(tester);
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      chat(tester).permissionHandlerService = PermissionHandlerService.on(
+        'ios',
+      );
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+      final context = tester.element(find.byType(Chat));
+
+      chat(tester).onSendFileClick(context);
+      await tester.pump();
+
+      expect(asked, isEmpty);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      chat(tester).onSendFileClick(context);
+      await tester.pump();
+      expect(asked, isNotEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('the camera while it is scheduling asks for no permission', (
+      tester,
+    ) async {
+      final asked = recordPermissionRequests(tester);
       scheduled.scheduleGate = Completer<void>();
       await openChat(tester);
       await type(tester, 'hello');
