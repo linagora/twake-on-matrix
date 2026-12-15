@@ -1027,11 +1027,11 @@ void main() {
       expect(await emissions, hasLength(2));
     });
 
-    test('empties the list when the user is removed from the room', () async {
+    test('shows no card once the user is removed from the room', () async {
       await account.receiveSync(_leaveSync);
       server.release(_lookups);
 
-      expect((await emissions).last, isEmpty);
+      expect(await emissions, everyElement(isEmpty));
     });
   });
 

@@ -168,9 +168,14 @@ class _RoomMeetingsWatch {
     }
   }
 
-  Future<List<RoomMeeting>> _read() async {
+  Room? get _joinedRoom {
     final room = _client.getRoomById(_roomId);
-    if (room == null || room.membership != Membership.join) return const [];
+    return room?.membership == Membership.join ? room : null;
+  }
+
+  Future<List<RoomMeeting>> _read() async {
+    final room = _joinedRoom;
+    if (room == null) return const [];
     await _load(room);
     final links = room.meetingLinks.entries.toList();
     final meetings = <RoomMeeting>[];
@@ -186,6 +191,7 @@ class _RoomMeetingsWatch {
         ]),
       );
     }
+    if (_joinedRoom == null) return const [];
     return [
       for (final (index, item) in meetings.indexed)
         _redactedWhileRead(room, links[index].value.content)
