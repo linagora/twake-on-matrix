@@ -1,0 +1,119 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat/schedule/schedule_message_picker.dart';
+import 'package:twake_chat/pages/chat/schedule/scheduled_message_error_text.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_message_action.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_menu.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
+
+class ScheduledMessageActionFlow {
+  const ScheduledMessageActionFlow({
+    required this.ref,
+    required this.roomId,
+    required this.isEncrypted,
+    required this.isActiveAccount,
+    required this.clock,
+  });
+
+  final WidgetRef ref;
+  final String roomId;
+  final bool Function() isEncrypted;
+  final bool Function() isActiveAccount;
+  final DateTime Function() clock;
+
+  Future<void> open(BuildContext context, ScheduledMessage message) async {
+    final action = await Navigator.of(context).push(
+      HeroDialogRoute<ScheduledMessageAction>(
+        builder: (context) => ScheduledMessageMenu(
+          message: message,
+          isEncrypted: isEncrypted(),
+          isBusy: ref.read(scheduledMessageActionsControllerProvider(roomId)),
+        ),
+      ),
+    );
+    if (action == null || !context.mounted || !isActiveAccount()) return;
+    try {
+      await _perform(context, action, message);
+    } on ScheduledMessageException catch (error) {
+      if (!context.mounted) return;
+      TwakeSnackBar.showError(context, _failure(L10n.of(context)!, error));
+    }
+  }
+
+  Future<void> _perform(
+    BuildContext context,
+    ScheduledMessageAction action,
+    ScheduledMessage message,
+  ) async {
+    final actions = ref.read(
+      scheduledMessageActionsControllerProvider(roomId).notifier,
+    );
+    switch (action) {
+      case ScheduledMessageAction.edit:
+        await _edit(context, actions, message);
+      case ScheduledMessageAction.changeTime:
+        final sendAt = await ScheduleMessagePicker(
+          clock: clock,
+        ).pick(context, current: message.sendAt);
+        if (sendAt == null || !context.mounted || !isActiveAccount()) return;
+        await actions.reschedule(message, sendAt: sendAt);
+      case ScheduledMessageAction.sendNow:
+        await actions.sendNow(message);
+      case ScheduledMessageAction.cancel:
+        await actions.cancel(message);
+    }
+  }
+
+  Future<void> _edit(
+    BuildContext context,
+    ScheduledMessageActionsController actions,
+    ScheduledMessage message,
+  ) {
+    final l10n = L10n.of(context)!;
+    return showDialog<void>(
+      context: context,
+      builder: (context) => ScheduledMessageEditDialog(
+        initialText: message.text,
+        onSave: (text) async {
+          if (text == message.text) return null;
+          if (!isActiveAccount()) return l10n.scheduleErrorGeneric;
+          try {
+            await actions.reschedule(
+              message,
+              sendAt: message.sendAt,
+              text: text,
+            );
+            return null;
+          } on ScheduledMessageException catch (error) {
+            return _failure(l10n, error);
+          }
+        },
+      ),
+    );
+  }
+
+  String _failure(L10n l10n, ScheduledMessageException error) =>
+      switch (error) {
+        ScheduledMessageNotFound() => l10n.scheduledAlreadyGone,
+        ScheduledMessageRequestFailed() => l10n.scheduledActionFailed,
+        ScheduledMessagesUnsupported() ||
+        ScheduledMessageRoomNotFound() ||
+        ScheduledMessageRoomEncrypted() ||
+        ScheduledMessageTextEmpty() ||
+        ScheduledMessageTextTooLong() ||
+        ScheduledMessageCommandNotSupported() ||
+        ScheduledMessageThreadNotSupported() ||
+        ScheduledMessageTimeInPast() ||
+        ScheduledMessageDelayTooLong() ||
+        ScheduledMessageLimitReached() => const ScheduledMessageErrorText().of(
+          l10n,
+          error,
+        ),
+      };
+}

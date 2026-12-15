@@ -1,0 +1,78 @@
+import 'package:flutter/material.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+
+class ScheduledMessageEditDialog extends StatefulWidget {
+  const ScheduledMessageEditDialog({
+    super.key,
+    required this.initialText,
+    required this.onSave,
+  });
+
+  final String initialText;
+  final Future<String?> Function(String text) onSave;
+
+  @override
+  State<ScheduledMessageEditDialog> createState() =>
+      _ScheduledMessageEditDialogState();
+}
+
+class _ScheduledMessageEditDialogState
+    extends State<ScheduledMessageEditDialog> {
+  late final _text = TextEditingController(text: widget.initialText);
+  bool _isSaving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) return;
+    setState(() {
+      _isSaving = true;
+      _error = null;
+    });
+    final error = await widget.onSave(_text.text.trim());
+    if (!mounted) return;
+    if (error == null) return Navigator.of(context).pop();
+    setState(() {
+      _isSaving = false;
+      _error = error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    return PopScope(
+      canPop: !_isSaving,
+      child: AlertDialog(
+        title: Text(l10n.edit),
+        content: TextField(
+          controller: _text,
+          autofocus: true,
+          minLines: 1,
+          maxLines: 8,
+          decoration: InputDecoration(errorText: _error, errorMaxLines: 3),
+        ),
+        actions: [
+          TextButton(
+            onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+            child: Text(l10n.cancel),
+          ),
+          _saveButton(l10n),
+        ],
+      ),
+    );
+  }
+
+  Widget _saveButton(L10n l10n) => ValueListenableBuilder(
+    valueListenable: _text,
+    builder: (context, value, _) => TextButton(
+      onPressed: _isSaving || value.text.trim().isEmpty ? null : _save,
+      child: Text(l10n.save),
+    ),
+  );
+}

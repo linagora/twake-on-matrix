@@ -10,11 +10,13 @@ class ScheduledMessageDayList extends StatelessWidget {
     required this.messages,
     required this.isEncrypted,
     required this.today,
+    this.onLongPress,
   });
 
   final List<ScheduledMessage> messages;
   final bool isEncrypted;
   final DateTime today;
+  final void Function(ScheduledMessage message)? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +27,12 @@ class ScheduledMessageDayList extends StatelessWidget {
         for (final (index, message) in messages.indexed) ...[
           if (index == 0 || !_sameDay(messages[index - 1], message))
             _day(context, message),
-          ScheduledMessageRow(message: message),
+          ScheduledMessageRow(
+            message: message,
+            onLongPress: onLongPress == null
+                ? null
+                : () => onLongPress!(message),
+          ),
         ],
       ],
     );

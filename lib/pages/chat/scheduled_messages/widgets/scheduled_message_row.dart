@@ -4,9 +4,14 @@ import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.d
 import 'package:twake_chat/utils/date_time_extension.dart';
 
 class ScheduledMessageRow extends StatelessWidget {
-  const ScheduledMessageRow({super.key, required this.message});
+  const ScheduledMessageRow({
+    super.key,
+    required this.message,
+    this.onLongPress,
+  });
 
   final ScheduledMessage message;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -16,25 +21,29 @@ class ScheduledMessageRow extends StatelessWidget {
       child: Material(
         color: LinagoraRefColors.material().primary[95],
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Text(
-                  message.text,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodyLarge,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onLongPress: onLongPress,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Text(
+                    message.text,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyLarge,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                message.sendAt.toLocal().localizedTimeOfDay(context),
-                style: textTheme.labelSmall,
-              ),
-            ],
+                const SizedBox(width: 12),
+                Text(
+                  message.sendAt.toLocal().localizedTimeOfDay(context),
+                  style: textTheme.labelSmall,
+                ),
+              ],
+            ),
           ),
         ),
       ),
