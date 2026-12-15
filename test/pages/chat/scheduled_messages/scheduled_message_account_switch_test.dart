@@ -25,8 +25,10 @@ void main() {
     await pumpView(
       tester,
       source,
-      isActiveAccount: () => isActive,
-      otherAccountSource: other,
+      setup: ScheduledViewSetup(
+        isActiveAccount: () => isActive,
+        otherAccountSource: other,
+      ),
     );
     expect(find.text('text a'), findsOneWidget);
 

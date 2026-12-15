@@ -30,14 +30,29 @@ ScheduledMessage scheduledMessage(String id, {DateTime? sendAt}) =>
 
 bool _alwaysActive() => true;
 
+class ScheduledViewSetup {
+  const ScheduledViewSetup({
+    this.isEncrypted = false,
+    this.isActiveAccount = _alwaysActive,
+    this.otherAccountSource,
+  });
+
+  final bool isEncrypted;
+  final bool Function() isActiveAccount;
+  final FakeScheduledMessageSource? otherAccountSource;
+}
+
 Future<void> pumpView(
   WidgetTester tester,
   FakeScheduledMessageSource source, {
-  bool isEncrypted = false,
+  ScheduledViewSetup setup = const ScheduledViewSetup(),
   bool settle = true,
-  bool Function() isActiveAccount = _alwaysActive,
-  FakeScheduledMessageSource? otherAccountSource,
 }) async {
+  final ScheduledViewSetup(
+    :isEncrypted,
+    :isActiveAccount,
+    :otherAccountSource,
+  ) = setup;
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

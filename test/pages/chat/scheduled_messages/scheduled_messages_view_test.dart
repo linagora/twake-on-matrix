@@ -102,7 +102,11 @@ void main() {
 
   testWidgets('warns in an encrypted room', (tester) async {
     source.messages = [scheduledMessage('a')];
-    await pumpView(tester, source, isEncrypted: true);
+    await pumpView(
+      tester,
+      source,
+      setup: const ScheduledViewSetup(isEncrypted: true),
+    );
 
     expect(find.textContaining('would be sent unencrypted'), findsOneWidget);
   });
