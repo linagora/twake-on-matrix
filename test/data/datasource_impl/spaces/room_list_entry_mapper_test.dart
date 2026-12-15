@@ -4,6 +4,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/space_child.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/room_sections.dart';
@@ -91,7 +92,11 @@ MockRoom _room(
 List<RoomListEntry> entriesOf(
   List<Room> rooms, {
   Map<String, List<String>> directChats = const {},
-}) => roomListEntriesOf(rooms, directChats: directChats);
+}) => roomListEntriesOf(
+  rooms,
+  directChats: directChats,
+  assistantConsent: const RoomAssistantConsentReader(),
+);
 
 RoomKind _kindWithState(
   String eventType,

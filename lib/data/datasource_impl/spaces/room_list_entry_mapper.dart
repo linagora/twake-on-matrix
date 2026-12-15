@@ -16,6 +16,7 @@ final RegExp _botId = RegExp(r'^@(bot_|hermes_)');
 List<RoomListEntry> roomListEntriesOf(
   List<Room> rooms, {
   required Map<String, List<String>> directChats,
+  required RoomAssistantConsentReader assistantConsent,
 }) {
   final directByRoom = _directByRoom(directChats);
   final spaces = rooms.where((room) => room.isSpace).toList();
@@ -28,6 +29,7 @@ List<RoomListEntry> roomListEntriesOf(
     for (final room in rooms)
       _entryOf(
         room,
+        assistantConsent: assistantConsent,
         directId: _directIdOf(room, directByRoom),
         childIds: childIdsOf[room.id] ?? const [],
         parentSpaceIds: _canonicalFirst(room, {
@@ -98,6 +100,7 @@ bool _mayName(Room room, Room? space, String parentId) {
 
 RoomListEntry _entryOf(
   Room room, {
+  required RoomAssistantConsentReader assistantConsent,
   required String? directId,
   required List<String> childIds,
   required List<String> parentSpaceIds,
@@ -114,8 +117,7 @@ RoomListEntry _entryOf(
   isMarkedUnread: room.markedUnread || room.membership == Membership.invite,
   unreadCount: room.unreadBadgeCount,
   mentionCount:
-      room.highlightCountWithThreads +
-      const RoomAssistantConsentReader().waitingCountOf(room),
+      room.highlightCountWithThreads + assistantConsent.waitingCountOf(room),
   parentSpaceIds: parentSpaceIds,
   childIds: childIds,
   folders: room.tags.keys
