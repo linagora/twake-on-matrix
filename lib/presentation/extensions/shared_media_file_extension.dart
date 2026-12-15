@@ -16,12 +16,9 @@ class SharedFilesBatch {
   final List<MatrixFile> files;
   final int unreadableCount;
 
-  /// The text or link shared next to the files.
   final String? text;
 }
 
-/// Reads the files of a share. Android sends a caption as an entry of its own:
-/// its `path` is the text itself, never a file.
 Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
   final files = entries.where((entry) => !entry.isLiteral);
   final readable = files.where(
@@ -36,20 +33,15 @@ Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
   );
 }
 
-/// Null when the file cannot be read: the others of the share still go.
 Future<MatrixFile?> _readOrNull(SharedMediaFile entry) async {
   try {
     return await _readAndDeleteCopy(entry);
   } on Exception catch (e, stackTrace) {
-    // Not logged with its text: the path names the file of the user.
     Logs().w('readSharedFiles: ${e.runtimeType}', null, stackTrace);
     return null;
   }
 }
 
-/// On Android the plugin copies each shared file in clear into the cache, with
-/// a thumbnail for a video: gone once read, or when the reading fails. Any other
-/// path is the file of the user, left alone.
 Future<MatrixFile> _readAndDeleteCopy(SharedMediaFile entry) async {
   try {
     return await entry.toMatrixFile();
@@ -68,7 +60,6 @@ Future<void> _deleteCopy(String path) async {
     if (copy.parent.path != '${cache.path}/$folder') return;
     await copy.delete();
   } on Exception catch (e) {
-    // Not logged with its text: the path names the file of the user.
     Logs().w(
       'readSharedFiles: a shared copy was not deleted, ${e.runtimeType}',
     );
@@ -100,7 +91,6 @@ extension SharedMediaFileExtension on SharedMediaFile {
     return MatrixFile(bytes: bytes, name: name, mimeType: mimeType);
   }
 
-  /// [path] holds the shared text or link, not the path of a file.
   bool get isLiteral => const {
     SharedMediaType.text,
     SharedMediaType.url,

@@ -34,8 +34,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   /// Completer to ensure setupSharingIntentStreams completes before
   /// processCachedSharingIntents processes the cached values.
-  /// It exists before the setup starts: at a cold start the chat list may be
-  /// ready first, and must still wait for the initial share.
   final _setupCompleter = Completer<void>();
 
   bool _intentOpenApp(String text) {
@@ -121,8 +119,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// A new share replaces the one left pending: the share page sends the files
-  /// first, so files of a cancelled share would go out instead of a new text.
   void _clearPendingShare() {
     matrixState.shareContentList = null;
     matrixState.shareContent = null;
@@ -272,7 +268,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   Future<void> processCachedSharingIntents() async {
     if (!PlatformInfos.isMobile) return;
 
-    // Before the wait: a live share may come during it, and must stay.
     _clearPendingShare();
 
     // Wait for setup to complete before processing cached values
