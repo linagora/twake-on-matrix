@@ -784,6 +784,20 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('asks nothing on our message where the button is not shown', (
+      tester,
+    ) async {
+      PlatformInfos.isTestingForIOS = false;
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('asks nothing on a message while none is scheduled', (
       tester,
     ) async {
