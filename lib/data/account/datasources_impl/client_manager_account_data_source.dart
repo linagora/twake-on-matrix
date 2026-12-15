@@ -44,4 +44,11 @@ class ClientManagerAccountDataSource implements AccountClientDataSource {
     await ClientManager.deleteClientStorage(database);
     _stages[client] = _Stage.storageDeleted;
   }
+
+  @override
+  Future<bool> canRefreshToken(Client client) async {
+    if (client.accessTokenExpiresAt == null) return false;
+    final stored = await client.database.getClient(client.clientName);
+    return stored?['refresh_token'] is String;
+  }
 }

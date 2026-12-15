@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -14,6 +16,15 @@ import 'assistant_consent_source_impl_test.mocks.dart';
 
 class _OtherFailure implements Exception {
   const _OtherFailure();
+}
+
+class _ObservedSyncs extends CachedStreamController<SyncUpdate> {
+  final _syncs = StreamController<SyncUpdate>.broadcast();
+
+  bool get isListened => _syncs.hasListener;
+
+  @override
+  Stream<SyncUpdate> get stream => _syncs.stream;
 }
 
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
@@ -63,13 +74,45 @@ void main() {
   Future<void> save({
     String userId = me,
     String roomId = roomId,
+    String assistantId = assistant,
     List<Client>? clients,
   }) => source(clients: clients).saveAnswer(
     userId: userId,
     roomId: roomId,
-    assistantId: assistant,
+    assistantId: assistantId,
     accepted: true,
   );
+
+  MatrixException serverError(String errcode) =>
+      MatrixException.fromJson({'errcode': errcode, 'error': 'error'});
+
+  void savedOnServer(
+    MockClient on,
+    String userId, {
+    required Map<String, Object?> content,
+    String? sender,
+    int ts = 1500,
+  }) =>
+      when(
+        on.getRoomStateWithKey(
+          roomId,
+          consentType,
+          userId,
+          format: Format.event,
+        ),
+      ).thenAnswer(
+        (_) async => {
+          'type': consentType,
+          'sender': sender ?? userId,
+          'state_key': userId,
+          'origin_server_ts': ts,
+          'content': content,
+        },
+      );
+
+  void nothingSavedOnServer(MockClient on, String userId) => when(
+    on.getRoomStateWithKey(roomId, consentType, userId, format: Format.event),
+  ).thenThrow(serverError('M_NOT_FOUND'));
 
   Map<String, Object?> yesToAssistant(Map<String, Object?> kept) => {
     'answers': {
@@ -101,6 +144,7 @@ void main() {
     when(room.encrypted).thenReturn(true);
     when(room.states).thenAnswer((_) => states);
     allowEveryAnswer(room);
+    nothingSavedOnServer(client, me);
   });
 
   group('reading the room', () {
@@ -161,17 +205,20 @@ void main() {
 
   group('saveAnswer', () {
     test(
-      'writes my answer under my user id and keeps my other answers',
+      'keeps my other answers saved on the server that the room has not loaded',
       () async {
-        put(request());
-        putAnswer(me, {
-          'answers': {
-            otherAssistant: {'accepted': true, 'ts': 1000},
+        savedOnServer(
+          client,
+          me,
+          content: {
+            'answers': {
+              otherAssistant: {'accepted': true, 'ts': 1000},
+            },
+            'assistant_id': otherAssistant,
+            'accepted': true,
+            'ts': 1000,
           },
-          'assistant_id': otherAssistant,
-          'accepted': true,
-          'ts': 1000,
-        }, 1500);
+        );
 
         await save();
 
@@ -185,12 +232,44 @@ void main() {
       },
     );
 
+    test(
+      'a second answer saved before the sync echo keeps the first',
+      () async {
+        when(
+          client.setRoomStateWithKey(roomId, consentType, me, any),
+        ).thenAnswer((invocation) async {
+          savedOnServer(
+            client,
+            me,
+            content: invocation.positionalArguments[3] as Map<String, Object?>,
+            ts: 8000,
+          );
+          return '\$written';
+        });
+
+        await save(assistantId: otherAssistant);
+        await save();
+
+        verify(
+          client.setRoomStateWithKey(roomId, consentType, me, {
+            'answers': {
+              otherAssistant: {'accepted': true, 'ts': 8000},
+              assistant: {'accepted': true},
+            },
+            'assistant_id': assistant,
+            'accepted': true,
+            'ts': 9000,
+          }),
+        ).called(1);
+      },
+    );
+
     test('an older flat answer to another assistant is kept', () async {
-      putAnswer(me, {
-        'assistant_id': otherAssistant,
-        'accepted': true,
-        'ts': 1000,
-      }, 1500);
+      savedOnServer(
+        client,
+        me,
+        content: {'assistant_id': otherAssistant, 'accepted': true, 'ts': 1000},
+      );
 
       await save();
 
@@ -203,17 +282,65 @@ void main() {
       );
     });
 
-    test('an answer of another member is never merged into mine', () async {
-      putAnswer(asker, {
-        'answers': {
-          otherAssistant: {'accepted': true},
-        },
-      }, 1500);
-
+    test('no saved answer on the server writes only the new one', () async {
       await save();
 
       verifyWritten(client, me, yesToAssistant(const {}));
     });
+
+    test(
+      'an answer written by another member is never merged into mine',
+      () async {
+        savedOnServer(
+          client,
+          me,
+          sender: asker,
+          content: {
+            'answers': {
+              otherAssistant: {'accepted': true},
+            },
+          },
+        );
+
+        await save();
+
+        verifyWritten(client, me, yesToAssistant(const {}));
+      },
+    );
+
+    test(
+      'a failed read of my saved answers throws answer failed and writes nothing',
+      () async {
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenThrow(serverError('M_LIMIT_EXCEEDED'));
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
+
+    test(
+      'a saved state the server returns without its event fields throws answer failed',
+      () async {
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenAnswer((_) async => {'assistant_id': otherAssistant});
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
 
     test('each account answers with its own client', () async {
       final second = MockClient();
@@ -225,6 +352,7 @@ void main() {
       when(secondRoom.encrypted).thenReturn(true);
       when(secondRoom.states).thenReturn({});
       allowEveryAnswer(secondRoom);
+      nothingSavedOnServer(second, secondId);
 
       await save(userId: secondId, clients: [client, second]);
 
@@ -269,6 +397,28 @@ void main() {
       await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
     });
 
+    for (final (name, errcode, extra) in [
+      ('a rate limit', 'M_LIMIT_EXCEEDED', <String, Object?>{}),
+      ('an unknown token', 'M_UNKNOWN_TOKEN', <String, Object?>{}),
+      (
+        'a soft logout',
+        'M_UNKNOWN_TOKEN',
+        <String, Object?>{'soft_logout': true},
+      ),
+    ]) {
+      test('$name from the server throws answer failed', () async {
+        when(client.setRoomStateWithKey(any, any, any, any)).thenThrow(
+          MatrixException.fromJson({
+            'errcode': errcode,
+            'error': 'error',
+            ...extra,
+          }),
+        );
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+      });
+    }
+
     test('an unknown room throws room not found', () async {
       await expectLater(
         save(roomId: '!unknown:example.com'),
@@ -310,5 +460,77 @@ void main() {
         expect(emitted.map((consent) => consent.requests.length), [1, 0]);
       },
     );
+
+    test('reads the room the client holds after a sync replaced it', () async {
+      final updates = CachedStreamController<SyncUpdate>();
+      when(client.onSync).thenReturn(updates);
+      put(request());
+      final replaced = MockRoom();
+      when(replaced.client).thenReturn(client);
+      when(replaced.encrypted).thenReturn(true);
+      when(replaced.states).thenReturn({});
+
+      final emitted = <AssistantConsent>[];
+      final subscription = source()
+          .watchConsent(userId: me, roomId: roomId)
+          .listen(emitted.add);
+      await pumpEventQueue();
+      when(client.getRoomById(roomId)).thenReturn(replaced);
+      updates.add(SyncUpdate(nextBatch: '1'));
+      await pumpEventQueue();
+      await subscription.cancel();
+
+      expect(emitted.map((consent) => consent.requests.length), [1, 0]);
+    });
+
+    test('a room the client no longer holds errors and closes', () async {
+      final updates = CachedStreamController<SyncUpdate>();
+      when(client.onSync).thenReturn(updates);
+      put(request());
+
+      final expectation = expectLater(
+        source().watchConsent(userId: me, roomId: roomId),
+        emitsInOrder([
+          isA<AssistantConsent>(),
+          emitsError(isA<AssistantConsentRoomNotFound>()),
+          emitsDone,
+        ]),
+      );
+      await pumpEventQueue();
+      when(client.getRoomById(roomId)).thenReturn(null);
+      updates.add(SyncUpdate(nextBatch: '1'));
+
+      await expectation;
+    });
+
+    for (final (name, userId, roomId) in [
+      ('an unknown room', me, '!unknown:example.com'),
+      ('an unknown account', '@nobody:example.com', roomId),
+    ]) {
+      test('$name errors with room not found and closes', () async {
+        await expectLater(
+          source().watchConsent(userId: userId, roomId: roomId),
+          emitsInOrder([
+            emitsError(isA<AssistantConsentRoomNotFound>()),
+            emitsDone,
+          ]),
+        );
+      });
+    }
+
+    test('cancelling the watch stops listening to the syncs', () async {
+      final syncs = _ObservedSyncs();
+      when(client.onSync).thenReturn(syncs);
+
+      final subscription = source()
+          .watchConsent(userId: me, roomId: roomId)
+          .listen((_) {});
+      await pumpEventQueue();
+      expect(syncs.isListened, isTrue);
+
+      await subscription.cancel();
+
+      expect(syncs.isListened, isFalse);
+    });
   });
 }

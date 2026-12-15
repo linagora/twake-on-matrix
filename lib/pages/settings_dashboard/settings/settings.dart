@@ -147,20 +147,16 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
   }
 
   Future<void> _logoutActions() async {
-    // Read before the dialog: it runs the work a frame later, when Settings
-    // or the active account may be gone.
     final url = _ssoLogoutUrl();
     final logout = _prepareLogout('_logoutActions');
-    Future<String?>? work;
-    // The dialog can go before its work ends: wait for the work.
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => work = () async {
+    final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: () async {
         final ssoLogoutUrl = await url;
         await logout();
         return ssoLogoutUrl;
-      }(),
+      },
     );
-    final ssoLogoutUrl = await work;
+    final ssoLogoutUrl = result.result;
     // The browser sign-out waits for the user: it must not keep the loading
     // dialog open over the welcome page.
     try {

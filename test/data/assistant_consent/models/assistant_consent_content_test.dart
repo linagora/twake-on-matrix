@@ -112,6 +112,19 @@ void main() {
       );
     });
 
+    for (final (name, body) in [
+      ('without accepted', <String, Object?>{'assistant_id': assistant}),
+      (
+        'with a non boolean accepted',
+        <String, Object?>{'assistant_id': assistant, 'accepted': 'yes'},
+      ),
+      ('without an assistant id', <String, Object?>{'accepted': true}),
+    ]) {
+      test('ignores a flat answer $name', () {
+        expect(answersFrom(body), isEmpty);
+      });
+    }
+
     test('ignores an answer written under another member key', () {
       expect(
         answersFrom({
@@ -119,6 +132,18 @@ void main() {
           'accepted': true,
         }, sender: asker),
         isEmpty,
+      );
+    });
+
+    test('dates an entry with a ts before the epoch by the event', () {
+      expect(
+        answersFrom({
+          'answers': {
+            assistant: {'accepted': true, 'ts': -9007199254740991},
+            otherAssistant: {'accepted': false, 'ts': -1},
+          },
+        }),
+        [mine(assistant, true, sentAt), mine(otherAssistant, false, sentAt)],
       );
     });
 

@@ -7,6 +7,7 @@ class AssistantConsentContent {
 
   static const requestType = 'app.twake.chat.assistant_request';
   static const consentType = 'app.twake.chat.assistant_consent';
+  static const _maxEpochMillis = 8640000000000000;
 
   AssistantRequest? requestOf({
     required String senderId,
@@ -35,6 +36,26 @@ class AssistantConsentContent {
     return answers is Map
         ? _entriesOf(answers, senderId, sentAt)
         : _flatAnswerOf(content, senderId, sentAt);
+  }
+
+  List<AssistantAnswer>? answersOfStateEvent(Map<String, Object?> event) {
+    final senderId = event['sender'];
+    final stateKey = event['state_key'];
+    final content = event['content'];
+    final ts = event['origin_server_ts'];
+    if (senderId is! String ||
+        stateKey is! String ||
+        content is! Map<String, Object?> ||
+        ts is! int ||
+        !_isEpochMillis(ts)) {
+      return null;
+    }
+    return answersOf(
+      senderId: senderId,
+      stateKey: stateKey,
+      content: content,
+      sentAt: DateTime.fromMillisecondsSinceEpoch(ts),
+    );
   }
 
   List<AssistantAnswer> _entriesOf(
@@ -92,9 +113,12 @@ class AssistantConsentContent {
     'ts': now.millisecondsSinceEpoch,
   };
 
-  DateTime _answeredAt(Object? ts, DateTime sentAt) => ts is int
+  DateTime _answeredAt(Object? ts, DateTime sentAt) =>
+      ts is int && _isEpochMillis(ts)
       ? DateTime.fromMillisecondsSinceEpoch(
           min(ts, sentAt.millisecondsSinceEpoch),
         )
       : sentAt;
+
+  bool _isEpochMillis(int ts) => ts >= 0 && ts <= _maxEpochMillis;
 }

@@ -169,6 +169,28 @@ void main() {
     expect(find.text('Chat list'), findsOneWidget);
   });
 
+  testWidgets('confirm_showsWhichMemberIsBeingRemoved', (tester) async {
+    // Arrange
+    final kick = Completer<void>();
+    when(
+      repository.kick(roomId: roomId, userId: bob),
+    ).thenAnswer((_) => kick.future);
+    await pumpOption(tester, canDelete: true);
+    await tester.tap(find.text('Delete group'));
+    await tester.pumpAndSettle();
+
+    // Act
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+    await tester.pump();
+
+    // Assert
+    expect(find.text('Removing member 1 of 1'), findsOneWidget);
+    kick.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Chat list'), findsOneWidget);
+  });
+
   testWidgets('confirm_whenAMemberStays_saysToTryAgain', (tester) async {
     // Arrange
     when(

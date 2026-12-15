@@ -32,20 +32,28 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     final controller = StreamController<AssistantConsent>(
       onCancel: () => syncs?.cancel(),
     );
+    void fail(AssistantConsentException error, StackTrace stackTrace) {
+      controller.addError(error, stackTrace);
+      unawaited(controller.close());
+    }
+
     controller.onListen = () {
       try {
         final room = _roomOf(userId, roomId);
         var current = _reader.consentOf(room);
         controller.add(current);
         syncs = room.client.onSync.stream.listen((_) {
-          final next = _reader.consentOf(room);
-          if (next == current) return;
-          current = next;
-          controller.add(next);
+          try {
+            final next = _reader.consentOf(_roomOf(userId, roomId));
+            if (next == current) return;
+            current = next;
+            controller.add(next);
+          } on AssistantConsentException catch (e, s) {
+            fail(e, s);
+          }
         });
       } on AssistantConsentException catch (e, s) {
-        controller.addError(e, s);
-        unawaited(controller.close());
+        fail(e, s);
       }
     };
     return controller.stream;
@@ -62,12 +70,8 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     if (!room.canChangeStateEvent(AssistantConsentContent.consentType)) {
       throw const AssistantConsentAnswerForbidden();
     }
-    final previous = _reader
-        .consentOf(room)
-        .answers
-        .where((answer) => answer.userId == userId)
-        .toList();
     try {
+      final previous = await _savedAnswersOf(room.client, roomId, userId);
       await room.client.setRoomStateWithKey(
         roomId,
         AssistantConsentContent.consentType,
@@ -88,6 +92,26 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     } on Exception catch (e, s) {
       Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
       throw const AssistantConsentAnswerFailed();
+    }
+  }
+
+  Future<List<AssistantAnswer>> _savedAnswersOf(
+    Client client,
+    String roomId,
+    String userId,
+  ) async {
+    try {
+      final event = await client.getRoomStateWithKey(
+        roomId,
+        AssistantConsentContent.consentType,
+        userId,
+        format: Format.event,
+      );
+      return _content.answersOfStateEvent(event) ??
+          (throw const AssistantConsentAnswerFailed());
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return const [];
+      rethrow;
     }
   }
 
