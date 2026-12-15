@@ -36,9 +36,8 @@ void main() {
     expect(find.byType(ScheduledMessagesView), findsNothing);
   }
 
-  testWidgets('leaving the list while Send now runs still ends it', (
-    tester,
-  ) async {
+  testWidgets('leaving the list while Send now runs still ends it and reads '
+      'no list', (tester) async {
     await pick(tester, 'Send now');
 
     await leaveTheList(tester);
@@ -46,12 +45,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(source.calls, ['send now a', 'list $roomId']);
+    expect(source.calls, ['send now a']);
   });
 
-  testWidgets('leaving the list while Cancel fails shows nothing', (
-    tester,
-  ) async {
+  testWidgets('leaving the list while Cancel fails shows nothing and reads '
+      'no list', (tester) async {
     source.cancelErrors['a'] = const ScheduledMessageRequestFailed();
     await pick(tester, 'Cancel');
 
@@ -61,7 +59,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SnackBar), findsNothing);
-    expect(source.calls, ['cancel a', 'list $roomId']);
+    expect(source.calls, ['cancel a']);
   });
 
   Future<void> removeTheListUnder(WidgetTester tester) async {

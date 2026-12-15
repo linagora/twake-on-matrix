@@ -31,9 +31,12 @@ void main() {
       retry: (_, _) => null,
       overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
     );
+    container.listen(roomScheduledMessagesProvider(_roomId), (_, _) {});
     final busy = scheduledMessageActionsControllerProvider(_roomId);
     container.listen(busy, (_, _) {});
     final actions = container.read(busy.notifier);
+    await container.pump();
+    source.calls.clear();
 
     final first = actions.cancel(message);
     expect(
@@ -57,8 +60,11 @@ void main() {
       retry: (_, _) => null,
       overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
     );
+    container.listen(roomScheduledMessagesProvider(_roomId), (_, _) {});
     final busy = scheduledMessageActionsControllerProvider(_roomId);
     container.listen(busy, (_, _) {});
+    await container.pump();
+    source.calls.clear();
 
     await container.read(busy.notifier).cancel(message);
 
@@ -102,8 +108,10 @@ void main() {
       retry: (_, _) => null,
       overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
     );
+    container.listen(roomScheduledMessagesProvider(_roomId), (_, _) {});
     final busy = scheduledMessageActionsControllerProvider(_roomId);
     final listener = container.listen(busy, (_, _) {});
+    await container.pump();
 
     await expectLater(
       container.read(busy.notifier).cancel(message),
@@ -114,6 +122,24 @@ void main() {
     await container.pump();
 
     expect(container.exists(busy), isFalse);
+  });
+
+  test('an action while no list is shown reads no list', () async {
+    final source = FakeScheduledMessageSource()..messages = [message];
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+    );
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    container.listen(busy, (_, _) {});
+
+    expect(
+      await container.read(busy.notifier).cancel(message),
+      ScheduledMessageActionResult.done,
+    );
+
+    expect(source.calls, ['cancel a']);
+    expect(container.read(busy).isBusy, isFalse);
   });
 
   test('an action during a read of the list waits for that read, then reads '
