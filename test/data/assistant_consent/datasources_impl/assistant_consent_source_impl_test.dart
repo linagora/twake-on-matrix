@@ -490,6 +490,27 @@ void main() {
       });
     }
 
+    for (final (step, timeOut) in <(String, void Function(MockClient))>[
+      (
+        'read',
+        (on) => when(
+          on.getRoomStateWithKey(roomId, consentType, me, format: Format.event),
+        ).thenThrow(TimeoutException('read')),
+      ),
+      (
+        'write',
+        (on) => when(
+          on.setRoomStateWithKey(any, any, any, any),
+        ).thenThrow(TimeoutException('write')),
+      ),
+    ]) {
+      test('a timeout of the $step throws answer failed', () async {
+        timeOut(client);
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+      });
+    }
+
     test(
       'a save after a failed write under the same key still writes',
       () async {
