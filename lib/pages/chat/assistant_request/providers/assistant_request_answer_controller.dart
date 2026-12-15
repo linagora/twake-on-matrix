@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
+import 'package:twake_chat/domain/assistant_consent/usecases/answer_assistant_request_usecase.provider.dart';
 
 part 'assistant_request_answer_controller.g.dart';
 
@@ -17,11 +17,11 @@ class AssistantRequestAnswerController
   }) {}
 
   Future<void> answer({required bool accepted}) async {
-    final source = ref.read(assistantConsentSourceProvider);
+    final answerRequest = ref.read(answerAssistantRequestUseCaseProvider);
     final keepSaving = ref.keepAlive();
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
-      () => source.saveAnswer(
+      () => answerRequest.execute(
         userId: userId,
         roomId: roomId,
         assistantId: request.assistantId,
