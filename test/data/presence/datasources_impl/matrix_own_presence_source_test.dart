@@ -149,7 +149,7 @@ void main() {
 
   setUp(() {
     client = _FakeClient();
-    datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+    datasource = MatrixOwnPresenceSource(client, _NoJitter());
   });
 
   group('watchDoNotDisturbRule', () {
@@ -308,7 +308,7 @@ void main() {
 
     test('retries the presence once the field is written', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.add(Exception('no network'));
 
@@ -324,7 +324,7 @@ void main() {
 
     test('backs off between presence retries and gives up after three', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.addAll([
           Exception('no network'),
@@ -349,7 +349,7 @@ void main() {
 
     test('writes the presence it owes at the next publish', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.addAll([
           Exception('no network'),
@@ -371,7 +371,7 @@ void main() {
 
     test('waits the delay of a rate limited presence write', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.add(
           _matrixError('M_LIMIT_EXCEEDED', extra: {'retry_after_ms': 10000}),
@@ -517,7 +517,7 @@ void main() {
 
     test('during the delay before a presence retry stops the retries', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.add(Exception('no network'));
         Object? error;
@@ -589,10 +589,7 @@ void main() {
     for (final cause in ['an unknown token', 'a soft logout']) {
       test('a presence write failing on $cause is not retried', () {
         fakeAsync((async) {
-          final datasource = MatrixOwnPresenceSource(
-            client,
-            random: _NoJitter(),
-          );
+          final datasource = MatrixOwnPresenceSource(client, _NoJitter());
           client.allPushNotificationsMuted = true;
           client.presenceWriteErrors.add(causes[cause]!);
           unawaited(datasource.publishDoNotDisturb());
@@ -621,10 +618,7 @@ void main() {
     for (final MapEntry(key: cause, value: (error, delay)) in retried.entries) {
       test('a presence write failing on $cause is retried after $delay', () {
         fakeAsync((async) {
-          final datasource = MatrixOwnPresenceSource(
-            client,
-            random: _NoJitter(),
-          );
+          final datasource = MatrixOwnPresenceSource(client, _NoJitter());
           client.allPushNotificationsMuted = true;
           client.presenceWriteErrors.add(error);
           unawaited(datasource.publishDoNotDisturb());
@@ -643,7 +637,7 @@ void main() {
     test('logs the first unexpected failed presence write as an error, '
         'the retries as warnings', () {
       fakeAsync((async) {
-        final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
+        final datasource = MatrixOwnPresenceSource(client, _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.addAll([
           Exception('server bug'),
@@ -670,10 +664,7 @@ void main() {
     for (final MapEntry(key: cause, value: error) in expected.entries) {
       test('logs a presence write failing on $cause as a warning', () {
         fakeAsync((async) {
-          final datasource = MatrixOwnPresenceSource(
-            client,
-            random: _NoJitter(),
-          );
+          final datasource = MatrixOwnPresenceSource(client, _NoJitter());
           client.allPushNotificationsMuted = true;
           client.presenceWriteErrors.addAll([error, error, error]);
           Logs().outputEvents.clear();

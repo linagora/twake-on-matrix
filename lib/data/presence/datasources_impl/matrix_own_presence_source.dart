@@ -13,8 +13,7 @@ enum _PublishedField { on, off, unsupported, unknown }
 
 class MatrixOwnPresenceSource
     implements DoNotDisturbPublishSource, StatusMessagePublishSource {
-  MatrixOwnPresenceSource(this._client, {Random? random})
-    : _random = random ?? Random();
+  MatrixOwnPresenceSource(this._client, this._random);
 
   static const _field = DoNotDisturbReader.field;
   static const _firstRetry = Duration(seconds: 2);
