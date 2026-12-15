@@ -122,6 +122,18 @@ void main() {
       );
     });
 
+    test('dates an entry with a ts before the epoch by the event', () {
+      expect(
+        answersFrom({
+          'answers': {
+            assistant: {'accepted': true, 'ts': -9007199254740991},
+            otherAssistant: {'accepted': false, 'ts': -1},
+          },
+        }),
+        [mine(assistant, true, sentAt), mine(otherAssistant, false, sentAt)],
+      );
+    });
+
     test('skips an entry without a boolean accepted', () {
       expect(
         answersFrom({

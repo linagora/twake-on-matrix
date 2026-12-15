@@ -7,6 +7,7 @@ class AssistantConsentContent {
 
   static const requestType = 'app.twake.chat.assistant_request';
   static const consentType = 'app.twake.chat.assistant_consent';
+  static const _maxEpochMillis = 8640000000000000;
 
   AssistantRequest? requestOf({
     required String senderId,
@@ -92,9 +93,12 @@ class AssistantConsentContent {
     'ts': now.millisecondsSinceEpoch,
   };
 
-  DateTime _answeredAt(Object? ts, DateTime sentAt) => ts is int
+  DateTime _answeredAt(Object? ts, DateTime sentAt) =>
+      ts is int && _isEpochMillis(ts)
       ? DateTime.fromMillisecondsSinceEpoch(
           min(ts, sentAt.millisecondsSinceEpoch),
         )
       : sentAt;
+
+  bool _isEpochMillis(int ts) => ts >= 0 && ts <= _maxEpochMillis;
 }
