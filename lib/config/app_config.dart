@@ -327,8 +327,6 @@ abstract class AppConfig {
   }
 
   static Future<void> loadSentryConfig() async {
-    // Only the web serves a `config.json` next to the app: a relative URL has
-    // no host on the native platforms, which read the build environment.
     if (!kIsWeb) {
       sentryDsn = _sentryDsnEnv.isNotEmpty ? _sentryDsnEnv : null;
       sentryEnvironment = _sentryEnvironmentEnv.isNotEmpty

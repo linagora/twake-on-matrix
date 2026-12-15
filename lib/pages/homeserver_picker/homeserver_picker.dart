@@ -56,7 +56,6 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   List<HomeserverBenchmarkResult>? benchmarkResults;
   bool displayServerList = false;
 
-  /// The login waits for the system browser: the user may give up.
   bool waitingForBrowser = false;
 
   void _setWaitingForBrowser(bool waiting) {

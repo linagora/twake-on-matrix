@@ -26,8 +26,6 @@ class _FakeClient extends Fake implements Client {
   String? userID = '@a:example.com';
 }
 
-/// The system browser: what the app asks for is kept, and the test plays the
-/// homeserver (or whoever else reaches the loopback server first).
 class _FakeWebAuth extends FlutterWebAuth2Platform {
   _FakeWebAuth(this.onAuthenticate);
 
@@ -35,7 +33,6 @@ class _FakeWebAuth extends FlutterWebAuth2Platform {
   final urls = <Uri>[];
   final callbackSchemes = <String>[];
 
-  /// The redirect URL of the SSO URL of attempt [i].
   Uri redirectOf(int i) =>
       Uri.parse(urls[i].queryParameters['redirectUrl'] as String);
 
@@ -67,8 +64,6 @@ class _Host with ConnectPageMixin {
   }
 }
 
-/// The wait on the loopback address only exists on Windows and Linux hosts:
-/// flutter_web_auth_2 refuses its `http://127.0.0.1` scheme elsewhere.
 final bool _needsLoopbackHost = !ConnectPageMixin.usesLoopbackRedirect;
 
 Future<BuildContext> _pumpApp(
@@ -95,8 +90,6 @@ Future<BuildContext> _pumpApp(
   return tester.element(find.byType(Scaffold));
 }
 
-/// The login is a Cancel that only stops a browser authentication: the screen
-/// must hear `true` once that authentication really starts, never before.
 void _browserWaitTests() {
   group('the Cancel of the browser wait', () {
     late _Host host;
@@ -125,7 +118,6 @@ void _browserWaitTests() {
       await GetIt.I.reset();
     });
 
-    /// The completers live in the test body: the zone of `pump` flushes them.
     Future<void> startLogin(WidgetTester tester) async {
       clientRequest = Completer<Client>();
       browser = Completer<String>();
@@ -234,8 +226,6 @@ void main() {
       const port = ConnectPageMixin.loopbackRedirectPort;
 
       expect(redirect.redirectUrl, 'http://127.0.0.1:$port/login');
-      // flutter_web_auth_2 binds its server to the port of this origin and
-      // only takes an http URL on localhost or 127.0.0.1.
       final callback = Uri.parse(redirect.callbackUrlScheme);
       expect(callback.scheme, 'http');
       expect(callback.host, '127.0.0.1');
@@ -263,7 +253,6 @@ void main() {
       await GetIt.I.reset();
     });
 
-    /// The homeserver keeps the query of the redirect URL and adds the token.
     String homeserverAnswer(Uri redirect) => redirect
         .replace(
           queryParameters: {...redirect.queryParameters, 'loginToken': 'good'},
@@ -353,7 +342,6 @@ void main() {
     testWidgets(
       'on mobile and macOS the redirect is exactly twake.chat://login',
       (tester) async {
-        // Whatever the host: Linux and Windows would take the loopback.
         ConnectPageMixin.debugUsesLoopbackRedirect = false;
         addTearDown(() => ConnectPageMixin.debugUsesLoopbackRedirect = null);
         final platform = _FakeWebAuth(

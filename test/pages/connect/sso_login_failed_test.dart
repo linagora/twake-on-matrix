@@ -79,9 +79,6 @@ class _FakeMatrixState extends Fake implements MatrixState {
       '_FakeMatrixState';
 }
 
-/// The browser of the SSO answers with [handler]. The mobile redirect is
-/// chosen, whatever the host: on Linux and Windows the loopback redirect
-/// refuses a callback without the state of its attempt.
 void _mockWebAuth(Future<Object?> Function(MethodCall call) handler) {
   const channel = MethodChannel('flutter_web_auth_2');
   final messenger =
