@@ -44,6 +44,26 @@ void main() {
     expect(source.calls, ['list $roomId', 'list $roomId']);
   });
 
+  testWidgets('shows that it is loading again after Retry, not the failure', (
+    tester,
+  ) async {
+    source.listError = const ScheduledMessageRequestFailed();
+    await pumpView(tester, source);
+    source
+      ..listError = null
+      ..listGate = Completer<void>()
+      ..messages = [scheduledMessage('a')];
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Scheduled messages could not be loaded'), findsNothing);
+    source.listGate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('text a'), findsOneWidget);
+  });
+
   testWidgets('says when no message is scheduled', (tester) async {
     await pumpView(tester, source);
 
