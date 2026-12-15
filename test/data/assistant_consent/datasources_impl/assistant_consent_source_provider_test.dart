@@ -20,49 +20,60 @@ class _Accounts extends AccountClients {
   List<Client> build() => clients;
 }
 
+const _me = '@me:example.com';
+const _roomId = '!dm:example.com';
+const _consentType = AssistantConsentContent.consentType;
+
+MockClient _clientKeepingItsWrites(Future<Map<String, Object?>> firstRead) {
+  final client = MockClient();
+  final room = MockRoom();
+  when(client.userID).thenReturn(_me);
+  when(client.isLogged()).thenReturn(true);
+  when(client.getRoomById(_roomId)).thenReturn(room);
+  when(room.client).thenReturn(client);
+  when(room.canChangeStateEvent(_consentType)).thenReturn(true);
+  when(
+    client.getRoomStateWithKey(
+      _roomId,
+      _consentType,
+      _me,
+      format: Format.event,
+    ),
+  ).thenAnswer((_) => firstRead);
+  when(client.setRoomStateWithKey(_roomId, _consentType, _me, any)).thenAnswer((
+    invocation,
+  ) async {
+    final written = invocation.positionalArguments[3] as Map<String, Object?>;
+    when(
+      client.getRoomStateWithKey(
+        _roomId,
+        _consentType,
+        _me,
+        format: Format.event,
+      ),
+    ).thenAnswer(
+      (_) async => {
+        'type': _consentType,
+        'sender': _me,
+        'state_key': _me,
+        'origin_server_ts': 8000,
+        'content': written,
+      },
+    );
+    return '\$written';
+  });
+  return client;
+}
+
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
 void main() {
-  const me = '@me:example.com';
-  const roomId = '!dm:example.com';
-  const consentType = AssistantConsentContent.consentType;
   const first = '@hermes_first:example.com';
   const second = '@hermes_second:example.com';
 
   test('two answers made through separate reads of the source provider are '
       'saved one after the other and keep each other', () async {
-    final client = MockClient();
-    final room = MockRoom();
-    when(client.userID).thenReturn(me);
-    when(client.isLogged()).thenReturn(true);
-    when(client.getRoomById(roomId)).thenReturn(room);
-    when(room.client).thenReturn(client);
-    when(room.canChangeStateEvent(consentType)).thenReturn(true);
     final firstRead = Completer<Map<String, Object?>>();
-    when(
-      client.getRoomStateWithKey(roomId, consentType, me, format: Format.event),
-    ).thenAnswer((_) => firstRead.future);
-    when(client.setRoomStateWithKey(roomId, consentType, me, any)).thenAnswer((
-      invocation,
-    ) async {
-      final written = invocation.positionalArguments[3] as Map<String, Object?>;
-      when(
-        client.getRoomStateWithKey(
-          roomId,
-          consentType,
-          me,
-          format: Format.event,
-        ),
-      ).thenAnswer(
-        (_) async => {
-          'type': consentType,
-          'sender': me,
-          'state_key': me,
-          'origin_server_ts': 8000,
-          'content': written,
-        },
-      );
-      return '\$written';
-    });
+    final client = _clientKeepingItsWrites(firstRead.future);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
@@ -73,8 +84,8 @@ void main() {
     Future<void> answer(String assistantId) => container
         .read(assistantConsentSourceProvider)
         .saveAnswer(
-          userId: me,
-          roomId: roomId,
+          userId: _me,
+          roomId: _roomId,
           assistantId: assistantId,
           accepted: true,
         );
@@ -89,7 +100,7 @@ void main() {
     await Future.wait([firstAnswer, secondAnswer]);
 
     final written = verify(
-      client.setRoomStateWithKey(roomId, consentType, me, captureAny),
+      client.setRoomStateWithKey(_roomId, _consentType, _me, captureAny),
     ).captured;
     expect(
       ((written.last as Map<String, Object?>)['answers'] as Map).keys,
