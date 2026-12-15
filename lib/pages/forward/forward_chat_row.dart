@@ -21,22 +21,24 @@ class ForwardChatRow extends StatelessWidget {
     return Material(
       borderRadius: RecentChatListStyle.borderRadiusItem,
       color: LinagoraRefColors.material().primary[100],
-      child: InkWell(
-        borderRadius: RecentChatListStyle.borderRadiusItem,
-        onTap: onTap,
-        child: Padding(
-          padding: RecentChatListStyle.paddingVerticalBetweenItem,
-          child: Row(
-            children: [
-              selector,
-              avatar,
-              Expanded(
-                child: Padding(
-                  padding: RecentChatListStyle.paddingHorizontalBetweenItem,
-                  child: title,
+      child: MergeSemantics(
+        child: InkWell(
+          borderRadius: RecentChatListStyle.borderRadiusItem,
+          onTap: onTap,
+          child: Padding(
+            padding: RecentChatListStyle.paddingVerticalBetweenItem,
+            child: Row(
+              children: [
+                selector,
+                avatar,
+                Expanded(
+                  child: Padding(
+                    padding: RecentChatListStyle.paddingHorizontalBetweenItem,
+                    child: title,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

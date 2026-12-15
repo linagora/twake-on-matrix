@@ -55,6 +55,9 @@ class ChatDetailsView extends StatelessWidget {
               hoverColor: Colors.transparent,
               highlightColor: Colors.transparent,
               onTap: controller.widget.closeRightColumn,
+              tooltip: controller.widget.isInStack
+                  ? L10n.of(context)!.back
+                  : L10n.of(context)!.close,
               icon: controller.widget.isInStack
                   ? Icons.arrow_back_ios
                   : Icons.close,

@@ -13,20 +13,22 @@ class ChatFloatingButtonBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        child,
-        if (count > 0)
-          Positioned(
-            top: -10,
-            child: UnreadCountBadge(
-              count: count,
-              backgroundColor: Theme.of(context).colorScheme.primary,
+    return MergeSemantics(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          child,
+          if (count > 0)
+            Positioned(
+              top: -10,
+              child: UnreadCountBadge(
+                count: count,
+                backgroundColor: Theme.of(context).colorScheme.primary,
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

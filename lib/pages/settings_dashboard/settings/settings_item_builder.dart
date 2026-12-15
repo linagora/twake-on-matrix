@@ -12,6 +12,7 @@ class SettingsItemBuilder extends StatelessWidget {
   final bool isHideTrailingIcon;
   final bool isSelected;
   final String? subtitle;
+  final bool excludeSubtitleFromSemantics;
   final TextStyle? subtitleStyle;
   final Color? subtitleColor;
   final Widget? trailingWidget;
@@ -30,6 +31,7 @@ class SettingsItemBuilder extends StatelessWidget {
     this.subtitleStyle,
     this.leadingWidget,
     this.subtitle,
+    this.excludeSubtitleFromSemantics = false,
     this.subtitleColor,
     this.trailingWidget,
     this.height,
@@ -85,19 +87,22 @@ class SettingsItemBuilder extends StatelessWidget {
                           if (subtitle != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                subtitle!,
-                                style:
-                                    subtitleStyle ??
-                                    Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium?.copyWith(
-                                      color:
-                                          subtitleColor ??
-                                          LinagoraRefColors.material()
-                                              .tertiary[30],
-                                    ),
-                                overflow: TextOverflow.ellipsis,
+                              child: ExcludeSemantics(
+                                excluding: excludeSubtitleFromSemantics,
+                                child: Text(
+                                  subtitle!,
+                                  style:
+                                      subtitleStyle ??
+                                      Theme.of(
+                                        context,
+                                      ).textTheme.bodyMedium?.copyWith(
+                                        color:
+                                            subtitleColor ??
+                                            LinagoraRefColors.material()
+                                                .tertiary[30],
+                                      ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                         ],

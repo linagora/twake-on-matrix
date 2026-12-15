@@ -49,6 +49,7 @@ class SettingsProfileView extends ConsumerWidget {
         title: L10n.of(context)!.profile,
         leading: responsive.isMobile(context)
             ? IconButton(
+                tooltip: L10n.of(context)!.back,
                 icon: const Icon(
                   Icons.arrow_back_ios,
                   size: SettingsProfileViewStyle.sizeIcon,
@@ -60,6 +61,7 @@ class SettingsProfileView extends ConsumerWidget {
           if (PlatformInfos.isMobile)
             TwakeIconButton(
               icon: Icons.qr_code,
+              tooltip: L10n.of(context)!.showProfileQrCode,
               iconColor: LinagoraSysColors.material().primary,
               onTap: () => const ProfileQrRoute().go(context),
             ),
