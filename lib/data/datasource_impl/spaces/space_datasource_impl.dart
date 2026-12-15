@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/data/datasource/spaces/space_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_relations.dart';
@@ -17,7 +18,9 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   const SpaceDatasourceImpl(
     this._activeClient, {
     required ThreadUnreadAccess? threadUnread,
-  }) : _threadUnread = threadUnread;
+    required RoomAssistantConsentReader assistantConsent,
+  }) : _threadUnread = threadUnread,
+       _assistantConsent = assistantConsent;
 
   /// One page: the home shows the first channels, as the React client.
   /// Spec: [`/hierarchy`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv1roomsroomidhierarchy).
@@ -39,6 +42,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
   final Client? _activeClient;
 
   final ThreadUnreadAccess? _threadUnread;
+  final RoomAssistantConsentReader _assistantConsent;
 
   Client get _client =>
       _activeClient ?? (throw StateError('No active Matrix client'));
@@ -95,6 +99,7 @@ class SpaceDatasourceImpl implements SpaceDatasource {
         : roomListEntriesOf(
             includeDeleted ? client.listedRoomsWithDeleted : client.listedRooms,
             directChats: client.directChats,
+            assistantConsent: _assistantConsent,
           );
   }
 

@@ -6,12 +6,20 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_datasource_impl.dart';
 import 'package:twake_chat/domain/exception/spaces/space_exception.dart';
 import 'package:twake_chat/domain/spaces/new_space.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 
 import 'space_datasource_impl_test.mocks.dart';
+
+class _OneWaitingRequest extends RoomAssistantConsentReader {
+  const _OneWaitingRequest();
+
+  @override
+  int waitingCountOf(Room room) => 1;
+}
 
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
 void main() {
@@ -33,7 +41,11 @@ void main() {
 
   setUp(() {
     client = MockClient();
-    datasource = SpaceDatasourceImpl(client, threadUnread: null);
+    datasource = SpaceDatasourceImpl(
+      client,
+      threadUnread: null,
+      assistantConsent: const RoomAssistantConsentReader(),
+    );
     when(client.userID).thenReturn('@me:own.org');
     final newRoom = MockRoom();
     when(client.getRoomById(newRoomId)).thenReturn(newRoom);
@@ -331,7 +343,11 @@ void main() {
     });
 
     test('whenNoClient_returnsNothing', () {
-      const none = SpaceDatasourceImpl(null, threadUnread: null);
+      const none = SpaceDatasourceImpl(
+        null,
+        threadUnread: null,
+        assistantConsent: RoomAssistantConsentReader(),
+      );
 
       expect(none.getSpace('!s'), isNull);
       expect(none.getRoomListEntries(), isEmpty);
@@ -372,6 +388,23 @@ void main() {
       datasource.getRoomListEntries(includeDeleted: true).map((e) => e.id),
       ['!deleted:own.org'],
     );
+  });
+
+  test('getRoomListEntries_countsTheWaitingRequestsOfTheGivenReader', () {
+    final room = MockRoom();
+    when(room.id).thenReturn('!asked:own.org');
+    when(room.membership).thenReturn(Membership.join);
+    when(room.client).thenReturn(client);
+    when(room.summary).thenReturn(RoomSummary.fromJson({}));
+    when(client.rooms).thenReturn([room]);
+    when(client.directChats).thenReturn({});
+    final asked = SpaceDatasourceImpl(
+      client,
+      threadUnread: null,
+      assistantConsent: const _OneWaitingRequest(),
+    );
+
+    expect(asked.getRoomListEntries().single.waitingAssistantRequests, 1);
   });
 
   group('getAddableSpaces', () {

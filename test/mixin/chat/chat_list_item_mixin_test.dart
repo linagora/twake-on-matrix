@@ -100,6 +100,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -115,6 +116,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -131,6 +133,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -147,6 +150,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -161,6 +165,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -175,6 +180,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -193,6 +199,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -211,6 +218,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -231,6 +239,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -250,6 +259,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -268,6 +278,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -287,6 +298,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -302,6 +314,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -316,6 +329,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);

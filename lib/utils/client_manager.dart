@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:twake_chat/data/assistant_consent/models/assistant_consent_content.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/utils/custom_http_client.dart';
@@ -266,6 +267,13 @@ abstract class ClientManager {
     ),
   );
 
+  static Set<String> get importantStateEvents => {
+    'im.ponies.room_emotes',
+    EventTypes.RoomPowerLevels,
+    EventTypes.RoomJoinRules,
+    ...AssistantConsentContent.stateTypes,
+  };
+
   static Future<Client> createClient(String clientName) async {
     final database = await MatrixSdkDatabase.init(
       clientName,
@@ -282,15 +290,7 @@ abstract class ClientManager {
         if (PlatformInfos.isMobile || PlatformInfos.isLinux)
           KeyVerificationMethod.emoji,
       },
-      importantStateEvents: <String>{
-        // To make room emotes work
-        'im.ponies.room_emotes',
-        // To check which story room we can post in
-        EventTypes.RoomPowerLevels,
-        // Globe badge on public rooms in the chat list; rooms synced before
-        // this was added only get it on their next join_rules change.
-        EventTypes.RoomJoinRules,
-      },
+      importantStateEvents: importantStateEvents,
       // Matrix 12+ no longer caches loadArchive() results for getRoomById().
       // Persist left rooms via sync; keep SDK default member lazy-loading.
       syncFilter: syncFilter,
