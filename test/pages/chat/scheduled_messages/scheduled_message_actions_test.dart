@@ -26,7 +26,9 @@ void main() {
 
   _menuTests(() => source);
   _oneTapTests(() => source);
-  _replaceTests(() => source);
+  _editTests(() => source);
+  _changeTimeTests(() => source);
+  _editRefusalTests(() => source);
 }
 
 Future<void> _longPress(WidgetTester tester, String text) async {
@@ -148,7 +150,7 @@ void _oneTapTests(FakeScheduledMessageSource Function() source) {
   });
 }
 
-void _replaceTests(FakeScheduledMessageSource Function() source) {
+void _editTests(FakeScheduledMessageSource Function() source) {
   testWidgets('Edit opens the text and replaces the message, new one first', (
     tester,
   ) async {
@@ -204,7 +206,9 @@ void _replaceTests(FakeScheduledMessageSource Function() source) {
 
     expect(source().calls, isEmpty);
   });
+}
 
+void _changeTimeTests(FakeScheduledMessageSource Function() source) {
   testWidgets('Change time replaces the message at the picked day', (
     tester,
   ) async {
@@ -254,7 +258,9 @@ void _replaceTests(FakeScheduledMessageSource Function() source) {
       expect(find.textContaining(text), findsOneWidget);
     });
   }
+}
 
+void _editRefusalTests(FakeScheduledMessageSource Function() source) {
   testWidgets('an Edit refused as too long says so in the dialog', (
     tester,
   ) async {
