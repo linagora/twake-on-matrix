@@ -31,7 +31,7 @@ class _FailingRepository implements RoomMeetingsRepository {
       Stream.error(const FormatException('unreadable'));
 }
 
-final _now = DateTime.utc(2026, 12, 14, 10);
+final _now = DateTime(2026, 12, 14, 10);
 
 RoomMeeting _timed(String id, {required int startsInHours, int hours = 1}) {
   final start = _now.add(Duration(hours: startsInHours));
