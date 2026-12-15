@@ -17,6 +17,8 @@ import 'package:twake_chat/pages/chat/schedule/providers/schedule_message_contro
 import 'package:twake_chat/pages/chat/schedule/schedule_message_picker.dart';
 import 'package:twake_chat/pages/chat/schedule/states/schedule_message_state.dart';
 import 'package:twake_chat/pages/chat/schedule/scheduled_message_error_text.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
@@ -2064,6 +2066,29 @@ class ChatController extends ConsumerState<Chat>
 
   final schedulingNotifier = ValueNotifier(false);
 
+  void openScheduledMessages() {
+    final room = this.room;
+    if (room == null || !_isActiveAccount(room.client)) return;
+    ref.invalidate(roomScheduledMessagesProvider(room.id));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ScheduledMessagesView(
+          roomId: room.id,
+          isEncrypted: () => room.encrypted,
+          isActiveAccount: () => _isActiveAccount(room.client),
+        ),
+      ),
+    );
+  }
+
+  void _readScheduledMessagesOnArrival(String roomId) {
+    if (!mounted) return;
+    final scheduled = roomScheduledMessagesProvider(roomId);
+    if (!ref.exists(scheduled)) return;
+    if (ref.read(scheduled) case AsyncData(value: [])) return;
+    ref.invalidate(scheduled);
+  }
+
   ScheduleMessageControllerProvider _scheduling(Room room) =>
       scheduleMessageControllerProvider(
         accountId: room.client.clientName,
@@ -2086,6 +2111,7 @@ class ChatController extends ConsumerState<Chat>
     switch (state) {
       case ScheduleMessageScheduled(:final text):
         _clearScheduledInput(text);
+        ref.invalidate(roomScheduledMessagesProvider(widget.roomId));
       case ScheduleMessageFailed(:final error):
         if (error is ScheduledMessagesUnsupported) _supportsScheduling = false;
         _showScheduleError(error);
@@ -3295,6 +3321,9 @@ class ChatController extends ConsumerState<Chat>
         'Chat::_listenRoomUpdateEvent():: Event Update Content ${eventUpdate.content}',
       );
       if (room?.id != eventUpdate.roomID) return;
+      if (eventUpdate.type == EventUpdateType.timeline) {
+        _readScheduledMessagesOnArrival(eventUpdate.roomID);
+      }
       if (eventUpdate.isPinnedEventsHasChanged) {
         eventUpdate.updatePinnedMessage(
           onPinnedMessageUpdated: _handlePinnedMessageCallBack,

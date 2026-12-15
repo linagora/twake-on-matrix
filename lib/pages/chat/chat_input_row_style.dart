@@ -15,6 +15,7 @@ class ChatInputRowStyle {
     Radius.circular(25),
   );
   static const double chatInputRowPaddingBtnWeb = 10.0;
+  static const double recorderWidth = 50;
 
   /// The modern composer of a wide screen: a rounded rectangle, the text
   /// above the row of tools.
