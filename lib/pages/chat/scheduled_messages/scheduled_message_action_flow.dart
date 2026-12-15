@@ -95,6 +95,8 @@ class ScheduledMessageActionFlow {
               text: text,
             );
             return null;
+          } on ScheduledMessageTimeInPast {
+            return l10n.scheduledEditTooLate;
           } on ScheduledMessageException catch (error) {
             return _failure(l10n, error);
           }

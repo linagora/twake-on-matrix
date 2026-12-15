@@ -277,4 +277,24 @@ void _editRefusalTests(FakeScheduledMessageSource Function() source) {
     expect(find.text('This message is too long to schedule.'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  testWidgets('an Edit of a message already sent says so, not to pick a time', (
+    tester,
+  ) async {
+    source().scheduleError = const ScheduledMessageTimeInPast();
+    await pumpView(tester, source());
+    await _longPress(tester, 'text a');
+    await _pick(tester, 'Edit');
+    await tester.enterText(find.byType(TextField), 'changed');
+    await tester.pump();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This message was already sent, it can no longer be edited.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Pick a time'), findsNothing);
+  });
 }
