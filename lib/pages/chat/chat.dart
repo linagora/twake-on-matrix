@@ -1981,7 +1981,7 @@ class ChatController extends ConsumerState<Chat>
       case SendMenuAction.sendWithoutSound:
         _submitInput(extraContent: const {silentContentKey: true});
       case SendMenuAction.scheduleMessage:
-        _scheduleInput();
+        unawaited(_scheduleInput());
     }
   }
 
@@ -1999,7 +1999,8 @@ class ChatController extends ConsumerState<Chat>
       return;
     }
     final sendAt = await const ScheduleMessagePicker().pick(context);
-    if (sendAt == null || !mounted || !_isActiveAccount(room.client)) return;
+    if (sendAt == null || !mounted || schedulingNotifier.value) return;
+    if (!_isActiveAccount(room.client)) return;
     final replyEvent = replyEventNotifier.value;
     schedulingNotifier.value = true;
     try {
@@ -2037,8 +2038,12 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Future<void> _removeScheduledDraft(String roomId, String text) async {
-    final draft = await _draftStorage.read(roomId);
-    if (draft?.trim() == text) await _draftStorage.remove(roomId);
+    try {
+      final draft = await _draftStorage.read(roomId);
+      if (draft?.trim() == text) await _draftStorage.remove(roomId);
+    } catch (e, s) {
+      Logs().w('Chat::_removeScheduledDraft(): failed', e, s);
+    }
   }
 
   void _showScheduleError(ScheduledMessageException error) {

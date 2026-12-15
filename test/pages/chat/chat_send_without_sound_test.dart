@@ -12,6 +12,8 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
@@ -169,6 +171,19 @@ class _SilentPlayer extends Fake implements AudioPlayer {
   Future<void> clearAudioSources() async {}
 }
 
+class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
+  _PrefsStoreFailingFirstRemove() : super.empty();
+
+  bool _failed = false;
+
+  @override
+  Future<bool> remove(String key) async {
+    if (_failed) return super.remove(key);
+    _failed = true;
+    throw StateError('storage unavailable');
+  }
+}
+
 class _OnlineConnectivity extends Fake implements Connectivity {
   @override
   Stream<List<ConnectivityResult>> get onConnectivityChanged =>
@@ -185,9 +200,11 @@ void main() {
   late _Room room;
   late FakeScheduledMessageSource scheduled;
   late Client activeClient;
+  late ValueNotifier<bool> chatShown;
 
   setUp(() {
     scheduled = FakeScheduledMessageSource();
+    chatShown = ValueNotifier(true);
     SharedPreferences.setMockInitialValues({});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     final threadsEnabled = AppConfig.threadsEnabled;
@@ -227,7 +244,11 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => const Chat(roomId: _roomId),
+          builder: (_, _) => ValueListenableBuilder(
+            valueListenable: chatShown,
+            builder: (_, shown, _) =>
+                shown ? const Chat(roomId: _roomId) : const SizedBox(),
+          ),
         ),
       ],
     );
@@ -853,6 +874,92 @@ void main() {
       scheduled.supportGate!.complete();
 
       expect(await actions, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a draft that cannot be removed once the server accepted the '
+        'message still clears the composer and says it is scheduled', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      await longPressSend(tester);
+      SharedPreferencesStorePlatform.instance = _PrefsStoreFailingFirstRemove();
+
+      await pickScheduleTime(tester);
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(chat(tester).sendController.text, isEmpty);
+      expect(find.text('Message scheduled'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('pickers answered after another scheduling took the composer '
+        'schedule nothing', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      chat(tester).onSendMenuAction(SendMenuAction.scheduleMessage);
+      await tester.pumpAndSettle();
+      scheduled.scheduleGate = Completer<void>();
+
+      final ok = find.text('OK').hitTestable();
+      await tester.tap(ok);
+      await tester.pumpAndSettle();
+      await tester.tap(ok);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(ok);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(ok);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(scheduled.calls, ['schedule hello null']);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      expect(scheduled.calls, ['schedule hello null']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a time picked after the chat closed schedules nothing', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      chatShown.value = false;
+      await tester.pump();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(Chat), findsNothing);
+      expect(scheduled.calls, isEmpty);
+      expect(tester.takeException(), isNull);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('text typed just before the server accepts is not saved back '
+        'as a draft', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      await type(tester, 'hello ');
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(chat(tester).sendController.text, isEmpty);
+      expect(await const RoomDraftStorage().read(_roomId), isNull);
       await leaveTheApp(tester);
     });
   });
