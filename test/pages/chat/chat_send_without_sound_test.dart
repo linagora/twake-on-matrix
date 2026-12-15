@@ -652,6 +652,32 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('Send stays blocked until the scheduled text has left the '
+        'composer', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+      final controller = chat(tester);
+      final blockedWhenCleared = <bool>[];
+      void recordBlocked() {
+        if (controller.sendController.text.isEmpty) {
+          blockedWhenCleared.add(controller.schedulingNotifier.value);
+        }
+      }
+
+      controller.sendController.addListener(recordBlocked);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      controller.sendController.removeListener(recordBlocked);
+
+      expect(blockedWhenCleared, isNotEmpty);
+      expect(blockedWhenCleared, everyElement(isTrue));
+      expect(controller.schedulingNotifier.value, isFalse);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('leaving the chat while it is scheduling still drops the '
         'draft', (tester) async {
       scheduled.scheduleGate = Completer<void>();
