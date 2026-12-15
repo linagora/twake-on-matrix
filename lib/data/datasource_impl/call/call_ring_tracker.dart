@@ -212,10 +212,6 @@ class CallRingTracker {
     ],
   });
 
-  /// A ring read from a push, which may come late: from its `/context`, the
-  /// caller did not leave an empty call, and no device of the account joined
-  /// it or declined the ring. Without an answer it rings: a late ring is
-  /// better than a missed call.
   static Future<bool> stillRings(Event event, Client client) async {
     final EventContext context;
     try {

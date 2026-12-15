@@ -278,10 +278,8 @@ class _FakeClient extends Fake implements Client {
     ));
   }
 
-  /// What the server answers to the `/context` of an event.
   EventContext context = EventContext(state: []);
 
-  /// When set, the `/context` request fails.
   Exception? contextFailure;
 
   ({String roomId, String eventId, String? filter})? contextRequest;
