@@ -405,7 +405,8 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
           page: page,
           child: RoomMeetingsPage(roomId: room!.id),
         );
-      default:
+      case ChatDetailsPage.members:
+      case ChatDetailsPage.downloads:
         return ChatDetailsPageModel(page: page, child: const SizedBox());
     }
   }).toList();
