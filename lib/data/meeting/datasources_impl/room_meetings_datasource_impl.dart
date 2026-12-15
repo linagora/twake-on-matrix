@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:matrix/matrix.dart';
-import 'package:twake_chat/data/meeting/datasources/room_meetings_datasource.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
+import 'package:twake_chat/domain/meeting/repositories/room_meetings_repository.dart';
 import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_meeting_links_extension.dart';
 
-class RoomMeetingsDatasourceImpl implements RoomMeetingsDatasource {
+class RoomMeetingsDatasourceImpl implements RoomMeetingsRepository {
   const RoomMeetingsDatasourceImpl(this._client);
 
   final Client? _client;
