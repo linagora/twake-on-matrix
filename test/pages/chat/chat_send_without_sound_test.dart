@@ -24,6 +24,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
@@ -35,6 +36,7 @@ import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_send_btn.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/utils/room_draft_storage.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
@@ -286,6 +288,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           activeMatrixClientProvider.overrideWith((_) => activeClient),
           scheduledMessageSourceProvider.overrideWithValue(scheduled),
@@ -307,6 +310,7 @@ void main() {
     await tester.pumpAndSettle();
     ScaffoldMessenger.of(tester.element(find.byType(Chat))).clearSnackBars();
     await tester.pumpAndSettle();
+    scheduled.calls.clear();
   }
 
   ChatController chat(WidgetTester tester) =>
@@ -482,6 +486,331 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
   }
 
+  group('Scheduled messages button', () {
+    final button = find.byTooltip('Scheduled messages');
+    final one = ScheduledMessage(
+      id: 'a',
+      roomId: _roomId,
+      text: 'later',
+      sendAt: DateTime(2030, 1, 2, 10),
+      content: const {},
+    );
+
+    void deliver({
+      EventUpdateType type = EventUpdateType.timeline,
+      String sender = _me,
+    }) => client.onEvent.add(
+      EventUpdate(
+        roomID: _roomId,
+        type: type,
+        content: {
+          'type': EventTypes.Message,
+          'event_id': r'$delivered',
+          'sender': sender,
+          'origin_server_ts': 0,
+          'content': {'msgtype': MessageTypes.Text, 'body': 'later'},
+        },
+      ),
+    );
+
+    testWidgets('is hidden while the room has no scheduled message', (
+      tester,
+    ) async {
+      await openChat(tester);
+
+      expect(button, findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('is hidden when the server does not support delayed events', (
+      tester,
+    ) async {
+      scheduled
+        ..supported = false
+        ..messages = [one];
+      await openChat(tester);
+
+      expect(button, findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('leaves room for the microphone until a text is typed', (
+      tester,
+    ) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      final withMicrophone = tester.getCenter(button).dx;
+
+      await type(tester, 'hello');
+
+      expect(button, findsOneWidget);
+      expect(tester.getCenter(button).dx, greaterThan(withMicrophone));
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('opens the list of the room, read again', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScheduledMessagesView), findsOneWidget);
+      expect(find.text('later'), findsOneWidget);
+      expect(scheduled.calls, ['list $_roomId']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('opens the list once on a double tap', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      await tester.tap(button);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(button, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byType(ScheduledMessagesView, skipOffstage: false),
+        findsOneWidget,
+      );
+      expect(scheduled.calls, ['list $_roomId']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('leaves with an account switch, and opens nothing then', (
+      tester,
+    ) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      expect(button, findsOneWidget);
+
+      activeClient = _Client();
+      ProviderScope.containerOf(
+        tester.element(find.byType(Chat)),
+      ).invalidate(activeMatrixClientProvider);
+      await tester.pumpAndSettle();
+      expect(button, findsNothing);
+      chat(tester).openScheduledMessages();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byType(ScheduledMessagesView, skipOffstage: false),
+        findsNothing,
+      );
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('appears once a message is scheduled', (tester) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      scheduled.messages = [one];
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await settleSend(tester);
+
+      expect(button, findsOneWidget);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('leaves, and the list with it, when the message arrives', (
+      tester,
+    ) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      scheduled.messages = const [];
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(button, findsNothing);
+      expect(scheduled.calls, ['list $_roomId']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('appears on a message after a failed first read', (
+      tester,
+    ) async {
+      scheduled.listError = const ScheduledMessageRequestFailed();
+      await openChat(tester);
+      expect(button, findsNothing);
+      scheduled
+        ..listError = null
+        ..messages = [one];
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(button, findsOneWidget);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('reads again on a message that arrives during the first '
+        'read', (tester) async {
+      scheduled
+        ..listGate = Completer<void>()
+        ..messages = [one];
+      await openChat(tester);
+      scheduled.messages = const [];
+
+      deliver();
+      scheduled.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(button, findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('reads once more, not once per message, after a burst during '
+        'a read', (tester) async {
+      scheduled
+        ..listGate = Completer<void>()
+        ..messages = [one];
+      await openChat(tester);
+
+      for (var i = 0; i < 5; i++) {
+        deliver();
+      }
+      await tester.pump();
+      expect(scheduled.calls, isEmpty);
+      scheduled.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, ['list $_roomId']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('reads nothing more once the chat is gone during a read', (
+      tester,
+    ) async {
+      scheduled
+        ..listGate = Completer<void>()
+        ..messages = [one];
+      await openChat(tester);
+      deliver();
+      await tester.pump();
+
+      chatShown.value = false;
+      await tester.pumpAndSettle();
+      scheduled.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    for (final type in [EventUpdateType.state, EventUpdateType.history]) {
+      testWidgets('reads nothing on a ${type.name} update', (tester) async {
+        scheduled.messages = [one];
+        await openChat(tester);
+
+        deliver(type: type);
+        await tester.pumpAndSettle();
+
+        expect(scheduled.calls, isEmpty);
+        await leaveTheApp(tester);
+      });
+    }
+
+    testWidgets('reads nothing on a message of another member', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      deliver(sender: '@bob:example.org');
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('opens nothing once the room is gone', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      chat(tester)
+        ..room = null
+        ..openScheduledMessages();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byType(ScheduledMessagesView, skipOffstage: false),
+        findsNothing,
+      );
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('asks nothing on a message once the room is of another '
+        'account', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      activeClient = _Client();
+      ProviderScope.containerOf(
+        tester.element(find.byType(Chat)),
+      ).invalidate(activeMatrixClientProvider);
+      await tester.pumpAndSettle();
+      scheduled.calls.clear();
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('asks nothing on our message once the room is of another '
+        'account, even with the list open', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      activeClient = _Client();
+      ProviderScope.containerOf(
+        tester.element(find.byType(Chat, skipOffstage: false)),
+      ).invalidate(activeMatrixClientProvider);
+      await tester.pumpAndSettle();
+      scheduled.calls.clear();
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('asks nothing on our message where the button is not shown', (
+      tester,
+    ) async {
+      PlatformInfos.isTestingForIOS = false;
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('asks nothing on a message while none is scheduled', (
+      tester,
+    ) async {
+      await openChat(tester);
+
+      deliver();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+  });
+
   group('Schedule message', () {
     testWidgets('a long press on Send offers it, and a picked time schedules '
         'the text instead of sending it', (tester) async {
@@ -491,7 +820,7 @@ void main() {
       await longPressSend(tester);
       await pickScheduleTime(tester);
 
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, ['schedule hello null', 'list $_roomId']);
       expect(client.sentContents, isEmpty);
       expect(chat(tester).sendController.text, isEmpty);
       expect(find.text('Message scheduled'), findsOneWidget);
@@ -508,7 +837,7 @@ void main() {
       await longPressSend(tester);
       await pickScheduleTime(tester);
 
-      expect(scheduled.calls, [r'schedule hello $first']);
+      expect(scheduled.calls, [r'schedule hello $first', 'list $_roomId']);
       expect(chat(tester).replyEventNotifier.value, isNull);
       await leaveTheApp(tester);
     });
@@ -606,7 +935,7 @@ void main() {
       await settleSend(tester);
 
       expect(sendSpinner, findsNothing);
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, ['schedule hello null', 'list $_roomId']);
       expect(chat(tester).sendController.text, isEmpty);
       await leaveTheApp(tester);
     });
@@ -813,7 +1142,7 @@ void main() {
       scheduled.scheduleGate!.complete();
       await settleSend(tester);
 
-      expect(scheduled.calls, [r'schedule hello $first']);
+      expect(scheduled.calls, [r'schedule hello $first', 'list $_roomId']);
       expect(chat(tester).replyEventNotifier.value, next);
       expect(chat(tester).sendController.text, isEmpty);
       await leaveTheApp(tester);
@@ -832,7 +1161,7 @@ void main() {
       scheduled.scheduleGate!.complete();
       await settleSend(tester);
 
-      expect(scheduled.calls, ['schedule see you null']);
+      expect(scheduled.calls, ['schedule see you null', 'list $_roomId']);
       expect(chat(tester).editEventNotifier.value, room.messages.first);
       expect(chat(tester).sendController.text, 'Hello');
 
@@ -893,7 +1222,7 @@ void main() {
     ) async {
       await openChat(tester);
 
-      expect(scheduled.supportChecks, 1);
+      expect(scheduled.supportChecks, 2);
       await leaveTheApp(tester);
     });
 
@@ -1005,7 +1334,7 @@ void main() {
       await pickScheduleTime(tester);
 
       expect(store.removalFailed, isTrue);
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, ['schedule hello null', 'list $_roomId']);
       expect(chat(tester).sendController.text, isEmpty);
       expect(find.text('Message scheduled'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -1033,7 +1362,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, ['schedule hello null', 'list $_roomId']);
       expect(escaped, [isStateError]);
       await leaveTheApp(tester);
     });
@@ -1055,7 +1384,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(find.text('OK'), findsNothing);
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, ['schedule hello null', 'list $_roomId']);
       await leaveTheApp(tester);
     });
 
@@ -1178,7 +1507,11 @@ void main() {
       scheduled.scheduleGate!.complete();
       await settleSend(tester);
 
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, [
+        'schedule hello null',
+        'list $_roomId',
+        'list $_roomId',
+      ]);
       expect(await const RoomDraftStorage().read(_roomId), isNull);
       expect(chat(tester).sendController.text, isEmpty);
       await leaveTheApp(tester);
@@ -1196,7 +1529,11 @@ void main() {
       scheduled.scheduleGate!.complete();
       await settleSend(tester);
 
-      expect(scheduled.calls, ['schedule hello null']);
+      expect(scheduled.calls, [
+        'schedule hello null',
+        'list $_roomId',
+        'list $_roomId',
+      ]);
       expect(client.sentContents, isEmpty);
       expect(sendSpinner, findsNothing);
       await leaveTheApp(tester);
@@ -1361,7 +1698,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(scheduled.calls, ['schedule /nope now null']);
+      expect(scheduled.calls, ['schedule /nope now null', 'list $_roomId']);
       expect(chat(tester).sendController.text, isEmpty);
       await leaveTheApp(tester);
     });
@@ -1380,7 +1717,10 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(scheduled.calls, ['schedule /home/alice is broken null']);
+      expect(scheduled.calls, [
+        'schedule /home/alice is broken null',
+        'list $_roomId',
+      ]);
       await leaveTheApp(tester);
     });
 

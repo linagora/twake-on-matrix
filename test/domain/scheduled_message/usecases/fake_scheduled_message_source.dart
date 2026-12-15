@@ -15,6 +15,8 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   Completer<void>? scheduleGate;
   Completer<void>? supportGate;
   List<ScheduledMessage> messages = const [];
+  ScheduledMessageException? listError;
+  Completer<void>? listGate;
 
   @override
   Future<bool> isSupported() async {
@@ -27,7 +29,10 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   @override
   Future<List<ScheduledMessage>> list(String roomId) async {
     calls.add('list $roomId');
-    return messages;
+    final listed = messages;
+    await listGate?.future;
+    if (listError case final error?) throw error;
+    return listed;
   }
 
   @override

@@ -4571,6 +4571,26 @@
   "messageScheduled": "Message scheduled",
   "@messageScheduled": {
   },
+  "scheduledMessages": "Scheduled messages",
+  "@scheduledMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledEmpty": "No scheduled message",
+  "@scheduledEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledLoadFailed": "Scheduled messages could not be loaded",
+  "@scheduledLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledInEncryptedRoom": "Scheduled before this room was encrypted: these messages would be sent unencrypted.",
+  "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
   "scheduleErrorTimeInPast": "Pick a time at least one minute ahead.",
   "@scheduleErrorTimeInPast": {
   },

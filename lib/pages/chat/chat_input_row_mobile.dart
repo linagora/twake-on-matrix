@@ -5,9 +5,10 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 typedef OnTapEmojiAction = void Function();
 
 class ChatInputRowMobile extends StatelessWidget {
-  const ChatInputRowMobile({super.key, required this.inputBar});
+  const ChatInputRowMobile({super.key, required this.inputBar, this.trailing});
 
   final Widget inputBar;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +27,13 @@ class ChatInputRowMobile extends StatelessWidget {
             width: 1,
           ),
         ),
-        child: Row(children: [Expanded(child: inputBar)]),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(child: inputBar),
+            ?trailing,
+          ],
+        ),
       ),
     );
   }

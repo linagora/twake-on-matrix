@@ -24,6 +24,7 @@ class ChatInputRowWeb extends StatelessWidget {
     this.onCloseEditAction,
     this.timeline,
     this.sendButton,
+    this.trailing,
   });
 
   final Widget inputBar;
@@ -41,6 +42,7 @@ class ChatInputRowWeb extends StatelessWidget {
   /// tools under the text, with this button at the far right. Null keeps the
   /// tools around the field.
   final Widget? sendButton;
+  final Widget? trailing;
 
   final responsive = getIt.get<ResponsiveUtils>();
 
@@ -119,6 +121,7 @@ class ChatInputRowWeb extends StatelessWidget {
                     _moreButton(context),
                     _emojiButton(context),
                     const Spacer(),
+                    ?trailing,
                     sendButton,
                   ],
                 ),
@@ -130,6 +133,7 @@ class ChatInputRowWeb extends StatelessWidget {
                     _moreButton(context),
                     Expanded(child: inputBar),
                     _emojiButton(context),
+                    ?trailing,
                   ],
                 ),
             ],
