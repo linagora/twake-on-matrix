@@ -278,9 +278,8 @@ void _editRefusalTests(FakeScheduledMessageSource Function() source) {
     expect(find.byType(TextField), findsOneWidget);
   });
 
-  testWidgets('an Edit of a message already sent says so, not to pick a time', (
-    tester,
-  ) async {
+  testWidgets('an Edit of a message whose time has passed says it is already '
+      'gone, not to pick a time', (tester) async {
     source().scheduleError = const ScheduledMessageTimeInPast();
     await pumpView(tester, source());
     await _longPress(tester, 'text a');
@@ -292,9 +291,27 @@ void _editRefusalTests(FakeScheduledMessageSource Function() source) {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('This message was already sent, it can no longer be edited.'),
+      find.text('This message was already sent or cancelled.'),
       findsOneWidget,
     );
     expect(find.textContaining('Pick a time'), findsNothing);
+  });
+
+  testWidgets('an Edit of a message sent while the dialog is open says it is '
+      'already gone', (tester) async {
+    source().cancelErrors['a'] = const ScheduledMessageNotFound();
+    await pumpView(tester, source());
+    await _longPress(tester, 'text a');
+    await _pick(tester, 'Edit');
+    await tester.enterText(find.byType(TextField), 'changed');
+    await tester.pump();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('This message was already sent or cancelled.'),
+      findsOneWidget,
+    );
   });
 }

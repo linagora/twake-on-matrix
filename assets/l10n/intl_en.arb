@@ -4576,11 +4576,6 @@
     "type": "text",
     "placeholders": {}
   },
-  "scheduledEditTooLate": "This message was already sent, it can no longer be edited.",
-  "@scheduledEditTooLate": {
-    "type": "text",
-    "placeholders": {}
-  },
   "scheduleErrorTimeInPast": "Pick a time at least one minute ahead.",
   "@scheduleErrorTimeInPast": {
   },
