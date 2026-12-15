@@ -7,7 +7,7 @@ part 'room_scheduled_messages_provider.g.dart';
 
 @riverpod
 class RoomScheduledMessages extends _$RoomScheduledMessages {
-  bool _isReading = false;
+  Object? _readInFlight;
   bool _readsAgainAfterThisRead = false;
 
   @override
@@ -16,21 +16,27 @@ class RoomScheduledMessages extends _$RoomScheduledMessages {
       checkScheduledMessagesSupportUseCaseProvider,
     );
     final getMessages = ref.watch(getScheduledMessagesUseCaseProvider);
-    _isReading = true;
+    final read = Object();
+    _readInFlight = read;
+    _readsAgainAfterThisRead = false;
     try {
       if (!await checkSupport.execute()) return const [];
       return await getMessages.execute(roomId);
     } finally {
-      _isReading = false;
-      if (_readsAgainAfterThisRead && ref.mounted) {
-        _readsAgainAfterThisRead = false;
-        ref.invalidateSelf();
-      }
+      if (identical(_readInFlight, read)) _finishRead();
+    }
+  }
+
+  void _finishRead() {
+    _readInFlight = null;
+    if (_readsAgainAfterThisRead && ref.mounted) {
+      _readsAgainAfterThisRead = false;
+      ref.invalidateSelf();
     }
   }
 
   void readAgain() {
-    if (_isReading) {
+    if (_readInFlight != null) {
       _readsAgainAfterThisRead = true;
       return;
     }
