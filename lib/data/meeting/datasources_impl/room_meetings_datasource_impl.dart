@@ -78,7 +78,13 @@ class _RoomMeetingsWatch {
     final failure = _failureOfRead;
     _failureOfRead = null;
     if (failure == null) return;
-    Logs().e('RoomMeetingsDatasourceImpl::_read()', failure.error, failure.at);
+    if (failure.error is! RoomMeetingsLoggedOutException) {
+      Logs().e(
+        'RoomMeetingsDatasourceImpl::_read()',
+        failure.error,
+        failure.at,
+      );
+    }
     if (_out.hasListener) {
       _out.addError(
         failure.error is RoomMeetingsException
