@@ -135,5 +135,24 @@ void main() {
 
       expect(event.isBodyDiffersFromFilename(), isFalse);
     });
+
+    test('is false for a file or an image sent with an empty body', () {
+      for (final msgtype in ['m.file', 'm.image']) {
+        final event = file({'body': '', 'filename': pdf}, msgtype: msgtype);
+
+        expect(event.isBodyDiffersFromFilename(), isFalse, reason: msgtype);
+      }
+    });
+
+    test('is true for a file or an image sent with a caption', () {
+      for (final msgtype in ['m.file', 'm.image']) {
+        final event = file({
+          'body': 'Would this do?',
+          'filename': pdf,
+        }, msgtype: msgtype);
+
+        expect(event.isBodyDiffersFromFilename(), isTrue, reason: msgtype);
+      }
+    });
   });
 }

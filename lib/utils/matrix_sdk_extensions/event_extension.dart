@@ -521,7 +521,6 @@ extension LocalizedBody on Event {
     return ((messageType == MessageTypes.Image ||
                 messageType == MessageTypes.Video ||
                 messageType == MessageTypes.File) &&
-            text.isNotEmpty &&
             isBodyDiffersFromFilename()) ||
         isReplyEvent();
   }
