@@ -4,6 +4,7 @@ import 'dart:io' show File;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -180,7 +181,7 @@ class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
   Future<bool> remove(String key) async {
     if (_failed) return super.remove(key);
     _failed = true;
-    throw StateError('storage unavailable');
+    throw PlatformException(code: 'storage-unavailable');
   }
 }
 
