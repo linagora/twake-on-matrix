@@ -3,13 +3,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/log_view.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
 void main() {
   late GoRouter router;
+
+  setUp(() => getIt.registerSingleton<ResponsiveUtils>(ResponsiveUtils()));
+
+  tearDown(() => getIt.unregister<ResponsiveUtils>());
 
   Future<void> openLogsFromAboutDialog(WidgetTester tester) async {
     PackageInfo.setMockInitialValues(
@@ -27,10 +33,7 @@ void main() {
           path: '/settings',
           builder: (_, _) => const Scaffold(body: Text('settings')),
         ),
-        GoRoute(
-          path: const LogsRoute().location,
-          builder: (_, _) => const LogViewer(),
-        ),
+        $logsRoute,
       ],
     );
     addTearDown(router.dispose);
