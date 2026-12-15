@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
@@ -80,6 +81,15 @@ void main() {
     source.listGate!.complete();
     await tester.pumpAndSettle();
     expect(find.text('text a'), findsOneWidget);
+  });
+
+  testWidgets('goes back to the chat from the app bar', (tester) async {
+    await pumpView(tester, source);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ScheduledMessagesView), findsNothing);
   });
 
   testWidgets('says when no message is scheduled', (tester) async {
