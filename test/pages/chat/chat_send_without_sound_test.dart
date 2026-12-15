@@ -1339,6 +1339,24 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('a text that starts with a path is scheduled without asking '
+        'about a command', (tester) async {
+      await openChat(tester);
+      await type(tester, '/home/alice is broken');
+      await longPressSend(tester);
+
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('Command invalid'), findsNothing);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, ['schedule /home/alice is broken null']);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('an edit started after the text changed brings that text back '
         'when it is cancelled', (tester) async {
       scheduled.scheduleGate = Completer<void>();

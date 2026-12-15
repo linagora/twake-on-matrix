@@ -1315,18 +1315,14 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Future<bool> _confirmUnknownCommand(String text) async {
-    final commandName = ref
-        .read(botCommandPolicyProvider)
-        .typedName(text.trim());
-    if (commandName == null || room!.client.commands.containsKey(commandName)) {
-      return true;
-    }
+    final name = ref.read(botCommandPolicyProvider).typedName(text.trim());
+    if (name == null || room!.client.commands.containsKey(name)) return true;
     final l10n = L10n.of(context)!;
     final dialogResult = await showOkCancelAlertDialog(
       context: context,
       useRootNavigator: false,
       title: l10n.commandInvalid,
-      message: l10n.commandMissing('/$commandName'),
+      message: l10n.commandMissing('/$name'),
       okLabel: l10n.sendAsText,
       cancelLabel: l10n.cancel,
     );
