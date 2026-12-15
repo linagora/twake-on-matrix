@@ -38,7 +38,7 @@ import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_page.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
-import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/providers/room_meetings_provider.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
@@ -130,14 +130,13 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   void _listenForMeetings() {
     final roomId = room?.id;
     if (roomId == null) return;
-    _meetingsSubscription = ref.listenManual(
-      roomMeetingsControllerProvider(roomId),
-      (_, meetings) {
-        final hasMeetings = meetings.value?.isNotEmpty ?? false;
-        if (hasMeetings != _hasMeetings) _showMeetingsTab(hasMeetings);
-      },
-      fireImmediately: true,
-    );
+    _meetingsSubscription = ref.listenManual(roomMeetingsProvider(roomId), (
+      _,
+      meetings,
+    ) {
+      final hasMeetings = meetings.value?.isNotEmpty ?? false;
+      if (hasMeetings != _hasMeetings) _showMeetingsTab(hasMeetings);
+    }, fireImmediately: true);
   }
 
   void _showMeetingsTab(bool hasMeetings) {
