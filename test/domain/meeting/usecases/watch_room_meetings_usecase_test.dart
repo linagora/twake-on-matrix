@@ -25,6 +25,12 @@ class _OpenRepository implements RoomMeetingsRepository {
       Stream.multi((out) => out.add(meetings));
 }
 
+class _FailingRepository implements RoomMeetingsRepository {
+  @override
+  Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) =>
+      Stream.error(const FormatException('unreadable'));
+}
+
 final _now = DateTime.utc(2026, 12, 14, 10);
 
 RoomMeeting _timed(String id, {required int startsInHours, int hours = 1}) {
@@ -101,6 +107,15 @@ void main() {
         const RoomMeeting(id: 'a-missing'),
       ]),
       ['known', 'a-missing', 'b-missing'],
+    );
+  });
+
+  test('passes on the error of the meetings it reads', () async {
+    expect(
+      WatchRoomMeetingsUseCase(
+        _FailingRepository(),
+      ).execute('!room:example.org').first,
+      throwsA(isA<FormatException>()),
     );
   });
 

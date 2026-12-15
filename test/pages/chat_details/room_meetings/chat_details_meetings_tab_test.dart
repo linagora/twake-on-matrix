@@ -163,11 +163,19 @@ Future<void> _emit(
   await tester.pumpAndSettle();
 }
 
-Future<void> _openMeetings(WidgetTester tester) async {
-  await tester.ensureVisible(find.text('Meetings'));
+Future<void> _openTab(WidgetTester tester, String title) async {
+  await tester.ensureVisible(find.text(title));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Meetings'));
+  await tester.tap(find.text(title));
   await tester.pumpAndSettle();
+}
+
+Future<void> _openMeetings(WidgetTester tester) => _openTab(tester, 'Meetings');
+
+String? _selectedTab(WidgetTester tester) {
+  final bar = tester.widget<TabBar>(find.byType(TabBar));
+  final tab = bar.tabs[bar.controller!.index] as Tab;
+  return (tab.child! as Text).data;
 }
 
 final _upcoming = RoomMeeting(
@@ -266,4 +274,18 @@ void main() {
     expect(find.text('Meetings'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'keeps the tab the user is on while the Meetings tab comes and goes',
+    (tester) async {
+      await _pumpDetails(tester, repository);
+      await _openTab(tester, 'Files');
+
+      await _emit(tester, repository, [_upcoming]);
+      expect(_selectedTab(tester), 'Files');
+
+      await _emit(tester, repository, const []);
+      expect(_selectedTab(tester), 'Files');
+    },
+  );
 }
