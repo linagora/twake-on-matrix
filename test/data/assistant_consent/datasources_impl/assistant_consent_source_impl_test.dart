@@ -11,6 +11,7 @@ import 'package:twake_chat/data/assistant_consent/models/assistant_consent_conte
 import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
+import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 
 import 'assistant_consent_source_impl_test.mocks.dart';
 
@@ -40,6 +41,7 @@ void main() {
   late MockClient client;
   late MockRoom room;
   late Map<String, Map<String, StrippedStateEvent>> states;
+  late RoomSendQueueService saves;
 
   Event state(
     String type,
@@ -69,7 +71,11 @@ void main() {
   );
 
   AssistantConsentSourceImpl source({List<Client>? clients}) =>
-      AssistantConsentSourceImpl(clients ?? [client], now: () => now);
+      AssistantConsentSourceImpl(
+        clients ?? [client],
+        saves: saves,
+        now: () => now,
+      );
 
   Future<void> save({
     String userId = me,
@@ -136,6 +142,7 @@ void main() {
     client = MockClient();
     room = MockRoom();
     states = {};
+    saves = RoomSendQueueService();
     when(client.userID).thenReturn(me);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
@@ -249,6 +256,51 @@ void main() {
 
         await save(assistantId: otherAssistant);
         await save();
+
+        verify(
+          client.setRoomStateWithKey(roomId, consentType, me, {
+            'answers': {
+              otherAssistant: {'accepted': true, 'ts': 8000},
+              assistant: {'accepted': true},
+            },
+            'assistant_id': assistant,
+            'accepted': true,
+            'ts': 9000,
+          }),
+        ).called(1);
+      },
+    );
+
+    test(
+      'an answer saved while another is in flight, from a rebuilt source, '
+      'reads the room only after the first is written and keeps it',
+      () async {
+        final firstRead = Completer<Map<String, Object?>>();
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenAnswer((_) => firstRead.future);
+        when(
+          client.setRoomStateWithKey(roomId, consentType, me, any),
+        ).thenAnswer((invocation) async {
+          savedOnServer(
+            client,
+            me,
+            content: invocation.positionalArguments[3] as Map<String, Object?>,
+            ts: 8000,
+          );
+          return '\$written';
+        });
+
+        final first = save(assistantId: otherAssistant);
+        final second = save();
+        await pumpEventQueue();
+        firstRead.completeError(serverError('M_NOT_FOUND'));
+        await Future.wait([first, second]);
 
         verify(
           client.setRoomStateWithKey(roomId, consentType, me, {
