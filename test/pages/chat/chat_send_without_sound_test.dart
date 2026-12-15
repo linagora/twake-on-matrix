@@ -495,19 +495,20 @@ void main() {
       content: const {},
     );
 
-    void deliver() => client.onEvent.add(
-      EventUpdate(
-        roomID: _roomId,
-        type: EventUpdateType.timeline,
-        content: {
-          'type': EventTypes.Message,
-          'event_id': r'$delivered',
-          'sender': _me,
-          'origin_server_ts': 0,
-          'content': {'msgtype': MessageTypes.Text, 'body': 'later'},
-        },
-      ),
-    );
+    void deliver({EventUpdateType type = EventUpdateType.timeline}) =>
+        client.onEvent.add(
+          EventUpdate(
+            roomID: _roomId,
+            type: type,
+            content: {
+              'type': EventTypes.Message,
+              'event_id': r'$delivered',
+              'sender': _me,
+              'origin_server_ts': 0,
+              'content': {'msgtype': MessageTypes.Text, 'body': 'later'},
+            },
+          ),
+        );
 
     testWidgets('is hidden while the room has no scheduled message', (
       tester,
@@ -659,6 +660,75 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(button, findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('reads once more, not once per message, after a burst during '
+        'a read', (tester) async {
+      scheduled
+        ..listGate = Completer<void>()
+        ..messages = [one];
+      await openChat(tester);
+
+      for (var i = 0; i < 5; i++) {
+        deliver();
+      }
+      await tester.pump();
+      expect(scheduled.calls, isEmpty);
+      scheduled.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, ['list $_roomId']);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('reads nothing more once the chat is gone during a read', (
+      tester,
+    ) async {
+      scheduled
+        ..listGate = Completer<void>()
+        ..messages = [one];
+      await openChat(tester);
+      deliver();
+      await tester.pump();
+
+      chatShown.value = false;
+      await tester.pumpAndSettle();
+      scheduled.listGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(scheduled.calls, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    for (final type in [EventUpdateType.state, EventUpdateType.history]) {
+      testWidgets('reads nothing on a ${type.name} update', (tester) async {
+        scheduled.messages = [one];
+        await openChat(tester);
+
+        deliver(type: type);
+        await tester.pumpAndSettle();
+
+        expect(scheduled.calls, isEmpty);
+        await leaveTheApp(tester);
+      });
+    }
+
+    testWidgets('opens nothing once the room is gone', (tester) async {
+      scheduled.messages = [one];
+      await openChat(tester);
+
+      chat(tester)
+        ..room = null
+        ..openScheduledMessages();
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byType(ScheduledMessagesView, skipOffstage: false),
+        findsNothing,
+      );
       await leaveTheApp(tester);
     });
 

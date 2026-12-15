@@ -6,12 +6,34 @@ import 'package:twake_chat/domain/scheduled_message/usecases/get_scheduled_messa
 part 'room_scheduled_messages_provider.g.dart';
 
 @riverpod
-Future<List<ScheduledMessage>> roomScheduledMessages(
-  Ref ref,
-  String roomId,
-) async {
-  final checkSupport = ref.watch(checkScheduledMessagesSupportUseCaseProvider);
-  final getMessages = ref.watch(getScheduledMessagesUseCaseProvider);
-  if (!await checkSupport.execute()) return const [];
-  return getMessages.execute(roomId);
+class RoomScheduledMessages extends _$RoomScheduledMessages {
+  bool _isReading = false;
+  bool _readsAgainAfterThisRead = false;
+
+  @override
+  Future<List<ScheduledMessage>> build(String roomId) async {
+    final checkSupport = ref.watch(
+      checkScheduledMessagesSupportUseCaseProvider,
+    );
+    final getMessages = ref.watch(getScheduledMessagesUseCaseProvider);
+    _isReading = true;
+    try {
+      if (!await checkSupport.execute()) return const [];
+      return await getMessages.execute(roomId);
+    } finally {
+      _isReading = false;
+      if (_readsAgainAfterThisRead && ref.mounted) {
+        _readsAgainAfterThisRead = false;
+        ref.invalidateSelf();
+      }
+    }
+  }
+
+  void readAgain() {
+    if (_isReading) {
+      _readsAgainAfterThisRead = true;
+      return;
+    }
+    ref.invalidateSelf();
+  }
 }

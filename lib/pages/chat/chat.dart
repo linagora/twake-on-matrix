@@ -2082,11 +2082,10 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void _readScheduledMessagesOnArrival(String roomId) {
-    if (!mounted) return;
     final scheduled = roomScheduledMessagesProvider(roomId);
     if (!ref.exists(scheduled)) return;
     if (ref.read(scheduled) case AsyncData(value: [])) return;
-    ref.invalidate(scheduled);
+    ref.read(scheduled.notifier).readAgain();
   }
 
   ScheduleMessageControllerProvider _scheduling(Room room) =>
