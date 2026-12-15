@@ -2102,11 +2102,7 @@ class ChatController extends ConsumerState<Chat>
       }
       await _removeScheduledDraft(room.id, text);
       if (!mounted) return;
-      if (sendController.text.trim() == text) {
-        _resetComposer();
-      } else if (replyEventNotifier.value == replyEvent) {
-        _updateReplyEvent();
-      }
+      _clearScheduledInput(text, replyEvent);
     } on ScheduledMessageException catch (error) {
       _showScheduleError(error);
       return;
@@ -2114,6 +2110,16 @@ class ChatController extends ConsumerState<Chat>
       if (mounted) schedulingNotifier.value = false;
     }
     TwakeSnackBar.show(context, L10n.of(context)!.messageScheduled);
+  }
+
+  void _clearScheduledInput(String text, Event? replyEvent) {
+    if (replyEventNotifier.value == replyEvent) _updateReplyEvent();
+    if (editEventNotifier.value != null) {
+      if (pendingText.trim() == text) setState(() => pendingText = '');
+    } else if (sendController.text.trim() == text) {
+      sendController.clear();
+      inputText.value = '';
+    }
   }
 
   Future<void> _removeScheduledDraft(String roomId, String text) async {
