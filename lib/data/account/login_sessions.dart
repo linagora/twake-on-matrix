@@ -30,6 +30,8 @@ class LoginSessions {
   /// to retry. Dropping them would leak the listener and lose the set-up.
   final List<LoginSession> _replaced = [];
 
+  Future<void>? _sessionCleanups;
+
   LoginHost get _host =>
       _attached ?? (throw StateError('The login host is not set yet'));
 
@@ -65,10 +67,20 @@ class LoginSessions {
     }
   }
 
+  void _queueSessionCleanups(LoginHost host) {
+    final previous = _sessionCleanups;
+    late final Future<void> queued;
+    queued = Future.wait([?previous, _retrySessionCleanupsInBackground(host)])
+        .then((_) {
+          if (identical(_sessionCleanups, queued)) _sessionCleanups = null;
+        });
+    _sessionCleanups = queued;
+  }
+
   Future<Client> loginClient() async {
     final host = _host;
     unawaited(_retryRemovalsInBackground(host));
-    unawaited(_retrySessionCleanupsInBackground(host));
+    _queueSessionCleanups(host);
     _forgetDisposed();
     final reusable = _reusableClient();
     if (reusable != null) return reusable;
@@ -125,6 +137,16 @@ class LoginSessions {
     Future<T> Function() login, {
     required String loginType,
   }) {
+    final cleanups = _sessionCleanups;
+    if (cleanups == null) return _trackNow(client, login, loginType);
+    return cleanups.then((_) => _trackNow(client, login, loginType));
+  }
+
+  Future<T> _trackNow<T>(
+    Client client,
+    Future<T> Function() login,
+    String loginType,
+  ) {
     final existing = _byId[client.clientName];
     if (existing != null && existing.isLive) {
       return existing.trackLogin(login, loginType: loginType);

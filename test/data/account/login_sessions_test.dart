@@ -232,6 +232,27 @@ void main() {
       expect(sessions.sessionOf('c1')!.state, LoginSessionState.disposed);
     });
 
+    test('a login waits for the cleanup retry of an earlier session', () async {
+      final client = await sessions.loginClient();
+      host.failing.addAll(['switchTo:c1', 'removeAccount:c1']);
+      host.logIn(client.clientName);
+      await pumpEventQueue();
+      host.failing.remove('removeAccount:c1');
+      final gate = host.gates['removeAccount:c1'] = Completer<void>();
+      final next = await sessions.loginClient();
+      final steps = <String>[];
+
+      final login = sessions.trackLogin(next, () async {
+        steps.add('login');
+      }, loginType: LoginType.mLoginPassword);
+      await pumpEventQueue();
+      expect(steps, isEmpty);
+
+      gate.complete();
+      await login;
+      expect(steps, ['login']);
+    });
+
     test('a cleanup that fails again does not stop the login', () async {
       final client = await sessions.loginClient();
       host.failing.addAll(['switchTo:c1', 'removeAccount:c1']);
