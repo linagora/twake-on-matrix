@@ -41,6 +41,7 @@ Future<void> _pump(WidgetTester tester, List<RoomMeeting> meetings) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         roomMeetingsRepositoryProvider.overrideWithValue(
           _FakeRepository(meetings),
