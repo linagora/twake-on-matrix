@@ -265,6 +265,7 @@ class _ChatListAvatar extends StatelessWidget {
   final VoidCallback? onTap;
 
   AvatarKindBadge? get _badge {
+    if (room.isVoiceRoom) return AvatarKindBadge.voice;
     if (room.isDirectChat) return null;
     if (room.isSpace) return AvatarKindBadge.space;
     if (room.isFeed) return AvatarKindBadge.broadcast;

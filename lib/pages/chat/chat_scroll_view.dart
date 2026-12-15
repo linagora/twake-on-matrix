@@ -112,11 +112,7 @@ class _ChatScrollViewState extends State<ChatScrollView> {
       // New events arrived but we're not auto-scrolling (e.g. message from
       // others). Snapshot whether we're at the bottom NOW (before layout adds
       // the new message and grows maxScrollExtent), then act after layout.
-      final wasAtBottom =
-          controller.scrollController.hasClients &&
-          (controller.scrollController.position.maxScrollExtent -
-                  controller.scrollController.position.pixels) <=
-              2.0;
+      final wasAtBottom = _isAtBottom;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         if (!controller.scrollController.hasClients) return;
@@ -144,6 +140,17 @@ class _ChatScrollViewState extends State<ChatScrollView> {
       );
       controller.showScrollDownButtonNotifier.value = false;
     });
+  }
+
+  bool get _isAtBottom =>
+      controller.scrollController.hasClients &&
+      (controller.scrollController.position.maxScrollExtent -
+              controller.scrollController.position.pixels) <=
+          2.0;
+
+  bool _keepPinnedWhenContentGrows(SizeChangedLayoutNotification _) {
+    if (_isAtBottom) _scrollToBottom();
+    return false;
   }
 
   void _dropItemDelegates() {
@@ -179,7 +186,7 @@ class _ChatScrollViewState extends State<ChatScrollView> {
       horizontal: horizontalPadding,
     );
 
-    return InViewNotifierCustomScrollView(
+    final scrollView = InViewNotifierCustomScrollView(
       isInViewPortCondition: controller.isInViewPortCondition,
       center: centerKey,
       anchor: 1,
@@ -292,6 +299,10 @@ class _ChatScrollViewState extends State<ChatScrollView> {
           ),
         ),
       ],
+    );
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: _keepPinnedWhenContentGrows,
+      child: scrollView,
     );
   }
 }

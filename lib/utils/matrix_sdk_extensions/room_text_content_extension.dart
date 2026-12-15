@@ -1,8 +1,7 @@
-import 'package:html_unescape/html_unescape.dart';
 import 'package:matrix/matrix.dart';
-// ignore: implementation_imports
-import 'package:matrix/src/utils/markdown.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/voip/video_call_helper.dart';
 
 const String silentContentKey = 'app.twake.chat.silent';
@@ -15,6 +14,7 @@ extension EventCustomContentExtension on Event {
     'formatted_body',
     VideoCallHelper.callUrlKey,
     CallEventTypes.callThreadKey,
+    BotCommandPolicy.contentKey,
   };
 
   static const List<String> _textNamespaces = ['m.', 'org.matrix.msc1767.'];
@@ -39,58 +39,39 @@ extension RoomTextContentExtension on Room {
     return client.commands.containsKey(name);
   }
 
-  Future<String?> sendTextEventWithContent(
+  // Room.sendTextEvent without commands, with the app's markdown.
+  Future<String?> sendMarkdownTextEvent(
     String message, {
-    required Map<String, Object?> extraContent,
-    required bool parseCommands,
+    Map<String, Object?> extraContent = const {},
+    String? txid,
     Event? inReplyTo,
     String? editEventId,
     String? threadRootEventId,
     String? threadLastEventId,
-  }) {
-    if (parseCommands || extraContent.isEmpty) {
-      return sendTextEvent(
+  }) => sendEvent(
+    {
+      ...extraContent,
+      ...getEventContentFromMsgText(message: message),
+      'm.mentions': ?_mentionsOf(
         message,
-        inReplyTo: inReplyTo,
-        editEventId: editEventId,
-        parseCommands: parseCommands,
-        threadRootEventId: threadRootEventId,
-        threadLastEventId: threadLastEventId,
-      );
-    }
-    return sendEvent(
-      {...extraContent, ..._textContentOf(message, inReplyTo)},
-      inReplyTo: inReplyTo,
-      editEventId: editEventId,
-      threadRootEventId: threadRootEventId,
-      threadLastEventId: threadLastEventId,
-    );
-  }
+        inReplyTo,
+        extraContent
+            .tryGetMap<String, Object?>('m.mentions')
+            ?.tryGetList<String>('user_ids'),
+      ),
+    },
+    txid: txid,
+    inReplyTo: inReplyTo,
+    editEventId: editEventId,
+    threadRootEventId: threadRootEventId,
+    threadLastEventId: threadLastEventId,
+  );
 
-  Map<String, Object?> _textContentOf(String message, Event? inReplyTo) {
-    final Map<String, Object>? mentions = _mentionsOf(message, inReplyTo);
-    final String html = markdown(
-      message,
-      getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
-      getMention: getMention,
-      convertLinebreaks: client.convertLinebreaksInFormatting,
-      enableLatex: client.enableLatexMarkdown,
-    );
-    final bool isFormatted =
-        HtmlUnescape().convert(html.replaceAll(RegExp(r'<br />\n?'), '\n')) !=
-        message;
-    return {
-      'msgtype': MessageTypes.Text,
-      'body': message,
-      'm.mentions': ?mentions,
-      if (isFormatted) ...{
-        'format': 'org.matrix.custom.html',
-        'formatted_body': html,
-      },
-    };
-  }
-
-  Map<String, Object>? _mentionsOf(String message, Event? inReplyTo) {
+  Map<String, Object>? _mentionsOf(
+    String message,
+    Event? inReplyTo,
+    List<String>? alsoMentioned,
+  ) {
     final List<String> tokens = [
       for (final String text in message.split('@').skip(1))
         text.startsWith('[')
@@ -109,6 +90,9 @@ extension RoomTextContentExtension on Room {
             .toList()
           ..remove(client.userID);
     if (inReplyTo != null) userIds.add(inReplyTo.senderId);
+    for (final String userId in alsoMentioned ?? const []) {
+      if (!userIds.contains(userId)) userIds.add(userId);
+    }
     if (!mentionsRoom && userIds.isEmpty) return null;
     return {
       if (mentionsRoom) 'room': true,

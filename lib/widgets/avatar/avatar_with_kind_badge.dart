@@ -5,7 +5,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 
-enum AvatarKindBadge { people, public, broadcast, space }
+enum AvatarKindBadge { people, public, broadcast, space, voice }
 
 /// Figma "Avatar icon md (56)": the badge sits in a notch cut out of the avatar.
 class AvatarWithKindBadge extends StatelessWidget {
@@ -15,6 +15,7 @@ class AvatarWithKindBadge extends StatelessWidget {
     this.mxContent,
     this.name,
     this.size = AvatarStyle.defaultSize,
+    this.fontSize = AvatarStyle.defaultFontSize,
     this.onTap,
     this.keepAlive = false,
   });
@@ -29,6 +30,7 @@ class AvatarWithKindBadge extends StatelessWidget {
   final Uri? mxContent;
   final String? name;
   final double size;
+  final double fontSize;
   final VoidCallback? onTap;
   final bool keepAlive;
 
@@ -49,6 +51,7 @@ class AvatarWithKindBadge extends StatelessWidget {
               mxContent: mxContent,
               name: name,
               size: size,
+              fontSize: fontSize,
               onTap: onTap,
               keepAlive: keepAlive,
             ),
@@ -72,6 +75,7 @@ class AvatarWithKindBadge extends StatelessWidget {
     AvatarKindBadge.public => l10n.roomKindPublic,
     AvatarKindBadge.broadcast => l10n.roomKindBroadcast,
     AvatarKindBadge.space => l10n.roomKindSpace,
+    AvatarKindBadge.voice => l10n.roomKindVoice,
   };
 }
 
@@ -93,11 +97,11 @@ class _BadgeIcon extends StatelessWidget {
       AvatarKindBadge.people => Assets.images.icAvatarBadgePeople.path,
       AvatarKindBadge.public => Assets.images.icAvatarBadgePublic.path,
       AvatarKindBadge.broadcast => Assets.images.icAvatarBadgeBroadcast.path,
-      AvatarKindBadge.space => null,
+      AvatarKindBadge.space || AvatarKindBadge.voice => null,
     };
     if (assetPath == null) {
       return Icon(
-        Icons.view_in_ar,
+        badge == AvatarKindBadge.voice ? Icons.headset_mic : Icons.view_in_ar,
         semanticLabel: label,
         size: size,
         color: color,

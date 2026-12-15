@@ -46,6 +46,7 @@ import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart'
 import 'package:twake_chat/domain/account/usecases/create_account_candidate_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/prune_pending_push_removals_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/retryable_push_removals_usecase.provider.dart';
+import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.provider.dart';
 import 'package:twake_chat/data/account/repositories/account_repository_impl.provider.dart';
 import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
 import 'package:twake_chat/providers/account_switch_coordinator.dart';
@@ -72,7 +73,9 @@ import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/account/quiet_logouts.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_homeserver_summary_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stored_homeserver_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
@@ -693,6 +696,13 @@ class MatrixState extends ConsumerState<Matrix>
         }
       }).cancel,
     );
+    unawaited(
+      currentClient
+          .resumePendingSends(ref.read(roomSendQueueServiceProvider))
+          .catchError(
+            (Object e, StackTrace s) => _report(e, s, 'pending sends of $name'),
+          ),
+    );
     if (PlatformInfos.isLinux || PlatformInfos.isMacOS) {
       Future<void> initDesktopNotifications() async {
         // Cancelled (a rollback, a logout) before this ran: set nothing up.
@@ -833,9 +843,38 @@ class MatrixState extends ConsumerState<Matrix>
   // Accounts the server ended whose toast is not shown yet.
   final Set<String> _unannouncedServerEnds = {};
 
+  // Accounts whose token the SDK is refreshing after a soft logout.
+  final Set<String> _refreshingTokens = {};
+
+  Future<bool> _canRefreshToken(Client client) async {
+    try {
+      return await ref
+          .read(accountClientDataSourceProvider)
+          .canRefreshToken(client);
+    } catch (e, s) {
+      _report(e, s, 'refresh token of ${client.clientName}');
+      return false;
+    }
+  }
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final name = client.clientName;
+    if (state == LoginState.loggedIn && _refreshingTokens.remove(name)) {
+      if (ref.read(activeMatrixClientProvider) == client) {
+        setUpAuthorization(client);
+      }
+      return;
+    }
+    if (state == LoginState.loggedOut) _refreshingTokens.remove(name);
+    // The SDK refreshes the token: `loggedIn` follows, or `loggedOut` once it
+    // clears the session. Without a refresh token it never clears it.
+    if (state == LoginState.softLoggedOut) {
+      _refreshingTokens.add(name);
+      if (await _canRefreshToken(client)) return;
+      _refreshingTokens.remove(name);
+    }
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
-    // The app leaves the account on a soft logout, refused token included.
+    // A soft logout here cannot be refreshed: the app leaves the account.
     final endedOnServer =
         state == LoginState.softLoggedOut ||
         (clearedByServer && state == LoginState.loggedOut);
@@ -999,9 +1038,12 @@ class MatrixState extends ConsumerState<Matrix>
     if (!mounted) return;
     if (_lastLogoutStarted) return;
     _unannouncedServerEnds.remove(loggedOut.clientName);
+    // The update gate removes the navigator: no toast, the rest goes on.
+    final routerContext = TwakeApp.routerKey.currentContext;
+    if (routerContext == null) return;
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
-      TwakeApp.routerKey.currentContext!,
+      routerContext,
       !endedOnServer
           ? l10n.oneClientLoggedOut
           : account == null

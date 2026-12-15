@@ -545,6 +545,7 @@ class ChatInputRow extends StatelessWidget {
       ),
       onChanged: controller.onInputBarChanged,
       onPasteImages: controller.onPasteImages,
+      loadBotCommands: controller.loadBotCommands,
     );
   }
 }

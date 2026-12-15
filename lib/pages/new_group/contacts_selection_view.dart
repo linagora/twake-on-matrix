@@ -107,7 +107,8 @@ class ContactsSelectionView extends StatelessWidget {
                             .contactsList
                             .any((c) => c.matrixId == matrixId),
                         isDisabled: controller.disabledContactIds.contains,
-                        onTap: (contact) => _toggle(context, contact),
+                        isBanned: _isBanned,
+                        onTap: (contact) => _onPersonTap(context, contact),
                       ),
                     ),
                   ] else ...[
@@ -148,6 +149,17 @@ class ContactsSelectionView extends StatelessWidget {
     );
 
     return ScaffoldMessenger(child: child);
+  }
+
+  bool _isBanned(String matrixId) =>
+      bannedHighlight && !room.canSelectToInvite(matrixId);
+
+  void _onPersonTap(BuildContext context, PresentationContact contact) {
+    if (_isBanned(contact.matrixId!)) {
+      TwakeSnackBar.show(context, L10n.of(context)!.cannotInviteBannedMember);
+      return;
+    }
+    _toggle(context, contact);
   }
 
   void _toggle(BuildContext context, PresentationContact contact) {
@@ -473,7 +485,7 @@ class ContactsSelectionView extends StatelessWidget {
         itemBuilder: (context, index) {
           final contact = people[index];
           final matrixId = contact.matrixId!;
-          final banned = bannedHighlight && !room.canSelectToInvite(matrixId);
+          final banned = _isBanned(matrixId);
           final row = PersonPickerRow(
             person: Person(
               matrixId: matrixId,
@@ -484,7 +496,7 @@ class ContactsSelectionView extends StatelessWidget {
             ),
             enabled: !controller.disabledContactIds.contains(matrixId),
             onTap: () {
-              if (bannedHighlight && !room.canSelectToInvite(matrixId)) {
+              if (_isBanned(matrixId)) {
                 TwakeSnackBar.show(
                   context,
                   L10n.of(context)!.cannotInviteBannedMember,

@@ -42,4 +42,7 @@ class FaultInjectingAccountDataSource implements AccountClientDataSource {
   @override
   Future<void> disposeAndDeleteStorage(Client client) =>
       _inner.disposeAndDeleteStorage(client);
+
+  @override
+  Future<bool> canRefreshToken(Client client) => _inner.canRefreshToken(client);
 }

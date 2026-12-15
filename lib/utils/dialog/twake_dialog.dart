@@ -5,20 +5,19 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/bootstrap/init_client_dialog.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/utils/dialog/loading_dialog_result.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 
 class TwakeDialog {
-  static const double maxWidthLoadingDialogWeb = 448;
-
   static const double lottieSizeWeb = 80;
 
   static const double lottieSizeMobile = 48;
@@ -70,12 +69,15 @@ class TwakeDialog {
     );
   }
 
-  static void showLoadingDialog(BuildContext context) {
-    showGeneralDialog(
+  static Route<void> showLoadingDialog(
+    BuildContext context, {
+    ValueListenable<String?>? title,
+  }) {
+    final route = RawDialogRoute<void>(
       barrierColor: Theme.of(
         context,
       ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
-      useRootNavigator: PlatformInfos.isDesktop,
+      barrierDismissible: false,
       transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
         return FadeTransition(
@@ -89,15 +91,27 @@ class TwakeDialog {
               lottieSize: PlatformInfos.isDesktop
                   ? lottieSizeWeb
                   : lottieSizeMobile,
+              title: title,
             ),
           ),
         );
       },
-      context: context,
       pageBuilder: (c, a1, a2) {
         return const SizedBox();
       },
     );
+    Navigator.of(context, rootNavigator: PlatformInfos.isDesktop).push(route);
+    return route;
+  }
+
+  static void _closeLoadingDialog(Route<void> route) {
+    final navigator = route.navigator;
+    if (!route.isActive || navigator == null) return;
+    if (route.isCurrent) {
+      navigator.pop();
+    } else {
+      navigator.removeRoute(route);
+    }
   }
 
   static Future<LoadingDialogResult<T>> showFutureLoadingDialogFullScreen<T>({
@@ -114,24 +128,14 @@ class TwakeDialog {
       );
     }
 
-    // The package's error page shows the raw exception, so it never gets one.
-    Future<LoadingDialogResult<T>> capture() async {
-      try {
-        return LoadingDialogResult<T>(result: await future());
-      } catch (e, s) {
-        return LoadingDialogResult<T>(error: e, stackTrace: s);
-      }
-    }
-
-    final dialog = PlatformInfos.isDesktop
-        ? await _dialogFullScreenWeb(future: capture, context: twakeContext)
-        : await _dialogFullScreenMobile(future: capture, context: twakeContext);
-    final outcome = dialog.result;
-    if (outcome == null) {
-      return LoadingDialogResult<T>(
-        error: dialog.error,
-        stackTrace: dialog.stackTrace,
-      );
+    final dialog = showLoadingDialog(twakeContext);
+    LoadingDialogResult<T> outcome;
+    try {
+      outcome = LoadingDialogResult<T>(result: await future());
+    } catch (e, s) {
+      outcome = LoadingDialogResult<T>(error: e, stackTrace: s);
+    } finally {
+      _closeLoadingDialog(dialog);
     }
     final error = outcome.error;
     final errorContext = TwakeApp.routerKey.currentContext;
@@ -143,50 +147,6 @@ class TwakeDialog {
       );
     }
     return outcome;
-  }
-
-  static Future<LoadingDialogResult<T>> _dialogFullScreenWeb<T>({
-    required Future<T> Function() future,
-    required BuildContext context,
-  }) async {
-    return await showFutureLoadingDialog(
-      context: context,
-      future: future,
-      loadingIcon: LottieBuilder.asset(
-        Assets.twakeLoading.path,
-        width: lottieSizeWeb,
-        height: lottieSizeWeb,
-      ),
-      barrierColor: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
-      loadingTitle: L10n.of(context)!.loading,
-      loadingTitleStyle: Theme.of(context).textTheme.titleLarge,
-      maxWidth: maxWidthLoadingDialogWeb,
-      errorTitle: L10n.of(context)!.errorDialogTitle,
-    );
-  }
-
-  static Future<LoadingDialogResult<T>> _dialogFullScreenMobile<T>({
-    required Future<T> Function() future,
-    required BuildContext context,
-  }) async {
-    return await showFutureLoadingDialog(
-      context: context,
-      future: future,
-      maxWidth: double.infinity,
-      loadingIcon: LottieBuilder.asset(
-        Assets.twakeLoading.path,
-        width: lottieSizeMobile,
-        height: lottieSizeMobile,
-      ),
-      barrierColor: Theme.of(
-        context,
-      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
-      loadingTitle: L10n.of(context)!.loading,
-      loadingTitleStyle: Theme.of(context).textTheme.titleMedium,
-      errorTitle: L10n.of(context)!.errorDialogTitle,
-    );
   }
 
   /// Shows the dialog that runs [future]; its result is what the dialog is
@@ -238,7 +198,9 @@ class TwakeDialog {
 class ProgressDialog extends StatelessWidget {
   final double lottieSize;
 
-  const ProgressDialog({super.key, required this.lottieSize});
+  final ValueListenable<String?>? title;
+
+  const ProgressDialog({super.key, required this.lottieSize, this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -253,17 +215,25 @@ class ProgressDialog extends StatelessWidget {
             height: lottieSize,
           ),
           const SizedBox(height: 24),
-          Text(
-            L10n.of(context)!.loading,
-            style: PlatformInfos.isDesktop
-                ? Theme.of(context).textTheme.titleLarge
-                : Theme.of(context).textTheme.titleMedium,
-            overflow: TextOverflow.ellipsis,
-          ),
+          if (title case final title?)
+            ValueListenableBuilder<String?>(
+              valueListenable: title,
+              builder: (context, value, _) => _title(context, value),
+            )
+          else
+            _title(context, null),
         ],
       ),
     );
   }
+
+  Widget _title(BuildContext context, String? value) => Text(
+    value ?? L10n.of(context)!.loading,
+    style: PlatformInfos.isDesktop
+        ? Theme.of(context).textTheme.titleLarge
+        : Theme.of(context).textTheme.titleMedium,
+    overflow: TextOverflow.ellipsis,
+  );
 }
 
 enum ConfirmResult { ok, cancel }

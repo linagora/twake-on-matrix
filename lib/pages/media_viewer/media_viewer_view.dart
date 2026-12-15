@@ -21,14 +21,22 @@ class MediaViewerView extends StatelessWidget {
     final pageView = PageView.builder(
       controller: controller.pageController,
       physics: controller.scrollPhysics,
-      onPageChanged: (value) {
-        controller.currentPage.value = value;
-      },
+      onPageChanged: controller.onPageChanged,
       itemCount: controller.mediaEvents.length,
+      // Newer photos are added in front, so a page has to follow its event.
+      findChildIndexCallback: (key) {
+        final eventId = (key as ValueKey<String>).value;
+        final index = controller.mediaEvents.indexWhere(
+          (event) => event.eventId == eventId,
+        );
+        return index < 0 ? null : index;
+      },
       itemBuilder: (context, index) {
         final event = controller.mediaEvents[index];
+        final key = ValueKey(event.eventId);
         if (event.messageType == MessageTypes.Image) {
           return ImageViewer(
+            key: key,
             event: event,
             showAppBar: false,
             onZoomChanged: controller.onImageZoomChanged,
@@ -36,14 +44,14 @@ class MediaViewerView extends StatelessWidget {
         }
 
         if (event.messageType == MessageTypes.Video) {
-          return DownloadVideoWidget(event: event, showAppBar: false);
+          return DownloadVideoWidget(key: key, event: event, showAppBar: false);
         }
 
         if (event.type == EventTypes.Encrypted) {
-          return Center(child: Text(L10n.of(context)!.encrypted));
+          return Center(key: key, child: Text(L10n.of(context)!.encrypted));
         }
 
-        return const SizedBox();
+        return SizedBox(key: key);
       },
     );
 
@@ -92,6 +100,7 @@ class MediaViewerView extends StatelessWidget {
       child: SizedBox(
         height: 46,
         child: ListView.separated(
+          controller: controller.thumbnailController,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           scrollDirection: Axis.horizontal,
           itemCount: controller.mediaEvents.length,

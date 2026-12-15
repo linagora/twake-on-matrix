@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
@@ -128,9 +129,12 @@ class _IncomingCallScreenState extends ConsumerState<IncomingCallScreen> {
     // The call leaves the lock screen: under it are the chats.
     if (PlatformInfos.isAndroid && !await AndroidCallScreen.unlock()) return;
     if (_isClosing || !mounted) return;
+    // The update gate covers the app: the call would run out of sight.
+    if (ref.read(forcedStoreUpdateProvider).value != null) return _close();
     _isClosing = true;
     ref.read(incomingCallControllerProvider.notifier).answerRing(_ring);
     final call = CallScreen.route(
+      context,
       roomId: _ring.room.id,
       title: _ring.roomName ?? _ring.room.id,
     );

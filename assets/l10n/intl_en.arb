@@ -1698,6 +1698,18 @@
       "senderName": {}
     }
   },
+  "startedACallIn": "{senderName} started a call in {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
   "status": "Status",
   "@status": {
     "type": "text",
@@ -2917,6 +2929,11 @@
   },
   "roomKindPeople": "Group",
   "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
     "type": "text",
     "placeholders": {}
   },
@@ -4426,6 +4443,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "pollFinalResults": "Final results",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "This poll has ended",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
   "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
   "@pollVoteCount": {
     "type": "text",
@@ -4552,6 +4579,18 @@
     "type": "text",
     "placeholders": {}
   },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deleteGroupFailed": "Failed to delete the group.",
   "@deleteGroupFailed": {
     "type": "text",
@@ -4584,8 +4623,74 @@
     "type": "text",
     "placeholders": {}
   },
+  "forceUpdateTitle": "Update required",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Version {version} of Twake Chat is available. Update the app to keep using it.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Update",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
   "mobileNotifications": "Mobile notifications",
   "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Join",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "See in your Calendar",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "{zone} time ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Not sent · refused by the server",
+  "@notSentRefusedByServer": {
     "type": "text",
     "placeholders": {}
   }
