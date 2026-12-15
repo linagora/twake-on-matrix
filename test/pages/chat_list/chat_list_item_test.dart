@@ -805,6 +805,18 @@ void main() {
 
       expect(shownBadge(tester), AvatarKindBadge.voice);
     });
+
+    testWidgets('build_whenVoiceRoomMarkedAsDirectChat_showsVoiceBadge', (
+      tester,
+    ) async {
+      final room = buildRoom(name: 'Team');
+      makeFeed(room, type: 'app.twake.chat.voice_room');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.voice);
+    });
   });
 
   group('file preview', () {
