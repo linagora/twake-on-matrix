@@ -6,6 +6,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_messages_clock_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_day_list.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 class ScheduledMessagesView extends ConsumerWidget {
@@ -26,13 +27,10 @@ class ScheduledMessagesView extends ConsumerWidget {
     final messages = ref.watch(roomScheduledMessagesProvider(roomId));
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
-      appBar: AppBar(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
+      appBar: TwakeAppBar(
+        context: context,
+        title: l10n.scheduledMessages,
         centerTitle: true,
-        title: Text(
-          l10n.scheduledMessages,
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
         leading: TwakeIconButton(
           tooltip: l10n.back,
           icon: Icons.arrow_back_ios,

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import 'scheduled_messages_view_harness.dart';
@@ -17,6 +18,15 @@ void main() {
     source = FakeScheduledMessageSource();
   });
   tearDown(() => getIt.reset());
+
+  testWidgets('shows its title in the Twake app bar', (tester) async {
+    await pumpView(tester, source);
+
+    expect(
+      find.widgetWithText(TwakeAppBar, 'Scheduled messages'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('shows that it is loading', (tester) async {
     source.listGate = Completer<void>();
