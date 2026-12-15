@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 
 import '../../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
@@ -39,5 +40,44 @@ void main() {
 
     expect(source.calls, ['cancel a', 'list $_roomId']);
     expect(container.read(busy), isFalse);
+  });
+
+  test('a failed read of the list after a done action keeps the action '
+      'done', () async {
+    final source = FakeScheduledMessageSource()
+      ..messages = [message]
+      ..listError = const ScheduledMessagesUnsupported();
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+    );
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    container.listen(busy, (_, _) {});
+
+    await container.read(busy.notifier).cancel(message);
+
+    expect(source.calls, ['cancel a', 'list $_roomId']);
+    expect(source.messages, isEmpty);
+    expect(container.read(busy), isFalse);
+  });
+
+  test('an action that ends after the container is gone throws '
+      'nothing', () async {
+    final source = FakeScheduledMessageSource()
+      ..messages = [message]
+      ..actionGate = Completer<void>();
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+    );
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    container.listen(busy, (_, _) {});
+
+    final action = container.read(busy.notifier).cancel(message);
+    container.dispose();
+    source.actionGate!.complete();
+
+    await expectLater(action, completes);
+    expect(source.calls, ['cancel a']);
   });
 }
