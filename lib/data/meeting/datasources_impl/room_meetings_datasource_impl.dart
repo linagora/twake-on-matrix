@@ -8,28 +8,36 @@ import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_meeting_links_extension.dart';
 
 class RoomMeetingsDatasourceImpl implements RoomMeetingsRepository {
-  const RoomMeetingsDatasourceImpl(this._client);
+  const RoomMeetingsDatasourceImpl(
+    this._client, {
+    DateTime Function() clock = DateTime.now,
+  }) : _clock = clock;
 
   final Client? _client;
+  final DateTime Function() _clock;
 
   @override
   Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) {
     final client = _client;
     if (client == null) return const Stream.empty();
-    return _RoomMeetingsWatch(client, roomId).stream;
+    return _RoomMeetingsWatch(client, roomId, _clock).stream;
   }
 }
 
 class _RoomMeetingsWatch {
-  _RoomMeetingsWatch(this._client, this._roomId);
+  _RoomMeetingsWatch(this._client, this._roomId, this._clock);
 
   final Client _client;
   final String _roomId;
+  final DateTime Function() _clock;
 
   static const _lookupsAtOnce = 10;
+  static const _retryDelay = Duration(seconds: 30);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _firstSentCards = <String, Meeting>{};
+  final _firstSentCards = <String, Meeting?>{};
+  final _undecrypted = <String, Event>{};
+  final _retryAt = <String, DateTime>{};
   final _redacted = <String>{};
   late final StreamController<List<RoomMeeting>> _out = StreamController(
     onListen: () => unawaited(_start()),
@@ -157,19 +165,39 @@ class _RoomMeetingsWatch {
 
   Future<Meeting?> _firstSent(Room room, Object? eventId) async {
     if (eventId is! String || _redacted.contains(eventId)) return null;
-    final known = _firstSentCards[eventId];
-    if (known != null) return known;
+    if (_firstSentCards.containsKey(eventId)) return _firstSentCards[eventId];
+    final stored = _undecrypted[eventId] ?? await _lookUp(room, eventId);
+    if (stored == null) return null;
+    final event = await stored.decryptedBy(_client);
+    if (_redacted.contains(eventId)) return null;
+    if (event.type == EventTypes.Encrypted) {
+      _undecrypted[eventId] = stored;
+      return null;
+    }
+    _undecrypted.remove(eventId);
+    return _firstSentCards[eventId] = _cardOf(event);
+  }
+
+  Future<Event?> _lookUp(Room room, String eventId) async {
+    final retryAt = _retryAt[eventId];
+    if (retryAt != null && _clock().isBefore(retryAt)) return null;
     try {
-      final stored = await room.getEventById(eventId);
-      final event = await stored?.decryptedBy(_client);
-      final card = event == null ? null : _cardOf(event);
-      if (card == null || _redacted.contains(eventId)) return null;
-      return _firstSentCards[eventId] = card;
+      final event = await room.getEventById(eventId);
+      if (event == null) _retryLater(eventId, _retryDelay);
+      return event;
     } on Exception catch (e, s) {
-      Logs().w('RoomMeetingsDatasourceImpl::_firstSent()', e, s);
+      Logs().w('RoomMeetingsDatasourceImpl::_lookUp()', e, s);
+      final serverDelay = e is MatrixException ? e.retryAfterMs : null;
+      _retryLater(
+        eventId,
+        serverDelay == null ? _retryDelay : Duration(milliseconds: serverDelay),
+      );
       return null;
     }
   }
+
+  void _retryLater(String eventId, Duration delay) =>
+      _retryAt[eventId] = _clock().add(delay);
 
   Meeting? _cardOf(Event event) => _isFirstSentText(event)
       ? Meeting.fromContent(event.content[Meeting.contentKey])
