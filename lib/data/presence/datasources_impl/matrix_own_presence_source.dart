@@ -7,6 +7,7 @@ import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
 import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
+import 'package:twake_chat/utils/offline_failure.dart';
 
 enum _PublishedField { on, off, unsupported, unknown }
 
@@ -139,12 +140,20 @@ class MatrixOwnPresenceSource
 
   void _logPresenceFailure(int attempt, Exception e) {
     const title = 'Failed to publish the presence of Do not disturb';
-    if (attempt == 1) {
+    if (attempt == 1 && !_isExpectedFailure(e)) {
       Logs().e(title, e);
     } else {
       Logs().w(title, e);
     }
   }
+
+  bool _isExpectedFailure(Exception e) => switch (e) {
+    MatrixException(
+      error: MatrixError.M_UNKNOWN_TOKEN || MatrixError.M_LIMIT_EXCEEDED,
+    ) =>
+      true,
+    _ => isOfflineFailure(e),
+  };
 
   Duration _retryDelay(int attempt, int? retryAfterMs) {
     if (retryAfterMs != null) {

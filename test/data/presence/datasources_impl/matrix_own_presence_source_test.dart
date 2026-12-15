@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
@@ -639,15 +640,15 @@ void main() {
       });
     }
 
-    test('logs the first failed presence write as an error, '
+    test('logs the first unexpected failed presence write as an error, '
         'the retries as warnings', () {
       fakeAsync((async) {
         final datasource = MatrixOwnPresenceSource(client, random: _NoJitter());
         client.allPushNotificationsMuted = true;
         client.presenceWriteErrors.addAll([
-          Exception('no network'),
-          Exception('no network'),
-          Exception('no network'),
+          Exception('server bug'),
+          Exception('server bug'),
+          Exception('server bug'),
         ]);
         Logs().outputEvents.clear();
         unawaited(datasource.publishDoNotDisturb());
@@ -661,5 +662,31 @@ void main() {
         );
       });
     });
+
+    final expected = <String, Exception>{
+      ...causes,
+      'no connection': const SocketException('no route'),
+    };
+    for (final MapEntry(key: cause, value: error) in expected.entries) {
+      test('logs a presence write failing on $cause as a warning', () {
+        fakeAsync((async) {
+          final datasource = MatrixOwnPresenceSource(
+            client,
+            random: _NoJitter(),
+          );
+          client.allPushNotificationsMuted = true;
+          client.presenceWriteErrors.addAll([error, error, error]);
+          Logs().outputEvents.clear();
+          unawaited(datasource.publishDoNotDisturb());
+          async.elapse(const Duration(minutes: 1));
+
+          final levels = Logs().outputEvents
+              .where((event) => event.title.contains('presence'))
+              .map((event) => event.level);
+          expect(levels, isNotEmpty);
+          expect(levels, everyElement(Level.warning));
+        });
+      });
+    }
   });
 }
