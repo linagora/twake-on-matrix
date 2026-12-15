@@ -91,7 +91,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
               return const SizedBox.shrink();
             }
             final showsMention = showsMentionMarker(room);
-            return lastEvent.senderId == room.client.userID
+            return lastEvent.senderId == room.client.userID && !showsMention
                 ? SeenByRow(
                     eventStatus: lastEvent.status,
                     timelineOverlayMessage: false,
