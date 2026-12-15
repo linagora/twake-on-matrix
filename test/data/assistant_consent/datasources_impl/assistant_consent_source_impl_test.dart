@@ -701,12 +701,23 @@ void main() {
       expect(first.requests, isEmpty);
     });
 
-    test('a failed read of the stored states changes nothing', () async {
-      storedBeforeTheyWereImportant(() async => throw Exception('database'));
+    test('a failed read of the stored states changes nothing and logs a fixed '
+        'message without the exception', () async {
+      Logs().outputEvents.clear();
+      storedBeforeTheyWereImportant(
+        () async => throw Exception('no state for $roomId of $me'),
+      );
 
       await load();
 
       verifyNever(room.setState(any));
+      final logged = Logs().outputEvents.single;
+      expect(
+        logged.title,
+        'AssistantConsentSourceImpl::loadStoredConsent failed',
+      );
+      expect(logged.exception, isNull);
+      expect(logged.stackTrace, isNotNull);
     });
 
     test('an unknown room throws room not found', () async {

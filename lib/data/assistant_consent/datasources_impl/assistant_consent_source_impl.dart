@@ -88,8 +88,8 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
         }
         room.setState(event);
       }
-    } on Exception catch (e, s) {
-      Logs().w('AssistantConsentSourceImpl::loadStoredConsent', e, s);
+    } on Exception catch (_, s) {
+      Logs().w('AssistantConsentSourceImpl::loadStoredConsent failed', null, s);
     }
   }
 
