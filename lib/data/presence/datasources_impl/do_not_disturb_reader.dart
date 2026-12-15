@@ -109,9 +109,15 @@ class DoNotDisturbReader {
 
   Future<bool> _read(String userId) async {
     try {
-      final value = await _client
-          .getProfileField(userId, field)
-          .timeout(_readTimeout);
+      final Map<String, Object?> value;
+      try {
+        value = await _client
+            .getProfileField(userId, field)
+            .timeout(_readTimeout);
+      } on TypeError catch (e) {
+        Logs().w('Malformed Do not disturb reply', e);
+        return _lastKnown(userId);
+      }
       return _remember(userId, value[field] == true);
     } on MatrixException catch (e) {
       if (e.error == MatrixError.M_NOT_FOUND ||
@@ -131,9 +137,6 @@ class DoNotDisturbReader {
         }
       }
       Logs().w('Failed to read Do not disturb', e);
-      return _lastKnown(userId);
-    } on TypeError catch (e) {
-      Logs().w('Malformed Do not disturb reply', e);
       return _lastKnown(userId);
     } on Exception catch (e) {
       Logs().w('Failed to read Do not disturb', e);
