@@ -12,14 +12,13 @@ class RoomMeetingsPage extends ConsumerStatefulWidget {
 
   final String roomId;
 
-  static const shownCount = 3;
-
   @override
   ConsumerState<RoomMeetingsPage> createState() => _RoomMeetingsPageState();
 }
 
 class _RoomMeetingsPageState extends ConsumerState<RoomMeetingsPage> {
   static const _padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+  static const _shownCount = 3;
   static const _gap = 12.0;
 
   bool _seeAll = false;
@@ -34,10 +33,10 @@ class _RoomMeetingsPageState extends ConsumerState<RoomMeetingsPage> {
         (summary) => summary?.videoCallBaseUrl,
       ),
     );
-    final hasMore = meetings.length > RoomMeetingsPage.shownCount;
+    final hasMore = meetings.length > _shownCount;
     final shown = _seeAll || !hasMore
         ? meetings
-        : meetings.take(RoomMeetingsPage.shownCount).toList();
+        : meetings.take(_shownCount).toList();
 
     return ListView(
       padding: _padding,
