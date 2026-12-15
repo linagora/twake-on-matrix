@@ -59,28 +59,33 @@ class _RoomMeetingsWatch {
   var _reading = false;
   var _changedWhileReading = false;
   var _missingDetails = false;
+  ({Exception error, StackTrace at})? _failureOfRead;
 
   Stream<List<RoomMeeting>> get stream => _out.stream;
 
   Future<void> _start() async {
-    try {
-      final room = _client.getRoomById(_roomId);
-      await _load(room);
-      if (!_out.hasListener) return;
-      _listenForLinks();
-      _listenForRedactions();
-      _listenForLeave();
-      if (room != null) _listenForKeys(room);
-    } on Object catch (e, s) {
-      return _fail(e, s);
-    }
+    final room = _client.getRoomById(_roomId);
+    await _load(room);
+    if (!_out.hasListener) return;
+    _listenForLinks();
+    _listenForRedactions();
+    _listenForLeave();
+    if (room != null) _listenForKeys(room);
     await _refresh();
   }
 
-  void _fail(Object error, StackTrace stackTrace) {
-    Logs().e('RoomMeetingsDatasourceImpl::_fail()', error, stackTrace);
+  void _reportFailureOfRead() {
+    final failure = _failureOfRead;
+    _failureOfRead = null;
+    if (failure == null) return;
+    Logs().e('RoomMeetingsDatasourceImpl::_read()', failure.error, failure.at);
     if (_out.hasListener) {
-      _out.addError(RoomMeetingsReadException(error), stackTrace);
+      _out.addError(
+        failure.error is RoomMeetingsException
+            ? failure.error
+            : RoomMeetingsReadException(failure.error),
+        failure.at,
+      );
     }
   }
 
@@ -141,9 +146,8 @@ class _RoomMeetingsWatch {
         final meetings = await _read();
         _missingDetails = meetings.any((item) => item.meeting == null);
         if (_out.hasListener) _out.add(meetings);
+        _reportFailureOfRead();
       } while (_changedWhileReading && _out.hasListener);
-    } on Object catch (e, s) {
-      _fail(e, s);
     } finally {
       _reading = false;
     }
@@ -198,8 +202,8 @@ class _RoomMeetingsWatch {
             ? await _firstSent(room, content['event_id'])
             : Meeting.fromContent(content),
       );
-    } on Object catch (e, s) {
-      _fail(e, s);
+    } on Exception catch (e, s) {
+      _failureOfRead ??= (error: e, at: s);
       return RoomMeeting(id: id);
     }
   }
@@ -221,6 +225,7 @@ class _RoomMeetingsWatch {
 
   Future<Event?> _lookUp(Room room, String eventId) async {
     if (!_mayLookUp(eventId)) return _stored(room, eventId);
+    _ensureLoggedIn();
     try {
       final event = await room.getEventById(eventId);
       if (event == null) _lookUpFailed(eventId);
@@ -233,12 +238,17 @@ class _RoomMeetingsWatch {
   }
 
   Future<Event?> _stored(Room room, String eventId) async {
+    _ensureLoggedIn();
     try {
       return await _client.database.getEventById(eventId, room);
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_stored()', e, s);
       return null;
     }
+  }
+
+  void _ensureLoggedIn() {
+    if (!_client.isLogged()) throw const RoomMeetingsLoggedOutException();
   }
 
   bool _mayLookUp(String eventId) {
