@@ -6,7 +6,6 @@ import 'package:twake_chat/providers/active_user_id_provider.dart';
 
 part 'open_saved_messages_controller.g.dart';
 
-// One controller per screen, so a screen left below another one stays quiet.
 enum OpenSavedMessagesFrom { chatList, newChat }
 
 @riverpod

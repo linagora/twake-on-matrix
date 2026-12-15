@@ -85,35 +85,32 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   });
 
   @override
-  Future<String> createRoom({required String name}) => _guard(
-    'createRoom',
-    () async {
-      final client = _requireClient;
-      final avatarUrl = await _ownAvatarUrl(client);
-      final roomId = await client.createRoom(
-        preset: CreateRoomPreset.privateChat,
-        name: name,
-        creationContent: {_typeKey: roomType},
-        initialState: [
-          StateEvent(
-            type: EventTypes.Encryption,
-            content: {
-              'algorithm': Client.supportedGroupEncryptionAlgorithms.first,
-            },
-          ),
-          if (avatarUrl != null)
+  Future<String> createRoom({required String name}) =>
+      _guard('createRoom', () async {
+        final client = _requireClient;
+        final avatarUrl = await _ownAvatarUrl(client);
+        final roomId = await client.createRoom(
+          preset: CreateRoomPreset.privateChat,
+          name: name,
+          creationContent: {_typeKey: roomType},
+          initialState: [
             StateEvent(
-              type: EventTypes.RoomAvatar,
-              content: {'url': avatarUrl.toString()},
+              type: EventTypes.Encryption,
+              content: {
+                'algorithm': Client.supportedGroupEncryptionAlgorithms.first,
+              },
             ),
-        ],
-      );
-      if (client.getRoomById(roomId) != null) return roomId;
-      // Kept on timeout: another device may adopt it, the cleanup reclaims it.
-      await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
-      return roomId;
-    },
-  );
+            if (avatarUrl != null)
+              StateEvent(
+                type: EventTypes.RoomAvatar,
+                content: {'url': avatarUrl.toString()},
+              ),
+          ],
+        );
+        if (client.getRoomById(roomId) != null) return roomId;
+        await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
+        return roomId;
+      });
 
   @override
   Future<void> saveRoomId(String roomId) => _guard(

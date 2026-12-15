@@ -128,7 +128,6 @@ class ForwardScreenState extends ConsumerState<Forward> {
         !isSavedMessagesSelectedNotifier.value;
   }
 
-  // The list hides the Saved messages room, so its selection moves to that row.
   void _onSavedMessagesRoomChanged(String? roomId) {
     if (roomId == _roomMovedToSavedMessages) return;
     final previous = _roomMovedToSavedMessages;

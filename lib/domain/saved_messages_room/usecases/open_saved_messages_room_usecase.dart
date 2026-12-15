@@ -8,17 +8,6 @@ class OpenSavedMessagesRoomUseCase {
 
   final SavedMessagesRoomRepository _repository;
 
-  /// Returns the id of the user's notes room: the stored one, else the oldest
-  /// one held, else a new one. When the server cannot be read, only the synced
-  /// room is reused, nothing is created.
-  ///
-  /// Account data has no compare-and-swap, so the stored id is read from the
-  /// server again before and after the write: a room another device stored
-  /// meanwhile wins. The room created here is discarded only once another
-  /// stored room is read, since another device may already use it. Left
-  /// unused, the cleanup of a later opening reclaims it.
-  ///
-  /// Throws a `SavedMessagesRoomException`.
   Future<String> execute({required String name}) async {
     final String? stored;
     try {
