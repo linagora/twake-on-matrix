@@ -151,8 +151,10 @@ class _RoomMeetingsWatch {
       do {
         _changedWhileReading = false;
         final meetings = await _read();
-        _missingDetails = meetings.any((item) => item.meeting == null);
-        if (_out.hasListener) _out.add(meetings);
+        if (meetings != null) {
+          _missingDetails = meetings.any((item) => item.meeting == null);
+          if (_out.hasListener) _out.add(meetings);
+        }
         _reportFailureOfRead();
       } while (_changedWhileReading && _out.hasListener);
     } finally {
@@ -160,11 +162,13 @@ class _RoomMeetingsWatch {
     }
   }
 
-  Future<void> _load(Room? room) async {
+  Future<({Exception error, StackTrace at})?> _load(Room? room) async {
     try {
       await room?.postLoad();
+      return null;
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_load()', e, s);
+      return (error: e, at: s);
     }
   }
 
@@ -173,11 +177,15 @@ class _RoomMeetingsWatch {
     return room?.membership == Membership.join ? room : null;
   }
 
-  Future<List<RoomMeeting>> _read() async {
+  Future<List<RoomMeeting>?> _read() async {
     final room = _joinedRoom;
     if (room == null) return const [];
-    await _load(room);
+    final failureOfLoad = await _load(room);
     final links = room.meetingLinks.entries.toList();
+    if (failureOfLoad != null && links.isEmpty) {
+      _failureOfRead = failureOfLoad;
+      return null;
+    }
     final meetings = <RoomMeeting>[];
     for (
       var first = 0;
