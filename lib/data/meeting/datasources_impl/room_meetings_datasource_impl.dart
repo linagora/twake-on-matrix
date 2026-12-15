@@ -238,7 +238,6 @@ class _RoomMeetingsWatch {
   }
 
   Future<Event?> _stored(Room room, String eventId) async {
-    _ensureLoggedIn();
     try {
       return await _client.database.getEventById(eventId, room);
     } on Exception catch (e, s) {
