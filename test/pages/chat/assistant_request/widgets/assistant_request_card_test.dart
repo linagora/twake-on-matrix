@@ -131,6 +131,18 @@ void _test(
 }
 
 void main() {
+  _test('loads the stored consent of the room before watching it', (
+    harness,
+  ) async {
+    await harness.tester.pump();
+    verifyInOrder([
+      harness.source.mock.loadStoredConsent(
+        userId: _me,
+        roomId: '!dm:example.com',
+      ),
+      harness.source.mock.watchConsent(userId: _me, roomId: '!dm:example.com'),
+    ]);
+  });
   _showingTests();
   _answeringTests();
   _failureTests();

@@ -5,7 +5,11 @@ import 'package:mockito/mockito.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/space_child.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/domain/personalization/room_sections.dart';
+import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
+import 'package:twake_chat/domain/spaces/room_list_filter.dart';
 
 import '../../../fake_client.dart' show MockDatabase;
 import 'room_list_entry_mapper_test.mocks.dart';
@@ -499,6 +503,26 @@ void _assistantRequestTests() {
 
     test('adds nothing in an unencrypted room', () {
       expect(entriesOf([roomAsked(encrypted: false)]).single.mentionCount, 2);
+    });
+
+    test('a read room with a waiting request counts as unread: it shows in '
+        'the unread filter and the unread section', () {
+      final room = roomAsked(encrypted: true);
+      when(room.highlightCount).thenReturn(0);
+      final entries = entriesOf([room]);
+
+      expect(entries.single.isUnread, isTrue);
+      expect(
+        visibleEntries(
+          entries,
+          view: const RoomListFilter.builtin(BuiltinFolder.unread),
+        ),
+        entries,
+      );
+      expect(
+        roomSections(entries, RoomOrder.sections).single.kind,
+        RoomSectionKind.unread,
+      );
     });
 
     test('adds nothing without a request', () {

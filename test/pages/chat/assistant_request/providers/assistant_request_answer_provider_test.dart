@@ -25,6 +25,12 @@ class _HeldSource implements AssistantConsentSource {
   }) => const Stream.empty();
 
   @override
+  Future<void> loadStoredConsent({
+    required String userId,
+    required String roomId,
+  }) async {}
+
+  @override
   Future<void> saveAnswer({
     required String userId,
     required String roomId,

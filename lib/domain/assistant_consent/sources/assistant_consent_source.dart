@@ -6,6 +6,11 @@ abstract interface class AssistantConsentSource {
     required String roomId,
   });
 
+  Future<void> loadStoredConsent({
+    required String userId,
+    required String roomId,
+  });
+
   Future<void> saveAnswer({
     required String userId,
     required String roomId,

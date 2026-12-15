@@ -486,11 +486,14 @@ void main() {
     });
   });
 
-  group('watchConsent', () {
+  group('loadStoredConsent', () {
     void storedBeforeTheyWereImportant(Future<List<Event>> Function() stored) =>
         when(
           database.getUnimportantRoomEventStatesForRoom(any, room),
         ).thenAnswer((_) => stored());
+
+    Future<void> load({String roomId = roomId}) =>
+        source().loadStoredConsent(userId: me, roomId: roomId);
 
     setUp(() {
       when(room.setState(any)).thenAnswer(
@@ -503,28 +506,44 @@ void main() {
       );
     });
 
-    test(
-      'a request stored before its type was important is read once the watch '
-      'starts, and other stored states are left out',
-      () async {
-        final topic = state(EventTypes.RoomTopic, asker, {
-          'topic': 'old',
-        }, ts: 1000);
-        storedBeforeTheyWereImportant(() async => [request(), topic]);
+    test('a request stored before its type was important is put in the room, '
+        'and other stored states are left out', () async {
+      final topic = state(EventTypes.RoomTopic, asker, {
+        'topic': 'old',
+      }, ts: 1000);
+      storedBeforeTheyWereImportant(() async => [request(), topic]);
 
-        final first = await source()
-            .watchConsent(userId: me, roomId: roomId)
-            .first;
+      await load();
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
 
-        expect(first.requests.single.requesterId, asker);
-        expect(states[EventTypes.RoomTopic], isNull);
-      },
-    );
+      expect(first.requests.single.requesterId, asker);
+      expect(states[EventTypes.RoomTopic], isNull);
+    });
+
+    test('asks the database for every state except the important ones other '
+        'than the request and the answers', () async {
+      when(client.importantStateEvents).thenReturn({
+        EventTypes.RoomPowerLevels,
+        AssistantConsentContent.requestType,
+        consentType,
+      });
+
+      await load();
+
+      verify(
+        database.getUnimportantRoomEventStatesForRoom([
+          EventTypes.RoomPowerLevels,
+        ], room),
+      ).called(1);
+    });
 
     test('a state the room already holds wins over the stored one', () async {
       put(request(requested: false, ts: 4000));
       storedBeforeTheyWereImportant(() async => [request()]);
 
+      await load();
       final first = await source()
           .watchConsent(userId: me, roomId: roomId)
           .first;
@@ -532,37 +551,35 @@ void main() {
       expect(first.requests, isEmpty);
     });
 
-    test('a failed read of the stored states still emits the room', () async {
-      put(request());
+    test('a failed read of the stored states changes nothing', () async {
       storedBeforeTheyWereImportant(() async => throw Exception('database'));
+
+      await load();
+
+      verifyNever(room.setState(any));
+    });
+
+    test('an unknown room throws room not found', () async {
+      await expectLater(
+        load(roomId: '!unknown:example.com'),
+        throwsA(isA<AssistantConsentRoomNotFound>()),
+      );
+    });
+
+    test('watching alone never reads the stored states', () async {
+      storedBeforeTheyWereImportant(() async => [request()]);
 
       final first = await source()
           .watchConsent(userId: me, roomId: roomId)
           .first;
 
-      expect(first.requests, hasLength(1));
+      expect(first.requests, isEmpty);
+      verifyNever(database.getUnimportantRoomEventStatesForRoom(any, any));
+      verifyNever(room.setState(any));
     });
+  });
 
-    test(
-      'a watch cancelled while the stored states load never listens to syncs',
-      () async {
-        final syncs = _ObservedSyncs();
-        when(client.onSync).thenReturn(syncs);
-        final stored = Completer<List<Event>>();
-        storedBeforeTheyWereImportant(() => stored.future);
-
-        final subscription = source()
-            .watchConsent(userId: me, roomId: roomId)
-            .listen((_) {});
-        await pumpEventQueue();
-        await subscription.cancel();
-        stored.complete([request()]);
-        await pumpEventQueue();
-
-        expect(syncs.isListened, isFalse);
-      },
-    );
-
+  group('watchConsent', () {
     test('an unencrypted room emits no request', () async {
       when(room.encrypted).thenReturn(false);
       put(request());
