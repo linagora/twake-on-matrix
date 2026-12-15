@@ -35,6 +35,7 @@ import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
+import 'package:twake_chat/pages/chat/schedule/providers/schedule_message_controller.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
@@ -452,6 +453,33 @@ void main() {
     await tester.pump();
 
     expect(scheduled.supportChecks, 0);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a message of the room being scheduled does not hold the '
+      'Send button of a thread', (tester) async {
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    scheduled.scheduleGate = Completer<void>();
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final scheduling =
+        ProviderScope.containerOf(tester.element(find.byType(Chat))).read(
+          scheduleMessageControllerProvider(
+            accountId: client.clientName,
+            roomId: _roomId,
+          ).notifier,
+        );
+
+    final answer = scheduling.schedule(text: 'hello', sendAt: DateTime(2030));
+    await tester.pump();
+
+    expect(
+      tester.state<ChatController>(find.byType(Chat)).schedulingNotifier.value,
+      isFalse,
+    );
+    scheduled.scheduleGate!.complete();
+    await answer;
     await leaveTheApp(tester);
   });
 
