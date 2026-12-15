@@ -1206,6 +1206,24 @@ void main() {
       expect(await const RoomDraftStorage().read(_roomId), isNull);
     });
 
+    testWidgets('text typed just before an edit starts is not saved back as a '
+        'draft once the server accepts the scheduled text', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      await type(tester, 'hello ');
+      chat(tester).editAction(editEvent: room.messages.first);
+      scheduled.scheduleGate!.complete();
+      await tester.pump(const Duration(seconds: 31));
+
+      expect(await const RoomDraftStorage().read(_roomId), isNull);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('the server is not asked outside Android and iOS', (
       tester,
     ) async {

@@ -2184,6 +2184,7 @@ class ChatController extends ConsumerState<Chat>
 
   void _clearScheduledInput(String text) {
     if (editEventNotifier.value != null) {
+      _cancelDraftWriteOf(text);
       if (pendingText.trim() == text) setState(() => pendingText = '');
     } else if (sendController.text.trim() == text) {
       _storeInputTimeoutTimer?.cancel();
@@ -2192,8 +2193,12 @@ class ChatController extends ConsumerState<Chat>
     }
   }
 
+  void _cancelDraftWriteOf(String text) {
+    if (_pendingDraftText?.trim() == text) _storeInputTimeoutTimer?.cancel();
+  }
+
   Future<void> _removeScheduledDraft(String roomId, String text) async {
-    if (sendController.text.trim() == text) _storeInputTimeoutTimer?.cancel();
+    _cancelDraftWriteOf(text);
     try {
       await _draftStorage.removeIf(roomId, (draft) => draft.trim() == text);
     } on Exception catch (e, s) {
@@ -2259,11 +2264,14 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Timer? _storeInputTimeoutTimer;
+  String? _pendingDraftText;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   void _storeDraft(String text) {
     _storeInputTimeoutTimer?.cancel();
+    _pendingDraftText = text;
     _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
+      _pendingDraftText = null;
       await _draftStorage.save(roomId!, text, threadRootId: threadRootId);
     });
   }
