@@ -6,6 +6,7 @@ import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_mes
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 
@@ -113,6 +114,35 @@ void main() {
     await container.pump();
 
     expect(container.exists(busy), isFalse);
+  });
+
+  test('an action during a read of the list waits for that read, then reads '
+      'once more', () async {
+    final source = FakeScheduledMessageSource()
+      ..messages = [message]
+      ..listGate = Completer<void>();
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+    );
+    final list = roomScheduledMessagesProvider(_roomId);
+    container.listen(list, (_, _) {});
+    final busy = scheduledMessageActionsControllerProvider(_roomId);
+    container.listen(busy, (_, _) {});
+    await container.pump();
+    final readInFlight = source.listGate!;
+    source.listGate = null;
+
+    final action = container.read(busy.notifier).cancel(message);
+    await container.pump();
+    expect(source.calls, ['list $_roomId', 'cancel a']);
+    expect(container.read(busy).isBusy, isTrue);
+    readInFlight.complete();
+
+    expect(await action, ScheduledMessageActionResult.done);
+    expect(source.calls, ['list $_roomId', 'cancel a', 'list $_roomId']);
+    expect(container.read(list).value, isEmpty);
+    expect(container.read(busy).isBusy, isFalse);
   });
 
   test('an action that ends after the container is gone throws '

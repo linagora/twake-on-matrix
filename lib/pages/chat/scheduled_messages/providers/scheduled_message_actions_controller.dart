@@ -56,7 +56,7 @@ class ScheduledMessageActionsController
   Future<void> _readAgain() async {
     if (!ref.mounted) return;
     final messages = roomScheduledMessagesProvider(roomId);
-    ref.invalidate(messages);
+    if (ref.exists(messages)) ref.read(messages.notifier).readAgain();
     try {
       await ref.read(messages.future);
     } on Exception {
