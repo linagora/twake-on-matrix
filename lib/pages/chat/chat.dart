@@ -156,6 +156,7 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/pages/chat/older_chat_link/older_chat_link_policy.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/images_picker/asset_counter.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
@@ -1953,7 +1954,13 @@ class ChatController extends ConsumerState<Chat>
   }
 
   bool get _offersScheduling =>
-      PlatformInfos.isMobile && !isThread && !room!.encrypted;
+      PlatformInfos.isMobile &&
+      !isThread &&
+      !room!.encrypted &&
+      _isActiveAccount(room!.client);
+
+  bool _isActiveAccount(Client client) =>
+      identical(ref.read(activeMatrixClientProvider), client);
 
   Future<void> _warmUpSchedulingSupport() async {
     if (_offersScheduling) await _supportsScheduling();
@@ -1992,7 +1999,7 @@ class ChatController extends ConsumerState<Chat>
       return;
     }
     final sendAt = await const ScheduleMessagePicker().pick(context);
-    if (sendAt == null || !mounted) return;
+    if (sendAt == null || !mounted || !_isActiveAccount(room.client)) return;
     final replyEvent = replyEventNotifier.value;
     schedulingNotifier.value = true;
     try {
