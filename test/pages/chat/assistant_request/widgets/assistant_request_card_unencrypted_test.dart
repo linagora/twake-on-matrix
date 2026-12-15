@@ -32,6 +32,9 @@ void main() {
     when(client.userID).thenReturn(me);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
+    when(
+      client.onLoginStateChanged,
+    ).thenReturn(CachedStreamController<LoginState>());
     when(client.database).thenReturn(MockDatabaseApi());
     when(room.client).thenReturn(client);
     when(room.encrypted).thenReturn(encrypted);
