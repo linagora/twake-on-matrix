@@ -2100,6 +2100,7 @@ class ChatController extends ConsumerState<Chat>
       case ScheduleMessageScheduled(:final text):
         _clearScheduledInput(text);
       case ScheduleMessageFailed(:final error):
+        if (error is ScheduledMessagesUnsupported) _supportsScheduling = false;
         _showScheduleError(error);
         ref.read(scheduling.notifier).acknowledgeFailure();
       case ScheduleMessageIdle() || ScheduleMessageSending():
