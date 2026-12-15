@@ -85,6 +85,38 @@ void main() {
     },
   );
 
+  test('does not send a follow-up read that nobody wants any more', () async {
+    final reader = DoNotDisturbReader(client);
+    client.isGated = true;
+    unawaited(reader.isOn(_alice));
+    var isWanted = true;
+    final refresh = reader.isOn(
+      _alice,
+      refresh: true,
+      isWanted: () => isWanted,
+    );
+
+    isWanted = false;
+    client.releaseNext();
+    await refresh;
+
+    expect(client.reads, hasLength(1));
+  });
+
+  test('sends a follow-up read that one caller still wants', () async {
+    final reader = DoNotDisturbReader(client);
+    client.isGated = true;
+    unawaited(reader.isOn(_alice));
+    unawaited(reader.isOn(_alice, refresh: true, isWanted: () => false));
+    unawaited(reader.isOn(_alice, refresh: true));
+
+    client.releaseNext();
+    await pumpEventQueue();
+
+    expect(client.reads, hasLength(2));
+    client.releaseNext();
+  });
+
   final unknownAnswers = <String, Exception>{
     'rate limited': _matrixError(
       'M_LIMIT_EXCEEDED',
@@ -176,6 +208,50 @@ void main() {
       expect(reader.recheckDelay(0), const Duration(minutes: 2));
       async.elapse(const Duration(minutes: 2));
       expect(reader.recheckDelay(0), const Duration(seconds: 30));
+    });
+  });
+
+  test('jitters a recheck on top of the delay of a rate limit', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+        random: _FixedRandom(0.5),
+      );
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 120000},
+      );
+      unawaited(reader.isOn(_alice));
+      async.flushMicrotasks();
+
+      expect(
+        reader.recheckDelay(0),
+        const Duration(minutes: 2, milliseconds: 7500),
+      );
+    });
+  });
+
+  test('holds back the reads for 30 seconds on a rate limit without delay', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+      );
+      client.error = _matrixError('M_LIMIT_EXCEEDED');
+      unawaited(reader.isOn(_alice));
+      async.flushMicrotasks();
+      client.error = null;
+
+      async.elapse(const Duration(seconds: 29));
+      unawaited(reader.isOn(_bob));
+      async.flushMicrotasks();
+      expect(client.reads, [_alice]);
+
+      async.elapse(const Duration(seconds: 1));
+      unawaited(reader.isOn(_bob));
+      async.flushMicrotasks();
+      expect(client.reads, [_alice, _bob]);
     });
   });
 

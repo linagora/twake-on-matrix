@@ -35,6 +35,7 @@ class _FakeClient extends Fake implements Client {
   Exception? profileError;
   Completer<void>? profileGate;
   final profileReads = <String>[];
+  final profileAnswers = <bool?>[];
 
   @override
   final _CountedChanges onPresenceChanged = _CountedChanges();
@@ -48,7 +49,11 @@ class _FakeClient extends Fake implements Client {
     final field = doNotDisturbField;
     await profileGate?.future;
     final profileError = this.profileError;
-    if (profileError != null) throw profileError;
+    if (profileError != null) {
+      profileAnswers.add(null);
+      throw profileError;
+    }
+    profileAnswers.add(field == true);
     if (field == null) throw _notFound;
     return {keyName: field};
   }
@@ -586,6 +591,111 @@ void main() {
         expect(client.profileReads, hasLength(2));
       });
     });
+  });
+
+  group('Do not disturb emitter invariants', () {
+    for (var seed = 0; seed < 50; seed++) {
+      test('hold through the events of sequence $seed', () {
+        fakeAsync((async) {
+          final random = Random(seed);
+          client.cached = _presence(PresenceType.unavailable);
+          final subscription = PresenceDatasourceImpl(
+            client,
+            doNotDisturbReader: DoNotDisturbReader(
+              client,
+              now: async.getClock(_start).now,
+              random: _NoJitter(),
+            ),
+          ).watchPresence(_alice, readFromServer: false).listen(values.add);
+          var latest = PresenceType.unavailable;
+          var readsSinceChange = 0;
+          var isCancelled = false;
+
+          void step(void Function() event) {
+            final readsBefore = client.profileReads.length;
+            final valuesBefore = values.length;
+            event();
+            async.flushMicrotasks();
+            final reads = client.profileReads.length - readsBefore;
+            if (isCancelled) {
+              expect(reads, 0);
+              expect(values, hasLength(valuesBefore));
+              expect(async.pendingTimers, isEmpty);
+              return;
+            }
+            final isReading =
+                client.profileReads.length > client.profileAnswers.length;
+            final knownOn =
+                client.profileAnswers.lastWhere(
+                  (answer) => answer != null,
+                  orElse: () => false,
+                ) ??
+                false;
+            readsSinceChange += reads;
+            expect(readsSinceChange, lessThanOrEqualTo(11));
+            expect(async.pendingTimers.length, lessThanOrEqualTo(1));
+            if (latest == PresenceType.unavailable) {
+              expect(
+                values.last?.status,
+                isReading
+                    ? anyOf(PresenceStatus.away, PresenceStatus.doNotDisturb)
+                    : knownOn
+                    ? PresenceStatus.doNotDisturb
+                    : PresenceStatus.away,
+              );
+            } else {
+              expect(
+                values.last?.status,
+                latest == PresenceType.online
+                    ? PresenceStatus.online
+                    : PresenceStatus.offline,
+              );
+              expect(async.pendingTimers, isEmpty);
+            }
+          }
+
+          final events = <void Function()>[
+            () {
+              latest = PresenceType.values[random.nextInt(3)];
+              readsSinceChange = 0;
+              client.onPresenceChanged.add(_presence(latest));
+            },
+            () => client.doNotDisturbField = true,
+            () => client.doNotDisturbField = null,
+            () => client.profileError = Exception('no network'),
+            () => client.profileError = MatrixException.fromJson({
+              'errcode': 'M_LIMIT_EXCEEDED',
+              'error': 'Too many requests',
+              'retry_after_ms': 60000,
+            }),
+            () => client.profileError = null,
+            () => client.profileGate ??= Completer<void>(),
+            () {
+              client.profileGate?.complete();
+              client.profileGate = null;
+            },
+            () => async.elapse(Duration(seconds: 1 + random.nextInt(400))),
+            () => async.elapse(Duration(seconds: 1 + random.nextInt(400))),
+            () {
+              if (random.nextInt(4) > 0) return;
+              isCancelled = true;
+              unawaited(subscription.cancel());
+            },
+          ];
+          step(() {});
+          for (var i = 0; i < 80; i++) {
+            step(events[random.nextInt(events.length)]);
+          }
+          step(() {
+            client.profileGate?.complete();
+            client.profileGate = null;
+            async.elapse(const Duration(hours: 2));
+          });
+          unawaited(subscription.cancel());
+          async.flushMicrotasks();
+        });
+      });
+    }
   });
 
   group('toPersonPresence', () {
