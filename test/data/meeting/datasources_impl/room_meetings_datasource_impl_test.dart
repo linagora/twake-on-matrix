@@ -132,6 +132,7 @@ final _manyIds = [for (var i = 0; i < 20; i++) '\$e$i'];
 Future<ThreadAccount> _openLinked(
   RecordingHomeserver server, {
   List<String> eventIds = const [_pointedId],
+  List<Map<String, Object?>>? stored,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final account = ThreadAccount(
@@ -140,6 +141,7 @@ Future<ThreadAccount> _openLinked(
       _encryption(),
       for (final id in eventIds) _link(id, {'event_id': id}),
     ],
+    storedTimeline: stored,
   );
   await account.start();
   return account;
@@ -685,6 +687,29 @@ void main() {
 
     expect(server.callsTo(_lookups), hasLength(10));
   });
+
+  test(
+    'keeps showing the stored cards while the server is rate limited',
+    () async {
+      final storedId = _manyIds.last;
+      final watch = _Watch(
+        await _openLinked(
+          _rateLimited(const Duration(minutes: 5).inMilliseconds),
+          eventIds: _manyIds,
+          stored: [_message(id: storedId)],
+        ),
+        clock: _startClock,
+        random: _Jitter(),
+      );
+      addTearDown(watch.close);
+      await pumpEventQueue();
+
+      final stored = watch.emissions.last.singleWhere(
+        (item) => item.id == storedId,
+      );
+      expect(stored.meeting?.title, 'Roadmap review');
+    },
+  );
 
   test('stops asking for a missing event after five lookups', () async {
     var now = _start;
