@@ -85,6 +85,7 @@ class _FakeClient extends Fake implements Client {
   ) async {
     _failWhenLoggedOut();
     writes.add('delete $userId $keyName');
+    await fieldWriteGate?.future;
     final error = fieldWriteError;
     if (error != null) throw error;
     field = null;
@@ -511,6 +512,28 @@ void main() {
 
       expect(client.writes, isEmpty);
     });
+  });
+
+  group('rule change during the field write', () {
+    test(
+      'writes the field again for the new rule before the presence',
+      () async {
+        client.field = true;
+        client.fieldWriteGate = Completer<void>();
+        final publishing = datasource.publishDoNotDisturb();
+        await pumpEventQueue();
+
+        client.allPushNotificationsMuted = true;
+        client.fieldWriteGate!.complete();
+        await publishing;
+
+        expect(client.writes, [
+          'delete $_me $_field',
+          'set $_me $_field {$_field: true}',
+          'presence $_me unavailable In a meeting',
+        ]);
+      },
+    );
   });
 
   group('request deadline', () {

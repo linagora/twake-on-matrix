@@ -69,7 +69,13 @@ class MatrixOwnPresenceSource
     final isOn = _client.allPushNotificationsMuted;
     final fieldDiffers = _fieldDiffers(published, isOn: isOn);
     final presenceNeeded = _presenceNeeded(published, isOn: isOn);
-    if (fieldDiffers) await _writeField(userId, isOn: isOn);
+    if (fieldDiffers) {
+      await _writeField(userId, isOn: isOn);
+      if (_client.isLogged() && _client.allPushNotificationsMuted != isOn) {
+        _owesPresence = _owesPresence || presenceNeeded;
+        return _publishDoNotDisturb();
+      }
+    }
     if (presenceNeeded) await _writePresence(userId);
   }
 
