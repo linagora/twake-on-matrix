@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:twake_chat/pages/media_viewer/gallery_preload.dart';
 import 'package:twake_chat/pages/media_viewer/media_viewer_view.dart';
 import 'package:twake_chat/utils/image_zoom_scope.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -20,14 +23,18 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   List<Event> mediaEvents = [];
   String? forwardToken;
   String? backwardToken;
-  Direction? loadingMoreDirection;
+  final Set<Direction> loadingMoreDirections = {};
   ScrollPhysics? scrollPhysics;
   late final PageController pageController;
+
+  /// Width of a thumbnail with its separator.
+  static const thumbnailExtent = 46.0;
+  final thumbnailController = ScrollController();
   final currentPage = ValueNotifier<int>(0);
   final showAppBarAndPreview = ValueNotifier<bool>(true);
 
   Client? get client {
-    if (!context.mounted) return null;
+    if (!mounted) return null;
 
     return ref.read(matrixClientProvider);
   }
@@ -71,8 +78,16 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
           forwardToken: forwardToken,
           backwardToken: backwardToken,
         );
-        forwardToken = expandResult.forward?.end;
-        backwardToken = expandResult.backward?.end;
+        // A failed request is not the end of the history: the tokens stay.
+        if (expandResult.forward == null && expandResult.backward == null) {
+          break;
+        }
+        if (expandResult.forward != null) {
+          forwardToken = _nextToken(forwardToken, expandResult.forward!.end);
+        }
+        if (expandResult.backward != null) {
+          backwardToken = _nextToken(backwardToken, expandResult.backward!.end);
+        }
         List<Event> forwardEvents =
             expandResult.forward?.chunk
                 .map((e) => Event.fromMatrixEvent(e, room))
@@ -88,16 +103,17 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
             decryptEvents(forwardEvents),
             decryptEvents(backwardEvents),
           ]);
-          forwardEvents = decrypted[0].mediaEventsOnly;
-          backwardEvents = decrypted[1].mediaEventsOnly;
+          forwardEvents = decrypted[0];
+          backwardEvents = decrypted[1];
         }
         initialMediaEvents = [
-          ...backwardEvents.reversed,
+          ...forwardEvents.mediaEventsOnly.reversed,
           ...initialMediaEvents,
-          ...forwardEvents,
+          ...backwardEvents.mediaEventsOnly,
         ];
       }
 
+      if (!mounted) return;
       setState(() {
         mediaEvents = initialMediaEvents;
       });
@@ -105,7 +121,16 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
         (event) => event.eventId == widget.event.eventId,
       );
       currentPage.value = page;
-      pageController.jumpToPage(page);
+      // The listener says nothing when the gallery opens on page 0.
+      _preload();
+      // Jump once the PageView holds every page: a jump before that is
+      // corrected silently and the PageView never reports later changes back.
+      // The preload may have moved the photo since: read the page again.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && pageController.hasClients) {
+          pageController.jumpToPage(currentPage.value);
+        }
+      });
     } catch (e) {
       Logs().e('init media events error', e);
       return;
@@ -155,7 +180,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
       ]);
       return (
         backward: result.where((e) => e.start == backwardToken).firstOrNull,
-        forward: result.where((e) => e.end == forwardToken).firstOrNull,
+        forward: result.where((e) => e.start == forwardToken).firstOrNull,
       );
     } catch (e) {
       Logs().e('expand events error', e);
@@ -163,66 +188,121 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
     }
   }
 
-  Future<void> loadMore(Direction direction, {int limit = 10}) async {
-    if (client == null ||
-        direction == Direction.b && backwardToken == null ||
-        direction == Direction.f && forwardToken == null) {
-      return;
+  /// A server that gives the same token again has nothing more: asking again
+  /// would never end.
+  String? _nextToken(String? requested, String? returned) =>
+      returned == requested ? null : returned;
+
+  /// A load stops after this many pages without any media; the next page
+  /// change goes on from there.
+  static const _maxPagesPerLoad = 11;
+
+  Future<void> loadMore(Direction direction) async {
+    if (!mounted || !loadingMoreDirections.add(direction)) return;
+    var added = 0;
+    try {
+      for (var i = 0; i < _maxPagesPerLoad && added == 0; i++) {
+        final count = await _loadPage(direction);
+        if (count == null) break;
+        added = count;
+      }
+    } finally {
+      loadingMoreDirections.remove(direction);
     }
-    setState(() {
-      loadingMoreDirection = direction;
-    });
+    if (!mounted) return;
+    setState(() {});
+    // A load can bring a single media: refill until the margin is met.
+    if (added > 0 && _directionsToPreload().contains(direction)) {
+      unawaited(loadMore(direction));
+    }
+  }
+
+  /// The number of media the next page added, or null when there is no page to
+  /// read: end of the history, failed request or closed viewer.
+  Future<int?> _loadPage(Direction direction) async {
+    final isOlder = direction == Direction.b;
+    final token = isOlder ? backwardToken : forwardToken;
+    if (!mounted || token == null) return null;
     final room = widget.event.room;
-    final mustDecrypt = room.encrypted && client!.encryptionEnabled == true;
+    final mustDecrypt = room.encrypted && client?.encryptionEnabled == true;
     final result = await expandEvents(
-      backwardToken: direction == Direction.b ? backwardToken : null,
-      forwardToken: direction == Direction.f ? forwardToken : null,
+      backwardToken: isOlder ? token : null,
+      forwardToken: isOlder ? null : token,
     );
-    List<Event> loadMoreEvents = direction == Direction.b
-        ? result.backward?.chunk
-                  .map((e) => Event.fromMatrixEvent(e, room))
-                  .toList() ??
-              []
-        : result.forward?.chunk
-                  .map((e) => Event.fromMatrixEvent(e, room))
-                  .toList() ??
-              [];
-    if (mustDecrypt) {
-      loadMoreEvents = await decryptEvents(loadMoreEvents);
-    }
-    loadMoreEvents = loadMoreEvents.mediaEventsOnly;
-    if (direction == Direction.b) {
-      backwardToken = result.backward?.end;
-      mediaEvents = [...mediaEvents, ...loadMoreEvents];
+    final response = isOlder ? result.backward : result.forward;
+    if (!mounted || response == null) return null;
+    var events = response.chunk
+        .map((e) => Event.fromMatrixEvent(e, room))
+        .toList();
+    if (mustDecrypt) events = await decryptEvents(events);
+    if (!mounted) return null;
+    events = events.mediaEventsOnly;
+    if (isOlder) {
+      backwardToken = _nextToken(token, response.end);
+      mediaEvents = [...mediaEvents, ...events];
     } else {
-      forwardToken = result.forward?.end;
-      mediaEvents = [...loadMoreEvents.reversed, ...mediaEvents];
+      forwardToken = _nextToken(token, response.end);
+      _prependMedia(events.reversed.toList());
     }
-    if (loadMoreEvents.isEmpty) {
-      await loadMore(direction, limit: limit - 1);
+    return events.length;
+  }
+
+  /// Prepending shifts the indexes: the shown media and the thumbnails keep
+  /// their place.
+  void _prependMedia(List<Event> events) {
+    if (events.isEmpty) return;
+    if (thumbnailController.hasClients) {
+      thumbnailController.position.correctBy(events.length * thumbnailExtent);
     }
-    loadingMoreDirection = null;
-    if (limit == 10) {
-      setState(() {});
-    }
+    setState(() => mediaEvents = [...events, ...mediaEvents]);
+    _showEvent(_shownEventId);
+  }
+
+  bool _restoringPage = false;
+
+  void _showEvent(String? eventId) {
+    final index = mediaEvents.indexWhere((e) => e.eventId == eventId);
+    if (index < 0 || index == currentPage.value) return;
+    // The longer list is not laid out yet, so the jump reports a page clamped
+    // to the old one.
+    _restoringPage = true;
+    if (pageController.hasClients) pageController.jumpToPage(index);
+    currentPage.value = index;
+    _restoringPage = false;
+  }
+
+  void onPageChanged(int page) {
+    if (!_restoringPage) currentPage.value = page;
   }
 
   void pageChangedListener() {
-    if (currentPage.value == -1) return;
+    if (currentPage.value == -1 || _restoringPage) return;
 
-    _resetImageZoom();
+    final event = mediaEvents[currentPage.value];
+    // Photos added in front move the same photo to a new index.
+    if (event.eventId != _shownEventId) {
+      _shownEventId = event.eventId;
+      _resetImageZoom();
+    }
 
-    if (mediaEvents[currentPage.value].messageType == MessageTypes.Video) {
+    if (event.messageType == MessageTypes.Video) {
       showAppBarAndPreview.value = true;
     }
 
-    if (currentPage.value == 0) {
-      loadMore(Direction.f);
-    } else if (currentPage.value == mediaEvents.length - 1) {
-      loadMore(Direction.b);
-    }
+    _preload();
   }
 
+  void _preload() => _directionsToPreload().forEach(loadMore);
+
+  Set<Direction> _directionsToPreload() {
+    final ends = galleryPreloadDirections(
+      page: currentPage.value,
+      length: mediaEvents.length,
+    );
+    return {if (ends.newer) Direction.f, if (ends.older) Direction.b};
+  }
+
+  String? _shownEventId;
   bool _isImageZoomed = false;
   bool _isPinching = false;
   bool _pageScrollLocked = false;
@@ -258,6 +338,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   void initState() {
     super.initState();
     mediaEvents = [widget.event];
+    _shownEventId = widget.event.eventId;
     pageController = PageController();
     currentPage.addListener(pageChangedListener);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -268,6 +349,7 @@ class MediaViewerController extends ConsumerState<MediaViewer> {
   @override
   void dispose() {
     pageController.dispose();
+    thumbnailController.dispose();
     currentPage.removeListener(pageChangedListener);
     currentPage.dispose();
     showAppBarAndPreview.dispose();

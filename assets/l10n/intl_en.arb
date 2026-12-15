@@ -1698,6 +1698,18 @@
       "senderName": {}
     }
   },
+  "startedACallIn": "{senderName} started a call in {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
   "status": "Status",
   "@status": {
     "type": "text",
@@ -2088,19 +2100,11 @@
   },
   "hideUnimportantStateEvents": "Hide unimportant events",
   "doNotShowAgain": "Do not show again",
-  "wasDirectChatDisplayName": "Empty chat (was {oldDisplayName})",
-  "@wasDirectChatDisplayName": {
-    "type": "text",
-    "placeholders": {
-      "oldDisplayName": {}
-    }
-  },
   "encryptThisChat": "Encrypt this chat",
   "endToEndEncryption": "End to end encryption",
   "disableEncryptionWarning": "For security reasons you can not disable encryption in a chat, where it has been enabled before.",
   "sorryThatsNotPossible": "Sorry... that is not possible",
   "deviceKeys": "Device keys:",
-  "reopenChat": "Reopen chat",
   "noOtherDevicesFound": "No other devices found",
   "fileIsTooBigForServer": "The server reports that the file is too large to be sent.",
   "onlineStatus": "online",
@@ -2724,6 +2728,7 @@
   "matrixIdOrUsername": "Matrix Id or username",
   "waitingForResponse": "Waiting for response",
   "forwardFailed": "Failed to forward message",
+  "forwardedMessage": "Forwarded message",
   "forwardedToChats": "Forwarded to {count} chats",
   "@forwardedToChats": {
     "placeholders": {
@@ -2924,6 +2929,11 @@
   },
   "roomKindPeople": "Group",
   "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
     "type": "text",
     "placeholders": {}
   },
@@ -4413,6 +4423,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "pollFinalResults": "Final results",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "This poll has ended",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
   "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
   "@pollVoteCount": {
     "type": "text",
@@ -4475,8 +4495,8 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatLoadingTooLong": "The conversation takes too long to load. Check your connection, then try again.",
-  "@chatLoadingTooLong": {
+  "chatCouldNotBeRefreshed": "This conversation could not be refreshed.",
+  "@chatCouldNotBeRefreshed": {
     "type": "text",
     "placeholders": {}
   },
@@ -4492,6 +4512,165 @@
   },
   "offlineBannerServerUnreachable": "The server cannot be reached. The chat will update when it is back.",
   "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Your session for {account} has ended on the server. Sign in again to continue.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
+  },
+  "deleteGroup": "Delete group",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Removes every member and the group for good",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Delete this group?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Everyone is removed from {groupName} and the group disappears from your chats. This cannot be undone.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Some members could not be removed.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteGroupFailed": "Failed to delete the group.",
+  "@deleteGroupFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceipts": "Private read receipts",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Others no longer see when you have read their messages.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Couldn't change private read receipts. Try again.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Discussion with {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "This user is no longer available. Messaging and interactions are disabled.",
+  "@peerNoLongerAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateTitle": "Update required",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Version {version} of Twake Chat is available. Update the app to keep using it.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Update",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mobileNotifications": "Mobile notifications",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Join",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "See in your Calendar",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "{zone} time ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Not sent · refused by the server",
+  "@notSentRefusedByServer": {
     "type": "text",
     "placeholders": {}
   }

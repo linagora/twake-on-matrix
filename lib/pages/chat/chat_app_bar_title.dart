@@ -18,7 +18,10 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
+import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
 
 class ChatAppBarTitle extends StatelessWidget {
   final Widget? actions;
@@ -44,6 +47,7 @@ class ChatAppBarTitle extends StatelessWidget {
     final localizedRoomName = room?.getLocalizedDisplayname(
       MatrixLocals(L10n.of(context)!),
     );
+    if (room?.isAbandonedDMRoom == true) return localizedRoomName ?? '';
     return resolveChatAppBarTitle(
       directChatMatrixId: room?.directChatMatrixID,
       fallbackRoomName: roomName,
@@ -90,7 +94,7 @@ class ChatAppBarTitle extends StatelessWidget {
                 padding: ChatAppBarTitleStyle.avatarPadding,
                 child: Hero(
                   tag: 'content_banner',
-                  child: _ChatAppBarAvatar(room: room!, name: resolvedRoomName),
+                  child: ChatAppBarAvatar(room: room!, name: resolvedRoomName),
                 ),
               ),
               Expanded(
@@ -143,6 +147,7 @@ class _ChatAppBarStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (room.isAbandonedDMRoom) return const SizedBox.shrink();
     final peerId = room.directChatMatrixID;
     if (peerId != null) {
       return DirectChatAppBarStatusContent(room: room, peerId: peerId);
@@ -152,8 +157,9 @@ class _ChatAppBarStatusContent extends StatelessWidget {
   }
 }
 
-class _ChatAppBarAvatar extends StatelessWidget {
-  const _ChatAppBarAvatar({required this.room, required this.name});
+@visibleForTesting
+class ChatAppBarAvatar extends StatelessWidget {
+  const ChatAppBarAvatar({super.key, required this.room, required this.name});
 
   final Room room;
   final String name;
@@ -161,6 +167,16 @@ class _ChatAppBarAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = ChatAppBarTitleStyle.avatarSize(context);
+    if (room.isAbandonedDMRoom) return GhostAvatar(size: size);
+    if (room.isVoiceRoom) {
+      return AvatarWithKindBadge(
+        badge: AvatarKindBadge.voice,
+        mxContent: room.avatar,
+        name: name,
+        size: size,
+        fontSize: ChatAppBarTitleStyle.avatarFontSize,
+      );
+    }
     final avatar = Avatar(
       fontSize: ChatAppBarTitleStyle.avatarFontSize,
       mxContent: room.avatar,

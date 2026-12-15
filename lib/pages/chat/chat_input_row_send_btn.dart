@@ -1,17 +1,22 @@
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
+import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
+import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
-class ChatInputRowSendBtn extends StatelessWidget {
+class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
   final ValueListenable<String> inputText;
   final ValueNotifier<bool>? sendingNotifier;
   final void Function() onTap;
+  final List<SendMenuAction> Function()? menuActions;
+  final void Function(SendMenuAction action)? onMenuAction;
   final void Function()? onTapRecorderWeb;
   final void Function()? onFinishRecorderWeb;
   final void Function()? onDeleteRecorderWeb;
@@ -21,6 +26,8 @@ class ChatInputRowSendBtn extends StatelessWidget {
     super.key,
     required this.inputText,
     required this.onTap,
+    this.menuActions,
+    this.onMenuAction,
     this.sendingNotifier,
     this.onTapRecorderWeb,
     required this.audioRecordStateNotifier,
@@ -99,7 +106,13 @@ class ChatInputRowSendBtn extends StatelessWidget {
               splashColor: Colors.transparent,
               size: ChatInputRowStyle.sendIconBtnSize,
               onTap: onTap,
+              onLongPress: menuActions == null
+                  ? null
+                  : () => _openMenu(context),
               tooltip: L10n.of(context)!.send,
+              tooltipTriggerMode: menuActions == null
+                  ? null
+                  : TooltipTriggerMode.manual,
               imagePath: Assets.images.icSend.path,
               paddingAll: 0,
             ),
@@ -117,5 +130,24 @@ class ChatInputRowSendBtn extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openMenu(BuildContext context) async {
+    final actions = menuActions?.call() ?? const [];
+    if (actions.isEmpty) return;
+    final button = context.findRenderObject()! as RenderBox;
+    final index = await showTwakeContextMenu(
+      context: context,
+      offset: button.localToGlobal(Offset.zero),
+      listActions: [
+        for (final action in actions)
+          ContextMenuAction(
+            name: action.getTitle(context),
+            icon: action.getIcon(),
+          ),
+      ],
+    );
+    if (index is! int || !context.mounted) return;
+    onMenuAction?.call(actions[index]);
   }
 }

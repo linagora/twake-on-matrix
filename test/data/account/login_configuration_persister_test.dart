@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/model/federation_server/federation_configuration.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
+import 'package:twake_chat/domain/model/tom_server_information.dart';
 import 'package:twake_chat/domain/model/tom_configurations.dart';
 import 'package:twake_chat/domain/repository/federation_configurations_repository.dart';
 import 'package:twake_chat/domain/repository/tom_configurations_repository.dart';
@@ -22,7 +26,18 @@ class _Client extends Fake implements Client {
 
 class _Tom extends Fake implements ToMConfigurationsRepository {
   final saved = <String>[];
+  final stored = <String, ToMConfigurations>{};
   Object? failure;
+  Object? readFailure;
+  Completer<void>? readGate;
+
+  @override
+  Future<ToMConfigurations> getTomConfigurations(String userId) async {
+    final value = stored[userId];
+    await readGate?.future;
+    if (readFailure != null) throw readFailure!;
+    return value ?? (throw ToMConfigurationNotFound());
+  }
 
   @override
   Future<void> saveTomConfigurations(
@@ -31,6 +46,7 @@ class _Tom extends Fake implements ToMConfigurationsRepository {
   ) async {
     if (failure != null) throw failure!;
     saved.add(userId);
+    stored[userId] = configurations;
   }
 }
 
@@ -106,19 +122,68 @@ void main() {
     expect(federation.saved, isEmpty);
   });
 
-  test('a switch save logs a failure instead of throwing it', () async {
-    tom.failure = StateError('disk');
+  group('a restore', () {
+    ToMConfigurations restored({String? loginType}) => ToMConfigurations(
+      tomServerInformation: ToMServerInformation(),
+      authUrl: 'https://sso',
+      loginType: loginType,
+    );
 
-    await persister.saveToMOrLog(_Client('@a:s'), _Config());
-    await persister.saveToMOrLog(_Client(null), _Config());
+    test('keeps the login type stored for the user', () async {
+      tom.stored['@a:s'] = restored(loginType: LoginType.mLoginToken);
 
-    expect(tom.saved, isEmpty);
-  });
+      await persister.restoreToMOrLog(_Client('@a:s'), restored());
 
-  test('a switch save stores the configuration of the user', () async {
-    await persister.saveToMOrLog(_Client('@a:s'), _Config());
+      expect(tom.stored['@a:s'], restored(loginType: LoginType.mLoginToken));
+    });
 
-    expect(tom.saved, ['@a:s']);
+    test('stores the configuration of a user with none', () async {
+      await persister.restoreToMOrLog(_Client('@a:s'), restored());
+
+      expect(tom.stored['@a:s'], restored());
+    });
+
+    test('saves nothing when the login type cannot be read', () async {
+      tom.readFailure = StateError('disk');
+
+      await persister.restoreToMOrLog(_Client('@a:s'), restored());
+
+      expect(tom.saved, isEmpty);
+    });
+
+    test('logs a failure instead of throwing it', () async {
+      tom.failure = StateError('disk');
+
+      await persister.restoreToMOrLog(_Client('@a:s'), restored());
+      await persister.restoreToMOrLog(_Client(null), restored());
+
+      expect(tom.saved, isEmpty);
+    });
+
+    test('does not overwrite a login save that starts during it', () async {
+      tom.readGate = Completer<void>();
+      final restore = persister.restoreToMOrLog(_Client('@a:s'), restored());
+      final login = persister.saveToM(
+        _Client('@a:s'),
+        restored(loginType: LoginType.mLoginToken),
+      );
+      await pumpEventQueue();
+      tom.readGate!.complete();
+      await Future.wait([restore, login]);
+
+      expect(tom.stored['@a:s'], restored(loginType: LoginType.mLoginToken));
+    });
+
+    test('a failed save does not stop the next one', () async {
+      tom.failure = StateError('disk');
+      final failed = persister.saveToM(_Client('@a:s'), _Config());
+      await expectLater(failed, throwsStateError);
+      tom.failure = null;
+
+      await persister.saveToM(_Client('@a:s'), _Config());
+
+      expect(tom.saved, ['@a:s']);
+    });
   });
 
   test('the provider builds it from the configuration repositories', () async {

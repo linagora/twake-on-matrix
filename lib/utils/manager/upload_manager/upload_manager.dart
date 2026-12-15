@@ -10,6 +10,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/file_info/file_info.dart';
 import 'package:twake_chat/domain/model/file_info/pending_file_info.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/presentation/extensions/send_file_extension.dart';
 import 'package:twake_chat/presentation/extensions/send_file_fake_event_extension.dart';
 import 'package:twake_chat/presentation/extensions/send_file_web_extension.dart';
@@ -185,11 +186,10 @@ class UploadManager {
     uploadWorkerQueue.addTask(
       Task(
         id: caption.txid,
-        runnable: () => room.sendTextEvent(
+        runnable: () => room.sendMarkdownTextEvent(
           caption.caption,
           txid: caption.txid,
           inReplyTo: inReplyTo,
-          parseCommands: false,
           threadRootEventId: thread?.rootEventId,
           threadLastEventId: thread?.lastEventId,
         ),

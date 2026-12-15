@@ -22,10 +22,14 @@ final Map<String, MatrixFile> _globalSendingFilePlaceholders = {};
 
 extension RoomExtension on Room {
   static const _kRefreshingLastEventType = 'com.famedly.refreshing_last_event';
+  static const _kVoiceRoomType = 'app.twake.chat.voice_room';
 
-  bool get isFeed =>
-      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type') ==
-      FeedConfig.roomType;
+  bool get isFeed => FeedConfig.roomTypes.contains(_createType);
+
+  bool get isVoiceRoom => _createType == _kVoiceRoomType;
+
+  String? get _createType =>
+      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type');
 
   // ignore: library_private_types_in_public_api
   Map<String, MatrixFile> get sendingFilePlaceholders =>
@@ -86,14 +90,6 @@ extension RoomExtension on Room {
     return EventTypeRules.messageContentTypes.contains(lastEvent?.type);
   }
 
-  Future<void> mute() async {
-    await setPushRuleState(PushRuleState.mentionsOnly);
-  }
-
-  Future<void> unmute() async {
-    await setPushRuleState(PushRuleState.notify);
-  }
-
   bool get isMuted {
     return pushRuleState != PushRuleState.notify;
   }
@@ -122,7 +118,11 @@ extension RoomExtension on Room {
         ownPowerLevel.level;
   }
 
+  /// Nobody to talk to in a direct chat the other person left.
+  bool get canPostMessages => !isAbandonedDMRoom && canSendDefaultMessages;
+
   bool get canSendReactions {
+    if (isAbandonedDMRoom) return false;
     final currentPowerLevelsMap = getState(EventTypes.RoomPowerLevels)?.content;
     if (currentPowerLevelsMap == null) return PowerLevel(0) <= ownPowerLevel;
     return (currentPowerLevelsMap
@@ -452,7 +452,7 @@ extension RoomExtension on Room {
     final event = <String, dynamic>{'msgtype': msgtype, 'body': message};
     if (parseMarkdown) {
       var html = markdown(
-        event['body'],
+        lineByLineMarkdown(message),
         getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
         getMention: getMention,
       );

@@ -176,6 +176,25 @@ void _folderEditScreenTests() {
 
 void _folderEditScreenChatsTests() {
   group('FolderEditScreen', () {
+    testWidgets('whenThePeerLeft_namesTheChatADiscussion', (tester) async {
+      await _pump(
+        tester,
+        const FolderEditScreen(),
+        entries: () => const [
+          RoomListEntry(
+            id: '!dm',
+            name: 'Alice',
+            kind: RoomKind.direct,
+            isPeerGone: true,
+          ),
+        ],
+      );
+      await tester.pump();
+      await _loadFolders(tester, const []);
+
+      expect(find.text('Discussion with Alice'), findsOneWidget);
+    });
+
     testWidgets('whenChatsShareAName_showsTheirSpaceToTellThemApart', (
       tester,
     ) async {

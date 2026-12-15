@@ -5,6 +5,7 @@ import 'package:twake_chat/presentation/decorators/chat_list/subtitle_image_prev
 import 'package:twake_chat/presentation/decorators/chat_list/subtitle_text_style_decorator/subtitle_text_style_view.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -215,10 +216,7 @@ mixin ChatListItemMixin {
       return true;
     }
 
-    // For mentions-only rooms, check hasNewMessages
-    // This is important because they won't increment notificationCount for regular messages
-    if (room.pushRuleState == PushRuleState.mentionsOnly &&
-        room.hasNewMessagesWithThreads) {
+    if (room.hasNewMessagesWithThreads && _showsNewMessagesWithoutCount(room)) {
       return true;
     }
 
@@ -226,6 +224,12 @@ mixin ChatListItemMixin {
     // Don't use hasNewMessages as it can lag behind the actual read state
     return false;
   }
+
+  bool _showsNewMessagesWithoutCount(Room room) => switch (room.pushRuleState) {
+    PushRuleState.mentionsOnly => true,
+    PushRuleState.dontNotify => false,
+    PushRuleState.notify => room.client.hasEnabledPushOffRule(room.id),
+  };
 
   Color? _handleNotificationColorHasNewMessage(
     Room room,

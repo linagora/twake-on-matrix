@@ -50,11 +50,21 @@ protocol NotificationItemProxyProtocol {
 
     /// The thread the event replies in, so that a tap opens the thread without loading the event.
     var threadRootID: String? { get }
+
+    /// The raw ring event, decrypted: the SDK content has neither its mentions nor its lifetime.
+    var callRingEvent: [String: Any]? { get }
+
+    /// The raw event of a call started without ringing, legacy `call.notify` included.
+    var callStartEvent: [String: Any]? { get }
 }
 
 extension NotificationItemProxyProtocol {
     // The SDK item does not expose the relation of its event.
     var threadRootID: String? { nil }
+
+    var callRingEvent: [String: Any]? { nil }
+
+    var callStartEvent: [String: Any]? { nil }
 
     var isDM: Bool {
         isRoomDirect && roomJoinedMembers <= 2

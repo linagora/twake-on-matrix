@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
@@ -68,7 +69,10 @@ class IconBadgeUpdater {
 
   int _count({RoomId? except}) => client.joinedOrInvitedRooms
       .where(
-        (room) => room.isUnreadOrInvitedWithThreads && room.id != except?.value,
+        (room) =>
+            room.isUnreadOrInvitedWithThreads &&
+            room.id != except?.value &&
+            !client.hidesDeletedChat(room),
       )
       .length;
 

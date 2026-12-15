@@ -54,4 +54,24 @@ void main() {
       expect(dyWhenDone, 0.0);
     },
   );
+
+  // Defensive: release builds have no assert to stop a NaN offset.
+  testWidgets('a non-finite offset leaves the list where it is', (
+    tester,
+  ) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(list(controller));
+    controller.jumpTo(300);
+
+    final scroll = scrollAndLayOut(
+      controller,
+      double.nan,
+      duration: const Duration(milliseconds: 250),
+    );
+    await tester.pumpAndSettle();
+    await scroll;
+
+    expect(controller.offset, 300);
+  });
 }

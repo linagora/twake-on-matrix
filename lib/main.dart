@@ -182,8 +182,9 @@ class AppStarter with WidgetsBindingObserver {
   AppStarter(this.clients, this.startGui);
 
   /// Stops the sync loop that `Client.init` started: without a GUI nothing
-  /// else stops it. A push still fetches its event by id and runs one sync for
-  /// a missing room key, as for a paused app.
+  /// else stops it. A push still fetches its event by id and, for a missing
+  /// room key, syncs until the key arrives or the wait ends, as for a paused
+  /// app.
   void stopBackgroundSync() {
     for (final client in clients) {
       client.backgroundSync = false;

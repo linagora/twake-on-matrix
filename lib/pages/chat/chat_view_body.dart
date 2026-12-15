@@ -18,6 +18,7 @@ import 'package:twake_chat/pages/chat/chat_device_verifycation_banner/chat_devic
 import 'package:twake_chat/pages/chat/chat_event_list.dart';
 import 'package:twake_chat/pages/chat/chat_load_failure_view.dart';
 import 'package:twake_chat/pages/chat/chat_loading_view.dart';
+import 'package:twake_chat/pages/chat/chat_refresh_failure_banner.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/chat_view_style.dart';
 import 'package:twake_chat/pages/chat/disabled_chat_input_row.dart';
@@ -57,7 +58,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
     // on top takes the drop.
     final isOnTop = ModalRoute.of(context)?.isCurrent != false;
     final isRoomRoute = roomId != null && routeSegments.contains(roomId);
-    final acceptDrops = isRoomRoute && isOnTop;
+    final acceptDrops = isRoomRoute && isOnTop && controller.canSendMessages;
 
     return DropTarget(
       enable: acceptDrops,
@@ -89,11 +90,16 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    // Room for the banner drawn over the timeline below.
-                    const ExcludeSemantics(
+                    // Room for the banners drawn over the timeline below.
+                    ExcludeSemantics(
                       child: Visibility.maintain(
                         visible: false,
-                        child: OfflineBanner(),
+                        child: Column(
+                          children: [
+                            const OfflineBanner(),
+                            _refreshFailureBanner(),
+                          ],
+                        ),
                       ),
                     ),
                     WhilePinnedBarShows(
@@ -109,17 +115,17 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                           valueListenable:
                               controller.openingChatViewStateNotifier,
                           builder: (context, viewState, __) {
-                            if (viewState is ViewEventListFailure) {
+                            if (viewState is ViewEventListFailure &&
+                                !viewState.hasCachedEvents) {
                               return ChatLoadFailureView(
-                                hasCachedEvents: viewState.hasCachedEvents,
                                 onRetry: controller.retryLoadTimeline,
                               );
                             }
+                            final showsList = controller.showsEventList;
                             final isLoading =
-                                viewState is ViewEventListLoading ||
-                                controller.timeline == null;
-                            final showsList =
-                                !isLoading && viewState is ViewEventListSuccess;
+                                !showsList &&
+                                (viewState is ViewEventListLoading ||
+                                    controller.timeline == null);
                             // Keeps the same skeleton up while the list lays out hidden.
                             return Stack(
                               children: [
@@ -155,70 +161,26 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                     const SizedBox(
                       height: ChatViewBodyStyle.eventListBottomSpacing,
                     ),
-                    if (controller.canSendMessages) ...[
+                    if (controller.isPeerGone)
+                      DisabledChatInputRow(
+                        message: L10n.of(context)!.peerNoLongerAvailable,
+                      )
+                    else if (controller.canSendMessages)
                       Center(
                         child: Container(
                           alignment: Alignment.center,
-                          child: controller.room?.isAbandonedDMRoom == true
-                              ? Padding(
-                                  padding: EdgeInsets.only(
-                                    bottom:
-                                        ChatViewBodyStyle.bottomSheetPadding(
-                                          context,
-                                        ),
-                                    left: ChatViewBodyStyle.bottomSheetPadding(
-                                      context,
-                                    ),
-                                    right: ChatViewBodyStyle.bottomSheetPadding(
-                                      context,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceEvenly,
-                                    children: [
-                                      if (!controller.isSupportChat)
-                                        TextButton.icon(
-                                          style: TextButton.styleFrom(
-                                            padding: const EdgeInsets.all(16),
-                                            foregroundColor: Theme.of(
-                                              context,
-                                            ).colorScheme.error,
-                                          ),
-                                          icon: const Icon(
-                                            Icons.archive_outlined,
-                                          ),
-                                          onPressed: () => controller.leaveChat(
-                                            context,
-                                            controller.room,
-                                          ),
-                                          label: Text(L10n.of(context)!.leave),
-                                        ),
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.all(16),
-                                        ),
-                                        icon: const Icon(Icons.chat_outlined),
-                                        onPressed: controller.recreateChat,
-                                        label: Text(
-                                          L10n.of(context)!.reopenChat,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                )
-                              : _inputMessageWidget(context),
+                          child: _inputMessageWidget(context),
                         ),
-                      ),
-                    ] else ...[
+                      )
+                    else
                       const DisabledChatInputRow(),
-                    ],
                   ],
                 ),
                 TombstoneDisplay(controller),
                 Column(
                   children: [
                     const OfflineBanner(),
+                    _refreshFailureBanner(),
                     ValueListenableBuilder(
                       valueListenable: controller.isBlockedUserNotifier,
                       builder: (context, isBlockedUser, _) {
@@ -406,6 +368,11 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
       ),
     );
   }
+
+  Widget _refreshFailureBanner() => ChatRefreshFailureBanner(
+    viewState: controller.openingChatViewStateNotifier,
+    onRetry: controller.retryLoadTimeline,
+  );
 
   Widget _unreadThreadBanner(BuildContext context) {
     final store = controller.threadUnreadStore;

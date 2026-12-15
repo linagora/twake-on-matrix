@@ -40,9 +40,6 @@ class _FakeClient extends Fake implements Client {
 class _FakeMatrixState extends Fake implements MatrixState {
   final loginClient = _FakeClient();
 
-  @override
-  String? loginType;
-
   /// When set, the client is handed out once it completes.
   Completer<void>? loginClientGate;
 

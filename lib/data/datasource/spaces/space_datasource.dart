@@ -7,7 +7,7 @@ abstract class SpaceDatasource {
   Stream<int> watchRoomChanges();
 
   /// The rooms the room list may show, spaces included.
-  List<RoomListEntry> getRoomListEntries();
+  List<RoomListEntry> getRoomListEntries({bool includeDeleted = false});
 
   /// The home of a joined space, `null` for anything else.
   SpaceSummary? getSpace(String roomId);

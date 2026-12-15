@@ -21,6 +21,7 @@ import 'forward_screen_test.mocks.dart';
 @GenerateNiceMocks([MockSpec<ForwardRepository>()])
 void main() {
   const message = {'msgtype': 'm.text', 'body': 'hello'};
+  const copy = {...message, 'app.twake.chat.forwarded': <String, Object?>{}};
   const roomIds = ['!a:example.com', '!b:example.com'];
 
   late MockForwardRepository mockRepository;
@@ -149,7 +150,7 @@ void main() {
     // Arrange
     final l10n = await pumpForwardScreen(tester);
     when(
-      mockRepository.sendMessage(roomId: roomIds.last, content: message),
+      mockRepository.sendMessage(roomId: roomIds.last, content: copy),
     ).thenAnswer((_) => Future.error(Exception('network')));
     selectRooms(tester);
 
@@ -170,9 +171,16 @@ void main() {
     (tester) async {
       // Arrange
       const second = {'msgtype': 'm.text', 'body': 'second'};
+      const secondCopy = {
+        ...second,
+        'app.twake.chat.forwarded': <String, Object?>{},
+      };
       final l10n = await pumpForwardScreen(tester, messages: [message, second]);
       when(
-        mockRepository.sendMessage(roomId: anyNamed('roomId'), content: second),
+        mockRepository.sendMessage(
+          roomId: anyNamed('roomId'),
+          content: secondCopy,
+        ),
       ).thenAnswer((_) => Future.error(Exception('network')));
       selectRooms(tester);
 
@@ -195,9 +203,13 @@ void main() {
     (tester) async {
       // Arrange
       const second = {'msgtype': 'm.text', 'body': 'second'};
+      const secondCopy = {
+        ...second,
+        'app.twake.chat.forwarded': <String, Object?>{},
+      };
       final l10n = await pumpForwardScreen(tester, messages: [message, second]);
       when(
-        mockRepository.sendMessage(roomId: roomIds.first, content: second),
+        mockRepository.sendMessage(roomId: roomIds.first, content: secondCopy),
       ).thenAnswer((_) => Future.error(Exception('network')));
       screen(tester).onToggleSelectChat(roomIds.first);
 

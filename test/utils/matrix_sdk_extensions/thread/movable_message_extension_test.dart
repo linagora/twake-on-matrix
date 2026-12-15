@@ -66,6 +66,15 @@ void main() {
     expect(policy.allows(movable), isTrue);
   });
 
+  test('toMovableMessage_inADirectChatThePeerLeft_isNotMovable', () {
+    when(room.isAbandonedDMRoom).thenReturn(true);
+
+    final movable = movableOf(eventOf());
+
+    expect(movable.traits, isNot(contains(MovableMessageTrait.postable)));
+    expect(policy.allows(movable), isFalse);
+  });
+
   test('toMovableMessage_messageOfSomeoneElse_isNotMovable', () {
     final movable = movableOf(eventOf(senderId: '@bob:example.com'));
 

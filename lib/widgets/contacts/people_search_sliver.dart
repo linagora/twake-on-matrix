@@ -20,6 +20,7 @@ class PeopleSearchSliver extends ConsumerStatefulWidget {
     this.addressBook = const [],
     this.isSelected,
     this.isDisabled,
+    this.isBanned,
   });
 
   final TextEditingController textEditingController;
@@ -29,6 +30,8 @@ class PeopleSearchSliver extends ConsumerStatefulWidget {
   /// Null for a list that opens a chat; set, rows carry a check mark.
   final bool Function(String matrixId)? isSelected;
   final bool Function(String matrixId)? isDisabled;
+
+  final bool Function(String matrixId)? isBanned;
 
   @override
   ConsumerState<PeopleSearchSliver> createState() => _PeopleSearchSliverState();
@@ -73,26 +76,15 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
         (person.displayName?.toLowerCase().contains(lower) ?? false);
   }
 
-  Widget _header(String text) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
-        child: Text(
-          text,
-          style: LinagoraTextStyle.material().bodyMedium2.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _header(String text) =>
+      SliverToBoxAdapter(child: PeopleSectionHeader(text));
 
   Widget _list(List<Person> people) {
     return SliverList.builder(
       itemCount: people.length,
       itemBuilder: (context, index) {
         final person = people[index];
-        return _PersonRow(
+        final row = PersonPickerRow(
           key: ValueKey(person.matrixId),
           person: person,
           selected: widget.isSelected?.call(person.matrixId),
@@ -103,6 +95,11 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
               displayName: person.displayName ?? person.matrixId,
             ),
           ),
+        );
+        if (!(widget.isBanned?.call(person.matrixId) ?? false)) return row;
+        return Opacity(
+          opacity: LinagoraStateLayer.disabledContentOpacity,
+          child: row,
         );
       },
     );
@@ -178,8 +175,27 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
   }
 }
 
-class _PersonRow extends ConsumerWidget {
-  const _PersonRow({
+class PeopleSectionHeader extends StatelessWidget {
+  const PeopleSectionHeader(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+      child: Text(
+        text,
+        style: LinagoraTextStyle.material().bodyMedium2.copyWith(
+          color: LinagoraRefColors.material().tertiary[30],
+        ),
+      ),
+    );
+  }
+}
+
+class PersonPickerRow extends ConsumerWidget {
+  const PersonPickerRow({
     super.key,
     required this.person,
     required this.onTap,

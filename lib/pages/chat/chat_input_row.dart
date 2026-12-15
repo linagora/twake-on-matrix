@@ -464,6 +464,8 @@ class ChatInputRow extends StatelessWidget {
     child: ChatInputRowSendBtn(
       inputText: controller.inputText,
       onTap: controller.onInputBarSubmitted,
+      menuActions: controller.sendMenuActions,
+      onMenuAction: controller.onSendMenuAction,
       onTapRecorderWeb: () => controller.onTapRecorderWeb(context: context),
       audioRecordStateNotifier: controller.audioRecordStateNotifier,
       onDeleteRecorderWeb: controller.discardRecordWeb,
@@ -530,6 +532,7 @@ class ChatInputRow extends StatelessWidget {
       ),
       onChanged: controller.onInputBarChanged,
       onPasteImages: controller.onPasteImages,
+      loadBotCommands: controller.loadBotCommands,
     );
   }
 }

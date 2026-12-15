@@ -294,7 +294,8 @@ class PublicRoomsDatasourceImpl implements PublicRoomsDatasource {
     },
     kind: switch (chunk.roomType) {
       null => PublicRoomKind.group,
-      FeedConfig.roomType => PublicRoomKind.feed,
+      final type when FeedConfig.roomTypes.contains(type) =>
+        PublicRoomKind.feed,
       RoomCreationTypes.mSpace => PublicRoomKind.space,
       _ => PublicRoomKind.other,
     },

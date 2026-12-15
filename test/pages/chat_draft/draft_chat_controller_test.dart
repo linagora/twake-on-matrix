@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
@@ -56,16 +58,28 @@ class _FakeRoom extends Fake implements Room {
   @override
   String get name => 'room';
 
+  @override
+  final Client client = _EchoClient();
+
   final sentTexts = <String>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName != #sendTextEvent) {
+    if (invocation.memberName != #sendEvent) {
       return super.noSuchMethod(invocation);
     }
-    sentTexts.add(invocation.positionalArguments.first as String);
+    final content = invocation.positionalArguments.first as Map;
+    sentTexts.add(content['body'] as String);
     return Future<String?>.value('event');
   }
+}
+
+class _EchoClient extends Fake implements Client {
+  @override
+  final onTimelineEvent = CachedStreamController<Event>();
+
+  @override
+  String? get userID => '@me:example.org';
 }
 
 class _FakeClient extends Fake implements Client {
@@ -78,7 +92,7 @@ class _FakeClient extends Fake implements Client {
 }
 
 /// Each `createDirectChat` call waits on the next completer of [calls].
-class _GatedRepository implements DirectChatRepository {
+class _GatedRepository extends Fake implements DirectChatRepository {
   final calls = <Completer<String>>[];
   var usable = true;
 

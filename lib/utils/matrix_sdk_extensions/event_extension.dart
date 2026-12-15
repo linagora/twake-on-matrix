@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_line.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
+import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/presentation/extensions/call_line_extension.dart';
 import 'package:twake_chat/presentation/extensions/media_thumbnail_extension.dart';
@@ -31,7 +32,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
+import 'package:twake_chat/utils/dialog/loading_dialog_result.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
@@ -212,6 +213,14 @@ extension LocalizedBody on Event {
       type == CallEventTypes.callLine;
 
   bool get isOwnMessage => senderId == room.client.userID;
+
+  /// A text waiting for the connection stays pending, so a failed one was
+  /// refused by the server.
+  bool get isRefusedOwnText =>
+      status.isError &&
+      isOwnMessage &&
+      type == EventTypes.Message &&
+      messageType == MessageTypes.Text;
 
   /// An own message drawn on the other side, when [alignOwnRight] (the
   /// preference `alignOwnMessagesRightProvider`).
@@ -450,6 +459,11 @@ extension LocalizedBody on Event {
   }
 
   bool canEditEvents(MatrixState? matrix) {
+    if (room.isAbandonedDMRoom) return false;
+    if (meeting != null) {
+      return false;
+    }
+
     final isAuthoredByCurrentClient = clientsInRoom(
       matrix,
     ).any((cl) => senderId == cl!.userID);
@@ -462,7 +476,7 @@ extension LocalizedBody on Event {
       return false;
     }
 
-    if (!room.canSendDefaultMessages) {
+    if (!room.canPostMessages) {
       return false;
     }
 
@@ -588,32 +602,25 @@ extension LocalizedBody on Event {
     return null;
   }
 
-  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
-    if (redacted) {
-      return this;
-    }
-
-    if (!hasAggregatedEvents(timeline, RelationshipTypes.edit)) {
-      return this;
-    }
-
-    // Get all valid edit events from the original author
-    final editEvents = aggregatedEvents(timeline, RelationshipTypes.edit)
-        .where((e) => e.senderId == senderId && e.type == EventTypes.Message)
-        .toList();
-
-    if (editEvents.isEmpty) {
-      return this;
-    }
-
-    // Find the most recent edit event
-    final latestEdit = editEvents.reduce(
-      (latest, current) =>
-          current.originServerTs.millisecondsSinceEpoch >
-              latest.originServerTs.millisecondsSinceEpoch
+  Event latestVersion(Timeline timeline) {
+    if (redacted) return this;
+    final edits = aggregatedEvents(
+      timeline,
+      RelationshipTypes.edit,
+    ).where((e) => e.senderId == senderId && e.type == EventTypes.Message);
+    if (edits.isEmpty) return this;
+    return edits.reduce(
+      (latest, current) => current.originServerTs.isAfter(latest.originServerTs)
           ? current
           : latest,
     );
+  }
+
+  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
+    final latestEdit = latestVersion(timeline);
+    if (identical(latestEdit, this)) {
+      return this;
+    }
 
     final editEventJson = latestEdit.toJson();
     final editContent =
@@ -691,6 +698,18 @@ extension FutureEventExtension on Event {
   CallLine? get callLine => type == CallEventTypes.callLine && !redacted
       ? CallLine.fromContent(content, isOwn: senderId == room.client.userID)
       : null;
+
+  Meeting? get meeting {
+    if (type != EventTypes.Message || redacted) return null;
+    final latest = _latestContent;
+    final msgtype = latest.tryGet<String>('msgtype') ?? MessageTypes.Text;
+    if (msgtype != MessageTypes.Text) return null;
+    return Meeting.fromContent(latest[Meeting.contentKey]);
+  }
+
+  Map<String, Object?> get _latestContent =>
+      content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
+      content;
 
   String? get fileCaption {
     final shownFilename = _shownContent.tryGet<String>('filename');

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
+import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
 
@@ -65,6 +67,11 @@ void _connectionErrors() {
     _expectLocalized(
       'a failed sync reads as no connection',
       SyncConnectionException(const SocketException('down')),
+      _noConnection,
+    );
+    _expectLocalized(
+      'an invite back that cannot be sent reads as no connection',
+      const InviteBackFailedException('offline'),
       _noConnection,
     );
   });
@@ -134,10 +141,32 @@ void _matrixErrors() {
   });
 }
 
+void _groupInfoErrors() {
+  group('group info errors', () {
+    final forbidden = _serverError(403, 'M_FORBIDDEN', 'Nope');
+    _expectLocalized(
+      'a refused encryption shows its cause',
+      EnableGroupEncryptionException(forbidden),
+      'No permission',
+    );
+    _expectLocalized(
+      'a refused save shows its cause',
+      SaveGroupInfoException(forbidden),
+      'No permission',
+    );
+    _expectLocalized(
+      'a blank group name asks for a name',
+      const InvalidGroupNameException('  '),
+      'This field cannot be blank',
+    );
+  });
+}
+
 void main() {
   group('toLocalizedString', () {
     _connectionErrors();
     _serverErrors();
     _matrixErrors();
+    _groupInfoErrors();
   });
 }

@@ -5,14 +5,9 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ChatLoadFailureView extends StatelessWidget {
-  final bool hasCachedEvents;
   final VoidCallback onRetry;
 
-  const ChatLoadFailureView({
-    super.key,
-    required this.hasCachedEvents,
-    required this.onRetry,
-  });
+  const ChatLoadFailureView({super.key, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -26,9 +21,7 @@ class ChatLoadFailureView extends StatelessWidget {
             LinagoraEmptyState(
               compact: true,
               illustration: SvgPicture.asset(Assets.images.icEmptySearch.path),
-              title: hasCachedEvents
-                  ? l10n.chatLoadingTooLong
-                  : l10n.chatNeedsConnection,
+              title: l10n.chatNeedsConnection,
             ),
             const SizedBox(height: LinagoraSpacing.base * 2),
             LinagoraButton(

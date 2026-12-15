@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
+import 'package:twake_chat/pages/forward/widgets/forwarded_label.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/forwarded_event_extension.dart';
 import 'package:twake_chat/domain/seen_by/usecases/get_message_readers_usecase.provider.dart';
 import 'package:twake_chat/domain/seen_by/entities/seen_by_message.dart';
 import 'package:twake_chat/pages/chat/events/message/seen_by/seen_by_sheet.dart';
@@ -24,6 +26,7 @@ import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
+import 'package:twake_chat/pages/chat/events/message/message_not_sent_reason.dart';
 import 'package:twake_chat/pages/chat/events/message/width_matched_footer.dart';
 import 'package:twake_chat/pages/chat/events/message/multi_platform_message_container.dart';
 import 'package:twake_chat/pages/chat/events/message_reactions.dart';
@@ -275,6 +278,10 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       if (event.hasAttachment && !event.isVideoOrImage)
         MessageContextMenuAction.saveToDownload,
     ],
+    if (PlatformInfos.isIOS &&
+        event.messageType == MessageTypes.Audio &&
+        event.hasAttachment)
+      MessageContextMenuAction.saveToDownload,
     if (event.isVideoOrImage && PlatformInfos.isMobile)
       MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
@@ -1013,6 +1020,21 @@ class _MessageContentWithTimestampBuilderState
       onRetryTextMessage: widget.onRetryTextMessage,
       inThread: widget.inThread,
     );
+    final body = widget.event.isForwarded
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: isMediaOnly
+                    ? MessageStyle.paddingForwardedLabelOverMedia
+                    : EdgeInsets.zero,
+                child: const ForwardedLabel(),
+              ),
+              messageContent,
+            ],
+          )
+        : messageContent;
     // With a thread row, the time goes above it, not over the text.
     final time =
         widget.event.isReplyEventWithAudio() || (card != null && !timelineText)
@@ -1051,7 +1073,7 @@ class _MessageContentWithTimestampBuilderState
               padding: bubblePadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [?displayName, messageContent],
+                children: [?displayName, body],
               ),
             ),
             footer: Column(
@@ -1078,7 +1100,7 @@ class _MessageContentWithTimestampBuilderState
               OptionalStack(
                 isEnabled: timelineText,
                 alignment: AlignmentDirectional.bottomEnd,
-                children: [messageContent, ?time],
+                children: [body, ?time],
               ),
             ],
           );
@@ -1091,30 +1113,38 @@ class _MessageContentWithTimestampBuilderState
         : null;
 
     if (isDisplayOnlyEmoji) {
-      return _withReaders(
-        MessageBubble.plain(
+      return _withNotSentReason(
+        _withReaders(
+          MessageBubble.plain(
+            key: key,
+            constraints: bubbleConstraints,
+            isAlignedToEnd: alignOwnMessageRight,
+            reactions: reactions,
+            child: bubbleContent,
+          ),
+          alignEnd: alignOwnMessageRight,
+        ),
+        alignEnd: alignOwnMessageRight,
+        maxWidth: bubbleConstraints.maxWidth,
+      );
+    }
+    final bubble = _withNotSentReason(
+      _withReaders(
+        MessageBubble(
           key: key,
+          isOwnMessage: widget.event.isOwnMessage,
+          tailDirection: tailDirection,
+          contentType: bubbleContentType,
+          padding: card != null ? EdgeInsets.zero : null,
           constraints: bubbleConstraints,
           isAlignedToEnd: alignOwnMessageRight,
           reactions: reactions,
           child: bubbleContent,
         ),
         alignEnd: alignOwnMessageRight,
-      );
-    }
-    final bubble = _withReaders(
-      MessageBubble(
-        key: key,
-        isOwnMessage: widget.event.isOwnMessage,
-        tailDirection: tailDirection,
-        contentType: bubbleContentType,
-        padding: card != null ? EdgeInsets.zero : null,
-        constraints: bubbleConstraints,
-        isAlignedToEnd: alignOwnMessageRight,
-        reactions: reactions,
-        child: bubbleContent,
       ),
       alignEnd: alignOwnMessageRight,
+      maxWidth: bubbleConstraints.maxWidth,
     );
     if (!widget.event.isReplyEvent()) return bubble;
 
@@ -1134,6 +1164,28 @@ class _MessageContentWithTimestampBuilderState
           ),
         ),
         bubble,
+      ],
+    );
+  }
+
+  /// [bubble], with under it why this own text was not sent.
+  Widget _withNotSentReason(
+    Widget bubble, {
+    required bool alignEnd,
+    required double maxWidth,
+  }) {
+    if (!widget.event.isRefusedOwnText) return bubble;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        bubble,
+        Padding(
+          padding: MessageStyle.paddingSeenReaders,
+          child: MessageNotSentReason(maxWidth: maxWidth),
+        ),
       ],
     );
   }

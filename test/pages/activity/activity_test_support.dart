@@ -246,6 +246,7 @@ class ActivityPageSetup {
     this.account,
     this.locale = const Locale('en'),
     this.appTheme = false,
+    this.onOpenSettings,
   });
 
   final FakeActivityRepository? repository;
@@ -258,6 +259,7 @@ class ActivityPageSetup {
   final Client? account;
   final Locale locale;
   final bool appTheme;
+  final VoidCallback? onOpenSettings;
 
   /// The fakes of the repositories, none without [repository].
   List<Override> get repositoryOverrides => [
@@ -296,7 +298,7 @@ Future<void> pumpActivityPage(
   if (!GetIt.instance.isRegistered<ResponsiveUtils>()) {
     GetIt.instance.registerSingleton(ResponsiveUtils());
   }
-  final router = _activityRouter();
+  final router = _activityRouter(setup);
   addTearDown(router.dispose);
   final repository = setup.repository;
   if (repository != null) addTearDown(repository.close);
@@ -315,9 +317,12 @@ void _sizeTheView(WidgetTester tester, ActivityPageSetup setup) {
   addTearDown(tester.view.reset);
 }
 
-GoRouter _activityRouter() => GoRouter(
+GoRouter _activityRouter(ActivityPageSetup setup) => GoRouter(
   routes: [
-    GoRoute(path: '/', builder: (_, _) => const ActivityPage()),
+    GoRoute(
+      path: '/',
+      builder: (_, _) => ActivityPage(onOpenSettings: setup.onOpenSettings),
+    ),
     GoRoute(
       path: '/rooms/:roomid',
       builder: _opened,
