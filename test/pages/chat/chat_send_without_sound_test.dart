@@ -542,6 +542,9 @@ void main() {
         findsOneWidget,
       );
       expect(chat(tester).sendController.text, 'hello');
+      final checksBefore = scheduled.supportChecks;
+      chat(tester).sendMenuActions();
+      expect(scheduled.supportChecks, checksBefore);
       await leaveTheApp(tester);
     });
 
@@ -729,6 +732,9 @@ void main() {
         findsOneWidget,
       );
       expect(chat(tester).sendController.text, 'hello');
+      final checksBefore = scheduled.supportChecks;
+      chat(tester).sendMenuActions();
+      expect(scheduled.supportChecks, checksBefore + 1);
       await leaveTheApp(tester);
     });
 
