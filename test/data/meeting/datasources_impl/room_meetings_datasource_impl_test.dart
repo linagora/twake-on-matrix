@@ -1052,19 +1052,39 @@ void main() {
     },
   );
 
-  test('reports a logout while the lookups are held', () async {
-    final account = await _openLinked(
-      _rateLimited(const Duration(minutes: 5).inMilliseconds),
-    );
-    final failures = await _watchFailures(account);
+  test(
+    'shows a stored card after a logout while the lookups are held',
+    () async {
+      final storedId = _manyIds.last;
+      final account = await _openLinked(
+        _rateLimited(const Duration(minutes: 5).inMilliseconds),
+        eventIds: _manyIds,
+        stored: const [],
+      );
+      final failures = await _watchFailures(account);
+      await account.receiveSync({
+        'rooms': {
+          'join': {
+            teamRoomId: {
+              'timeline': {
+                'events': [_message(id: storedId)],
+              },
+            },
+          },
+        },
+      });
 
-    account.accessToken = null;
-    account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
-    await pumpEventQueue();
+      account.accessToken = null;
+      account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+      await pumpEventQueue();
 
-    expect(failures.reported.single, isA<RoomMeetingsLoggedOutException>());
-    expect(failures.emissions, hasLength(2));
-  });
+      final stored = failures.emissions.last.singleWhere(
+        (item) => item.id == storedId,
+      );
+      expect(stored.meeting?.title, 'Roadmap review');
+      expect(failures.reported, isEmpty);
+    },
+  );
 
   test('lets an error thrown by a lookup surface unreported', () async {
     final account = await _open(const []);
