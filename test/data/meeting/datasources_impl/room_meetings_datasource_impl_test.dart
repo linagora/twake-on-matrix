@@ -3,14 +3,17 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.dart';
+import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasource_impl.provider.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 import 'package:twake_chat/domain/meeting/exceptions/room_meetings_exception.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 import '../../../fake_client.dart';
 import '../../datasource_impl/thread/thread_account.dart';
@@ -837,6 +840,38 @@ void main() {
 
     expect(watch.shown?.title, 'Roadmap review');
   });
+
+  test(
+    'waits the backoff its provider gives with the clock and jitter',
+    () async {
+      var now = _start;
+      final server = RecordingHomeserver()..fail(_lookups, ServerError.down);
+      final account = await _openLinked(server);
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          activeMatrixClientProvider.overrideWithValue(account),
+          roomMeetingsClockProvider.overrideWithValue(() => now),
+          roomMeetingsRandomProvider.overrideWithValue(_Jitter([0])),
+        ],
+      );
+      final watch = container
+          .read(roomMeetingsDatasourceProvider)
+          .watchRoomMeetings(teamRoomId)
+          .listen((_) {});
+      addTearDown(watch.cancel);
+      await pumpEventQueue();
+
+      server
+        ..recover(_lookups)
+        ..answer(_lookups, _message());
+      now = _start.add(const Duration(seconds: 15));
+      account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+      await pumpEventQueue();
+
+      expect(server.callsTo(_lookups), hasLength(2));
+    },
+  );
 
   group('asks again once without a room event when the wait is over', () {
     final cases = <String, (RecordingHomeserver Function(), Duration)>{
