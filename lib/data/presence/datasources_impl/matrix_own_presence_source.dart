@@ -1,0 +1,165 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:async/async.dart';
+import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
+import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
+import 'package:twake_chat/utils/offline_failure.dart';
+
+enum _PublishedField { on, off, unsupported, unknown }
+
+class MatrixOwnPresenceSource
+    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
+  MatrixOwnPresenceSource(this._client, this._random);
+
+  static const _field = DoNotDisturbReader.field;
+  static const _firstRetry = Duration(seconds: 2);
+  static const _maxAttempts = 3;
+  static const _maxServerDelay = Duration(seconds: 30);
+
+  final Client _client;
+  final Random _random;
+  Future<void> _queue = Future.value();
+  var _owesPresence = false;
+
+  @override
+  Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
+    Stream.fromFuture(_client.accountDataLoading ?? Future.value()),
+    _client.onAccountData.stream.where(
+      (event) => event.type == EventTypes.PushRules,
+    ),
+  ]);
+
+  @override
+  Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);
+
+  @override
+  Future<void> publishStatusMessage(String statusMessage) =>
+      _serialize(() async {
+        await _client.accountDataLoading;
+        final userId = _client.userID;
+        if (userId == null || !_client.isLogged()) return;
+        await _client.setPresence(
+          userId,
+          _client.ownPresenceType,
+          statusMsg: statusMessage,
+        );
+      });
+
+  Future<void> _serialize(Future<void> Function() action) {
+    final result = _queue.then((_) => action());
+    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
+
+  Future<void> _publishDoNotDisturb() async {
+    final userId = _client.userID;
+    if (userId == null || !_client.isLogged()) return;
+    final isOn = _client.allPushNotificationsMuted;
+    final published = await _publishedField(userId);
+    if (!_client.isLogged()) return;
+    final fieldDiffers = _fieldDiffers(published, isOn: isOn);
+    final presenceNeeded = _presenceNeeded(published, isOn: isOn);
+    if (fieldDiffers) await _writeField(userId, isOn: isOn);
+    if (presenceNeeded) await _writePresence(userId);
+  }
+
+  bool _fieldDiffers(_PublishedField published, {required bool isOn}) =>
+      switch (published) {
+        _PublishedField.on => !isOn,
+        _PublishedField.off => isOn,
+        _PublishedField.unsupported || _PublishedField.unknown => false,
+      };
+
+  bool _presenceNeeded(_PublishedField published, {required bool isOn}) =>
+      switch (published) {
+        _PublishedField.unknown => false,
+        _PublishedField.unsupported => isOn,
+        _PublishedField.on || _PublishedField.off =>
+          _owesPresence || _fieldDiffers(published, isOn: isOn),
+      };
+
+  Future<_PublishedField> _publishedField(String userId) async {
+    try {
+      final value = await _client.getProfileField(userId, _field);
+      return value[_field] == true ? _PublishedField.on : _PublishedField.off;
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return _PublishedField.off;
+      if (e.error == MatrixError.M_UNRECOGNIZED) {
+        return _PublishedField.unsupported;
+      }
+      Logs().w('Failed to read the own Do not disturb field', e);
+      return _PublishedField.unknown;
+    } on Exception catch (e) {
+      Logs().w('Failed to read the own Do not disturb field', e);
+      return _PublishedField.unknown;
+    }
+  }
+
+  Future<void> _writeField(String userId, {required bool isOn}) async {
+    try {
+      if (isOn) {
+        await _client.setProfileField(userId, _field, {_field: true});
+      } else {
+        await _client.deleteProfileField(userId, _field);
+      }
+    } on Exception catch (e) {
+      Logs().w('Failed to publish the Do not disturb profile field', e);
+    }
+  }
+
+  Future<void> _writePresence(String userId) async {
+    _owesPresence = true;
+    for (var attempt = 1; _client.isLogged(); attempt++) {
+      int? retryAfterMs;
+      try {
+        final current = await _client.getPresence(userId);
+        if (!_client.isLogged()) return;
+        await _client.setPresence(
+          userId,
+          _client.ownPresenceType,
+          statusMsg: current.statusMsg,
+        );
+        _owesPresence = false;
+        return;
+      } on MatrixException catch (e) {
+        _logPresenceFailure(attempt, e);
+        if (e.error == MatrixError.M_UNKNOWN_TOKEN) return;
+        retryAfterMs = e.retryAfterMs;
+      } on Exception catch (e) {
+        _logPresenceFailure(attempt, e);
+      }
+      if (attempt >= _maxAttempts) return;
+      await Future<void>.delayed(_retryDelay(attempt, retryAfterMs));
+    }
+  }
+
+  void _logPresenceFailure(int attempt, Exception e) {
+    const title = 'Failed to publish the presence of Do not disturb';
+    if (attempt == 1 && !_isExpectedFailure(e)) {
+      Logs().e(title, e);
+    } else {
+      Logs().w(title, e);
+    }
+  }
+
+  bool _isExpectedFailure(Exception e) => switch (e) {
+    MatrixException(
+      error: MatrixError.M_UNKNOWN_TOKEN || MatrixError.M_LIMIT_EXCEEDED,
+    ) =>
+      true,
+    _ => isOfflineFailure(e),
+  };
+
+  Duration _retryDelay(int attempt, int? retryAfterMs) {
+    if (retryAfterMs != null) {
+      final serverDelay = Duration(milliseconds: retryAfterMs);
+      return serverDelay > _maxServerDelay ? _maxServerDelay : serverDelay;
+    }
+    final backoff = _firstRetry * pow(2, attempt - 1);
+    return backoff * (1 - _random.nextDouble() / 2);
+  }
+}

@@ -1,3 +1,5 @@
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
 import 'package:twake_chat/utils/dock_badge.dart';
@@ -374,18 +376,23 @@ class MatrixState extends ConsumerState<Matrix>
   File? wallpaper;
 
   void _initWithStore() async {
-    if (clientOrNull == null) return;
+    final client = clientOrNull;
+    if (client == null) return;
     try {
       if (client.isLogged()) {
         // TODO: Figure out how this works in multi account
         final statusMsg = await store.getItem(SettingKeys.ownStatusMessage);
-        if (statusMsg?.isNotEmpty ?? false) {
+        if (statusMsg != null && statusMsg.isNotEmpty && mounted) {
           Logs().v('Send cached status message: "$statusMsg"');
-          await client.setPresence(
-            client.userID!,
-            PresenceType.online,
-            statusMsg: statusMsg,
+          final statusSource = ref.listenManual(
+            statusMessagePublishSourceProvider(client),
+            (_, _) {},
           );
+          try {
+            await statusSource.read().publishStatusMessage(statusMsg);
+          } finally {
+            statusSource.close();
+          }
         }
       }
     } catch (e, s) {
@@ -688,6 +695,17 @@ class MatrixState extends ConsumerState<Matrix>
         onFailure: (e, s) => _report(e, s, 'expired mutes of $name'),
       );
       return currentClient.onSync.stream.listen((_) => lifter.run()).cancel;
+    });
+    _subscriptions.keep(name, 'doNotDisturb', () {
+      final publishSource = ref.listenManual(
+        doNotDisturbPublishSourceProvider(currentClient),
+        (_, _) {},
+      );
+      final publisher = DoNotDisturbPublisher(publishSource.read())..start();
+      return () {
+        publishSource.close();
+        return publisher.cancel();
+      };
     });
     _subscriptions.keep(
       name,

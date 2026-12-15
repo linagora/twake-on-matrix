@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:async/async.dart' show StreamGroup;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:dio/dio.dart';
@@ -19,6 +20,14 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/types.dart';
+import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
+import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
+import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/data/cached_files/repositories/cached_files_repository.provider.dart';
 import 'package:twake_chat/domain/cached_files/repositories/cached_files_repository.dart';
 import 'package:twake_chat/app_state/failure.dart';
@@ -135,11 +144,18 @@ class _BootClient extends FakeAccountClient {
   final _onToDeviceEvent = CachedStreamController<ToDeviceEvent>();
   final _onSync = CachedStreamController<SyncUpdate>();
   final _onSessionCleared = CachedStreamController<SessionClearReason>();
+  final _onAccountData = CachedStreamController<BasicEvent>();
   final _httpClient = http.Client();
 
   @override
   CachedStreamController<SessionClearReason> get onSessionCleared =>
       _onSessionCleared;
+
+  @override
+  CachedStreamController<BasicEvent> get onAccountData => _onAccountData;
+
+  @override
+  Future<void>? get accountDataLoading => Future.value();
 
   @override
   DateTime? get accessTokenExpiresAt => null;
@@ -370,6 +386,36 @@ class _ToMOnlyEffects implements AccountSwitchEffects {
   @override
   Future<void> setUpToM(Client client, SwitchToken token) =>
       matrix.setUpToM(client, token);
+
+  @override
+  void createVoipPlugin() {}
+
+  @override
+  Future<void> persistActiveAccount(Client client, SwitchToken token) async {}
+
+  @override
+  Future<void> loadUserInfo(Client client, SwitchToken token) async {}
+
+  @override
+  Future<void> loadHomeserverInfo(Client client, SwitchToken token) async {}
+
+  @override
+  void refreshContacts(Client client) {}
+
+  @override
+  void createSupportChat(Client client) {}
+
+  @override
+  void configureSentryUser(Client client) {}
+}
+
+class _NoEffects implements AccountSwitchEffects {
+  @override
+  Future<void> loadCachedHomeserverInfo(Client client, SwitchToken token) =>
+      SynchronousFuture(null);
+
+  @override
+  Future<void> setUpToM(Client client, SwitchToken token) async {}
 
   @override
   void createVoipPlugin() {}
@@ -769,18 +815,86 @@ class _RecordingCachedFiles implements CachedFilesRepository {
   }
 }
 
+class _RecordingOwnPresence {
+  final published = <String>[];
+  final statuses = <String>[];
+
+  _OwnPresenceOf of(Client client) => _OwnPresenceOf(this, client);
+}
+
+class _OwnPresenceOf
+    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
+  _OwnPresenceOf(this._recorder, this._client);
+
+  final _RecordingOwnPresence _recorder;
+  final Client _client;
+
+  @override
+  Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
+    Stream.value(null),
+    _client.onAccountData.stream.where(
+      (event) => event.type == EventTypes.PushRules,
+    ),
+  ]);
+
+  @override
+  Future<void> publishDoNotDisturb() async =>
+      _recorder.published.add(_client.clientName);
+
+  @override
+  Future<void> publishStatusMessage(String statusMessage) async =>
+      _recorder.statuses.add('${_client.clientName} $statusMessage');
+}
+
+class _HeldPreferences extends InMemorySharedPreferencesStore {
+  _HeldPreferences(this.gate, Map<String, Object> data) : super.withData(data);
+
+  final Completer<void> gate;
+
+  @override
+  Future<Map<String, Object>> getAllWithParameters(
+    GetAllParameters parameters,
+  ) async {
+    await gate.future;
+    return super.getAllWithParameters(parameters);
+  }
+}
+
 /// Mounts `Matrix` over a container that `main` would have built: the boot
 /// clients and the persisted state are overridden.
 class _Harness {
   _Harness(
-    this.tester,
-    this.clients, {
+    WidgetTester tester,
+    List<Client> clients, {
     AccountBootSnapshot snapshot = const AccountBootSnapshot(),
     List<Override> overrides = const [],
     bool disposeContainer = true,
     bool tomFromGetIt = true,
     CachedFilesRepository? cachedFiles,
     FakeAccountClientDataSource? accountClientDataSource,
+    _RecordingOwnPresence? ownPresence,
+  }) : this._(
+         tester,
+         clients,
+         ownPresence ?? _RecordingOwnPresence(),
+         snapshot: snapshot,
+         overrides: overrides,
+         disposeContainer: disposeContainer,
+         tomFromGetIt: tomFromGetIt,
+         cachedFiles: cachedFiles,
+         accountClientDataSource: accountClientDataSource,
+       );
+
+  _Harness._(
+    this.tester,
+    this.clients,
+    this.ownPresence, {
+    required AccountBootSnapshot snapshot,
+    required List<Override> overrides,
+    required bool disposeContainer,
+    required bool tomFromGetIt,
+    required CachedFilesRepository? cachedFiles,
+    required FakeAccountClientDataSource? accountClientDataSource,
   }) : container = ProviderContainer(
          retry: (_, _) => null,
          overrides: [
@@ -793,6 +907,12 @@ class _Harness {
            cachedFilesRepositoryProvider.overrideWithValue(
              cachedFiles ?? _RecordingCachedFiles(),
            ),
+           doNotDisturbPublishSourceProvider.overrideWith(
+             (ref, client) => ownPresence.of(client),
+           ),
+           statusMessagePublishSourceProvider.overrideWith(
+             (ref, client) => ownPresence.of(client),
+           ),
            ...overrides,
          ],
        ) {
@@ -802,6 +922,7 @@ class _Harness {
   final WidgetTester tester;
   final List<Client> clients;
   final ProviderContainer container;
+  final _RecordingOwnPresence ownPresence;
 
   MatrixState get matrix => tester.state<MatrixState>(find.byType(Matrix));
 
@@ -1382,6 +1503,97 @@ void main() {
 
     // The boot went on to the account after the broken one.
     expect(healthy.onLoginStateChanged.listened, isTrue);
+  });
+
+  testWidgets('the Do not disturb publisher starts for each account and '
+      'stops with it', (tester) async {
+    final first = _BootClient('a', userID: '@a:s');
+    final second = _BootClient('b', userID: '@b:s');
+    final harness = _Harness(tester, [first, second]);
+
+    await harness.run(() async {
+      await harness.mount();
+      await harness.settle();
+      expect(harness.ownPresence.published, unorderedEquals(['a', 'b']));
+
+      await tester.runAsync(
+        () =>
+            harness.matrix.loginHost.cancelSubscriptions(const AccountId('a')),
+      );
+      for (final client in [first, second]) {
+        client.onAccountData.add(
+          BasicEvent(type: EventTypes.PushRules, content: {}),
+        );
+      }
+      await harness.settle();
+    });
+
+    expect(harness.ownPresence.published, unorderedEquals(['a', 'b', 'b']));
+  });
+
+  testWidgets('the cached status at launch goes to the account active when '
+      'the launch read it, not to the one switched to', (tester) async {
+    final gate = Completer<void>();
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = _HeldPreferences(gate, {
+      'flutter.${SettingKeys.ownStatusMessage}': 'Focus',
+    });
+    final first = _BootClient('a', userID: '@a:s');
+    final second = _BootClient('b', userID: '@b:s');
+    final harness = _Harness(
+      tester,
+      [first, second],
+      overrides: [
+        phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+      ],
+    );
+
+    await harness.run(() async {
+      await harness.switchingWith((_) => _NoEffects());
+      expect(harness.container.read(activeMatrixClientProvider), first);
+      await tester.runAsync(
+        () => harness.container
+            .read(accountsProvider.notifier)
+            .switchTo(const AccountId('b')),
+      );
+      expect(harness.container.read(activeMatrixClientProvider), second);
+
+      gate.complete();
+      await harness.settle();
+      await harness.settle();
+    });
+
+    expect(harness.ownPresence.statuses, ['a Focus']);
+  });
+
+  testWidgets('a Matrix disposed while the launch reads the cached status '
+      'sends nothing and reports nothing', (tester) async {
+    final gate = Completer<void>();
+    SharedPreferences.resetStatic();
+    SharedPreferencesStorePlatform.instance = _HeldPreferences(gate, {
+      'flutter.${SettingKeys.ownStatusMessage}': 'Focus',
+    });
+    final client = _BootClient('a', userID: '@a:s');
+    final harness = _Harness(tester, [client]);
+    final loginStateErrors = <Object>[];
+
+    await harness.run(() async {
+      await harness.mount();
+      await harness.settle();
+      final errors = client.onLoginStateChanged.stream.listen(
+        null,
+        onError: (Object error) => loginStateErrors.add(error),
+      );
+      addTearDown(errors.cancel);
+      await harness.unmount();
+
+      gate.complete();
+      await harness.settle();
+      await harness.settle();
+    });
+
+    expect(harness.ownPresence.statuses, isEmpty);
+    expect(loginStateErrors, isEmpty);
   });
 
   testWidgets('the launch starts the cache sweep once', (tester) async {
