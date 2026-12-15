@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_provider.dart';
@@ -65,16 +66,20 @@ class AssistantRequestCard extends ConsumerWidget {
               ),
             OverflowBar(
               alignment: MainAxisAlignment.end,
+              spacing: LinagoraSpacing.base,
+              overflowSpacing: LinagoraSpacing.base,
               children: [
-                TextButton(
+                LinagoraButton(
                   key: const ValueKey('assistant_request_refuse'),
+                  label: l10n.assistantRequestRefuse,
+                  variant: LinagoraButtonVariant.outlined,
                   onPressed: answer.isLoading ? null : () => send(false),
-                  child: Text(l10n.assistantRequestRefuse),
                 ),
-                TextButton(
+                LinagoraButton(
                   key: const ValueKey('assistant_request_accept'),
+                  label: l10n.assistantRequestAccept,
+                  variant: LinagoraButtonVariant.outlined,
                   onPressed: answer.isLoading ? null : () => send(true),
-                  child: Text(l10n.assistantRequestAccept),
                 ),
               ],
             ),

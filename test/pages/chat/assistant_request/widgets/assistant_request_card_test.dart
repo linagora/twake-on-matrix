@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
@@ -247,7 +248,10 @@ void _answeringTests() {
 
       final tester = harness.tester;
       for (final key in [_acceptKey, _refuseKey]) {
-        expect(tester.widget<TextButton>(find.byKey(key)).onPressed, isNull);
+        expect(
+          tester.widget<LinagoraButton>(find.byKey(key)).onPressed,
+          isNull,
+        );
       }
       harness.source.hold!.complete();
       await tester.pump();
@@ -270,7 +274,7 @@ void _answeringTests() {
         final tester = harness.tester;
         for (final key in [_acceptKey, _refuseKey]) {
           expect(
-            tester.widget<TextButton>(find.byKey(key)).onPressed,
+            tester.widget<LinagoraButton>(find.byKey(key)).onPressed,
             isNotNull,
           );
         }
