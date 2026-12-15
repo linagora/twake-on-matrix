@@ -6,6 +6,42 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_message_edit_dialog.dart';
 
 void main() {
+  for (final blank in ['', '   ']) {
+    testWidgets('Save is off and asks nothing while the text is "$blank"', (
+      tester,
+    ) async {
+      final saved = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: ScheduledMessageEditDialog(
+              initialText: 'later',
+              onSave: (text) async {
+                saved.add(text);
+                return null;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byType(TextField), blank);
+      await tester.pump();
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(
+        tester
+            .widget<TextButton>(find.widgetWithText(TextButton, 'Save'))
+            .onPressed,
+        isNull,
+      );
+      expect(saved, isEmpty);
+    });
+  }
+
   testWidgets('the dialog removed while Save runs ignores the late answer', (
     tester,
   ) async {
