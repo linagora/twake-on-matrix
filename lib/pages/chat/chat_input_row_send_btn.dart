@@ -15,7 +15,7 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
   final ValueListenable<String> inputText;
   final ValueNotifier<bool>? sendingNotifier;
   final void Function() onTap;
-  final Future<List<SendMenuAction>> Function()? menuActions;
+  final List<SendMenuAction> Function()? menuActions;
   final void Function(SendMenuAction action)? onMenuAction;
   final void Function()? onTapRecorderWeb;
   final void Function()? onFinishRecorderWeb;
@@ -133,8 +133,8 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
   }
 
   Future<void> _openMenu(BuildContext context) async {
-    final actions = await menuActions?.call() ?? const [];
-    if (actions.isEmpty || !context.mounted) return;
+    final actions = menuActions?.call() ?? const [];
+    if (actions.isEmpty) return;
     final button = context.findRenderObject()! as RenderBox;
     final index = await showTwakeContextMenu(
       context: context,
