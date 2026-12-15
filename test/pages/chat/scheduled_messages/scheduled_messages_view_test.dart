@@ -8,6 +8,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import 'scheduled_messages_view_harness.dart';
@@ -55,7 +56,7 @@ void main() {
       ..listError = null
       ..messages = [scheduledMessage('a')];
 
-    await tester.tap(find.text('Retry'));
+    await tester.tap(find.widgetWithText(TwakeTextButton, 'Retry'));
     await tester.pumpAndSettle();
 
     expect(find.text('text a'), findsOneWidget);

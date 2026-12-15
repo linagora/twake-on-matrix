@@ -10,6 +10,7 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
 
 class ScheduledMessagesView extends ConsumerWidget {
   const ScheduledMessagesView({
@@ -57,10 +58,14 @@ class ScheduledMessagesView extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(l10n.scheduledLoadFailed, textAlign: TextAlign.center),
-            TextButton(
-              onPressed: () =>
+            TwakeTextButton(
+              message: l10n.retry,
+              onTap: () =>
                   ref.invalidate(roomScheduledMessagesProvider(roomId)),
-              child: Text(l10n.retry),
+              borderHover: 100,
+              styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: LinagoraSysColors.material().primary,
+              ),
             ),
           ],
         ),
