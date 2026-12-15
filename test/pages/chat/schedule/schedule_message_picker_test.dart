@@ -110,7 +110,12 @@ void _limitTests(_PickerHarness harness) {
   });
 
   testWidgets('asks again for a time less than a minute ahead', (tester) async {
-    final clock = [_now, DateTime(2026, 12, 14, 9, 45, 30), _now].iterator;
+    final clock = [
+      _now,
+      DateTime(2026, 12, 14, 9, 45, 30),
+      DateTime(2026, 12, 14, 9, 45, 30),
+      DateTime(2026, 12, 14, 9, 45, 30),
+    ].iterator;
     await harness.open(
       tester,
       clock: () {
@@ -122,10 +127,11 @@ void _limitTests(_PickerHarness harness) {
     await harness.press(tester, 'OK');
     await harness.press(tester, 'OK');
 
+    const message = 'Pick a time at least one minute ahead.';
     expect(
       find.descendant(
         of: find.byType(TimePickerDialog),
-        matching: find.text('Pick a time at least one minute ahead.'),
+        matching: find.text(message),
       ),
       findsOneWidget,
     );
@@ -133,7 +139,45 @@ void _limitTests(_PickerHarness harness) {
 
     await harness.press(tester, 'OK');
 
-    expect(harness.picked, DateTime(2026, 12, 14, 9, 45));
+    expect(find.text(message), findsOneWidget);
+    expect(harness.finished, isFalse);
+
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '47');
+    await harness.press(tester, 'OK');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, DateTime(2026, 12, 14, 9, 47));
+  });
+
+  testWidgets('asks again for a time past one year ahead on the last day', (
+    tester,
+  ) async {
+    await harness.open(tester);
+
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '12/14/2027');
+    await harness.press(tester, 'OK');
+    await harness.press(tester, 'OK');
+
+    expect(
+      find.descendant(
+        of: find.byType(TimePickerDialog),
+        matching: find.text('Pick a date from today to one year ahead.'),
+      ),
+      findsOneWidget,
+    );
+    expect(harness.finished, isFalse);
+
+    await tester.tap(find.byIcon(Icons.keyboard_outlined));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, '9');
+    await tester.enterText(find.byType(TextField).last, '00');
+    await harness.press(tester, 'OK');
+
+    expect(harness.picked, DateTime(2027, 12, 14, 9));
   });
 
   testWidgets('says the limit when a typed date is out of range', (
