@@ -1698,6 +1698,18 @@
       "senderName": {}
     }
   },
+  "startedACallIn": "{senderName} started a call in {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
   "status": "Status",
   "@status": {
     "type": "text",
@@ -2917,6 +2929,11 @@
   },
   "roomKindPeople": "Group",
   "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
     "type": "text",
     "placeholders": {}
   },

@@ -82,6 +82,49 @@ void main() {
     expect(repository.calls.where((call) => call.startsWith('ring')), isEmpty);
   });
 
+  group('in a voice room', () {
+    setUp(
+      () => repository.roomInfo = const CallRoomInfo(
+        isEncrypted: false,
+        isDirect: false,
+        canJoin: true,
+        isVoiceRoom: true,
+      ),
+    );
+
+    test('joining its empty call rings nobody', () async {
+      await join();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where((call) => call.startsWith('ring')),
+        isEmpty,
+      );
+    });
+
+    test('joining its call someone is already in rings nobody', () async {
+      repository.othersInCall = true;
+
+      await join();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where((call) => call.startsWith('ring')),
+        isEmpty,
+      );
+    });
+
+    test(
+      'its call starts with the camera off, even when asked for video',
+      () async {
+        await join();
+
+        expect(repository.connectedMedia?.isCameraOn, isFalse);
+        expect(repository.connectedMedia?.isMicrophoneOn, isTrue);
+      },
+    );
+  });
+
   test('a room lost after the media connected disconnects the media', () async {
     repository.othersError = const CallRoomNotFoundException();
 
@@ -135,6 +178,7 @@ void main() {
         isEncrypted: true,
         isDirect: false,
         canJoin: true,
+        isVoiceRoom: false,
       );
 
       // Act
@@ -193,6 +237,7 @@ void main() {
           isEncrypted: true,
           isDirect: false,
           canJoin: true,
+          isVoiceRoom: false,
         )
         ..joinError = const CallNoPermissionException();
 
@@ -266,6 +311,7 @@ void main() {
       isEncrypted: false,
       isDirect: false,
       canJoin: false,
+      isVoiceRoom: false,
     );
 
     // Act & Assert

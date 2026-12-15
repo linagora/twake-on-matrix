@@ -13,6 +13,9 @@ import 'package:twake_chat/widgets/matrix.dart';
 
 class _FakeClient extends Fake implements Client {
   @override
+  Map<String, CommandExecutionCallback> get commands => const {};
+
+  @override
   String? get userID => '@me:example.org';
 }
 

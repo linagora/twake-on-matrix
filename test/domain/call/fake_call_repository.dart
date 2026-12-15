@@ -27,6 +27,7 @@ class FakeCallRepository implements CallRepository {
       isEncrypted: false,
       isDirect: false,
       canJoin: true,
+      isVoiceRoom: false,
     ),
     this.fetchError,
     this.connectError,
