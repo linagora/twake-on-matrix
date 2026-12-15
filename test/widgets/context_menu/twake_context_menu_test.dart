@@ -4,6 +4,8 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/context_menu/twake_context_menu.dart';
 
+import '../../support/below_call_band.dart';
+
 const _phone = Size(390, 844);
 
 const _folderActions = [
@@ -26,32 +28,30 @@ Future<Rect> _openMenuAt(
   List<ContextMenuAction> actions = _folderActions,
   bool respectLeftPosition = false,
   double topInset = 0,
+  double bottomInset = 0,
   double bandHeight = 0,
 }) async {
   PlatformInfos.isTestingForIOS = true;
   addTearDown(() => PlatformInfos.isTestingForIOS = false);
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
-  tester.view.padding = FakeViewPadding(left: leftInset, top: topInset);
-  tester.view.viewPadding = FakeViewPadding(left: leftInset, top: topInset);
+  tester.view.padding = FakeViewPadding(
+    left: leftInset,
+    top: topInset,
+    bottom: bottomInset,
+  );
+  tester.view.viewPadding = FakeViewPadding(
+    left: leftInset,
+    top: topInset,
+    bottom: bottomInset,
+  );
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
     MaterialApp(
-      // As MiniCallHost: the band pushes the app down and takes the top inset.
       builder: bandHeight == 0
           ? null
-          : (context, child) => Column(
-              children: [
-                SizedBox(height: bandHeight),
-                Expanded(
-                  child: MediaQuery(
-                    data: MediaQuery.of(context).removePadding(removeTop: true),
-                    child: child!,
-                  ),
-                ),
-              ],
-            ),
+          : (context, child) => belowCallBand(bandHeight, context, child),
       home: Builder(
         builder: (context) => Center(
           child: TextButton(
@@ -235,6 +235,17 @@ void main() {
       );
 
       expect(rect.bottom, lessThanOrEqualTo(_phone.height));
+    });
+
+    testWidgets('keeps the whole card above a bottom inset', (tester) async {
+      final rect = await _openMenuAt(
+        tester,
+        const Offset(40, 830),
+        topInset: 47,
+        bottomInset: 34,
+      );
+
+      expect(rect.bottom, lessThanOrEqualTo(_phone.height - 34));
     });
 
     testWidgets('keeps the whole card on screen near the bottom under a '

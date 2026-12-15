@@ -82,9 +82,6 @@ class TwakeContextMenuState extends State<TwakeContextMenu>
   final GlobalKey _menuKey = GlobalKey();
   double? _menuWidth;
 
-  // The Stack of the menu, in global coordinates: showDialog wraps it in a
-  // SafeArea of the navigator, which may not start at the top of the screen
-  // (a call band sits above it).
   Rect get _area {
     final navigator = Navigator.of(widget.dialogContext).context;
     final box = navigator.findRenderObject()! as RenderBox;

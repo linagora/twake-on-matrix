@@ -11,6 +11,7 @@ import 'package:twake_chat/pages/chat_details/participant_list_item/participant_
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
+import '../../../support/below_call_band.dart';
 import 'participant_list_item_presence_test.mocks.dart';
 
 const _phone = Size(390, 844);
@@ -38,22 +39,6 @@ MockUser _memberManagedByAdmin() {
   return member;
 }
 
-/// Pushes the app down by a band of [bandHeight] that takes the top inset,
-/// as `MiniCallHost` does.
-Widget _belowBand(double bandHeight, BuildContext context, Widget? child) {
-  return Column(
-    children: [
-      SizedBox(height: bandHeight),
-      Expanded(
-        child: MediaQuery(
-          data: MediaQuery.of(context).removePadding(removeTop: true),
-          child: child!,
-        ),
-      ),
-    ],
-  );
-}
-
 Widget _memberRowApp(MockUser member, double bandHeight) {
   return UncontrolledProviderScope(
     container: ProviderContainer.test(retry: (_, _) => null),
@@ -65,7 +50,7 @@ Widget _memberRowApp(MockUser member, double bandHeight) {
         theme: TwakeThemes.buildTheme(context, Brightness.light, null),
         builder: bandHeight == 0
             ? null
-            : (context, child) => _belowBand(bandHeight, context, child),
+            : (context, child) => belowCallBand(bandHeight, context, child),
         home: Scaffold(
           body: ParticipantListItem(member, onRemoveMember: (_) {}),
         ),
@@ -74,8 +59,6 @@ Widget _memberRowApp(MockUser member, double bandHeight) {
   );
 }
 
-/// Long-presses a member row, as an admin, in an app pushed down by a band of
-/// [bandHeight].
 Future<({Rect item, Rect menu})> _openMenu(
   WidgetTester tester, {
   double bandHeight = 0,

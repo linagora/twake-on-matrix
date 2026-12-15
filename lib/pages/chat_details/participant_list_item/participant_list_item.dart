@@ -387,7 +387,6 @@ class _ParticipantListItemState extends State<ParticipantListItem>
       if (renderBox == null) return;
 
       final size = renderBox.size;
-      // The overlay fills the navigator, which may start under a call band.
       final navigator = Navigator.of(context);
       final navigatorBox = navigator.context.findRenderObject()! as RenderBox;
       final screenSize = navigatorBox.size;
@@ -402,14 +401,10 @@ class _ParticipantListItemState extends State<ParticipantListItem>
         (screenSize.height - size.height) / 2,
       );
 
-      // Position context menu centered horizontally, 8px below the centered item
-      // Subtract half menu width to center it (TwakeContextMenu positions from left edge)
-      // The menu takes a global position, the item a position in the route.
       final menuPosition =
           navigatorOrigin +
           Offset(
-            (screenSize.width - ParticipantListItemStyle.contextMenuWidth) /
-                2, // Center the menu
+            (screenSize.width - ParticipantListItemStyle.contextMenuWidth) / 2,
             centeredItemPosition.dy + size.height + menuSpacing,
           );
 
