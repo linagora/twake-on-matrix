@@ -112,6 +112,19 @@ void main() {
       );
     });
 
+    for (final (name, body) in [
+      ('without accepted', <String, Object?>{'assistant_id': assistant}),
+      (
+        'with a non boolean accepted',
+        <String, Object?>{'assistant_id': assistant, 'accepted': 'yes'},
+      ),
+      ('without an assistant id', <String, Object?>{'accepted': true}),
+    ]) {
+      test('ignores a flat answer $name', () {
+        expect(answersFrom(body), isEmpty);
+      });
+    }
+
     test('ignores an answer written under another member key', () {
       expect(
         answersFrom({

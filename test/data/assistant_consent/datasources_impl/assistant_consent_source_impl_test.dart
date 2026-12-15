@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -14,6 +16,15 @@ import 'assistant_consent_source_impl_test.mocks.dart';
 
 class _OtherFailure implements Exception {
   const _OtherFailure();
+}
+
+class _ObservedSyncs extends CachedStreamController<SyncUpdate> {
+  final _syncs = StreamController<SyncUpdate>.broadcast();
+
+  bool get isListened => _syncs.hasListener;
+
+  @override
+  Stream<SyncUpdate> get stream => _syncs.stream;
 }
 
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
@@ -386,6 +397,28 @@ void main() {
       await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
     });
 
+    for (final (name, errcode, extra) in [
+      ('a rate limit', 'M_LIMIT_EXCEEDED', <String, Object?>{}),
+      ('an unknown token', 'M_UNKNOWN_TOKEN', <String, Object?>{}),
+      (
+        'a soft logout',
+        'M_UNKNOWN_TOKEN',
+        <String, Object?>{'soft_logout': true},
+      ),
+    ]) {
+      test('$name from the server throws answer failed', () async {
+        when(client.setRoomStateWithKey(any, any, any, any)).thenThrow(
+          MatrixException.fromJson({
+            'errcode': errcode,
+            'error': 'error',
+            ...extra,
+          }),
+        );
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+      });
+    }
+
     test('an unknown room throws room not found', () async {
       await expectLater(
         save(roomId: '!unknown:example.com'),
@@ -468,6 +501,36 @@ void main() {
       updates.add(SyncUpdate(nextBatch: '1'));
 
       await expectation;
+    });
+
+    for (final (name, userId, roomId) in [
+      ('an unknown room', me, '!unknown:example.com'),
+      ('an unknown account', '@nobody:example.com', roomId),
+    ]) {
+      test('$name errors with room not found and closes', () async {
+        await expectLater(
+          source().watchConsent(userId: userId, roomId: roomId),
+          emitsInOrder([
+            emitsError(isA<AssistantConsentRoomNotFound>()),
+            emitsDone,
+          ]),
+        );
+      });
+    }
+
+    test('cancelling the watch stops listening to the syncs', () async {
+      final syncs = _ObservedSyncs();
+      when(client.onSync).thenReturn(syncs);
+
+      final subscription = source()
+          .watchConsent(userId: me, roomId: roomId)
+          .listen((_) {});
+      await pumpEventQueue();
+      expect(syncs.isListened, isTrue);
+
+      await subscription.cancel();
+
+      expect(syncs.isListened, isFalse);
     });
   });
 }
