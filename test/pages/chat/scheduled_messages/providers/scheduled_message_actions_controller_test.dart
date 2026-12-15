@@ -145,6 +145,92 @@ void main() {
     expect(container.read(busy).isBusy, isFalse);
   });
 
+  group('every action ends no longer busy with a valid result', () {
+    final actions =
+        <
+          (
+            String,
+            Future<ScheduledMessageActionResult> Function(
+              ScheduledMessageActionsController,
+            ),
+          )
+        >[
+          ('cancel', (actions) => actions.cancel(message)),
+          ('send now', (actions) => actions.sendNow(message)),
+          (
+            'reschedule',
+            (actions) => actions.reschedule(
+              message,
+              sendAt: message.sendAt.add(const Duration(days: 1)),
+            ),
+          ),
+        ];
+
+    ({ProviderContainer container, ScheduledMessageActionsController actions})
+    start(FakeScheduledMessageSource source) {
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [scheduledMessageSourceProvider.overrideWithValue(source)],
+      );
+      final busy = scheduledMessageActionsControllerProvider(_roomId);
+      container.listen(busy, (_, _) {});
+      return (container: container, actions: container.read(busy.notifier));
+    }
+
+    bool isBusy(ProviderContainer container) => container
+        .read(scheduledMessageActionsControllerProvider(_roomId))
+        .isBusy;
+
+    for (final (name, run) in actions) {
+      test('$name that succeeds is done', () async {
+        final (:container, :actions) = start(
+          FakeScheduledMessageSource()..messages = [message],
+        );
+
+        expect(await run(actions), ScheduledMessageActionResult.done);
+        expect(isBusy(container), isFalse);
+      });
+
+      test('$name refused by the server throws its typed exception', () async {
+        final (:container, :actions) = start(
+          FakeScheduledMessageSource()
+            ..messages = [message]
+            ..cancelErrors[message.id] = const ScheduledMessageRequestFailed()
+            ..sendNowError = const ScheduledMessageRequestFailed()
+            ..scheduleError = const ScheduledMessageRequestFailed(),
+        );
+
+        await expectLater(
+          run(actions),
+          throwsA(isA<ScheduledMessageRequestFailed>()),
+        );
+        expect(isBusy(container), isFalse);
+      });
+
+      test('$name failing with an Error lets it through', () async {
+        final (:container, :actions) = start(
+          _ActionFailsWithError()..messages = [message],
+        );
+
+        await expectLater(run(actions), throwsStateError);
+        expect(isBusy(container), isFalse);
+      });
+
+      test('$name that ends after the container is gone is done', () async {
+        final source = FakeScheduledMessageSource()
+          ..messages = [message]
+          ..actionGate = Completer<void>();
+        final (:container, :actions) = start(source);
+
+        final action = run(actions);
+        container.dispose();
+        source.actionGate!.complete();
+
+        expect(await action, ScheduledMessageActionResult.done);
+      });
+    }
+  });
+
   test('an action that ends after the container is gone throws '
       'nothing', () async {
     final source = FakeScheduledMessageSource()
@@ -164,6 +250,15 @@ void main() {
     await expectLater(action, completes);
     expect(source.calls, ['cancel a']);
   });
+}
+
+class _ActionFailsWithError extends FakeScheduledMessageSource {
+  @override
+  Future<void> cancel(String id) async => throw StateError('cancel');
+
+  @override
+  Future<void> sendNow(ScheduledMessage message) async =>
+      throw StateError('send now');
 }
 
 class _ListFailsWithError extends FakeScheduledMessageSource {
