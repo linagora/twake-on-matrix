@@ -69,6 +69,22 @@ void _chosenMomentTests(_PickerHarness harness) {
     expect(harness.picked, DateTime(2026, 12, 16, 9, 45));
   });
 
+  testWidgets('opens on the current time when it is still ahead', (
+    tester,
+  ) async {
+    await harness.open(tester, current: DateTime(2026, 12, 16, 11, 20));
+
+    final dialog = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    expect(dialog.initialDate, DateTime(2026, 12, 16));
+    await harness.press(tester, 'OK');
+    await harness.press(tester, 'OK');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, DateTime(2026, 12, 16, 11, 20));
+  });
+
   for (final (moment, current) in [
     ('in the past', DateTime(2026, 12, 13, 10)),
     ('under a minute ahead', DateTime(2026, 12, 14, 9, 30, 30)),
