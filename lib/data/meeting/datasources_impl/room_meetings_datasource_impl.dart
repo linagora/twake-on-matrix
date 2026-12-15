@@ -34,6 +34,10 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsRepository {
   }
 }
 
+typedef _FailureOfRead = ({Exception error, StackTrace at});
+
+enum _ReadStep { idle, reading, readingThenAgain }
+
 class _RoomMeetingsWatch {
   _RoomMeetingsWatch(this._client, this._roomId, this._clock, this._random);
 
@@ -58,10 +62,9 @@ class _RoomMeetingsWatch {
     onListen: () => unawaited(_start()),
     onCancel: _cancel,
   );
-  var _reading = false;
-  var _changedWhileReading = false;
+  var _readStep = _ReadStep.idle;
   var _missingDetails = false;
-  ({Exception error, StackTrace at})? _failureOfRead;
+  _FailureOfRead? _failureOfRead;
 
   Stream<List<RoomMeeting>> get stream => _out.stream;
 
@@ -76,9 +79,20 @@ class _RoomMeetingsWatch {
     await _refresh();
   }
 
+  void _moveReadStep(_ReadStep step) => _readStep = step;
+
+  void _moveFailureOfRead(
+    _FailureOfRead? Function(_FailureOfRead? current) transition,
+  ) => _failureOfRead = transition(_failureOfRead);
+
+  void _showMeetings(List<RoomMeeting> meetings) {
+    _missingDetails = meetings.any((item) => item.meeting == null);
+    if (_out.hasListener) _out.add(meetings);
+  }
+
   void _reportFailureOfRead() {
     final failure = _failureOfRead;
-    _failureOfRead = null;
+    _moveFailureOfRead((_) => null);
     if (failure == null) return;
     if (failure.error is! RoomMeetingsLoggedOutException) {
       Logs().e(
@@ -121,7 +135,9 @@ class _RoomMeetingsWatch {
         redaction.redacts ?? redaction.content.tryGet<String>('redacts');
     if (target == null) return;
     _redacted.add(target);
-    if (_reading || _firstSentCards.containsKey(target)) unawaited(_refresh());
+    if (_readStep != _ReadStep.idle || _firstSentCards.containsKey(target)) {
+      unawaited(_refresh());
+    }
   }
 
   void _listenForLeave() => _subscriptions.add(
@@ -132,7 +148,7 @@ class _RoomMeetingsWatch {
 
   void _listenForKeys(Room room) => _subscriptions.add(
     room.onSessionKeyReceived.stream
-        .where((_) => _reading || _missingDetails)
+        .where((_) => _readStep != _ReadStep.idle || _missingDetails)
         .listen((_) => unawaited(_refresh())),
   );
 
@@ -144,28 +160,24 @@ class _RoomMeetingsWatch {
   }
 
   Future<void> _refresh() async {
-    if (_reading) {
-      _changedWhileReading = true;
+    if (_readStep != _ReadStep.idle) {
+      _moveReadStep(_ReadStep.readingThenAgain);
       return;
     }
-    _reading = true;
     try {
       do {
-        _changedWhileReading = false;
+        _moveReadStep(_ReadStep.reading);
         final meetings = await _read();
-        if (meetings != null) {
-          _missingDetails = meetings.any((item) => item.meeting == null);
-          if (_out.hasListener) _out.add(meetings);
-        }
+        if (meetings != null) _showMeetings(meetings);
         _reportFailureOfRead();
-      } while (_changedWhileReading && _out.hasListener);
+      } while (_readStep == _ReadStep.readingThenAgain && _out.hasListener);
       _armNextLookUp();
     } finally {
-      _reading = false;
+      _moveReadStep(_ReadStep.idle);
     }
   }
 
-  Future<({Exception error, StackTrace at})?> _load(Room? room) async {
+  Future<_FailureOfRead?> _load(Room? room) async {
     try {
       await room?.postLoad();
       return null;
@@ -186,7 +198,7 @@ class _RoomMeetingsWatch {
     final failureOfLoad = await _load(room);
     final links = room.meetingLinks.entries.toList();
     if (failureOfLoad != null && links.isEmpty) {
-      _failureOfRead = failureOfLoad;
+      _moveFailureOfRead((current) => current ?? failureOfLoad);
       return null;
     }
     final meetings = <RoomMeeting>[];
@@ -227,7 +239,7 @@ class _RoomMeetingsWatch {
             : Meeting.fromContent(content),
       );
     } on Exception catch (e, s) {
-      _failureOfRead ??= (error: e, at: s);
+      _moveFailureOfRead((current) => current ?? (error: e, at: s));
       return RoomMeeting(id: id);
     }
   }
