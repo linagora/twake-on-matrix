@@ -24,7 +24,8 @@ class JoinCallUseCase {
     final requested = _joinOf(roomId, serviceUrl: serviceUrl, isVideo: isVideo);
     // A ring answered while the app was closed opens it before the rooms
     // are read: wait for them, or the room looks absent.
-    await _repository.waitForRooms();
+    await Future.any([_repository.waitForRooms(), cancel.whenCancelled]);
+    if (cancel.isCancelled) return null;
     final room = _checkRoom(requested.room);
     final join = room.isVoiceRoom
         ? requested.copyWith(isVideo: false)

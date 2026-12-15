@@ -67,7 +67,7 @@ class ChatListBodyView extends StatelessWidget {
             },
         child: SlidableAutoCloseBehavior(
           child: _RoomsLoaded(
-            key: ValueKey(controller.activeClient.userID.toString()),
+            key: ValueKey(controller.activeClient.clientName),
             client: controller.activeClient,
             skeleton: _withHeader(
               const Column(
