@@ -607,6 +607,10 @@ void main() {
         _matrixError('M_LIMIT_EXCEEDED', extra: {'retry_after_ms': 5000}),
         const Duration(seconds: 5),
       ),
+      'a rate limit with an hour of delay': (
+        _matrixError('M_LIMIT_EXCEEDED', extra: {'retry_after_ms': 3600000}),
+        const Duration(seconds: 30),
+      ),
       'a rate limit without delay': (
         _matrixError('M_LIMIT_EXCEEDED'),
         const Duration(seconds: 2),

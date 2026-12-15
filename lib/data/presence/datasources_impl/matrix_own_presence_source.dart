@@ -18,6 +18,7 @@ class MatrixOwnPresenceSource
   static const _field = DoNotDisturbReader.field;
   static const _firstRetry = Duration(seconds: 2);
   static const _maxAttempts = 3;
+  static const _maxServerDelay = Duration(seconds: 30);
 
   final Client _client;
   final Random _random;
@@ -146,7 +147,10 @@ class MatrixOwnPresenceSource
   }
 
   Duration _retryDelay(int attempt, int? retryAfterMs) {
-    if (retryAfterMs != null) return Duration(milliseconds: retryAfterMs);
+    if (retryAfterMs != null) {
+      final serverDelay = Duration(milliseconds: retryAfterMs);
+      return serverDelay > _maxServerDelay ? _maxServerDelay : serverDelay;
+    }
     final backoff = _firstRetry * pow(2, attempt - 1);
     return backoff * (1 - _random.nextDouble() / 2);
   }
