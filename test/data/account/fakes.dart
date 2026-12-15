@@ -33,11 +33,13 @@ class FakeAccountClientDataSource implements AccountClientDataSource {
   /// Clients whose token `canRefreshToken` says can be refreshed.
   final refreshable = <String>{};
 
-  /// Makes `canRefreshToken` throw, as a database that cannot be read.
   bool failCanRefreshToken = false;
+
+  final refreshTokenChecks = <String>[];
 
   @override
   Future<bool> canRefreshToken(Client client) async {
+    refreshTokenChecks.add(client.clientName);
     if (failCanRefreshToken) throw StateError('database');
     return refreshable.contains(client.clientName);
   }

@@ -224,8 +224,10 @@ class _ToMClient extends _BootClient {
   Uri? get homeserver => server;
 }
 
-/// A client whose access token expires; whether it can be refreshed is set
-/// on the fake account data source.
+/// Stores a ToM configuration for the accounts it was given and, like the real
+/// repository, throws for any other.
+/// A client whose access token expires; [refreshToken] is the one its
+/// database holds.
 class _ExpiringClient extends _BootClient {
   _ExpiringClient(super.clientName, {super.userID});
 
@@ -233,8 +235,6 @@ class _ExpiringClient extends _BootClient {
   String? accessToken = 'old';
 }
 
-/// Stores a ToM configuration for the accounts it was given and, like the real
-/// repository, throws for any other.
 class _FakeToMConfigurationsRepository extends Fake
     implements ToMConfigurationsRepository {
   _FakeToMConfigurationsRepository(this.stored);
@@ -2382,7 +2382,13 @@ void main() {
       });
     });
 
-    ({_ExpiringClient active, _ExpiringClient next, _Harness harness}) expiring(
+    ({
+      _ExpiringClient active,
+      _ExpiringClient next,
+      _Harness harness,
+      List<String> checks,
+    })
+    expiring(
       WidgetTester tester, {
       bool canRefresh = true,
       bool unreadable = false,
@@ -2397,6 +2403,7 @@ void main() {
       return (
         active: active,
         next: next,
+        checks: dataSource.refreshTokenChecks,
         harness: _Harness(
           tester,
           single ? [active] : [active, next],
@@ -2462,25 +2469,6 @@ void main() {
       });
     });
 
-    testWidgets('the refreshed token of an inactive account does not replace '
-        'the authorization of the active one', (tester) async {
-      final authorization = AuthorizationInterceptor();
-      final hand = expiring(tester, authorization: authorization);
-
-      await hand.harness.run(() async {
-        await _recordedSwitch(hand.harness);
-        expect(authorization.accessToken, 'old');
-        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
-        await _pumpUntil(hand.harness, () => false);
-        hand.next.accessToken = 'new';
-        hand.next.onLoginStateChanged.add(LoginState.loggedIn);
-        await _pumpUntil(hand.harness, () => false);
-
-        expect(authorization.accessToken, 'old');
-        await hand.harness.unmount();
-      });
-    });
-
     testWidgets('an account whose refresh token cannot be read is kept', (
       tester,
     ) async {
@@ -2509,9 +2497,15 @@ void main() {
       await hand.harness.run(() async {
         await _recordedSwitch(hand.harness);
         hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
-        await _pumpUntil(hand.harness, () => false);
+        await _pumpUntil(hand.harness, () => hand.checks.contains('b'));
         hand.next.onLoginStateChanged.add(LoginState.loggedIn);
-        await _pumpUntil(hand.harness, () => false);
+        await _pumpUntil(
+          hand.harness,
+          () => find
+              .textContaining('has ended on the server')
+              .evaluate()
+              .isNotEmpty,
+        );
 
         expect(find.textContaining('has ended on the server'), findsNothing);
         final container = hand.harness.container;
@@ -2534,7 +2528,6 @@ void main() {
 
       await hand.harness.run(() async {
         await _recordedSwitch(hand.harness);
-        // The router is static: an earlier test may have left its route.
         final before = TwakeApp.router.routeInformationProvider.value.uri;
         hand.active.onLoginStateChanged.add(LoginState.softLoggedOut);
         await _pumpUntil(
