@@ -64,6 +64,48 @@ void main() {
     expect(source.calls, ['cancel a', 'list $roomId']);
   });
 
+  Future<void> removeTheListUnder(WidgetTester tester) async {
+    final list = tester.element(find.byType(ScheduledMessagesView));
+    Navigator.of(list).removeRoute(ModalRoute.of(list)!);
+    await tester.pump();
+    expect(find.byType(ScheduledMessagesView), findsNothing);
+  }
+
+  testWidgets('leaving the list while the menu is open runs no action', (
+    tester,
+  ) async {
+    await pumpView(tester, source);
+    await tester.longPress(find.text('text a'));
+    await tester.pumpAndSettle();
+    source.calls.clear();
+
+    await removeTheListUnder(tester);
+    await tester.tap(find.widgetWithText(PullDownMenuItem, 'Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(source.calls, isEmpty);
+  });
+
+  testWidgets('leaving the list while the time picker is open reschedules '
+      'nothing', (tester) async {
+    await pumpView(tester, source);
+    await tester.longPress(find.text('text a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PullDownMenuItem, 'Change time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    source.calls.clear();
+
+    await removeTheListUnder(tester);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(source.calls, isEmpty);
+  });
+
   Future<void> saveEdit(WidgetTester tester) async {
     await pick(tester, 'Edit');
     await tester.enterText(find.byType(TextField), 'changed');
