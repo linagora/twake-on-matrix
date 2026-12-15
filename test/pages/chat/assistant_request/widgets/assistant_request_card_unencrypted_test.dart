@@ -14,43 +14,48 @@ import 'package:twake_chat/pages/chat/assistant_request/widgets/assistant_reques
 
 import 'assistant_request_card_unencrypted_test.mocks.dart';
 
+const _me = '@me:example.com';
+const _roomId = '!room:example.com';
+
+MockClient _clientWithStandingRequest({required bool encrypted}) {
+  final client = MockClient();
+  final room = MockRoom();
+  when(client.userID).thenReturn(_me);
+  when(client.getRoomById(_roomId)).thenReturn(room);
+  when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
+  when(
+    client.onLoginStateChanged,
+  ).thenReturn(CachedStreamController<LoginState>());
+  when(client.database).thenReturn(MockDatabaseApi());
+  when(room.client).thenReturn(client);
+  when(room.encrypted).thenReturn(encrypted);
+  when(room.states).thenReturn({
+    'app.twake.chat.assistant_request': {
+      '@asker:example.com': Event(
+        type: 'app.twake.chat.assistant_request',
+        stateKey: '@asker:example.com',
+        senderId: '@asker:example.com',
+        eventId: r'$request',
+        originServerTs: DateTime.fromMillisecondsSinceEpoch(2000),
+        content: {'assistant_id': '@hermes:example.com', 'requested': true},
+        room: room,
+      ),
+    },
+  });
+  return client;
+}
+
 @GenerateNiceMocks([
   MockSpec<Client>(),
   MockSpec<Room>(),
   MockSpec<DatabaseApi>(),
 ])
 void main() {
-  const me = '@me:example.com';
-  const roomId = '!room:example.com';
-
   Future<void> pumpCardOf(
     WidgetTester tester, {
     required bool encrypted,
   }) async {
-    final client = MockClient();
-    final room = MockRoom();
-    when(client.userID).thenReturn(me);
-    when(client.getRoomById(roomId)).thenReturn(room);
-    when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
-    when(
-      client.onLoginStateChanged,
-    ).thenReturn(CachedStreamController<LoginState>());
-    when(client.database).thenReturn(MockDatabaseApi());
-    when(room.client).thenReturn(client);
-    when(room.encrypted).thenReturn(encrypted);
-    when(room.states).thenReturn({
-      'app.twake.chat.assistant_request': {
-        '@asker:example.com': Event(
-          type: 'app.twake.chat.assistant_request',
-          stateKey: '@asker:example.com',
-          senderId: '@asker:example.com',
-          eventId: r'$request',
-          originServerTs: DateTime.fromMillisecondsSinceEpoch(2000),
-          content: {'assistant_id': '@hermes:example.com', 'requested': true},
-          room: room,
-        ),
-      },
-    });
+    final client = _clientWithStandingRequest(encrypted: encrypted);
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
@@ -64,8 +69,8 @@ void main() {
           supportedLocales: L10n.supportedLocales,
           home: Scaffold(
             body: AssistantRequestCard(
-              userId: me,
-              roomId: roomId,
+              userId: _me,
+              roomId: _roomId,
               displayNameOf: (_) => 'Alice',
             ),
           ),
