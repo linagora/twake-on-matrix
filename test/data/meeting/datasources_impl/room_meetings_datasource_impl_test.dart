@@ -265,6 +265,10 @@ _RefusingHomeserver _rateLimited(int retryAfterMs) => _RefusingHomeserver(429, {
 
 final _start = DateTime.utc(2026, 12, 15);
 
+const _firstBackoff = Duration(milliseconds: 22500);
+
+const _instant = Duration(microseconds: 1);
+
 DateTime _startClock() => _start;
 
 class _Jitter implements Random {
@@ -293,14 +297,32 @@ class _Watch {
       account,
       clock: clock,
       random: random,
-    ).watchRoomMeetings(teamRoomId).listen(emissions.add);
+    ).watchRoomMeetings(teamRoomId).listen(_emit);
   }
 
   final ThreadAccount account;
   final emissions = <List<RoomMeeting>>[];
+  final _emitted = StreamController<List<RoomMeeting>>.broadcast(sync: true);
   late final StreamSubscription<List<RoomMeeting>> _subscription;
 
   Meeting? get shown => emissions.last.single.meeting;
+
+  void _emit(List<RoomMeeting> meetings) {
+    emissions.add(meetings);
+    _emitted.add(meetings);
+  }
+
+  Future<List<RoomMeeting>> next([
+    bool Function(List<RoomMeeting>) test = _any,
+  ]) => _emitted.stream.firstWhere(test);
+
+  static bool _any(List<RoomMeeting> _) => true;
+
+  Future<List<RoomMeeting>> readAgain() {
+    final read = next();
+    account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+    return read;
+  }
 
   Future<void> receiveKeys([int count = 1]) async {
     for (var i = 0; i < count; i++) {
@@ -807,7 +829,7 @@ void main() {
     final cases = <String, (RecordingHomeserver Function(), Duration)>{
       'of a failed lookup': (
         () => RecordingHomeserver()..fail(_lookups, ServerError.down),
-        const Duration(milliseconds: 22500),
+        _firstBackoff,
       ),
       'of a rate limit': (
         () => _rateLimited(const Duration(minutes: 5).inMilliseconds),
@@ -819,24 +841,72 @@ void main() {
         var now = _start;
         final server = serverOf();
         final watch = await _watch(server, clock: () => now);
-        now = _start.add(wait - const Duration(milliseconds: 50));
-        await watch.receiveKeys();
-        expect(server.callsTo(_lookups), hasLength(1));
-
         if (server is _RefusingHomeserver) server.refusing = false;
         server
           ..recover(_lookups)
           ..answer(_lookups, _message());
-        now = _start.add(wait + const Duration(seconds: 1));
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        await pumpEventQueue();
+        now = _start.add(wait - _instant);
+        await watch.readAgain();
+        expect(server.callsTo(_lookups), hasLength(1));
 
-        expect(watch.shown?.title, 'Roadmap review');
+        now = _start.add(wait);
+        final shown = await watch.next((list) => list.single.meeting != null);
+
+        expect(shown.single.meeting?.title, 'Roadmap review');
         final reads = watch.emissions.length;
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        await pumpEventQueue();
         expect(watch.emissions, hasLength(reads));
       });
     }
+  });
+
+  group('once cancelled while it waits to ask again', () {
+    late DateTime now;
+    late _SlowRoom room;
+    late _Watch watch;
+    Completer<void>? loading;
+
+    setUp(() async {
+      now = _start;
+      loading = null;
+      room =
+          await _slowRoom(
+              () => loading?.future ?? Future.value(),
+              linked: false,
+            )
+            ..setState(_encryption())
+            ..setState(_link(_pointedId, const {'event_id': _pointedId}));
+      watch = _Watch(
+        room.client as ThreadAccount,
+        clock: () => now,
+        random: _Jitter(),
+      );
+      await watch.next();
+      now = _start.add(_firstBackoff - _instant);
+    });
+
+    test('reads the room no more', () async {
+      await watch.readAgain();
+      final loads = room.loads;
+
+      await watch.close();
+      await pumpEventQueue();
+
+      expect(room.loads, loads);
+    });
+
+    test('reads the room no more after the read it was doing', () async {
+      final load = loading = Completer<void>();
+      room.onSessionKeyReceived.add('session');
+      await pumpEventQueue();
+      await watch.close();
+      final loads = room.loads;
+
+      load.complete();
+      await pumpEventQueue();
+
+      expect(room.loads, loads);
+    });
   });
 
   test('waits the delay in the body of a rate limit', () async {
