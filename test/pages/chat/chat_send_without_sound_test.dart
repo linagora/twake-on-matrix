@@ -587,6 +587,39 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('a failed support check leaves the other actions in the menu', (
+      tester,
+    ) async {
+      scheduled.supportError = const ScheduledMessageRequestFailed();
+      await openChat(tester);
+      await type(tester, 'hello');
+
+      await longPressSend(tester);
+
+      expect(find.text(_label), findsOneWidget);
+      expect(find.text(_scheduleLabel), findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a refusal that arrives after leaving the chat shows nothing', (
+      tester,
+    ) async {
+      scheduled
+        ..scheduleGate = Completer<void>()
+        ..scheduleError = const ScheduledMessageLimitReached();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      await tester.pumpWidget(const SizedBox());
+      scheduled.scheduleGate!.complete();
+      await tester.pump(const Duration(seconds: 31));
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a room encrypted while the pickers are open is refused and '
         'keeps the text', (tester) async {
       scheduled.scheduleError = const ScheduledMessageRoomEncrypted();
@@ -822,6 +855,43 @@ void main() {
       expect(await actions, isEmpty);
       await leaveTheApp(tester);
     });
+  });
+
+  testWidgets('a menu answer that arrives after the Send button is gone opens '
+      'no menu', (tester) async {
+    final answer = Completer<List<SendMenuAction>>();
+    await tester.pumpWidget(
+      Builder(
+        builder: (context) => MaterialApp(
+          locale: const Locale('en'),
+          theme: TwakeThemes.buildTheme(context, Brightness.light),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: ChatInputRowSendBtn(
+                inputText: ValueNotifier('hello'),
+                onTap: () {},
+                menuActions: () => answer.future,
+                onMenuAction: (_) {},
+                audioRecordStateNotifier: ValueNotifier(
+                  AudioRecordState.initial,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.longPress(sendButton);
+    await tester.pump();
+
+    await tester.pumpWidget(const SizedBox());
+    answer.complete(SendMenuAction.values);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TwakeContextMenu), findsNothing);
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (
