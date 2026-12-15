@@ -127,8 +127,6 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   /// well-known information and forwards to the login page depending on the
   /// login type.
   Future<void> checkHomeserverAction() async {
-    // The button and the text field can both submit again: the end of a first
-    // run would hide the Cancel of the second.
     if (state == HomeserverState.loading) return;
     setState(() {
       homeserverFocusNode.unfocus();

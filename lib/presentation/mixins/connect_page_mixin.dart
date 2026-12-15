@@ -74,7 +74,6 @@ mixin ConnectPageMixin {
       debugUsesLoopbackRedirect ??
       (PlatformInfos.isWindows || PlatformInfos.isLinux);
 
-  /// Lets a spec choose the redirect, whatever the host it runs on.
   @visibleForTesting
   static bool? debugUsesLoopbackRedirect;
 
@@ -147,7 +146,6 @@ mixin ConnectPageMixin {
     if (!usesLoopbackRedirect) {
       return webAuthenticate(homeserver: homeserver, id: id);
     }
-    // Only now: before it, there is no browser login to cancel.
     onBrowserWait?.call(true);
     try {
       return await webAuthenticate(homeserver: homeserver, id: id);
@@ -200,8 +198,6 @@ mixin ConnectPageMixin {
     );
   }
 
-  /// [onBrowserWait] hears true while the system browser is awaited, the only
-  /// time [cancelWebAuthenticate] can stop the login.
   Future<SsoLoginState> ssoLoginActionMobile({
     required BuildContext context,
     required String id,
