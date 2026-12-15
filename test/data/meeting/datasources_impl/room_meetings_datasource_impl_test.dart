@@ -1038,6 +1038,7 @@ void main() {
       final server = RecordingHomeserver()..hold(_lookups);
       final account = await _openLinked(server, eventIds: _manyIds);
       final failures = await _watchFailures(account);
+      final logsBefore = Logs().outputEvents.length;
 
       account.accessToken = null;
       server
@@ -1049,6 +1050,10 @@ void main() {
       expect(failures.reported.single, isA<RoomMeetingsLoggedOutException>());
       expect(failures.emissions.single, hasLength(_manyIds.length));
       expect(failures.uncaught, isEmpty);
+      expect(
+        Logs().outputEvents.skip(logsBefore).map((log) => log.level),
+        isNot(contains(Level.error)),
+      );
     },
   );
 
