@@ -6,10 +6,10 @@ import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
-import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/providers/room_meetings_provider.dart';
 
-import '../../../data/datasource_impl/thread/thread_account.dart';
-import '../../../providers/fake_active_account.dart';
+import '../../../../data/datasource_impl/thread/thread_account.dart';
+import '../../../../providers/fake_active_account.dart';
 
 const _lookups = ServerRoute.get('rooms/$teamRoomId/event/');
 
@@ -88,7 +88,7 @@ void main() {
       overrides: activeAccountOverridesFollowing(),
     );
     container.read(fakeActiveAccountProvider.notifier).set(account);
-    container.listen(roomMeetingsControllerProvider(teamRoomId), (_, _) {});
+    container.listen(roomMeetingsProvider(teamRoomId), (_, _) {});
     await pumpEventQueue();
 
     container.read(fakeActiveAccountProvider.notifier).set(null);
@@ -114,14 +114,14 @@ void main() {
       );
       final active = container.read(fakeActiveAccountProvider.notifier)
         ..set(first);
-      container.listen(roomMeetingsControllerProvider(teamRoomId), (_, _) {});
+      container.listen(roomMeetingsProvider(teamRoomId), (_, _) {});
       await pumpEventQueue();
-      final before = container.read(roomMeetingsControllerProvider(teamRoomId));
+      final before = container.read(roomMeetingsProvider(teamRoomId));
 
       active.set(second);
       await pumpEventQueue();
 
-      final after = container.read(roomMeetingsControllerProvider(teamRoomId));
+      final after = container.read(roomMeetingsProvider(teamRoomId));
       expect(before.value?.single.meeting, isNull);
       expect(after.value?.single.meeting?.title, 'Roadmap review');
       expect(left.callsTo(_lookups), hasLength(1));

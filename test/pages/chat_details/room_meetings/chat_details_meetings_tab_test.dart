@@ -28,7 +28,7 @@ import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
-import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/providers/room_meetings_provider.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
@@ -113,9 +113,7 @@ Future<void> _pumpDetails(
         builder: (_, _) => Scaffold(
           body: Consumer(
             builder: (_, ref, _) {
-              final meetings = ref.watch(
-                roomMeetingsControllerProvider(_roomId),
-              );
+              final meetings = ref.watch(roomMeetingsProvider(_roomId));
               if (waitForMeetings && meetings.value == null) {
                 return const SizedBox();
               }

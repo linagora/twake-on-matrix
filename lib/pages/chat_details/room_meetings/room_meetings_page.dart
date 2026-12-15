@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/pages/chat_details/room_meetings/room_meetings_controller.dart';
+import 'package:twake_chat/pages/chat_details/room_meetings/providers/room_meetings_provider.dart';
 import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 
@@ -26,7 +26,7 @@ class _RoomMeetingsPageState extends ConsumerState<RoomMeetingsPage> {
   @override
   Widget build(BuildContext context) {
     final meetings =
-        ref.watch(roomMeetingsControllerProvider(widget.roomId)).value ??
+        ref.watch(roomMeetingsProvider(widget.roomId)).value ??
         const <RoomMeeting>[];
     final baseUrl = ref.watch(
       loginHomeserverSummaryProvider.select(
