@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/data/presence/datasources_impl/presence_datasource_impl.dart';
+import 'package:twake_chat/data/presence/datasources_impl/presence_datasource_impl.provider.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 /// Counts who listens to the presence changes.
 class _CountedChanges extends CachedStreamController<CachedPresence> {
@@ -752,6 +755,18 @@ void main() {
         });
       });
     }
+  });
+
+  test('keeps one datasource while nobody watches a presence', () async {
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [activeMatrixClientProvider.overrideWith((ref) => client)],
+    );
+    final first = container.read(presenceDatasourceProvider);
+
+    await container.pump();
+
+    expect(container.read(presenceDatasourceProvider), same(first));
   });
 
   group('toPersonPresence', () {
