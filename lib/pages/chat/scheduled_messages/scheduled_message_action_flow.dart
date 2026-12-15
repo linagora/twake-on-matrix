@@ -42,7 +42,11 @@ class ScheduledMessageActionFlow {
     );
     if (action == null || !_isStillActive(context)) return;
     try {
-      await _perform(context, action, message);
+      final result = await _perform(context, action, message);
+      if (!context.mounted) return;
+      if (_resultText(L10n.of(context)!, result) case final text?) {
+        TwakeSnackBar.showError(context, text);
+      }
     } on ScheduledMessageException catch (error) {
       if (!context.mounted) return;
       TwakeSnackBar.showError(context, _failure(L10n.of(context)!, error));
@@ -52,7 +56,7 @@ class ScheduledMessageActionFlow {
   bool _isStillActive(BuildContext context) =>
       context.mounted && isActiveAccount();
 
-  Future<void> _perform(
+  Future<ScheduledMessageActionResult> _perform(
     BuildContext context,
     ScheduledMessageAction action,
     ScheduledMessage message,
@@ -63,18 +67,28 @@ class ScheduledMessageActionFlow {
     switch (action) {
       case ScheduledMessageAction.edit:
         await _edit(context, actions, message);
+        return ScheduledMessageActionResult.done;
       case ScheduledMessageAction.changeTime:
         final sendAt = await ScheduleMessagePicker(
           clock: clock,
         ).pick(context, current: message.sendAt);
-        if (sendAt == null || !_isStillActive(context)) return;
-        await actions.reschedule(message, sendAt: sendAt);
+        if (sendAt == null || !_isStillActive(context)) {
+          return ScheduledMessageActionResult.done;
+        }
+        return actions.reschedule(message, sendAt: sendAt);
       case ScheduledMessageAction.sendNow:
-        await actions.sendNow(message);
+        return actions.sendNow(message);
       case ScheduledMessageAction.cancel:
-        await actions.cancel(message);
+        return actions.cancel(message);
     }
   }
+
+  String? _resultText(L10n l10n, ScheduledMessageActionResult result) =>
+      switch (result) {
+        ScheduledMessageActionResult.done => null,
+        ScheduledMessageActionResult.ignoredWhileBusy =>
+          l10n.scheduleErrorGeneric,
+      };
 
   Future<void> _edit(
     BuildContext context,
@@ -95,11 +109,7 @@ class ScheduledMessageActionFlow {
               sendAt: message.sendAt,
               text: text,
             );
-            return switch (result) {
-              ScheduledMessageActionResult.done => null,
-              ScheduledMessageActionResult.ignoredWhileBusy =>
-                l10n.scheduleErrorGeneric,
-            };
+            return _resultText(l10n, result);
           } on ScheduledMessageTimeInPast {
             return l10n.scheduledAlreadyGone;
           } on ScheduledMessageException catch (error) {

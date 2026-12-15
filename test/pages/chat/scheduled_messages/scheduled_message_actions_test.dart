@@ -8,6 +8,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/scheduled_message_actions_controller.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
@@ -241,7 +242,48 @@ void _editWhileBusyTests(FakeScheduledMessageSource Function() source) {
     await running;
     await tester.pumpAndSettle();
   });
+
+  for (final (label, confirm) in [
+    ('Change time', true),
+    ('Send now', false),
+    ('Cancel', false),
+  ]) {
+    testWidgets('$label picked from a menu opened before another action '
+        'started says it was not done', (tester) async {
+      await pumpView(tester, source());
+      await _longPress(tester, 'text a');
+      source().actionGate = Completer<void>();
+      final running = _startCancelOf(tester, 'b');
+      source().calls.clear();
+
+      await _pick(tester, label);
+      if (confirm) {
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text(_generic), findsOneWidget);
+      expect(source().calls, isEmpty);
+      source().actionGate!.complete();
+      await running;
+      await tester.pumpAndSettle();
+    });
+  }
 }
+
+Future<ScheduledMessageActionResult> _startCancelOf(
+  WidgetTester tester,
+  String id,
+) =>
+    ProviderScope.containerOf(
+          tester.element(
+            find.byType(ScheduledMessagesView, skipOffstage: false),
+          ),
+        )
+        .read(scheduledMessageActionsControllerProvider(roomId).notifier)
+        .cancel(scheduledMessage(id));
 
 void _changeTimeTests(FakeScheduledMessageSource Function() source) {
   testWidgets('Change time replaces the message at the picked day', (
