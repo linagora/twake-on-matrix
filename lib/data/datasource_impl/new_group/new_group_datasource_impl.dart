@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/assistant_consent/models/assistant_consent_content.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/data/datasource/new_group/new_group_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/space_relations.dart';
@@ -72,6 +73,7 @@ class NewGroupDatasourceImpl implements NewGroupDatasource {
           // Every member may resolve a thread, as on the web.
           threadResolvedStateType: 0,
           ScribeRoomSourceImpl.scribeStateType: PowerLevel.defaultAdminLevel,
+          AssistantConsentContent.consentType: 0,
         },
         'invite': powerLevelManager.getAdminPowerLevel(),
         'kick': powerLevelManager.getAdminPowerLevel(),

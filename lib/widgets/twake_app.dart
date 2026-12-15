@@ -5,6 +5,7 @@ import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_host.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_host.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_drive_picker/ui.dart' show DrivePickerLocalizations;
 import 'package:twake_chat/utils/navigator_built_observer.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 import 'package:twake_chat/widgets/twake_app_lock.dart';
+import 'package:twake_chat/widgets/force_update_gate.dart';
 import 'package:twake_chat/widgets/navigation_buttons_safe_area.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:flutter/material.dart';
@@ -123,21 +125,28 @@ class TwakeAppState extends State<TwakeApp> {
             routerConfig: TwakeApp.router,
             onNavigationNotification: TwakeApp.router.onNavigationNotification,
             builder: (context, child) {
-              final app = NavigationButtonsSafeArea(child: child);
+              final app = ForceUpdateGate(
+                child: NavigationButtonsSafeArea(child: child),
+              );
               return ChosenTextSize(
                 child: Matrix(
-                  child: IncomingCallHost(
-                    navigatorKey: TwakeApp.routerKey,
-                    callNavigatorKey: TwakeApp.callNavigatorKey,
-                    callObservers: [TwakeApp.callNavigatorBuilt],
-                    backButtonDispatcher: TwakeApp.router.backButtonDispatcher,
-                    child: PlatformInfos.isMobile
-                        ? TwakeAppLock(
-                            dispatcher: TwakeApp.router.backButtonDispatcher,
-                            initiallyEnabled: widget.appLockEnabled,
-                            child: app,
-                          )
-                        : app,
+                  child: MiniCallHost(
+                    navigatorKey: TwakeApp.callNavigatorKey,
+                    appNavigatorKey: TwakeApp.routerKey,
+                    child: IncomingCallHost(
+                      navigatorKey: TwakeApp.routerKey,
+                      callNavigatorKey: TwakeApp.callNavigatorKey,
+                      callObservers: [TwakeApp.callNavigatorBuilt],
+                      backButtonDispatcher:
+                          TwakeApp.router.backButtonDispatcher,
+                      child: PlatformInfos.isMobile
+                          ? TwakeAppLock(
+                              dispatcher: TwakeApp.router.backButtonDispatcher,
+                              initiallyEnabled: widget.appLockEnabled,
+                              child: app,
+                            )
+                          : app,
+                    ),
                   ),
                 ),
               );

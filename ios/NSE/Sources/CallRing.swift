@@ -18,8 +18,34 @@ struct CallRing: Equatable {
     let isVideo: Bool
     let expiresAt: Date
 
+    /// The value of the content key that starts a call without ringing.
+    private static let callStartValues = [
+        "org.matrix.msc4075.rtc.notification": "notification",
+        "org.matrix.msc4075.call.notify": "notify"
+    ]
+
     static func isRingType(_ type: String?) -> Bool {
         type.map { ringKeys[$0] != nil } ?? false
+    }
+
+    /// A call started without ringing: shown as a message, never as a ring.
+    static func isCallStart(_ event: [String: Any]) -> Bool {
+        guard let type = event["type"] as? String,
+              let key = ringKeys[type],
+              let content = event["content"] as? [String: Any] else { return false }
+        return content[key] as? String == callStartValues[type]
+    }
+
+    /// A call start the receiver is meant to see: not one naming other people only.
+    static func isCallStart(_ event: [String: Any], for receiverID: String) -> Bool {
+        guard isCallStart(event), let content = event["content"] as? [String: Any] else { return false }
+        return !mentionsOnlyOthers(content, receiverID: receiverID)
+    }
+
+    /// A mention sounds whatever the room rule says; a room rule without a sound tweak silences;
+    /// without a room rule the call-start push rule plays the default sound.
+    static func callStartIsNoisy(mentioned: Bool, roomRuleSound: Bool?) -> Bool {
+        mentioned || roomRuleSound ?? true
     }
 
     /// nil when the event does not ring the receiver: not a ring, their own, lapsed, or naming other people only.

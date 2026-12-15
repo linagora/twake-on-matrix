@@ -20,6 +20,7 @@ class PeopleSearchSliver extends ConsumerStatefulWidget {
     this.addressBook = const [],
     this.isSelected,
     this.isDisabled,
+    this.isBanned,
   });
 
   final TextEditingController textEditingController;
@@ -29,6 +30,8 @@ class PeopleSearchSliver extends ConsumerStatefulWidget {
   /// Null for a list that opens a chat; set, rows carry a check mark.
   final bool Function(String matrixId)? isSelected;
   final bool Function(String matrixId)? isDisabled;
+
+  final bool Function(String matrixId)? isBanned;
 
   @override
   ConsumerState<PeopleSearchSliver> createState() => _PeopleSearchSliverState();
@@ -81,7 +84,7 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
       itemCount: people.length,
       itemBuilder: (context, index) {
         final person = people[index];
-        return PersonPickerRow(
+        final row = PersonPickerRow(
           key: ValueKey(person.matrixId),
           person: person,
           selected: widget.isSelected?.call(person.matrixId),
@@ -92,6 +95,11 @@ class _PeopleSearchSliverState extends ConsumerState<PeopleSearchSliver> {
               displayName: person.displayName ?? person.matrixId,
             ),
           ),
+        );
+        if (!(widget.isBanned?.call(person.matrixId) ?? false)) return row;
+        return Opacity(
+          opacity: LinagoraStateLayer.disabledContentOpacity,
+          child: row,
         );
       },
     );

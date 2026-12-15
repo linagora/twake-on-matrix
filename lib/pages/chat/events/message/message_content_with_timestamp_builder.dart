@@ -26,6 +26,7 @@ import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
+import 'package:twake_chat/pages/chat/events/message/message_not_sent_reason.dart';
 import 'package:twake_chat/pages/chat/events/message/width_matched_footer.dart';
 import 'package:twake_chat/pages/chat/events/message/multi_platform_message_container.dart';
 import 'package:twake_chat/pages/chat/events/message_reactions.dart';
@@ -1112,30 +1113,38 @@ class _MessageContentWithTimestampBuilderState
         : null;
 
     if (isDisplayOnlyEmoji) {
-      return _withReaders(
-        MessageBubble.plain(
+      return _withNotSentReason(
+        _withReaders(
+          MessageBubble.plain(
+            key: key,
+            constraints: bubbleConstraints,
+            isAlignedToEnd: alignOwnMessageRight,
+            reactions: reactions,
+            child: bubbleContent,
+          ),
+          alignEnd: alignOwnMessageRight,
+        ),
+        alignEnd: alignOwnMessageRight,
+        maxWidth: bubbleConstraints.maxWidth,
+      );
+    }
+    final bubble = _withNotSentReason(
+      _withReaders(
+        MessageBubble(
           key: key,
+          isOwnMessage: widget.event.isOwnMessage,
+          tailDirection: tailDirection,
+          contentType: bubbleContentType,
+          padding: card != null ? EdgeInsets.zero : null,
           constraints: bubbleConstraints,
           isAlignedToEnd: alignOwnMessageRight,
           reactions: reactions,
           child: bubbleContent,
         ),
         alignEnd: alignOwnMessageRight,
-      );
-    }
-    final bubble = _withReaders(
-      MessageBubble(
-        key: key,
-        isOwnMessage: widget.event.isOwnMessage,
-        tailDirection: tailDirection,
-        contentType: bubbleContentType,
-        padding: card != null ? EdgeInsets.zero : null,
-        constraints: bubbleConstraints,
-        isAlignedToEnd: alignOwnMessageRight,
-        reactions: reactions,
-        child: bubbleContent,
       ),
       alignEnd: alignOwnMessageRight,
+      maxWidth: bubbleConstraints.maxWidth,
     );
     if (!widget.event.isReplyEvent()) return bubble;
 
@@ -1155,6 +1164,28 @@ class _MessageContentWithTimestampBuilderState
           ),
         ),
         bubble,
+      ],
+    );
+  }
+
+  /// [bubble], with under it why this own text was not sent.
+  Widget _withNotSentReason(
+    Widget bubble, {
+    required bool alignEnd,
+    required double maxWidth,
+  }) {
+    if (!widget.event.isRefusedOwnText) return bubble;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        bubble,
+        Padding(
+          padding: MessageStyle.paddingSeenReaders,
+          child: MessageNotSentReason(maxWidth: maxWidth),
+        ),
       ],
     );
   }

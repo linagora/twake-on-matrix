@@ -1,6 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_optimistic_changes_extension.dart';
 import 'package:twake_chat/utils/optimistic_action.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -24,6 +26,7 @@ class _Server extends http.BaseClient {
   bool refuse = false;
   String? refuseOnly;
   final List<String> writes = [];
+  final Map<String, String> bodies = {};
   final Set<String> _deleted = {};
   Completer<void>? holdNext;
   final Completer<void> held = Completer();
@@ -39,6 +42,7 @@ class _Server extends http.BaseClient {
     }
     final write = '${request.method} ${request.url.path}';
     writes.add(write);
+    if (request is http.Request) bodies[write] = request.body;
     final hold = holdNext;
     if (hold != null) {
       holdNext = null;
@@ -301,6 +305,193 @@ void main() {
       expect(errorToast(), findsNothing);
       expect(server.writes.last, startsWith('DELETE'));
       expect(server.writes.last, contains('/pushrules/global/override/'));
+    });
+  });
+
+  group('pushRuleChange with the Suppress @room rule', () {
+    const suppressPath =
+        '/pushrules/global/override/'
+        'app.twake.chat.suppress_room_mention.';
+
+    Future<void> seedSuppressRule(
+      WidgetTester tester, {
+      required List<Object?> actions,
+      bool mentionsOnly = false,
+    }) => tester.runAsync(() async {
+      final suppressRule = {
+        'rule_id': 'app.twake.chat.suppress_room_mention.${room.id}',
+        'actions': actions,
+        'default': false,
+        'enabled': true,
+        'conditions': [
+          {'kind': 'event_match', 'key': 'content.body', 'pattern': '@room'},
+        ],
+      };
+      await client.handleSync(
+        SyncUpdate(
+          nextBatch: '',
+          accountData: [
+            BasicEvent(
+              type: EventTypes.PushRules,
+              content: {
+                'global': {
+                  'override': [suppressRule],
+                  if (mentionsOnly)
+                    'room': [
+                      {
+                        'rule_id': room.id,
+                        'actions': <Object?>[],
+                        'default': false,
+                        'enabled': true,
+                      },
+                    ],
+                },
+              },
+            ),
+          ],
+        ),
+      );
+    });
+
+    Future<void> change(WidgetTester tester, PushRuleState state) async {
+      await tester.runAsync(() => room.pushRuleChange(state).applyAndSend());
+    }
+
+    Iterable<String> suppressWrites() =>
+        server.writes.where((write) => write.contains(suppressPath));
+
+    Object? suppressActions() =>
+        jsonDecode(server.bodies[suppressWrites().single]!)['actions'];
+
+    const notifyActions = [
+      'notify',
+      {'set_tweak': 'sound', 'value': 'default'},
+    ];
+
+    testWidgets('Mentions only removes the actions of a notifying rule', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+
+      await change(tester, PushRuleState.mentionsOnly);
+
+      expect(suppressWrites().single, startsWith('PUT'));
+      expect(suppressWrites().single, endsWith('/actions'));
+      expect(suppressActions(), isEmpty);
+    });
+
+    testWidgets('Nothing removes the actions of a notifying rule', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+
+      await change(tester, PushRuleState.dontNotify);
+
+      expect(suppressActions(), isEmpty);
+    });
+
+    testWidgets('All makes a silent rule notify with the default sound', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await seedSuppressRule(tester, actions: const [], mentionsOnly: true);
+      expect(room.pushRuleState, PushRuleState.mentionsOnly);
+
+      await change(tester, PushRuleState.notify);
+
+      expect(suppressActions(), notifyActions);
+    });
+
+    testWidgets(
+      'a refused rule write rolls the level back and Retry redoes it',
+      (tester) async {
+        final context = await pumpApp(tester);
+        await seedSuppressRule(tester, actions: notifyActions);
+        server.refuseOnly = 'suppress_room_mention';
+
+        await tester.runAsync(
+          () => runOptimistic(
+            context,
+            [room.pushRuleChange(PushRuleState.mentionsOnly)],
+            client: client,
+            canRetry: () => true,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(room.pushRuleState, PushRuleState.notify);
+        expect(errorToast(), findsOneWidget);
+
+        server.writes.clear();
+        await retryAccepted(tester);
+
+        expect(room.pushRuleState, PushRuleState.mentionsOnly);
+        expect(errorToast(), findsNothing);
+        expect(suppressActions(), isEmpty);
+      },
+    );
+
+    testWidgets('Retry rewrites the rule after sync brought the level back', (
+      tester,
+    ) async {
+      final context = await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+      server.refuseOnly = 'suppress_room_mention';
+      await tester.runAsync(
+        () => runOptimistic(
+          context,
+          [room.pushRuleChange(PushRuleState.mentionsOnly)],
+          client: client,
+          canRetry: () => true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(
+        () => room.echoPushRuleState(PushRuleState.mentionsOnly),
+      );
+      server.writes.clear();
+      await retryAccepted(tester);
+
+      expect(suppressActions(), isEmpty);
+    });
+
+    testWidgets('a level set from the room info screen rewrites the rule', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await seedSuppressRule(tester, actions: notifyActions);
+
+      await tester.runAsync(
+        () => room.changePushRuleState(PushRuleState.mentionsOnly),
+      );
+
+      expect(suppressActions(), isEmpty);
+    });
+
+    testWidgets('writes nothing for the rule when it does not exist', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      await change(tester, PushRuleState.mentionsOnly);
+      await change(tester, PushRuleState.dontNotify);
+      await change(tester, PushRuleState.notify);
+
+      expect(suppressWrites(), isEmpty);
+    });
+
+    testWidgets('the rule is not read as the level of the room', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+
+      await seedSuppressRule(tester, actions: const []);
+
+      expect(room.pushRuleState, PushRuleState.notify);
+      expect(room.isMuted, isFalse);
     });
   });
 

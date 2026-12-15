@@ -92,6 +92,87 @@ void main() {
     await joining;
   });
 
+  test('switchTo_theRoomItIsJoining_keepsThatJoin', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().switchTo('!room', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    final again = controller().switchTo('!room', isVideo: false);
+    gate.complete();
+    await Future.wait([first, again]);
+
+    // Assert
+    expect(state(), isA<CallConnected>());
+    expect(repository.calls, isNot(contains('leave !room')));
+    expect(
+      repository.calls.where((call) => call == 'join !room video=false'),
+      hasLength(1),
+    );
+  });
+
+  test('switchTo_theRoomOfACancelledJoin_joinsItAgain', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!room', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+
+    // Act
+    final again = controller().switchTo('!room', isVideo: false);
+    gate.complete();
+    await Future.wait([first, again]);
+
+    // Assert
+    expect(state(), isA<CallConnected>());
+    expect(
+      repository.calls.where((call) => call == 'join !room video=false'),
+      hasLength(2),
+    );
+  });
+
+  test('leaveRoom_ofASwitchWaitingForACancelledJoin_dropsTheSwitch', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!x', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+    final switching = controller().switchTo('!y', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    await controller().leaveRoom('!y');
+    gate.complete();
+    await Future.wait([first, switching]);
+
+    // Assert
+    expect(state(), isA<CallIdle>());
+    expect(repository.calls, isNot(contains('join !y video=false')));
+  });
+
+  test('switchTo_aSecondTimeWhileTheFirstWaits_joinsOnlyTheLastRoom', () async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    final first = controller().join('!x', isVideo: false);
+    await pumpEventQueue();
+    await controller().leave();
+    final toY = controller().switchTo('!y', isVideo: false);
+    await pumpEventQueue();
+
+    // Act
+    final toZ = controller().switchTo('!z', isVideo: false);
+    gate.complete();
+    await Future.wait([first, toY, toZ]);
+
+    // Assert
+    expect(
+      state(),
+      isA<CallConnected>().having((s) => s.roomId, 'roomId', '!z'),
+    );
+    expect(repository.calls, isNot(contains('join !y video=false')));
+  });
+
   test('join_whenItFails_keepsTheTypedError', () async {
     // Arrange
     repository.fetchError = const CallTokenFailedException();
@@ -165,12 +246,26 @@ void main() {
     expect((state() as CallConnected).participants, everyone);
   });
 
+  test('join_whenAskedForVideoInAVoiceRoom_keepsTheEarpiece', () async {
+    repository.roomInfo = const CallRoomInfo(
+      isEncrypted: false,
+      isDirect: false,
+      canJoin: true,
+      isVoiceRoom: true,
+    );
+
+    await controller().join('!voice', isVideo: true);
+
+    expect((state() as CallConnected).isSpeakerOn, isFalse);
+  });
+
   test('onParticipants_whenTheOtherLeavesADirectCall_leaves', () async {
     // Arrange
     repository.roomInfo = const CallRoomInfo(
       isEncrypted: false,
       isDirect: true,
       canJoin: true,
+      isVoiceRoom: false,
     );
     await controller().join('!dm', isVideo: false);
     repository.participants.add([
@@ -217,6 +312,7 @@ void main() {
       isEncrypted: false,
       isDirect: true,
       canJoin: true,
+      isVoiceRoom: false,
     );
 
     test('aDirectCallStillAlone_endsAsDeclined', () async {
@@ -438,6 +534,7 @@ void main() {
         isEncrypted: false,
         isDirect: true,
         canJoin: true,
+        isVoiceRoom: false,
       );
       await controller().join('!dm', isVideo: false);
       repository.participants.add([
@@ -550,6 +647,7 @@ void main() {
       isEncrypted: true,
       isDirect: false,
       canJoin: true,
+      isVoiceRoom: false,
     );
     await controller().join('!room', isVideo: false);
 

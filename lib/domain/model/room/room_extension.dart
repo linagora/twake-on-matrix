@@ -22,10 +22,14 @@ final Map<String, MatrixFile> _globalSendingFilePlaceholders = {};
 
 extension RoomExtension on Room {
   static const _kRefreshingLastEventType = 'com.famedly.refreshing_last_event';
+  static const _kVoiceRoomType = 'app.twake.chat.voice_room';
 
-  bool get isFeed => FeedConfig.roomTypes.contains(
-    getState(EventTypes.RoomCreate)?.content.tryGet<String>('type'),
-  );
+  bool get isFeed => FeedConfig.roomTypes.contains(_createType);
+
+  bool get isVoiceRoom => _createType == _kVoiceRoomType;
+
+  String? get _createType =>
+      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type');
 
   // ignore: library_private_types_in_public_api
   Map<String, MatrixFile> get sendingFilePlaceholders =>
@@ -84,14 +88,6 @@ extension RoomExtension on Room {
 
   bool _isLastEventInRoomIsMessage() {
     return EventTypeRules.messageContentTypes.contains(lastEvent?.type);
-  }
-
-  Future<void> mute() async {
-    await setPushRuleState(PushRuleState.mentionsOnly);
-  }
-
-  Future<void> unmute() async {
-    await setPushRuleState(PushRuleState.notify);
   }
 
   bool get isMuted {
@@ -456,7 +452,7 @@ extension RoomExtension on Room {
     final event = <String, dynamic>{'msgtype': msgtype, 'body': message};
     if (parseMarkdown) {
       var html = markdown(
-        event['body'],
+        lineByLineMarkdown(message),
         getEmotePacks: () => getImagePacksFlat(ImagePackUsage.emoticon),
         getMention: getMention,
       );

@@ -242,6 +242,22 @@ void main() {
   });
 
   group("substringToHighlight tests", () {
+    test('substringToHighlight cuts to a match that differs by accents', () {
+      const text = 'A long introduction before Hélène arrives';
+
+      final result = text.substringToHighlight('helene', prefixLength: 7);
+
+      expect(result, '...before Hélène arrives');
+    });
+
+    test('substringToHighlight cuts to a decomposed accented match', () {
+      const text = 'first line\nsecond He\u0301le\u0300ne';
+
+      final result = text.substringToHighlight('helene', prefixLength: 7);
+
+      expect(result, '...second He\u0301le\u0300ne');
+    });
+
     test('substringToHighlight returns the correct substring', () {
       const text = "Hello, world!";
       const highlightText = "world";
