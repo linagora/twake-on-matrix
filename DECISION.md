@@ -415,10 +415,23 @@ counts as someone: only the first to join rings.
 - The ring is sent in the clear, also in an encrypted room: the push gateway
   and the other devices read it without the keys of the room. It holds no
   message content.
-- The ring sound of the push comes from two underride push rules of the
-  account, one for the ring and one for the legacy `call.notify`, added only
-  when absent, once the account has synced its push rules, at each start of
-  the app. An override would sound over the mute of a room.
+- The sound of a call push comes from four underride push rules of the
+  account, added only when absent, once the account has synced its push
+  rules, at each start of the app. An override would sound over the mute of a
+  room:
+  - `app.twake.chat.call_ring` (`notification_type: ring`) and
+    `app.twake.chat.call_ring_legacy` (legacy `call.notify`,
+    `notify_type: ring`) play the ring sound;
+  - `app.twake.chat.call_quiet` (`notification_type: notification`) and
+    `app.twake.chat.call_quiet_legacy` (`notify_type: notify`) play the
+    default sound (#4051).
+- A call started without ringing (`notification_type: notification`, sent by
+  Twake Space Chat, its D921) notifies like a message: « Pierre started a
+  call » for a direct chat, « Clément started a call in General » for a
+  group, with the message sound, never the ring screen. A tap opens the room.
+  It never counts as a missed call. Like a ring, one that names other people
+  only does not notify; iOS still shows a silent generic notification for its
+  push in the background (#4051).
 - With the app open, a ring shows over the app: « Pierre is calling you » for
   a direct chat, « Clément · is calling you in General » for a group, with
   « Decline » and « Answer » (the words of Twake Space Chat, its D134). It

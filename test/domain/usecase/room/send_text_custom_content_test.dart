@@ -120,6 +120,34 @@ void main() {
     });
   });
 
+  test('a mention in the extra keys joins those of the text and the '
+      'reply', () async {
+    const bot = {
+      'm.mentions': {
+        'user_ids': ['@bot:example.com'],
+      },
+    };
+    await interactor.execute(room: room, text: '!status', extraContent: bot);
+    await interactor.execute(
+      room: room,
+      text: '!a @me:b.c',
+      inReplyTo: message(const {}),
+      extraContent: bot,
+    );
+
+    expect(
+      [for (final content in _sentMessages()) content['m.mentions']],
+      [
+        {
+          'user_ids': ['@bot:example.com'],
+        },
+        {
+          'user_ids': ['@me:b.c', '@bob:example.com', '@bot:example.com'],
+        },
+      ],
+    );
+  });
+
   test('extra keys never replace the text', () async {
     await interactor.execute(
       room: room,
@@ -217,6 +245,29 @@ void main() {
     });
     expect(content['m.relates_to'], containsPair('event_id', r'$original'));
   });
+
+  test(
+    'an edit of a bot command drops the command and its arguments',
+    () async {
+      await interactor.execute(
+        room: room,
+        text: '!gif a dog',
+        editEvent: message({
+          ..._custom,
+          'org.matrix.msc4332.command': {
+            'syntax': 'gif {search}',
+            'arguments': {'search': 'a cat'},
+          },
+        }),
+      );
+
+      expect(_sentMessages().single['m.new_content'], {
+        'msgtype': 'm.text',
+        'body': '!gif a dog',
+        ..._custom,
+      });
+    },
+  );
 
   test('a command runs as a command and takes no extra keys', () async {
     await interactor.execute(

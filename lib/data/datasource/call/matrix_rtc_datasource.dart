@@ -45,7 +45,8 @@ abstract class MatrixRtcDatasource {
 
   Stream<MissedCall> watchMissedCalls();
 
-  /// Makes the push of a ring ring (sound), by two underride push rules.
+  /// Makes the push of a ring ring (sound) and the push of a call started
+  /// without ringing notify, by four underride push rules.
   Future<void> ensureCallRingPushRules();
 
   Future<void> leaveMembership(CallRoom room);

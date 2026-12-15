@@ -280,6 +280,22 @@ Future<void> _tryPushHelper(
     client.backgroundSync = false;
   }
 
+  if (CallEventTypes.isCallStarted(event.type, event.content)) {
+    if (CallEventTypes.mentionsOnlyOthers(event.content, client.userID!)) {
+      Logs().v('Call started for other people only. Do not display.');
+      return;
+    }
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+    await _showNotification(
+      flutterLocalNotificationsPlugin,
+      event,
+      notification,
+      l10n,
+      body: _callStartedText(event, l10n),
+    );
+    return;
+  }
+
   if (CallEventTypes.isCallEvent(event.type)) {
     final rings = CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
@@ -396,6 +412,18 @@ Duration _remaining(Duration timeout, Duration elapsed) =>
 
 const _roomKeySyncTimeout = Duration(seconds: 2);
 
+/// « Alice started a call », or « Alice started a call in General » in a group.
+String _callStartedText(Event event, L10n l10n) {
+  final sender = event.senderFromMemoryOrFallback.calcDisplayname();
+  final room = event.room;
+  return room.isDirectChat
+      ? l10n.startedACall(sender)
+      : l10n.startedACallIn(
+          sender,
+          room.getLocalizedDisplayname(MatrixLocals(l10n)),
+        );
+}
+
 /// Chains the shows: each one reads the active messaging style and writes it
 /// back, so two pushes of a room must not interleave.
 Future<void> _showQueue = Future.value();
@@ -407,6 +435,7 @@ Future<void> _showNotification(
   L10n l10n, {
   bool replace = false,
   bool holdAlert = false,
+  String? body,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -416,6 +445,7 @@ Future<void> _showNotification(
       l10n,
       replace: replace,
       holdAlert: holdAlert,
+      body: body,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -429,13 +459,13 @@ Future<void> _showNotificationNow(
   L10n l10n, {
   bool replace = false,
   bool holdAlert = false,
+  String? body,
 }) async {
   final client = event.room.client;
   final silent = holdAlert || event.isSilent;
   final matrixLocals = MatrixLocals(l10n);
 
-  // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  body ??= event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
       : await event.calcLocalizedBody(
           matrixLocals,
