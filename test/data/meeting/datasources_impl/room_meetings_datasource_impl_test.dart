@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -918,6 +919,30 @@ void main() {
       await pumpEventQueue();
 
       expect(room.loads, loads);
+    });
+  });
+
+  test('gives up after 35 seconds a lookup the server never answers', () {
+    fakeAsync((async) {
+      final server = RecordingHomeserver()..hold(_lookups);
+      _Watch? watch;
+      _openLinked(server).then(
+        (account) => watch = _Watch(
+          account,
+          clock: () => _start.add(async.elapsed),
+          random: _Jitter(),
+        ),
+      );
+
+      async.elapse(const Duration(seconds: 34));
+      expect(server.callsTo(_lookups), hasLength(1));
+      expect(watch?.emissions, isEmpty);
+
+      async.elapse(const Duration(seconds: 1));
+      expect(watch?.emissions.single.single.meeting, isNull);
+
+      watch?.close();
+      async.flushMicrotasks();
     });
   });
 

@@ -49,6 +49,7 @@ class _RoomMeetingsWatch {
   static const _lookupsAtOnce = 10;
   static const _lookupsPerEvent = 5;
   static const _firstRetryDelay = Duration(seconds: 30);
+  static const _lookupTimeout = Duration(seconds: 35);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _firstSentCards = <String, Meeting?>{};
@@ -286,11 +287,13 @@ class _RoomMeetingsWatch {
     final stored = await _client.database.getEventById(eventId, room);
     if (stored != null) return stored;
     try {
-      final json = await _client.request(
-        RequestType.GET,
-        '/client/v3/rooms/${Uri.encodeComponent(room.id)}'
-        '/event/${Uri.encodeComponent(eventId)}',
-      );
+      final json = await _client
+          .request(
+            RequestType.GET,
+            '/client/v3/rooms/${Uri.encodeComponent(room.id)}'
+            '/event/${Uri.encodeComponent(eventId)}',
+          )
+          .timeout(_lookupTimeout);
       if (!_isEvent(json)) throw const FormatException('Malformed event');
       return Event.fromMatrixEvent(MatrixEvent.fromJson(json), room);
     } on MatrixException catch (e) {
