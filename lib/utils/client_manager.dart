@@ -267,7 +267,7 @@ abstract class ClientManager {
     ),
   );
 
-  static const Set<String> importantStateEvents = {
+  static Set<String> get importantStateEvents => {
     'im.ponies.room_emotes',
     EventTypes.RoomPowerLevels,
     EventTypes.RoomJoinRules,

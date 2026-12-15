@@ -26,4 +26,11 @@ void main() {
       ]),
     );
   });
+
+  test('the client can add its own types to the set', () {
+    expect(
+      () => ClientManager.importantStateEvents.add(EventTypes.RoomName),
+      returnsNormally,
+    );
+  });
 }
