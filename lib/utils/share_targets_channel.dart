@@ -35,9 +35,12 @@ class ShareTargetsChannel {
     List<ShareTarget> targets,
     Iterable<Client> clients,
   ) async {
-    if (_clearFailed) await clear();
-    if (!PlatformInfos.isAndroid) return;
     final request = ++_latest;
+    if (_clearFailed) {
+      await _clearTargets();
+      if (request != _latest) return;
+    }
+    if (!PlatformInfos.isAndroid) return;
     final key = targets
         .map((t) => '${shareTargetId(t)} ${t.name} ${t.avatarUrl}')
         .join('\n');
@@ -71,8 +74,12 @@ class ShareTargetsChannel {
   }
 
   static Future<void> clear() async {
-    if (!PlatformInfos.isMobile) return;
     _latest++;
+    await _clearTargets();
+  }
+
+  static Future<void> _clearTargets() async {
+    if (!PlatformInfos.isMobile) return;
     _published = null;
     try {
       await _channel.invokeMethod('clear');
