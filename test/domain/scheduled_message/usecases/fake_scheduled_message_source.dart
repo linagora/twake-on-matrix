@@ -10,6 +10,7 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   final cancelErrors = <String, ScheduledMessageException>{};
   ScheduledMessageException? sendNowError;
   bool supported = true;
+  ScheduledMessageException? supportError;
   int supportChecks = 0;
   Completer<void>? scheduleGate;
   Completer<void>? supportGate;
@@ -19,6 +20,7 @@ class FakeScheduledMessageSource implements ScheduledMessageSource {
   Future<bool> isSupported() async {
     supportChecks++;
     await supportGate?.future;
+    if (supportError case final error?) throw error;
     return supported;
   }
 
