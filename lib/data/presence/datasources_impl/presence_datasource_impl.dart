@@ -141,7 +141,7 @@ class _DoNotDisturbAwareEmitter {
   void _resolve(int ticket, PersonPresence presence, {required bool refresh}) {
     unawaited(
       _reader
-          .isOn(_userId, refresh: refresh)
+          .isOn(_userId, refresh: refresh, isWanted: () => !_isDisposed)
           .then((isOn) {
             if (ticket != _ticket || _isDisposed) return;
             final next = isOn

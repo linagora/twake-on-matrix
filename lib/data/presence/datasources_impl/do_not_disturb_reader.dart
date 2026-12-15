@@ -24,13 +24,20 @@ class DoNotDisturbReader {
   final Random _random;
   final _inFlight = <String, Future<bool>>{};
   final _followUps = <String, Future<bool>>{};
+  final _followUpWanted = <String, List<bool Function()>>{};
   final _answers = <String, ({bool isOn, DateTime at})>{};
   DateTime? _heldUntil;
 
-  Future<bool> isOn(String userId, {bool refresh = false}) {
+  Future<bool> isOn(
+    String userId, {
+    bool refresh = false,
+    bool Function()? isWanted,
+  }) {
     final inFlight = _inFlight[userId];
     if (inFlight != null) {
-      return refresh ? _followUp(userId, inFlight) : inFlight;
+      return refresh
+          ? _followUp(userId, inFlight, isWanted ?? () => true)
+          : inFlight;
     }
     final cached = refresh ? null : _freshAnswer(userId);
     if (cached != null) return Future.value(cached);
@@ -40,17 +47,30 @@ class DoNotDisturbReader {
   Duration recheckDelay(int attempt) {
     final backoff = firstRecheck * pow(2, min(attempt, 30));
     final capped = backoff > maxRecheck ? maxRecheck : backoff;
-    final jittered = capped * (1 - _random.nextDouble() / 2);
+    final jitter = capped * (_random.nextDouble() / 2);
+    final jittered = capped - jitter;
     final held = _heldUntil?.difference(_now());
-    return held != null && held > jittered ? held : jittered;
+    return held != null && held > jittered ? held + jitter : jittered;
   }
 
-  Future<bool> _followUp(String userId, Future<bool> inFlight) =>
-      _followUps[userId] ??= inFlight
-          .whenComplete(() {
-            _followUps.remove(userId);
-          })
-          .then((_) => _readUnlessHeld(userId));
+  Future<bool> _followUp(
+    String userId,
+    Future<bool> inFlight,
+    bool Function() isWanted,
+  ) {
+    (_followUpWanted[userId] ??= []).add(isWanted);
+    var wanted = const <bool Function()>[];
+    return _followUps[userId] ??= inFlight
+        .whenComplete(() {
+          _followUps.remove(userId);
+          wanted = _followUpWanted.remove(userId) ?? const [];
+        })
+        .then(
+          (_) => wanted.any((isWanted) => isWanted())
+              ? _readUnlessHeld(userId)
+              : Future.value(_lastKnown(userId)),
+        );
+  }
 
   Future<bool> _readUnlessHeld(String userId) {
     final heldUntil = _heldUntil;
