@@ -167,7 +167,6 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
     _ => _unknownCreation,
   };
 
-  // Another device may not have stored the room it just created yet.
   bool _isFresh(Room room) =>
       DateTime.now().millisecondsSinceEpoch - _createdAt(room) <
       _creationGrace.inMilliseconds;

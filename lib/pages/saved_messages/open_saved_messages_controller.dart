@@ -14,7 +14,6 @@ class OpenSavedMessagesController extends _$OpenSavedMessagesController {
   OpenSavedMessagesState build(OpenSavedMessagesFrom from) =>
       const OpenSavedMessagesState.idle();
 
-  /// [name] is stored as the room name when the room is created.
   Future<void> open({required String name}) async {
     if (state is OpenSavedMessagesOpening) return;
     state = const OpenSavedMessagesState.opening();
