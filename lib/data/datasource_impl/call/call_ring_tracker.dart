@@ -183,7 +183,7 @@ class CallRingTracker {
     final userId = client.userID;
     if (userId == null || event.senderId == userId) return null;
     if (!_isRing(event) || _isInCallHere(event.room, client)) return null;
-    if (_mentionsOnlyOthers(event, userId)) return null;
+    if (CallEventTypes.mentionsOnlyOthers(event.content, userId)) return null;
     final room = event.room;
     final caller = event.senderFromMemoryOrFallback;
     final ring = CallRing(
@@ -199,14 +199,6 @@ class CallRingTracker {
       isDirect: room.isDirectChat,
     );
     return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
-  }
-
-  /// A ring rings the whole room unless it names other people only.
-  static bool _mentionsOnlyOthers(Event event, String userId) {
-    final mentions = event.content['m.mentions'];
-    if (mentions is! Map || mentions['room'] == true) return false;
-    final userIds = mentions['user_ids'];
-    return userIds is List && userIds.isNotEmpty && !userIds.contains(userId);
   }
 
   static bool _isRing(Event event) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:async/async.dart';
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/assistant_consent/models/assistant_consent_content.dart';
@@ -37,12 +38,12 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     required String userId,
     required String roomId,
   }) {
-    StreamSubscription<SyncUpdate>? syncs;
+    StreamSubscription<Object>? changes;
     final controller = StreamController<AssistantConsent>(
-      onCancel: () => syncs?.cancel(),
+      onCancel: () => changes?.cancel(),
     );
     void fail(AssistantConsentException error, StackTrace stackTrace) {
-      unawaited(syncs?.cancel());
+      unawaited(changes?.cancel());
       controller.addError(error, stackTrace);
       unawaited(controller.close());
     }
@@ -52,16 +53,20 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
         final room = _roomOf(userId, roomId);
         var current = _reader.consentOf(room);
         controller.add(current);
-        syncs = room.client.onSync.stream.listen((_) {
-          try {
-            final next = _reader.consentOf(_roomOf(userId, roomId));
-            if (next == current) return;
-            current = next;
-            controller.add(next);
-          } on AssistantConsentException catch (e, s) {
-            fail(e, s);
-          }
-        });
+        changes =
+            StreamGroup.merge<Object>([
+              room.client.onSync.stream,
+              room.client.onLoginStateChanged.stream,
+            ]).listen((_) {
+              try {
+                final next = _reader.consentOf(_roomOf(userId, roomId));
+                if (next == current) return;
+                current = next;
+                controller.add(next);
+              } on AssistantConsentException catch (e, s) {
+                fail(e, s);
+              }
+            });
       } on AssistantConsentException catch (e, s) {
         fail(e, s);
       }
@@ -104,14 +109,16 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     if (!room.canChangeStateEvent(AssistantConsentContent.consentType)) {
       throw const AssistantConsentAnswerForbidden();
     }
+    final client = room.client;
+    final deviceId = client.deviceID;
     try {
       await _saves.enqueue('$userId $roomId', () async {
         final previous = await _savedAnswersOf(
-          _loggedIn(room.client),
+          _inSession(client, deviceId),
           roomId,
           userId,
         );
-        await _loggedIn(room.client).setRoomStateWithKey(
+        await _inSession(client, deviceId).setRoomStateWithKey(
           roomId,
           AssistantConsentContent.consentType,
           userId,
@@ -159,8 +166,10 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     }
   }
 
-  Client _loggedIn(Client client) =>
-      client.isLogged() ? client : throw const AssistantConsentAnswerFailed();
+  Client _inSession(Client client, String? deviceId) =>
+      client.isLogged() && client.deviceID == deviceId
+      ? client
+      : throw const AssistantConsentAnswerFailed();
 
   Room _roomOf(String userId, String roomId) =>
       _clients

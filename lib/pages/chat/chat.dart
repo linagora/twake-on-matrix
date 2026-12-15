@@ -1,3 +1,7 @@
+import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
+import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
+import 'package:twake_chat/domain/assistant/policy/bot_command_policy.provider.dart';
 import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_read_marker.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/sync_update_extension.dart';
@@ -220,7 +224,8 @@ class ChatController extends ConsumerState<Chat>
         RetryTextMessageMixin,
         AudioMixin,
         AutoMarkAsReadMixin,
-        ChatTimelineJumpMixin {
+        ChatTimelineJumpMixin,
+        AssistantCommandsMixin<Chat> {
   emoji_mart.EmojiData get emojiData =>
       ref.read(emojiDataProvider).requireValue;
 
@@ -1161,6 +1166,63 @@ class ChatController extends ConsumerState<Chat>
     setState(() => sendingClient = c);
   }
 
+  int _sendRequests = 0;
+  final _acceptedSends = <(String, String?, String?)>{};
+
+  static const _assistantLookupTimeout = Duration(seconds: 3);
+
+  Future<List<BotCommand>> loadBotCommands({Duration? lookupTimeout}) async {
+    final room = this.room;
+    final userId = room?.client.userID;
+    if (room == null || userId == null) return const [];
+    return loadAssistantCommands(
+      userId: userId,
+      roomId: room.id,
+      reservedNames: room.client.commands.keys.toSet(),
+      lookupTimeout: lookupTimeout,
+    );
+  }
+
+  Future<BotCommandMessage?> _botCommandMessageOf(
+    String text, {
+    required bool editing,
+  }) async {
+    final policy = ref.read(botCommandPolicyProvider);
+    final name = policy.typedName(text);
+    if (name == null || editing || room!.client.commands.containsKey(name)) {
+      return null;
+    }
+    return policy.messageFor(
+      text,
+      await loadBotCommands(lookupTimeout: _assistantLookupTimeout),
+      maxLength: AppConfig.maxMessageLength,
+    );
+  }
+
+  bool _editStartedSince(Event? editEvent, String typedText) =>
+      editEventNotifier.value != null &&
+      editEventNotifier.value != editEvent &&
+      pendingText == typedText;
+
+  void _clearComposerOf(String typedText, Event? editEvent) {
+    if (_editStartedSince(editEvent, typedText)) {
+      pendingText = '';
+      return;
+    }
+    if (sendController.text != typedText) return;
+    final isFocused = inputFocus.enclosingScope?.focusedChild == inputFocus;
+    sendController.value = TextEditingValue(
+      text: pendingText,
+      selection: const TextSelection.collapsed(offset: 0),
+    );
+    if (!isFocused) inputFocus.unfocus();
+    inputText.value = pendingText;
+    setState(() {
+      editEventNotifier.value = null;
+      pendingText = '';
+    });
+  }
+
   Future<void> send({Map<String, Object?> extraContent = const {}}) async {
     showEmojiPickerNotifier.value = false;
 
@@ -1168,49 +1230,64 @@ class ChatController extends ConsumerState<Chat>
     final SendTextMessageInteractor sendTextMessageInteractor = ref.read(
       sendTextMessageInteractorProvider,
     );
+    final request = ++_sendRequests;
+    final typedText = sendController.text;
+    final inReplyTo = replyEventNotifier.value;
+    final editEvent = editEventNotifier.value;
+    final currentTimeline = timeline;
+    final editVersion = currentTimeline == null
+        ? null
+        : editEvent?.latestVersion(currentTimeline);
+    final policy = ref.read(botCommandPolicyProvider);
+    final botCommand = await _botCommandMessageOf(
+      typedText.trim(),
+      editing: editEvent != null,
+    );
+    if (!mounted ||
+        request != _sendRequests ||
+        (sendController.text != typedText &&
+            !_editStartedSince(editEvent, typedText))) {
+      return;
+    }
+    final accepted = (typedText, editEvent?.eventId, inReplyTo?.eventId);
+    if (!_acceptedSends.add(accepted)) return;
     _storeInputTimeoutTimer?.cancel();
-    await _clearDraft();
+    try {
+      await _clearDraft();
+    } finally {
+      _acceptedSends.remove(accepted);
+    }
 
-    final commandMatch = RegExp(r'^/(\w+)').firstMatch(sendController.text);
-    if (commandMatch != null &&
-        !room!.client.commands.keys.contains(commandMatch[1]!.toLowerCase())) {
+    final commandName = policy.typedName(typedText.trim());
+    if (botCommand == null &&
+        commandName != null &&
+        !room!.client.commands.keys.contains(commandName)) {
       final l10n = L10n.of(context)!;
       final dialogResult = await showOkCancelAlertDialog(
         context: context,
         useRootNavigator: false,
         title: l10n.commandInvalid,
-        message: l10n.commandMissing(commandMatch[0]!),
+        message: l10n.commandMissing('/$commandName'),
         okLabel: l10n.sendAsText,
         cancelLabel: l10n.cancel,
       );
       if (dialogResult == OkCancelResult.cancel) return;
     }
 
-    final currentTimeline = timeline;
-    final editVersion = currentTimeline == null
-        ? null
-        : editEventNotifier.value?.latestVersion(currentTimeline);
     unawaited(
       sendTextMessageInteractor.execute(
         room: room!,
-        text: sendController.text.trim(),
-        inReplyTo: replyEventNotifier.value,
-        editEvent: editEventNotifier.value,
+        text: botCommand?.text ?? typedText.trim(),
+        inReplyTo: inReplyTo,
+        editEvent: editEvent,
         editVersion: editVersion,
         thread: threadSendTarget,
-        extraContent: extraContent,
+        extraContent: {...extraContent, ...?botCommand?.content},
       ),
     );
-    sendController.value = TextEditingValue(
-      text: pendingText,
-      selection: const TextSelection.collapsed(offset: 0),
-    );
-    inputText.value = pendingText;
-    _updateReplyEvent();
-    setState(() {
-      editEventNotifier.value = null;
-      pendingText = '';
-    });
+    if (!mounted) return;
+    if (replyEventNotifier.value == inReplyTo) _updateReplyEvent();
+    _clearComposerOf(typedText, editEvent);
     // Scroll after reply widget collapses and setState rebuilds the layout,
     // so maxScrollExtent is already correct before we jump.
     WidgetsBinding.instance.addPostFrameCallback((_) => scrollDown());
@@ -1939,8 +2016,9 @@ class ChatController extends ConsumerState<Chat>
     final roomId = room?.id;
     if (roomId != null && ref.read(scribeControllerProvider(roomId))) return;
     await Future.delayed(const Duration(milliseconds: 100));
-    await send(extraContent: extraContent);
+    if (!mounted) return;
     FocusScope.of(context).requestFocus(inputFocus);
+    await send(extraContent: extraContent);
   }
 
   void unpinEvent(String eventId) async {

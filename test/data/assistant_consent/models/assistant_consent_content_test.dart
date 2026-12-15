@@ -186,6 +186,24 @@ void main() {
         expect(content.answersOfStateEvent(consentEvent(ts: ts)), isNull);
       });
     }
+
+    for (final (field, value) in [
+      ('sender', null),
+      ('state_key', 7),
+      ('content', 'answers'),
+      ('content', <Object?, Object?>{}),
+      ('origin_server_ts', '2000'),
+    ]) {
+      test('returns null when $field is $value', () {
+        expect(
+          content.answersOfStateEvent({
+            ...consentEvent(ts: 2000),
+            field: value,
+          }),
+          isNull,
+        );
+      });
+    }
   });
 
   group('answerContent', () {
