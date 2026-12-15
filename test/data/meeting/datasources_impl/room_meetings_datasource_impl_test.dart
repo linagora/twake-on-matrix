@@ -688,6 +688,33 @@ void main() {
     expect(server.callsTo(_lookups), hasLength(10));
   });
 
+  test('waits its own backoff when a rate limit asks for less', () async {
+    var now = _start;
+    final server = _rateLimited(const Duration(seconds: 1).inMilliseconds);
+    final watch = await _watch(server, clock: () => now);
+
+    now = now.add(const Duration(seconds: 10));
+    await watch.receiveKeys();
+
+    expect(server.callsTo(_lookups), hasLength(1));
+  });
+
+  test('keeps the longest wait of rate limits that come together', () async {
+    var now = _start;
+    final server = _rateLimited(const Duration(seconds: 1).inMilliseconds);
+    final watch = await _watch(
+      server,
+      clock: () => now,
+      random: _Jitter([0.9, 0]),
+      eventIds: [_pointedId, r'$other'],
+    );
+
+    now = now.add(const Duration(seconds: 20));
+    await watch.receiveKeys();
+
+    expect(server.callsTo(_lookups), hasLength(2));
+  });
+
   test(
     'keeps showing the stored cards while the server is rate limited',
     () async {
