@@ -315,6 +315,31 @@ void main() {
     });
   });
 
+  test('delays a recheck past a rate limit with jitter while it holds', () {
+    fakeAsync((async) {
+      final reader = DoNotDisturbReader(
+        client,
+        now: async.getClock(_start).now,
+        random: _FixedRandom(0.5),
+      );
+      expect(reader.delayPastHold(0), isNull);
+      client.error = _matrixError(
+        'M_LIMIT_EXCEEDED',
+        extra: {'retry_after_ms': 60000},
+      );
+      unawaited(reader.isOn(_alice, isWanted: _wanted));
+      async.flushMicrotasks();
+
+      async.elapse(const Duration(seconds: 10));
+      expect(
+        reader.delayPastHold(0),
+        const Duration(seconds: 50, milliseconds: 7500),
+      );
+      async.elapse(const Duration(seconds: 50));
+      expect(reader.delayPastHold(0), isNull);
+    });
+  });
+
   test('holds back the reads for 30 seconds on a rate limit without delay', () {
     fakeAsync((async) {
       final reader = DoNotDisturbReader(

@@ -149,14 +149,24 @@ class _DoNotDisturbAwareEmitter {
                 : presence;
             if (next != _shown) _show(next);
             if (_rechecks < _maxRechecks) {
+              final attempt = _rechecks++;
               _recheck = Timer(
-                _reader.recheckDelay(_rechecks++),
-                () => _resolve(ticket, presence, refresh: false),
+                _reader.recheckDelay(attempt),
+                () => _recheckPastHold(ticket, presence, attempt),
               );
             }
           })
           .catchError(_controller.addError),
     );
+  }
+
+  void _recheckPastHold(int ticket, PersonPresence presence, int attempt) {
+    final delay = _reader.delayPastHold(attempt);
+    if (delay == null) {
+      _resolve(ticket, presence, refresh: false);
+      return;
+    }
+    _recheck = Timer(delay, () => _recheckPastHold(ticket, presence, attempt));
   }
 
   void _show(PersonPresence presence) {

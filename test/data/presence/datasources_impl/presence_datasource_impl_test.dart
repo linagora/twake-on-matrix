@@ -96,6 +96,7 @@ class _NoJitter implements Random {
 }
 
 const _alice = '@alice:server';
+const _bob = '@bob:server';
 const _firstRecheck = Duration(seconds: 30);
 final _start = DateTime(2026, 12, 15);
 const _doNotDisturbReadTimeout = Duration(seconds: 35);
@@ -542,6 +543,43 @@ void main() {
         expect(client.profileReads, hasLength(11));
       });
     });
+
+    test(
+      'spends no recheck on a rate limit that starts after it is planned',
+      () {
+        fakeAsync((async) {
+          final reader = DoNotDisturbReader(
+            client,
+            now: async.getClock(_start).now,
+            random: _NoJitter(),
+          );
+          datasource = PresenceDatasourceImpl(
+            client,
+            doNotDisturbReader: reader,
+          );
+          client.server = GetPresenceResponse(
+            presence: PresenceType.unavailable,
+          );
+          watchAt(async);
+          async.elapse(const Duration(seconds: 10));
+
+          client.profileError = MatrixException.fromJson({
+            'errcode': 'M_LIMIT_EXCEEDED',
+            'error': 'Too many requests',
+            'retry_after_ms': 60000,
+          });
+          unawaited(reader.isOn(_bob, isWanted: () => true));
+          async.flushMicrotasks();
+          client.profileError = null;
+          async.elapse(const Duration(hours: 2));
+
+          expect(
+            client.profileReads.where((read) => read.startsWith(_alice)),
+            hasLength(11),
+          );
+        });
+      },
+    );
 
     test('stops reading when nobody listens any more', () {
       fakeAsync((async) {

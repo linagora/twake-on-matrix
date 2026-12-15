@@ -44,13 +44,25 @@ class DoNotDisturbReader {
   }
 
   Duration recheckDelay(int attempt) {
-    final backoff = firstRecheck * pow(2, min(attempt, 30));
-    final capped = backoff > maxRecheck ? maxRecheck : backoff;
-    final jitter = capped * (_random.nextDouble() / 2);
+    final capped = _cappedBackoff(attempt);
+    final jitter = _jitter(capped);
     final jittered = capped - jitter;
     final held = _heldUntil?.difference(_now());
     return held != null && held > jittered ? held + jitter : jittered;
   }
+
+  Duration? delayPastHold(int attempt) {
+    final held = _heldUntil?.difference(_now());
+    if (held == null || held <= Duration.zero) return null;
+    return held + _jitter(_cappedBackoff(attempt));
+  }
+
+  Duration _cappedBackoff(int attempt) {
+    final backoff = firstRecheck * pow(2, min(attempt, 30));
+    return backoff > maxRecheck ? maxRecheck : backoff;
+  }
+
+  Duration _jitter(Duration backoff) => backoff * (_random.nextDouble() / 2);
 
   Future<bool> _followUp(
     String userId,
