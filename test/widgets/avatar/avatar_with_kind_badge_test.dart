@@ -54,6 +54,16 @@ void main() {
     expect(badgeRect.size, const Size(20, 20));
   });
 
+  testWidgets('build_whenBadgeIsVoice_showsAHeadsetNamedVoiceRoom', (
+    tester,
+  ) async {
+    await pumpBadge(tester, AvatarKindBadge.voice);
+
+    final icon = tester.widget<Icon>(find.byType(Icon));
+    expect(icon.icon, Icons.headset_mic);
+    expect(icon.semanticLabel, 'Voice room');
+  });
+
   for (final (badge, label) in [
     (AvatarKindBadge.people, 'Group'),
     (AvatarKindBadge.public, 'Public group'),

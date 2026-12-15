@@ -41,6 +41,19 @@ class _FakeRoom extends Fake implements Room {
 
   @override
   bool canChangeStateEvent(String action) => canJoin;
+
+  String? createType;
+
+  @override
+  StrippedStateEvent? getState(String typeKey, [String stateKey = '']) =>
+      typeKey == EventTypes.RoomCreate
+      ? StrippedStateEvent(
+          type: EventTypes.RoomCreate,
+          content: {'type': ?createType},
+          senderId: '@owner:hs.test',
+          stateKey: '',
+        )
+      : null;
 }
 
 /// Records the membership writes; the first restart finds the delayed leave
@@ -476,6 +489,23 @@ void main() {
 
     // Assert
     expect(info.canJoin, isFalse);
+  });
+
+  test('getRoomInfo_ofARoomCreatedAsAVoiceRoom_isAVoiceRoom', () {
+    final client = _FakeClient()
+      .._room.createType = 'app.twake.chat.voice_room';
+
+    final info = MatrixRtcDatasourceImpl(client).getRoomInfo(_room);
+
+    expect(info.isVoiceRoom, isTrue);
+  });
+
+  test('getRoomInfo_ofAnOrdinaryRoom_isNotAVoiceRoom', () {
+    final client = _FakeClient();
+
+    final info = MatrixRtcDatasourceImpl(client).getRoomInfo(_room);
+
+    expect(info.isVoiceRoom, isFalse);
   });
 
   test('createTokenRequest_always_carriesTheOpenIdTokenOfThisDevice', () async {
