@@ -853,7 +853,7 @@ class MatrixState extends ConsumerState<Matrix>
           .canRefreshToken(client);
     } catch (e, s) {
       _report(e, s, 'refresh token of ${client.clientName}');
-      return false;
+      return true;
     }
   }
 

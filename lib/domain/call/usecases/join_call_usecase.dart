@@ -21,8 +21,11 @@ class JoinCallUseCase {
     CallCancellation? cancellation,
   }) async {
     final cancel = cancellation ?? CallCancellation();
-    final join = _joinOf(roomId, serviceUrl: serviceUrl, isVideo: isVideo);
-    final room = _checkRoom(join.room);
+    final requested = _joinOf(roomId, serviceUrl: serviceUrl, isVideo: isVideo);
+    final room = _checkRoom(requested.room);
+    final join = room.isVoiceRoom
+        ? requested.copyWith(isVideo: false)
+        : requested;
     await _repository.endStaleOwnMembership(join.room);
     final server = await _repository.fetchServer(join);
     if (cancel.isCancelled) return null;
@@ -42,7 +45,7 @@ class JoinCallUseCase {
       cancel,
       sharesKeys: room.isEncrypted,
     );
-    if (membershipEventId != null && !othersInCall) {
+    if (membershipEventId != null && !othersInCall && !room.isVoiceRoom) {
       // Not awaited: a slow ring must not hold the join, nor a hang-up.
       unawaited(_ring(join, membershipEventId));
     }
