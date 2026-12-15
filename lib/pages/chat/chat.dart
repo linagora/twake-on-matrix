@@ -2026,6 +2026,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Future<List<SendMenuAction>> _offeredSendMenuActions() async {
+    final canSchedule = _offersScheduling && await _supportsScheduling();
     final replyEvent = replyEventNotifier.value;
     return SendMenuAction.offeredFor(
       isThreadReply:
@@ -2033,7 +2034,7 @@ class ChatController extends ConsumerState<Chat>
           (replyEvent != null && ThreadRules.threadRootOf(replyEvent) != null),
       isEditing: editEventNotifier.value != null,
       isCommand: room!.isKnownCommand(sendController.text.trim()),
-      canSchedule: _offersScheduling && await _supportsScheduling(),
+      canSchedule: canSchedule,
     );
   }
 
