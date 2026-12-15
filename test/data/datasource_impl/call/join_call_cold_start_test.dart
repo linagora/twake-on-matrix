@@ -56,8 +56,10 @@ class _Client extends Fake implements Client {
   @override
   Future<void>? get roomsLoading => loaded.future;
 
+  Completer<void>? accountDataGate;
+
   @override
-  Future<void>? get accountDataLoading => null;
+  Future<void>? get accountDataLoading => accountDataGate?.future;
 
   @override
   Room? getRoomById(String id) =>
@@ -123,6 +125,25 @@ void main() {
     await joining;
 
     // The room was found; the join went on up to the media.
+    expect(outcome, isA<CallConnectionFailedException>());
+  });
+
+  test('answering a ring waits for the account data too, so a direct room '
+      'is known as direct', () async {
+    final client = _Client(hasRoom: true)
+      ..loaded.complete()
+      ..accountDataGate = Completer<void>();
+    Object? outcome;
+    final joining = join(
+      client,
+    ).then<void>((_) {}, onError: (Object error) => outcome = error);
+    await pumpEventQueue();
+
+    expect(outcome, isNull, reason: 'the join must still be waiting');
+
+    client.accountDataGate!.complete();
+    await joining;
+
     expect(outcome, isA<CallConnectionFailedException>());
   });
 
