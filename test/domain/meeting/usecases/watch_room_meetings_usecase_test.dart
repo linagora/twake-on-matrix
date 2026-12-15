@@ -148,4 +148,28 @@ void main() {
       expect(async.pendingTimers, isEmpty);
     });
   });
+
+  test('drops a meeting that ends while the list is filtered', () {
+    fakeAsync((async) {
+      var reads = 0;
+      final seen = <List<String>>[];
+      final subscription =
+          WatchRoomMeetingsUseCase(
+                _OpenRepository([
+                  _timed('ending', startsInHours: -1, hours: 2),
+                ]),
+                clock: () => reads++ == 0
+                    ? _now
+                    : _now.add(const Duration(hours: 1)).add(async.elapsed),
+              )
+              .execute('!room:example.org')
+              .listen((list) => seen.add([for (final item in list) item.id]));
+
+      async.elapse(const Duration(hours: 1));
+      expect(seen.last, isEmpty);
+
+      subscription.cancel();
+      async.flushMicrotasks();
+    });
+  });
 }
