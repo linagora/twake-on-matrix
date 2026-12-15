@@ -37,6 +37,7 @@ class CallController extends _$CallController {
   Future<void>? _cleanup;
   Future<void>? _joining;
   var _cancellation = CallCancellation();
+  ({String roomId, CallCancellation cancellation})? _switch;
 
   bool get _isLeaveRequested => _cancellation.isCancelled;
 
@@ -64,15 +65,29 @@ class CallController extends _$CallController {
   }
 
   /// Leaves the call of this device, waits for a connecting one to be
-  /// cancelled, then joins [roomId].
+  /// cancelled, then joins [roomId]. Does nothing while already in [roomId]
+  /// and not leaving it. A leave, a later switch or [leaveRoom] of [roomId]
+  /// drops it while it waits.
   Future<void> switchTo(String roomId, {required bool isVideo}) async {
+    if (state
+        case CallConnecting(roomId: final current) ||
+            CallConnected(roomId: final current)
+        when current == roomId && !_isLeaveRequested) {
+      return;
+    }
     final joining = _joining;
     // The leave is immediate for the state; its membership ends behind it.
-    unawaited(leave());
+    unawaited(_leaveCurrent());
+    _switch?.cancellation.cancel();
+    final cancellation = CallCancellation();
+    _switch = (roomId: roomId, cancellation: cancellation);
     await joining;
-    if (!ref.mounted) return;
+    if (!ref.mounted || cancellation.isCancelled) return;
+    _switch = null;
     await join(roomId, isVideo: isVideo);
   }
+
+  bool isSwitchingTo(String roomId) => _switch?.roomId == roomId;
 
   Future<void> _join(String roomId, {required bool isVideo}) async {
     _start(roomId);
@@ -160,7 +175,7 @@ class CallController extends _$CallController {
           .execute(roomId)
           .listen((_) => _onDeclined());
     }
-    if (_isLeaveRequested) await leave();
+    if (_isLeaveRequested) await _leaveCurrent();
   }
 
   static CallException _typed(Object error) => error is CallException
@@ -174,7 +189,7 @@ class CallController extends _$CallController {
     // DECISION.md D14: a direct call ends when the other person leaves.
     if (!current.isDirect) return;
     if (_hasOtherUser(current.participants) && !_hasOtherUser(participants)) {
-      unawaited(leave());
+      unawaited(_leaveCurrent());
     }
   }
 
@@ -220,7 +235,13 @@ class CallController extends _$CallController {
   }
 
   /// Hanging up is immediate for the user; the membership ends behind it.
-  Future<void> leave() async {
+  Future<void> leave() {
+    _switch?.cancellation.cancel();
+    _switch = null;
+    return _leaveCurrent();
+  }
+
+  Future<void> _leaveCurrent() async {
     final current = state;
     if (current is CallConnecting) {
       _cancellation.cancel();
@@ -232,11 +253,18 @@ class CallController extends _$CallController {
 
   /// Leaves only if the call of this device is in [roomId].
   Future<void> leaveRoom(String roomId) async {
+    if (_switch case (
+      roomId: final waiting,
+      :final cancellation,
+    ) when waiting == roomId) {
+      cancellation.cancel();
+      _switch = null;
+    }
     final roomInCall = switch (state) {
       CallConnecting(:final roomId) || CallConnected(:final roomId) => roomId,
       _ => null,
     };
-    if (roomInCall == roomId) await leave();
+    if (roomInCall == roomId) await _leaveCurrent();
   }
 
   Future<void> _end(CallConnected current, {required CallState then}) {

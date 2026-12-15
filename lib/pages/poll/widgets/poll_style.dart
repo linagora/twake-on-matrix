@@ -74,4 +74,8 @@ class PollStyle {
     )!,
     border: Color.lerp(rows.idle.border, rows.chosen.border, chosenAmount)!,
   );
+
+  Color get endedBackground => rows.idle.background;
+
+  Color get endedBar => rows.chosen.background;
 }

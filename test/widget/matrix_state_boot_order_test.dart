@@ -38,6 +38,8 @@ import 'package:twake_chat/data/account/client_subscriptions.dart';
 import 'package:twake_chat/data/account/login_host.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.dart';
+import 'package:twake_chat/data/network/interceptor/authorization_interceptor.provider.dart';
+import 'package:twake_chat/providers/login_sessions_provider.dart';
 import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.dart';
 import 'package:twake_chat/di/global/network_di.dart';
 import 'package:twake_chat/data/hive/hive_collection_tom_database.dart';
@@ -140,6 +142,9 @@ class _BootClient extends FakeAccountClient {
       _onSessionCleared;
 
   @override
+  DateTime? get accessTokenExpiresAt => null;
+
+  @override
   set backgroundSync(bool _) {}
 
   @override
@@ -221,6 +226,15 @@ class _ToMClient extends _BootClient {
 
 /// Stores a ToM configuration for the accounts it was given and, like the real
 /// repository, throws for any other.
+/// A client whose access token expires; [refreshToken] is the one its
+/// database holds.
+class _ExpiringClient extends _BootClient {
+  _ExpiringClient(super.clientName, {super.userID});
+
+  @override
+  String? accessToken = 'old';
+}
+
 class _FakeToMConfigurationsRepository extends Fake
     implements ToMConfigurationsRepository {
   _FakeToMConfigurationsRepository(this.stored);
@@ -674,11 +688,12 @@ _Harness _handoverHarness(
 );
 
 Future<({AccountSwitchCoordinator coordinator, _RecordingEffects effects})>
-_recordedSwitch(_Harness harness) async {
+_recordedSwitch(_Harness harness, {bool gated = false}) async {
   late _RecordingEffects effects;
   final coordinator = await harness.switchingWith(
     (matrix) => effects = _RecordingEffects(matrix),
     routed: true,
+    gated: gated,
   );
   return (coordinator: coordinator, effects: effects);
 }
@@ -765,12 +780,13 @@ class _Harness {
     bool disposeContainer = true,
     bool tomFromGetIt = true,
     CachedFilesRepository? cachedFiles,
+    FakeAccountClientDataSource? accountClientDataSource,
   }) : container = ProviderContainer(
          retry: (_, _) => null,
          overrides: [
            if (tomFromGetIt) _tomFromGetIt,
            accountClientDataSourceProvider.overrideWithValue(
-             FakeAccountClientDataSource(),
+             accountClientDataSource ?? FakeAccountClientDataSource(),
            ),
            bootClientsProvider.overrideWithValue(clients),
            bootAccountSnapshotProvider.overrideWithValue(snapshot),
@@ -836,7 +852,9 @@ class _Harness {
 
   /// [routed]: the app navigator and the translations are there, for the
   /// snack bars a logout shows.
-  Future<void> mount({bool routed = false}) {
+  /// [gated]: as under the force-update gate, which replaces the page of the
+  /// app: the translations are there, the navigator of the app is not.
+  Future<void> mount({bool routed = false, bool gated = false}) {
     if (routed) {
       TwakeApp.routerKey = GlobalKey<NavigatorState>();
       getIt.registerSingleton(ResponsiveUtils());
@@ -845,7 +863,7 @@ class _Harness {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          navigatorKey: routed ? TwakeApp.routerKey : null,
+          navigatorKey: routed && !gated ? TwakeApp.routerKey : null,
           localizationsDelegates: routed ? L10n.localizationsDelegates : null,
           supportedLocales: routed
               ? L10n.supportedLocales
@@ -869,8 +887,9 @@ class _Harness {
   Future<AccountSwitchCoordinator> switchingWith(
     AccountSwitchEffects Function(MatrixState matrix) effects, {
     bool routed = false,
+    bool gated = false,
   }) async {
-    await mount(routed: routed);
+    await mount(routed: routed, gated: gated);
     await settle();
     container
         .read(accountSwitchEffectsHolderProvider.notifier)
@@ -2267,6 +2286,29 @@ void main() {
       });
     });
 
+    testWidgets('a session the server ended while the update gate hides the '
+        'app still hands over to the next account', (tester) async {
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness, gated: true);
+        expect(TwakeApp.routerKey.currentContext, isNull);
+        hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () => recorded.coordinator.isAppliedTo(hand.next),
+        );
+
+        expect(recorded.coordinator.isAppliedTo(hand.next), isTrue);
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.next,
+        );
+        await hand.harness.unmount();
+      });
+    });
+
     testWidgets('an inactive account whose session the server ended is named '
         'and the active one stays', (tester) async {
       final hand = _activeAndNext(tester);
@@ -2366,6 +2408,124 @@ void main() {
         await hand.harness.unmount();
       });
     });
+
+    ({_ExpiringClient active, _ExpiringClient next, _Harness harness}) expiring(
+      WidgetTester tester, {
+      bool canRefresh = true,
+      AuthorizationInterceptor? authorization,
+    }) {
+      final active = _ExpiringClient('a', userID: '@a:s');
+      final next = _ExpiringClient('b', userID: '@b:s');
+      final dataSource = FakeAccountClientDataSource();
+      if (canRefresh) dataSource.refreshable.addAll(['a', 'b']);
+      return (
+        active: active,
+        next: next,
+        harness: _Harness(
+          tester,
+          [active, next],
+          accountClientDataSource: dataSource,
+          overrides: [
+            phonebookResolverProvider.overrideWithValue(
+              _NoopPhonebookResolver(),
+            ),
+            authorizationInterceptorProvider.overrideWithValue(
+              authorization ?? AuthorizationInterceptor(),
+            ),
+          ],
+        ),
+      );
+    }
+
+    const bEnded =
+        'Your session for @b:s has ended on the server. Sign in again to '
+        'continue.';
+
+    testWidgets('an account whose token is refreshed stays and is not set up '
+        'again', (tester) async {
+      final hand = expiring(tester);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.next.onLoginStateChanged.add(LoginState.loggedIn);
+        await _pumpUntil(hand.harness, () => false);
+
+        expect(find.textContaining('has ended on the server'), findsNothing);
+        final container = hand.harness.container;
+        expect(
+          container
+              .read(accountsProvider)
+              .accounts
+              .singleWhere((account) => account.id == 'b')
+              .isLoggedIn,
+          isTrue,
+        );
+        expect(container.read(loginSessionsProvider).sessionOf('b'), isNull);
+        expect(container.read(activeMatrixClientProvider), hand.active);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('the refreshed token of the active account reaches the '
+        'authorization interceptor', (tester) async {
+      final authorization = AuthorizationInterceptor()..accessToken = 'old';
+      final hand = expiring(tester, authorization: authorization);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.active.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.active.accessToken = 'new';
+        hand.active.onLoginStateChanged.add(LoginState.loggedIn);
+        await _pumpUntil(hand.harness, () => false);
+
+        expect(authorization.accessToken, 'new');
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('an account whose token refresh fails is named', (
+      tester,
+    ) async {
+      final hand = expiring(tester);
+
+      await hand.harness.run(() async {
+        await _recordedSwitch(hand.harness);
+        hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.next.onSessionCleared.add(
+          SessionClearReason.softLogoutRefreshFailed,
+        );
+        await _logoutAndWait(
+          hand.harness,
+          hand.next,
+          () => find.text(bEnded).evaluate().isNotEmpty,
+        );
+        expect(find.text(bEnded), findsOneWidget);
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets(
+      'an account whose token cannot be refreshed ends the session at '
+      'the soft logout',
+      (tester) async {
+        final hand = expiring(tester, canRefresh: false);
+
+        await hand.harness.run(() async {
+          await _recordedSwitch(hand.harness);
+          hand.next.onLoginStateChanged.add(LoginState.softLoggedOut);
+          await _pumpUntil(
+            hand.harness,
+            () => find.text(bEnded).evaluate().isNotEmpty,
+          );
+          expect(find.text(bEnded), findsOneWidget);
+          await hand.harness.unmount();
+        });
+      },
+    );
 
     testWidgets('a quiet logout after a server clear stays silent', (
       tester,
