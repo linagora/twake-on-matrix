@@ -54,7 +54,7 @@ class HttpAnalyticsSender implements AnalyticsSender {
             for (final event in events)
               {
                 'name': event.name,
-                'properties': event.properties,
+                'properties': {...event.properties, 'client': 'flutter'},
                 'at': event.at.toUtc().toIso8601String(),
               },
           ],

@@ -84,18 +84,61 @@ void main() {
         'events': [
           {
             'name': 'settings_snapshot',
-            'properties': {'searchStyle': 'collapsing'},
+            'properties': {'searchStyle': 'collapsing', 'client': 'flutter'},
             'at': '2026-12-10T09:00:01.000Z',
           },
           {
             'name': 'analytics_consent_given',
-            'properties': <String, Object?>{},
+            'properties': {'client': 'flutter'},
             'at': '2026-12-10T09:00:02.000Z',
           },
         ],
       });
     },
   );
+
+  Map<String, dynamic> postedBody() {
+    final data = adapter.requests.single.data;
+    return jsonDecode(data is String ? data : jsonEncode(data))
+        as Map<String, dynamic>;
+  }
+
+  test('every event carries the property client: flutter', () async {
+    await sendBatch();
+
+    final posted = postedBody()['events'] as List;
+    expect(posted, hasLength(2));
+    for (final event in posted) {
+      expect((event as Map)['properties']['client'], 'flutter');
+    }
+  });
+
+  test('client: flutter comes with the properties the event had', () async {
+    await sendBatch();
+
+    final first = (postedBody()['events'] as List).first as Map;
+    expect(first['properties'], {
+      'searchStyle': 'collapsing',
+      'client': 'flutter',
+    });
+  });
+
+  test('an event property named client does not override the sender', () async {
+    await sender.send(
+      [
+        AnalyticsEvent(
+          name: 'spoof',
+          properties: {'client': 'react', 'kept': 1},
+          at: DateTime.utc(2026, 12, 10, 9, 0, 3),
+        ),
+      ],
+      visit: visit,
+      isStillAllowed: () => true,
+    );
+
+    final event = (postedBody()['events'] as List).single as Map;
+    expect(event['properties'], {'client': 'flutter', 'kept': 1});
+  });
 
   for (final entry in {
     'ios': 'mobile',
