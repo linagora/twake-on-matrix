@@ -44,7 +44,12 @@ class CallController extends _$CallController {
   @override
   CallState build() {
     ref.onDispose(() {
-      unawaited(_participants?.cancel());
+      unawaited(
+        _participants?.cancel().catchError(
+          (Object error, StackTrace stackTrace) =>
+              _log('participants cancel failed', error, stackTrace),
+        ),
+      );
       unawaited(_encryption?.cancel());
       unawaited(_declined?.cancel());
     });
@@ -241,16 +246,12 @@ class CallController extends _$CallController {
     return _leaveCurrent();
   }
 
-  /// [leave], then waits for the join it cancels and for the running cleanup,
-  /// so the membership ends while the session is still valid. Bounded by
-  /// [_cleanupWait]; never throws.
   Future<void> leaveAndWait() async {
     final joining = _joining;
     try {
       await (() async {
         await leave();
         await joining;
-        // A cancelled join may start its cleanup only once it ends.
         await _cleanup;
       }()).timeout(_cleanupWait, onTimeout: () {});
     } catch (error, stackTrace) {
@@ -288,7 +289,12 @@ class CallController extends _$CallController {
     final LeaveCallUseCase leaveCall =
         _leaveCall ?? ref.read(leaveCallUseCaseProvider);
     _leaveCall = null;
-    unawaited(_participants?.cancel());
+    unawaited(
+      _participants?.cancel().catchError(
+        (Object error, StackTrace stackTrace) =>
+            _log('participants cancel failed', error, stackTrace),
+      ),
+    );
     _participants = null;
     unawaited(_encryption?.cancel());
     _encryption = null;

@@ -133,7 +133,6 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     final call = ref.read(callControllerProvider.notifier);
     return () async {
       try {
-        // The leave needs the access token: before the session closes.
         await call.leaveAndWait();
         await pushRemovals.removeBeforeLogout(client);
         // Clearing the client also removes the recovery key

@@ -223,9 +223,11 @@ class BackgroundPush {
     // runs again on the next launch.
     if (context == null || !context.mounted) return;
     final l10n = L10n.of(context)!;
-    // A call belongs to the active account.
     final call = _isActiveClient(targetClient)
-        ? _matrixState?.ref.read(callControllerProvider.notifier)
+        ? ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(callControllerProvider.notifier)
         : null;
     await showOkAlertDialog(
       context: context,
@@ -240,7 +242,6 @@ class BackgroundPush {
     } catch (e, s) {
       Logs().w('[Push] Unable to prepare the session renewal', e, s);
     }
-    // The leave needs the access token: before the session closes.
     await call?.leaveAndWait();
     await logoutAndCleanUp(
       targetClient,

@@ -45,81 +45,104 @@ void main() {
   });
 
   test('leaveAndWait_inACall_completesOnceTheMembershipEnded', () async {
-    // Arrange
     await controller().join('!room', isVideo: false);
     final leaveGate = repository.leaveGate = Completer<void>();
     var done = false;
 
-    // Act
     final waiting = controller().leaveAndWait().whenComplete(() => done = true);
     await pumpEventQueue();
     final doneWhileLeaving = done;
     leaveGate.complete();
     await waiting;
 
-    // Assert
     expect(doneWhileLeaving, isFalse);
     expect(state(), isA<CallIdle>());
     expect(repository.calls, containsAllInOrder(['disconnect', 'leave !room']));
   });
 
   test('leaveAndWait_withoutACall_completesAtOnce', () async {
-    // Act
     await controller().leaveAndWait();
 
-    // Assert
     expect(state(), isA<CallIdle>());
     expect(repository.calls, isEmpty);
   });
 
   test('leaveAndWait_whenTheLeaveFails_completesWithoutThrowing', () async {
-    // Arrange
     await controller().join('!room', isVideo: false);
     repository.leaveError = const CallConnectionFailedException();
 
-    // Act & Assert
     await controller().leaveAndWait();
     expect(state(), isA<CallIdle>());
     expect(repository.calls, contains('leave !room'));
   });
 
   test('leaveAndWait_whileTheCallConnects_waitsForTheJoinToEnd', () async {
-    // Arrange
     final gate = repository.connectGate = Completer<void>();
     final joining = controller().join('!room', isVideo: false);
     await pumpEventQueue();
     var done = false;
 
-    // Act
     final waiting = controller().leaveAndWait().whenComplete(() => done = true);
     await pumpEventQueue();
     final doneWhileConnecting = done;
     gate.complete();
     await Future.wait([joining, waiting]);
 
-    // Assert
     expect(doneWhileConnecting, isFalse);
     expect(state(), isA<CallIdle>());
     expect(repository.calls.last, 'disconnect');
     expect(repository.calls, isNot(contains('join !room video=false')));
   });
 
+  test(
+    'leaveAndWait_whenTheJoinEndsConnectedAfterTheCancel_endsTheMembershipFirst',
+    () async {
+      final gate = repository.joinGate = Completer<void>();
+      final joining = controller().join('!room', isVideo: false);
+      await pumpEventQueue();
+      var done = false;
+
+      final waiting = controller().leaveAndWait().whenComplete(
+        () => done = true,
+      );
+      await pumpEventQueue();
+      final doneWhileJoining = done;
+      gate.complete();
+      await Future.wait([joining, waiting]);
+
+      expect(doneWhileJoining, isFalse);
+      expect(state(), isA<CallIdle>());
+      expect(
+        repository.calls.indexOf('leave !room'),
+        greaterThan(repository.calls.indexOf('join !room video=false')),
+      );
+      expect(repository.calls, contains('join !room video=false'));
+    },
+  );
+
+  test('leave_whenParticipantsArriveAfterTheHangUp_staysIdle', () async {
+    await controller().join('!room', isVideo: false);
+
+    await controller().leave();
+    repository.participants.add(const []);
+    await pumpEventQueue();
+
+    expect(state(), isA<CallIdle>());
+  });
+
   test('leaveAndWait_whileAHangUpIsInProgress_waitsForIt', () async {
-    // Arrange
     await controller().join('!room', isVideo: false);
     final leaveGate = repository.leaveGate = Completer<void>();
     final hangingUp = controller().leave();
     await pumpEventQueue();
     var done = false;
 
-    // Act
     final waiting = controller().leaveAndWait().whenComplete(() => done = true);
     await pumpEventQueue();
     final doneWhileHangingUp = done;
     leaveGate.complete();
     await Future.wait([hangingUp, waiting]);
 
-    // Assert
     expect(doneWhileHangingUp, isFalse);
     expect(
       repository.calls.where((call) => call == 'leave !room'),
@@ -127,7 +150,6 @@ void main() {
     );
   });
 
-  /// Each case sets up a different way for the logout to be left waiting.
   final neverAnsweringCases = <(String, void Function(FakeAsync))>[
     (
       'leaveAndWait_whenTheLeaveNeverAnswers_completesAfterTenSeconds',
@@ -160,17 +182,14 @@ void main() {
   for (final (name, arrange) in neverAnsweringCases) {
     test(name, () {
       fakeAsync((async) {
-        // Arrange
         arrange(async);
         var done = false;
 
-        // Act
         controller().leaveAndWait().then((_) => done = true);
         async.elapse(const Duration(seconds: 9));
         final doneAfterNineSeconds = done;
         async.elapse(const Duration(seconds: 2));
 
-        // Assert
         expect(doneAfterNineSeconds, isFalse);
         expect(done, isTrue);
       });
