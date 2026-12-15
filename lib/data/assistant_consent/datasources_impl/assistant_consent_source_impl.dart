@@ -42,6 +42,7 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
       onCancel: () => syncs?.cancel(),
     );
     void fail(AssistantConsentException error, StackTrace stackTrace) {
+      unawaited(syncs?.cancel());
       controller.addError(error, stackTrace);
       unawaited(controller.close());
     }
@@ -105,8 +106,12 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     }
     try {
       await _saves.enqueue('$userId $roomId', () async {
-        final previous = await _savedAnswersOf(room.client, roomId, userId);
-        await room.client.setRoomStateWithKey(
+        final previous = await _savedAnswersOf(
+          _loggedIn(room.client),
+          roomId,
+          userId,
+        );
+        await _loggedIn(room.client).setRoomStateWithKey(
           roomId,
           AssistantConsentContent.consentType,
           userId,
@@ -119,13 +124,17 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
         );
       });
     } on MatrixException catch (e, s) {
-      Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
+      Logs().w(
+        'AssistantConsentSourceImpl::saveAnswer failed: ${e.errcode}',
+        null,
+        s,
+      );
       if (e.error == MatrixError.M_FORBIDDEN) {
         throw const AssistantConsentAnswerForbidden();
       }
       throw const AssistantConsentAnswerFailed();
-    } on Exception catch (e, s) {
-      Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
+    } on Exception catch (_, s) {
+      Logs().w('AssistantConsentSourceImpl::saveAnswer failed', null, s);
       throw const AssistantConsentAnswerFailed();
     }
   }
@@ -149,6 +158,9 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
       rethrow;
     }
   }
+
+  Client _loggedIn(Client client) =>
+      client.isLogged() ? client : throw const AssistantConsentAnswerFailed();
 
   Room _roomOf(String userId, String roomId) =>
       _clients

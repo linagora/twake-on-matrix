@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:http/http.dart' as http;
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source_impl.dart';
@@ -13,6 +14,7 @@ import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.d
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 
+import '../../../fake_client.dart' show MockDatabase;
 import 'assistant_consent_source_impl_test.mocks.dart';
 
 class _OtherFailure implements Exception {
@@ -151,6 +153,7 @@ void main() {
     database = MockDatabaseApi();
     when(client.database).thenReturn(database);
     when(client.userID).thenReturn(me);
+    when(client.isLogged()).thenReturn(true);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(client.onSync).thenReturn(CachedStreamController<SyncUpdate>());
     when(room.id).thenReturn(roomId);
@@ -207,6 +210,18 @@ void main() {
       }, 3000);
 
       expect(reader.waitingCountOf(room), 1);
+    });
+
+    test('a client without a user id counts no waiting request', () {
+      when(client.userID).thenReturn(null);
+      states['app.twake.chat.assistant_request'] = {
+        asker: state('app.twake.chat.assistant_request', asker, {
+          'assistant_id': assistant,
+          'requested': true,
+        }, ts: 2000),
+      };
+
+      expect(reader.waitingCountOf(room), 0);
     });
 
     test('an unencrypted room asks nothing', () {
@@ -406,6 +421,7 @@ void main() {
       final secondRoom = MockRoom();
       const secondId = '@me2:example.com';
       when(second.userID).thenReturn(secondId);
+      when(second.isLogged()).thenReturn(true);
       when(second.getRoomById(roomId)).thenReturn(secondRoom);
       when(secondRoom.client).thenReturn(second);
       when(secondRoom.encrypted).thenReturn(true);
@@ -477,6 +493,122 @@ void main() {
         await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
       });
     }
+
+    test(
+      'a save after a failed write under the same key still writes',
+      () async {
+        var writes = 0;
+        when(
+          client.setRoomStateWithKey(roomId, consentType, me, any),
+        ).thenAnswer((_) async {
+          writes++;
+          if (writes == 1) throw serverError('M_LIMIT_EXCEEDED');
+          return '\$written';
+        });
+
+        await expectLater(
+          save(assistantId: otherAssistant),
+          throwsA(isA<AssistantConsentAnswerFailed>()),
+        );
+        await save();
+
+        verifyWritten(client, me, yesToAssistant(const {}));
+      },
+    );
+
+    test(
+      'a network failure of the read throws answer failed, writes nothing and '
+      'logs no address, room or user',
+      () async {
+        Logs().outputEvents.clear();
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenThrow(
+          http.ClientException(
+            'Connection refused',
+            Uri.parse(
+              'https://matrix.example.com/_matrix/client/v3/rooms/'
+              '$roomId/state/$consentType/$me',
+            ),
+          ),
+        );
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+        final logged = Logs().outputEvents.single;
+        expect(logged.title, 'AssistantConsentSourceImpl::saveAnswer failed');
+        expect(logged.exception, isNull);
+        expect(logged.stackTrace, isNotNull);
+      },
+    );
+
+    test('a server error is logged by its errcode only', () async {
+      Logs().outputEvents.clear();
+      when(
+        client.setRoomStateWithKey(any, any, any, any),
+      ).thenThrow(serverError('M_LIMIT_EXCEEDED'));
+
+      await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+
+      final logged = Logs().outputEvents.single;
+      expect(
+        logged.title,
+        'AssistantConsentSourceImpl::saveAnswer failed: M_LIMIT_EXCEEDED',
+      );
+      expect(logged.exception, isNull);
+      expect(logged.stackTrace, isNotNull);
+    });
+
+    test(
+      'a save queued before the account logs out throws answer failed',
+      () async {
+        final firstRead = Completer<Map<String, Object?>>();
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenAnswer((_) => firstRead.future);
+        final loggedOut = Client('logged-out', database: MockDatabase());
+        final first = save(assistantId: otherAssistant);
+        final second = save();
+        await pumpEventQueue();
+
+        when(client.isLogged()).thenReturn(false);
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenAnswer(
+          (_) => loggedOut.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        );
+        when(client.setRoomStateWithKey(any, any, any, any)).thenAnswer(
+          (_) => loggedOut.setRoomStateWithKey(roomId, consentType, me, {}),
+        );
+        firstRead.completeError(serverError('M_UNKNOWN_TOKEN'));
+
+        await Future.wait([
+          expectLater(first, throwsA(isA<AssistantConsentAnswerFailed>())),
+          expectLater(second, throwsA(isA<AssistantConsentAnswerFailed>())),
+        ]);
+      },
+    );
 
     test('an unknown room throws room not found', () async {
       await expectLater(
@@ -669,6 +801,27 @@ void main() {
         );
       });
     }
+
+    test('a paused watch whose room is gone stops listening to the syncs and '
+        'survives the next ones', () async {
+      final syncs = _ObservedSyncs();
+      when(client.onSync).thenReturn(syncs);
+      put(request());
+      final subscription = source()
+          .watchConsent(userId: me, roomId: roomId)
+          .listen((_) {}, onError: (_) {});
+      await pumpEventQueue();
+      subscription.pause();
+
+      when(client.getRoomById(roomId)).thenReturn(null);
+      syncs._syncs.add(SyncUpdate(nextBatch: '1'));
+      await pumpEventQueue();
+      syncs._syncs.add(SyncUpdate(nextBatch: '2'));
+      await pumpEventQueue();
+
+      expect(syncs.isListened, isFalse);
+      await subscription.cancel();
+    });
 
     test('cancelling the watch stops listening to the syncs', () async {
       final syncs = _ObservedSyncs();

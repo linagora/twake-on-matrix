@@ -159,6 +159,35 @@ void main() {
     });
   });
 
+  group('answersOfStateEvent', () {
+    Map<String, Object?> consentEvent({required Object? ts}) => {
+      'type': 'app.twake.chat.assistant_consent',
+      'sender': me,
+      'state_key': me,
+      'origin_server_ts': ts,
+      'content': {
+        'answers': {
+          assistant: {'accepted': true},
+        },
+      },
+    };
+
+    test('reads the answers of a full state event, dated by the event', () {
+      expect(content.answersOfStateEvent(consentEvent(ts: 2000)), [
+        mine(assistant, true, sentAt),
+      ]);
+    });
+
+    for (final (name, ts) in [
+      ('before the epoch', -1),
+      ('after the last valid date', 8640000000000001),
+    ]) {
+      test('returns null for an event time $name', () {
+        expect(content.answersOfStateEvent(consentEvent(ts: ts)), isNull);
+      });
+    }
+  });
+
   group('answerContent', () {
     test(
       'merges the new answer and keeps the other answers with their date',

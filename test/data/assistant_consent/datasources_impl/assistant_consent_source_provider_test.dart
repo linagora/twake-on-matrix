@@ -33,6 +33,7 @@ void main() {
     final client = MockClient();
     final room = MockRoom();
     when(client.userID).thenReturn(me);
+    when(client.isLogged()).thenReturn(true);
     when(client.getRoomById(roomId)).thenReturn(room);
     when(room.client).thenReturn(client);
     when(room.canChangeStateEvent(consentType)).thenReturn(true);
