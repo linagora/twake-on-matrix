@@ -655,6 +655,25 @@ void main() {
     expect(await _read(account), isEmpty);
   });
 
+  test(
+    'gives no meeting when the user leaves while a card is looked up',
+    () async {
+      final server = RecordingHomeserver()
+        ..answer(_lookups, _message())
+        ..hold(_lookups);
+      final account = await _openLinked(server);
+      final first = RoomMeetingsDatasourceImpl(
+        account,
+      ).watchRoomMeetings(teamRoomId).first;
+      await pumpEventQueue();
+
+      account.getRoomById(teamRoomId)!.membership = Membership.leave;
+      server.release(_lookups);
+
+      expect(await first, isEmpty);
+    },
+  );
+
   test('looks the pointed event up in the room itself', () async {
     final server = RecordingHomeserver()
       ..fail(const ServerRoute.get('rooms/'), ServerError.notFound);
