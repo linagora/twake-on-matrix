@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/domain/scheduled_message/usecases/cancel_scheduled_message_usecase.provider.dart';
 import 'package:twake_chat/domain/scheduled_message/usecases/reschedule_message_usecase.provider.dart';
 import 'package:twake_chat/domain/scheduled_message/usecases/send_scheduled_message_now_usecase.provider.dart';
@@ -51,6 +52,10 @@ class ScheduledMessageActionsController
     if (!ref.mounted) return;
     final messages = roomScheduledMessagesProvider(roomId);
     ref.invalidate(messages);
-    await ref.read(messages.future).then<void>((_) {}, onError: (Object _) {});
+    try {
+      await ref.read(messages.future);
+    } on ScheduledMessageException {
+      return;
+    }
   }
 }
