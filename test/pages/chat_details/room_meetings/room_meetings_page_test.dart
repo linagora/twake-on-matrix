@@ -116,7 +116,7 @@ void main() {
           StreamController<List<RoomMeeting>>().stream,
       'when the room has none': () => Stream.value(const []),
       'when the meetings cannot be read': () =>
-          Stream.error(const RoomMeetingsReadException('unreadable')),
+          Stream.error(RoomMeetingsReadException(Exception('unreadable'))),
     };
     for (final MapEntry(key: name, value: meetings) in watched.entries) {
       testWidgets(name, (tester) async {
@@ -139,7 +139,7 @@ void main() {
 
     meetings
       ..add([_meeting('Roadmap')])
-      ..addError(const RoomMeetingsReadException('unreadable'));
+      ..addError(RoomMeetingsReadException(Exception('unreadable')));
     await tester.pumpAndSettle();
 
     expect(find.text('Roadmap'), findsOneWidget);
