@@ -132,6 +132,33 @@ void main() {
     expect(methods(), ['publish', 'publish']);
   });
 
+  test('a logout clear issued while a publish redoes a failed clear wins: '
+      'the publish sends nothing', () async {
+    answer = (_) => throw PlatformException(code: 'boom');
+    await ShareTargetsChannel.clear();
+    final retry = Completer<void>();
+    answer = (call) =>
+        call.method == 'clear' && calls.length == 2 ? retry.future : true;
+    final older = ShareTargetsChannel.publish([target('!a:x')], []);
+    await pumpEventQueue();
+
+    await ShareTargetsChannel.clear();
+    retry.complete();
+    await older;
+
+    expect(methods(), ['clear', 'clear', 'clear']);
+  });
+
+  test('a publish that redoes a failed clear then publishes', () async {
+    answer = (_) => throw PlatformException(code: 'boom');
+    await ShareTargetsChannel.clear();
+    answer = (_) => true;
+
+    await ShareTargetsChannel.publish([target('!a:x')], []);
+
+    expect(methods(), ['clear', 'clear', 'publish']);
+  });
+
   group('clear', () {
     for (final ios in [false, true]) {
       test('${ios ? 'iOS' : 'Android'} asks the platform to clear', () async {
