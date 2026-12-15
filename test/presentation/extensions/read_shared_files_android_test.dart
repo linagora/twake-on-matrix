@@ -6,14 +6,6 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 
-/// Need (PR #4081, thread on shared_media_file_extension.dart): on Android the
-/// plugin copies each shared file in clear into `cache/shared_files/`. Once its
-/// bytes are read, the copy must be gone; the file of the user, anywhere else,
-/// must never be touched; a copy that cannot be deleted must not fail the share.
-///
-/// Needs the seam `PlatformInfos.isTestingForAndroid` (like `isTestingForIOS`),
-/// since `Platform.isAndroid` is false on the machine that runs the tests.
-/// The cache directory of the app, where the plugin copies the shared files.
 class _FakePathProvider extends PathProviderPlatform {
   _FakePathProvider(this.temporaryPath);
 
@@ -93,7 +85,6 @@ void main() {
       'a.pdf',
       'content',
     );
-    // A folder without write permission refuses the deletion of its files.
     Process.runSync('chmod', ['a-w', copy.parent.path]);
 
     final batch = await readSharedFiles([entry(copy)]);

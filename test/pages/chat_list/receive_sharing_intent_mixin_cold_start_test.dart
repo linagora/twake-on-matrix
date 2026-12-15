@@ -9,10 +9,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import 'support/receive_sharing_intent_harness.dart';
 
-/// Need (PR #4081): the app is closed and the user shares to Twake Chat. The
-/// app opens on the chat picker with what was shared. At cold start the chat
-/// list asks to process the share once the rooms are loaded, and that may
-/// happen before the setup has read the initial share.
 class _FakeIntent extends ReceiveSharingIntent {
   _FakeIntent(
     this._initial, {
@@ -24,10 +20,8 @@ class _FakeIntent extends ReceiveSharingIntent {
   final List<SharedMediaFile> _initial;
   final bool fails;
 
-  /// Shares that arrive while the app is running.
   final Stream<List<SharedMediaFile>> live;
 
-  /// Holds the initial media back, as the plugin does while it copies a file.
   final Future<void>? gate;
 
   @override
@@ -80,7 +74,6 @@ void main() {
     host = await pumpSharingHost(tester, matrix);
   }
 
-  /// The chat list asks first, the setup then reads the initial share.
   Future<void> processingAskedFirst(WidgetTester tester) async {
     late Future<void> processing;
     await tester.runAsync(() async {
@@ -149,6 +142,21 @@ void main() {
       expect(matrix.handed, isEmpty);
     });
 
+    testWidgets('the setup never runs: the processing ends after 10 s', (
+      tester,
+    ) async {
+      await open(tester, const []);
+      var done = false;
+
+      unawaited(host.processCachedSharingIntents().then((_) => done = true));
+      await tester.pump(const Duration(seconds: 9));
+      final doneAfterNineSeconds = done;
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(doneAfterNineSeconds, isFalse);
+      expect(done, isTrue);
+    });
+
     testWidgets('the setup fails: the processing still ends', (tester) async {
       await open(tester, const [], fails: true);
 
@@ -163,7 +171,6 @@ void main() {
         'initial share', (tester) async {
       final live = StreamController<List<SharedMediaFile>>();
       addTearDown(live.close);
-      // Born in the real zone, as the plugin's own futures are.
       final release = (await tester.runAsync(() async => Completer<void>()))!;
       await open(tester, const [], live: live.stream, gate: release.future);
 

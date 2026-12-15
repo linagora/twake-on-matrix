@@ -6,12 +6,10 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/receive_sharing_intent_mixin.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
-/// What the app holds once a share is handed to it.
 class FakeMatrixState extends Fake implements MatrixState {
   @override
   bool waitForFirstSync = true;
 
-  /// Every non-empty share handed to the app, in order.
   final handed = <Object>[];
 
   Map<String, dynamic>? _content;
@@ -59,7 +57,6 @@ class SharingHostState extends State<SharingHost>
   Widget build(BuildContext context) => const Scaffold();
 }
 
-/// The `app_links` plugin answers "nothing" on its channels.
 void mockAppLinksChannels() {
   for (final channel in const [
     'com.llfbandit.app_links/messages',

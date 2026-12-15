@@ -9,10 +9,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import 'support/receive_sharing_intent_harness.dart';
 
-/// Need (PR #4081, thread on receive_sharing_intent_mixin.dart): when no file
-/// of a share can be read but the share also carries a text (a link sent with
-/// a preview image), the text is shared, as a text shared alone would be. The
-/// user is still told the file could not be opened.
 void main() {
   late FakeMatrixState matrix;
 
@@ -85,8 +81,6 @@ void main() {
     expect(matrix.shareContentList, isEmpty);
   });
 
-  /// What a cancelled share left in the app: `shareTo` sends the list first,
-  /// so a stale list would drop the text of the next share.
   group('a new share replaces what an earlier one left pending', () {
     void leaveStaleFileShare() => matrix.shareContentList = [
       {'msgtype': 'm.file', 'file': 'cancelled'},

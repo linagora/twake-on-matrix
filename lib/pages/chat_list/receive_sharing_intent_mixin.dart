@@ -34,6 +34,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   /// Completer to ensure setupSharingIntentStreams completes before
   /// processCachedSharingIntents processes the cached values.
+  static const _setupWait = Duration(seconds: 10);
+
   final _setupCompleter = Completer<void>();
 
   bool _intentOpenApp(String text) {
@@ -275,7 +277,12 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       Logs().d(
         'ReceiveSharingIntentMixin::processCachedSharingIntents: Waiting for setup to complete',
       );
-      await _setupCompleter.future;
+      await _setupCompleter.future.timeout(
+        _setupWait,
+        onTimeout: () => Logs().w(
+          'ReceiveSharingIntentMixin::processCachedSharingIntents: Setup never ended',
+        ),
+      );
     }
 
     Logs().d(

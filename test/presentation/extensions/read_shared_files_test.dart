@@ -5,22 +5,6 @@ import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 
-/// Need (PR #4081, threads on receive_sharing_intent_mixin.dart):
-/// - Android ACTION_SEND with EXTRA_STREAM + EXTRA_TEXT makes the plugin
-///   (89cfef3, ReceiveSharingIntentPlugin.toJsonObjects) emit TWO entries, the
-///   file then the text (type text, mime text/plain). The file is shared; the
-///   text is never opened as a file path and does not make the share fail.
-/// - One readable and one unreadable entry: the readable one is shared AND the
-///   user is told one file could not be opened (unreadableCount). All
-///   unreadable: nothing to share, same count, so the caller shows a message
-///   and no share page.
-///
-/// Seam (to be written by the code author):
-///   class SharedFilesBatch { final List<MatrixFile> files; final int unreadableCount; }
-///   Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries)
-/// in lib/presentation/extensions/shared_media_file_extension.dart. The mixin
-/// calls it, shows the notice when unreadableCount > 0, opens the share page
-/// only when files is not empty.
 void main() {
   late Directory dir;
 
