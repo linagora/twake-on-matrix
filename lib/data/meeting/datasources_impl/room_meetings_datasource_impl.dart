@@ -257,7 +257,7 @@ class _RoomMeetingsWatch {
     if (!_mayLookUp(eventId)) return _stored(room, eventId);
     _ensureLoggedIn();
     try {
-      final event = await room.getEventById(eventId);
+      final event = await _fetch(room, eventId);
       if (event == null) _lookUpFailed(eventId);
       return event;
     } on Exception catch (e, s) {
@@ -265,6 +265,39 @@ class _RoomMeetingsWatch {
       _lookUpFailed(eventId, e);
       return null;
     }
+  }
+
+  Future<Event?> _fetch(Room room, String eventId) async {
+    final stored = await _client.database.getEventById(eventId, room);
+    if (stored != null) return stored;
+    try {
+      final json = await _client.request(
+        RequestType.GET,
+        '/client/v3/rooms/${Uri.encodeComponent(room.id)}'
+        '/event/${Uri.encodeComponent(eventId)}',
+      );
+      if (!_isEvent(json)) throw const FormatException('Malformed event');
+      return Event.fromMatrixEvent(MatrixEvent.fromJson(json), room);
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return null;
+      rethrow;
+    }
+  }
+
+  bool _isEvent(Map<String, Object?> json) {
+    final unsigned = json['unsigned'];
+    final redactedBy = unsigned is Map<String, Object?>
+        ? unsigned['redacted_because']
+        : null;
+    return json['type'] is String &&
+        json['content'] is Map<String, Object?> &&
+        json['event_id'] is String &&
+        json['sender'] is String &&
+        json['origin_server_ts'] is int &&
+        json['room_id'] is String? &&
+        json['redacts'] is String? &&
+        unsigned is Map<String, Object?>? &&
+        (redactedBy is! Map<String, Object?> || _isEvent(redactedBy));
   }
 
   Future<Event?> _stored(Room room, String eventId) async {
