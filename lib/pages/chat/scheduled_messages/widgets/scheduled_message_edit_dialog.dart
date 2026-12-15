@@ -34,13 +34,15 @@ class _ScheduledMessageEditDialogState
       _isSaving = true;
       _error = null;
     });
-    final error = await widget.onSave(_text.text.trim());
+    String? error;
+    try {
+      error = await widget.onSave(_text.text.trim());
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
     if (!mounted) return;
     if (error == null) return Navigator.of(context).pop();
-    setState(() {
-      _isSaving = false;
-      _error = error;
-    });
+    setState(() => _error = error);
   }
 
   @override
