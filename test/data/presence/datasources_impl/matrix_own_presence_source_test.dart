@@ -123,6 +123,15 @@ class _NoJitter implements Random {
   int nextInt(int max) => 0;
 }
 
+class _FixedRandom extends _NoJitter {
+  _FixedRandom(this.value);
+
+  final double value;
+
+  @override
+  double nextDouble() => value;
+}
+
 const _me = '@me:server';
 const _field = 'app.twake.chat.do_not_disturb';
 
@@ -368,6 +377,30 @@ void main() {
         ]);
       });
     });
+
+    for (final (random, delay) in [
+      (0.5, const Duration(milliseconds: 1500)),
+      (1.0, const Duration(seconds: 1)),
+    ]) {
+      test('takes up to half of the backoff off with a random of $random', () {
+        fakeAsync((async) {
+          final datasource = MatrixOwnPresenceSource(
+            client,
+            _FixedRandom(random),
+          );
+          client.allPushNotificationsMuted = true;
+          client.presenceWriteErrors.add(Exception('no network'));
+          unawaited(datasource.publishDoNotDisturb());
+          async.flushMicrotasks();
+
+          async.elapse(delay - const Duration(milliseconds: 1));
+          expect(client.presenceWrites, 1);
+          async.elapse(const Duration(milliseconds: 1));
+
+          expect(client.presenceWrites, 2);
+        });
+      });
+    }
 
     test('waits the delay of a rate limited presence write', () {
       fakeAsync((async) {
