@@ -1,0 +1,54 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
+import 'package:twake_chat/domain/scheduled_message/usecases/cancel_scheduled_message_usecase.provider.dart';
+import 'package:twake_chat/domain/scheduled_message/usecases/reschedule_message_usecase.provider.dart';
+import 'package:twake_chat/domain/scheduled_message/usecases/send_scheduled_message_now_usecase.provider.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
+
+part 'scheduled_message_actions_controller.g.dart';
+
+@riverpod
+class ScheduledMessageActionsController
+    extends _$ScheduledMessageActionsController {
+  @override
+  bool build(String roomId) => false;
+
+  Future<void> cancel(ScheduledMessage message) {
+    final useCase = ref.read(cancelScheduledMessageUseCaseProvider);
+    return _run(() => useCase.execute(message.id));
+  }
+
+  Future<void> sendNow(ScheduledMessage message) {
+    final useCase = ref.read(sendScheduledMessageNowUseCaseProvider);
+    return _run(() => useCase.execute(message));
+  }
+
+  Future<void> reschedule(
+    ScheduledMessage message, {
+    required DateTime sendAt,
+    String? text,
+  }) {
+    final useCase = ref.read(rescheduleMessageUseCaseProvider);
+    return _run(() => useCase.execute(message, sendAt: sendAt, text: text));
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (state) return;
+    state = true;
+    final link = ref.keepAlive();
+    try {
+      await action();
+    } finally {
+      await _readAgain();
+      if (ref.mounted) state = false;
+      link.close();
+    }
+  }
+
+  Future<void> _readAgain() async {
+    if (!ref.mounted) return;
+    final messages = roomScheduledMessagesProvider(roomId);
+    ref.invalidate(messages);
+    await ref.read(messages.future).then<void>((_) {}, onError: (Object _) {});
+  }
+}
