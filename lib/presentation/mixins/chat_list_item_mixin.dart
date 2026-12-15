@@ -188,8 +188,11 @@ mixin ChatListItemMixin {
     );
   }
 
+  bool hasWaitingAssistantRequest(int waitingAssistantRequests) =>
+      waitingAssistantRequests > 0;
+
   bool showsMentionMarker(Room room, {required int waitingAssistantRequests}) =>
-      waitingAssistantRequests > 0 ||
+      hasWaitingAssistantRequest(waitingAssistantRequests) ||
       (room.highlightCount > 0 && room.isUnreadOrInvitedWithThreads);
 
   Color? notificationColor({
@@ -201,7 +204,8 @@ mixin ChatListItemMixin {
       return Theme.of(context).colorScheme.primary;
     }
 
-    if (room.highlightCountWithThreads > 0 || waitingAssistantRequests > 0) {
+    if (room.highlightCountWithThreads > 0 ||
+        hasWaitingAssistantRequest(waitingAssistantRequests)) {
       return _handleNotificationColorHasNewMessage(room, context);
     }
 

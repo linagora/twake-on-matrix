@@ -101,7 +101,7 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
               waitingAssistantRequests: waitingAssistantRequests,
             );
             return lastEvent.senderId == room.client.userID &&
-                    waitingAssistantRequests == 0
+                    !hasWaitingAssistantRequest(waitingAssistantRequests)
                 ? SeenByRow(
                     eventStatus: lastEvent.status,
                     timelineOverlayMessage: false,

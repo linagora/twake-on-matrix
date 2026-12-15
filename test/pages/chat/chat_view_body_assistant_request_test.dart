@@ -37,22 +37,30 @@ import '../../fake_client.dart';
 const _roomId = '!room:example.org';
 const _me = '@alice:example.org';
 const _asker = '@bob:example.org';
+final _waiting = AssistantRequest(
+  assistantId: '@hermes_bob:example.org',
+  requesterId: _asker,
+  at: DateTime(2026, 12, 15),
+);
 
 class _Client extends Client {
-  _Client()
+  _Client({this.myId = _me, this.hasRoom = true})
     : super(
         'chat-view-body-assistant-request-test',
         httpClient: FakeMatrixApi(),
         database: MockDatabase(),
       );
 
+  final String? myId;
+  final bool hasRoom;
+
   late final _Room room = _Room(this);
 
   @override
-  String? get userID => _me;
+  String? get userID => myId;
 
   @override
-  Room? getRoomById(String id) => id == _roomId ? room : null;
+  Room? getRoomById(String id) => hasRoom && id == _roomId ? room : null;
 }
 
 class _Room extends Room {
@@ -239,6 +247,24 @@ void main() {
     await _pumpChat(tester, client, waiting: null);
 
     expect(find.byKey(const ValueKey('assistant_request_card')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the chat of a client without a user id shows no card', (
+    tester,
+  ) async {
+    await _pumpChat(tester, _Client(myId: null), waiting: _waiting);
+
+    expect(find.byType(AssistantRequestCard), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the chat of a room the client does not hold shows no card', (
+    tester,
+  ) async {
+    await _pumpChat(tester, _Client(hasRoom: false), waiting: _waiting);
+
+    expect(find.byType(AssistantRequestCard), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
