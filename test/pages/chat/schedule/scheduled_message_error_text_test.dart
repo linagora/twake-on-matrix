@@ -94,4 +94,26 @@ void main() {
       expect(text.of(l10n, error), l10n.scheduleErrorGeneric);
     }
   });
+
+  test('an action on a scheduled message says it is already gone or that the '
+      'action failed, and the rest as when scheduling', () {
+    const text = ScheduledMessageErrorText();
+
+    expect(
+      text.ofAction(l10n, const ScheduledMessageNotFound()),
+      l10n.scheduledAlreadyGone,
+    );
+    expect(
+      text.ofAction(l10n, const ScheduledMessageRequestFailed()),
+      l10n.scheduledActionFailed,
+    );
+    expect(
+      text.ofAction(l10n, const ScheduledMessageLimitReached()),
+      l10n.scheduleErrorLimitReached,
+    );
+    expect(
+      text.ofAction(l10n, const ScheduledMessageRoomNotFound()),
+      l10n.scheduleErrorGeneric,
+    );
+  });
 }

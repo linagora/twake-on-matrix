@@ -49,7 +49,10 @@ class ScheduledMessageActionFlow {
       }
     } on ScheduledMessageException catch (error) {
       if (!context.mounted) return;
-      TwakeSnackBar.showError(context, _failure(L10n.of(context)!, error));
+      TwakeSnackBar.showError(
+        context,
+        const ScheduledMessageErrorText().ofAction(L10n.of(context)!, error),
+      );
     }
   }
 
@@ -113,29 +116,10 @@ class ScheduledMessageActionFlow {
           } on ScheduledMessageTimeInPast {
             return l10n.scheduledAlreadyGone;
           } on ScheduledMessageException catch (error) {
-            return _failure(l10n, error);
+            return const ScheduledMessageErrorText().ofAction(l10n, error);
           }
         },
       ),
     );
   }
-
-  String _failure(L10n l10n, ScheduledMessageException error) =>
-      switch (error) {
-        ScheduledMessageNotFound() => l10n.scheduledAlreadyGone,
-        ScheduledMessageRequestFailed() => l10n.scheduledActionFailed,
-        ScheduledMessagesUnsupported() ||
-        ScheduledMessageRoomNotFound() ||
-        ScheduledMessageRoomEncrypted() ||
-        ScheduledMessageTextEmpty() ||
-        ScheduledMessageTextTooLong() ||
-        ScheduledMessageCommandNotSupported() ||
-        ScheduledMessageThreadNotSupported() ||
-        ScheduledMessageTimeInPast() ||
-        ScheduledMessageDelayTooLong() ||
-        ScheduledMessageLimitReached() => const ScheduledMessageErrorText().of(
-          l10n,
-          error,
-        ),
-      };
 }

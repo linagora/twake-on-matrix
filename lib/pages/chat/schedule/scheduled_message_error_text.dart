@@ -4,7 +4,28 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 class ScheduledMessageErrorText {
   const ScheduledMessageErrorText();
 
-  String of(L10n l10n, ScheduledMessageException error) => switch (error) {
+  String of(L10n l10n, ScheduledMessageException error) => _text(
+    l10n,
+    error,
+    notFound: l10n.scheduleErrorGeneric,
+    requestFailed: l10n.scheduleErrorGeneric,
+  );
+
+  String ofAction(L10n l10n, ScheduledMessageException error) => _text(
+    l10n,
+    error,
+    notFound: l10n.scheduledAlreadyGone,
+    requestFailed: l10n.scheduledActionFailed,
+  );
+
+  String _text(
+    L10n l10n,
+    ScheduledMessageException error, {
+    required String notFound,
+    required String requestFailed,
+  }) => switch (error) {
+    ScheduledMessageNotFound() => notFound,
+    ScheduledMessageRequestFailed() => requestFailed,
     ScheduledMessageTimeInPast() => l10n.scheduleErrorTimeInPast,
     ScheduledMessageDelayTooLong(:final maxDelay) =>
       maxDelay == null
@@ -14,12 +35,10 @@ class ScheduledMessageErrorText {
     ScheduledMessageTextTooLong() => l10n.scheduleErrorTextTooLong,
     ScheduledMessageRoomEncrypted() => l10n.scheduleErrorEncrypted,
     ScheduledMessagesUnsupported() => l10n.scheduleErrorUnsupported,
-    ScheduledMessageRequestFailed() ||
     ScheduledMessageRoomNotFound() ||
     ScheduledMessageTextEmpty() ||
     ScheduledMessageCommandNotSupported() ||
-    ScheduledMessageThreadNotSupported() ||
-    ScheduledMessageNotFound() => l10n.scheduleErrorGeneric,
+    ScheduledMessageThreadNotSupported() => l10n.scheduleErrorGeneric,
   };
 
   String _length(L10n l10n, Duration duration) {
