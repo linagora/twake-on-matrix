@@ -10,17 +10,21 @@ class ScheduleMessagePicker {
   static const _firstSuggestion = Duration(minutes: 15);
   static const _shortestLead = Duration(minutes: 1);
 
-  Future<DateTime?> pick(BuildContext context) async {
+  Future<DateTime?> pick(BuildContext context, {DateTime? current}) async {
     final l10n = L10n.of(context)!;
     final now = _clock();
     final today = DateTime(now.year, now.month, now.day);
     final earliest = now.add(_shortestLead);
-    final suggestion = now.add(_firstSuggestion);
+    final latest = _oneYearAfter(today);
+    final suggestion =
+        current != null && current.isAfter(earliest) && current.isBefore(latest)
+        ? current.toLocal()
+        : now.add(_firstSuggestion);
     final day = await showDatePicker(
       context: context,
       initialDate: DateTime(suggestion.year, suggestion.month, suggestion.day),
       firstDate: DateTime(earliest.year, earliest.month, earliest.day),
-      lastDate: _oneYearAfter(today),
+      lastDate: latest,
       errorInvalidText: l10n.scheduleErrorDateOutOfRange,
     );
     if (day == null) return null;

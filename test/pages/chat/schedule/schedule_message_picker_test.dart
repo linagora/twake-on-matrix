@@ -11,7 +11,11 @@ class _PickerHarness {
   DateTime? picked;
   bool finished = false;
 
-  Future<void> open(WidgetTester tester, {DateTime Function()? clock}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    DateTime Function()? clock,
+    DateTime? current,
+  }) async {
     picked = null;
     finished = false;
     await tester.pumpWidget(
@@ -25,7 +29,7 @@ class _PickerHarness {
               onPressed: () async {
                 picked = await ScheduleMessagePicker(
                   clock: clock ?? () => _now,
-                ).pick(context);
+                ).pick(context, current: current);
                 finished = true;
               },
               child: const Text('open'),
@@ -64,6 +68,23 @@ void _chosenMomentTests(_PickerHarness harness) {
     expect(harness.finished, isTrue);
     expect(harness.picked, DateTime(2026, 12, 16, 9, 45));
   });
+
+  for (final (moment, current) in [
+    ('in the past', DateTime(2026, 12, 13, 10)),
+    ('under a minute ahead', DateTime(2026, 12, 14, 9, 30, 30)),
+    ('over a year ahead', DateTime(2027, 12, 15, 10)),
+  ]) {
+    testWidgets('suggests a quarter of an hour ahead for a current time '
+        '$moment', (tester) async {
+      await harness.open(tester, current: current);
+
+      await harness.press(tester, 'OK');
+      await harness.press(tester, 'OK');
+
+      expect(harness.finished, isTrue);
+      expect(harness.picked, DateTime(2026, 12, 14, 9, 45));
+    });
+  }
 
   testWidgets('returns null when the date picker is dismissed', (tester) async {
     await harness.open(tester);
