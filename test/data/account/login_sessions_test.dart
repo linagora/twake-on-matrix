@@ -571,7 +571,7 @@ void main() {
     });
 
     test(
-      'a retry that throws after the account was removed is reported once',
+      'a retry that throws after the account was removed is reported each time it runs',
       () async {
         await activeWithFailedTom();
         host.failing.remove('tom:a');
@@ -583,7 +583,10 @@ void main() {
         await sessions.loginClient();
         await pumpEventQueue();
 
-        expect(host.reports, everyElement('retry of the failed cleanups'));
+        expect(host.reports, [
+          'retry of the failed cleanups',
+          'retry of the failed cleanups',
+        ]);
       },
     );
 

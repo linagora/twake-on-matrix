@@ -263,7 +263,7 @@ class LoginSessions {
   Future<void> _retrySessionCleanupsInBackground(LoginHost host) async {
     try {
       await _retrySessionCleanups();
-    } on Exception catch (error, stackTrace) {
+    } catch (error, stackTrace) {
       host.report(error, stackTrace, 'retry of the failed cleanups');
     }
   }
