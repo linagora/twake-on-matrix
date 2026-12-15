@@ -4,10 +4,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
 
-part 'assistant_request_answer_provider.g.dart';
+part 'assistant_request_answer_controller.g.dart';
 
 @riverpod
-class AssistantRequestAnswer extends _$AssistantRequestAnswer {
+class AssistantRequestAnswerController
+    extends _$AssistantRequestAnswerController {
   @override
   FutureOr<void> build({
     required String userId,

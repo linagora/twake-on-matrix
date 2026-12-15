@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_provider.dart';
+import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_controller.dart';
 import 'package:twake_chat/pages/chat/assistant_request/providers/waiting_assistant_request_provider.dart';
 
 class AssistantRequestCard extends ConsumerWidget {
@@ -24,7 +24,7 @@ class AssistantRequestCard extends ConsumerWidget {
         .watch(waitingAssistantRequestProvider(userId: userId, roomId: roomId))
         .value;
     if (request == null) return const SizedBox.shrink();
-    final answerProvider = assistantRequestAnswerProvider(
+    final answerProvider = assistantRequestAnswerControllerProvider(
       userId: userId,
       roomId: roomId,
       request: request,

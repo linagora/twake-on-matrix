@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/assistant_consent/datasources_impl/assistant_consent_source.provider.dart';
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
 import 'package:twake_chat/domain/assistant_consent/sources/assistant_consent_source.dart';
-import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_provider.dart';
+import 'package:twake_chat/pages/chat/assistant_request/providers/assistant_request_answer_controller.dart';
 
 typedef _Saved = ({
   String userId,
@@ -55,7 +55,7 @@ void main() {
     requesterId: '@asker:example.com',
     at: DateTime.fromMillisecondsSinceEpoch(2000),
   );
-  final answerOf = assistantRequestAnswerProvider(
+  final answerOf = assistantRequestAnswerControllerProvider(
     userId: me,
     roomId: roomId,
     request: request,
