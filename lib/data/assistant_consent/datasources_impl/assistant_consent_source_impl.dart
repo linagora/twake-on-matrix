@@ -62,12 +62,8 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     if (!room.canChangeStateEvent(AssistantConsentContent.consentType)) {
       throw const AssistantConsentAnswerForbidden();
     }
-    final previous = _reader
-        .consentOf(room)
-        .answers
-        .where((answer) => answer.userId == userId)
-        .toList();
     try {
+      final previous = await _savedAnswersOf(room.client, roomId, userId);
       await room.client.setRoomStateWithKey(
         roomId,
         AssistantConsentContent.consentType,
@@ -88,6 +84,26 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
     } on Exception catch (e, s) {
       Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
       throw const AssistantConsentAnswerFailed();
+    }
+  }
+
+  Future<List<AssistantAnswer>> _savedAnswersOf(
+    Client client,
+    String roomId,
+    String userId,
+  ) async {
+    try {
+      final event = await client.getRoomStateWithKey(
+        roomId,
+        AssistantConsentContent.consentType,
+        userId,
+        format: Format.event,
+      );
+      return _content.answersOfStateEvent(event) ??
+          (throw const AssistantConsentAnswerFailed());
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return const [];
+      rethrow;
     }
   }
 

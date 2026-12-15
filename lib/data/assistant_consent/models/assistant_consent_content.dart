@@ -38,6 +38,26 @@ class AssistantConsentContent {
         : _flatAnswerOf(content, senderId, sentAt);
   }
 
+  List<AssistantAnswer>? answersOfStateEvent(Map<String, Object?> event) {
+    final senderId = event['sender'];
+    final stateKey = event['state_key'];
+    final content = event['content'];
+    final ts = event['origin_server_ts'];
+    if (senderId is! String ||
+        stateKey is! String ||
+        content is! Map<String, Object?> ||
+        ts is! int ||
+        !_isEpochMillis(ts)) {
+      return null;
+    }
+    return answersOf(
+      senderId: senderId,
+      stateKey: stateKey,
+      content: content,
+      sentAt: DateTime.fromMillisecondsSinceEpoch(ts),
+    );
+  }
+
   List<AssistantAnswer> _entriesOf(
     Map<Object?, Object?> answers,
     String senderId,

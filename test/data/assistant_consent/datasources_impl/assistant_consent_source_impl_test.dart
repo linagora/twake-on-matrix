@@ -63,13 +63,45 @@ void main() {
   Future<void> save({
     String userId = me,
     String roomId = roomId,
+    String assistantId = assistant,
     List<Client>? clients,
   }) => source(clients: clients).saveAnswer(
     userId: userId,
     roomId: roomId,
-    assistantId: assistant,
+    assistantId: assistantId,
     accepted: true,
   );
+
+  MatrixException serverError(String errcode) =>
+      MatrixException.fromJson({'errcode': errcode, 'error': 'error'});
+
+  void savedOnServer(
+    MockClient on,
+    String userId, {
+    required Map<String, Object?> content,
+    String? sender,
+    int ts = 1500,
+  }) =>
+      when(
+        on.getRoomStateWithKey(
+          roomId,
+          consentType,
+          userId,
+          format: Format.event,
+        ),
+      ).thenAnswer(
+        (_) async => {
+          'type': consentType,
+          'sender': sender ?? userId,
+          'state_key': userId,
+          'origin_server_ts': ts,
+          'content': content,
+        },
+      );
+
+  void nothingSavedOnServer(MockClient on, String userId) => when(
+    on.getRoomStateWithKey(roomId, consentType, userId, format: Format.event),
+  ).thenThrow(serverError('M_NOT_FOUND'));
 
   Map<String, Object?> yesToAssistant(Map<String, Object?> kept) => {
     'answers': {
@@ -101,6 +133,7 @@ void main() {
     when(room.encrypted).thenReturn(true);
     when(room.states).thenAnswer((_) => states);
     allowEveryAnswer(room);
+    nothingSavedOnServer(client, me);
   });
 
   group('reading the room', () {
@@ -161,17 +194,20 @@ void main() {
 
   group('saveAnswer', () {
     test(
-      'writes my answer under my user id and keeps my other answers',
+      'keeps my other answers saved on the server that the room has not loaded',
       () async {
-        put(request());
-        putAnswer(me, {
-          'answers': {
-            otherAssistant: {'accepted': true, 'ts': 1000},
+        savedOnServer(
+          client,
+          me,
+          content: {
+            'answers': {
+              otherAssistant: {'accepted': true, 'ts': 1000},
+            },
+            'assistant_id': otherAssistant,
+            'accepted': true,
+            'ts': 1000,
           },
-          'assistant_id': otherAssistant,
-          'accepted': true,
-          'ts': 1000,
-        }, 1500);
+        );
 
         await save();
 
@@ -185,12 +221,44 @@ void main() {
       },
     );
 
+    test(
+      'a second answer saved before the sync echo keeps the first',
+      () async {
+        when(
+          client.setRoomStateWithKey(roomId, consentType, me, any),
+        ).thenAnswer((invocation) async {
+          savedOnServer(
+            client,
+            me,
+            content: invocation.positionalArguments[3] as Map<String, Object?>,
+            ts: 8000,
+          );
+          return '\$written';
+        });
+
+        await save(assistantId: otherAssistant);
+        await save();
+
+        verify(
+          client.setRoomStateWithKey(roomId, consentType, me, {
+            'answers': {
+              otherAssistant: {'accepted': true, 'ts': 8000},
+              assistant: {'accepted': true},
+            },
+            'assistant_id': assistant,
+            'accepted': true,
+            'ts': 9000,
+          }),
+        ).called(1);
+      },
+    );
+
     test('an older flat answer to another assistant is kept', () async {
-      putAnswer(me, {
-        'assistant_id': otherAssistant,
-        'accepted': true,
-        'ts': 1000,
-      }, 1500);
+      savedOnServer(
+        client,
+        me,
+        content: {'assistant_id': otherAssistant, 'accepted': true, 'ts': 1000},
+      );
 
       await save();
 
@@ -203,17 +271,65 @@ void main() {
       );
     });
 
-    test('an answer of another member is never merged into mine', () async {
-      putAnswer(asker, {
-        'answers': {
-          otherAssistant: {'accepted': true},
-        },
-      }, 1500);
-
+    test('no saved answer on the server writes only the new one', () async {
       await save();
 
       verifyWritten(client, me, yesToAssistant(const {}));
     });
+
+    test(
+      'an answer written by another member is never merged into mine',
+      () async {
+        savedOnServer(
+          client,
+          me,
+          sender: asker,
+          content: {
+            'answers': {
+              otherAssistant: {'accepted': true},
+            },
+          },
+        );
+
+        await save();
+
+        verifyWritten(client, me, yesToAssistant(const {}));
+      },
+    );
+
+    test(
+      'a failed read of my saved answers throws answer failed and writes nothing',
+      () async {
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenThrow(serverError('M_LIMIT_EXCEEDED'));
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
+
+    test(
+      'a saved state the server returns without its event fields throws answer failed',
+      () async {
+        when(
+          client.getRoomStateWithKey(
+            roomId,
+            consentType,
+            me,
+            format: Format.event,
+          ),
+        ).thenAnswer((_) async => {'assistant_id': otherAssistant});
+
+        await expectLater(save(), throwsA(isA<AssistantConsentAnswerFailed>()));
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
 
     test('each account answers with its own client', () async {
       final second = MockClient();
@@ -225,6 +341,7 @@ void main() {
       when(secondRoom.encrypted).thenReturn(true);
       when(secondRoom.states).thenReturn({});
       allowEveryAnswer(secondRoom);
+      nothingSavedOnServer(second, secondId);
 
       await save(userId: secondId, clients: [client, second]);
 
