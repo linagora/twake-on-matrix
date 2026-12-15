@@ -173,15 +173,16 @@ class _SilentPlayer extends Fake implements AudioPlayer {
 }
 
 class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
-  _PrefsStoreFailingFirstRemove() : super.empty();
+  _PrefsStoreFailingFirstRemove(this._error) : super.empty();
 
+  final Object _error;
   bool _failed = false;
 
   @override
   Future<bool> remove(String key) async {
     if (_failed) return super.remove(key);
     _failed = true;
-    throw PlatformException(code: 'storage-unavailable');
+    throw _error;
   }
 }
 
@@ -886,7 +887,9 @@ void main() {
       await type(tester, 'hello');
       await tester.pump(const Duration(seconds: 1));
       await longPressSend(tester);
-      SharedPreferencesStorePlatform.instance = _PrefsStoreFailingFirstRemove();
+      SharedPreferencesStorePlatform.instance = _PrefsStoreFailingFirstRemove(
+        PlatformException(code: 'storage-unavailable'),
+      );
 
       await pickScheduleTime(tester);
 
@@ -894,6 +897,32 @@ void main() {
       expect(chat(tester).sendController.text, isEmpty);
       expect(find.text('Message scheduled'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an error from removing the scheduled draft is not swallowed', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      SharedPreferencesStorePlatform.instance = _PrefsStoreFailingFirstRemove(
+        StateError('storage broken'),
+      );
+      final escaped = <Object>[];
+
+      runZonedGuarded(
+        () => chat(tester).onSendMenuAction(SendMenuAction.scheduleMessage),
+        (error, _) => escaped.add(error),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(escaped, [isStateError]);
       await leaveTheApp(tester);
     });
 
