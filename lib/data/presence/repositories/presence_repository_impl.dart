@@ -12,8 +12,4 @@ class PresenceRepositoryImpl implements PresenceRepository {
     String userId, {
     required bool readFromServer,
   }) => _datasource.watchPresence(userId, readFromServer: readFromServer);
-
-  @override
-  Future<void> publishDoNotDisturb({required bool isOn}) =>
-      _datasource.publishDoNotDisturb(isOn: isOn);
 }

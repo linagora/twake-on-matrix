@@ -9,8 +9,6 @@ class PresenceDatasourceImpl implements PresenceDatasource {
   PresenceDatasourceImpl(this._client, {DoNotDisturbReader? doNotDisturbReader})
     : _reader = doNotDisturbReader;
 
-  static const _doNotDisturbField = DoNotDisturbReader.field;
-
   final Client? _client;
   DoNotDisturbReader? _reader;
 
@@ -56,62 +54,6 @@ class PresenceDatasourceImpl implements PresenceDatasource {
       },
     );
     return controller.stream;
-  }
-
-  @override
-  Future<void> publishDoNotDisturb({required bool isOn}) async {
-    final client = _client;
-    final userId = client?.userID;
-    if (client == null || userId == null) return;
-    if (await _publishedField(client, userId) == isOn) return;
-    await _writeDoNotDisturbField(client, userId, isOn: isOn);
-    await _writePresence(client, userId, isOn: isOn);
-  }
-
-  static Future<bool?> _publishedField(Client client, String userId) async {
-    try {
-      final value = await client.getProfileField(userId, _doNotDisturbField);
-      return value[_doNotDisturbField] == true;
-    } on MatrixException catch (e) {
-      return e.errcode == 'M_NOT_FOUND' ? false : null;
-    } on Exception {
-      return null;
-    }
-  }
-
-  static Future<void> _writePresence(
-    Client client,
-    String userId, {
-    required bool isOn,
-  }) async {
-    try {
-      final current = await client.getPresence(userId);
-      await client.setPresence(
-        userId,
-        isOn ? PresenceType.unavailable : PresenceType.online,
-        statusMsg: current.statusMsg,
-      );
-    } on Exception catch (e) {
-      Logs().w('Failed to publish the presence of Do not disturb', e);
-    }
-  }
-
-  static Future<void> _writeDoNotDisturbField(
-    Client client,
-    String userId, {
-    required bool isOn,
-  }) async {
-    try {
-      if (isOn) {
-        await client.setProfileField(userId, _doNotDisturbField, {
-          _doNotDisturbField: true,
-        });
-      } else {
-        await client.deleteProfileField(userId, _doNotDisturbField);
-      }
-    } on Exception catch (e) {
-      Logs().w('Failed to publish the Do not disturb profile field', e);
-    }
   }
 
   /// The cached presence at once when known, then the server's.

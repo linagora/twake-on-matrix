@@ -1227,8 +1227,25 @@ plain away.
   10 seconds, so rows that show up together cost one request per away person;
   the rechecks and the forced reads come on top of it.
 - Muting all notifications on the phone publishes the state for each
-  account, not only from the settings switch: at start and at each change of
-  the push rules, the app compares the rule with the field and writes the
-  field (then the presence, so readers find the field), or deletes it. An
-  account muted before this update, or from another client, so gets its moon,
-  and a failed write is repaired the next time.
+  account, not only from the settings switch: once the stored account data is
+  loaded and at each change of the push rules, the app reads its own field
+  and, when it differs from the rule, writes it
+  ([`PUT /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3profileuseridkeyname))
+  or deletes it
+  ([`DELETE /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#delete_matrixclientv3profileuseridkeyname)),
+  then sets the presence to `unavailable` or `online` with the status message
+  kept
+  ([`PUT /presence/{userId}/status`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3presenceuseridstatus)),
+  so readers find the field. An account muted before this update, or from
+  another client, so gets its moon.
+- While muted, each `/sync` asks for `unavailable`
+  ([`set_presence`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3sync)), unless the app asks for
+  `offline`.
+- When the own field cannot be read (rate limit, unknown token, timeout,
+  network), nothing is written. A server without profile fields
+  (`M_UNRECOGNIZED`) only gets the `unavailable` presence, and only when muted.
+  A failed field write is repaired at the next publish; a failed presence
+  write is tried up to three times with backoff (or after its
+  `retry_after_ms`), then again at the next publish. The writes of one
+  account, with the status message the app sends at launch, run one after the
+  other, so a publish cannot put an older status back.

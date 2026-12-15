@@ -4,27 +4,26 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
-import 'package:twake_chat/domain/presence/entities/person_presence.dart';
-import 'package:twake_chat/domain/presence/repositories/presence_repository.dart';
-import 'package:twake_chat/domain/presence/usecases/publish_do_not_disturb_usecase.dart';
+import 'package:twake_chat/data/presence/datasources/own_presence_datasource.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 
-class _Repository implements PresenceRepository {
+class _OwnPresence implements OwnPresenceDatasource {
+  _OwnPresence(this._client);
+
+  final _Client _client;
   final published = <bool>[];
-  Exception? error;
+  Object? error;
 
   @override
-  Stream<PersonPresence?> watchPresence(
-    String userId, {
-    required bool readFromServer,
-  }) => const Stream.empty();
-
-  @override
-  Future<void> publishDoNotDisturb({required bool isOn}) async {
-    published.add(isOn);
+  Future<void> publishDoNotDisturb() async {
+    published.add(_client.allPushNotificationsMuted);
     final error = this.error;
     if (error != null) throw error;
   }
+
+  @override
+  Future<void> publishStatusMessage(String statusMessage) =>
+      throw UnimplementedError();
 }
 
 class _Client extends Fake implements Client {
@@ -51,16 +50,13 @@ class _Client extends Fake implements Client {
 
 void main() {
   late _Client client;
-  late _Repository repository;
+  late _OwnPresence ownPresence;
   late DoNotDisturbPublisher publisher;
 
   setUp(() {
     client = _Client();
-    repository = _Repository();
-    publisher = DoNotDisturbPublisher(
-      client,
-      PublishDoNotDisturbUseCase(repository),
-    );
+    ownPresence = _OwnPresence(client);
+    publisher = DoNotDisturbPublisher(client, ownPresence);
     addTearDown(publisher.cancel);
   });
 
@@ -70,7 +66,7 @@ void main() {
     publisher.start();
     await pumpEventQueue();
 
-    expect(repository.published, [true]);
+    expect(ownPresence.published, [true]);
   });
 
   test('waits for the stored account data before the first publish', () async {
@@ -79,12 +75,12 @@ void main() {
 
     publisher.start();
     await pumpEventQueue();
-    expect(repository.published, isEmpty);
+    expect(ownPresence.published, isEmpty);
 
     loaded.complete();
     await pumpEventQueue();
 
-    expect(repository.published, [false]);
+    expect(ownPresence.published, [false]);
   });
 
   test('publishes each change of the rule', () async {
@@ -96,19 +92,41 @@ void main() {
     client.setMuted(muted: false);
     await pumpEventQueue();
 
-    expect(repository.published, [false, true, false]);
+    expect(ownPresence.published, [false, true, false]);
   });
 
-  test('publishes again after a failure', () async {
-    repository.error = Exception('no network');
+  test('ignores the other account data', () async {
     publisher.start();
     await pumpEventQueue();
 
-    repository.error = null;
+    client.onAccountData.add(BasicEvent(type: 'm.direct', content: {}));
+    await pumpEventQueue();
+
+    expect(ownPresence.published, [false]);
+  });
+
+  test('publishes again after a failure', () async {
+    ownPresence.error = Exception('no network');
+    publisher.start();
+    await pumpEventQueue();
+
+    ownPresence.error = null;
     client.setMuted(muted: false);
     await pumpEventQueue();
 
-    expect(repository.published, [false, false]);
+    expect(ownPresence.published, [false, false]);
+  });
+
+  test('lets a programming error through', () async {
+    ownPresence.error = StateError('bug');
+    final errors = <Object>[];
+
+    await runZonedGuarded(() async {
+      publisher.start();
+      await pumpEventQueue();
+    }, (error, _) => errors.add(error));
+
+    expect(errors, [isA<StateError>()]);
   });
 
   test('publishes nothing once cancelled', () async {
@@ -119,8 +137,24 @@ void main() {
     client.setMuted(muted: true);
     await pumpEventQueue();
 
-    expect(repository.published, [false]);
+    expect(ownPresence.published, [false]);
   });
+
+  test(
+    'publishes nothing when cancelled while the account data loads',
+    () async {
+      final loaded = Completer<void>();
+      client.accountDataLoading = loaded.future;
+      publisher.start();
+      await pumpEventQueue();
+
+      await publisher.cancel();
+      loaded.complete();
+      await pumpEventQueue();
+
+      expect(ownPresence.published, isEmpty);
+    },
+  );
 
   test('publishes nothing for a logged out account', () async {
     client.isLoggedIn = false;
@@ -128,6 +162,6 @@ void main() {
     publisher.start();
     await pumpEventQueue();
 
-    expect(repository.published, isEmpty);
+    expect(ownPresence.published, isEmpty);
   });
 }

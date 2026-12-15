@@ -35,15 +35,9 @@ class _FakeClient extends Fake implements Client {
   Exception? profileError;
   Completer<void>? profileGate;
   final profileReads = <String>[];
-  final writes = <String>[];
-  Exception? presenceWriteError;
-  Exception? fieldWriteError;
 
   @override
   final _CountedChanges onPresenceChanged = _CountedChanges();
-
-  @override
-  String? get userID => _me;
 
   @override
   Future<Map<String, Object?>> getProfileField(
@@ -57,40 +51,6 @@ class _FakeClient extends Fake implements Client {
     if (profileError != null) throw profileError;
     if (field == null) throw _notFound;
     return {keyName: field};
-  }
-
-  @override
-  Future<Map<String, Object?>> setProfileField(
-    String userId,
-    String keyName,
-    Map<String, Object?> body,
-  ) async {
-    writes.add('set $userId $keyName $body');
-    final profileError = fieldWriteError ?? this.profileError;
-    if (profileError != null) throw profileError;
-    return {};
-  }
-
-  @override
-  Future<Map<String, Object?>> deleteProfileField(
-    String userId,
-    String keyName,
-  ) async {
-    writes.add('delete $userId $keyName');
-    final profileError = fieldWriteError ?? this.profileError;
-    if (profileError != null) throw profileError;
-    return {};
-  }
-
-  @override
-  Future<void> setPresence(
-    String userId,
-    PresenceType presence, {
-    String? statusMsg,
-  }) async {
-    final presenceWriteError = this.presenceWriteError;
-    if (presenceWriteError != null) throw presenceWriteError;
-    writes.add('presence $userId ${presence.name} $statusMsg');
   }
 
   @override
@@ -126,7 +86,6 @@ class _NoJitter implements Random {
 }
 
 const _alice = '@alice:server';
-const _me = '@me:server';
 const _firstRecheck = Duration(seconds: 30);
 final _start = DateTime(2026, 12, 15);
 const _field = 'app.twake.chat.do_not_disturb';
@@ -412,108 +371,6 @@ void main() {
           statusMessage: 'Back soon',
         ),
       );
-    });
-  });
-
-  group('publishDoNotDisturb', () {
-    setUp(() {
-      client.server = GetPresenceResponse(
-        presence: PresenceType.online,
-        statusMsg: 'In a meeting',
-      );
-    });
-
-    test(
-      'turned on sets the field, then unavailable with the status kept',
-      () async {
-        await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
-
-        expect(client.writes, [
-          'set $_me $_field {$_field: true}',
-          'presence $_me unavailable In a meeting',
-        ]);
-      },
-    );
-
-    test(
-      'turned off deletes the field, then online with the status kept',
-      () async {
-        client.doNotDisturbField = true;
-
-        await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
-
-        expect(client.writes, [
-          'delete $_me $_field',
-          'presence $_me online In a meeting',
-        ]);
-      },
-    );
-
-    test(
-      'still sets the presence on a server without profile fields',
-      () async {
-        client.profileError = _matrixError('M_UNRECOGNIZED');
-
-        await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
-
-        expect(client.writes.last, 'presence $_me unavailable In a meeting');
-      },
-    );
-
-    test('a failed presence write does not undo the field or throw', () async {
-      client.presenceWriteError = Exception('presence disabled');
-
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
-
-      expect(client.writes, ['set $_me $_field {$_field: true}']);
-    });
-
-    test('a failed read of the own presence writes no presence', () async {
-      client.server = null;
-
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
-
-      expect(client.writes, ['set $_me $_field {$_field: true}']);
-    });
-
-    test('a network error on the field does not stop the presence', () async {
-      client.profileError = Exception('no network');
-
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
-
-      expect(client.writes.last, 'presence $_me online In a meeting');
-    });
-
-    test('writes nothing when the field already says the same', () async {
-      client.doNotDisturbField = true;
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: true);
-
-      client.doNotDisturbField = null;
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
-
-      expect(client.writes, isEmpty);
-    });
-
-    test('repairs a field left on by a failed delete', () async {
-      client.doNotDisturbField = true;
-      client.fieldWriteError = Exception('no network');
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
-
-      client.fieldWriteError = null;
-      await PresenceDatasourceImpl(client).publishDoNotDisturb(isOn: false);
-
-      expect(client.writes, [
-        'delete $_me $_field',
-        'presence $_me online In a meeting',
-        'delete $_me $_field',
-        'presence $_me online In a meeting',
-      ]);
-    });
-
-    test('does nothing without an active client', () async {
-      await PresenceDatasourceImpl(null).publishDoNotDisturb(isOn: true);
-
-      expect(client.writes, isEmpty);
     });
   });
 
