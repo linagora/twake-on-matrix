@@ -4,6 +4,7 @@ import 'package:twake_chat/domain/scheduled_message/usecases/cancel_scheduled_me
 import 'package:twake_chat/domain/scheduled_message/usecases/reschedule_message_usecase.provider.dart';
 import 'package:twake_chat/domain/scheduled_message/usecases/send_scheduled_message_now_usecase.provider.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/states/scheduled_message_actions_state.dart';
 
 part 'scheduled_message_actions_controller.g.dart';
 
@@ -11,7 +12,8 @@ part 'scheduled_message_actions_controller.g.dart';
 class ScheduledMessageActionsController
     extends _$ScheduledMessageActionsController {
   @override
-  bool build(String roomId) => false;
+  ScheduledMessageActionsState build(String roomId) =>
+      const ScheduledMessageActionsState();
 
   Future<void> cancel(ScheduledMessage message) {
     final useCase = ref.read(cancelScheduledMessageUseCaseProvider);
@@ -33,14 +35,14 @@ class ScheduledMessageActionsController
   }
 
   Future<void> _run(Future<void> Function() action) async {
-    if (state) return;
-    state = true;
+    if (state.isBusy) return;
+    state = state.copyWith(isBusy: true);
     final link = ref.keepAlive();
     try {
       await action();
     } finally {
       await _readAgain();
-      if (ref.mounted) state = false;
+      if (ref.mounted) state = state.copyWith(isBusy: false);
       link.close();
     }
   }

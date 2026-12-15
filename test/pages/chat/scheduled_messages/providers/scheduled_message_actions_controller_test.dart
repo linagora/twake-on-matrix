@@ -34,12 +34,12 @@ void main() {
 
     final first = actions.cancel(message);
     await actions.sendNow(message);
-    expect(container.read(busy), isTrue);
+    expect(container.read(busy).isBusy, isTrue);
     source.actionGate!.complete();
     await first;
 
     expect(source.calls, ['cancel a', 'list $_roomId']);
-    expect(container.read(busy), isFalse);
+    expect(container.read(busy).isBusy, isFalse);
   });
 
   test('a failed read of the list after a done action keeps the action '
@@ -58,7 +58,7 @@ void main() {
 
     expect(source.calls, ['cancel a', 'list $_roomId']);
     expect(source.messages, isEmpty);
-    expect(container.read(busy), isFalse);
+    expect(container.read(busy).isBusy, isFalse);
   });
 
   test('an action that ends after the container is gone throws '

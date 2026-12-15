@@ -33,7 +33,9 @@ class ScheduledMessageActionFlow {
         builder: (context) => ScheduledMessageMenu(
           message: message,
           isEncrypted: isEncrypted(),
-          isBusy: ref.read(scheduledMessageActionsControllerProvider(roomId)),
+          isBusy: ref
+              .read(scheduledMessageActionsControllerProvider(roomId))
+              .isBusy,
         ),
       ),
     );
