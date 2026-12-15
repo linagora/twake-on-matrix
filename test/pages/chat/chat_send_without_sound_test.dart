@@ -678,6 +678,51 @@ void main() {
       await leaveTheApp(tester);
     });
 
+    testWidgets('a reply picked while it is scheduling stays in the composer', (
+      tester,
+    ) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      chat(tester).replyEventNotifier.value = room.messages.first;
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      final next = _message(room, r'$next', 'Next');
+      chat(tester).replyEventNotifier.value = next;
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(scheduled.calls, [r'schedule hello $first']);
+      expect(chat(tester).replyEventNotifier.value, next);
+      expect(chat(tester).sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an edit started while it is scheduling is kept, and '
+        'cancelling it does not bring the scheduled text back', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'see you');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      chat(tester).editAction(editEvent: room.messages.first);
+      await tester.pump();
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(scheduled.calls, ['schedule see you null']);
+      expect(chat(tester).editEventNotifier.value, room.messages.first);
+      expect(chat(tester).sendController.text, 'Hello');
+
+      chat(tester).cancelEditEventAction();
+      await tester.pump();
+
+      expect(chat(tester).sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+
     testWidgets('leaving the chat while it is scheduling still drops the '
         'draft', (tester) async {
       scheduled.scheduleGate = Completer<void>();
