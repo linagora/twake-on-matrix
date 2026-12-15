@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
@@ -11,34 +12,45 @@ class RoomMeetingsDatasourceImpl implements RoomMeetingsRepository {
   const RoomMeetingsDatasourceImpl(
     this._client, {
     DateTime Function() clock = DateTime.now,
-  }) : _clock = clock;
+    Random? random,
+  }) : _clock = clock,
+       _random = random;
 
   final Client? _client;
   final DateTime Function() _clock;
+  final Random? _random;
 
   @override
   Stream<List<RoomMeeting>> watchRoomMeetings(String roomId) {
     final client = _client;
     if (client == null) return const Stream.empty();
-    return _RoomMeetingsWatch(client, roomId, _clock).stream;
+    return _RoomMeetingsWatch(
+      client,
+      roomId,
+      _clock,
+      _random ?? Random(),
+    ).stream;
   }
 }
 
 class _RoomMeetingsWatch {
-  _RoomMeetingsWatch(this._client, this._roomId, this._clock);
+  _RoomMeetingsWatch(this._client, this._roomId, this._clock, this._random);
 
   final Client _client;
   final String _roomId;
   final DateTime Function() _clock;
+  final Random _random;
 
   static const _lookupsAtOnce = 10;
-  static const _retryDelay = Duration(seconds: 30);
+  static const _lookupsPerEvent = 5;
+  static const _firstRetryDelay = Duration(seconds: 30);
 
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _firstSentCards = <String, Meeting?>{};
   final _undecrypted = <String, Event>{};
-  final _retryAt = <String, DateTime>{};
+  final _failedLookups = <String, ({int count, DateTime retryAt})>{};
   final _redacted = <String>{};
+  DateTime? _rateLimitedUntil;
   late final StreamController<List<RoomMeeting>> _out = StreamController(
     onListen: () => unawaited(_start()),
     onCancel: _cancel,
@@ -187,25 +199,59 @@ class _RoomMeetingsWatch {
   }
 
   Future<Event?> _lookUp(Room room, String eventId) async {
-    final retryAt = _retryAt[eventId];
-    if (retryAt != null && _clock().isBefore(retryAt)) return null;
+    if (!_mayLookUp(eventId)) return null;
     try {
       final event = await room.getEventById(eventId);
-      if (event == null) _retryLater(eventId, _retryDelay);
+      if (event == null) _lookUpFailed(eventId);
       return event;
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_lookUp()', e, s);
-      final serverDelay = e is MatrixException ? e.retryAfterMs : null;
-      _retryLater(
-        eventId,
-        serverDelay == null ? _retryDelay : Duration(milliseconds: serverDelay),
-      );
+      _lookUpFailed(eventId, e);
       return null;
     }
   }
 
-  void _retryLater(String eventId, Duration delay) =>
-      _retryAt[eventId] = _clock().add(delay);
+  bool _mayLookUp(String eventId) {
+    final now = _clock();
+    final rateLimitedUntil = _rateLimitedUntil;
+    if (rateLimitedUntil != null && now.isBefore(rateLimitedUntil)) {
+      return false;
+    }
+    final failed = _failedLookups[eventId];
+    return failed == null ||
+        (failed.count < _lookupsPerEvent && !now.isBefore(failed.retryAt));
+  }
+
+  void _lookUpFailed(String eventId, [Exception? error]) {
+    final count = (_failedLookups[eventId]?.count ?? 0) + 1;
+    final backoff = _backoff(count);
+    final rateLimited =
+        error is MatrixException && error.error == MatrixError.M_LIMIT_EXCEEDED;
+    final serverDelay = rateLimited ? _serverDelayOf(error) : null;
+    final retryAt = _clock().add(
+      serverDelay != null && serverDelay > backoff ? serverDelay : backoff,
+    );
+    _failedLookups[eventId] = (count: count, retryAt: retryAt);
+    final rateLimitedUntil = _rateLimitedUntil;
+    if (rateLimited &&
+        (rateLimitedUntil == null || retryAt.isAfter(rateLimitedUntil))) {
+      _rateLimitedUntil = retryAt;
+    }
+  }
+
+  Duration _backoff(int failures) =>
+      _firstRetryDelay *
+      (1 << (failures - 1)) *
+      (0.5 + _random.nextDouble() / 2);
+
+  Duration? _serverDelayOf(MatrixException error) {
+    final seconds = int.tryParse(
+      error.response?.headers['retry-after']?.trim() ?? '',
+    );
+    if (seconds != null && seconds >= 0) return Duration(seconds: seconds);
+    final millis = error.retryAfterMs;
+    return millis == null || millis < 0 ? null : Duration(milliseconds: millis);
+  }
 
   Meeting? _cardOf(Event event) => _isFirstSentText(event)
       ? Meeting.fromContent(event.content[Meeting.contentKey])

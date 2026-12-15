@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -167,6 +168,31 @@ Future<_SlowRoom> _slowRoom(Future<void> Function() load) async {
   return room;
 }
 
+class _RateLimitedRoom extends Room {
+  _RateLimitedRoom(Client client, {required this.retryAfterHeader})
+    : super(id: teamRoomId, client: client, membership: Membership.join) {
+    setState(_encryption());
+    setState(_link('a', const {'event_id': _pointedId}));
+  }
+
+  final String retryAfterHeader;
+  var refusing = true;
+  var lookups = 0;
+
+  @override
+  Future<Event?> getEventById(String eventID) async {
+    lookups++;
+    if (!refusing) return Event.fromJson(_message(), this);
+    throw MatrixException(
+      http.Response(
+        jsonEncode({'errcode': 'M_LIMIT_EXCEEDED', 'error': 'Too many'}),
+        429,
+        headers: {'retry-after': retryAfterHeader},
+      ),
+    );
+  }
+}
+
 class _RefusingHomeserver extends RecordingHomeserver {
   _RefusingHomeserver(this._status, this._error);
 
@@ -193,11 +219,36 @@ _RefusingHomeserver _rateLimited(int retryAfterMs) => _RefusingHomeserver(429, {
   'retry_after_ms': retryAfterMs,
 });
 
+final _start = DateTime.utc(2026, 12, 15);
+
+DateTime _startClock() => _start;
+
+class _Jitter implements Random {
+  _Jitter([this._values = const [0.5]]);
+
+  final List<double> _values;
+  var _next = 0;
+
+  @override
+  double nextDouble() => _values[_next++ % _values.length];
+
+  @override
+  int nextInt(int max) => throw UnimplementedError();
+
+  @override
+  bool nextBool() => throw UnimplementedError();
+}
+
 class _Watch {
-  _Watch(this.account, {required DateTime Function() clock}) {
+  _Watch(
+    this.account, {
+    required DateTime Function() clock,
+    required Random random,
+  }) {
     _subscription = RoomMeetingsDatasourceImpl(
       account,
       clock: clock,
+      random: random,
     ).watchRoomMeetings(teamRoomId).listen(emissions.add);
   }
 
@@ -219,9 +270,15 @@ class _Watch {
 
 Future<_Watch> _watch(
   RecordingHomeserver server, {
-  DateTime Function() clock = DateTime.now,
+  DateTime Function() clock = _startClock,
+  Random? random,
+  List<String> eventIds = const [_pointedId],
 }) async {
-  final watch = _Watch(await _openLinked(server), clock: clock);
+  final watch = _Watch(
+    await _openLinked(server, eventIds: eventIds),
+    clock: clock,
+    random: random ?? _Jitter(),
+  );
   await pumpEventQueue();
   addTearDown(watch.close);
   return watch;
@@ -617,21 +674,99 @@ void main() {
     expect(watch.shown?.title, 'Roadmap review');
   });
 
-  test('waits the delay a rate limited server asks for', () async {
-    var now = DateTime.utc(2026, 12, 15);
-    final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
-      ..answer(_lookups, _message());
-    final watch = await _watch(server, clock: () => now);
+  test('waits the delay of the Retry-After header of a rate limit', () async {
+    var now = _start;
+    final account = await _open(const []);
+    final room = _RateLimitedRoom(account, retryAfterHeader: '300');
+    account.rooms.add(room);
+    final watch = _Watch(account, clock: () => now, random: _Jitter());
+    addTearDown(watch.close);
+    await pumpEventQueue();
 
     now = now.add(const Duration(minutes: 4));
     await watch.receiveKeys();
-    expect(server.callsTo(_lookups), hasLength(1));
+    expect(room.lookups, 1);
 
-    server.refusing = false;
+    room.refusing = false;
     now = now.add(const Duration(minutes: 2));
     await watch.receiveKeys();
     expect(watch.shown?.title, 'Roadmap review');
   });
+
+  test(
+    'waits the delay in the body of a rate limit without a header',
+    () async {
+      var now = _start;
+      final server = _rateLimited(const Duration(minutes: 5).inMilliseconds)
+        ..answer(_lookups, _message());
+      final watch = await _watch(server, clock: () => now);
+
+      now = now.add(const Duration(minutes: 4));
+      await watch.receiveKeys();
+      expect(server.callsTo(_lookups), hasLength(1));
+
+      server.refusing = false;
+      now = now.add(const Duration(minutes: 2));
+      await watch.receiveKeys();
+      expect(watch.shown?.title, 'Roadmap review');
+    },
+  );
+
+  test('asks for no other card while the server is rate limited', () async {
+    final server = _rateLimited(const Duration(minutes: 5).inMilliseconds);
+
+    await _watch(server, eventIds: [for (var i = 0; i < 30; i++) '\$e$i']);
+
+    expect(server.callsTo(_lookups), hasLength(10));
+  });
+
+  test('stops asking for a missing event after five lookups', () async {
+    var now = _start;
+    final server = RecordingHomeserver()..fail(_lookups, ServerError.notFound);
+    final watch = await _watch(server, clock: () => now);
+
+    for (var i = 0; i < 10; i++) {
+      now = now.add(const Duration(days: 1));
+      await watch.receiveKeys();
+    }
+
+    expect(server.callsTo(_lookups), hasLength(5));
+  });
+
+  test('waits twice as long after each failed lookup', () async {
+    var now = _start;
+    final server = RecordingHomeserver()..fail(_lookups, ServerError.down);
+    final watch = await _watch(server, clock: () => now);
+    Future<int> lookupsAt(Duration elapsed) async {
+      now = _start.add(elapsed);
+      await watch.receiveKeys();
+      return server.callsTo(_lookups).length;
+    }
+
+    expect(await lookupsAt(const Duration(seconds: 22)), 1);
+    expect(await lookupsAt(const Duration(seconds: 23)), 2);
+    expect(await lookupsAt(const Duration(seconds: 67)), 2);
+    expect(await lookupsAt(const Duration(seconds: 68)), 3);
+  });
+
+  test(
+    'asks again at different times for cards that failed together',
+    () async {
+      var now = _start;
+      final server = RecordingHomeserver()..fail(_lookups, ServerError.down);
+      final watch = await _watch(
+        server,
+        clock: () => now,
+        random: _Jitter([0, 0.9]),
+        eventIds: [_pointedId, r'$other'],
+      );
+
+      now = now.add(const Duration(seconds: 20));
+      await watch.receiveKeys();
+
+      expect(server.callsTo(_lookups), hasLength(3));
+    },
+  );
 
   group('while a card is looked up', () {
     late RecordingHomeserver server;
