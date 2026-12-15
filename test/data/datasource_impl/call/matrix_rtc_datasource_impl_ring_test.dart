@@ -1340,6 +1340,24 @@ void main() {
       expect(await legacyStillRings(), isFalse);
     });
 
+    test(
+      'rings a legacy ring over a membership the caller left before it',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(
+              _alice,
+              id: r'$earlier',
+              left: true,
+              sentAt: at.subtract(const Duration(minutes: 10)),
+            ),
+          ],
+        );
+
+        expect(await legacyStillRings(), isTrue);
+      },
+    );
+
     test('does not ring once answered on another device', () async {
       client.context = EventContext(
         state: [

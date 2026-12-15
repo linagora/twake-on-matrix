@@ -158,8 +158,7 @@ abstract final class CallRingNotification {
     ),
   );
 
-  /// Whether it posted: not once the ring lapsed, as Android cancels only
-  /// after a positive timeout.
+  /// Not once the ring lapsed: Android cancels only after a positive timeout.
   static Future<bool> show(
     FlutterLocalNotificationsPlugin plugin,
     CallRing ring, {

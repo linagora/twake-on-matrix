@@ -238,16 +238,16 @@ class CallRingTracker {
     final live = members.where(isLiveMembership);
     if (live.any((member) => member.senderId == userId)) return false;
     final membership = _relatedId(event.content);
-    // A legacy ring names no membership: any of the caller's counts.
     if (live.isEmpty &&
         members.any(
           (member) =>
               member.senderId == event.senderId &&
-              (membership == null || member.eventId != membership),
+              (membership == null
+                  ? !member.originServerTs.isBefore(event.originServerTs)
+                  : member.eventId != membership),
         )) {
       return false;
     }
-    // A device that joined since answered, even if it left already.
     return !(context.eventsAfter ?? []).any(
       (after) =>
           after.senderId == userId &&
@@ -286,8 +286,7 @@ class CallRingTracker {
       false;
 
   /// A membership of someone in the call, not left nor expired. Without
-  /// `created_ts` it expires from the server time of its event, without
-  /// `expires` after four hours.
+  /// `created_ts` it expires from the server time of its event.
   static bool isLiveMembership(StrippedStateEvent member) {
     final content = member.content;
     if (content['device_id'] is! String) return false;
