@@ -321,6 +321,14 @@ void _scheduledMessagesButtonTests() =>
         expect(button, findsNothing);
       });
 
+      testWidgets('is hidden outside Android and iOS', (tester) async {
+        PlatformInfos.isTestingForIOS = false;
+
+        await pumpRow(tester);
+
+        expect(button, findsNothing);
+      });
+
       testWidgets('is hidden when the room is of another account', (
         tester,
       ) async {
