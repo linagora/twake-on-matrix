@@ -84,7 +84,6 @@ class _EmojiSheet extends ConsumerWidget {
                     ),
                 ],
               ),
-              // Shrinks on a short screen instead of overflowing the sheet.
               Flexible(
                 child: SizedBox(
                   height: SettingsFoldersStyle.emojiPickerHeight,
