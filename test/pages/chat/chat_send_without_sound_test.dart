@@ -5,7 +5,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -31,6 +31,7 @@ import 'package:twake_chat/domain/usecase/room/report_content_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
+import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_send_btn.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
@@ -1222,6 +1223,49 @@ void main() {
       chat(tester).onPickImageClick();
       await tester.pump();
       expect(picker.opened, 1);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('the camera while it is scheduling asks for no permission', (
+      tester,
+    ) async {
+      const permissions = MethodChannel(
+        'flutter.baseflow.com/permissions/methods',
+      );
+      final asked = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        permissions,
+        (call) {
+          asked.add(call.method);
+          return Completer<Object?>().future;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          permissions,
+          null,
+        ),
+      );
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+      final context = tester.element(find.byType(Chat));
+
+      chat(
+        tester,
+      ).onAttachmentMenuSelected(context, AttachmentMenuAction.camera);
+      await tester.pump();
+
+      expect(asked, isEmpty);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      chat(
+        tester,
+      ).onAttachmentMenuSelected(context, AttachmentMenuAction.camera);
+      await tester.pump();
+      expect(asked, isNotEmpty);
       await leaveTheApp(tester);
     });
 
