@@ -41,9 +41,15 @@ class ScheduleMessagePicker {
         time.hour,
         time.minute,
       );
-      if (!chosen.isBefore(_clock().add(_shortestLead))) return chosen;
+      final current = _clock();
+      if (chosen.isAfter(current.add(_farthestDay))) {
+        helpText = l10n.scheduleErrorDateOutOfRange;
+      } else if (chosen.isBefore(current.add(_shortestLead))) {
+        helpText = l10n.scheduleErrorTimeInPast;
+      } else {
+        return chosen;
+      }
       initialTime = time;
-      helpText = l10n.scheduleErrorTimeInPast;
     }
     return null;
   }
