@@ -7,18 +7,22 @@ import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_
 import 'package:twake_chat/domain/assistant_consent/entities/assistant_consent.dart';
 import 'package:twake_chat/domain/assistant_consent/exceptions/assistant_consent_exception.dart';
 import 'package:twake_chat/domain/assistant_consent/sources/assistant_consent_source.dart';
+import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 
 class AssistantConsentSourceImpl implements AssistantConsentSource {
   AssistantConsentSourceImpl(
     this._clients, {
+    required RoomSendQueueService saves,
     RoomAssistantConsentReader reader = const RoomAssistantConsentReader(),
     AssistantConsentContent content = const AssistantConsentContent(),
     DateTime Function()? now,
-  }) : _reader = reader,
+  }) : _saves = saves,
+       _reader = reader,
        _content = content,
        _now = now ?? DateTime.now;
 
   final List<Client> _clients;
+  final RoomSendQueueService _saves;
   final RoomAssistantConsentReader _reader;
   final AssistantConsentContent _content;
   final DateTime Function() _now;
@@ -71,18 +75,20 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
       throw const AssistantConsentAnswerForbidden();
     }
     try {
-      final previous = await _savedAnswersOf(room.client, roomId, userId);
-      await room.client.setRoomStateWithKey(
-        roomId,
-        AssistantConsentContent.consentType,
-        userId,
-        _content.answerContent(
-          previous: previous,
-          assistantId: assistantId,
-          accepted: accepted,
-          now: _now(),
-        ),
-      );
+      await _saves.enqueue('$userId $roomId', () async {
+        final previous = await _savedAnswersOf(room.client, roomId, userId);
+        await room.client.setRoomStateWithKey(
+          roomId,
+          AssistantConsentContent.consentType,
+          userId,
+          _content.answerContent(
+            previous: previous,
+            assistantId: assistantId,
+            accepted: accepted,
+            now: _now(),
+          ),
+        );
+      });
     } on MatrixException catch (e, s) {
       Logs().w('AssistantConsentSourceImpl::saveAnswer', e, s);
       if (e.error == MatrixError.M_FORBIDDEN) {
