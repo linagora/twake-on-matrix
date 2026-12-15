@@ -106,6 +106,29 @@ void main() {
     expect(source.calls, isEmpty);
   });
 
+  testWidgets('an Edit saved after the list is gone says it was not saved and '
+      'asks the server nothing', (tester) async {
+    await pumpView(tester, source);
+    await tester.longPress(find.text('text a'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(PullDownMenuItem, 'Edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'changed');
+    await tester.pump();
+    source.calls.clear();
+
+    await removeTheListUnder(tester);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      find.text('The message could not be scheduled. Try again.'),
+      findsOneWidget,
+    );
+    expect(source.calls, isEmpty);
+  });
+
   Future<void> saveEdit(WidgetTester tester) async {
     await pick(tester, 'Edit');
     await tester.enterText(find.byType(TextField), 'changed');

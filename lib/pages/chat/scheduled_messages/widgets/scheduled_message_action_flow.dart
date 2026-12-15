@@ -29,14 +29,15 @@ class ScheduledMessageActionFlow {
   final DateTime Function() clock;
 
   Future<void> open(BuildContext context, ScheduledMessage message) async {
+    final isBusy = ref
+        .read(scheduledMessageActionsControllerProvider(roomId))
+        .isBusy;
     final action = await Navigator.of(context).push(
       HeroDialogRoute<ScheduledMessageAction>(
         builder: (context) => ScheduledMessageMenu(
           message: message,
           isEncrypted: isEncrypted(),
-          isBusy: ref
-              .read(scheduledMessageActionsControllerProvider(roomId))
-              .isBusy,
+          isBusy: isBusy,
         ),
       ),
     );
@@ -101,11 +102,11 @@ class ScheduledMessageActionFlow {
     final l10n = L10n.of(context)!;
     return showDialog<void>(
       context: context,
-      builder: (context) => ScheduledMessageEditDialog(
+      builder: (_) => ScheduledMessageEditDialog(
         initialText: message.text,
         onSave: (text) async {
           if (text == message.text) return null;
-          if (!isActiveAccount()) return l10n.scheduleErrorGeneric;
+          if (!_isStillActive(context)) return l10n.scheduleErrorGeneric;
           try {
             final result = await actions.reschedule(
               message,
