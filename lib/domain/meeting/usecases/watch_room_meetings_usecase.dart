@@ -17,9 +17,10 @@ class WatchRoomMeetingsUseCase {
     Timer? nextEnd;
     void emit(List<RoomMeeting> meetings) {
       nextEnd?.cancel();
-      final upcoming = _upcoming(meetings);
+      final now = _clock();
+      final upcoming = _upcoming(meetings, now);
       out.add(upcoming);
-      final wait = _untilNextEnd(upcoming);
+      final wait = _untilNextEnd(upcoming, now);
       if (wait != null && wait > Duration.zero) {
         nextEnd = Timer(wait, () => emit(upcoming));
       }
@@ -41,8 +42,7 @@ class WatchRoomMeetingsUseCase {
     };
   });
 
-  List<RoomMeeting> _upcoming(List<RoomMeeting> meetings) {
-    final now = _clock();
+  List<RoomMeeting> _upcoming(List<RoomMeeting> meetings, DateTime now) {
     final kept = meetings.where((item) => !_hasEnded(item.meeting, now));
     return kept.toList()..sort(_bySoonest);
   }
@@ -58,12 +58,12 @@ class WatchRoomMeetingsUseCase {
     ).isBefore(meeting.end);
   }
 
-  Duration? _untilNextEnd(List<RoomMeeting> meetings) {
+  Duration? _untilNextEnd(List<RoomMeeting> meetings, DateTime now) {
     final ends = [
       for (final meeting in meetings.map((item) => item.meeting).nonNulls)
         _endOf(meeting),
     ]..sort();
-    return ends.isEmpty ? null : ends.first.difference(_clock());
+    return ends.isEmpty ? null : ends.first.difference(now);
   }
 
   DateTime _endOf(Meeting meeting) => meeting.isAllDay
