@@ -154,6 +154,27 @@ Future<void> _pumpDetails(
   await tester.pumpAndSettle();
 }
 
+Future<void> _pumpDirectChat(
+  WidgetTester tester,
+  _ControlledRepository repository,
+) {
+  GetIt.instance
+    ..registerSingleton<GetUserInfoInteractor>(_FakeUserInfoInteractor())
+    ..registerSingleton<BlockUserInteractor>(_FakeBlockUserInteractor())
+    ..registerSingleton<UnblockUserInteractor>(_FakeUnblockUserInteractor());
+  return _pumpDetails(
+    tester,
+    repository,
+    screen: const ChatProfileInfo(
+      roomId: _roomId,
+      isInStack: true,
+      isDraftInfo: false,
+      onBack: null,
+      onSearch: null,
+    ),
+  );
+}
+
 Future<void> _emit(
   WidgetTester tester,
   _ControlledRepository repository,
@@ -238,25 +259,23 @@ void main() {
     expect(find.text('Meetings'), findsOneWidget);
   });
 
+  testWidgets('a direct chat without upcoming meeting has no Meetings tab', (
+    tester,
+  ) async {
+    await _pumpDirectChat(tester, repository);
+    await _emit(tester, repository, const []);
+
+    expect(find.text('Meetings'), findsNothing);
+  });
+
   testWidgets('a direct chat shows its meetings in the Meetings tab', (
     tester,
   ) async {
-    GetIt.instance
-      ..registerSingleton<GetUserInfoInteractor>(_FakeUserInfoInteractor())
-      ..registerSingleton<BlockUserInteractor>(_FakeBlockUserInteractor())
-      ..registerSingleton<UnblockUserInteractor>(_FakeUnblockUserInteractor());
-    await _pumpDetails(
-      tester,
-      repository,
-      screen: const ChatProfileInfo(
-        roomId: _roomId,
-        isInStack: true,
-        isDraftInfo: false,
-        onBack: null,
-        onSearch: null,
-      ),
-    );
+    await _pumpDirectChat(tester, repository);
     await _emit(tester, repository, [_upcoming]);
+
+    expect(find.text('Meetings'), findsOneWidget);
+
     await _openMeetings(tester);
 
     expect(find.text('Roadmap'), findsOneWidget);
