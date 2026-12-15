@@ -199,7 +199,7 @@ class _RoomMeetingsWatch {
   }
 
   Future<Event?> _lookUp(Room room, String eventId) async {
-    if (!_mayLookUp(eventId)) return null;
+    if (!_mayLookUp(eventId)) return _stored(room, eventId);
     try {
       final event = await room.getEventById(eventId);
       if (event == null) _lookUpFailed(eventId);
@@ -207,6 +207,15 @@ class _RoomMeetingsWatch {
     } on Exception catch (e, s) {
       Logs().w('RoomMeetingsDatasourceImpl::_lookUp()', e, s);
       _lookUpFailed(eventId, e);
+      return null;
+    }
+  }
+
+  Future<Event?> _stored(Room room, String eventId) async {
+    try {
+      return await _client.database.getEventById(eventId, room);
+    } on Exception catch (e, s) {
+      Logs().w('RoomMeetingsDatasourceImpl::_stored()', e, s);
       return null;
     }
   }
