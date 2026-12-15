@@ -2148,8 +2148,7 @@ class ChatController extends ConsumerState<Chat>
 
   Future<void> _removeScheduledDraft(String roomId, String text) async {
     try {
-      final draft = await _draftStorage.read(roomId);
-      if (draft?.trim() == text) await _draftStorage.remove(roomId);
+      await _draftStorage.removeIf(roomId, (draft) => draft.trim() == text);
     } on Exception catch (e, s) {
       Logs().w('Chat::_removeScheduledDraft(): failed', e, s);
     }
