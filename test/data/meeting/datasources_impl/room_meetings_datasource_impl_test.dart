@@ -10,6 +10,7 @@ import 'package:twake_chat/data/meeting/datasources_impl/room_meetings_datasourc
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/meeting/entities/room_meeting.dart';
 
+import '../../../fake_client.dart';
 import '../../datasource_impl/thread/thread_account.dart';
 
 const _pointedId = r'$card';
@@ -106,7 +107,10 @@ const _leaveSync = <String, Object?>{
   },
 };
 
-const _redactionSync = <String, Object?>{
+Map<String, Object?> _redactionSyncOf({
+  bool topLevel = true,
+  bool inContent = true,
+}) => {
   'rooms': {
     'join': {
       teamRoomId: {
@@ -114,8 +118,8 @@ const _redactionSync = <String, Object?>{
           'events': [
             {
               'type': EventTypes.Redaction,
-              'redacts': _pointedId,
-              'content': {'redacts': _pointedId},
+              if (topLevel) 'redacts': _pointedId,
+              'content': {if (inContent) 'redacts': _pointedId},
               'sender': '@other:example.org',
               'event_id': r'$redaction',
               'origin_server_ts': 4,
@@ -126,6 +130,8 @@ const _redactionSync = <String, Object?>{
     },
   },
 };
+
+final _redactionSync = _redactionSyncOf();
 
 final _manyIds = [for (var i = 0; i < 20; i++) '\$e$i'];
 
@@ -188,6 +194,22 @@ class _RefusingHomeserver extends RecordingHomeserver {
       headers: {'content-type': 'application/json'},
     );
   }
+}
+
+class _UnreadableAccount extends ThreadAccount {
+  _UnreadableAccount(super.server, {super.storedTeamRoomStates});
+
+  var eventsUnreadable = false;
+
+  @override
+  DatabaseApi get database =>
+      eventsUnreadable ? _UnreadableEvents() : super.database;
+}
+
+class _UnreadableEvents extends MockDatabase {
+  @override
+  Future<Event?> getEventById(String eventId, Room room) async =>
+      throw Exception('The device storage is unreadable');
 }
 
 class _DisconnectedHomeserver extends RecordingHomeserver {
@@ -565,6 +587,66 @@ void main() {
     expect(result.last.single.meeting, isNull);
   });
 
+  group('drops the details of a card redacted with its target only', () {
+    for (final (name, topLevel) in [
+      ('at the top level', true),
+      ('in its content', false),
+    ]) {
+      test(name, () async {
+        final server = RecordingHomeserver()..answer(_lookups, _message());
+        final account = await _openLinked(server);
+        final emissions = RoomMeetingsDatasourceImpl(
+          account,
+        ).watchRoomMeetings(teamRoomId).take(2).toList();
+        await pumpEventQueue();
+
+        await account.receiveSync(
+          _redactionSyncOf(topLevel: topLevel, inContent: !topLevel),
+        );
+
+        expect((await emissions).last.single.meeting, isNull);
+      });
+    }
+  });
+
+  test('keeps the card on a redaction without a target', () async {
+    final server = RecordingHomeserver()..answer(_lookups, _message());
+    final account = await _openLinked(server);
+    final emissions = RoomMeetingsDatasourceImpl(
+      account,
+    ).watchRoomMeetings(teamRoomId).take(2).toList();
+    await pumpEventQueue();
+
+    await account.receiveSync(
+      _redactionSyncOf(topLevel: false, inContent: false),
+    );
+    await account.receiveSync(_linkSync('b', {'event_id': _pointedId}));
+
+    final shown = (await emissions).last.firstWhere(
+      (item) => item.id == _pointedId,
+    );
+    expect(shown.meeting?.title, 'Roadmap review');
+  });
+
+  test(
+    'keeps the card of a room that is not encrypted when its message is redacted',
+    () async {
+      final account = await _open([
+        _link('a', {..._card(), 'event_id': _pointedId}),
+      ]);
+      final emissions = RoomMeetingsDatasourceImpl(
+        account,
+      ).watchRoomMeetings(teamRoomId).take(2).toList();
+      await pumpEventQueue();
+
+      await account.receiveSync(_redactionSync);
+      await account.receiveSync(_linkSync('b', _card('Two')));
+
+      final shown = (await emissions).last.firstWhere((item) => item.id == 'a');
+      expect(shown.meeting?.title, 'Roadmap review');
+    },
+  );
+
   test('never shows a card redacted while it is looked up', () async {
     final server = RecordingHomeserver()
       ..answer(_lookups, _message())
@@ -713,6 +795,72 @@ void main() {
     await watch.receiveKeys();
 
     expect(server.callsTo(_lookups), hasLength(2));
+  });
+
+  test(
+    'holds every lookup for the backoff of a rate limit without a delay',
+    () async {
+      var now = _start;
+      final server = _RefusingHomeserver(429, {
+        'errcode': 'M_LIMIT_EXCEEDED',
+        'error': 'Too many requests',
+      });
+      final watch = await _watch(
+        server,
+        clock: () => now,
+        random: _Jitter([0.9, 0]),
+        eventIds: [_pointedId, r'$other'],
+      );
+
+      now = _start.add(const Duration(seconds: 20));
+      await watch.receiveKeys();
+      expect(server.callsTo(_lookups), hasLength(2));
+
+      now = _start.add(const Duration(seconds: 29));
+      await watch.receiveKeys();
+      expect(server.callsTo(_lookups), hasLength(4));
+    },
+  );
+
+  test('waits only its backoff on a server error that gives a delay', () async {
+    var now = _start;
+    final server = _RefusingHomeserver(500, {
+      'errcode': 'M_UNKNOWN',
+      'error': 'Server down',
+      'retry_after_ms': const Duration(minutes: 5).inMilliseconds,
+    });
+    final watch = await _watch(
+      server,
+      clock: () => now,
+      random: _Jitter([0, 0.9]),
+      eventIds: [_pointedId, r'$other'],
+    );
+
+    now = now.add(const Duration(seconds: 20));
+    await watch.receiveKeys();
+
+    expect(server.callsTo(_lookups), hasLength(3));
+  });
+
+  test('has no details when the device cannot read a held card', () async {
+    SharedPreferences.setMockInitialValues({});
+    final account = _UnreadableAccount(
+      _rateLimited(const Duration(minutes: 5).inMilliseconds),
+      storedTeamRoomStates: [
+        _encryption(),
+        _link(_pointedId, {'event_id': _pointedId}),
+      ],
+    );
+    await account.start();
+    final watch = _Watch(account, clock: _startClock, random: _Jitter());
+    addTearDown(watch.close);
+    await pumpEventQueue();
+
+    account.eventsUnreadable = true;
+    await watch.receiveKeys();
+
+    expect(watch.emissions, hasLength(2));
+    expect(watch.shown, isNull);
   });
 
   test(
