@@ -27,8 +27,7 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<DateTime?> muteEndOf(String roomId) async {
-    // The server, not the cache: a sync built before another client cleared
-    // the end may still hold it.
+    // The server, not the cache: a stale sync may still hold a cleared end.
     final rooms = (await _readServerPrefs())?.tryGetMap<String, Object?>(
       'rooms',
     );
@@ -45,12 +44,9 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<void> notifyEveryMessage(String roomId) async {
-    // The server, not the local level: an optimistic echo may already show
-    // « notify » while its request is still pending.
     for (final kind in [PushRuleKind.override, PushRuleKind.room]) {
       await _unlessNotFound(() => _client.deletePushRule(kind, roomId));
     }
-    // « Suppress @room » keeps its own rule, whose actions follow the level.
     await _unlessNotFound(
       () => _client.setPushRuleActions(
         PushRuleKind.override,
@@ -70,8 +66,6 @@ class TimedMuteDatasourceImpl implements TimedMuteDatasource {
 
   @override
   Future<bool> dropMuteEnd(String roomId, {DateTime? endingAt}) async {
-    // The server, not the cache: our last write or another client's may not
-    // have synced back yet.
     final content = await _readServerPrefs();
     if (content == null) return false;
     final rooms = Map<String, Object?>.of(

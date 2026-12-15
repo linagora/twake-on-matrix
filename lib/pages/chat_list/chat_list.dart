@@ -245,7 +245,6 @@ class ChatListController extends ConsumerState<ChatList>
     return _runOptimistic([
       for (final room in _selectedRooms)
         if (room.pushRuleState == newRuleState)
-          // Already at the chosen level: no write, but the user still chose it.
           OptimisticChange.sendOnly(_clearMuteEnd(room))
         else
           _levelChange(room, newRuleState),
