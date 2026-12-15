@@ -112,7 +112,7 @@ class _Chat extends Fake implements ChatController {
   final schedulingNotifier = ValueNotifier(false);
 
   @override
-  Future<List<SendMenuAction>> sendMenuActions() async => const [];
+  List<SendMenuAction> sendMenuActions() => const [];
 
   @override
   void onSendMenuAction(SendMenuAction action) {}

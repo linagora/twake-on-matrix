@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show File;
+import 'dart:typed_data' show Uint8List;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
@@ -8,9 +9,13 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+// ignore: depend_on_referenced_packages
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:provider/provider.dart' show Provider;
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
@@ -183,6 +188,26 @@ class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
     if (_failed) return super.remove(key);
     _failed = true;
     throw _error;
+  }
+}
+
+class _CountingTmpPaths extends PathProviderPlatform {
+  int asked = 0;
+
+  @override
+  Future<String?> getTemporaryPath() {
+    asked++;
+    return Completer<String?>().future;
+  }
+}
+
+class _CountingImagePicker extends ImagePickerPlatform {
+  int opened = 0;
+
+  @override
+  Future<List<XFile>> getMedia({required MediaOptions options}) async {
+    opened++;
+    return const [];
   }
 }
 
@@ -536,7 +561,7 @@ void main() {
       await openChat(tester);
       await type(tester, 'hello');
       expect(
-        await chat(tester).sendMenuActions(),
+        chat(tester).sendMenuActions(),
         contains(SendMenuAction.scheduleMessage),
       );
 
@@ -549,9 +574,7 @@ void main() {
         ),
       };
 
-      expect(await chat(tester).sendMenuActions(), [
-        SendMenuAction.sendWithoutSound,
-      ]);
+      expect(chat(tester).sendMenuActions(), [SendMenuAction.sendWithoutSound]);
       await leaveTheApp(tester);
     });
 
@@ -606,7 +629,7 @@ void main() {
       chat(tester).editEventNotifier.value = room.messages.first;
       await type(tester, 'hello');
 
-      expect(await chat(tester).sendMenuActions(), isEmpty);
+      expect(chat(tester).sendMenuActions(), isEmpty);
       await leaveTheApp(tester);
     });
 
@@ -698,6 +721,7 @@ void main() {
       await startScheduling(tester);
 
       await type(tester, 'next one');
+      await tester.pump(const Duration(seconds: 1));
       scheduled.scheduleGate!.complete();
       await settleSend(tester);
 
@@ -802,7 +826,7 @@ void main() {
       PlatformInfos.isTestingForIOS = false;
       await openChat(tester);
 
-      expect(await chat(tester).sendMenuActions(), isEmpty);
+      expect(chat(tester).sendMenuActions(), isEmpty);
       expect(scheduled.supportChecks, 0);
       await leaveTheApp(tester);
     });
@@ -816,17 +840,62 @@ void main() {
       await leaveTheApp(tester);
     });
 
-    testWidgets('a second long press while the server is being asked opens no '
-        'second menu', (tester) async {
+    testWidgets('the menu opens at once with Send without sound while the '
+        'server has not answered, and offers scheduling once it has', (
+      tester,
+    ) async {
       scheduled.supportGate = Completer<void>();
       await openChat(tester);
       await type(tester, 'hello');
 
-      final first = chat(tester).sendMenuActions();
-      expect(await chat(tester).sendMenuActions(), isEmpty);
-      scheduled.supportGate!.complete();
+      await longPressSend(tester);
 
-      expect(await first, contains(SendMenuAction.scheduleMessage));
+      expect(find.text(_label), findsOneWidget);
+      expect(find.text(_scheduleLabel), findsNothing);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      scheduled.supportGate!.complete();
+      await tester.pumpAndSettle();
+      await longPressSend(tester);
+
+      expect(find.text(_scheduleLabel), findsOneWidget);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a late support answer opens no menu after the text was sent', (
+      tester,
+    ) async {
+      scheduled.supportGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+
+      await tester.tap(sendButton);
+      await settleSend(tester);
+      scheduled.supportGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(client.sentContents, hasLength(1));
+      expect(find.byType(TwakeContextMenu), findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a support check that failed as the chat opened is asked '
+        'again on the next long press', (tester) async {
+      scheduled.supportError = const ScheduledMessageRequestFailed();
+      await openChat(tester);
+      await type(tester, 'hello');
+      scheduled.supportError = null;
+
+      await longPressSend(tester);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await longPressSend(tester);
+
+      expect(find.text(_scheduleLabel), findsOneWidget);
       await leaveTheApp(tester);
     });
 
@@ -837,9 +906,7 @@ void main() {
       await tester.pump();
       await type(tester, 'hello');
 
-      expect(await chat(tester).sendMenuActions(), [
-        SendMenuAction.sendWithoutSound,
-      ]);
+      expect(chat(tester).sendMenuActions(), [SendMenuAction.sendWithoutSound]);
       await leaveTheApp(tester);
     });
 
@@ -862,20 +929,6 @@ void main() {
 
       expect(scheduled.calls, isEmpty);
       expect(chat(tester).sendController.text, 'hello');
-      await leaveTheApp(tester);
-    });
-
-    testWidgets('an edit started while the server is being asked gets no '
-        'menu', (tester) async {
-      scheduled.supportGate = Completer<void>();
-      await openChat(tester);
-      await type(tester, 'hello');
-
-      final actions = chat(tester).sendMenuActions();
-      chat(tester).editEventNotifier.value = room.messages.first;
-      scheduled.supportGate!.complete();
-
-      expect(await actions, isEmpty);
       await leaveTheApp(tester);
     });
 
@@ -992,43 +1045,165 @@ void main() {
       expect(await const RoomDraftStorage().read(_roomId), isNull);
       await leaveTheApp(tester);
     });
-  });
 
-  testWidgets('a menu answer that arrives after the Send button is gone opens '
-      'no menu', (tester) async {
-    final answer = Completer<List<SendMenuAction>>();
-    await tester.pumpWidget(
-      Builder(
-        builder: (context) => MaterialApp(
-          locale: const Locale('en'),
-          theme: TwakeThemes.buildTheme(context, Brightness.light),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: Center(
-              child: ChatInputRowSendBtn(
-                inputText: ValueNotifier('hello'),
-                onTap: () {},
-                menuActions: () => answer.future,
-                onMenuAction: (_) {},
-                audioRecordStateNotifier: ValueNotifier(
-                  AudioRecordState.initial,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.longPress(sendButton);
-    await tester.pump();
+    Future<void> reopenWhileScheduling(WidgetTester tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+      await longPressSend(tester);
+      await startScheduling(tester);
+      chatShown.value = false;
+      await tester.pumpAndSettle();
+      chatShown.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      ScaffoldMessenger.of(tester.element(find.byType(Chat))).clearSnackBars();
+      await tester.pump(const Duration(seconds: 1));
+    }
 
-    await tester.pumpWidget(const SizedBox());
-    answer.complete(SendMenuAction.values);
-    await tester.pumpAndSettle();
+    testWidgets('a chat reopened while it is scheduling clears the scheduled '
+        'text once the server accepts it', (tester) async {
+      await reopenWhileScheduling(tester);
+      expect(chat(tester).sendController.text, 'hello');
 
-    expect(tester.takeException(), isNull);
-    expect(find.byType(TwakeContextMenu), findsNothing);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(await const RoomDraftStorage().read(_roomId), isNull);
+      expect(chat(tester).sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a chat reopened while it is scheduling holds Send', (
+      tester,
+    ) async {
+      await reopenWhileScheduling(tester);
+
+      expect(sendSpinner, findsOneWidget);
+      expect(sendButton, findsNothing);
+      chat(tester).onInputBarSubmitted();
+      await tester.pump(const Duration(seconds: 1));
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+
+      expect(scheduled.calls, ['schedule hello null']);
+      expect(client.sentContents, isEmpty);
+      expect(sendSpinner, findsNothing);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a pasted image while it is scheduling is held, so the text '
+        'is not taken as its caption', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+      final paths = _CountingTmpPaths();
+      final originalPaths = PathProviderPlatform.instance;
+      PathProviderPlatform.instance = paths;
+      addTearDown(() => PathProviderPlatform.instance = originalPaths);
+      final pasted = [
+        MatrixImageFile(bytes: Uint8List.fromList([1]), name: 'a.png'),
+      ];
+
+      chat(tester).onPasteImages(pasted);
+      await tester.pump();
+
+      expect(paths.asked, 0);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      chat(tester).onPasteImages(pasted);
+      await tester.pump();
+      expect(paths.asked, 1);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('the image button while it is scheduling opens no picker', (
+      tester,
+    ) async {
+      final picker = _CountingImagePicker();
+      final originalPicker = ImagePickerPlatform.instance;
+      ImagePickerPlatform.instance = picker;
+      addTearDown(() => ImagePickerPlatform.instance = originalPicker);
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'hello');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      chat(tester).onPickImageClick();
+      await tester.pump();
+
+      expect(picker.opened, 0);
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      chat(tester).onPickImageClick();
+      await tester.pump();
+      expect(picker.opened, 1);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an unknown command asks before scheduling, and cancelling '
+        'schedules nothing', (tester) async {
+      await openChat(tester);
+      await type(tester, '/nope now');
+      await longPressSend(tester);
+
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('Command invalid'), findsOneWidget);
+      await tester.tap(find.text('CANCEL'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('OK'), findsNothing);
+      expect(scheduled.calls, isEmpty);
+      expect(chat(tester).sendController.text, '/nope now');
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an unknown command confirmed as text is scheduled as text', (
+      tester,
+    ) async {
+      await openChat(tester);
+      await type(tester, '/nope now');
+      await longPressSend(tester);
+
+      await tester.tap(find.text(_scheduleLabel));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('SEND AS TEXT'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(scheduled.calls, ['schedule /nope now null']);
+      expect(chat(tester).sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('an edit started after the text changed brings that text back '
+        'when it is cancelled', (tester) async {
+      scheduled.scheduleGate = Completer<void>();
+      await openChat(tester);
+      await type(tester, 'see you');
+      await longPressSend(tester);
+      await startScheduling(tester);
+
+      await type(tester, 'other');
+      chat(tester).editAction(editEvent: room.messages.first);
+      await tester.pump();
+      scheduled.scheduleGate!.complete();
+      await settleSend(tester);
+      chat(tester).cancelEditEventAction();
+      await tester.pump();
+
+      expect(chat(tester).sendController.text, 'other');
+      await leaveTheApp(tester);
+    });
   });
 
   testWidgets('an action picked after the Send button is gone does nothing', (
@@ -1048,7 +1223,7 @@ void main() {
               child: ChatInputRowSendBtn(
                 inputText: inputText,
                 onTap: () {},
-                menuActions: () async => SendMenuAction.values,
+                menuActions: () => SendMenuAction.values,
                 onMenuAction: picked.add,
                 audioRecordStateNotifier: ValueNotifier(
                   AudioRecordState.initial,

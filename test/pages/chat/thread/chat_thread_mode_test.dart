@@ -17,6 +17,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -49,6 +50,7 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
+import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../../fake_client.dart';
 import '../../../providers/fake_active_account.dart';
 
@@ -291,6 +293,7 @@ void main() {
   late _Client client;
   late _Room room;
   late _ThreadRepository threads;
+  late FakeScheduledMessageSource scheduled;
   late GoRouter router;
 
   setUp(() async {
@@ -302,6 +305,7 @@ void main() {
     room = _Room(client);
     client.rooms.add(room);
     threads = _ThreadRepository();
+    scheduled = FakeScheduledMessageSource();
     getIt
       ..registerSingleton(ResponsiveUtils())
       ..registerSingleton(ChatGetPinnedEventsInteractor())
@@ -353,6 +357,7 @@ void main() {
             GetRecentReactionsUseCase(_NoRecentReactions()),
           ),
           threadUnreadStoreProvider.overrideWith((ref, _) => store),
+          scheduledMessageSourceProvider.overrideWithValue(scheduled),
         ],
         child: provider.Provider<MatrixState>.value(
           value: _FakeMatrixState(client),
@@ -425,9 +430,28 @@ void main() {
     await tester.pump();
 
     expect(
-      await tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
+      tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
       isEmpty,
     );
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a thread does not ask the server about scheduling', (
+    tester,
+  ) async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+
+    tester.state<ChatController>(find.byType(Chat)).sendMenuActions();
+    await tester.pump();
+
+    expect(scheduled.supportChecks, 0);
     await leaveTheApp(tester);
   });
 
