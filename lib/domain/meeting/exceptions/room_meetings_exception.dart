@@ -5,5 +5,9 @@ sealed class RoomMeetingsException implements Exception {
 class RoomMeetingsReadException extends RoomMeetingsException {
   const RoomMeetingsReadException(this.cause);
 
-  final Object cause;
+  final Exception cause;
+}
+
+class RoomMeetingsLoggedOutException extends RoomMeetingsException {
+  const RoomMeetingsLoggedOutException();
 }

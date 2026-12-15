@@ -214,24 +214,28 @@ class _BrokenRoom extends Room {
   }
 }
 
-Future<List<Object>> _errorsOf(
-  Client client, {
-  List<List<RoomMeeting>>? emissions,
-}) async {
-  final errors = <Object>[];
-  final watch = RoomMeetingsDatasourceImpl(client)
-      .watchRoomMeetings(teamRoomId)
-      .listen((list) => emissions?.add(list), onError: errors.add);
-  addTearDown(watch.cancel);
-  await pumpEventQueue();
-  return errors;
+class _Failures {
+  final reported = <Object>[];
+  final uncaught = <Object>[];
+  final emissions = <List<RoomMeeting>>[];
 }
 
-Matcher _readFailure<T>() => isA<RoomMeetingsReadException>().having(
-  (failure) => failure.cause,
-  'cause',
-  isA<T>(),
-);
+Future<_Failures> _watchFailures(Client client) async {
+  final failures = _Failures();
+  runZonedGuarded(() {
+    final watch =
+        RoomMeetingsDatasourceImpl(
+              client,
+              clock: _startClock,
+              random: _Jitter(),
+            )
+            .watchRoomMeetings(teamRoomId)
+            .listen(failures.emissions.add, onError: failures.reported.add);
+    addTearDown(watch.cancel);
+  }, (error, _) => failures.uncaught.add(error));
+  await pumpEventQueue();
+  return failures;
+}
 
 class _UnreadableAccount extends ThreadAccount {
   _UnreadableAccount(super.server, {super.storedTeamRoomStates});
@@ -1028,37 +1032,48 @@ void main() {
     expect(result.single.meeting?.title, 'Roadmap review');
   });
 
-  test('reports a room that breaks while it loads', () async {
-    final room = await _slowRoom(() async => throw StateError('closed'));
+  test(
+    'reports once a logout during the lookups and keeps every card',
+    () async {
+      final server = RecordingHomeserver()..hold(_lookups);
+      final account = await _openLinked(server, eventIds: _manyIds);
+      final failures = await _watchFailures(account);
 
-    final errors = await _errorsOf(room.client);
+      account.accessToken = null;
+      server
+        ..fail(_lookups, ServerError.notFound)
+        ..release(_lookups);
+      await pumpEventQueue();
 
-    expect(errors.single, _readFailure<StateError>());
+      expect(server.callsTo(_lookups), hasLength(10));
+      expect(failures.reported.single, isA<RoomMeetingsLoggedOutException>());
+      expect(failures.emissions.single, hasLength(_manyIds.length));
+      expect(failures.uncaught, isEmpty);
+    },
+  );
+
+  test('reports a logout while the lookups are held', () async {
+    final account = await _openLinked(
+      _rateLimited(const Duration(minutes: 5).inMilliseconds),
+    );
+    final failures = await _watchFailures(account);
+
+    account.accessToken = null;
+    account.getRoomById(teamRoomId)!.onSessionKeyReceived.add('session');
+    await pumpEventQueue();
+
+    expect(failures.reported.single, isA<RoomMeetingsLoggedOutException>());
+    expect(failures.emissions, hasLength(2));
   });
 
-  test('reports a room that breaks while it is read', () async {
-    var loads = 0;
-    final room = await _slowRoom(() async {
-      if (loads++ > 0) throw StateError('closed');
-    });
-
-    final errors = await _errorsOf(room.client);
-
-    expect(errors.single, _readFailure<StateError>());
-  });
-
-  test('shows the other cards and reports a lookup that breaks', () async {
+  test('lets an error thrown by a lookup surface unreported', () async {
     final account = await _open(const []);
     account.rooms.add(_BrokenRoom(account));
-    final emissions = <List<RoomMeeting>>[];
 
-    final errors = await _errorsOf(account, emissions: emissions);
+    final failures = await _watchFailures(account);
 
-    expect(errors.single, _readFailure<TypeError>());
-    expect(
-      {for (final item in emissions.single) item.id: item.meeting?.title},
-      {_pointedId: 'Roadmap review', _brokenId: null},
-    );
+    expect(failures.uncaught.single, isA<TypeError>());
+    expect(failures.reported, isEmpty);
   });
 
   test('empties the list when the user is removed from the room', () async {
