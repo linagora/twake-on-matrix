@@ -56,7 +56,6 @@ void main() {
     room: room,
   );
 
-  /// D15: the power level the call membership needs; the user has 0.
   void callMemberNeeds(int powerLevel) => room.setState(
     StrippedStateEvent(
       type: EventTypes.RoomPowerLevels,
@@ -96,6 +95,7 @@ void main() {
     List<Event> newer = const [],
     bool withTokenService = true,
     int callMemberPowerLevel = 0,
+    bool liveWindow = true,
   }) {
     callMemberNeeds(callMemberPowerLevel);
     final container = ProviderContainer.test(
@@ -119,7 +119,7 @@ void main() {
               timeline: Timeline(
                 room: room,
                 chunk: TimelineChunk(events: [...newer, event]),
-              ),
+              )..allowNewEvent = liveWindow,
               isHoverNotifier: ValueNotifier(null),
               listHorizontalActionMenu: const [],
               listAction: const [],
@@ -163,6 +163,19 @@ void main() {
     );
 
     expect(find.text('Ongoing'), findsOneWidget);
+    expect(find.byKey(const Key('call-started-join')), findsNothing);
+  });
+
+  testWidgets('in history opened on an older message, the newest call '
+      'shown may be over', (tester) async {
+    await pump(
+      tester,
+      notification(r'$older'),
+      isOngoing: true,
+      liveWindow: false,
+    );
+
+    expect(find.text('Call ended'), findsOneWidget);
     expect(find.byKey(const Key('call-started-join')), findsNothing);
   });
 

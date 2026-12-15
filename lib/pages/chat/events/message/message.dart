@@ -297,7 +297,6 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
     });
   }
 
-  // Only the newest call of the timeline may still go on.
   Widget _callStartedBubble(bool alignOwnRight) {
     final event = widget.event;
     final room = event.room;
@@ -307,6 +306,7 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
         )
         ?.eventId;
     final isOngoing =
+        widget.timeline.allowNewEvent &&
         newestCallId == event.eventId &&
         ref.watch(callOngoingProvider(room.id));
     final tokenServiceUrl = ref.watch(

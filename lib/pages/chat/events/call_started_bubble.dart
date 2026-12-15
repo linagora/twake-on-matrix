@@ -3,8 +3,6 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/call_bubble.dart';
 
-/// A call started without ringing (DECISION.md D62): Join while it goes on,
-/// when the member may join it ([onJoin] not null).
 class CallStartedBubble extends StatelessWidget {
   const CallStartedBubble({
     super.key,
