@@ -281,6 +281,68 @@ _RefusingHomeserver _rateLimited(int retryAfterMs) => _RefusingHomeserver(429, {
 
 final _start = DateTime.utc(2026, 12, 15);
 
+class _GatedReads {
+  final _gates = <Completer<void>>[];
+  var emissions = 0;
+  var _inFlight = 0;
+  var mostInFlight = 0;
+  late final _SlowRoom room;
+  late final StreamSubscription<List<RoomMeeting>> subscription;
+
+  ThreadAccount get account => room.client as ThreadAccount;
+
+  Future<void> _load() async {
+    _inFlight++;
+    mostInFlight = max(mostInFlight, _inFlight);
+    final gate = Completer<void>();
+    _gates.add(gate);
+    try {
+      await gate.future;
+    } finally {
+      _inFlight--;
+    }
+  }
+
+  Future<void> releaseAll() async {
+    await pumpEventQueue();
+    while (_gates.isNotEmpty) {
+      _gates.removeAt(0).complete();
+      await pumpEventQueue();
+    }
+  }
+
+  Future<void> link(String key) async {
+    room.setState(_link(key, _card()));
+    await pumpEventQueue();
+  }
+
+  Future<void> redact() async {
+    account.onTimelineEvent.add(
+      Event.fromJson({
+        'type': EventTypes.Redaction,
+        'redacts': _pointedId,
+        'content': const {'redacts': _pointedId},
+        'sender': '@other:example.org',
+        'event_id': r'$redaction',
+        'origin_server_ts': 4,
+        'room_id': teamRoomId,
+      }, room),
+    );
+    await pumpEventQueue();
+  }
+
+  static Future<_GatedReads> idle() async {
+    final reads = _GatedReads();
+    reads.room = await _slowRoom(reads._load);
+    reads.subscription = RoomMeetingsDatasourceImpl(
+      reads.room.client,
+    ).watchRoomMeetings(teamRoomId).listen((_) => reads.emissions++);
+    addTearDown(reads.subscription.cancel);
+    await reads.releaseAll();
+    return reads;
+  }
+}
+
 const _firstBackoff = Duration(milliseconds: 22500);
 
 const _instant = Duration(microseconds: 1);
@@ -1418,5 +1480,63 @@ void main() {
     final result = await emissions;
     expect(result.first, hasLength(1));
     expect(result.last, isEmpty);
+  });
+
+  group('reads one at a time and once more after any triggers', () {
+    final steps = <String, Future<void> Function(_GatedReads)>{
+      'idle': (_) async {},
+      'reading': (reads) => reads.link('b'),
+      'reading then again': (reads) async {
+        await reads.link('b');
+        await reads.link('c');
+      },
+    };
+    final triggers = <String, Future<void> Function(_GatedReads)>{
+      'a meeting link': (reads) => reads.link('d'),
+      'a room key': (reads) async {
+        reads.room.onSessionKeyReceived.add('session');
+        await pumpEventQueue();
+      },
+      'a redaction': (reads) => reads.redact(),
+      'leaving the room': (reads) => reads.account.receiveSync(_leaveSync),
+      'a cancel': (reads) => reads.subscription.cancel(),
+    };
+    final whileReading = {
+      'a meeting link': (emissions: 2, loads: 2),
+      'a room key': (emissions: 2, loads: 2),
+      'a redaction': (emissions: 2, loads: 2),
+      'leaving the room': (emissions: 2, loads: 1),
+      'a cancel': (emissions: 0, loads: 1),
+    };
+    final expected = {
+      'idle': {
+        'a meeting link': (emissions: 1, loads: 1),
+        'a room key': (emissions: 0, loads: 0),
+        'a redaction': (emissions: 0, loads: 0),
+        'leaving the room': (emissions: 1, loads: 0),
+        'a cancel': (emissions: 0, loads: 0),
+      },
+      'reading': whileReading,
+      'reading then again': whileReading,
+    };
+    for (final MapEntry(key: step, value: enter) in steps.entries) {
+      for (final MapEntry(key: trigger, value: fire) in triggers.entries) {
+        test('$step, then $trigger', () async {
+          final reads = await _GatedReads.idle();
+          final emissionsBefore = reads.emissions;
+          final loadsBefore = reads.room.loads;
+
+          await enter(reads);
+          await fire(reads);
+          await reads.releaseAll();
+
+          expect((
+            emissions: reads.emissions - emissionsBefore,
+            loads: reads.room.loads - loadsBefore,
+          ), expected[step]![trigger]);
+          expect(reads.mostInFlight, 1);
+        });
+      }
+    }
   });
 }
