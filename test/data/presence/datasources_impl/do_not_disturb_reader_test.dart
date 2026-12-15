@@ -174,10 +174,7 @@ void main() {
 
     client.error = TypeError();
 
-    expect(
-      await reader.isOn(_alice, refresh: true, isWanted: _wanted),
-      isTrue,
-    );
+    expect(await reader.isOn(_alice, refresh: true, isWanted: _wanted), isTrue);
   });
 
   test('gives up a read that gets no answer within 35 seconds', () {

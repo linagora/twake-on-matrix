@@ -19,10 +19,11 @@ class MatrixOwnPresenceSource
   static const _firstRetry = Duration(seconds: 2);
   static const _maxAttempts = 3;
   static const _maxServerDelay = Duration(seconds: 30);
+  static const _requestTimeout = Duration(seconds: 35);
+  static final _queues = Expando<Future<void>>();
 
   final Client _client;
   final Random _random;
-  Future<void> _queue = Future.value();
   var _owesPresence = false;
 
   @override
@@ -42,25 +43,30 @@ class MatrixOwnPresenceSource
         await _client.accountDataLoading;
         final userId = _client.userID;
         if (userId == null || !_client.isLogged()) return;
-        await _client.setPresence(
-          userId,
-          _client.ownPresenceType,
-          statusMsg: statusMessage,
-        );
+        await _client
+            .setPresence(
+              userId,
+              _client.ownPresenceType,
+              statusMsg: statusMessage,
+            )
+            .timeout(_requestTimeout);
       });
 
   Future<void> _serialize(Future<void> Function() action) {
-    final result = _queue.then((_) => action());
-    _queue = result.then<void>((_) {}, onError: (Object _) {});
+    final result = (_queues[_client] ?? Future<void>.value()).then(
+      (_) => action(),
+    );
+    _queues[_client] = result.then<void>((_) {}, onError: (Object _) {});
     return result;
   }
 
   Future<void> _publishDoNotDisturb() async {
     final userId = _client.userID;
     if (userId == null || !_client.isLogged()) return;
-    final isOn = _client.allPushNotificationsMuted;
+    if (_client.globalPushRules == null) return;
     final published = await _publishedField(userId);
     if (!_client.isLogged()) return;
+    final isOn = _client.allPushNotificationsMuted;
     final fieldDiffers = _fieldDiffers(published, isOn: isOn);
     final presenceNeeded = _presenceNeeded(published, isOn: isOn);
     if (fieldDiffers) await _writeField(userId, isOn: isOn);
@@ -84,7 +90,9 @@ class MatrixOwnPresenceSource
 
   Future<_PublishedField> _publishedField(String userId) async {
     try {
-      final value = await _client.getProfileField(userId, _field);
+      final value = await _client
+          .getProfileField(userId, _field)
+          .timeout(_requestTimeout);
       return value[_field] == true ? _PublishedField.on : _PublishedField.off;
     } on MatrixException catch (e) {
       if (e.error == MatrixError.M_NOT_FOUND) return _PublishedField.off;
@@ -92,6 +100,9 @@ class MatrixOwnPresenceSource
         return _PublishedField.unsupported;
       }
       Logs().w('Failed to read the own Do not disturb field', e);
+      return _PublishedField.unknown;
+    } on TypeError catch (e) {
+      Logs().w('Malformed own Do not disturb field reply', e);
       return _PublishedField.unknown;
     } on Exception catch (e) {
       Logs().w('Failed to read the own Do not disturb field', e);
@@ -102,10 +113,16 @@ class MatrixOwnPresenceSource
   Future<void> _writeField(String userId, {required bool isOn}) async {
     try {
       if (isOn) {
-        await _client.setProfileField(userId, _field, {_field: true});
+        await _client
+            .setProfileField(userId, _field, {_field: true})
+            .timeout(_requestTimeout);
       } else {
-        await _client.deleteProfileField(userId, _field);
+        await _client
+            .deleteProfileField(userId, _field)
+            .timeout(_requestTimeout);
       }
+    } on TypeError catch (e) {
+      Logs().w('Malformed Do not disturb profile field reply', e);
     } on Exception catch (e) {
       Logs().w('Failed to publish the Do not disturb profile field', e);
     }
@@ -116,13 +133,17 @@ class MatrixOwnPresenceSource
     for (var attempt = 1; _client.isLogged(); attempt++) {
       int? retryAfterMs;
       try {
-        final current = await _client.getPresence(userId);
+        final current = await _client
+            .getPresence(userId)
+            .timeout(_requestTimeout);
         if (!_client.isLogged()) return;
-        await _client.setPresence(
-          userId,
-          _client.ownPresenceType,
-          statusMsg: current.statusMsg,
-        );
+        await _client
+            .setPresence(
+              userId,
+              _client.ownPresenceType,
+              statusMsg: current.statusMsg,
+            )
+            .timeout(_requestTimeout);
         _owesPresence = false;
         return;
       } on MatrixException catch (e) {

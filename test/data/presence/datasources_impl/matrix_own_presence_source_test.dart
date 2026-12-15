@@ -11,8 +11,10 @@ import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_so
 
 class _FakeClient extends Fake implements Client {
   Object? field;
-  Exception? fieldReadError;
-  Exception? fieldWriteError;
+  Object? fieldReadError;
+  Object? fieldWriteError;
+  Completer<void>? fieldWriteGate;
+  PushRuleSet? pushRules = PushRuleSet();
   Exception? presenceReadError;
   final presenceWriteErrors = <Exception>[];
   String? statusMsg = 'In a meeting';
@@ -32,6 +34,9 @@ class _FakeClient extends Fake implements Client {
 
   @override
   bool allPushNotificationsMuted = false;
+
+  @override
+  PushRuleSet? get globalPushRules => pushRules;
 
   @override
   String? get userID => _me;
@@ -66,6 +71,7 @@ class _FakeClient extends Fake implements Client {
   ) async {
     _failWhenLoggedOut();
     writes.add('set $userId $keyName $body');
+    await fieldWriteGate?.future;
     final error = fieldWriteError;
     if (error != null) throw error;
     field = body[keyName];
@@ -455,6 +461,120 @@ void main() {
         'set $_me $_field {$_field: true}',
         'presence $_me unavailable In a meeting',
       ]);
+    });
+  });
+
+  group('malformed replies', () {
+    test('a profile read that is not an object writes nothing', () async {
+      client.allPushNotificationsMuted = true;
+      client.fieldReadError = TypeError();
+
+      await datasource.publishDoNotDisturb();
+
+      expect(client.writes, isEmpty);
+    });
+
+    test('a field write reply that is not an object still writes the '
+        'presence', () async {
+      client.allPushNotificationsMuted = true;
+      client.fieldWriteError = TypeError();
+
+      await datasource.publishDoNotDisturb();
+
+      expect(client.writes, [
+        'set $_me $_field {$_field: true}',
+        'presence $_me unavailable In a meeting',
+      ]);
+    });
+  });
+
+  group('rule read', () {
+    test('nothing is published before the push rules are known', () async {
+      client.pushRules = null;
+      client.field = true;
+
+      await datasource.publishDoNotDisturb();
+
+      expect(client.fieldReads, 0);
+      expect(client.writes, isEmpty);
+    });
+
+    test('a mute that lands while the field is read keeps the field', () async {
+      client.field = true;
+      client.fieldReadGate = Completer<void>();
+      final publishing = datasource.publishDoNotDisturb();
+      await pumpEventQueue();
+
+      client.allPushNotificationsMuted = true;
+      client.fieldReadGate!.complete();
+      await publishing;
+
+      expect(client.writes, isEmpty);
+    });
+  });
+
+  group('request deadline', () {
+    test('a field read that gets no answer within 35 seconds is given up', () {
+      fakeAsync((async) {
+        client.allPushNotificationsMuted = true;
+        client.fieldReadGate = Completer<void>();
+        var done = false;
+        datasource.publishDoNotDisturb().whenComplete(() => done = true);
+
+        async.elapse(const Duration(seconds: 36));
+
+        expect(done, isTrue);
+        expect(client.writes, isEmpty);
+      });
+    });
+
+    test('a field write that gets no answer within 35 seconds is given up '
+        'and the presence is written', () {
+      fakeAsync((async) {
+        client.allPushNotificationsMuted = true;
+        client.fieldWriteGate = Completer<void>();
+        var done = false;
+        datasource.publishDoNotDisturb().whenComplete(() => done = true);
+
+        async.elapse(const Duration(seconds: 36));
+
+        expect(done, isTrue);
+        expect(client.writes.last, 'presence $_me unavailable In a meeting');
+      });
+    });
+
+    test(
+      'a presence read that gets no answer within 35 seconds is retried',
+      () {
+        fakeAsync((async) {
+          client.allPushNotificationsMuted = true;
+          client.presenceReadGate = Completer<void>();
+          var done = false;
+          datasource.publishDoNotDisturb().whenComplete(() => done = true);
+
+          async.elapse(const Duration(minutes: 5));
+
+          expect(done, isTrue);
+        });
+      },
+    );
+  });
+
+  group('two sources of one client', () {
+    test('a status written by the newer source is not overwritten', () async {
+      client.allPushNotificationsMuted = true;
+      client.statusMsg = null;
+      client.presenceReadGate = Completer<void>();
+      final older = datasource.publishDoNotDisturb();
+      await pumpEventQueue();
+
+      final newer = MatrixOwnPresenceSource(client, _NoJitter());
+      final status = newer.publishStatusMessage('Focus');
+      await pumpEventQueue();
+      client.presenceReadGate!.complete();
+      await Future.wait([older, status]);
+
+      expect(client.writes.last, 'presence $_me unavailable Focus');
     });
   });
 
