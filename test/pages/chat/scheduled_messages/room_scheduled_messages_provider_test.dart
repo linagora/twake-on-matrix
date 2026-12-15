@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
 
 import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
@@ -83,5 +84,36 @@ void main() {
 
     expect(source.calls, hasLength(2));
     expect(container.read(scheduled).hasValue, isTrue);
+  });
+
+  test('a message during a failed read still reads once more', () async {
+    source.listError = const ScheduledMessageRequestFailed();
+    final first = await firstRead();
+    messagesArrive(1);
+
+    source.listGate = null;
+    first.complete();
+    await settle();
+
+    expect(source.calls, hasLength(2));
+    expect(container.read(scheduled).hasError, isTrue);
+  });
+
+  test('a message pending when the list is no longer watched starts no '
+      'further read once the read in flight ends', () async {
+    final gate = Completer<void>();
+    source.listGate = gate;
+    final subscription = container.listen(scheduled, (_, _) {});
+    await settle();
+    messagesArrive(1);
+
+    subscription.close();
+    await settle();
+    expect(container.exists(scheduled), isFalse);
+    source.listGate = null;
+    gate.complete();
+    await settle();
+
+    expect(source.calls, hasLength(1));
   });
 }

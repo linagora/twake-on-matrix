@@ -106,4 +106,12 @@ void main() {
 
     expect(find.textContaining('would be sent unencrypted'), findsOneWidget);
   });
+
+  testWidgets('does not warn in an unencrypted room', (tester) async {
+    source.messages = [scheduledMessage('a')];
+    await pumpView(tester, source);
+
+    expect(find.text('text a'), findsOneWidget);
+    expect(find.textContaining('would be sent unencrypted'), findsNothing);
+  });
 }
