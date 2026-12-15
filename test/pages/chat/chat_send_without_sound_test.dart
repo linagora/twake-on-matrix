@@ -1670,7 +1670,10 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
-      expect(scheduled.calls, ['schedule /home/alice is broken null']);
+      expect(scheduled.calls, [
+        'schedule /home/alice is broken null',
+        'list $_roomId',
+      ]);
       await leaveTheApp(tester);
     });
 
