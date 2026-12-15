@@ -427,5 +427,47 @@ void main() {
         expect(emitted.map((consent) => consent.requests.length), [1, 0]);
       },
     );
+
+    test('reads the room the client holds after a sync replaced it', () async {
+      final updates = CachedStreamController<SyncUpdate>();
+      when(client.onSync).thenReturn(updates);
+      put(request());
+      final replaced = MockRoom();
+      when(replaced.client).thenReturn(client);
+      when(replaced.encrypted).thenReturn(true);
+      when(replaced.states).thenReturn({});
+
+      final emitted = <AssistantConsent>[];
+      final subscription = source()
+          .watchConsent(userId: me, roomId: roomId)
+          .listen(emitted.add);
+      await pumpEventQueue();
+      when(client.getRoomById(roomId)).thenReturn(replaced);
+      updates.add(SyncUpdate(nextBatch: '1'));
+      await pumpEventQueue();
+      await subscription.cancel();
+
+      expect(emitted.map((consent) => consent.requests.length), [1, 0]);
+    });
+
+    test('a room the client no longer holds errors and closes', () async {
+      final updates = CachedStreamController<SyncUpdate>();
+      when(client.onSync).thenReturn(updates);
+      put(request());
+
+      final expectation = expectLater(
+        source().watchConsent(userId: me, roomId: roomId),
+        emitsInOrder([
+          isA<AssistantConsent>(),
+          emitsError(isA<AssistantConsentRoomNotFound>()),
+          emitsDone,
+        ]),
+      );
+      await pumpEventQueue();
+      when(client.getRoomById(roomId)).thenReturn(null);
+      updates.add(SyncUpdate(nextBatch: '1'));
+
+      await expectation;
+    });
   });
 }
