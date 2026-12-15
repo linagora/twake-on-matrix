@@ -521,7 +521,6 @@ extension LocalizedBody on Event {
     return ((messageType == MessageTypes.Image ||
                 messageType == MessageTypes.Video ||
                 messageType == MessageTypes.File) &&
-            text.isNotEmpty &&
             isBodyDiffersFromFilename()) ||
         isReplyEvent();
   }
@@ -538,9 +537,9 @@ extension LocalizedBody on Event {
   /// so it must not be treated as a caption.
   bool isBodyDiffersFromFilename() {
     final rawFilename = content.tryGet<String>('filename');
-    if (rawFilename == null) return false;
+    if (rawFilename == null || text.isEmpty) return false;
 
-    return body != rawFilename;
+    return text != rawFilename;
   }
 
   /// Returns true if this event is a reply to another event.

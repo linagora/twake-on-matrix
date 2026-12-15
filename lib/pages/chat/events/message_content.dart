@@ -109,8 +109,7 @@ class MessageContent extends StatelessWidget
       ),
     );
     final captionEvent = members.last.getDisplayEventWithoutEditEvent(timeline);
-    if (!captionEvent.isBodyDiffersFromFilename() ||
-        captionEvent.text.isEmpty) {
+    if (!captionEvent.isBodyDiffersFromFilename()) {
       return album;
     }
     return Column(
