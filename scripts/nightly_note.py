@@ -55,14 +55,17 @@ def stores_reached(jobs):
     }
 
 
+def stamp(tag):
+    return int(tag.rpartition("-nightly.")[2])
+
+
 def is_base(run, tag):
-    return "-nightly." in run["tag"] and run["tag"] != tag and run["status"] == "completed"
+    return "-nightly." in run["tag"] and run["status"] == "completed" and stamp(run["tag"]) < stamp(tag)
 
 
 def bases(runs, jobs_of, tag, fallback):
-    newest = next((i for i, r in enumerate(runs) if r["tag"] == tag), 0)
     found = {}
-    for run in (r for r in runs[newest:] if is_base(r, tag)):
+    for run in sorted((r for r in runs if is_base(r, tag)), key=lambda r: -stamp(r["tag"])):
         for store in stores_reached(jobs_of(run["id"])):
             found.setdefault(store, run["tag"])
         if len(found) == len(STEPS):
