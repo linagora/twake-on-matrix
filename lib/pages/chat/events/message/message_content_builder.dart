@@ -30,6 +30,7 @@ class MessageContentBuilder extends ConsumerWidget
 
   /// True on the thread screen.
   final bool inThread;
+  final bool hasTimeBelow;
 
   const MessageContentBuilder({
     super.key,
@@ -40,6 +41,7 @@ class MessageContentBuilder extends ConsumerWidget
     this.selectMode = true,
     this.onRetryTextMessage,
     this.inThread = false,
+    this.hasTimeBelow = false,
   });
 
   @override
@@ -151,7 +153,8 @@ class MessageContentBuilder extends ConsumerWidget
                     ),
                   ],
                 ),
-                if (!event.isReplyEventWithAudio() &&
+                if (!hasTimeBelow &&
+                    !event.isReplyEventWithAudio() &&
                     (isNeedAddNewLine ||
                         isMeeting ||
                         isTextMessageError ||

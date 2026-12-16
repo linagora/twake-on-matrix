@@ -1019,6 +1019,7 @@ class _MessageContentWithTimestampBuilderState
       selectMode: widget.selectMode,
       onRetryTextMessage: widget.onRetryTextMessage,
       inThread: widget.inThread,
+      hasTimeBelow: card != null && timelineText,
     );
     final body = widget.event.isForwarded
         ? Column(
