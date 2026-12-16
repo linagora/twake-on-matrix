@@ -67,16 +67,23 @@ class MatrixOwnPresenceSource
     final published = await _publishedField(userId);
     if (!_client.isLogged()) return;
     final isOn = _client.allPushNotificationsMuted;
-    final fieldDiffers = _fieldDiffers(published, isOn: isOn);
     final presenceNeeded = _presenceNeeded(published, isOn: isOn);
-    if (fieldDiffers) {
-      await _writeField(userId, isOn: isOn);
-      if (_client.isLogged() && _client.allPushNotificationsMuted != isOn) {
+    if (_fieldDiffers(published, isOn: isOn)) {
+      final ruleChanged = await _writeFieldAndCheckRule(userId, isOn: isOn);
+      if (ruleChanged) {
         _owesPresence = _owesPresence || presenceNeeded;
         return _publishDoNotDisturb();
       }
     }
     if (presenceNeeded) await _writePresence(userId);
+  }
+
+  Future<bool> _writeFieldAndCheckRule(
+    String userId, {
+    required bool isOn,
+  }) async {
+    await _writeField(userId, isOn: isOn);
+    return _client.isLogged() && _client.allPushNotificationsMuted != isOn;
   }
 
   bool _fieldDiffers(_PublishedField published, {required bool isOn}) =>
@@ -137,31 +144,40 @@ class MatrixOwnPresenceSource
   Future<void> _writePresence(String userId) async {
     _owesPresence = true;
     for (var attempt = 1; _client.isLogged(); attempt++) {
-      int? retryAfterMs;
-      try {
-        final current = await _client
-            .getPresence(userId)
-            .timeout(_requestTimeout);
-        if (!_client.isLogged()) return;
-        await _client
-            .setPresence(
-              userId,
-              _client.ownPresenceType,
-              statusMsg: current.statusMsg,
-            )
-            .timeout(_requestTimeout);
-        _owesPresence = false;
-        return;
-      } on MatrixException catch (e) {
-        _logPresenceFailure(attempt, e);
-        if (e.error == MatrixError.M_UNKNOWN_TOKEN) return;
-        retryAfterMs = e.retryAfterMs;
-      } on Exception catch (e) {
-        _logPresenceFailure(attempt, e);
-      }
-      if (attempt >= _maxAttempts) return;
-      await Future<void>.delayed(_retryDelay(attempt, retryAfterMs));
+      final failure = await _tryWritePresence(userId, attempt);
+      if (failure == null || attempt >= _maxAttempts) return;
+      await Future<void>.delayed(_retryDelay(attempt, failure.retryAfterMs));
     }
+  }
+
+  Future<({int? retryAfterMs})?> _tryWritePresence(
+    String userId,
+    int attempt,
+  ) async {
+    try {
+      await _copyPresence(userId);
+      return null;
+    } on MatrixException catch (e) {
+      _logPresenceFailure(attempt, e);
+      if (e.error == MatrixError.M_UNKNOWN_TOKEN) return null;
+      return (retryAfterMs: e.retryAfterMs);
+    } on Exception catch (e) {
+      _logPresenceFailure(attempt, e);
+      return (retryAfterMs: null);
+    }
+  }
+
+  Future<void> _copyPresence(String userId) async {
+    final current = await _client.getPresence(userId).timeout(_requestTimeout);
+    if (!_client.isLogged()) return;
+    await _client
+        .setPresence(
+          userId,
+          _client.ownPresenceType,
+          statusMsg: current.statusMsg,
+        )
+        .timeout(_requestTimeout);
+    _owesPresence = false;
   }
 
   void _logPresenceFailure(int attempt, Exception e) {
