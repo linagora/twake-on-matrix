@@ -156,16 +156,17 @@ class PollSourceImpl implements PollSource {
   }) async {
     final room = _client.getRoomById(poll.roomId);
     if (room == null || room.isAbandonedDMRoom) throw failure;
+    final txid = _client.generateUniqueTransactionId();
     var ended = false;
     String? eventId;
     // Offline, the vote stays pending like a typed text.
     final send = await room.startSend(() async {
       try {
-        return eventId = await room.sendEvent(content, type: type);
+        return eventId = await room.sendEvent(content, type: type, txid: txid);
       } finally {
         ended = true;
       }
-    });
+    }, txid: txid);
     unawaited(_logFailure(send.done, type));
     if (ended && eventId == null) throw failure;
   }
