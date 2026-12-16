@@ -8,10 +8,11 @@ class DeclineCallRingUseCase {
   final CallRepository _repository;
 
   Future<void> execute(CallRing ring) async {
-    await _repository.waitForRooms().catchError(
-      (_) {},
-      test: (error) => error is CallAccountDataNotLoadedException,
-    );
+    try {
+      await _repository.waitForRooms();
+    } on CallAccountDataNotLoadedException {
+      // ignore: empty_catches
+    }
     await _repository.declineRing(ring);
   }
 }
