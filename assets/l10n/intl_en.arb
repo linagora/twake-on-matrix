@@ -4586,8 +4586,28 @@
     "type": "text",
     "placeholders": {}
   },
-  "scheduledInEncryptedRoom": "Scheduled before this room was encrypted: these messages would be sent unencrypted.",
+  "scheduledInEncryptedRoom": "Scheduled before this room was encrypted: these messages would be sent unencrypted. Cancel them.",
   "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledChangeTime": "Change time",
+  "@scheduledChangeTime": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledSendNow": "Send now",
+  "@scheduledSendNow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledAlreadyGone": "This message was already sent or cancelled.",
+  "@scheduledAlreadyGone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledActionFailed": "The action failed, the message may already be sent.",
+  "@scheduledActionFailed": {
     "type": "text",
     "placeholders": {}
   },
