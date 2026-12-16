@@ -159,13 +159,13 @@ class DevicesSettingsController extends _$DevicesSettingsController {
     _transition(deleting: true);
     try {
       await deleteDevices.execute(deviceIds);
+      if (!ref.mounted) return;
+      _removeDevices(deviceIds);
     } on DeleteDevicesException catch (e, s) {
-      Logs().v('DevicesSettingsController::deleteDevices', e, s);
-      if (ref.mounted) _transition();
-      return;
+      Logs().w('DevicesSettingsController::deleteDevices', e, s);
+    } finally {
+      if (ref.mounted && state is DevicesSettingsDeletingDevices) _transition();
     }
-    if (!ref.mounted) return;
-    _removeDevices(deviceIds);
   }
 
   void _removeDevices(List<String> deviceIds) {
