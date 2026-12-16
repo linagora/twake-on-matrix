@@ -297,25 +297,31 @@ Future<void> _tryPushHelper(
   }
 
   if (CallEventTypes.isCallEvent(event.type)) {
-    final rings = CallRingNotification.ringsFromPush(
+    bool ringsHere() => CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
       lifecycle: WidgetsBinding.instance.lifecycleState,
     );
-    final ring = rings ? CallRingTracker.ringFor(event, client) : null;
+    final ring = ringsHere() ? CallRingTracker.ringFor(event, client) : null;
     if (!PlatformInfos.isAndroid || ring == null) {
       Logs().v('Push message is a call event. Do not display.');
       return;
     }
+    if (!await CallRingTracker.stillRings(event, client) || !ringsHere()) {
+      Logs().v('The call of the push rings no more here. Do not display.');
+      return;
+    }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
-    await CallRingNotification.show(
+    final shown = await CallRingNotification.show(
       flutterLocalNotificationsPlugin,
       ring,
       receiverId: client.userID!,
       l10n: l10n,
     );
-    await CallRingNotification.markNotified(
-      await SharedPreferences.getInstance(),
-    );
+    if (shown) {
+      await CallRingNotification.markNotified(
+        await SharedPreferences.getInstance(),
+      );
+    }
     return;
   }
 

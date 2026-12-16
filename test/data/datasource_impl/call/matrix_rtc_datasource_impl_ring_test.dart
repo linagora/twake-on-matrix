@@ -278,6 +278,24 @@ class _FakeClient extends Fake implements Client {
     ));
   }
 
+  EventContext context = EventContext(state: []);
+
+  Exception? contextFailure;
+
+  ({String roomId, String eventId, String? filter})? contextRequest;
+
+  @override
+  Future<EventContext> getEventContext(
+    String roomId,
+    String eventId, {
+    int? limit,
+    String? filter,
+  }) async {
+    contextRequest = (roomId: roomId, eventId: eventId, filter: filter);
+    if (contextFailure case final error?) throw error;
+    return context;
+  }
+
   void receive(_Incoming incoming) =>
       onTimelineEvent.add(incoming.toEvent(room));
 
@@ -1225,6 +1243,214 @@ void main() {
       final ring = _Ring()..extra = {'notification_type': 'notification'};
 
       expect(ringFor(ring), isNull);
+    });
+  });
+
+  group('CallRingTracker.stillRings, read from a push', () {
+    final at = DateTime.now();
+
+    Future<bool> stillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..extra = {
+              'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$call'},
+            })
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
+    Future<bool> legacyStillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..type = _legacyRingType)
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
+    MatrixEvent member(
+      _Who who, {
+      String id = r'$call',
+      bool left = false,
+      String application = 'm.call',
+      DateTime? sentAt,
+    }) => MatrixEvent(
+      type: _memberType,
+      content: left
+          ? {}
+          : {'application': application, 'device_id': who.device},
+      senderId: who.user,
+      stateKey: '_${who.user}_${who.device}_m.call',
+      eventId: id,
+      originServerTs: sentAt ?? at,
+    );
+
+    MatrixEvent decline(String sender, {String ringId = r'$ring'}) =>
+        MatrixEvent(
+          type: _declineType,
+          content: {
+            'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
+          },
+          senderId: sender,
+          eventId: r'$decline',
+          originServerTs: at,
+        );
+
+    test(
+      'asks the server for the call members and declines of the ring',
+      () async {
+        await stillRings();
+
+        expect(client.contextRequest?.roomId, _room.id);
+        expect(client.contextRequest?.eventId, r'$ring');
+        expect(client.contextRequest?.filter, contains(_memberType));
+        expect(client.contextRequest?.filter, contains(_declineType));
+        expect(client.contextRequest?.filter, contains(_stableDeclineType));
+      },
+    );
+
+    test('rings while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('does not ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings a legacy ring while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await legacyStillRings(), isTrue);
+    });
+
+    test('does not ring a legacy ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await legacyStillRings(), isFalse);
+    });
+
+    test(
+      'rings a legacy ring over a membership the caller left before it',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(
+              _alice,
+              id: r'$earlier',
+              left: true,
+              sentAt: at.subtract(const Duration(minutes: 10)),
+            ),
+          ],
+        );
+
+        expect(await legacyStillRings(), isTrue);
+      },
+    );
+
+    test('does not ring once answered on another device', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$answer'),
+        ],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings when another device is in another application', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$other', application: 'm.other'),
+        ],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test(
+      'rings when another device kept a membership without expiry over four hours',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(
+              _bobPhone,
+              id: r'$stale',
+              sentAt: at.subtract(const Duration(hours: 5)),
+            ),
+          ],
+        );
+
+        expect(await stillRings(), isTrue);
+      },
+    );
+
+    test(
+      'does not ring once answered on another device that left since',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+          eventsAfter: [
+            member(_bobPhone, id: r'$answer'),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+        );
+
+        expect(await stillRings(), isFalse);
+      },
+    );
+
+    test('does not ring once declined on another device', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings when someone else declined', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline('@carol:hs.test')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the account declined another ring', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user, ringId: r'$other')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the server gives no state', () async {
+      client.context = EventContext();
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the request fails', () async {
+      client.contextFailure = Exception('offline');
+
+      expect(await stillRings(), isTrue);
     });
   });
 
