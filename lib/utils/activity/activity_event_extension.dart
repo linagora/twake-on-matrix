@@ -1,10 +1,13 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/config/localizations/localization_service.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 
 extension ActivityEventExtension on Event {
-  /// The text a line of the Activity shows: without the quote of a reply nor
-  /// the marks of an edit.
-  String get activityText =>
-      calcUnlocalizedBody(hideReply: true, hideEdit: true);
+  /// The text a line of the Activity shows, as the chat list shows it.
+  String get activityText => calcLocalizedBodyFallbackRemoveBreakLine(
+    lookupL10n(LocalizationService.currentLocale.value),
+  );
 
   /// An event the server gave as it stores it, decrypted when it can be.
   Future<Event> decryptedBy(Client client) async {
