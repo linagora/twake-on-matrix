@@ -2,7 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/domain/assistant/usecases/send_assistant_answer_usecase.provider.dart';
 import 'package:twake_chat/pages/assistant/states/assistant_answer_state.dart';
-import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
+import 'package:twake_chat/providers/room_send_queue_service_provider.dart';
 
 part 'assistant_answer_controller.g.dart';
 
