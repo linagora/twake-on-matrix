@@ -120,6 +120,77 @@ void main() {
     expect(mention.threadTitle, startsWith('Lunch on Friday'));
   });
 
+  test('a call started that names the user reads as a call, not as its '
+      'event type', () async {
+    _server.notifications = [
+      _notification(
+        callNotificationEvent(
+          id: r'$call',
+          sender: _dan,
+          at: 9.utc,
+          mentioned: [threadOwner],
+        ),
+        _Seen.mention,
+      ),
+    ];
+
+    final mention = (await _repository.getMentions()).single;
+
+    expect(mention.quote, 'Dan Brown started a call');
+  });
+
+  test(
+    'a ring is not a mention: the chat list never shows it either',
+    () async {
+      _server.notifications = [
+        _notification(
+          callNotificationEvent(
+            id: r'$ring',
+            sender: _dan,
+            at: 9.utc,
+            ring: true,
+            mentioned: [threadOwner],
+          ),
+          _Seen.mention,
+        ),
+        _notification(
+          messageEvent((
+            id: r'$ask',
+            sender: _dan,
+            body: '@me can you check?',
+            at: 10.utc,
+          )),
+          _Seen.mention,
+        ),
+      ];
+
+      final mentions = await _repository.getMentions();
+
+      expect(mentions.map((m) => m.eventId), [r'$ask']);
+    },
+  );
+
+  test('a mention in a thread whose root is a video without a caption names '
+      'the video, not the type of its event', () async {
+    _server.answer(
+      ServerRoute.get('rooms/$teamRoomId/event/${lunchThread.rootEventId}'),
+      {
+        ...videoEvent((
+          id: lunchThread.rootEventId,
+          sender: _dan,
+          body: '',
+          at: 7.utc,
+        )),
+        'room_id': teamRoomId,
+      },
+    );
+    _server.notifications = [_threadMention()];
+
+    final mention = (await _repository.getMentions()).single;
+
+    expect(mention.threadTitle, '🎥 Dan Brown sent a video');
+  });
+
   test(
     'a notification the server did not highlight is not a mention',
     () async {
