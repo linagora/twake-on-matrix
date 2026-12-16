@@ -181,6 +181,20 @@ void _stateTests() {
     );
   });
 
+  testWidgets('carries the Do not disturb moon of the account', (tester) async {
+    await _pumpHeader(
+      tester,
+      const _Header(
+        presence: PersonPresence(status: PresenceStatus.doNotDisturb),
+      ),
+    );
+
+    expect(
+      find.byKey(const ValueKey('linagora-presence-moon')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('is not in the select mode app bar', (tester) async {
     await _pumpHeader(tester, const _Header(mode: SelectMode.select));
 

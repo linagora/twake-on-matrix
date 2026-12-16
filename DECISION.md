@@ -507,7 +507,8 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row.
+server for the presence of each row (an away person costs reads of the Do
+not disturb field, see D63).
 
 In a group, the avatar beside a message carries the dot of its author, from
 the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
@@ -1329,3 +1330,69 @@ the SDK picks the last event of a room by its type.
   forwarding to Saved messages copies it into the room. The two stay apart.
 - **Name**: « Saved messages » for now. It is close to Activity's « Saved »
   filter, which means something else; a better name is still open.
+
+## D63. Do not disturb is a moon in the presence badge (proposed 2026-12-14, following Twake Space Chat D650 and D792; completes D25)
+
+A person who muted all their notifications is shown with a moon instead of
+the amber away dot, on every avatar that carries the presence dot. The state
+is the profile field `app.twake.chat.do_not_disturb` (MSC4133, read with
+[`GET /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3profileuseridkeyname)),
+read only for a person whose presence is `unavailable`. An absent field
+(`M_NOT_FOUND`) or a server without profile fields (`M_UNRECOGNIZED`) shows
+plain away.
+
+- The moon is red, like the web client (`palette.error.main`), so the same
+  person has the same colour on both clients. It has the size and the ring of
+  the dot.
+- An away person costs one read when a presence arrives, then up to ten
+  rechecks while the person stays away (also when the field is set, so a
+  cleared field shows away again), because a profile field change is not
+  pushed by `/sync` and the web client writes the field after the presence.
+  The rechecks start 30 seconds apart and double up to 5 minutes, with jitter.
+  Each presence change from `/sync` forces a new read past the cache and
+  restarts the rechecks. A row that is gone stops reading.
+- A read that fails (rate limit, unknown token, timeout, network) keeps the
+  last known answer, so a shown moon stays. A rate limit
+  ([`M_LIMIT_EXCEEDED`](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting))
+  holds back every read of the field for its `retry_after_ms`, or 30 seconds
+  without it. The `Retry-After` header is not read: Matrix Dart SDK 13.0.0
+  builds the error from the response body only.
+- A read is shared by every row of the same person and its answer kept for
+  10 seconds, so rows that show up together cost one request per away person;
+  the rechecks and the forced reads come on top of it.
+- Muting all notifications on the phone publishes the state for each
+  account, not only from the settings switch: once the stored account data is
+  loaded and at each change of the push rules, the app reads its own field
+  and, when it differs from the rule, writes it
+  ([`PUT /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3profileuseridkeyname))
+  or deletes it
+  ([`DELETE /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#delete_matrixclientv3profileuseridkeyname)),
+  then sets the presence to `unavailable` or `online` with the status message
+  kept
+  ([`PUT /presence/{userId}/status`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3presenceuseridstatus)),
+  so readers find the field. An account muted before this update, or from
+  another client, so gets its moon.
+- While muted, each `/sync` asks for `unavailable`
+  ([`set_presence`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3sync)), unless the app asks for
+  `offline`.
+- When the own field cannot be read (rate limit, unknown token, timeout,
+  network), nothing is written. A server without profile fields
+  (`M_UNRECOGNIZED`) only gets the `unavailable` presence, and only when muted.
+  A failed field write is repaired at the next publish; a failed presence
+  write is tried up to three times with backoff (or after its
+  `retry_after_ms`), then again at the next publish while the app keeps
+  running (an owed write is lost at a restart). The writes of one
+  account, with the status message the app sends at launch, run one after the
+  other, so a publish cannot put an older status back.
+- A presence write refused with `M_UNKNOWN_TOKEN`, with or without
+  `soft_logout`, is not retried
+  ([soft logout](https://spec.matrix.org/v1.16/client-server-api/#soft-logout)).
+  One refused with `M_LIMIT_EXCEEDED` waits the server delay
+  ([rate limiting](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting)).
+  The Matrix SDK 13.0.0 drops the `Retry-After` header on its generated
+  calls and gives only the deprecated `retry_after_ms` body field
+  (`MatrixException.retryAfterMs`), so the app reads that field and the
+  header is waived. As a client policy, the app waits at most 30 seconds,
+  whatever the server asks, so one rate limit does not hold the other writes
+  of the account. These expected failures, and a lost connection, are logged
+  as warnings; any other first failure is logged as an error.

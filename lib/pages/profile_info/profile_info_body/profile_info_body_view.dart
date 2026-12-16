@@ -7,7 +7,6 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_hea
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
@@ -109,7 +108,7 @@ class ProfileInfoBodyView extends StatelessWidget {
             fontSize: ProfileInfoBodyViewStyle.avatarFontSize,
             presence: userId == null
                 ? null
-                : ref.watch(personPresenceProvider(userId)).value?.badge,
+                : ref.watch(personPresenceProvider(userId)).value,
           ),
         );
       },
