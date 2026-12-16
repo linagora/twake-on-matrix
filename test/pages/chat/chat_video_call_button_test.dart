@@ -245,7 +245,10 @@ void main() {
       await tester.tap(find.byTooltip('Start Call'));
       await tester.pumpAndSettle();
 
-      expect(tester.widget<CallScreen>(find.byType(CallScreen)).ring, isTrue);
+      expect(
+        tester.widget<CallScreen>(find.byType(CallScreen)).ring,
+        isNot(isFalse),
+      );
     });
 
     testWidgets('onLongPress_startWithoutRinging_opensACallThatDoesNotRing', (

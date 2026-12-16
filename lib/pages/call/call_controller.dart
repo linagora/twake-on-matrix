@@ -37,6 +37,7 @@ class CallController extends _$CallController {
   Future<void>? _cleanup;
   Future<void>? _joining;
   var _cancellation = CallCancellation();
+  var _ring = true;
   ({String roomId, CallCancellation cancellation})? _switch;
 
   bool get _isLeaveRequested => _cancellation.isCancelled;
@@ -98,12 +99,20 @@ class CallController extends _$CallController {
 
   bool isSwitchingTo(String roomId) => _switch?.roomId == roomId;
 
+  bool? ringOf(String roomId) => switch (state) {
+    CallConnecting(roomId: final current) ||
+    CallConnected(roomId: final current) ||
+    CallFailed(roomId: final current) when current == roomId => _ring,
+    _ => null,
+  };
+
   Future<void> _join(
     String roomId, {
     required bool isVideo,
     required bool ring,
   }) async {
     _start(roomId);
+    _ring = ring;
     try {
       final room = await _execute(roomId, isVideo: isVideo, ring: ring);
       if (ref.mounted) await _onJoined(roomId, room, isVideo: isVideo);

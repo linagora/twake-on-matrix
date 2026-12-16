@@ -21,7 +21,7 @@ class CallScreen extends ConsumerStatefulWidget {
     required this.roomId,
     required this.title,
     this.avatarUrl,
-    this.ring = true,
+    this.ring,
     super.key,
   });
 
@@ -29,14 +29,14 @@ class CallScreen extends ConsumerStatefulWidget {
   final String title;
   final Uri? avatarUrl;
 
-  final bool ring;
+  final bool? ring;
 
   static Future<void> open(
     BuildContext context, {
     required String roomId,
     required String title,
     Uri? avatarUrl,
-    bool ring = true,
+    bool? ring,
   }) => Navigator.of(context).push(
     route(
       context,
@@ -53,7 +53,7 @@ class CallScreen extends ConsumerStatefulWidget {
     required String roomId,
     required String title,
     Uri? avatarUrl,
-    bool ring = true,
+    bool? ring,
   }) {
     ProviderScope.containerOf(
       context,
@@ -79,9 +79,10 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   late final MiniCallController _mini;
   var _isClosing = false;
 
-  void _join() => unawaited(
-    _calls.switchTo(widget.roomId, isVideo: false, ring: widget.ring),
-  );
+  bool get _ring => widget.ring ?? _calls.ringOf(widget.roomId) ?? true;
+
+  void _join() =>
+      unawaited(_calls.switchTo(widget.roomId, isVideo: false, ring: _ring));
 
   void _minimize() =>
       _mini.minimizeOrLeave(roomId: widget.roomId, title: widget.title);
@@ -184,7 +185,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               roomId: widget.roomId,
               title: widget.title,
               avatarUrl: widget.avatarUrl,
-              ring: widget.ring,
+              ring: _ring,
               onJoin: _join,
             ),
             CallConnecting() => _CallMessage(

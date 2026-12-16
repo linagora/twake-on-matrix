@@ -53,7 +53,7 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
     }
   }
 
-  void _openCall({bool ring = true}) {
+  void _openCall({bool? ring}) {
     final room = widget.controller.room;
     if (room == null) return;
     unawaited(
@@ -79,7 +79,7 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
           PullDownMenuItem(
             title: l10n.startCall,
             icon: Icons.ring_volume_outlined,
-            onTap: _openCall,
+            onTap: () => _openCall(ring: true),
           ),
           PullDownMenuItem(
             title: l10n.startCallWithoutRinging,

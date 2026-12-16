@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> pumpScreen(WidgetTester tester, {bool ring = true}) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool? ring}) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -176,6 +176,37 @@ void main() {
     await settle(tester);
 
     expect(repository.calls, contains(startsWith('started $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('retry_afterReopeningACallWithoutRinging_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(
+      repository.calls.where((call) => call.startsWith('started $_roomId')),
+      hasLength(2),
+    );
     expect(repository.calls, isNot(contains(startsWith('ring'))));
   });
 
