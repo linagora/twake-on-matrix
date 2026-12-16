@@ -7,6 +7,7 @@ import 'package:twake_chat/config/first_column_inner_routes.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/clear_mute_end_usecase.provider.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
 import 'package:twake_chat/pages/chat_list/chat_custom_slidable_action.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
@@ -244,8 +245,10 @@ class ChatListController extends ConsumerState<ChatList>
     final newRuleState = pushRuleState;
     return _runOptimistic([
       for (final room in _selectedRooms)
-        if (room.pushRuleState != newRuleState)
-          room.pushRuleChange(newRuleState),
+        if (room.pushRuleState == newRuleState)
+          OptimisticChange.sendOnly(_clearMuteEnd(room))
+        else
+          _levelChange(room, newRuleState),
     ]);
   }
 
@@ -430,10 +433,19 @@ class ChatListController extends ConsumerState<ChatList>
       _runOptimistic([room.favouriteChange(!room.isFavourite)]);
 
   Future<void> toggleMuteRoom(Room room) => _runOptimistic([
-    room.pushRuleChange(
+    _levelChange(
+      room,
       room.isMuted ? PushRuleState.notify : PushRuleState.mentionsOnly,
     ),
   ]);
+
+  OptimisticChange _levelChange(Room room, PushRuleState state) =>
+      room.pushRuleChange(state).precededBy(_clearMuteEnd(room));
+
+  Future<void> Function() _clearMuteEnd(Room room) {
+    final clearMuteEnd = ref.read(clearMuteEndUseCaseProvider(room.client));
+    return () => clearMuteEnd.execute(room.id);
+  }
 
   List<ChatListSelectionActions> _getNavigationDestinations() {
     return [
