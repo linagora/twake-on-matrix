@@ -61,21 +61,23 @@ class MatrixOwnPresenceSource
   }
 
   Future<void> _publishDoNotDisturb() async {
-    final userId = _client.userID;
-    if (userId == null || !_client.isLogged()) return;
-    if (_client.globalPushRules == null) return;
+    final userId = _publishableUserId();
+    if (userId == null) return;
     final published = await _publishedField(userId);
     if (!_client.isLogged()) return;
     final isOn = _client.allPushNotificationsMuted;
     final presenceNeeded = _presenceNeeded(published, isOn: isOn);
-    if (_fieldDiffers(published, isOn: isOn)) {
-      final ruleChanged = await _writeFieldAndCheckRule(userId, isOn: isOn);
-      if (ruleChanged) {
-        _owesPresence = _owesPresence || presenceNeeded;
-        return _publishDoNotDisturb();
-      }
+    final differs = _fieldDiffers(published, isOn: isOn);
+    if (differs && await _writeFieldAndCheckRule(userId, isOn: isOn)) {
+      _owesPresence = _owesPresence || presenceNeeded;
+      return _publishDoNotDisturb();
     }
     if (presenceNeeded) await _writePresence(userId);
+  }
+
+  String? _publishableUserId() {
+    final ready = _client.isLogged() && _client.globalPushRules != null;
+    return ready ? _client.userID : null;
   }
 
   Future<bool> _writeFieldAndCheckRule(
