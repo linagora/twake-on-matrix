@@ -5,7 +5,9 @@ import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 /// All failures are `CallException`s.
 abstract class CallRepository {
-  /// Completes once the rooms of the account are loaded.
+  /// Completes once the rooms and the account data of the account are
+  /// loaded. Throws `CallAccountDataNotLoadedException` when the account
+  /// data cannot be read.
   Future<void> waitForRooms();
 
   CallRoomInfo getRoomInfo(CallRoom room);
