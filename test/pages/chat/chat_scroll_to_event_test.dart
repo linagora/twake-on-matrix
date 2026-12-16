@@ -10,6 +10,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -65,6 +66,9 @@ class _Room extends Room {
   final contextIds = <String>[];
 
   int window = _window;
+
+  @override
+  Future<void> setTyping(bool isTyping, {int? timeout}) async {}
 
   @override
   Future<void> setReadMarker(
@@ -386,5 +390,53 @@ void main() {
       tester.getTopLeft(row(target)).dy,
       inInclusiveRange(viewport.top, viewport.top + 40),
     );
+  });
+
+  group('sending from a scrolled-up position', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<({double before, double after, double bottom})> sendFromHistory(
+      WidgetTester tester, {
+      Event? editing,
+    }) async {
+      final controller = await openChat(tester);
+      final scroll = controller.scrollController;
+      scroll.jumpTo(scroll.position.minScrollExtent / 2);
+      await tester.pumpAndSettle();
+      final before = scroll.offset;
+      controller.editEventNotifier.value = editing;
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+
+      final sent = controller.send();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await sent;
+      final result = (
+        before: before,
+        after: scroll.offset,
+        bottom: scroll.position.maxScrollExtent,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
+      return result;
+    }
+
+    testWidgets('an edit keeps the position', (tester) async {
+      final scroll = await sendFromHistory(
+        tester,
+        editing: client.room.all[_messageCount - 20],
+      );
+
+      expect(scroll.before, isNot(scroll.bottom));
+      expect(scroll.after, scroll.before);
+    });
+
+    testWidgets('a new message goes to the bottom', (tester) async {
+      final scroll = await sendFromHistory(tester);
+
+      expect(scroll.after, scroll.bottom);
+    });
   });
 }
