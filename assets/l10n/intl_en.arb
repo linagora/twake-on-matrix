@@ -4737,5 +4737,34 @@
   "@notSentRefusedByServer": {
     "type": "text",
     "placeholders": {}
+  },
+  "callStartedBy": "{name} started a call",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "You started a call",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Ongoing",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Call ended",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Join",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
   }
 }

@@ -156,6 +156,14 @@ abstract final class EventTypeRules {
       group: EventVisibilityGroup.alwaysVisible,
       showInChatList: true,
     ),
+    RtcNotificationContent.eventType: EventTypeRule(
+      group: EventVisibilityGroup.alwaysVisible,
+      showInChatList: true,
+    ),
+    CallEventTypes.callNotify: EventTypeRule(
+      group: EventVisibilityGroup.alwaysVisible,
+      showInChatList: true,
+    ),
   };
 
   /// Returns the visibility group for [type], or [EventVisibilityGroup.unknown]

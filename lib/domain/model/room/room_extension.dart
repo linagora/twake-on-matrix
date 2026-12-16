@@ -87,7 +87,9 @@ extension RoomExtension on Room {
   }
 
   bool _isLastEventInRoomIsMessage() {
-    return EventTypeRules.messageContentTypes.contains(lastEvent?.type);
+    final type = lastEvent?.type;
+    return EventTypeRules.messageContentTypes.contains(type) ||
+        EventTypeRules.showInChatListTypes.contains(type);
   }
 
   bool get isMuted {

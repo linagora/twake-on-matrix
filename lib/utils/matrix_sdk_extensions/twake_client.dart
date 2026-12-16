@@ -168,11 +168,11 @@ class TwakeClient extends Client
       if (AppConfig.threadsEnabled) activityReactions.see(event, live: false);
     });
 
-    // The SDK adds call events after the given set: a call would mark the
-    // room unread.
     roomPreviewLastEvents
       ..removeWhere(CallEventTypes.isCallEvent)
       ..add(CallEventTypes.callLine)
+      ..add(RtcNotificationContent.eventType)
+      ..add(CallEventTypes.callNotify)
       ..addAll(PollEventTypes.starts);
   }
 

@@ -1266,3 +1266,27 @@ the devices of the users must handle what a feature sends. With threads, a
 device still on the older version would have had problems. Publish such a version
 at 100 %: a staged or phased rollout announces it to users the store does not
 offer it to yet.
+
+## D62. A call started without ringing reads « <name> started a call » (proposed by Johann, 2026-12-14; follows Twake Space Chat D921, completes D12 and D31)
+
+Twake Space Chat can start a call without ringing: it sends the MatrixRTC
+notification with `notification_type: "notification"` (the legacy
+`org.matrix.msc4075.call.notify` with `notify_type: "notify"`) instead of a
+ring. Twake Chat reads it as the web does:
+
+- **In the chat**: a call bubble « Bob started a call » (« You started a
+  call » for its caller). While someone is in the call it reads « Ongoing »
+  in green with a green « Join », which opens the call screen before the call
+  (D48); once nobody is in it, « Call ended » in grey. Only the newest call
+  notification of the chat can still go on.
+- **In the chat list**: the same words are the preview, and the room is
+  unread as after a message. It never counts as a missed call.
+- **A ring** still never shows (D12): it is told apart by its content, so it
+  is neither the preview nor makes the room unread; an unread message before
+  it keeps the room unread. With threads off, the app keeps no newest
+  message of its own: a ring as last event reads as no new message.
+
+Deviations from Twake Space Chat: in a channel the web keeps the root of the
+call thread (« Meeting started at 14:32 ») as the only card of the call;
+Twake Chat shows both. A ring now moves its chat to the top of the list, as
+the SDK picks the last event of a room by its type.

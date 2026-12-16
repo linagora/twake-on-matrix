@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:twake_chat/domain/exception/video_call/video_call_exception.dart';
-import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.provider.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
@@ -9,6 +8,7 @@ import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_controller.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_state.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_call_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -68,22 +68,20 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
       return const SizedBox.shrink();
     }
     final l10n = L10n.of(context)!;
-    if (tokenServiceUrl != null) {
-      if (room.canChangeStateEvent(CallEventTypes.callMember)) {
-        return TwakeIconButton(
-          icon: Icons.videocam_outlined,
-          tooltip: l10n.startCall,
-          onTap: () => unawaited(
-            CallScreen.open(
-              context,
-              roomId: room.id,
-              title: room.getLocalizedDisplayname(),
-              avatarUrl: room.avatar,
-            ),
+    if (room.canJoinInAppCall(tokenServiceUrl)) {
+      return TwakeIconButton(
+        icon: Icons.videocam_outlined,
+        tooltip: l10n.startCall,
+        onTap: () => unawaited(
+          CallScreen.open(
+            context,
+            roomId: room.id,
+            title: room.getLocalizedDisplayname(),
+            avatarUrl: room.avatar,
           ),
-          preferBelow: false,
-        );
-      }
+        ),
+        preferBelow: false,
+      );
     }
     // D15: a member who may not write the call membership keeps the Meet link.
     if (meetUrl == null) return const SizedBox.shrink();
