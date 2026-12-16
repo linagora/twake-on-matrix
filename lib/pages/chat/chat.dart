@@ -1,3 +1,4 @@
+import 'package:record/record.dart' show AudioRecorder;
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
@@ -3819,6 +3820,15 @@ class ChatController extends ConsumerState<Chat>
   void onLongPressAudioRecordInMobile() {
     handleLongPressAudioRecordInMobile(context: context);
   }
+
+  /// The tap-to-record path asks like the hold-to-record one on a phone.
+  @override
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) => PlatformInfos.isMobile
+      ? handleLongPressAudioRecordInMobile(context: context)
+      : super.ensureMicrophonePermission(context, recorder);
 
   /// Chat-scoped voice **recording** (mic) vs Matrix-scoped voice **playback**.
   ///

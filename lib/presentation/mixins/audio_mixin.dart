@@ -166,43 +166,55 @@ mixin AudioMixin {
     });
   }
 
+  /// Asks for the microphone before a tap-started recording. A screen that
+  /// has the mobile permission dialogs overrides it.
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) async {
+    if (await recorder.hasPermission()) return true;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context)!.microphonePermissionDeniedOnWeb),
+        ),
+      );
+    }
+    return false;
+  }
+
   Future<void> onTapRecorderWeb({required BuildContext context}) async {
-    if (!PlatformInfos.isDesktop) return;
     final recorder = _ensureAudioRecorder();
     try {
-      if (await recorder.hasPermission()) {
-        const encoder = AudioEncoder.wav;
+      if (!await ensureMicrophonePermission(context, recorder)) return;
+      // The hold-to-record path of a phone records AAC.
+      final encoder = PlatformInfos.isMobile
+          ? AudioEncoder.aacLc
+          : AudioEncoder.wav;
 
-        if (!await _isEncoderSupported(encoder)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(L10n.of(context)!.audioEncoderNotSupportedMessage),
-            ),
-          );
-          return;
-        }
-
-        const config = RecordConfig(encoder: encoder, numChannels: 1);
-        _autoStopped = false;
-
-        // Record to a temporary file, read back by [createMatrixAudioFileFromPath]
-        final directory = await getTemporaryDirectory();
-        final path =
-            '${directory.path}/voice_message_${DateTime.now().millisecondsSinceEpoch}.wav';
-        _recordedPath = path;
-        await recordFile(recorder, config, path);
-
-        recordDurationWebNotifier.value = 0;
-
-        _startTimerWeb();
-      } else {
+      if (!await _isEncoderSupported(encoder)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(L10n.of(context)!.microphonePermissionDeniedOnWeb),
+            content: Text(L10n.of(context)!.audioEncoderNotSupportedMessage),
           ),
         );
         return;
       }
+
+      final config = RecordConfig(encoder: encoder, numChannels: 1);
+      _autoStopped = false;
+
+      // Record to a temporary file, read back by [createMatrixAudioFileFromPath]
+      final directory = await getTemporaryDirectory();
+      final extension = encoder == AudioEncoder.wav ? 'wav' : 'm4a';
+      final path =
+          '${directory.path}/voice_message_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      _recordedPath = path;
+      await recordFile(recorder, config, path);
+
+      recordDurationWebNotifier.value = 0;
+
+      _startTimerWeb();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -278,10 +290,11 @@ mixin AudioMixin {
     final file = File(path);
     try {
       final formatDate = DateFormat("yyyy-MM-dd-HHmmss").format(DateTime.now());
+      final isWav = path.endsWith('.wav');
       return TwakeAudioFile(
-        name: 'voice_message_$formatDate.wav',
+        name: 'voice_message_$formatDate.${isWav ? 'wav' : 'm4a'}',
         bytes: await file.readAsBytes(),
-        mimeType: 'audio/wav',
+        mimeType: isWav ? 'audio/wav' : null,
         duration: duration.inMilliseconds,
       );
     } catch (e, stackTrace) {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -291,6 +292,8 @@ void main() {
     testWidgets('keeps Send and Delete on screen', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ChatInputRowSendBtn(

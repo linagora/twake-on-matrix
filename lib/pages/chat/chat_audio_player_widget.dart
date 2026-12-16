@@ -87,16 +87,25 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
                           children: [
-                            TwakeIconButton(
-                              size: 20,
-                              onTap: () async =>
-                                  _handlePlayOrPauseAudioPlayer(context),
-                              iconColor: LinagoraSysColors.material().primary,
-                              icon:
+                            Semantics(
+                              container: true,
+                              button: true,
+                              label:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
-                                  ? Icons.pause_outlined
-                                  : Icons.play_arrow,
+                                  ? L10n.of(context)!.pauseVoiceMessage
+                                  : L10n.of(context)!.playVoiceMessage,
+                              child: TwakeIconButton(
+                                size: 20,
+                                onTap: () async =>
+                                    _handlePlayOrPauseAudioPlayer(context),
+                                iconColor: LinagoraSysColors.material().primary,
+                                icon:
+                                    audioPlayer?.playing == true &&
+                                        audioPlayer?.isAtEndPosition == false
+                                    ? Icons.pause_outlined
+                                    : Icons.play_arrow,
+                              ),
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -110,22 +119,34 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                             const SizedBox(width: 8),
                             Row(
                               children: [
-                                InkWell(
-                                  onTap: () => _toggleSpeed(audioPlayer),
-                                  child: Center(
-                                    child: SvgPicture.asset(
-                                      _displayAudioSpeed(
-                                        audioPlayer?.speed ?? 1.0,
+                                Semantics(
+                                  container: true,
+                                  button: true,
+                                  label: L10n.of(context)!.playbackSpeed,
+                                  value: _speedLabel(audioPlayer?.speed ?? 1.0),
+                                  child: InkWell(
+                                    onTap: () => _toggleSpeed(audioPlayer),
+                                    child: Center(
+                                      child: SvgPicture.asset(
+                                        _displayAudioSpeed(
+                                          audioPlayer?.speed ?? 1.0,
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                TwakeIconButton(
-                                  onTap: () async => _handleCloseAudioPlayer(),
-                                  icon: Icons.close,
-                                  iconColor:
-                                      LinagoraRefColors.material().tertiary[30],
+                                Semantics(
+                                  container: true,
+                                  button: true,
+                                  label: L10n.of(context)!.closePlayer,
+                                  child: TwakeIconButton(
+                                    onTap: () async =>
+                                        _handleCloseAudioPlayer(),
+                                    icon: Icons.close,
+                                    iconColor: LinagoraRefColors.material()
+                                        .tertiary[30],
+                                  ),
                                 ),
                               ],
                             ),
@@ -250,6 +271,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       audioPlayer.play();
     }
   }
+
+  String _speedLabel(double speed) =>
+      '${speed == speed.roundToDouble() ? speed.round() : speed}x';
 
   String _displayAudioSpeed(double speed) {
     switch (speed) {

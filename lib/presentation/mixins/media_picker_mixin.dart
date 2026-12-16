@@ -396,7 +396,7 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
     }
   }
 
-  void handleLongPressAudioRecordInMobile({
+  Future<bool> handleLongPressAudioRecordInMobile({
     required BuildContext context,
   }) async {
     final currentPermissionMicro = await getCurrentMicroPermission(
@@ -405,7 +405,7 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
     );
     if (currentPermissionMicro == PermissionStatus.permanentlyDenied) {
       goToMicroSettings(context);
-      return;
     }
+    return currentPermissionMicro == PermissionStatus.granted;
   }
 }
