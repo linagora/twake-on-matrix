@@ -58,11 +58,11 @@ class CallController extends _$CallController {
     return const CallState.idle();
   }
 
-  Future<void> join(String roomId, {required bool isVideo}) {
+  Future<void> join(String roomId, {required bool isVideo, bool ring = true}) {
     if (state is CallConnecting || state is CallConnected) {
       return Future.value();
     }
-    final joining = _join(roomId, isVideo: isVideo);
+    final joining = _join(roomId, isVideo: isVideo, ring: ring);
     _joining = joining;
     return joining.whenComplete(() {
       if (identical(_joining, joining)) _joining = null;
@@ -73,7 +73,11 @@ class CallController extends _$CallController {
   /// cancelled, then joins [roomId]. Does nothing while already in [roomId]
   /// and not leaving it. A leave, a later switch or [leaveRoom] of [roomId]
   /// drops it while it waits.
-  Future<void> switchTo(String roomId, {required bool isVideo}) async {
+  Future<void> switchTo(
+    String roomId, {
+    required bool isVideo,
+    bool ring = true,
+  }) async {
     if (state
         case CallConnecting(roomId: final current) ||
             CallConnected(roomId: final current)
@@ -89,15 +93,19 @@ class CallController extends _$CallController {
     await joining;
     if (!ref.mounted || cancellation.isCancelled) return;
     _switch = null;
-    await join(roomId, isVideo: isVideo);
+    await join(roomId, isVideo: isVideo, ring: ring);
   }
 
   bool isSwitchingTo(String roomId) => _switch?.roomId == roomId;
 
-  Future<void> _join(String roomId, {required bool isVideo}) async {
+  Future<void> _join(
+    String roomId, {
+    required bool isVideo,
+    required bool ring,
+  }) async {
     _start(roomId);
     try {
-      final room = await _execute(roomId, isVideo: isVideo);
+      final room = await _execute(roomId, isVideo: isVideo, ring: ring);
       if (ref.mounted) await _onJoined(roomId, room, isVideo: isVideo);
     } catch (error, stackTrace) {
       _onJoinFailed(roomId, error, stackTrace);
@@ -112,7 +120,11 @@ class CallController extends _$CallController {
     _leaveCall = ref.read(leaveCallUseCaseProvider);
   }
 
-  Future<CallRoomInfo?> _execute(String roomId, {required bool isVideo}) async {
+  Future<CallRoomInfo?> _execute(
+    String roomId, {
+    required bool isVideo,
+    required bool ring,
+  }) async {
     final joinCall = ref.read(joinCallUseCaseProvider);
     final serviceUrl = ref
         .read(loginHomeserverSummaryProvider)
@@ -125,6 +137,7 @@ class CallController extends _$CallController {
       roomId: roomId,
       serviceUrl: serviceUrl,
       isVideo: isVideo,
+      ring: ring,
       cancellation: _cancellation,
     );
   }

@@ -52,6 +52,12 @@ class CallRepositoryImpl implements CallRepository {
       _rtc.sendRing(join, membershipEventId: membershipEventId);
 
   @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) => _rtc.sendCallStarted(join, membershipEventId: membershipEventId);
+
+  @override
   Stream<void> watchRingDeclined(CallRoom room) => _rtc.watchRingDeclined(room);
 
   @override

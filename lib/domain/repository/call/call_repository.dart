@@ -23,6 +23,11 @@ abstract class CallRepository {
 
   Future<void> sendRing(CallJoin join, {required String membershipEventId});
 
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  });
+
   /// Emits when someone else declines the last ring this device sent in
   /// [room].
   Stream<void> watchRingDeclined(CallRoom room);

@@ -32,6 +32,11 @@ abstract class MatrixRtcDatasource {
   /// joined with the membership [membershipEventId].
   Future<void> sendRing(CallJoin join, {required String membershipEventId});
 
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  });
+
   /// Emits when someone else declines the last ring this device sent in
   /// [room] (MSC4310).
   Stream<void> watchRingDeclined(CallRoom room);

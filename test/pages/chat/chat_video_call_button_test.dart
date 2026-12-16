@@ -238,6 +238,31 @@ void main() {
       );
     });
 
+    testWidgets('onTap_withATokenService_opensACallThatRings', (tester) async {
+      when(mockRoom.getLocalizedDisplayname()).thenReturn('Team');
+      await pumpButton(tester, withTokenService: true);
+
+      await tester.tap(find.byTooltip('Start Call'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<CallScreen>(find.byType(CallScreen)).ring, isTrue);
+    });
+
+    testWidgets('onLongPress_startWithoutRinging_opensACallThatDoesNotRing', (
+      tester,
+    ) async {
+      when(mockRoom.getLocalizedDisplayname()).thenReturn('Team');
+      await pumpButton(tester, withTokenService: true);
+
+      await tester.longPress(find.byType(TwakeIconButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Call'), findsOneWidget);
+      await tester.tap(find.text('Start without ringing'));
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<CallScreen>(find.byType(CallScreen)).ring, isFalse);
+    });
+
     testWidgets('build_withATokenServiceInAnEncryptedRoom_offersTheCall', (
       tester,
     ) async {

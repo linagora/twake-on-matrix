@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool ring = true}) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -59,8 +59,12 @@ void main() {
           supportedLocales: L10n.supportedLocales,
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  CallScreen.open(context, roomId: _roomId, title: 'Team'),
+              onPressed: () => CallScreen.open(
+                context,
+                roomId: _roomId,
+                title: 'Team',
+                ring: ring,
+              ),
               child: const Text('open'),
             ),
           ),
@@ -152,6 +156,27 @@ void main() {
 
     // Assert
     expect(repository.calls, contains('join $_roomId video=false'));
+  });
+
+  testWidgets('startCall_always_ringsTheOthers', (tester) async {
+    await pumpScreen(tester);
+
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
+  });
+
+  testWidgets('startCall_withoutRinging_saysSoAndRingsNobody', (tester) async {
+    await pumpScreen(tester, ring: false);
+
+    expect(find.text('Start without ringing'), findsOneWidget);
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('started $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
   });
 
   testWidgets('answer_whileACancelledJoinOfTheRoomEnds_staysOpenAndJoins', (

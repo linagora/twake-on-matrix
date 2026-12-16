@@ -132,6 +132,19 @@ class FakeCallRepository implements CallRepository {
   }
 
   @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) async {
+    calls.add(
+      'started ${join.room.id} video=${join.isVideo} '
+      'membership=$membershipEventId',
+    );
+    await ringGate?.future;
+    if (ringError case final error?) throw error;
+  }
+
+  @override
   Stream<void> watchRingDeclined(CallRoom room) => declines.stream;
 
   @override
