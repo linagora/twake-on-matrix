@@ -1022,12 +1022,8 @@ the internal track, and a promotion from that track can pick the nightly. Who
 promotes picks the build of the release tag by its version and build number.
 
 Every nightly that reaches a store gets its release note (D36).
-The `release_note` job of `release.yaml` posts it, without a review of each
-note, as soon as the store jobs end (updated by Clément, 2026-12-16). It posts
-as a Matrix account made for this room alone, never a person's: its token and
-the Anthropic key are secrets of the `prod` environment, which only tags
-reach. Posted by `@cguyon-bot` from Clément's Mac until then, a note could come
-twelve hours after its build: the Mac was asleep or offline.
+`@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
+note.
 
 ## D52. New chat finds people before they are typed in full (decided by Johann, 2026-12-03)
 
@@ -1416,3 +1412,14 @@ plain away.
 - No ring was sent, so the caller writes no call line (D31): no missed call,
   no « Call declined ».
 - Joining a call someone is already in sends nothing, rung or not.
+
+## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
+
+The `release_note` job of `release.yaml` posts the note of a nightly as soon as
+its store jobs end, without a review of each note, in place of `@cguyon-bot`
+on Clément's Mac. From the Mac, a note could come twelve hours after its build:
+the Mac was asleep or offline.
+
+It posts as a Matrix account made for this room alone, never a person's: its
+token and the Anthropic key are secrets of the `prod` environment, which only
+tags reach. The rest of D50 stands.

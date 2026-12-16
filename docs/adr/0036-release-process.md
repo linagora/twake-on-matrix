@@ -119,7 +119,7 @@ version). The version name is `X.Y.Z`.
   version and build number: the latest one may be a nightly.
 - A nightly that reached a store gets a release note like any other build (D36),
   started by the schedule or by hand. The `release_note` job of `release.yaml`
-  posts it, as a Matrix account made for that room alone.
+  posts it, as a Matrix account made for that room alone (D63).
 
 ## Consequences
 
