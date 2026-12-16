@@ -56,11 +56,13 @@ def stores_reached(jobs):
 
 
 def stamp(tag):
-    return int(tag.rpartition("-nightly.")[2])
+    found = re.search(r"-nightly\.(\d+)$", tag)
+    return int(found[1]) if found else None
 
 
 def is_base(run, tag):
-    return "-nightly." in run["tag"] and run["status"] == "completed" and stamp(run["tag"]) < stamp(tag)
+    older = stamp(run["tag"])
+    return run["status"] == "completed" and older is not None and older < stamp(tag)
 
 
 def bases(runs, jobs_of, tag, fallback):
@@ -129,6 +131,7 @@ def post(text, tag, send, stores=()):
         "body": text,
         "format": "org.matrix.custom.html",
         "formatted_body": to_html(text),
+        "m.mentions": {},
     }
     return send(txn, content)["event_id"]
 
@@ -193,6 +196,8 @@ def ask_claude(key, system, user):
          "messages": [{"role": "user", "content": user}]},
         {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
     )
+    if data.get("stop_reason") != "end_turn":
+        raise RuntimeError(f"claude stopped with {data.get('stop_reason')}")
     return "".join(b["text"] for b in data["content"] if b["type"] == "text")
 
 

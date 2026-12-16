@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -358,6 +359,47 @@ class BaseIsTheGreatestStampBelowTheTag(unittest.TestCase):
         runs = [run(2, self.N2), run(1, self.N1)]
         got = nn.bases(runs, self.jobs_of({2: IOS_OK, 1: IOS_OK}), self.N0, "v0")
         self.assertEqual(got, {"ios": "v0", "android": "v0"})
+
+
+class MalformedNightlyTagsAreSkipped(unittest.TestCase):
+    N0 = "v2.31.0-nightly.202612140100"
+    N1 = "v2.31.0-nightly.202612150100"
+    N2 = "v2.31.0-nightly.202612160100"
+
+    def test_a_branch_with_nightly_in_its_name_is_not_a_candidate_and_does_not_raise(self):
+        runs = [run(4, self.N2), run(3, "fix-nightly.notes"), run(2, "v1-nightly.abc"), run(1, self.N1)]
+        jobs = {3: IOS_OK, 2: IOS_OK, 1: IOS_OK}
+        got = nn.bases(runs, lambda i: jobs[i], self.N2, "v0")
+        self.assertEqual(got["ios"], self.N1)
+
+
+class PostCarriesNoMentions(unittest.TestCase):
+    def test_an_at_room_in_the_note_must_not_notify_the_room(self):
+        sent = []
+        nn.post("- thanks @room", "t", lambda txn, content: sent.append(content) or {"event_id": "$e"})
+        self.assertEqual(sent[0]["m.mentions"], {})
+
+
+class AskClaudeStopReason(unittest.TestCase):
+    def answer(self, stop_reason):
+        return {"stop_reason": stop_reason, "content": [{"type": "text", "text": "## note"}]}
+
+    def ask(self, stop_reason):
+        with mock.patch.object(nn, "call", return_value=self.answer(stop_reason)):
+            return nn.ask_claude("key", "system", "user")
+
+    def test_a_complete_answer_is_returned(self):
+        self.assertEqual(self.ask("end_turn"), "## note")
+
+    def test_an_answer_cut_at_max_tokens_is_refused(self):
+        with self.assertRaises(RuntimeError):
+            self.ask("max_tokens")
+
+    def test_any_other_stop_reason_is_refused(self):
+        for reason in ("refusal", "pause_turn", None):
+            with self.subTest(reason=reason):
+                with self.assertRaises(RuntimeError):
+                    self.ask(reason)
 
 
 class CurrentRunSelectedById(unittest.TestCase):
