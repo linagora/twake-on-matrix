@@ -122,6 +122,19 @@ class MessageReactionDialog extends ConsumerWidget {
                       isOwnMessage: event.isOwnMessage,
                       emojis: AppConfig.emojisDefault,
                       enableMoreEmojiWidget: true,
+                      moreEmojiWidget: Semantics(
+                        button: true,
+                        label: L10n.of(context)!.moreReactions,
+                        excludeSemantics: true,
+                        child: SizedBox.square(
+                          dimension: 48,
+                          child: Icon(
+                            Icons.expand_circle_down,
+                            size: 32,
+                            color: LinagoraRefColors.material().neutral[80],
+                          ),
+                        ),
+                      ),
                       onPickEmojiReactionAction: () {
                         displayEmojiPicker.value = true;
                       },
