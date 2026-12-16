@@ -6,6 +6,10 @@ import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 abstract class MatrixRtcDatasource {
+  /// Completes once the rooms are read from the database: a room absent
+  /// before is not necessarily absent.
+  Future<void> waitForRooms();
+
   CallRoomInfo getRoomInfo(CallRoom room);
 
   ({String? displayName, Uri? avatarUrl}) getMemberProfile(

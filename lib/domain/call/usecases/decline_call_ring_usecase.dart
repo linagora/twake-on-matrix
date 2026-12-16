@@ -6,5 +6,8 @@ class DeclineCallRingUseCase {
 
   final CallRepository _repository;
 
-  Future<void> execute(CallRing ring) => _repository.declineRing(ring);
+  Future<void> execute(CallRing ring) async {
+    await _repository.waitForRooms();
+    await _repository.declineRing(ring);
+  }
 }

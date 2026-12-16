@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
@@ -44,6 +46,30 @@ void main() {
       '@bob:server',
     ]);
     expect(contacts.first.value.displayName, 'Alice');
+  });
+
+  test('while the rooms are loading, members come only once they are '
+      'loaded', () async {
+    final roomsLoaded = Completer<void>();
+    when(client.roomsLoading).thenAnswer((_) => roomsLoaded.future);
+    // The rooms the database gives after the first frame.
+    when(
+      client.rooms,
+    ).thenAnswer((_) => roomsLoaded.isCompleted ? [room] : <Room>[]);
+    final members = [member('@alice:server')];
+    when(room.getParticipants()).thenReturn(members);
+
+    var done = false;
+    final fetching = datasource
+        .fetchRoomMembers(userId)
+        .whenComplete(() => done = true);
+    await pumpEventQueue();
+    expect(done, isFalse, reason: 'must wait for the rooms');
+
+    roomsLoaded.complete();
+    final contacts = await fetching;
+
+    expect(contacts.map((contact) => contact.matrixId), ['@alice:server']);
   });
 
   test('excludes the current user from the members', () async {

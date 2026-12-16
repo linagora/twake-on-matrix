@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/call/usecases/decline_call_ring_usecase.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
@@ -20,6 +22,19 @@ void main() {
 
     await DeclineCallRingUseCase(repository).execute(_ring);
 
+    expect(repository.calls, [r'decline $ring']);
+  });
+
+  test('a decline right after the app opens waits for the rooms, then '
+      'declines', () async {
+    final repository = FakeCallRepository()..roomsGate = Completer();
+
+    final declining = DeclineCallRingUseCase(repository).execute(_ring);
+    await pumpEventQueue();
+    expect(repository.calls, isEmpty, reason: 'the rooms are not read yet');
+
+    repository.roomsGate!.complete();
+    await declining;
     expect(repository.calls, [r'decline $ring']);
   });
 

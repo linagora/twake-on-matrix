@@ -82,6 +82,11 @@ class FakeCallRepository implements CallRepository {
   @override
   Stream<void> watchRoomEncrypted(CallRoom room) => encryptions.stream;
 
+  Completer<void>? roomsGate;
+
+  @override
+  Future<void> waitForRooms() async => await roomsGate?.future;
+
   @override
   CallRoomInfo getRoomInfo(CallRoom room) => roomInfo;
 

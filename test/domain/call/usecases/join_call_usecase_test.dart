@@ -28,6 +28,18 @@ void main() {
     expect(repository.calls, isEmpty);
   }
 
+  test('a join cancelled while the rooms load touches nothing', () async {
+    repository.roomsGate = Completer<void>();
+    final cancellation = CallCancellation();
+    final joining = join(cancellation: cancellation);
+    await pumpEventQueue();
+
+    cancellation.cancel();
+
+    expect(await joining, isNull);
+    expect(repository.calls, isEmpty);
+  });
+
   test('execute_inAVideoCall_prefersTheSpeaker', () async {
     // Act
     await join();
@@ -259,10 +271,7 @@ void main() {
 
     // Assert
     expect(room, isNull);
-    expect(repository.calls, [
-      'endStale !room',
-      'fetchServer !room https://rtc.test',
-    ]);
+    expect(repository.calls, isEmpty);
   });
 
   test('execute_whenCancelledWhileTheMediaConnects_disconnectsIt', () async {
