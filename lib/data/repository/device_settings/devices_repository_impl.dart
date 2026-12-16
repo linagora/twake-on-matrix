@@ -9,4 +9,12 @@ class DevicesRepositoryImpl implements DevicesRepository<Device> {
 
   @override
   Future<List<Device>> fetchDevices() => _datasource.fetchDevices();
+
+  @override
+  Future<void> renameDevice(String deviceId, String displayName) =>
+      _datasource.renameDevice(deviceId, displayName);
+
+  @override
+  Future<void> deleteDevices(List<String> deviceIds) =>
+      _datasource.deleteDevices(deviceIds);
 }
