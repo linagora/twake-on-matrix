@@ -36,7 +36,6 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
   }) async {
     try {
       final room = _roomOf(message);
-      // Offline, the copy would wait for the server while the original stays.
       if (_isOffline(room.client)) throw ThreadMessageNotSentException(room.id);
       final root = await _eventOrNull(room, threadRootId);
       final lastReplyId = root == null

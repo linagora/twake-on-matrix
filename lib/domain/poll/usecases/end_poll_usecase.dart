@@ -7,8 +7,8 @@ class EndPollUseCase {
 
   final PollSource _source;
 
-  Future<void> execute(PollRef pollRef, Poll poll) async {
-    if (!poll.canEnd) return;
-    await _source.end(pollRef);
+  Future<({Future<void> sent})> execute(PollRef pollRef, Poll poll) async {
+    if (!poll.canEnd) return (sent: Future<void>.value());
+    return _source.end(pollRef);
   }
 }
