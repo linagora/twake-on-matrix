@@ -55,17 +55,18 @@ def stores_reached(jobs):
     }
 
 
+def is_base(run, tag):
+    return "-nightly." in run["tag"] and run["tag"] != tag and run["status"] == "completed"
+
+
 def bases(runs, jobs_of, tag, fallback):
-    tags = [r["tag"] for r in runs]
-    older = runs[tags.index(tag):] if tag in tags else runs
+    newest = next((i for i, r in enumerate(runs) if r["tag"] == tag), 0)
     found = {}
-    for run in older:
-        if len(found) == len(STEPS):
-            break
-        if run["tag"] == tag or "-nightly." not in run["tag"] or run["status"] != "completed":
-            continue
+    for run in (r for r in runs[newest:] if is_base(r, tag)):
         for store in stores_reached(jobs_of(run["id"])):
             found.setdefault(store, run["tag"])
+        if len(found) == len(STEPS):
+            break
     return {store: found.get(store, fallback) for store in STEPS}
 
 
