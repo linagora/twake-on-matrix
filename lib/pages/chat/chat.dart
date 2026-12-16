@@ -2141,7 +2141,11 @@ class ChatController extends ConsumerState<Chat>
     final room = this.room;
     final text = sendController.text.trim();
     if (room == null || text.isEmpty) return;
-    if (schedulingNotifier.value || _isPickingScheduleTime) return;
+    if (schedulingNotifier.value ||
+        _isPickingScheduleTime ||
+        _acceptedSends.isNotEmpty) {
+      return;
+    }
     try {
       ref.read(scheduledTextPolicyProvider).check(text);
     } on ScheduledMessageException catch (error) {
@@ -2150,7 +2154,12 @@ class ChatController extends ConsumerState<Chat>
     }
     final replyEvent = replyEventNotifier.value;
     final sendAt = await _pickScheduleTime();
-    if (sendAt == null || !mounted || schedulingNotifier.value) return;
+    if (sendAt == null ||
+        !mounted ||
+        schedulingNotifier.value ||
+        _acceptedSends.isNotEmpty) {
+      return;
+    }
     if (!_isActiveAccount(room.client)) return;
     if (sendController.text.trim() != text ||
         replyEventNotifier.value != replyEvent ||

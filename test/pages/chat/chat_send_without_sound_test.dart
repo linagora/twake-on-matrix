@@ -197,6 +197,18 @@ class _PrefsStoreFailingFirstRemove extends InMemorySharedPreferencesStore {
   }
 }
 
+class _PrefsStoreGatedRemove extends InMemorySharedPreferencesStore {
+  _PrefsStoreGatedRemove() : super.empty();
+
+  final gate = Completer<void>();
+
+  @override
+  Future<bool> remove(String key) async {
+    await gate.future;
+    return super.remove(key);
+  }
+}
+
 class _CountingTmpPaths extends PathProviderPlatform {
   int asked = 0;
 
@@ -1356,6 +1368,31 @@ void main() {
       expect(chat(tester).sendController.text, isEmpty);
       expect(find.text('Message scheduled'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await leaveTheApp(tester);
+    });
+
+    testWidgets('a long press on Send while an ordinary send is still removing '
+        'the draft schedules nothing', (tester) async {
+      final store = _PrefsStoreGatedRemove();
+      SharedPreferencesStorePlatform.instance = store;
+      await openChat(tester);
+      await type(tester, 'hello');
+      await tester.pump(const Duration(seconds: 1));
+
+      final sending = chat(tester).send();
+      await tester.pump();
+      chat(tester).onSendMenuAction(SendMenuAction.scheduleMessage);
+      await tester.pumpAndSettle();
+
+      expect(find.text('OK'), findsNothing);
+      expect(scheduled.calls, isEmpty);
+
+      store.gate.complete();
+      await sending;
+      await settleSend(tester);
+
+      expect(scheduled.calls, isNot(contains('schedule hello null')));
+      expect(client.sentContents, hasLength(1));
       await leaveTheApp(tester);
     });
 
