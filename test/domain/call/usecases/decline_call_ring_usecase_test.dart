@@ -38,6 +38,21 @@ void main() {
     expect(repository.calls, [r'decline $ring']);
   });
 
+  test(
+    'the account data that cannot be read does not stop a decline',
+    () async {
+      final repository = FakeCallRepository()..roomsGate = Completer();
+
+      final declining = DeclineCallRingUseCase(repository).execute(_ring);
+      repository.roomsGate!.completeError(
+        const CallAccountDataNotLoadedException(),
+      );
+      await declining;
+
+      expect(repository.calls, [r'decline $ring']);
+    },
+  );
+
   test('a decline that fails is told to the caller of the use case', () async {
     final repository = FakeCallRepository()
       ..declineError = const CallMembershipFailedException();
