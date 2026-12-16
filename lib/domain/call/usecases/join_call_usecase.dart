@@ -122,7 +122,6 @@ class JoinCallUseCase {
     }
   }
 
-  /// A ring that cannot be sent leaves the call going. The data layer logs it.
   Future<void> _notify(
     CallJoin join,
     String membershipEventId, {
@@ -138,7 +137,7 @@ class JoinCallUseCase {
         );
       }
     } on Exception {
-      // Only the ring is lost.
+      return;
     }
   }
 }

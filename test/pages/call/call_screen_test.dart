@@ -210,6 +210,35 @@ void main() {
     expect(repository.calls, isNot(contains(startsWith('ring'))));
   });
 
+  testWidgets('tap_afterClosingAFailedCallWithoutRinging_ringsAgain', (
+    tester,
+  ) async {
+    // Arrange
+    repository.fetchError = const CallTokenFailedException();
+    await pumpScreen(tester, ring: false);
+    await tester.tap(find.byKey(const Key('call-start')));
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    repository.fetchError = null;
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
+  });
+
   testWidgets('answer_whileACancelledJoinOfTheRoomEnds_staysOpenAndJoins', (
     tester,
   ) async {

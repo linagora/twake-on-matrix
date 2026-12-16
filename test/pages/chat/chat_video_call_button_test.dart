@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:get_it/get_it.dart';
 import 'package:matrix/matrix.dart';
@@ -18,11 +19,13 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_button.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
+import '../../domain/call/fake_call_repository.dart';
 import 'chat_video_call_button_test.mocks.dart';
 
 class _FakeChatController extends Fake implements ChatController {
@@ -48,6 +51,7 @@ void main() {
   late MockStartVideoCallUseCase mockUseCase;
   late MockClient mockClient;
   late MockRoom mockRoom;
+  late FakeCallRepository repository;
 
   const testRoomId = '!room:example.com';
 
@@ -119,6 +123,8 @@ void main() {
         startVideoCallUseCaseProvider(
           mockClient,
         ).overrideWithValue(mockUseCase),
+        callRepositoryProvider.overrideWithValue(repository),
+        activeMatrixClientProvider.overrideWithValue(null),
       ],
     );
     container
@@ -134,9 +140,18 @@ void main() {
     return container;
   }
 
+  Future<void> startTheCall(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('call-start')));
+    for (var i = 0; i < 2; i++) {
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+  }
+
   setUp(() {
     GetIt.instance.registerSingleton(ResponsiveUtils());
     mockUseCase = MockStartVideoCallUseCase();
+    repository = FakeCallRepository();
     mockClient = MockClient();
     mockRoom = MockRoom();
     when(mockRoom.client).thenReturn(mockClient);
@@ -244,11 +259,10 @@ void main() {
 
       await tester.tap(find.byTooltip('Start Call'));
       await tester.pumpAndSettle();
+      await startTheCall(tester);
 
-      expect(
-        tester.widget<CallScreen>(find.byType(CallScreen)).ring,
-        isNot(isFalse),
-      );
+      expect(repository.calls, contains(startsWith('ring $testRoomId')));
+      expect(repository.calls, isNot(contains(startsWith('started'))));
     });
 
     testWidgets('onLongPress_startWithoutRinging_opensACallThatDoesNotRing', (
@@ -262,8 +276,10 @@ void main() {
       expect(find.text('Start Call'), findsOneWidget);
       await tester.tap(find.text('Start without ringing'));
       await tester.pumpAndSettle();
+      await startTheCall(tester);
 
-      expect(tester.widget<CallScreen>(find.byType(CallScreen)).ring, isFalse);
+      expect(repository.calls, contains(startsWith('started $testRoomId')));
+      expect(repository.calls, isNot(contains(startsWith('ring'))));
     });
 
     testWidgets('build_withATokenServiceInAnEncryptedRoom_offersTheCall', (

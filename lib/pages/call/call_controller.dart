@@ -293,6 +293,7 @@ class CallController extends _$CallController {
 
   /// Leaves only if the call of this device is in [roomId].
   Future<void> leaveRoom(String roomId) async {
+    _ring = true;
     if (_switch case (
       roomId: final waiting,
       :final cancellation,
