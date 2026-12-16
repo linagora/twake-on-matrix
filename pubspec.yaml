@@ -116,7 +116,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: 825090b0246c96c5144ad5698cb8d31ee4499204
+      ref: 1056da1c7672dc9bcc3de428704782e1d962527d
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -299,11 +299,10 @@ dependency_overrides:
       # HTTPS so CI runners work without an SSH key (public repo)
       url: https://github.com/zhouzhuo810/keyboard_shortcuts.git
       ref: master
-  # TODO: Remove with the ref in dependencies once linagora-design-flutter#158 (Do not disturb moon) is merged and the ref is back on a release tag
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: 825090b0246c96c5144ad5698cb8d31ee4499204
+      ref: 1056da1c7672dc9bcc3de428704782e1d962527d
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:
