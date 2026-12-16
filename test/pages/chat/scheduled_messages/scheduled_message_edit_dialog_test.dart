@@ -75,6 +75,30 @@ void _lateAnswerTests() {
   });
 }
 
+void _typingWhileSavingTests() {
+  testWidgets('the text cannot change while Save runs', (tester) async {
+    final answer = Completer<String?>();
+    await _pumpApp(
+      tester,
+      Scaffold(
+        body: ScheduledMessageEditDialog(
+          initialText: 'later',
+          onSave: (_) => answer.future,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+    answer.complete('failed');
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
+  });
+}
+
 void _throwingSaveTests() {
   testWidgets('Save that throws surfaces the error and unlocks the dialog', (
     tester,
@@ -165,5 +189,6 @@ void main() {
   _frameTests();
   _blankTextTests();
   _lateAnswerTests();
+  _typingWhileSavingTests();
   _throwingSaveTests();
 }

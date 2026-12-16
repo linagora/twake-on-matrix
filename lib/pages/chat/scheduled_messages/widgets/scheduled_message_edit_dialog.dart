@@ -83,6 +83,7 @@ class _ScheduledMessageEditDialogState
   Widget _field(LinagoraSysColors colors) => TextField(
     controller: _text,
     autofocus: true,
+    readOnly: _isSaving,
     minLines: 1,
     maxLines: 8,
     decoration: InputDecoration(
