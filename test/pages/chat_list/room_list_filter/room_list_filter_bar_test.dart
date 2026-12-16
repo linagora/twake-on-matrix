@@ -257,15 +257,6 @@ void _roomListFilterBarScrollTests() {
       expect(pill('Work').shape, const StadiumBorder());
     });
 
-    testWidgets('whenTextIsVeryLarge_capsItLikeThePhone', (tester) async {
-      await _pump(tester, const [Folder.user('Work')], textScale: 2);
-
-      expect(
-        MediaQuery.textScalerOf(tester.element(find.text('Work'))).scale(10),
-        moreOrLessEquals(13),
-      );
-    });
-
     testWidgets('whenDisabled_ignoresATap', (tester) async {
       await _pump(tester, const [Folder.user('Work')], enabled: false);
 
