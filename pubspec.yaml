@@ -116,7 +116,7 @@ dependencies:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: 44e12010f896e678ee451d33f28d8c74e8e047c7
+      ref: 825090b0246c96c5144ad5698cb8d31ee4499204
   linkfy_text:
     git:
       # HTTPS so CI runners work without an SSH key (public repo)
@@ -303,7 +303,7 @@ dependency_overrides:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: 44e12010f896e678ee451d33f28d8c74e8e047c7
+      ref: 825090b0246c96c5144ad5698cb8d31ee4499204
   # Force HTTPS for transitive deps pulled via SSH by flutter_matrix_html
   linkfy_text:
     git:
