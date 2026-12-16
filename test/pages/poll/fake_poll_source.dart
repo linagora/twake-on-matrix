@@ -10,22 +10,31 @@ class FakePollSource implements PollSource {
   var ends = 0;
   Object? failure;
   Completer<void>? gate;
+  final answers = <Completer<void>>[];
 
   @override
   Stream<PollSnapshot> watchPoll(PollRef poll) => snapshots.stream;
 
   @override
-  Future<void> vote(PollRef poll, List<String> optionIds) async {
+  Future<({Future<void> sent})> vote(
+    PollRef poll,
+    List<String> optionIds,
+  ) async {
     final error = failure;
     if (error != null) throw error;
     votes.add(optionIds);
     await gate?.future;
+    return (sent: _answer());
   }
 
   @override
-  Future<void> end(PollRef poll) async {
+  Future<({Future<void> sent})> end(PollRef poll) async {
     final error = failure;
     if (error != null) throw error;
     ends++;
+    return (sent: _answer());
   }
+
+  Future<void> _answer() =>
+      answers.isEmpty ? Future<void>.value() : answers.removeAt(0).future;
 }

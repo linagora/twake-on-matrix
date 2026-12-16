@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
@@ -13,6 +14,12 @@ abstract interface class TransactionIdsOfThisRun {
 extension ClientPendingSendsExtension on Client {
   /// Marks a send that only makes sense within the run that started it.
   static const String notResentTxidPrefix = 'not-resent-';
+
+  static const Set<String> _resentTypes = {
+    EventTypes.Message,
+    ...PollEventTypes.responses,
+    ...PollEventTypes.ends,
+  };
 
   static const Set<String> _files = {
     MessageTypes.Image,
@@ -131,7 +138,7 @@ extension ClientPendingSendsExtension on Client {
       event.status.isSending && !room.sendingQueueEventsByTxId.contains(txid);
 
   bool _isResendable(Event event) =>
-      event.type == EventTypes.Message && !_needsUpload(event);
+      _resentTypes.contains(event.type) && !_needsUpload(event);
 
   // A caption edit or an uploaded file (a forward) has nothing to upload.
   bool _needsUpload(Event event) =>

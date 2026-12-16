@@ -175,7 +175,6 @@ extension RoomLocalEcho on Room {
   /// Starts [send] and completes once the SDK shows its message in the
   /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
   /// it waits for the server, and the next message must not wait with it.
-  /// With [txid], only the echo of that transaction counts.
   Future<({Future<T> done})> startSend<T>(
     Future<T> Function() send, {
     String? txid,

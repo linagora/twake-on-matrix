@@ -133,22 +133,23 @@ class PollSourceImpl implements PollSource {
   }
 
   @override
-  Future<void> vote(PollRef poll, List<String> optionIds) => _send(
-    poll,
-    _writer.response(poll.pollEventId, optionIds),
-    type: PollEventContent.responseType,
-    failure: PollVoteFailed(poll),
-  );
+  Future<({Future<void> sent})> vote(PollRef poll, List<String> optionIds) =>
+      _send(
+        poll,
+        _writer.response(poll.pollEventId, optionIds),
+        type: PollEventContent.responseType,
+        failure: PollVoteFailed(poll),
+      );
 
   @override
-  Future<void> end(PollRef poll) => _send(
+  Future<({Future<void> sent})> end(PollRef poll) => _send(
     poll,
     _writer.end(poll.pollEventId),
     type: PollEventContent.endType,
     failure: PollEndFailed(poll),
   );
 
-  Future<void> _send(
+  Future<({Future<void> sent})> _send(
     PollRef poll,
     Map<String, Object?> content, {
     required String type,
@@ -157,28 +158,25 @@ class PollSourceImpl implements PollSource {
     final room = _client.getRoomById(poll.roomId);
     if (room == null || room.isAbandonedDMRoom) throw failure;
     final txid = _client.generateUniqueTransactionId();
-    var ended = false;
-    String? eventId;
-    // Offline, the vote stays pending like a typed text.
-    final send = await room.startSend(() async {
-      try {
-        return eventId = await room.sendEvent(content, type: type, txid: txid);
-      } finally {
-        ended = true;
-      }
-    }, txid: txid);
-    unawaited(_logFailure(send.done, type));
-    if (ended && eventId == null) throw failure;
+    final send = await room.startSend(
+      () => room.sendEvent(content, type: type, txid: txid),
+      txid: txid,
+    );
+    return (sent: _sentOrThrow(send.done, type, failure));
   }
 
-  Future<void> _logFailure(Future<String?> done, String type) async {
+  Future<void> _sentOrThrow(
+    Future<String?> done,
+    String type,
+    PollException failure,
+  ) async {
     try {
-      if (await done == null) {
-        Logs().w('PollSourceImpl::_send() $type: not sent');
-      }
+      if (await done != null) return;
+      Logs().w('PollSourceImpl::_send() $type: not sent');
     } on Exception catch (e, s) {
       Logs().e('PollSourceImpl::_send() $type failed', e, s);
     }
+    throw failure;
   }
 
   bool _applyLive(PollRelatedEvents related, PollRef poll, Event event) {

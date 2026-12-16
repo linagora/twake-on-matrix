@@ -7,6 +7,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
@@ -114,6 +115,28 @@ void main() {
         txid: 'first',
       ),
     ).called(1);
+  });
+
+  test('should send a pending poll vote and end again, with their type and '
+      'transaction id', () async {
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('end', type: PollEventTypes.end),
+        stored('vote', type: PollEventTypes.response),
+      ],
+    );
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    expect(sentTxids, equals(['vote', 'end']));
+    verify(
+      room.sendEvent(any, type: PollEventTypes.response, txid: 'vote'),
+    ).called(1);
+    verify(
+      room.sendEvent(any, type: PollEventTypes.end, txid: 'end'),
+    ).called(1);
+    verifyNever(client.handleSync(any));
   });
 
   test('should send a pending text again when the clock went back since '
