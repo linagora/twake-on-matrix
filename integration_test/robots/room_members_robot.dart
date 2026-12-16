@@ -102,8 +102,10 @@ class RoomMembersRobot extends CoreRobot {
   Future<void> expectRoleOnPage(Type page, String matrixId, String role) =>
       $.waitUntilVisible(_row(page, matrixId).$(role), timeout: _serverTimeout);
 
-  Future<void> expectNotOnPage(Type page, String matrixId) =>
-      waitUntilAbsent($, _row(page, matrixId), timeout: _serverTimeout);
+  Future<void> expectNotOnPage(Type page, String matrixId) async {
+    await $.waitUntilVisible($(page));
+    await waitUntilAbsent($, _row(page, matrixId), timeout: _serverTimeout);
+  }
 
   /// Opens the quick role picker from the role shown on the member's row.
   Future<void> pickRoleQuickly(
