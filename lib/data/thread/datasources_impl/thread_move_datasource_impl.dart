@@ -4,7 +4,7 @@ import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
-import 'package:twake_chat/utils/offline_failure.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 
 class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
@@ -77,13 +77,10 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
     }
   }
 
-  bool _isOffline(Client client) {
-    final sync = client.onSyncStatus.value;
-    final error = sync?.error?.exception;
-    return sync?.status == SyncStatus.error &&
-        error != null &&
-        isOfflineFailure(error);
-  }
+  bool _isOffline(Client client) => switch (client) {
+    LastSyncOutcome(:final lastSyncFailedOffline) => lastSyncFailedOffline,
+    _ => false,
+  };
 
   Room _roomOf(MovableMessage message) {
     final room = _client?.getRoomById(message.roomId);

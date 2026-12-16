@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
@@ -9,6 +7,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_exte
 import 'package:twake_chat/data/thread/datasources_impl/thread_move_datasource_impl.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 
 import 'thread_move_datasource_impl_test.mocks.dart';
 
@@ -31,7 +30,7 @@ void main() {
     traits: {},
   );
 
-  late MockClient client;
+  late _Client client;
   late MockRoom room;
   late MockDatabaseApi database;
   late ThreadMoveDatasourceImpl datasource;
@@ -63,7 +62,7 @@ void main() {
   ).thenAnswer((_) async => eventId);
 
   setUp(() {
-    client = MockClient();
+    client = _Client();
     room = MockRoom();
     database = MockDatabaseApi();
     when(room.id).thenReturn(roomId);
@@ -71,7 +70,6 @@ void main() {
     when(client.database).thenReturn(database);
     when(client.generateUniqueTransactionId()).thenReturn(generatedTxid);
     when(client.onCancelSendEvent).thenReturn(CachedStreamController());
-    when(client.onSyncStatus).thenReturn(CachedStreamController());
     when(client.getRoomById(roomId)).thenReturn(room);
     datasource = ThreadMoveDatasourceImpl(client);
   });
@@ -177,18 +175,7 @@ void main() {
     test(
       'sendCopyToThread_whenTheServerCannotBeReached_failsWithoutSending',
       () async {
-        when(client.onSyncStatus).thenReturn(
-          CachedStreamController(
-            SyncStatusUpdate(
-              SyncStatus.error,
-              error: SdkError(
-                exception: SyncConnectionException(
-                  const SocketException('Network is unreachable'),
-                ),
-              ),
-            ),
-          ),
-        );
+        client.lastSyncFailedOffline = true;
         givenEvent(eventOf(rootId));
         givenSendReturns(r'$copy');
 
@@ -202,38 +189,6 @@ void main() {
             txid: anyNamed('txid'),
             threadRootEventId: anyNamed('threadRootEventId'),
             threadLastEventId: anyNamed('threadLastEventId'),
-          ),
-        );
-      },
-    );
-
-    test(
-      'sendCopyToThread_whenTheLastSyncFailedOnTheServer_stillSends',
-      () async {
-        when(client.onSyncStatus).thenReturn(
-          CachedStreamController(
-            SyncStatusUpdate(
-              SyncStatus.error,
-              error: SdkError(
-                exception: MatrixException.fromJson({
-                  'errcode': 'M_UNKNOWN',
-                  'error': 'boom',
-                }),
-              ),
-            ),
-          ),
-        );
-        givenEvent(eventOf(rootId));
-        givenSendReturns(r'$copy');
-
-        await send({'msgtype': 'm.text', 'body': 'hi'});
-
-        verify(
-          room.sendEvent(
-            any,
-            txid: txid,
-            threadRootEventId: rootId,
-            threadLastEventId: rootId,
           ),
         );
       },
@@ -416,4 +371,9 @@ void main() {
       ),
     ).called(1);
   });
+}
+
+class _Client extends MockClient implements LastSyncOutcome {
+  @override
+  bool lastSyncFailedOffline = false;
 }

@@ -66,10 +66,12 @@ class _Harness {
     when(client.onHistoryEvent).thenReturn(history);
     when(room.onSessionKeyReceived).thenReturn(keys);
     when(client.onSync).thenReturn(syncs);
+    when(client.generateUniqueTransactionId()).thenReturn(txid);
     answerRelations(const []);
     answerRelations(const [], relType: RelationshipTypes.edit);
   }
 
+  static const txid = 'txn1';
   final room = MockRoom();
   final client = MockClient();
   final timeline = CachedStreamController<Event>();
@@ -103,8 +105,17 @@ class _Harness {
   }
 
   void answerSend(Future<String?> Function() send) => when(
-    room.sendEvent(any, type: anyNamed('type')),
+    room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
   ).thenAnswer((_) => send());
+
+  void showEcho(String txid) => timeline.add(
+    Event.fromMatrixEvent(
+      fixtures.response(txid, PollEventFixtures.bob, ['pizza'], 1)
+        ..unsigned = {'transaction_id': txid},
+      room,
+      status: EventStatus.sending,
+    ),
+  );
 
   void answerPage(
     String? from,
@@ -139,6 +150,8 @@ void main() {
   test('neither votes nor ends once the peer left the chat', _peerGone);
   test('a vote returns once shown, offline too', _voteShownOffline);
   test('an end returns once shown, offline too', _endShownOffline);
+  test('a vote still fails when another echo shows', _voteFailsAfterOtherEcho);
+  test('an end still fails when another echo shows', _endFailsAfterOtherEcho);
   test('drops a vote redacted while watched', _liveRedaction);
   test('ignores a vote already redacted', _loadedRedaction);
   test('counts an encrypted vote once its key arrives', _lateKey);
@@ -266,7 +279,7 @@ Future<void> _expectSent(
   final h = _Harness();
   h.answerSend(() async => r'$sent');
   await send(h.source);
-  verify(h.room.sendEvent(content, type: type)).called(1);
+  verify(h.room.sendEvent(content, type: type, txid: _Harness.txid)).called(1);
 }
 
 Future<void> _sendFails() async {
@@ -292,7 +305,9 @@ Future<void> _peerGone() async {
     throwsA(isA<PollVoteFailed>()),
   );
   await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
-  verifyNever(h.room.sendEvent(any, type: anyNamed('type')));
+  verifyNever(
+    h.room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
+  );
 }
 
 Future<void> _voteShownOffline() =>
@@ -305,14 +320,32 @@ Future<void> _returnsOnceShown(
   Future<void> Function(PollSourceImpl source) send,
 ) async {
   final h = _Harness();
-  final echo = h.fixtures.response('txn1', PollEventFixtures.bob, ['pizza'], 1);
   h.answerSend(() {
-    h.timeline.add(
-      Event.fromMatrixEvent(echo, h.room, status: EventStatus.sending),
-    );
+    h.showEcho(_Harness.txid);
     return Completer<String?>().future;
   });
   await send(h.source).timeout(const Duration(seconds: 1));
+}
+
+Future<void> _voteFailsAfterOtherEcho() => _failsAfterOtherEcho(
+  (source) => source.vote(_poll, ['pizza']),
+  isA<PollVoteFailed>(),
+);
+
+Future<void> _endFailsAfterOtherEcho() =>
+    _failsAfterOtherEcho((source) => source.end(_poll), isA<PollEndFailed>());
+
+Future<void> _failsAfterOtherEcho(
+  Future<void> Function(PollSourceImpl source) send,
+  Matcher failure,
+) async {
+  final h = _Harness();
+  h.answerSend(() async {
+    h.showEcho('a-text-sent-before');
+    await pumpEventQueue();
+    throw Exception('refused');
+  });
+  await expectLater(send(h.source), throwsA(failure));
 }
 
 Future<void> _liveRedaction() async {
