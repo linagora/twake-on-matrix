@@ -9,6 +9,7 @@ import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/domain/model/search/recent_chat_model.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stories_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/markdown_fix.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:html_unescape/html_unescape.dart';
 import 'package:matrix/matrix.dart';
@@ -35,11 +36,16 @@ extension RoomExtension on Room {
   Map<String, MatrixFile> get sendingFilePlaceholders =>
       _globalSendingFilePlaceholders;
   RecentChatSearchModel toRecentChatSearchModel(
-    MatrixLocalizations matrixLocalizations,
-  ) {
+    MatrixLocalizations matrixLocalizations, {
+    String? savedMessagesName,
+  }) {
     return RecentChatSearchModel(
       id,
-      displayName: getLocalizedDisplayname(matrixLocalizations),
+      displayName:
+          savedMessagesName != null &&
+              isSavedMessagesRoom(client.savedMessagesRoomId)
+          ? savedMessagesName
+          : getLocalizedDisplayname(matrixLocalizations),
       roomSummary: summary,
       directChatMatrixID: directChatMatrixID,
     );

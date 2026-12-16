@@ -4738,6 +4738,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callStartedBy": "{name} started a call",
   "@callStartedBy": {
     "type": "text",

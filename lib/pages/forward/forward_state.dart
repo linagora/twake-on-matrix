@@ -12,5 +12,6 @@ sealed class ForwardState with _$ForwardState {
     required int successCount,
     required int partialCount,
     required int totalCount,
+    @Default(<String>[]) List<String> roomIds,
   }) = ForwardDone;
 }

@@ -4,6 +4,8 @@ import 'dart:async';
 
 import 'package:collection/collection.dart';
 import 'package:twake_chat/config/first_column_inner_routes.dart';
+import 'package:twake_chat/pages/saved_messages/open_saved_messages_controller.dart';
+import 'package:twake_chat/pages/saved_messages/open_saved_messages_listener.dart';
 import 'package:twake_chat/di/global/dio_cache_interceptor_for_client.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
@@ -545,6 +547,19 @@ class ChatListController extends ConsumerState<ChatList>
     }
   }
 
+  void openSavedMessages() {
+    if (!mounted) return;
+    unawaited(
+      ref
+          .read(
+            openSavedMessagesControllerProvider(
+              OpenSavedMessagesFrom.chatList,
+            ).notifier,
+          )
+          .open(name: L10n.of(context)!.savedMessagesRoom),
+    );
+  }
+
   void onClickAvatar() => widget.onOpenSettings?.call();
 
   void _handleRecovery() {
@@ -680,6 +695,15 @@ class ChatListController extends ConsumerState<ChatList>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    ref.listen(
+      openSavedMessagesControllerProvider(OpenSavedMessagesFrom.chatList),
+      (previous, next) => onOpenSavedMessagesStateChanged(
+        context,
+        previous,
+        next,
+        onRetry: openSavedMessages,
+      ),
+    );
     return ChatListSelectModePopScope(
       selectModeNotifier: selectModeNotifier,
       onLeaveSelectMode: toggleSelectMode,

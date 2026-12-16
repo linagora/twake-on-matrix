@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:twake_chat/domain/exception/video_call/video_call_exception.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.provider.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_controller.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_state.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_call_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -62,8 +64,14 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
         ),
       ),
     );
+    final isSavedMessages = ref.watch(
+      savedMessagesRoomIdProvider.select(
+        (id) => room?.isSavedMessagesRoom(id.value) ?? false,
+      ),
+    );
     if (room == null ||
         userId == null ||
+        isSavedMessages ||
         !widget.controller.canStartVideoCall(tokenServiceUrl ?? meetUrl)) {
       return const SizedBox.shrink();
     }

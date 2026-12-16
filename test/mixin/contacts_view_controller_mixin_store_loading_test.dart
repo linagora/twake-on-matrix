@@ -33,6 +33,7 @@ class _RecentSearchCounter extends SearchRecentChatInteractor {
     required List<Room> rooms,
     required MatrixLocalizations matrixLocalizations,
     required String keyword,
+    String? savedMessagesName,
     int? limit,
   }) {
     calls++;
@@ -40,6 +41,7 @@ class _RecentSearchCounter extends SearchRecentChatInteractor {
       rooms: rooms,
       matrixLocalizations: matrixLocalizations,
       keyword: keyword,
+      savedMessagesName: savedMessagesName,
       limit: limit,
     );
   }
