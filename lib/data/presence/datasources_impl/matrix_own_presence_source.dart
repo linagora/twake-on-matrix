@@ -170,7 +170,13 @@ class MatrixOwnPresenceSource
   }
 
   Future<void> _copyPresence(String userId) async {
-    final current = await _client.getPresence(userId).timeout(_requestTimeout);
+    final GetPresenceResponse current;
+    try {
+      current = await _client.getPresence(userId).timeout(_requestTimeout);
+    } on TypeError catch (e) {
+      Logs().w('Malformed own presence reply', e);
+      return;
+    }
     if (!_client.isLogged()) return;
     await _client
         .setPresence(

@@ -15,7 +15,7 @@ class _FakeClient extends Fake implements Client {
   Object? fieldWriteError;
   Completer<void>? fieldWriteGate;
   PushRuleSet? pushRules = PushRuleSet();
-  Exception? presenceReadError;
+  Object? presenceReadError;
   final presenceWriteErrors = <Exception>[];
   String? statusMsg = 'In a meeting';
   Completer<void>? fieldReadGate;
@@ -23,6 +23,7 @@ class _FakeClient extends Fake implements Client {
   bool isLoggedIn = true;
   final writes = <String>[];
   int fieldReads = 0;
+  int presenceReads = 0;
   int presenceWrites = 0;
 
   @override
@@ -95,6 +96,7 @@ class _FakeClient extends Fake implements Client {
   @override
   Future<GetPresenceResponse> getPresence(String userId) async {
     _failWhenLoggedOut();
+    presenceReads++;
     final statusMsg = this.statusMsg;
     await presenceReadGate?.future;
     final error = presenceReadError;
@@ -475,6 +477,16 @@ void main() {
       expect(client.writes, isEmpty);
     });
 
+    test('a presence reply that is not an object writes no presence', () async {
+      client.allPushNotificationsMuted = true;
+      client.presenceReadError = TypeError();
+
+      await datasource.publishDoNotDisturb();
+
+      expect(client.presenceReads, 1);
+      expect(client.presenceWrites, 0);
+    });
+
     test('a field write reply that is not an object still writes the '
         'presence', () async {
       client.allPushNotificationsMuted = true;
@@ -578,6 +590,8 @@ void main() {
           async.elapse(const Duration(minutes: 5));
 
           expect(done, isTrue);
+          expect(client.presenceReads, 3);
+          expect(client.presenceWrites, 0);
         });
       },
     );
