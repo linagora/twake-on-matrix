@@ -202,8 +202,9 @@ class Post(unittest.TestCase):
 
 
 class FakeGH:
-    def __init__(self, runs, jobs):
+    def __init__(self, runs, jobs, run_id=None, fallback="v0"):
         self._runs, self._jobs, self.change_calls = runs, jobs, []
+        self.run_id, self.fallback = run_id, fallback
 
     def runs(self):
         return self._runs
@@ -222,14 +223,14 @@ class Announce(unittest.TestCase):
 
     def ask(self, system, user):
         self.asked.append(json.loads(user))
-        return "## the note"
+        return "- the change"
 
     def send(self, txn, content):
         self.sent.append((txn, content))
         return {"event_id": "$e"}
 
     def go(self, gh, tag="v1-nightly.3"):
-        return nn.announce(tag, gh, self.ask, self.send, "v0")
+        return nn.announce(tag, gh, self.ask, self.send)
 
     def test_no_store_reached_posts_nothing_and_returns_none(self):
         gh = FakeGH([run(1, "v1-nightly.1")], {1: [job("Release on mobile (ios, x)", (IOS_STEP, "failure"))]})
@@ -249,7 +250,7 @@ class Announce(unittest.TestCase):
             self.asked[0]["changes"], {"Play Store (Android)": ["v1-nightly.1..v1-nightly.3"]}
         )
         self.assertEqual(len(self.sent), 1)
-        self.assertEqual(self.sent[0][1]["body"], "## the note")
+        self.assertIn("- the change", self.sent[0][1]["body"].splitlines())
 
     def test_both_stores_each_with_its_own_base_and_posted_in_steps_order(self):
         gh = FakeGH(
@@ -280,8 +281,131 @@ class Announce(unittest.TestCase):
     def test_empty_draft_posts_nothing_and_raises(self):
         gh = FakeGH([run(1, "v1-nightly.1")], {1: IOS_OK})
         with self.assertRaises(RuntimeError):
-            nn.announce("v1-nightly.1", gh, lambda s, u: " ", self.send, "v0")
+            nn.announce("v1-nightly.1", gh, lambda s, u: " ", self.send)
         self.assertEqual(self.sent, [])
+
+
+class TxnDependsOnStoresReached(unittest.TestCase):
+    def setUp(self):
+        self.sent = []
+
+    def send(self, txn, content):
+        self.sent.append(txn)
+        return {"event_id": "$e"}
+
+    def go(self, gh):
+        nn.announce("v1-nightly.1", gh, lambda s, u: "## n", self.send)
+
+    def test_a_rerun_reaching_more_stores_is_not_swallowed_as_a_duplicate(self):
+        gh = FakeGH([run(1, "v1-nightly.1")], {1: AND_OK})
+        self.go(gh)
+        gh._jobs = {1: AND_OK + IOS_OK}
+        self.go(gh)
+        self.assertNotEqual(self.sent[0], self.sent[1])
+        for txn in self.sent:
+            self.assertRegex(txn, r"^[A-Za-z0-9._~-]+$")
+
+    def test_an_identical_rerun_keeps_the_same_txn_id(self):
+        gh = FakeGH([run(1, "v1-nightly.1")], {1: AND_OK + IOS_OK})
+        self.go(gh)
+        self.go(gh)
+        self.assertEqual(self.sent[0], self.sent[1])
+
+
+class SameTagRunsAreNeverBases(unittest.TestCase):
+    def jobs_of(self, jobs):
+        return lambda run_id: jobs[run_id]
+
+    def test_an_older_dispatch_of_the_same_tag_is_skipped_for_the_previous_nightly(self):
+        runs = [run(5, "v1-nightly.3"), run(4, "v1-nightly.3"), run(3, "v1-nightly.2")]
+        got = nn.bases(runs, self.jobs_of({4: AND_OK, 3: AND_OK}), "v1-nightly.3", "v0")
+        self.assertEqual(got["android"], "v1-nightly.2")
+
+    def test_same_tag_runs_around_the_current_one_never_become_a_base(self):
+        runs = [run(6, "v1-nightly.3"), run(5, "v1-nightly.3"), run(4, "v1-nightly.3"), run(1, "v1-nightly.1")]
+        jobs = {5: IOS_OK + AND_OK, 4: IOS_OK + AND_OK, 1: IOS_OK}
+        got = nn.bases(runs, self.jobs_of(jobs), "v1-nightly.3", "v0")
+        self.assertEqual(got, {"ios": "v1-nightly.1", "android": "v0"})
+
+
+class CurrentRunSelectedById(unittest.TestCase):
+    def setUp(self):
+        self.asked, self.sent = [], []
+
+    def ask(self, system, user):
+        self.asked.append(json.loads(user))
+        return "## n"
+
+    def send(self, txn, content):
+        self.sent.append(content)
+        return {"event_id": "$e"}
+
+    def go(self, gh, run_id):
+        gh.run_id = run_id
+        return nn.announce("v1-nightly.1", gh, self.ask, self.send)
+
+    def test_uses_the_stores_of_the_executing_run_not_of_the_newest_run_of_the_tag(self):
+        gh = FakeGH(
+            [run(6, "v1-nightly.1", "in_progress"), run(5, "v1-nightly.1")],
+            {6: [], 5: IOS_OK},
+        )
+        self.assertEqual(self.go(gh, 5), ["ios"])
+        self.assertEqual(self.asked[0]["stores"], ["TestFlight (iOS)"])
+        self.assertEqual(len(self.sent), 1)
+
+    def test_the_newest_run_is_used_when_it_is_the_executing_one(self):
+        gh = FakeGH(
+            [run(6, "v1-nightly.1", "in_progress"), run(5, "v1-nightly.1")],
+            {6: AND_OK, 5: IOS_OK},
+        )
+        self.assertEqual(self.go(gh, 6), ["android"])
+
+    def test_an_unknown_run_id_is_an_error_and_posts_nothing(self):
+        gh = FakeGH([run(5, "v1-nightly.1")], {5: IOS_OK})
+        with self.assertRaises(RuntimeError):
+            self.go(gh, 99)
+        self.assertEqual(self.sent, [])
+
+
+class StoreLineAndTagWrittenByCode(unittest.TestCase):
+    TITLE = "## Twake Chat mobile v1-nightly.1: what's new"
+
+    def post_with(self, reply, jobs):
+        sent = []
+
+        def send(txn, content):
+            sent.append(content)
+            return {"event_id": "$e"}
+
+        gh = FakeGH([run(1, "v1-nightly.1")], {1: jobs})
+        nn.announce("v1-nightly.1", gh, lambda s, u: reply, send)
+        return sent[0]["body"]
+
+    def test_a_store_not_reached_named_by_claude_is_not_posted(self):
+        reply = (
+            "## Twake Chat mobile v9-wrong: what's new\n\n"
+            "**Available on:** TestFlight (iOS) \u00b7 Play Store (Android)\n\n"
+            "### What changes for you\n- A fix"
+        )
+        body = self.post_with(reply, AND_OK)
+        self.assertNotIn("TestFlight", body)
+        self.assertNotIn("v9-wrong", body)
+        self.assertIn("**Available on:** Play Store (Android)", body.splitlines())
+        self.assertIn(self.TITLE, body.splitlines())
+        self.assertIn("- A fix", body)
+
+    def test_tag_and_store_line_are_added_when_claude_omits_them(self):
+        body = self.post_with("### What changes for you\n- A fix", IOS_OK + AND_OK)
+        self.assertIn(self.TITLE, body.splitlines())
+        self.assertIn(
+            "**Available on:** TestFlight (iOS) \u00b7 Play Store (Android)", body.splitlines()
+        )
+        self.assertIn("- A fix", body)
+
+    def test_the_store_line_appears_once(self):
+        reply = "**Available on:** Play Store (Android)\n- A fix"
+        body = self.post_with(reply, AND_OK)
+        self.assertEqual(body.count("Available on:"), 1)
 
 
 if __name__ == "__main__":
