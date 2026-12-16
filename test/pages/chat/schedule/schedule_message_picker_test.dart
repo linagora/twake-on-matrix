@@ -85,6 +85,17 @@ void _chosenMomentTests(_PickerHarness harness) {
     expect(harness.picked, DateTime(2026, 12, 16, 11, 20));
   });
 
+  testWidgets('opens on the current time on the last day, when it is before '
+      'the same time one year ahead', (tester) async {
+    await harness.open(tester, current: DateTime(2027, 12, 14, 9));
+
+    await harness.press(tester, 'OK');
+    await harness.press(tester, 'OK');
+
+    expect(harness.finished, isTrue);
+    expect(harness.picked, DateTime(2027, 12, 14, 9));
+  });
+
   for (final (moment, current) in [
     ('in the past', DateTime(2026, 12, 13, 10)),
     ('under a minute ahead', DateTime(2026, 12, 14, 9, 30, 30)),

@@ -17,7 +17,9 @@ class ScheduleMessagePicker {
     final earliest = now.add(_shortestLead);
     final latest = _oneYearAfter(today);
     final suggestion =
-        current != null && current.isAfter(earliest) && current.isBefore(latest)
+        current != null &&
+            !current.isBefore(earliest) &&
+            !current.isAfter(_oneYearAfter(now))
         ? current.toLocal()
         : now.add(_firstSuggestion);
     final day = await showDatePicker(
