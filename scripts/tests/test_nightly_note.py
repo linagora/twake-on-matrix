@@ -328,6 +328,38 @@ class SameTagRunsAreNeverBases(unittest.TestCase):
         self.assertEqual(got, {"ios": "v1-nightly.1", "android": "v0"})
 
 
+class BaseIsTheGreatestStampBelowTheTag(unittest.TestCase):
+    N0 = "v2.31.0-nightly.202612140100"
+    N1 = "v2.31.0-nightly.202612150100"
+    N2 = "v2.31.0-nightly.202612160100"
+
+    def jobs_of(self, jobs):
+        return lambda run_id: jobs[run_id]
+
+    def test_a_redispatch_of_the_tag_does_not_let_a_newer_nightly_become_the_base(self):
+        runs = [run(6, self.N1), run(5, self.N2), run(4, self.N1), run(3, self.N0)]
+        jobs = {5: AND_OK, 4: AND_OK, 3: AND_OK}
+        got = nn.bases(runs, self.jobs_of(jobs), self.N1, "v0")
+        self.assertEqual(got["android"], self.N0)
+
+    def test_the_newer_nightly_between_redispatches_is_the_base_of_a_later_tag(self):
+        runs = [run(7, self.N2), run(6, self.N0), run(5, self.N1), run(4, self.N0)]
+        jobs = {6: AND_OK, 5: AND_OK, 4: AND_OK}
+        got = nn.bases(runs, self.jobs_of(jobs), self.N2, "v0")
+        self.assertEqual(got["android"], self.N1)
+
+    def test_run_order_does_not_matter_the_greatest_lower_stamp_wins(self):
+        runs = [run(1, self.N1), run(3, self.N0), run(2, self.N2)]
+        jobs = {1: IOS_OK, 3: IOS_OK, 2: IOS_OK}
+        got = nn.bases(runs, self.jobs_of(jobs), self.N2, "v0")
+        self.assertEqual(got["ios"], self.N1)
+
+    def test_only_newer_nightlies_means_the_fallback(self):
+        runs = [run(2, self.N2), run(1, self.N1)]
+        got = nn.bases(runs, self.jobs_of({2: IOS_OK, 1: IOS_OK}), self.N0, "v0")
+        self.assertEqual(got, {"ios": "v0", "android": "v0"})
+
+
 class CurrentRunSelectedById(unittest.TestCase):
     def setUp(self):
         self.asked, self.sent = [], []
