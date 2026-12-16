@@ -128,7 +128,11 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
   @override
   Future<void> waitForRooms() async {
     await _maybeClient?.roomsLoading?.then((_) {}, onError: (_) {});
-    await _maybeClient?.accountDataLoading?.then((_) {}, onError: (_) {});
+    try {
+      await _maybeClient?.accountDataLoading;
+    } catch (error) {
+      throw CallAccountDataNotLoadedException(cause: error);
+    }
   }
 
   @override

@@ -147,6 +147,20 @@ void main() {
     expect(outcome, isA<CallConnectionFailedException>());
   });
 
+  test('the account data that cannot be read fails the join before the '
+      'media, as not loaded yet', () async {
+    final client = _Client(hasRoom: true)
+      ..loaded.complete()
+      ..accountDataGate = Completer<void>();
+    final joining = join(client);
+    client.accountDataGate!.completeError(Exception('database'));
+
+    await expectLater(
+      joining,
+      throwsA(isA<CallAccountDataNotLoadedException>()),
+    );
+  });
+
   test('a room really absent once the rooms are loaded still fails as '
       'room not found', () async {
     final client = _Client(hasRoom: false)..loaded.complete();

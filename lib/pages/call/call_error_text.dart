@@ -6,6 +6,7 @@ extension CallErrorText on CallException {
     CallServiceUnavailableException() => l10n.callErrorNoService,
     CallNoPermissionException() => l10n.callErrorNoPermission,
     CallRoomNotFoundException() ||
+    CallAccountDataNotLoadedException() ||
     CallNoClientException() => l10n.callErrorRoomNotFound,
     CallTokenFailedException() => l10n.callErrorTokenFailed,
     CallMembershipFailedException() => l10n.callErrorMembershipFailed,

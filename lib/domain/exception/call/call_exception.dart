@@ -16,6 +16,11 @@ class CallRoomNotFoundException extends CallException {
   const CallRoomNotFoundException() : super('The room is not joined');
 }
 
+class CallAccountDataNotLoadedException extends CallException {
+  const CallAccountDataNotLoadedException({super.cause})
+    : super('The account data could not be read');
+}
+
 class CallNoPermissionException extends CallException {
   const CallNoPermissionException()
     : super('Not allowed to send a call membership in this room');
