@@ -170,6 +170,29 @@ jobs:
           name: twake-release-${{ matrix.os }}
           path: twake-${{ github.ref_name }}*
 
+  # D50: the note leaves as soon as the stores have the build, whichever machine is awake.
+  release_note:
+    name: Post the nightly release note
+    if: ${{ always() && contains(github.ref_name, '-nightly.') }}
+    needs: release_mobile
+    runs-on: ubuntu-latest
+    # prod only deploys v*.*.* tags: a workflow pushed on a branch cannot read the bot's token.
+    environment: prod
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Post the note
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RELEASE_NOTES_MATRIX_TOKEN: ${{ secrets.RELEASE_NOTES_MATRIX_TOKEN }}
+        run: python3 scripts/nightly_note.py "$GITHUB_REF_NAME"
+
   # Not part of release_mobile: until the macOS profile is seeded in the match
   # repository this job fails, and it must not block the GitHub release.
   # Skipped until the repository variable MACOS_TESTFLIGHT_ENABLED is 'true'

@@ -1022,8 +1022,12 @@ the internal track, and a promotion from that track can pick the nightly. Who
 promotes picks the build of the release tag by its version and build number.
 
 Every nightly that reaches a store gets its release note (D36).
-`@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
-note.
+The `release_note` job of `release.yaml` posts it, without a review of each
+note, as soon as the store jobs end (updated by Clément, 2026-12-16). It posts
+as a Matrix account made for this room alone, never a person's: its token and
+the Anthropic key are secrets of the `prod` environment, which only tags
+reach. Posted by `@cguyon-bot` from Clément's Mac until then, a note could come
+twelve hours after its build: the Mac was asleep or offline.
 
 ## D52. New chat finds people before they are typed in full (decided by Johann, 2026-12-03)
 

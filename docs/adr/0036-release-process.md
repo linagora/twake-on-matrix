@@ -118,8 +118,8 @@ version). The version name is `X.Y.Z`.
   releases (D50). Before promoting, pick the build of the release tag by its
   version and build number: the latest one may be a nightly.
 - A nightly that reached a store gets a release note like any other build (D36),
-  started by the schedule or by hand. Clément's bot (`@cguyon-bot:linagora.com`)
-  posts it, from Clément's Mac.
+  started by the schedule or by hand. The `release_note` job of `release.yaml`
+  posts it, as a Matrix account made for that room alone.
 
 ## Consequences
 
