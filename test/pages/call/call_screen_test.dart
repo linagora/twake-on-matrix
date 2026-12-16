@@ -210,6 +210,43 @@ void main() {
     expect(repository.calls, isNot(contains(startsWith('ring'))));
   });
 
+  testWidgets('retry_afterClosingTheLobbyOfAnotherRoom_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: '!other:hs.test',
+        title: 'Other',
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
   testWidgets('tap_afterClosingAFailedCallWithoutRinging_ringsAgain', (
     tester,
   ) async {
