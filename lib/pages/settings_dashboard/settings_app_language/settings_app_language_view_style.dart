@@ -6,4 +6,5 @@ class SettingsAppLanguageViewStyle {
 
   static const EdgeInsets paddingBody = EdgeInsets.symmetric(horizontal: 16);
   static const EdgeInsets paddingListItems = EdgeInsets.only(top: 16);
+  static const EdgeInsets paddingNotice = EdgeInsets.only(top: 16);
 }

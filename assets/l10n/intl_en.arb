@@ -4905,5 +4905,15 @@
   "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
+  },
+  "appLanguageFromCommonSettings": "Your language is set in the Common Settings and changes there.",
+  "@appLanguageFromCommonSettings": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openCommonSettings": "Open Common Settings",
+  "@openCommonSettings": {
+    "type": "text",
+    "placeholders": {}
   }
 }
