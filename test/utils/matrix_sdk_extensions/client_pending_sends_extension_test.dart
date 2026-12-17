@@ -140,8 +140,21 @@ void main() {
   });
 
   test('should fail, not resend, the pending texts and poll sends of a '
-      'direct room the peer left', () async {
-    when(room.isAbandonedDMRoom).thenReturn(true);
+      'direct room the peer left, once the peer is loaded', () async {
+    var peerLoaded = false;
+    when(room.directChatMatrixID).thenReturn('@peer:example.org');
+    when(
+      room.requestUser(
+        '@peer:example.org',
+        ignoreErrors: true,
+        requestState: false,
+        requestProfile: false,
+      ),
+    ).thenAnswer((_) async {
+      peerLoaded = true;
+      return null;
+    });
+    when(room.isAbandonedDMRoom).thenAnswer((_) => peerLoaded);
     when(database.getEventById(any, room)).thenAnswer(
       (invocation) async => stored(invocation.positionalArguments.first),
     );

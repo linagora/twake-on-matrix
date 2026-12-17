@@ -89,6 +89,15 @@ extension ClientPendingSendsExtension on Client {
       room,
       onlySending: true,
     );
+    final String? partner = room.directChatMatrixID;
+    if (stored.isNotEmpty && partner != null) {
+      await room.requestUser(
+        partner,
+        ignoreErrors: true,
+        requestState: false,
+        requestProfile: false,
+      );
+    }
     // The store lists the newest first. Sorted before any send: a resend
     // enters the SDK queue.
     final List<({Event event, _PendingAction action})> sorted = [
