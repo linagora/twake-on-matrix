@@ -139,6 +139,33 @@ void main() {
     verifyNever(client.handleSync(any));
   });
 
+  test('should fail, not resend, the pending texts and poll sends of a '
+      'direct room the peer left', () async {
+    when(room.isAbandonedDMRoom).thenReturn(true);
+    when(database.getEventById(any, room)).thenAnswer(
+      (invocation) async => stored(invocation.positionalArguments.first),
+    );
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('vote', type: PollEventTypes.response),
+        stored('text'),
+      ],
+    );
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    final SyncUpdate update =
+        verify(client.handleSync(captureAny)).captured.single as SyncUpdate;
+    expect(
+      update.rooms!.join!['!room:example.org']!.timeline!.events!.map(
+        (event) => event.eventId,
+      ),
+      equals(['text', 'vote']),
+    );
+    expect(sentTxids, isEmpty);
+  });
+
   test('should send a pending text again when the clock went back since '
       'it was typed', () async {
     // Arrange

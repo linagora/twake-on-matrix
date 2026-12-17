@@ -113,7 +113,11 @@ extension ClientPendingSendsExtension on Client {
     final String txid = _txidOf(event);
     if (!_isWaiting(event, txid, room)) return _PendingAction.skip;
     if (txid.startsWith(notResentTxidPrefix)) return _PendingAction.drop;
-    if (_isResendable(event)) return _PendingAction.resend;
+    if (_isResendable(event)) {
+      return room.isAbandonedDMRoom
+          ? _PendingAction.fail
+          : _PendingAction.resend;
+    }
     // A file of this run is not in the SDK queue while it uploads.
     return _isOfThisRun(txid) ? _PendingAction.skip : _PendingAction.fail;
   }
