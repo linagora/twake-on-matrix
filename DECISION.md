@@ -1396,3 +1396,19 @@ plain away.
   whatever the server asks, so one rate limit does not hold the other writes
   of the account. These expected failures, and a lost connection, are logged
   as warnings; any other first failure is logged as an error.
+
+## D64. A long press on the call button starts a call without ringing (proposed by Johann, 2026-12-16; follows Twake Space Chat D921, completes D21 and D62)
+
+- A tap on the call button of a chat opens the call screen and rings, as
+  before (D21).
+- A long press offers « Start Call » (rings) and « Start without ringing ».
+  The second opens the call screen with « Start without ringing » as its
+  button.
+- Without ringing, joining a call that nobody else is in sends the MatrixRTC
+  notification with `notification_type: "notification"` and the other fields
+  of a ring (slot, lifetime, no mention, intent, reference to the
+  membership), in the clear like the ring, as Twake Space Chat sends it. The
+  others read « <name> started a call » (D62) with the message sound.
+- No ring was sent, so the caller writes no call line (D31): no missed call,
+  no « Call declined ».
+- Joining a call someone is already in sends nothing, rung or not.

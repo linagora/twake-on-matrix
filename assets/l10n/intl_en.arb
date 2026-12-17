@@ -4781,5 +4781,10 @@
   "@callLineJoin": {
     "type": "text",
     "placeholders": {}
+  },
+  "startCallWithoutRinging": "Start without ringing",
+  "@startCallWithoutRinging": {
+    "type": "text",
+    "placeholders": {}
   }
 }

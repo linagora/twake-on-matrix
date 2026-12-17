@@ -94,6 +94,47 @@ void main() {
     expect(repository.calls.where((call) => call.startsWith('ring')), isEmpty);
   });
 
+  group('without ringing', () {
+    Future<void> joinWithoutRinging() => JoinCallUseCase(repository).execute(
+      roomId: '!room',
+      serviceUrl: 'https://rtc.test',
+      isVideo: false,
+      ring: false,
+    );
+
+    test('the others are told the call started, not rung', () async {
+      await joinWithoutRinging();
+
+      expect(repository.calls, [
+        'endStale !room',
+        'fetchServer !room https://rtc.test',
+        'connect mic=true camera=false encrypted=false',
+        'join !room video=false',
+        'started !room video=false membership=$testMembershipEventId',
+      ]);
+    });
+
+    test('joining a call someone is already in tells nobody', () async {
+      repository.othersInCall = true;
+
+      await joinWithoutRinging();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where(
+          (call) => call.startsWith('ring') || call.startsWith('started'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a notification that cannot be sent does not fail the call', () async {
+      repository.ringError = Exception('offline');
+
+      await expectLater(joinWithoutRinging(), completes);
+    });
+  });
+
   group('in a voice room', () {
     setUp(
       () => repository.roomInfo = const CallRoomInfo(

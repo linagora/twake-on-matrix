@@ -15,6 +15,7 @@ import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pull_down_button/pull_down_button.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ChatVideoCallButton extends ConsumerStatefulWidget {
@@ -52,6 +53,44 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
     }
   }
 
+  void _openCall({bool? ring}) {
+    final room = widget.controller.room;
+    if (room == null) return;
+    unawaited(
+      CallScreen.open(
+        context,
+        roomId: room.id,
+        title: room.getLocalizedDisplayname(),
+        avatarUrl: room.avatar,
+        ring: ring,
+      ),
+    );
+  }
+
+  void _offerRingChoice() {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final l10n = L10n.of(context)!;
+    unawaited(
+      showPullDownMenu(
+        context: context,
+        position: box.localToGlobal(Offset.zero) & box.size,
+        items: [
+          PullDownMenuItem(
+            title: l10n.startCall,
+            icon: Icons.ring_volume_outlined,
+            onTap: () => _openCall(ring: true),
+          ),
+          PullDownMenuItem(
+            title: l10n.startCallWithoutRinging,
+            icon: Icons.volume_off_outlined,
+            onTap: () => _openCall(ring: false),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final room = widget.controller.room;
@@ -80,14 +119,9 @@ class _ChatVideoCallButtonState extends ConsumerState<ChatVideoCallButton> {
       return TwakeIconButton(
         icon: Icons.videocam_outlined,
         tooltip: l10n.startCall,
-        onTap: () => unawaited(
-          CallScreen.open(
-            context,
-            roomId: room.id,
-            title: room.getLocalizedDisplayname(),
-            avatarUrl: room.avatar,
-          ),
-        ),
+        onTap: _openCall,
+        onLongPress: _offerRingChoice,
+        tooltipTriggerMode: TooltipTriggerMode.manual,
         preferBelow: false,
       );
     }

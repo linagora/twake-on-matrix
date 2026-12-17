@@ -397,24 +397,46 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     );
     _answerWatch ??= _client.onSync.stream.listen((_) => _watchAnswers());
     late final String ringId;
-    // The slot of the room, as the web client sends it.
     await _logged('ring not sent', () async {
-      ringId = await _send(join.room, RtcNotificationContent.eventType, {
-        'slot_id': 'm.call#ROOM',
-        'notification_type': 'ring',
-        'sender_ts': sentAt.millisecondsSinceEpoch,
-        'lifetime': CallRingTracker.defaultLifetime.inMilliseconds,
-        'm.mentions': <String, Object?>{},
-        'm.relates_to': {
-          'rel_type': 'm.reference',
-          'event_id': membershipEventId,
-        },
-        'm.call.intent': join.isVideo ? 'video' : 'audio',
-      });
+      ringId = await _sendNotification(
+        join,
+        type: 'ring',
+        membershipEventId: membershipEventId,
+        sentAt: sentAt,
+      );
     }, onError: () => _outgoing.dropRing(join.room, outgoing));
     // The caller hung up while the ring was being sent.
     await _publishLine(join.room, _outgoing.rang(outgoing, ringId));
   }
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) => _logged(
+    'call notification not sent',
+    () => _sendNotification(
+      join,
+      type: 'notification',
+      membershipEventId: membershipEventId,
+      sentAt: DateTime.now(),
+    ),
+  );
+
+  Future<String> _sendNotification(
+    CallJoin join, {
+    required String type,
+    required String membershipEventId,
+    required DateTime sentAt,
+  }) => _send(join.room, RtcNotificationContent.eventType, {
+    'slot_id': 'm.call#ROOM',
+    'notification_type': type,
+    'sender_ts': sentAt.millisecondsSinceEpoch,
+    'lifetime': CallRingTracker.defaultLifetime.inMilliseconds,
+    'm.mentions': <String, Object?>{},
+    'm.relates_to': {'rel_type': 'm.reference', 'event_id': membershipEventId},
+    'm.call.intent': join.isVideo ? 'video' : 'audio',
+  });
 
   void _watchAnswers() {
     final now = DateTime.now();

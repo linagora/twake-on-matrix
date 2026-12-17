@@ -426,6 +426,40 @@ void main() {
     });
   });
 
+  group('sendCallStarted', () {
+    test('notifies with the fields of a ring, as Twake Space Chat', () async {
+      final before = DateTime.now().millisecondsSinceEpoch;
+
+      await datasource.sendCallStarted(
+        _videoJoin,
+        membershipEventId: r'$member',
+      );
+
+      final after = DateTime.now().millisecondsSinceEpoch;
+      final sent = client.sent.single;
+      expect(sent.type, 'org.matrix.msc4075.rtc.notification');
+      expect(sent.content['sender_ts'] as int, inInclusiveRange(before, after));
+      expect({...sent.content}..remove('sender_ts'), {
+        'slot_id': 'm.call#ROOM',
+        'notification_type': 'notification',
+        'lifetime': 60000,
+        'm.mentions': <String, Object?>{},
+        'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$member'},
+        'm.call.intent': 'video',
+      });
+    });
+
+    test('leaving the call writes no call line', () async {
+      await datasource.sendCallStarted(_join, membershipEventId: r'$member');
+      client.sent.clear();
+
+      datasource.closeCall(_room, endedAt: DateTime.now());
+      await datasource.sendCallLine(_room);
+
+      expect(client.sent, isEmpty);
+    });
+  });
+
   group('watchRingDeclined', () {
     Future<List<void>> declinesAfter(void Function() receive) async {
       final declines = <void>[];

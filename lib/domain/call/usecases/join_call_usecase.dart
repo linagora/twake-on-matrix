@@ -18,6 +18,7 @@ class JoinCallUseCase {
     required String roomId,
     required String? serviceUrl,
     required bool isVideo,
+    bool ring = true,
     CallCancellation? cancellation,
   }) async {
     final cancel = cancellation ?? CallCancellation();
@@ -51,7 +52,7 @@ class JoinCallUseCase {
     );
     if (membershipEventId != null && !othersInCall && !room.isVoiceRoom) {
       // Not awaited: a slow ring must not hold the join, nor a hang-up.
-      unawaited(_ring(join, membershipEventId));
+      unawaited(_notify(join, membershipEventId, ring: ring));
     }
     return room;
   }
@@ -125,12 +126,22 @@ class JoinCallUseCase {
     }
   }
 
-  /// A ring that cannot be sent leaves the call going. The data layer logs it.
-  Future<void> _ring(CallJoin join, String membershipEventId) async {
+  Future<void> _notify(
+    CallJoin join,
+    String membershipEventId, {
+    required bool ring,
+  }) async {
     try {
-      await _repository.sendRing(join, membershipEventId: membershipEventId);
+      if (ring) {
+        await _repository.sendRing(join, membershipEventId: membershipEventId);
+      } else {
+        await _repository.sendCallStarted(
+          join,
+          membershipEventId: membershipEventId,
+        );
+      }
     } on Exception {
-      // Only the ring is lost.
+      return;
     }
   }
 }
