@@ -14,15 +14,30 @@ extension ActivityEventExtension on Event {
         removeMarkdown: true,
       ).replaceAll(RegExp(r'\n'), ' ');
     }
-    return calcLocalizedBodyFallbackRemoveBreakLine(
-      lookupL10n(LocalizationService.currentLocale.value),
+    return calcLocalizedBodyFallbackRemoveBreakLine(_appL10n);
+  }
+
+  static L10n get _appL10n {
+    final locale = LocalizationService.currentLocale.value;
+    return lookupL10n(
+      L10n.delegate.isSupported(locale)
+          ? locale
+          : LocalizationService.fallbackLocale,
     );
   }
 
-  bool get _hasCaption =>
-      (messageType == MessageTypes.Image ||
-          messageType == MessageTypes.Video) &&
-      isBodyDiffersFromFilename();
+  bool get _hasCaption {
+    final shown = relationshipType == RelationshipTypes.edit
+        ? content.tryGetMap<String, Object?>('m.new_content') ?? content
+        : content;
+    final filename = shown.tryGet<String>('filename');
+    final body = shown.tryGet<String>('body') ?? '';
+    return switch (shown.tryGet<String>('msgtype')) {
+      MessageTypes.Image || MessageTypes.Video =>
+        filename != null && body.isNotEmpty && body != filename,
+      _ => false,
+    };
+  }
 
   /// An event the server gave as it stores it, decrypted when it can be.
   Future<Event> decryptedBy(Client client) async {
