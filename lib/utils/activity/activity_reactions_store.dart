@@ -41,8 +41,9 @@ class ActivityReactionsStore {
 
   final Map<String, Event> _messages = {};
 
-  /// The reactions by the id of their event.
-  final Map<String, ActivityItem> _reactions = {};
+  /// The reactions by the id of their event, read into items when listed so
+  /// their text follows the language of the app.
+  final Map<String, _Reaction> _reactions = {};
   final StreamController<List<ActivityItem>> _changes =
       StreamController.broadcast();
   Future<void> _queue = Future.value();
@@ -51,8 +52,14 @@ class ActivityReactionsStore {
   int _generation = 0;
 
   /// Newest first.
-  List<ActivityItem> get reactions =>
-      _reactions.values.toList()..sort((a, b) => b.time.compareTo(a.time));
+  List<ActivityItem> get reactions => [
+    for (final reaction in _newest) _item(reaction),
+  ];
+
+  List<_Reaction> get _newest => _reactions.values.toList()
+    ..sort(
+      (a, b) => b.reaction.originServerTs.compareTo(a.reaction.originServerTs),
+    );
 
   Stream<List<ActivityItem>> get changes => _changes.stream;
 
@@ -151,15 +158,19 @@ class ActivityReactionsStore {
     final target = await _myTarget(reaction.room, targetId, live);
     if (target == null || generation != _generation) return;
     _rememberMessage(target);
-    _reactions[reaction.eventId] = _item(reaction, target, key);
-    final newest = reactions;
-    for (final dropped in newest.skip(maxReactions)) {
-      _reactions.removeWhere((_, item) => item == dropped);
+    _reactions[reaction.eventId] = (
+      reaction: reaction,
+      target: target,
+      key: key,
+    );
+    for (final dropped in _newest.skip(maxReactions)) {
+      _reactions.remove(dropped.reaction.eventId);
     }
     _changes.add(reactions);
   }
 
-  ActivityItem _item(Event reaction, Event target, String key) {
+  ActivityItem _item(_Reaction kept) {
+    final (:reaction, :target, :key) = kept;
     final author = reaction.senderFromMemoryOrFallback;
     return ActivityItem(
       kind: ActivityKind.reaction,
@@ -175,6 +186,8 @@ class ActivityReactionsStore {
     );
   }
 }
+
+typedef _Reaction = ({Event reaction, Event target, String key});
 
 /// A client that keeps the reactions to its user ([TwakeClient]).
 abstract interface class ActivityReactionsStoreOwner {

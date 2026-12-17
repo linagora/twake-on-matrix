@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/data/repository/activity/activity_mentions_repository.provider.dart';
@@ -137,6 +138,47 @@ void main() {
     final mention = (await _repository.getMentions()).single;
 
     expect(mention.quote, 'Dan Brown started a call');
+  });
+
+  test('a captioned image and a named file keep their caption and file name, '
+      'as the chat list shows them', () async {
+    _server.notifications = [
+      _notification({
+        ...messageEvent((
+          id: r'$picture',
+          sender: _dan,
+          body: '@me can you check?',
+          at: 9.utc,
+        )),
+        'content': {
+          'msgtype': MessageTypes.Image,
+          'body': '@me can you check?',
+          'filename': 'chart.png',
+          'url': 'mxc://example.org/chart',
+        },
+      }, _Seen.mention),
+      _notification({
+        ...messageEvent((
+          id: r'$file',
+          sender: _dan,
+          body: 'report.pdf',
+          at: 10.utc,
+        )),
+        'content': {
+          'msgtype': MessageTypes.File,
+          'body': 'report.pdf',
+          'filename': 'report.pdf',
+          'url': 'mxc://example.org/report',
+        },
+      }, _Seen.mention),
+    ];
+
+    final quotes = {
+      for (final m in await _repository.getMentions()) m.eventId: m.quote,
+    };
+
+    expect(quotes[r'$picture'], '@me can you check?');
+    expect(quotes[r'$file'], 'report.pdf');
   });
 
   test(
