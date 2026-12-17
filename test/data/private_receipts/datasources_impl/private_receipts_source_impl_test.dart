@@ -289,14 +289,18 @@ void main() {
       await sync(false);
       final answer = Completer<http.Response>();
       answerSave = () => answer.future;
+      final readStarted = Completer<void>();
       final read = Completer<void>();
-      beforeRead = () => read.future;
+      beforeRead = () {
+        readStarted.complete();
+        return read.future;
+      };
       final saving = source.save(enabled: true);
       await pumpEventQueue();
 
       await sync(false);
       answer.complete(http.Response('{}', 200));
-      await pumpEventQueue();
+      await readStarted.future;
       stored = {'enabled': false};
       await sync(false);
       read.complete();
@@ -318,8 +322,12 @@ void main() {
       await pumpEventQueue();
       final answer = Completer<http.Response>();
       answerSave = () => answer.future;
+      final readStarted = Completer<void>();
       final read = Completer<void>();
-      beforeRead = () => read.future;
+      beforeRead = () {
+        readStarted.complete();
+        return read.future;
+      };
       final saving = container
           .read(privateReceiptsControllerProvider.notifier)
           .save(enabled: true);
@@ -327,7 +335,7 @@ void main() {
 
       await sync(false);
       answer.complete(http.Response('{}', 200));
-      await pumpEventQueue();
+      await readStarted.future;
       stored = {'enabled': false};
       await sync(false);
       read.complete();
