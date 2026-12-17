@@ -4,7 +4,6 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 
 extension ActivityEventExtension on Event {
-  /// The text a line of the Activity shows, as the chat list shows it.
   String get activityText {
     if (isAFile) return chatListFileText;
     if (_hasCaption) {

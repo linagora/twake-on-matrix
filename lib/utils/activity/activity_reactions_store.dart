@@ -41,8 +41,6 @@ class ActivityReactionsStore {
 
   final Map<String, Event> _messages = {};
 
-  /// The reactions by the id of their event, read into items when listed so
-  /// their text follows the language of the app.
   final Map<String, _Reaction> _reactions = {};
   final StreamController<List<ActivityItem>> _changes =
       StreamController.broadcast();
