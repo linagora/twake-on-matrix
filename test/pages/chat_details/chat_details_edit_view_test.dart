@@ -173,35 +173,22 @@ void main() {
   testWidgets('build_privateUnencryptedRoom_saysEncryptionIsOff', (
     tester,
   ) async {
-    // Act
     await pumpView(tester);
-
-    // Assert
     expect(find.text('Encryption is not enabled'), findsOneWidget);
     expect(find.text('Your data is encrypted for security'), findsNothing);
   });
 
   testWidgets('build_encryptedRoom_saysDataIsEncrypted', (tester) async {
-    // Arrange
     when(room.encrypted).thenReturn(true);
-
-    // Act
     await pumpView(tester, encrypted: true);
-
-    // Assert
     expect(find.text('Your data is encrypted for security'), findsOneWidget);
     expect(find.text('Encryption is not enabled'), findsNothing);
   });
 
   testWidgets('build_encryptedPublicRoom_saysDataIsEncrypted', (tester) async {
-    // Arrange
     when(room.encrypted).thenReturn(true);
     when(room.joinRules).thenReturn(JoinRules.public);
-
-    // Act
     await pumpView(tester, encrypted: true);
-
-    // Assert
     expect(find.text('Your data is encrypted for security'), findsOneWidget);
     expect(find.text("A public room can't be encrypted."), findsNothing);
   });
@@ -209,13 +196,8 @@ void main() {
   testWidgets('build_publicUnencryptedRoom_saysPublicRoomCantBeEncrypted', (
     tester,
   ) async {
-    // Arrange
     when(room.joinRules).thenReturn(JoinRules.public);
-
-    // Act
     await pumpView(tester);
-
-    // Assert
     expect(find.text("A public room can't be encrypted."), findsOneWidget);
     expect(find.text('Encryption is not enabled'), findsNothing);
   });
