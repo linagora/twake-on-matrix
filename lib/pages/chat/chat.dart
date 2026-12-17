@@ -394,6 +394,12 @@ class ChatController extends ConsumerState<Chat>
 
   final AutoScrollController scrollController = AutoScrollController();
 
+  bool get _isAtBottom =>
+      scrollController.hasClients &&
+      scrollController.position.maxScrollExtent -
+              scrollController.position.pixels <=
+          2.0;
+
   late final ChatScrollBottomPin _bottomPin = ChatScrollBottomPin(
     scrollController: scrollController,
     onPinStart: _beginProgrammaticScroll,
@@ -1298,7 +1304,11 @@ class ChatController extends ConsumerState<Chat>
     if (!mounted) return;
     if (replyEventNotifier.value == inReplyTo) _updateReplyEvent();
     _clearComposerOf(typedText, editEvent);
-    if (editEvent != null) return;
+    if (editEvent != null &&
+        (timeline?.allowNewEvent ?? true) &&
+        !_isAtBottom) {
+      return;
+    }
     // Scroll after reply widget collapses and setState rebuilds the layout,
     // so maxScrollExtent is already correct before we jump.
     WidgetsBinding.instance.addPostFrameCallback((_) => scrollDown());
