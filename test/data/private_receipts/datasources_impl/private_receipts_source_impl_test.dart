@@ -283,32 +283,38 @@ void main() {
     },
   );
 
-  test(
-    'a turn on re-read keeps a turn off synced while the read runs',
-    () async {
-      await sync(false);
-      final answer = Completer<http.Response>();
-      answerSave = () => answer.future;
-      final readStarted = Completer<void>();
-      final read = Completer<void>();
-      beforeRead = () {
-        readStarted.complete();
-        return read.future;
-      };
-      final saving = source.save(enabled: true);
-      await pumpEventQueue();
+  for (final MapEntry(key: name, value: status) in <String, int>{
+    're-read': 200,
+    'failed re-read': 500,
+  }.entries) {
+    test(
+      'a turn on $name keeps a turn off synced while the read runs',
+      () async {
+        await sync(false);
+        readStatus = status;
+        final answer = Completer<http.Response>();
+        answerSave = () => answer.future;
+        final readStarted = Completer<void>();
+        final read = Completer<void>();
+        beforeRead = () {
+          readStarted.complete();
+          return read.future;
+        };
+        final saving = source.save(enabled: true);
+        await pumpEventQueue();
 
-      await sync(false);
-      answer.complete(http.Response('{}', 200));
-      await readStarted.future;
-      stored = {'enabled': false};
-      await sync(false);
-      read.complete();
-      await saving;
+        await sync(false);
+        answer.complete(http.Response('{}', 200));
+        await readStarted.future;
+        stored = {'enabled': false};
+        await sync(false);
+        read.complete();
+        await saving;
 
-      expect(await markRead(), {'m.read': r'$event'});
-    },
-  );
+        expect(await markRead(), {'m.read': r'$event'});
+      },
+    );
+  }
 
   test(
     'the switch shows a turn off synced while the turn on re-read runs',
