@@ -63,8 +63,11 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
     var echo = content;
     if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
       if (!enabled) return;
-      echo = await _stored(client) ?? content;
       seen = client.accountData[PrivateReceiptsContent.type];
+      echo = await _stored(client) ?? content;
+      if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
+        return;
+      }
     }
     try {
       await client.handleSync(

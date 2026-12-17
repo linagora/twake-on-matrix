@@ -50,6 +50,7 @@ void main() {
   late Future<http.Response> Function()? answerSave;
   late Map<String, Object?>? stored;
   late int readStatus;
+  late Future<void> Function()? beforeRead;
   late _SyncedClient client;
   late PrivateReceiptsSourceImpl source;
 
@@ -59,13 +60,16 @@ void main() {
     answerSave = null;
     stored = null;
     readStatus = 200;
+    beforeRead = null;
     client = _SyncedClient(
       httpClient: http_testing.MockClient((request) async {
         requests.add(request);
         if (request.url.path.contains('account_data')) {
           if (request.method == 'GET') {
-            return stored != null && readStatus == 200
-                ? http.Response(jsonEncode(stored), 200)
+            final read = stored;
+            await beforeRead?.call();
+            return read != null && readStatus == 200
+                ? http.Response(jsonEncode(read), 200)
                 : http.Response('{"errcode":"M_UNKNOWN","error":"no"}', 500);
           }
           stored = jsonDecode(request.body) as Map<String, Object?>;
@@ -270,6 +274,29 @@ void main() {
       stored = {'enabled': false};
       await sync(false);
       answer.complete(http.Response('{}', 200));
+      await saving;
+
+      expect(await markRead(), {'m.read': r'$event'});
+    },
+  );
+
+  test(
+    'a turn on re-read keeps a turn off synced while the read runs',
+    () async {
+      await sync(false);
+      final answer = Completer<http.Response>();
+      answerSave = () => answer.future;
+      final read = Completer<void>();
+      beforeRead = () => read.future;
+      final saving = source.save(enabled: true);
+      await pumpEventQueue();
+
+      await sync(false);
+      answer.complete(http.Response('{}', 200));
+      await pumpEventQueue();
+      stored = {'enabled': false};
+      await sync(false);
+      read.complete();
       await saving;
 
       expect(await markRead(), {'m.read': r'$event'});
