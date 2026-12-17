@@ -384,6 +384,8 @@ class ChatController extends ConsumerState<Chat>
 
   final AutoScrollController scrollController = AutoScrollController();
 
+  // 2px tolerance absorbs sub-pixel rounding when pixels never lands exactly
+  // on maxScrollExtent.
   bool get _isAtBottom =>
       scrollController.hasClients &&
       scrollController.position.maxScrollExtent -
@@ -802,14 +804,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   /// Whether the user is physically at the bottom of the live timeline
-  bool get _isAtLiveBottom =>
-      timeline?.allowNewEvent == true &&
-      scrollController.hasClients &&
-      // 2px tolerance to absorb sub-pixel rounding so we still count as "at
-      // bottom" when pixels never lands exactly on maxScrollExtent.
-      (scrollController.position.maxScrollExtent -
-              scrollController.position.pixels) <=
-          2;
+  bool get _isAtLiveBottom => timeline?.allowNewEvent == true && _isAtBottom;
 
   bool _markingLatestRead = false;
 

@@ -398,11 +398,10 @@ void main() {
     Future<({double before, double after, double bottom})> sendFromHistory(
       WidgetTester tester, {
       Event? editing,
-      bool fromBottom = false,
     }) async {
       final controller = await openChat(tester);
       final scroll = controller.scrollController;
-      if (!fromBottom) scroll.jumpTo(scroll.position.minScrollExtent / 2);
+      scroll.jumpTo(scroll.position.minScrollExtent / 2);
       await tester.pumpAndSettle();
       final before = scroll.offset;
       controller.editEventNotifier.value = editing;
@@ -434,16 +433,40 @@ void main() {
       expect(scroll.after, scroll.before);
     });
 
-    testWidgets('an edit at the bottom keeps the bottom pinned', (
-      tester,
-    ) async {
-      final scroll = await sendFromHistory(
-        tester,
-        editing: client.room.all.last,
-        fromBottom: true,
+    testWidgets('an edit at the bottom that makes the last message taller '
+        'keeps it fully visible', (tester) async {
+      final controller = await openChat(tester);
+      final scroll = controller.scrollController;
+      final sentAfterOpening = Event(
+        content: {'body': 'Sent after opening', 'msgtype': MessageTypes.Text},
+        type: EventTypes.Message,
+        eventId: r'$new',
+        senderId: _me,
+        originServerTs: DateTime(2026, 11, 24),
+        room: client.room,
       );
+      controller.timeline!.events.insert(0, sentAfterOpening);
+      controller.updateView();
+      await tester.pumpAndSettle();
+      controller.editEventNotifier.value = sentAfterOpening;
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+      final bottomBefore = scroll.position.maxScrollExtent;
+      expect(scroll.offset, bottomBefore);
 
-      expect(scroll.after, scroll.bottom);
+      final sent = controller.send();
+      await tester.pump();
+      sentAfterOpening.content['body'] = 'Changed\ninto\nfour\nlines';
+      controller.updateView();
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await sent;
+
+      expect(scroll.position.maxScrollExtent, greaterThan(bottomBefore));
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
     });
 
     testWidgets('an edit in a timeline opened around a message goes back to '
