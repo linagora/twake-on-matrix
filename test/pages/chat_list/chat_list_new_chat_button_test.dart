@@ -119,7 +119,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.calls, ['direct']);
-      expect(find.text('New Group Chat'), findsNothing);
+      expect(find.text('New group chat'), findsNothing);
     });
 
     testWidgets('on a wide layout opens a menu of the four creations', (
@@ -137,8 +137,8 @@ void main() {
         reason: 'the menu opens under the pen, not over it',
       );
       expect(find.text('New direct message'), findsOneWidget);
-      expect(find.text('New Group Chat'), findsOneWidget);
-      expect(find.text('New Feed'), findsOneWidget);
+      expect(find.text('New group chat'), findsOneWidget);
+      expect(find.text('New feed'), findsOneWidget);
       expect(find.text('New space'), findsOneWidget);
     });
 
@@ -148,8 +148,8 @@ void main() {
       await pumpPen(tester, width: 1300);
       for (final entry in {
         'New direct message': 'direct',
-        'New Group Chat': 'group',
-        'New Feed': 'feed',
+        'New group chat': 'group',
+        'New feed': 'feed',
         'New space': 'space',
       }.entries) {
         await tester.tap(find.byKey(_pen));

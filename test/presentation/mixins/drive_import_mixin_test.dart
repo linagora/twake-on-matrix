@@ -869,7 +869,7 @@ void main() {
 
           expect(filesSent.single.map((f) => f.source.name), ['a.pdf']);
           expect(
-            find.text("Shortcuts can't be attached, send a link instead"),
+            find.text("You can’t attach shortcuts. Send a link instead."),
             findsOneWidget,
           );
         },
@@ -880,7 +880,7 @@ void main() {
 
         expect(filesSent, isEmpty);
         expect(
-          find.text("Shortcuts can't be attached, send a link instead"),
+          find.text("You can’t attach shortcuts. Send a link instead."),
           findsOneWidget,
         );
         expect(find.byType(AlertDialog), findsNothing);

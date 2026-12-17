@@ -161,7 +161,7 @@ void main() {
       interactor.result.add(const Right(InviteUserSuccess(roomId: _roomId)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Contact has been invited to the chat'), findsOneWidget);
+      expect(find.text('Invitation sent'), findsOneWidget);
     });
 
     testWidgets('whenItFails_showsTheFailureDialog', (tester) async {
@@ -182,7 +182,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining("couldn't be added to the chat"),
+        find.text('Couldn’t add 1 person to the chat. Try again.'),
         findsOneWidget,
       );
     });
@@ -284,7 +284,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -301,7 +301,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -387,7 +387,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -404,7 +404,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -468,7 +468,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);

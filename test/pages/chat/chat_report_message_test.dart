@@ -33,7 +33,7 @@ import '../../fake_client.dart';
 
 const _roomId = '!room:example.org';
 const _me = '@alice:example.org';
-const _reported = 'The content has been reported to the server admins';
+const _reported = 'Report sent to the server admins';
 
 typedef _EventReport = ({String eventId, String? reason});
 

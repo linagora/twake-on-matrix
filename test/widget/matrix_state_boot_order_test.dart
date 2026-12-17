@@ -2834,7 +2834,7 @@ void main() {
         await _logoutAndWait(hand.harness, hand.active, () => false);
         expect(find.textContaining('has ended on the server'), findsNothing);
         expect(
-          find.text('One of your clients has been logged out'),
+          find.text('You’ve been signed out on one of your devices.'),
           findsNothing,
         );
         expect(
