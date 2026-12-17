@@ -16,9 +16,7 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
   static const _content = PrivateReceiptsContent();
 
   @override
-  Stream<bool> watch() => _watch().distinct();
-
-  Stream<bool> _watch() async* {
+  Stream<bool> watch() async* {
     final client = _client;
     if (client == null) return;
     await client.accountDataLoading?.then((_) {}, onError: (_) {});

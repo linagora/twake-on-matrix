@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/private_receipts/datasources_impl/private_receipts_source.provider.dart';
 import 'package:twake_chat/data/private_receipts/datasources_impl/private_receipts_source_impl.dart';
 import 'package:twake_chat/domain/private_receipts/exceptions/private_receipts_exception.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_security/providers/private_receipts_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 
 import '../../../fake_client.dart';
@@ -96,7 +99,7 @@ void main() {
     ),
   );
 
-  test('watch gives the stored value, then each change', () async {
+  test('watch gives the stored value, then each one synced', () async {
     final values = <bool>[];
     final watching = source.watch().listen(values.add);
     await pumpEventQueue();
@@ -108,7 +111,7 @@ void main() {
     await sync(false);
     await pumpEventQueue();
 
-    expect(values, [false, true, false]);
+    expect(values, [false, true, true, false]);
     await watching.cancel();
   });
 
@@ -304,6 +307,37 @@ void main() {
   );
 
   test(
+    'the switch shows a turn off synced while the turn on re-read runs',
+    () async {
+      await sync(false);
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [privateReceiptsSourceProvider.overrideWithValue(source)],
+      );
+      container.listen(privateReceiptsControllerProvider, (_, _) {});
+      await pumpEventQueue();
+      final answer = Completer<http.Response>();
+      answerSave = () => answer.future;
+      final read = Completer<void>();
+      beforeRead = () => read.future;
+      final saving = container
+          .read(privateReceiptsControllerProvider.notifier)
+          .save(enabled: true);
+      await pumpEventQueue();
+
+      await sync(false);
+      answer.complete(http.Response('{}', 200));
+      await pumpEventQueue();
+      stored = {'enabled': false};
+      await sync(false);
+      read.complete();
+      await saving;
+
+      expect(container.read(privateReceiptsControllerProvider).enabled, false);
+    },
+  );
+
+  test(
     'a turn on stays private when its late answer cannot be checked',
     () async {
       await sync(false);
@@ -333,7 +367,7 @@ void main() {
     await pumpEventQueue();
 
     expect(await markRead(), {'m.read': r'$event'});
-    expect(values, [false]);
+    expect(values, [false, false]);
     await watching.cancel();
   });
 
