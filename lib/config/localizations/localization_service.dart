@@ -11,8 +11,6 @@ class LocalizationService {
 
   static ValueNotifier<Locale> currentLocale = ValueNotifier(defaultLocale);
 
-  /// The language of the Common Settings, which wins over the one picked in
-  /// the app (D65).
   static ValueNotifier<Locale?> sharedLocale = ValueNotifier(null);
 
   static const List<Locale> supportedLocales = <Locale>[
@@ -111,7 +109,6 @@ class LocalizationService {
     return LanguageCodeConstants.english;
   }
 
-  /// `fr-FR` is French; a language the app lacks is null.
   static Locale? supportedLocaleOf(String? language) {
     final languageCode = language?.split(RegExp('[-_]')).first.toLowerCase();
     return supportedLocales.firstWhereOrNull(
