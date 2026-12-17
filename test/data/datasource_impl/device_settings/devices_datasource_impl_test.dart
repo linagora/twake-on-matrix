@@ -26,14 +26,11 @@ class _UiaClient extends Fake implements Client {
 
 void main() {
   test('deleteDevices_sendsTheInteractiveAuthWithTheRequest', () async {
-    // Arrange
     final auth = AuthenticationData(type: 'm.login.password', session: 's1');
     final client = _UiaClient(auth);
 
-    // Act
     await DevicesDatasourceImpl(client).deleteDevices(['A', 'B']);
 
-    // Assert
     expect(client.deletedDevices, [
       ['A', 'B'],
     ]);
