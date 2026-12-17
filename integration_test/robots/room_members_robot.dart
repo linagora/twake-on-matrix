@@ -123,15 +123,20 @@ class RoomMembersRobot extends CoreRobot {
   }
 
   /// The search field of Exceptions takes the focus on open: the sheet would
-  /// otherwise open while the keyboard closes.
+  /// otherwise open while the keyboard closes. The keyboard may not have
+  /// started to show yet, so the inset must stay at 0 for a while.
   Future<void> _hideKeyboard() async {
-    FocusManager.instance.primaryFocus?.unfocus();
     final end = DateTime.now().add(_serverTimeout);
-    while ($.tester.view.viewInsets.bottom > 0) {
+    var closedSince = DateTime.now();
+    while (DateTime.now().difference(closedSince) <
+        const Duration(seconds: 1)) {
       if (DateTime.now().isAfter(end)) {
         throw TimeoutException('The keyboard is still open');
       }
-      await $.pump(const Duration(milliseconds: 200));
+      FocusManager.instance.primaryFocus?.unfocus();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await $.pump();
+      if ($.tester.view.viewInsets.bottom > 0) closedSince = DateTime.now();
     }
   }
 
