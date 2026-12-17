@@ -103,7 +103,7 @@ class _Room extends Room {
       onInsert: onInsert,
       onNewEvent: onNewEvent,
       onUpdate: onUpdate,
-    );
+    )..allowNewEvent = eventContextId == null;
   }
 }
 
@@ -398,10 +398,11 @@ void main() {
     Future<({double before, double after, double bottom})> sendFromHistory(
       WidgetTester tester, {
       Event? editing,
+      bool fromBottom = false,
     }) async {
       final controller = await openChat(tester);
       final scroll = controller.scrollController;
-      scroll.jumpTo(scroll.position.minScrollExtent / 2);
+      if (!fromBottom) scroll.jumpTo(scroll.position.minScrollExtent / 2);
       await tester.pumpAndSettle();
       final before = scroll.offset;
       controller.editEventNotifier.value = editing;
@@ -431,6 +432,39 @@ void main() {
 
       expect(scroll.before, isNot(scroll.bottom));
       expect(scroll.after, scroll.before);
+    });
+
+    testWidgets('an edit at the bottom keeps the bottom pinned', (
+      tester,
+    ) async {
+      final scroll = await sendFromHistory(
+        tester,
+        editing: client.room.all.last,
+        fromBottom: true,
+      );
+
+      expect(scroll.after, scroll.bottom);
+    });
+
+    testWidgets('an edit in a timeline opened around a message goes back to '
+        'the live timeline, which shows the edit', (tester) async {
+      final controller = await openChat(tester);
+      const target = _messageCount - 100;
+      await jump(tester, () => controller.scrollToEventId(_id(target)));
+      expect(controller.timeline!.allowNewEvent, isFalse);
+      controller.editEventNotifier.value = client.room.all[target];
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+
+      final sent = controller.send();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await sent;
+
+      expect(controller.timeline!.allowNewEvent, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
     });
 
     testWidgets('a new message goes to the bottom', (tester) async {
