@@ -1683,6 +1683,8 @@ class MatrixState extends ConsumerState<Matrix>
       serverLanguage: serverLanguage,
     );
     if (!_isCurrent(token)) return;
+    LocalizationService.sharedLocale.value =
+        LocalizationService.supportedLocaleOf(serverLanguage);
     await LocalizationService.applyLocale(locale);
   }
 

@@ -12,9 +12,14 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SettingsAppLanguageView extends StatelessWidget {
   final SettingsAppLanguageController controller;
+  final String? commonSettingsUrl;
   final ResponsiveUtils responsiveUtils = ResponsiveUtils();
 
-  SettingsAppLanguageView({super.key, required this.controller});
+  SettingsAppLanguageView({
+    super.key,
+    required this.controller,
+    this.commonSettingsUrl,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -40,59 +45,110 @@ class SettingsAppLanguageView extends StatelessWidget {
       body: SingleChildScrollView(
         padding: SettingsAppLanguageViewStyle.paddingBody,
         physics: const ClampingScrollPhysics(),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ListView.separated(
-              padding: SettingsAppLanguageViewStyle.paddingListItems,
-              shrinkWrap: true,
-              itemBuilder: (context, index) {
-                return ValueListenableBuilder(
-                  valueListenable: controller.currentLocale,
-                  builder: (context, locale, child) {
-                    return ListTile(
-                      splashColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          SettingsAppLanguageViewStyle.borderRadius,
+        child: ValueListenableBuilder(
+          valueListenable: controller.sharedLocale,
+          builder: (context, sharedLocale, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (sharedLocale != null)
+                _CommonSettingsNotice(
+                  commonSettingsUrl: commonSettingsUrl,
+                  onOpen: controller.openCommonSettings,
+                ),
+              ListView.separated(
+                padding: SettingsAppLanguageViewStyle.paddingListItems,
+                shrinkWrap: true,
+                itemBuilder: (context, index) {
+                  return ValueListenableBuilder(
+                    valueListenable: controller.currentLocale,
+                    builder: (context, locale, child) {
+                      return ListTile(
+                        enabled: sharedLocale == null,
+                        splashColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            SettingsAppLanguageViewStyle.borderRadius,
+                          ),
                         ),
-                      ),
-                      title: Text(
-                        controller.supportedLocales[index]
-                            .getLanguageNameByCurrentLocale(context)
-                            .capitalize(),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      subtitle: Text(
-                        controller.supportedLocales[index]
-                            .getSourceLanguageName(),
-                        style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                          color: LinagoraRefColors.material().neutral[40],
+                        title: Text(
+                          controller.supportedLocales[index]
+                              .getLanguageNameByCurrentLocale(context)
+                              .capitalize(),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                color: sharedLocale == null
+                                    ? null
+                                    : Theme.of(context).disabledColor,
+                              ),
                         ),
-                      ),
-                      trailing:
-                          controller.supportedLocales[index].languageCode ==
-                              locale.languageCode
-                          ? Icon(
-                              Icons.check,
-                              color: Theme.of(context).colorScheme.secondary,
-                              size: SettingsAppLanguageViewStyle.iconSize,
-                            )
-                          : null,
-                      onTap: () {
-                        controller.changeLanguage(
-                          controller.supportedLocales[index],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              separatorBuilder: (context, index) => const Divider(),
-              itemCount: controller.supportedLocales.length,
-            ),
-          ],
+                        subtitle: Text(
+                          controller.supportedLocales[index]
+                              .getSourceLanguageName(),
+                          style: Theme.of(context).textTheme.bodySmall!
+                              .copyWith(
+                                color: LinagoraRefColors.material().neutral[40],
+                              ),
+                        ),
+                        trailing:
+                            controller.supportedLocales[index].languageCode ==
+                                locale.languageCode
+                            ? Icon(
+                                Icons.check,
+                                color: Theme.of(context).colorScheme.secondary,
+                                size: SettingsAppLanguageViewStyle.iconSize,
+                              )
+                            : null,
+                        onTap: () {
+                          controller.changeLanguage(
+                            controller.supportedLocales[index],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+                separatorBuilder: (context, index) => const Divider(),
+                itemCount: controller.supportedLocales.length,
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+}
+
+class _CommonSettingsNotice extends StatelessWidget {
+  const _CommonSettingsNotice({
+    required this.commonSettingsUrl,
+    required this.onOpen,
+  });
+
+  final String? commonSettingsUrl;
+  final void Function(String url) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    final url = commonSettingsUrl;
+    return Padding(
+      padding: SettingsAppLanguageViewStyle.paddingNotice,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.appLanguageFromCommonSettings,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: LinagoraRefColors.material().neutral[40],
+            ),
+          ),
+          if (url != null)
+            TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+              onPressed: () => onOpen(url),
+              child: Text(l10n.openCommonSettings),
+            ),
+        ],
       ),
     );
   }
