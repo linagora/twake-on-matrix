@@ -352,12 +352,17 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   bool fails = false;
   final refreshes = <String>[];
 
+  /// Holds the answer of the first refresh, read before the hold.
+  Completer<void>? firstRefreshHold;
+
   @override
   Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
     final id = Uri.decodeComponent(userId);
     if (refresh) refreshes.add(id);
     if (fails) throw Exception('offline');
-    return UserInfo(language: languages[id]);
+    final language = languages[id];
+    if (refresh && refreshes.length == 1) await firstRefreshHold?.future;
+    return UserInfo(language: language);
   }
 }
 
@@ -366,9 +371,11 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
 class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   final hold = _Hold();
   final shared = <String, String>{};
+  bool writeFails = false;
 
   @override
   Future<void> persistSharedLanguage(String userId, String? language) async {
+    if (writeFails) throw Exception('disk full');
     language == null ? shared.remove(userId) : shared[userId] = language;
   }
 
@@ -2154,6 +2161,42 @@ void main() {
 
       expect(LocalizationService.sharedLocale.value, const Locale('fr'));
       expect(_languageCode(), 'fr');
+    });
+
+    testWidgets('is applied even when it cannot be kept', (tester) async {
+      languages.writeFails = true;
+
+      await switchToB(tester);
+
+      expect(LocalizationService.sharedLocale.value, const Locale('fr'));
+      expect(_languageCode(), 'fr');
+    });
+
+    testWidgets('an older read on resume does not override a newer one', (
+      tester,
+    ) async {
+      userInfo
+        ..languages['@a:s'] = 'vi'
+        ..firstRefreshHold = Completer<void>.sync();
+      final harness = _Harness(tester, [
+        _BootClient('a', userID: '@a:s'),
+      ], overrides: _languageOverrides(userInfo, languages));
+
+      await harness.run(() async {
+        await harness.switchingWith(_UserInfoOnlyEffects.new);
+        await tester.runAsync(() async {
+          harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
+          await _until(() => userInfo.refreshes.length == 1);
+          userInfo.languages['@a:s'] = 'ru';
+          harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
+          await _until(() => _languageCode() == 'ru');
+          userInfo.firstRefreshHold!.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+      });
+
+      expect(_languageCode(), 'ru');
+      expect(LocalizationService.sharedLocale.value, const Locale('ru'));
     });
 
     testWidgets('is read again, past the cache, when the app resumes', (

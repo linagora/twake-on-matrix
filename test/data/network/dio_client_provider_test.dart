@@ -38,7 +38,12 @@ void main() {
       await utf8.decoder.bind(request).join();
       request.response
         ..headers.contentType = ContentType.json
-        ..write(jsonEncode({'request': requests.length}));
+        ..write(
+          jsonEncode({
+            'request': requests.length,
+            'language': 'l${requests.length}',
+          }),
+        );
       await request.response.close();
     });
     cache = MatrixDioCacheInterceptor(
@@ -94,6 +99,23 @@ void main() {
     authorization.accessToken = 'token';
     await api.getUserInfo('@alice:example.com');
     expect(requests, hasLength(2));
+  });
+
+  test('a refreshed user info replaces the cached one', () async {
+    getIt.registerSingleton<MemCacheStore>(MemCacheStore());
+    addTearDown(() => getIt.unregister<MemCacheStore>());
+    final api = container.read(userInfoApiProvider);
+
+    await api.getUserInfo('@alice:example.com');
+    final refreshed = await api.getUserInfo(
+      '@alice:example.com',
+      refresh: true,
+    );
+    final cached = await api.getUserInfo('@alice:example.com');
+
+    expect(requests, hasLength(2));
+    expect(refreshed.language, 'l2');
+    expect(cached.language, 'l2');
   });
 
   test('sends every video call room creation to the server', () async {

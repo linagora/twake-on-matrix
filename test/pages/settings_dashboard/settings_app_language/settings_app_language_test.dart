@@ -39,8 +39,13 @@ class _FakeLocalizationsRepository implements LocalizationsRepository {
 }
 
 class _FakeLanguageCacheManager implements LanguageCacheManager {
+  void Function()? onRead;
+
   @override
-  Future<Locale?> getStoredLanguage() async => null;
+  Future<Locale?> getStoredLanguage() async {
+    onRead?.call();
+    return null;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -48,11 +53,13 @@ class _FakeLanguageCacheManager implements LanguageCacheManager {
 
 void main() {
   late _FakeLocalizationsRepository repository;
+  late _FakeLanguageCacheManager languages;
 
   setUp(() {
     repository = _FakeLocalizationsRepository();
+    languages = _FakeLanguageCacheManager();
     getIt
-      ..registerSingleton<LanguageCacheManager>(_FakeLanguageCacheManager())
+      ..registerSingleton<LanguageCacheManager>(languages)
       ..registerSingleton(ResponsiveUtils());
     LocalizationService.currentLocale.value = LocalizationService.defaultLocale;
   });
@@ -201,6 +208,26 @@ void main() {
     });
 
     expect(LocalizationService.currentLocale.value.languageCode, 'en');
+  });
+
+  testWidgets('the saved language never overwrites a language of the Common '
+      'Settings that arrives while it is applied', (tester) async {
+    await pumpScreen(tester);
+    await tester.pumpAndSettle();
+    languages.onRead = () {
+      LocalizationService.sharedLocale.value = const Locale('en');
+      LocalizationService.currentLocale.value = const Locale('en');
+    };
+    final controller = tester.state<SettingsAppLanguageController>(
+      find.byType(SettingsAppLanguage),
+    );
+
+    await tester.runAsync(() => controller.changeLanguage(const Locale('fr')));
+
+    expect(
+      LocalizationService.currentLocale.value,
+      LocalizationService.sharedLocale.value ?? const Locale('fr'),
+    );
   });
 
   group('supportedLocaleOf', () {
