@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 typedef OnTapIconButtonCallbackAction = void Function();
@@ -124,7 +127,7 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
         padding: w.margin,
         decoration:
             w.buttonDecoration ?? const BoxDecoration(shape: BoxShape.circle),
-        child: Semantics(
+        child: _MinTapTarget(
           button: true,
           label: w.tooltip,
           enabled: enabled,
@@ -139,31 +142,132 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
             hoverColor: w.hoverColor,
             highlightColor: w.highlightColor,
             splashColor: w.splashColor,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: w.tooltip != null
-                    ? Tooltip(
-                        key: ValueKey(
-                          'TwakeIconButtonTooltip_${w.tooltip}_${w.icon ?? w.imagePath}',
-                        ),
-                        showDuration: const Duration(seconds: 1),
-                        waitDuration: const Duration(seconds: 1),
-                        preferBelow: w.preferBelow,
-                        message: w.tooltip!,
-                        triggerMode: w.tooltipTriggerMode,
-                        // The Semantics label above already names the button.
-                        excludeFromSemantics: true,
-                        child: padding,
-                      )
-                    : padding,
-              ),
-            ),
+            child: w.tooltip != null
+                ? Tooltip(
+                    key: ValueKey(
+                      'TwakeIconButtonTooltip_${w.tooltip}_${w.icon ?? w.imagePath}',
+                    ),
+                    showDuration: const Duration(seconds: 1),
+                    waitDuration: const Duration(seconds: 1),
+                    preferBelow: w.preferBelow,
+                    message: w.tooltip!,
+                    triggerMode: w.tooltipTriggerMode,
+                    // The Semantics label above already names the button.
+                    excludeFromSemantics: true,
+                    child: padding,
+                  )
+                : padding,
           ),
         ),
       ),
     );
+  }
+}
+
+/// A button node whose touch and semantics area is at least 48x48 while its
+/// layout keeps the size of the child, so compact bars do not grow.
+class _MinTapTarget extends SingleChildRenderObjectWidget {
+  final bool button;
+  final String? label;
+  final bool enabled;
+
+  const _MinTapTarget({
+    required this.button,
+    required this.label,
+    required this.enabled,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMinTapTarget(
+    button: button,
+    label: label,
+    enabled: enabled,
+    textDirection: Directionality.of(context),
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMinTapTarget renderObject,
+  ) {
+    renderObject
+      ..button = button
+      ..label = label
+      ..enabled = enabled
+      ..textDirection = Directionality.of(context);
+  }
+}
+
+class _RenderMinTapTarget extends RenderProxyBox {
+  static const double _min = 48;
+
+  _RenderMinTapTarget({
+    required bool button,
+    required String? label,
+    required bool enabled,
+    required this.textDirection,
+  }) : _button = button,
+       _label = label,
+       _enabled = enabled;
+
+  TextDirection textDirection;
+
+  bool _button;
+  bool get button => _button;
+
+  set button(bool v) {
+    if (_button == v) return;
+    _button = v;
+    markNeedsSemanticsUpdate();
+  }
+
+  String? _label;
+  String? get label => _label;
+
+  set label(String? v) {
+    if (_label == v) return;
+    _label = v;
+    markNeedsSemanticsUpdate();
+  }
+
+  bool _enabled;
+  bool get enabled => _enabled;
+
+  set enabled(bool v) {
+    if (_enabled == v) return;
+    _enabled = v;
+    markNeedsSemanticsUpdate();
+  }
+
+  @override
+  Rect get semanticBounds => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: math.max(size.width, _min),
+    height: math.max(size.height, _min),
+  );
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (super.hitTest(result, position: position)) return true;
+    if (!semanticBounds.contains(position)) return false;
+    final center = size.center(Offset.zero);
+    return result.addWithRawTransform(
+      transform: MatrixUtils.forceToPoint(center),
+      position: center,
+      hitTest: (result, position) =>
+          child?.hitTest(result, position: position) ?? false,
+    );
+  }
+
+  @override
+  void describeSemanticsConfiguration(SemanticsConfiguration config) {
+    super.describeSemanticsConfiguration(config);
+    config
+      ..isSemanticBoundary = false
+      ..isButton = _button
+      ..label = _label ?? ''
+      ..isEnabled = _enabled
+      ..textDirection = textDirection;
   }
 }
