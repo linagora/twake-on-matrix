@@ -1,9 +1,9 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:flutter/material.dart';
@@ -64,20 +64,19 @@ class ContactsAppBar extends StatelessWidget {
         ValueListenableBuilder<bool>(
           valueListenable: isSearchModeNotifier,
           builder: (context, isSearchMode, child) {
-            return Container(
-              decoration: BoxDecoration(
-                color: isPhone ? null : LinagoraSysColors.material().onPrimary,
-              ),
-              height: ContactsAppbarStyle.textFieldHeight,
-              padding: ContactsAppbarStyle.searchFieldPadding,
-              alignment: Alignment.center,
-              child: LinagoraSearchBar(
-                controller: textEditingController,
-                focusNode: searchFocusNode,
-                hintText: l10n.search,
-                clearTooltip: l10n.clear,
-                contextMenuBuilder: mobileTwakeContextMenuBuilder,
-                onTapOutside: (_) => dismissKeyboard(context),
+            return ColoredBox(
+              color: isPhone
+                  ? Colors.transparent
+                  : LinagoraSysColors.material().onPrimary,
+              child: HeaderSearchBarSlot(
+                child: LinagoraSearchBar(
+                  controller: textEditingController,
+                  focusNode: searchFocusNode,
+                  hintText: l10n.search,
+                  clearTooltip: l10n.clear,
+                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                  onTapOutside: (_) => dismissKeyboard(context),
+                ),
               ),
             );
           },
