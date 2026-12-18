@@ -1,5 +1,6 @@
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
+import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
 import 'package:twake_chat/data/thread/models/sync_thread_counts.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
 import 'dart:async';
@@ -294,7 +295,10 @@ class TwakeClient extends Client
     bool? useStateAfter,
   }) async {
     await accountDataLoading;
-    final presence = syncPresenceFor(setPresence);
+    final presence = await syncPresenceFor(
+      setPresence,
+      const StatusPresetStore(),
+    );
     // Build the request identically to the generated Api.sync().
     final requestUri = Uri(
       path: '_matrix/client/v3/sync',
