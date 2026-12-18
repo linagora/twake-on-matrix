@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/pages/my_status/widgets/own_status_entry.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_view_web_style.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/model/pick_avatar_state.dart';
@@ -215,7 +216,7 @@ class SettingsProfileViewWeb extends StatelessWidget {
                             ],
                           ),
                         ),
-                        Expanded(child: basicInfoWidget),
+                        Expanded(child: WithOwnStatusEntry(basicInfoWidget)),
                       ],
                     ),
                   ],

@@ -2,6 +2,7 @@ import 'package:dartz/dartz.dart' hide State;
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/pages/my_status/widgets/own_status_entry.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_view_mobile_style.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -175,7 +176,7 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
                     ? Theme.of(context).colorScheme.surface
                     : LinagoraSysColors.material().onPrimary,
               ),
-              child: widget.settingsProfileOptions,
+              child: WithOwnStatusEntry(widget.settingsProfileOptions),
             ),
           ],
         ),

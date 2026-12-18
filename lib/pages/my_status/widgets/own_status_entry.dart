@@ -46,3 +46,15 @@ class OwnStatusEntry extends ConsumerWidget {
         : status.preset.label(l10n);
   }
 }
+
+class WithOwnStatusEntry extends StatelessWidget {
+  const WithOwnStatusEntry(this.fields, {super.key});
+
+  final Widget fields;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [fields, const OwnStatusEntry()],
+  );
+}
