@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +49,8 @@ class _Server {
   void Function()? onVersions;
   void Function()? onUnrecognized;
   var isRepliedGone = false;
+  ({String method, String path, Future<http.Response> Function() answer})?
+  failingCall;
 
   List<http.Request> get writes => [
     for (final request in requests)
@@ -61,6 +64,10 @@ class _Server {
     requests.add(request);
     if (isOffline) throw http.ClientException('offline');
     final path = request.url.path;
+    if (failingCall case final call?
+        when call.method == request.method && path.contains(call.path)) {
+      return call.answer();
+    }
     if (path.endsWith('/versions')) {
       onVersions?.call();
       return _json({
@@ -858,5 +865,79 @@ void main() {
         throwsA(isA<ScheduledMessageRequestFailed>()),
       );
     });
+  });
+
+  group('a refused session or a timeout', () {
+    final calls =
+        <
+          ({
+            String name,
+            String method,
+            String path,
+            Future<Object?> Function() run,
+          })
+        >[
+          (
+            name: 'list',
+            method: 'GET',
+            path: '/delayed_events',
+            run: () => source.list(_roomId),
+          ),
+          (
+            name: 'cancel',
+            method: 'POST',
+            path: '/delayed_events/',
+            run: () => source.cancel('old'),
+          ),
+          (
+            name: 'send now',
+            method: 'POST',
+            path: '/delayed_events/',
+            run: () => source.sendNow(_message()),
+          ),
+          (
+            name: 'schedule',
+            method: 'PUT',
+            path: '/delayed_event/',
+            run: () => schedule(),
+          ),
+        ];
+    final answers = <(String, Future<http.Response> Function())>[
+      (
+        '401 M_UNKNOWN_TOKEN',
+        () async => _error(401, {'errcode': 'M_UNKNOWN_TOKEN'}),
+      ),
+      (
+        '401 with soft_logout',
+        () async =>
+            _error(401, {'errcode': 'M_UNKNOWN_TOKEN', 'soft_logout': true}),
+      ),
+      ('a timeout', () async => throw TimeoutException('slow')),
+    ];
+
+    for (final call in calls) {
+      for (final (label, answer) in answers) {
+        test('${call.name} answered with $label is a failed request', () async {
+          server.failingCall = (
+            method: call.method,
+            path: call.path,
+            answer: answer,
+          );
+
+          await expectLater(
+            call.run(),
+            throwsA(isA<ScheduledMessageRequestFailed>()),
+          );
+          expect(
+            server.requests.where(
+              (request) =>
+                  request.method == call.method &&
+                  request.url.path.contains(call.path),
+            ),
+            hasLength(1),
+          );
+        });
+      }
+    }
   });
 }

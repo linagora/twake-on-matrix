@@ -13,6 +13,12 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
+import 'package:twake_chat/pages/chat/schedule/providers/schedule_message_controller.dart';
+import 'package:twake_chat/pages/chat/schedule/schedule_message_picker.dart';
+import 'package:twake_chat/pages/chat/schedule/states/schedule_message_state.dart';
+import 'package:twake_chat/pages/chat/schedule/scheduled_message_error_text.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/scheduled_messages_view.dart';
 import 'package:twake_chat/pages/chat/send_menu_action.dart';
 import 'package:twake_chat/pages/chat/thread/thread_timeline_controller.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
@@ -47,6 +53,9 @@ import 'package:twake_chat/pages/drive_picker/states/drive_pick_result.dart'
 import 'package:twake_chat/domain/model/file_info/file_info.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.dart';
+import 'package:twake_chat/domain/scheduled_message/exceptions/scheduled_message_exception.dart';
+import 'package:twake_chat/domain/scheduled_message/policy/scheduled_text_policy.provider.dart';
+import 'package:twake_chat/domain/scheduled_message/usecases/check_scheduled_messages_support_usecase.provider.dart';
 import 'package:twake_chat/domain/reactions/usecases/get_recent_reactions_usecase.provider.dart';
 import 'package:twake_chat/domain/reactions/usecases/store_recent_reactions_usecase.provider.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
@@ -154,6 +163,7 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/pages/chat/older_chat_link/older_chat_link_policy.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/images_picker/asset_counter.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
@@ -1293,6 +1303,21 @@ class ChatController extends ConsumerState<Chat>
     WidgetsBinding.instance.addPostFrameCallback((_) => scrollDown());
   }
 
+  Future<bool> _confirmUnknownCommand(String text) async {
+    final name = ref.read(botCommandPolicyProvider).typedName(text.trim());
+    if (name == null || room!.client.commands.containsKey(name)) return true;
+    final l10n = L10n.of(context)!;
+    final dialogResult = await showOkCancelAlertDialog(
+      context: context,
+      useRootNavigator: false,
+      title: l10n.commandInvalid,
+      message: l10n.commandMissing('/$name'),
+      okLabel: l10n.sendAsText,
+      cancelLabel: l10n.cancel,
+    );
+    return dialogResult != OkCancelResult.cancel;
+  }
+
   Future<void> sendVoiceMessageWeb() async {
     final duration = Duration(seconds: recordDurationWebNotifier.value);
     final path = await stopRecordWeb();
@@ -1994,7 +2019,10 @@ class ChatController extends ConsumerState<Chat>
 
   void onInputBarSubmitted() => _submitInput();
 
+  var _supportsScheduling = false;
+
   List<SendMenuAction> sendMenuActions() {
+    if (!_supportsScheduling) unawaited(_checkSchedulingSupport());
     final replyEvent = replyEventNotifier.value;
     return SendMenuAction.offeredFor(
       isThreadReply:
@@ -2002,17 +2030,188 @@ class ChatController extends ConsumerState<Chat>
           (replyEvent != null && ThreadRules.threadRootOf(replyEvent) != null),
       isEditing: editEventNotifier.value != null,
       isCommand: room!.isKnownCommand(sendController.text.trim()),
+      canSchedule: _supportsScheduling && _offersScheduling,
     );
+  }
+
+  bool get _offersScheduling =>
+      PlatformInfos.isMobile &&
+      !isThread &&
+      !room!.encrypted &&
+      _isActiveAccount(room!.client);
+
+  bool _isActiveAccount(Client client) =>
+      identical(ref.read(activeMatrixClientProvider), client);
+
+  Future<void> _checkSchedulingSupport() async {
+    if (!_offersScheduling) return;
+    try {
+      final supported = await ref
+          .read(checkScheduledMessagesSupportUseCaseProvider)
+          .execute();
+      if (mounted) _supportsScheduling = supported;
+    } on ScheduledMessageException {
+      return;
+    }
   }
 
   void onSendMenuAction(SendMenuAction action) {
     switch (action) {
       case SendMenuAction.sendWithoutSound:
         _submitInput(extraContent: const {silentContentKey: true});
+      case SendMenuAction.scheduleMessage:
+        unawaited(_scheduleInput());
     }
   }
 
+  final schedulingNotifier = ValueNotifier(false);
+
+  void openScheduledMessages() {
+    final room = this.room;
+    if (room == null || !_isActiveAccount(room.client)) return;
+    ref.invalidate(roomScheduledMessagesProvider(room.id));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ScheduledMessagesView(
+          roomId: room.id,
+          isEncrypted: () => room.encrypted,
+          isActiveAccount: () => _isActiveAccount(room.client),
+        ),
+      ),
+    );
+  }
+
+  void _readScheduledMessagesOnArrival(Room room) {
+    if (!_isActiveAccount(room.client)) return;
+    final scheduled = roomScheduledMessagesProvider(room.id);
+    if (!ref.exists(scheduled)) return;
+    if (ref.read(scheduled) case AsyncData(value: [])) return;
+    ref.read(scheduled.notifier).readAgain();
+  }
+
+  ScheduleMessageControllerProvider _scheduling(Room room) =>
+      scheduleMessageControllerProvider(
+        accountId: room.client.clientName,
+        roomId: room.id,
+      );
+
+  void _listenScheduling(Room room) {
+    final scheduling = _scheduling(room);
+    final subscription = ref.listenManual(
+      scheduling,
+      (_, next) => _onSchedulingChanged(scheduling, next),
+    );
+    _onSchedulingChanged(scheduling, subscription.read());
+  }
+
+  void _onSchedulingChanged(
+    ScheduleMessageControllerProvider scheduling,
+    ScheduleMessageState state,
+  ) {
+    switch (state) {
+      case ScheduleMessageScheduled(:final text):
+        _clearScheduledInput(text);
+        ref.invalidate(roomScheduledMessagesProvider(widget.roomId));
+      case ScheduleMessageFailed(:final error):
+        if (error is ScheduledMessagesUnsupported) _supportsScheduling = false;
+        _showScheduleError(error);
+        ref.read(scheduling.notifier).acknowledgeFailure();
+      case ScheduleMessageIdle() || ScheduleMessageSending():
+        break;
+    }
+    schedulingNotifier.value = state is ScheduleMessageSending;
+  }
+
+  var _isPickingScheduleTime = false;
+
+  Future<void> _scheduleInput() async {
+    final room = this.room;
+    final text = sendController.text.trim();
+    if (room == null || text.isEmpty) return;
+    if (schedulingNotifier.value ||
+        _isPickingScheduleTime ||
+        _acceptedSends.isNotEmpty) {
+      return;
+    }
+    try {
+      ref.read(scheduledTextPolicyProvider).check(text);
+    } on ScheduledMessageException catch (error) {
+      _showScheduleError(error);
+      return;
+    }
+    final replyEvent = replyEventNotifier.value;
+    final sendAt = await _pickScheduleTime();
+    if (sendAt == null ||
+        !mounted ||
+        schedulingNotifier.value ||
+        _acceptedSends.isNotEmpty) {
+      return;
+    }
+    if (!_isActiveAccount(room.client)) return;
+    if (sendController.text.trim() != text ||
+        replyEventNotifier.value != replyEvent ||
+        editEventNotifier.value != null) {
+      return;
+    }
+    final scheduled = await ref
+        .read(_scheduling(room).notifier)
+        .schedule(
+          text: text,
+          sendAt: sendAt,
+          replyToEventId: replyEvent?.eventId,
+        );
+    if (!scheduled) return;
+    await _removeScheduledDraft(room.id, text);
+    if (!mounted) return;
+    if (replyEventNotifier.value == replyEvent) _updateReplyEvent();
+    TwakeSnackBar.show(context, L10n.of(context)!.messageScheduled);
+  }
+
+  Future<DateTime?> _pickScheduleTime() async {
+    _isPickingScheduleTime = true;
+    try {
+      if (!await _confirmUnknownCommand(sendController.text)) return null;
+      if (!mounted) return null;
+      return await const ScheduleMessagePicker().pick(context);
+    } finally {
+      _isPickingScheduleTime = false;
+    }
+  }
+
+  void _clearScheduledInput(String text) {
+    if (editEventNotifier.value != null) {
+      _cancelDraftWriteOf(text);
+      if (pendingText.trim() == text) setState(() => pendingText = '');
+    } else if (sendController.text.trim() == text) {
+      _storeInputTimeoutTimer?.cancel();
+      sendController.clear();
+      inputText.value = '';
+    }
+  }
+
+  void _cancelDraftWriteOf(String text) {
+    if (_pendingDraftText?.trim() == text) _storeInputTimeoutTimer?.cancel();
+  }
+
+  Future<void> _removeScheduledDraft(String roomId, String text) async {
+    _cancelDraftWriteOf(text);
+    try {
+      await _draftStorage.removeIf(roomId, (draft) => draft.trim() == text);
+    } on Exception catch (e, s) {
+      Logs().w('Chat::_removeScheduledDraft(): failed', e, s);
+    }
+  }
+
+  void _showScheduleError(ScheduledMessageException error) {
+    if (!mounted) return;
+    TwakeSnackBar.showError(
+      context,
+      const ScheduledMessageErrorText().of(L10n.of(context)!, error),
+    );
+  }
+
   void _submitInput({Map<String, Object?> extraContent = const {}}) async {
+    if (schedulingNotifier.value) return;
     final roomId = room?.id;
     if (roomId != null && ref.read(scribeControllerProvider(roomId))) return;
     await Future.delayed(const Duration(milliseconds: 100));
@@ -2061,11 +2260,14 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Timer? _storeInputTimeoutTimer;
+  String? _pendingDraftText;
   static const Duration _storeInputTimeout = Duration(milliseconds: 500);
 
   void _storeDraft(String text) {
     _storeInputTimeoutTimer?.cancel();
+    _pendingDraftText = text;
     _storeInputTimeoutTimer = Timer(_storeInputTimeout, () async {
+      _pendingDraftText = null;
       await _draftStorage.save(roomId!, text, threadRootId: threadRootId);
     });
   }
@@ -2180,6 +2382,7 @@ class ChatController extends ConsumerState<Chat>
   /// Opens the OS-native media picker (PHPicker on iOS, Photo Picker on
   /// Android). Wired to the dedicated image button in the mobile input bar.
   void onPickImageClick() {
+    if (schedulingNotifier.value) return;
     pickAndSendMediaNative(
       context,
       room: room,
@@ -2368,6 +2571,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void _pickFromCameraAndSend(BuildContext context) {
+    if (schedulingNotifier.value) return;
     final imagePickerController = ImagePickerGridController(
       AssetCounter(imagePickerMode: ImagePickerMode.single),
     );
@@ -2384,6 +2588,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void onPasteImages(List<MatrixFile> images) {
+    if (schedulingNotifier.value) return;
     sendPastedImagesNative(
       context,
       room: room,
@@ -2412,6 +2617,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void _showMediaPicker(BuildContext context) {
+    if (schedulingNotifier.value) return;
     final imagePickerController = ImagePickerGridController(
       AssetCounter(imagePickerMode: ImagePickerMode.multiple),
     );
@@ -3132,6 +3338,10 @@ class ChatController extends ConsumerState<Chat>
         'Chat::_listenRoomUpdateEvent():: Event Update Content ${eventUpdate.content}',
       );
       if (room?.id != eventUpdate.roomID) return;
+      if (eventUpdate.type == EventUpdateType.timeline &&
+          eventUpdate.content['sender'] == room?.client.userID) {
+        _readScheduledMessagesOnArrival(room!);
+      }
       if (eventUpdate.isPinnedEventsHasChanged) {
         eventUpdate.updatePinnedMessage(
           onPinnedMessageUpdated: _handlePinnedMessageCallBack,
@@ -3757,6 +3967,8 @@ class ChatController extends ConsumerState<Chat>
       _handleReceivedShareFiles();
       _listenRoomUpdateEvent();
       _listenUnreadMentionSyncChanges();
+      if (!isThread) _listenScheduling(room!);
+      unawaited(_checkSchedulingSupport());
       // The thread screen shows no presence (its app bar is the thread one),
       // but its composer needs the participants (mentions, possibly opened by
       // deep link with no room Chat) and the blocked state of a DM.
@@ -3954,6 +4166,7 @@ class ChatController extends ConsumerState<Chat>
     // Invalidate in-flight jump/highlight so a slow previous room cannot
     // complete against a disposed controller after navigating away.
     _scrollGeneration++;
+    schedulingNotifier.dispose();
     unregisterPasteShortcutListeners();
     disposeAutoMarkAsReadMixin();
     _threadTimelineSubscription?.close();
