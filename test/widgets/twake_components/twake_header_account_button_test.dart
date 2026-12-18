@@ -108,4 +108,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(_initials('BS'), findsOneWidget);
   });
+
+  testWidgets('a tab opened after another shows the avatar from its first '
+      'frame', (tester) async {
+    final container = await _pump(tester, _FakeClient.new);
+    expect(_initials('AM'), findsOneWidget);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: TwakeHeaderAccountButton(key: UniqueKey(), onTap: () {}),
+          ),
+        ),
+      ),
+    );
+
+    expect(_initials('AM'), findsOneWidget);
+  });
 }
