@@ -91,7 +91,7 @@ void _successViewTests() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Device verified.'), findsOneWidget);
+    expect(find.text('Device verified'), findsOneWidget);
     expect(
       find.text('Your encrypted messages are now unlocked'),
       findsOneWidget,

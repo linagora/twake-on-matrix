@@ -320,7 +320,7 @@ void main() {
     // Assert
     expect(find.text('You'), findsOneWidget);
     expect(find.text('Alice'), findsWidgets);
-    expect(find.text('microphone off'), findsOneWidget);
+    expect(find.text('Microphone off'), findsOneWidget);
     expect(find.byIcon(Icons.mic), findsOneWidget);
   });
 

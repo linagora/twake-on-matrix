@@ -61,7 +61,7 @@ class ChatGroupDetailRobot extends CoreRobot
   @override
   Future<void> tapOnChatBarTitle() async {
     await getChatAppBarTitle().tap();
-    await $.waitUntilVisible($("Information"));
+    await $.waitUntilVisible($("Group info"));
   }
 
   @override

@@ -1009,7 +1009,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "isTyping": "is typing…",
+  "isTyping": "is typing",
   "@isTyping": {
     "type": "text",
     "placeholders": {}
@@ -1536,7 +1536,7 @@
   },
   "recoveryKey": "Recovery key",
   "recoveryKeyWarningMessage": "Anyone with this key can read all your encrypted messages. Keep it safe and never share it.",
-  "recoveryKeyCopiedToClipboard": "Recovery key copied to the clipboard.",
+  "recoveryKeyCopiedToClipboard": "Recovery key copied to the clipboard",
   "seenByUser": "Seen by {username}",
   "@seenByUser": {
     "type": "text",
@@ -2338,7 +2338,7 @@
   "showLess": "Show less",
   "showMore": "Show more",
   "unreadMessages": "Unread messages",
-  "groupInfo": "Information",
+  "groupInfo": "Group info",
   "noDescription": "No description",
   "description": "Description",
   "groupName": "Group name",
@@ -2463,7 +2463,7 @@
       }
     }
   },
-  "logoutDialogWarning": "You may need your recovery key or another verified device to access your encrypted messages when you sign back in.",
+  "logoutDialogWarning": "If you sign out without a chat backup, you could permanently lose access to your encrypted chat history. Turn on chat backup before signing out.",
   "copyNumber": "Copy number",
   "callViaCarrier": "Call via Carrier",
   "scanQrCodeToJoin": "Install the mobile app to chat with your phone contacts. Your chats sync across devices.",
@@ -2496,7 +2496,7 @@
   "editMessage": "Edit",
   "assignRoles": "Assign roles",
   "permissions": "Permissions",
-  "adminsOfTheGroup": "Group admins ({number})",
+  "adminsOfTheGroup": "ADMINS OF THE GROUP ({number})",
   "@adminsOfTheGroup": {
     "type": "text",
     "placeholders": {
@@ -2792,7 +2792,7 @@
   "verifyEmojiDescription": "Select Match here, then confirm that the same emojis are displayed on your other device.",
   "dontMatch": "Don't match",
   "match": "Match",
-  "deviceVerifiedTitle": "Device verified.",
+  "deviceVerifiedTitle": "Device verified",
   "deviceVerifiedDescription": "Your encrypted messages are now unlocked",
   "startChatting": "Start chatting",
   "enterRecoveryKey": "Enter recovery key",
@@ -2843,7 +2843,7 @@
   "roomAccessInvite": "Invite only",
   "roomAccessKnock": "On request",
   "roomAccessPublic": "Public",
-  "roomAccessHelp": "Public: groups are open to everyone. On request: an admin must approve your request to join.",
+  "roomAccessHelp": "Public: groups are open to everyone. On request: people can ask to join, and an admin must approve each request.",
   "roomAccessEncrypted": "An encrypted room can't be public or listed.",
   "roomAccessPublicPage": "The public web page is on: the room stays public and listed.",
   "roomAccessRestricted": "Space members can join. You can’t change that here.",
@@ -3533,7 +3533,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "callMicrophoneOff": "microphone off",
+  "callMicrophoneOff": "Microphone off",
   "@callMicrophoneOff": {
     "type": "text",
     "placeholders": {}

@@ -205,7 +205,7 @@ Future<void> _retrySucceededRendersSuccessView(
   );
 
   expect(tester.takeException(), isNull);
-  expect(find.text('Device verified.'), findsOneWidget);
+  expect(find.text('Device verified'), findsOneWidget);
 }
 
 Future<void> _rendersInsideMobileBottomSheet(
