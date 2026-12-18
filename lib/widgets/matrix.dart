@@ -1660,6 +1660,7 @@ class MatrixState extends ConsumerState<Matrix>
   ]) async {
     final userId = newClient.userID;
     if (userId == null) return;
+    final lookup = ++_languageLookups;
     final languages = ref.read(languageCacheManagerProvider);
     String? serverLanguage;
     try {
@@ -1675,37 +1676,52 @@ class MatrixState extends ConsumerState<Matrix>
         Logs().e('Matrix::_getUserInfoWithActiveClient(): Kept language', e, s);
       }
     }
-    try {
-      await languages.persistSharedLanguage(userId, serverLanguage);
-    } catch (e, s) {
-      Logs().e('Matrix::_getUserInfoWithActiveClient(): Keep language', e, s);
-    }
-    if (!_isCurrent(token)) return;
-    await _applyInitialLocale(token, serverLanguage: serverLanguage);
+    if (!_isCurrent(token) || !_claimLanguageWrite(lookup)) return;
+    await _keepSharedLanguage(userId, serverLanguage);
+    if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
+    await _applyInitialLocale(token, lookup, serverLanguage: serverLanguage);
   }
 
-  int _sharedLanguageRefresh = 0;
+  int _languageLookups = 0;
+  int _languageWrittenBy = 0;
+
+  /// A lookup answered after a newer one already wrote must not undo it.
+  bool _claimLanguageWrite(int lookup) {
+    if (lookup < _languageWrittenBy) return false;
+    _languageWrittenBy = lookup;
+    return true;
+  }
+
+  Future<void> _keepSharedLanguage(String userId, String? language) async {
+    try {
+      await ref
+          .read(languageCacheManagerProvider)
+          .persistSharedLanguage(userId, language);
+    } catch (e, s) {
+      Logs().e('Matrix::_keepSharedLanguage(): Error', e, s);
+    }
+  }
 
   Future<void> _refreshSharedLanguage(Client client) async {
     final userId = client.userID;
     if (userId == null) return;
-    final refresh = ++_sharedLanguageRefresh;
+    final lookup = ++_languageLookups;
     bool stillApplies() =>
-        mounted &&
-        refresh == _sharedLanguageRefresh &&
-        _stillApplies(client, null);
+        mounted && _languageWrittenBy == lookup && _stillApplies(client, null);
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId), refresh: true);
+      if (!mounted ||
+          !_stillApplies(client, null) ||
+          !_claimLanguageWrite(lookup)) {
+        return;
+      }
+      await _keepSharedLanguage(userId, result.language);
       final shared = LocalizationService.supportedLocaleOf(result.language);
       if (!stillApplies() || shared == LocalizationService.sharedLocale.value) {
         return;
       }
-      await ref
-          .read(languageCacheManagerProvider)
-          .persistSharedLanguage(userId, result.language);
-      if (!stillApplies()) return;
       final locale = await LocalizationService.resolveInitialLocale(
         context,
         serverLanguage: result.language,
@@ -1718,17 +1734,18 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
-  /// Resolves the locale, then applies it only when [token] is still current:
-  /// nothing awaits between the check and the write.
+  /// Resolves the locale, then applies it only when [token] is still current
+  /// and no newer lookup wrote: nothing awaits between the check and the write.
   Future<void> _applyInitialLocale(
-    SwitchToken? token, {
+    SwitchToken? token,
+    int lookup, {
     String? serverLanguage,
   }) async {
     final locale = await LocalizationService.resolveInitialLocale(
       context,
       serverLanguage: serverLanguage,
     );
-    if (!_isCurrent(token)) return;
+    if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
     LocalizationService.sharedLocale.value =
         LocalizationService.supportedLocaleOf(serverLanguage);
     await LocalizationService.applyLocale(locale);
