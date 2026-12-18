@@ -145,10 +145,14 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
   }
 
   void getCurrentProfile() async {
-    final profile = await matrix.client.fetchOwnProfile(
+    final client = matrix.client;
+    // A logged-out client has no user id to fetch a profile for.
+    if (client.userID == null) return;
+    final profile = await client.fetchOwnProfile(
       getFromRooms: false,
       cache: false,
     );
+    if (!mounted) return;
     currentProfileNotifier.value = profile;
   }
 
