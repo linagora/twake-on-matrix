@@ -20,6 +20,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extensi
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -67,6 +68,26 @@ Future<void> pushHelper(
   }
 }
 
+// Null outside the root isolate (the push may run in a background one): the
+// plugin cannot register a callback there and would crash on a null handle.
+DidReceiveBackgroundNotificationResponseCallback?
+get _backgroundActionCallback =>
+    PluginUtilities.getCallbackHandle(onCallRingNotificationAction) == null
+    ? null
+    : onCallRingNotificationAction;
+
+// iOS refuses to post once the user turned the notifications off.
+const _iosNotificationsDenied = 'Error 2003';
+
+Future<void> _showUnlessDenied(Future<void> shown) async {
+  try {
+    await shown;
+  } on PlatformException catch (e) {
+    if (e.code != _iosNotificationsDenied) rethrow;
+    Logs().i('[Push] Notifications are not allowed: not shown');
+  }
+}
+
 /// Shown when the event of the push cannot be read: it may not be encrypted.
 Future<void> _showFallbackNotification(
   PushNotification notification, {
@@ -82,7 +103,7 @@ Future<void> _showFallbackNotification(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
-    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
+    onDidReceiveBackgroundNotificationResponse: _backgroundActionCallback,
   );
 
   l10n ??= lookupL10n(const Locale('en'));
@@ -98,31 +119,33 @@ Future<void> _showFallbackNotification(
       Logs().w('[Push] Unable to read the room of the push', e, s);
     }
   }
-  await flutterLocalNotificationsPlugin.show(
-    hasRoom ? await mapRoomIdToInt(roomId) : 0,
-    room?.getLocalizedDisplayname(MatrixLocals(l10n)) ?? l10n.newMessage,
-    l10n.openAppToReadMessages,
-    NotificationDetails(
-      iOS: const DarwinNotificationDetails(),
-      android: AndroidNotificationDetails(
-        AppConfig.pushNotificationsChannelId,
-        AppConfig.pushNotificationsChannelName,
-        channelDescription: AppConfig.pushNotificationsChannelDescription,
-        number: notification.counts?.unread,
-        ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
-        importance: Importance.max,
-        priority: Priority.high,
+  await _showUnlessDenied(
+    flutterLocalNotificationsPlugin.show(
+      hasRoom ? await mapRoomIdToInt(roomId) : 0,
+      room?.getLocalizedDisplayname(MatrixLocals(l10n)) ?? l10n.newMessage,
+      l10n.openAppToReadMessages,
+      NotificationDetails(
+        iOS: const DarwinNotificationDetails(),
+        android: AndroidNotificationDetails(
+          AppConfig.pushNotificationsChannelId,
+          AppConfig.pushNotificationsChannelName,
+          channelDescription: AppConfig.pushNotificationsChannelDescription,
+          number: notification.counts?.unread,
+          ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
+          importance: Importance.max,
+          priority: Priority.high,
+        ),
       ),
+      payload: hasRoom
+          ? jsonEncode(
+              TwakeLocalNotificationPayload(
+                roomId: roomId,
+                receiverId: client?.userID,
+                eventId: notification.eventId,
+              ).toJson(),
+            )
+          : null,
     ),
-    payload: hasRoom
-        ? jsonEncode(
-            TwakeLocalNotificationPayload(
-              roomId: roomId,
-              receiverId: client?.userID,
-              eventId: notification.eventId,
-            ).toJson(),
-          )
-        : null,
   );
 }
 
@@ -194,7 +217,7 @@ Future<void> _tryPushHelper(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
-    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
+    onDidReceiveBackgroundNotificationResponse: _backgroundActionCallback,
   );
 
   if (client == null) {
@@ -582,18 +605,20 @@ Future<void> _showNotificationNow(
 
   final receiverId = event.room.client.userID;
 
-  await flutterLocalNotificationsPlugin.show(
-    id,
-    event.room.getLocalizedDisplayname(MatrixLocals(l10n)),
-    body,
-    platformChannelSpecifics,
-    payload: jsonEncode({
-      'room_id': event.roomId,
-      'receiver_id': receiverId,
-      'event_id': event.eventId,
-      if (ThreadRules.threadRootOf(event) case final rootId?)
-        'thread_root_id': rootId,
-    }),
+  await _showUnlessDenied(
+    flutterLocalNotificationsPlugin.show(
+      id,
+      event.room.getLocalizedDisplayname(MatrixLocals(l10n)),
+      body,
+      platformChannelSpecifics,
+      payload: jsonEncode({
+        'room_id': event.roomId,
+        'receiver_id': receiverId,
+        'event_id': event.eventId,
+        if (ThreadRules.threadRootOf(event) case final rootId?)
+          'thread_root_id': rootId,
+      }),
+    ),
   );
 }
 
