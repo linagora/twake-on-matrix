@@ -919,7 +919,7 @@ class _MessageContentWithTimestampBuilderState
     required Event event,
     required dynamic relatesTo,
   }) {
-    final linagoraRefColors = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return AnimatedOpacity(
       opacity: 1.0,
@@ -930,7 +930,7 @@ class _MessageContentWithTimestampBuilderState
         height: 360,
         padding: const .all(12),
         decoration: BoxDecoration(
-          color: linagoraRefColors.primary[100],
+          color: colorScheme.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(24),
         ),
         child: EmojiPicker(
@@ -939,7 +939,7 @@ class _MessageContentWithTimestampBuilderState
           configuration: EmojiPickerConfiguration(
             emojiStyle: textTheme.headlineLarge!,
             searchEmptyTextStyle: textTheme.labelMedium!.copyWith(
-              color: linagoraRefColors.tertiary[30],
+              color: colorScheme.onSurfaceVariant,
             ),
             searchEmptyWidget: SvgPicture.asset(
               Assets.images.searchEmojiEmpty.path,
@@ -1134,6 +1134,7 @@ class _MessageContentWithTimestampBuilderState
         MessageBubble(
           key: key,
           isOwnMessage: widget.event.isOwnMessage,
+          color: MessageStyle.bubbleColor(context, widget.event.isOwnMessage),
           tailDirection: tailDirection,
           contentType: bubbleContentType,
           padding: card != null ? EdgeInsets.zero : null,
@@ -1350,7 +1351,7 @@ class _MessageContentWithTimestampBuilderState
             width: 24,
             height: 24,
             colorFilter: ColorFilter.mode(
-              LinagoraRefColors.material().neutral[30]!,
+              Theme.of(context).colorScheme.onSurface,
               BlendMode.srcIn,
             ),
           )

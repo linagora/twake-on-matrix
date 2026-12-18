@@ -1,7 +1,6 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ErrorPageStyle {
   static final ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
@@ -31,11 +30,11 @@ class ErrorPageStyle {
       ErrorPageStyle.responsiveUtils.isMobile(context)
       ? Theme.of(context).textTheme.labelLarge?.copyWith(
           fontWeight: FontWeight.w500,
-          color: LinagoraRefColors.material().tertiary[20],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         )
       : Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontWeight: FontWeight.w500,
-          color: LinagoraRefColors.material().tertiary[20],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         );
 
   static ButtonStyle buttonStyle(BuildContext context) => ButtonStyle(

@@ -3,7 +3,6 @@ import 'package:twake_chat/config/feed_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/pages/chat/events/message_time_style.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
@@ -29,12 +28,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart'
-    show LinagoraRefColors, LinagoraSysColors, ListItemStyle;
+    show LinagoraTextThemeExtension, TwakeUiColors;
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
+import '../../utils/app_theme.dart';
 import 'chat_list_item_test.mocks.dart';
 
 MockRoom buildRoom({required String name, String id = '!room:server.tld'}) {
@@ -66,13 +66,13 @@ class _FakeUser extends Fake implements User {}
 
 /// [child] in the app's theme, under a provider scope (the display
 /// preferences of the device are read through Riverpod).
-Widget wrap(Widget child) {
-  return ProviderScope(child: _themed(child));
+Widget wrap(Widget child, {Brightness brightness = Brightness.light}) {
+  return ProviderScope(child: _themed(child, brightness));
 }
 
-Widget _themed(Widget child) {
+Widget _themed(Widget child, [Brightness brightness = Brightness.light]) {
   return ThemeBuilder(
-    builder: (context, themeMode, primaryColor) => MaterialApp(
+    builder: (context, themeMode) => MaterialApp(
       locale: const Locale('en'),
       scrollBehavior: CustomScrollBehavior(),
       localizationsDelegates: const [
@@ -83,7 +83,7 @@ Widget _themed(Widget child) {
         GlobalWidgetsLocalizations.delegate,
       ],
       supportedLocales: LocalizationService.supportedLocales,
-      theme: TwakeThemes.buildTheme(context, Brightness.light, primaryColor),
+      theme: TwakeThemes.buildTheme(context, brightness),
       home: Scaffold(body: child),
     ),
   );
@@ -277,37 +277,45 @@ void main() {
     expect(find.text('Invited'), findsNothing);
   });
 
-  testWidgets('shows the seen status computed with the preview', (
-    tester,
-  ) async {
-    final room = buildRoom(name: 'Project Apollo');
-    when(room.receiptState).thenReturn(LatestReceiptState.empty());
-    when(room.typingUsers).thenReturn([]);
-    final event = Event(
-      eventId: r'$own',
-      senderId: '@me:server.tld',
-      type: EventTypes.Message,
-      content: {'msgtype': 'm.text', 'body': 'hello'},
-      originServerTs: DateTime(2020, 1, 1),
-      status: EventStatus.synced,
-      room: room,
-    );
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('shows the seen status computed with the preview, in $mode '
+        'primary', (tester) async {
+      final room = buildRoom(name: 'Project Apollo');
+      when(room.receiptState).thenReturn(LatestReceiptState.empty());
+      when(room.typingUsers).thenReturn([]);
+      final event = Event(
+        eventId: r'$own',
+        senderId: '@me:server.tld',
+        type: EventTypes.Message,
+        content: {'msgtype': 'm.text', 'body': 'hello'},
+        originServerTs: DateTime(2020, 1, 1),
+        status: EventStatus.synced,
+        room: room,
+      );
 
-    await tester.pumpWidget(
-      wrap(
-        ChatListItem(
-          room,
-          previewResult: RoomPreviewFound(event, seenByUsers: [_FakeUser()]),
+      await tester.pumpWidget(
+        wrap(
+          ChatListItem(
+            room,
+            previewResult: RoomPreviewFound(event, seenByUsers: [_FakeUser()]),
+          ),
+          brightness: brightness,
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    final icon = tester.widget<Icon>(
-      find.descendant(of: find.byType(SeenByRow), matching: find.byType(Icon)),
-    );
-    expect(icon.color, MessageTimeStyle.seenByRowIconPrimaryColor(false));
-  });
+      final icon = tester.widget<Icon>(
+        find.descendant(
+          of: find.byType(SeenByRow),
+          matching: find.byType(Icon),
+        ),
+      );
+      expect(icon.color, tokens.primary.main);
+    });
+  }
 
   group('space row', () {
     MockRoom buildSpace({String name = 'Team'}) {
@@ -321,9 +329,13 @@ void main() {
       WidgetTester tester,
       SpaceRowData space, {
       MockRoom? room,
+      Brightness brightness = Brightness.light,
     }) async {
       await tester.pumpWidget(
-        wrap(ChatListItem(room ?? buildSpace(), space: space)),
+        wrap(
+          ChatListItem(room ?? buildSpace(), space: space),
+          brightness: brightness,
+        ),
       );
       await tester.pump();
     }
@@ -360,45 +372,65 @@ void main() {
       expect(says('2 unread'), findsOneWidget);
     });
 
-    testWidgets('only the unread part is in the primary colour, same weight', (
-      tester,
-    ) async {
-      await pumpSpace(
-        tester,
-        spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
-      );
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('only the unread part is in the $mode primary colour, '
+          'same weight', (tester) async {
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4, unreadCount: 2),
+          brightness: brightness,
+        );
 
-      final primary = LinagoraSysColors.material().primary;
-      final unread = _paintedStyleOf(tester, '2 unread');
-      final rooms = _paintedStyleOf(tester, '4 rooms');
-      expect(rooms, isNotNull);
-      expect(unread?.color, primary);
-      expect(rooms?.color, isNot(primary));
-      expect(unread?.fontWeight, rooms?.fontWeight);
-    });
+        final primary = tokens.primary.main;
+        final unread = _paintedStyleOf(tester, '2 unread');
+        final rooms = _paintedStyleOf(tester, '4 rooms');
+        expect(rooms, isNotNull);
+        expect(unread?.color, primary);
+        expect(rooms?.color, isNot(primary));
+        expect(unread?.fontWeight, rooms?.fontWeight);
+      });
+    }
 
-    testWidgets('the summary is grey like the subtitle of the other rows', (
-      tester,
-    ) async {
-      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('the summary is in the secondary text colour of the $mode '
+          'theme, in the body size of the other rows', (tester) async {
+        final theme = await appThemeOf(tester, brightness);
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4),
+          brightness: brightness,
+        );
 
-      final subtitle = ListItemStyle.subtitleTextStyle();
-      final rooms = _paintedStyleOf(tester, '4 rooms');
-      expect(rooms?.color, subtitle.color);
-      expect(rooms?.fontWeight, subtitle.fontWeight);
-      expect(rooms?.fontSize, subtitle.fontSize);
-    });
+        final rooms = _paintedStyleOf(tester, '4 rooms');
+        expect(rooms?.color, tokens.text.secondary);
+        expect(rooms?.fontWeight, theme.textTheme.bodyMedium?.fontWeight);
+        expect(rooms?.fontSize, theme.textTheme.bodyMedium?.fontSize);
+      });
 
-    testWidgets('the name of a space is drawn like the title of the other '
-        'rows', (tester) async {
-      await pumpSpace(tester, spaceData(fold: SpaceFold.folded, roomCount: 4));
+      testWidgets('the name of a space is in the primary text colour of the '
+          '$mode theme, in the title size of the other rows', (tester) async {
+        final theme = await appThemeOf(tester, brightness);
+        await pumpSpace(
+          tester,
+          spaceData(fold: SpaceFold.folded, roomCount: 4),
+          brightness: brightness,
+        );
 
-      final title = ListItemStyle.titleTextStyle();
-      final name = _paintedStyleOf(tester, 'Team');
-      expect(name?.color, title.color);
-      expect(name?.fontWeight, title.fontWeight);
-      expect(name?.fontSize, title.fontSize);
-    });
+        final title = theme
+            .extension<LinagoraTextThemeExtension>()!
+            .bodyMedium2;
+        final name = _paintedStyleOf(tester, 'Team');
+        expect(name?.color, tokens.text.primary);
+        expect(name?.fontWeight, title.fontWeight);
+        expect(name?.fontSize, title.fontSize);
+      });
+    }
 
     testWidgets('a pinned space shows its pin just after its name, with the '
         'gap of the read icon', (tester) async {
@@ -615,30 +647,91 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     });
 
-    testWidgets('build_whenMutedWithMention_greysTheAtAndTheCounter', (
-      tester,
-    ) async {
-      // Arrange
-      final room = unreadRoomWithMention(
-        pushRuleState: PushRuleState.mentionsOnly,
-      );
+    for (final brightness in Brightness.values) {
+      final mode = brightness.name;
 
-      // Act
-      await tester.pumpWidget(
-        wrap(
-          ChatListItem(
-            room,
-            previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+      testWidgets('build_whenMention_paintsTheAtAndTheCounterRed_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention();
+
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Assert
-      final grey = LinagoraRefColors.material().tertiary[30];
-      expect(badgeColor(tester, find.text('@')), grey);
-      expect(badgeColor(tester, find.text('3')), grey);
-    });
+        // Assert
+        final scheme = Theme.of(tester.element(find.text('@'))).colorScheme;
+        expect(badgeColor(tester, find.text('@')), scheme.error);
+        expect(badgeColor(tester, find.text('3')), scheme.error);
+        expect(_paintedStyleOf(tester, '@')?.color, scheme.onError);
+      });
+
+      testWidgets('build_whenPlainUnreadCount_paintsTheCounterPrimary_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention();
+        when(room.highlightCount).thenReturn(0);
+        when(room.notificationCount).thenReturn(3);
+
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Assert
+        final scheme = Theme.of(tester.element(find.text('3'))).colorScheme;
+        expect(badgeColor(tester, find.text('3')), scheme.primary);
+        expect(_paintedStyleOf(tester, '3')?.color, scheme.onPrimary);
+      });
+    }
+
+    for (final (mode, brightness, tokens) in [
+      ('light', Brightness.light, TwakeUiColors.light),
+      ('dark', Brightness.dark, TwakeUiColors.dark),
+    ]) {
+      testWidgets('build_whenMutedWithMention_greysTheAtAndTheCounter_$mode', (
+        tester,
+      ) async {
+        // Arrange
+        final room = unreadRoomWithMention(
+          pushRuleState: PushRuleState.mentionsOnly,
+        );
+
+        // Act
+        await tester.pumpWidget(
+          wrap(
+            ChatListItem(
+              room,
+              previewResult: RoomPreviewFound(plainMessageFromOther(room)),
+            ),
+            brightness: brightness,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Assert
+        final grey = tokens.action.disabledBackground;
+        expect(badgeColor(tester, find.text('@')), grey);
+        expect(badgeColor(tester, find.text('3')), grey);
+      });
+    }
   });
 
   group('kind badge', () {

@@ -16,7 +16,6 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 import 'settings.dart';
 
@@ -38,8 +37,7 @@ class SettingsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
-    final sysColor = LinagoraSysColors.material();
-    final refColorTertiary30 = LinagoraRefColors.material().tertiary[30];
+    final refColorTertiary30 = Theme.of(context).colorScheme.onSurfaceVariant;
     final theme = Theme.of(context);
     final appbarTheme = theme.appBarTheme;
     final textTheme = theme.textTheme;
@@ -61,7 +59,6 @@ class SettingsView extends ConsumerWidget {
 
     return Scaffold(
       extendBody: true,
-      backgroundColor: sysColor.onPrimary,
       appBar: TwakeAppBar(
         title: l10n.settings,
         withDivider: responsiveUtils.isMobile(context),
@@ -83,7 +80,7 @@ class SettingsView extends ConsumerWidget {
                       controller.optionsSelectNotifier.value ==
                           SettingEnum.profile
                       ? colorScheme.secondaryContainer
-                      : sysColor.onPrimary,
+                      : colorScheme.surfaceContainerLowest,
                   child: InkWell(
                     onTap: controller.goToSettingsProfile,
                     child: Padding(
@@ -154,8 +151,7 @@ class SettingsView extends ConsumerWidget {
               ),
               Padding(
                 padding: SettingsViewStyle.profileItemDividerPadding(context),
-                child: Divider(
-                  color: LinagoraStateLayer(sysColor.surfaceTint).opacityLayer3,
+                child: const Divider(
                   thickness: SettingsViewStyle.settingsItemDividerThickness,
                   height: SettingsViewStyle.settingsItemDividerHeight,
                 ),
@@ -204,10 +200,7 @@ class SettingsView extends ConsumerWidget {
                           : Padding(
                               padding:
                                   SettingsViewStyle.settingsItemDividerPadding(),
-                              child: Divider(
-                                color: LinagoraStateLayer(
-                                  sysColor.surfaceTint,
-                                ).opacityLayer3,
+                              child: const Divider(
                                 thickness: SettingsViewStyle
                                     .settingsItemDividerThickness,
                                 height:

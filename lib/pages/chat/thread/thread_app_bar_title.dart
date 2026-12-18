@@ -35,7 +35,7 @@ class ThreadAppBarTitle extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: textStyle.bodySmall.copyWith(
-            color: LinagoraSysColors.material().secondary,
+            color: Theme.of(context).colorScheme.primary,
           ),
         ),
       ],

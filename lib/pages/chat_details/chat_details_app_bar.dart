@@ -5,7 +5,6 @@ import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 
@@ -41,7 +40,6 @@ class ChatDetailsAppBar extends StatefulWidget {
 
 class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
     with SingleTickerProviderStateMixin {
-  late final LinagoraSysColors sysColor;
   late final AnimationController animationController;
 
   static const int _animationDuration = 100;
@@ -54,7 +52,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
   @override
   void initState() {
     super.initState();
-    sysColor = LinagoraSysColors.material();
     animationController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: _animationDuration),
@@ -105,7 +102,9 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                   descriptionHeight;
 
               return CollapsingTabsSliverAppBar(
-                backgroundColor: sysColor.onPrimary,
+                backgroundColor: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest,
                 headerHeight: headerHeight,
                 tabTitles: widget.tabList
                     .map((page) => page.getTitle(context))
@@ -113,7 +112,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                 tabController: widget.tabController,
                 innerBoxIsScrolled: widget.innerBoxIsScrolled,
                 header: ColoredBox(
-                  color: sysColor.surfaceVariant,
+                  color: Theme.of(context).colorScheme.surface,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -141,7 +140,9 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                                   0,
                                 ),
                                 child: Material(
-                                  color: sysColor.onPrimary,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLowest,
                                   borderRadius: BorderRadius.circular(8),
                                   child: RoomMobileNotificationsSwitch(
                                     roomId: widget.room.id,

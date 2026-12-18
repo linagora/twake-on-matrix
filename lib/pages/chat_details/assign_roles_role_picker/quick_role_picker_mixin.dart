@@ -15,8 +15,6 @@ import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 mixin QuickRolePickerMixin on TwakeContextMenuMixin {
@@ -38,7 +36,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       return ContextMenuAction(
         name: action.displayName(context),
         icon: action.powerLevel == user.powerLevel.level ? Icons.check : null,
-        colorIcon: LinagoraRefColors.material().neutral[30],
+        colorIcon: Theme.of(context).colorScheme.onSurface,
       );
     }).toList();
   }
@@ -131,7 +129,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
               child: Text(
                 role.displayName(dialogContext),
                 style: dialogContext.textTheme.bodyLarge?.copyWith(
-                  color: LinagoraSysColors.material().onSurface,
+                  color: Theme.of(dialogContext).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -141,7 +139,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
                 height: 36,
                 child: Icon(
                   Icons.check,
-                  color: LinagoraSysColors.material().onSurface,
+                  color: Theme.of(dialogContext).colorScheme.onSurface,
                 ),
               ),
           ],
@@ -216,7 +214,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
                     width: 32,
                     margin: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
-                      color: LinagoraSysColors.material().outline,
+                      color: Theme.of(context).colorScheme.outline,
                       borderRadius: BorderRadius.circular(100),
                     ),
                   ),

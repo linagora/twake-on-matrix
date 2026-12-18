@@ -54,7 +54,7 @@ class _SpaceHomeState extends ConsumerState<SpaceHome> {
               maxWidth: SpaceHomeStyle.cardMaxWidth,
             ),
             child: Material(
-              color: LinagoraSysColors.material().surface,
+              color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(SpaceHomeStyle.cardRadius),
               child: Padding(
                 padding: SpaceHomeStyle.cardPadding,
@@ -87,7 +87,7 @@ class _SpaceHomeBar extends StatelessWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: LinagoraSysColors.material().onPrimary,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: SafeArea(
         bottom: false,
         child: InkWell(

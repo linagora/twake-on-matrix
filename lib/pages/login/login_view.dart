@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 import 'package:twake_chat/widgets/layouts/login_scaffold.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'login.dart';
 
 class LoginView extends StatelessWidget {
@@ -33,7 +32,7 @@ class LoginView extends StatelessWidget {
                       l10n.welcomeBack,
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(
-                            color: LinagoraSysColors.material().onBackground,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                     ),
                     FutureBuilder(
@@ -56,8 +55,7 @@ class LoginView extends StatelessWidget {
                           homeserver,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
-                                color:
-                                    LinagoraSysColors.material().onBackground,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                         );
                       },
@@ -172,8 +170,7 @@ class LoginView extends StatelessWidget {
                             controller.showPassword
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
-                            color: LinagoraSysColors.material()
-                                .onTertiaryContainer,
+                            color: Theme.of(context).colorScheme.onSurface,
                           ),
                         ),
                       ),

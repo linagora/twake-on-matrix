@@ -85,8 +85,7 @@ class _ChangeDeviceNameViewState extends State<ChangeDeviceNameView> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final sysColors = LinagoraSysColors.material();
-    final refColors = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -95,7 +94,7 @@ class _ChangeDeviceNameViewState extends State<ChangeDeviceNameView> {
           child: Icon(
             Icons.devices,
             size: _iconSize,
-            color: refColors.tertiary[30],
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
         Text(
@@ -103,16 +102,16 @@ class _ChangeDeviceNameViewState extends State<ChangeDeviceNameView> {
           textAlign: TextAlign.center,
           style: Theme.of(
             context,
-          ).textTheme.titleLarge?.copyWith(color: sysColors.onSurface),
+          ).textTheme.titleLarge?.copyWith(color: colorScheme.onSurface),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: LinagoraSpacing.base),
           child: Text(
             l10n.enterNewDisplayName,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: sysColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: _gapHeadingToField),
@@ -125,10 +124,10 @@ class _ChangeDeviceNameViewState extends State<ChangeDeviceNameView> {
           textInputAction: TextInputAction.done,
           inputStyle: Theme.of(
             context,
-          ).textTheme.bodyLarge?.copyWith(color: sysColors.onSurface),
+          ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurface),
           hintStyle: Theme.of(
             context,
-          ).textTheme.bodyLarge?.copyWith(color: refColors.tertiary[30]),
+          ).textTheme.bodyLarge?.copyWith(color: colorScheme.onSurfaceVariant),
           onChanged: (_) {
             if (_errorText != null) setState(() => _errorText = null);
           },
@@ -150,7 +149,7 @@ class _ChangeDeviceNameViewState extends State<ChangeDeviceNameView> {
                 dimension: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
-                  color: sysColors.primary,
+                  color: colorScheme.primary,
                 ),
               ),
           ],

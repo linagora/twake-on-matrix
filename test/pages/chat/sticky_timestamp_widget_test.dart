@@ -1,14 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
+import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
-Future<void> _pumpTimestamp(
+/// Pumps the timestamp under the real light or dark theme of the app and
+/// returns the colour scheme that was pumped.
+Future<ColorScheme> _pumpTimestamp(
   WidgetTester tester, {
   required bool isStickyHeader,
-}) {
-  return tester.pumpWidget(
+  required Brightness brightness,
+}) async {
+  late ThemeData light;
+  late ThemeData dark;
+  await tester.pumpWidget(
     MaterialApp(
+      home: Builder(
+        builder: (context) {
+          final themes = TwakeThemes.buildThemes(context);
+          light = themes.light;
+          dark = themes.dark;
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
+  final theme = brightness == Brightness.light ? light : dark;
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
       home: Scaffold(
         body: StickyTimestampWidget(
           content: 'Today',
@@ -17,6 +38,8 @@ Future<void> _pumpTimestamp(
       ),
     ),
   );
+  await tester.pumpAndSettle(); // the theme change is animated
+  return theme.colorScheme;
 }
 
 double _pillOpacity(WidgetTester tester) => tester
@@ -29,34 +52,52 @@ Color _textColor(WidgetTester tester) =>
     tester.widget<Text>(find.text('Today')).style!.color!;
 
 void main() {
-  final refColors = LinagoraRefColors.material();
+  setUpAll(() {
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
+  });
 
   group('StickyTimestampWidget', () {
-    testWidgets('a sticky header fades the whole pill to 0.8 opacity', (
-      tester,
-    ) async {
-      await _pumpTimestamp(tester, isStickyHeader: true);
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'a sticky header fades the whole pill to 0.8 opacity (${brightness.name})',
+        (tester) async {
+          final scheme = await _pumpTimestamp(
+            tester,
+            isStickyHeader: true,
+            brightness: brightness,
+          );
 
-      expect(_pillOpacity(tester), 0.8);
-      final decoration =
-          tester
-                  .widget<Container>(
-                    find.ancestor(
-                      of: find.text('Today'),
-                      matching: find.byType(Container),
-                    ),
-                  )
-                  .decoration!
-              as BoxDecoration;
-      expect(decoration.color, refColors.primary[100]);
-      expect(_textColor(tester), refColors.tertiary[20]);
-    });
+          expect(_pillOpacity(tester), 0.8);
+          final decoration =
+              tester
+                      .widget<Container>(
+                        find.ancestor(
+                          of: find.text('Today'),
+                          matching: find.byType(Container),
+                        ),
+                      )
+                      .decoration!
+                  as BoxDecoration;
+          expect(decoration.color, scheme.surfaceContainerLowest);
+          expect(_textColor(tester), scheme.onSurfaceVariant);
+        },
+      );
 
-    testWidgets('an inline timestamp stays fully opaque', (tester) async {
-      await _pumpTimestamp(tester, isStickyHeader: false);
+      testWidgets(
+        'an inline timestamp stays fully opaque (${brightness.name})',
+        (tester) async {
+          final scheme = await _pumpTimestamp(
+            tester,
+            isStickyHeader: false,
+            brightness: brightness,
+          );
 
-      expect(_pillOpacity(tester), 1.0);
-      expect(_textColor(tester), refColors.tertiary[20]);
-    });
+          expect(_pillOpacity(tester), 1.0);
+          expect(_textColor(tester), scheme.onSurfaceVariant);
+        },
+      );
+    }
   });
 }

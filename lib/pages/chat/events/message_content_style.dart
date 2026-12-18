@@ -36,7 +36,6 @@ class MessageContentStyle {
   static const double imageBubbleMinHeight = 100;
   static const double imageBubbleDefaultWidth = 292;
   static const double imageBubbleDefaultHeight = 340;
-  static Color backgroundColorButton = Colors.white.withAlpha(64);
   static const String defaultBlurHash = 'LEHV6nWB2yk8pyo0adR*.7kCMdnj';
 
   static double imageBubbleWidth(double displayWidth) =>
@@ -75,7 +74,8 @@ class MessageContentStyle {
     Radius.circular(12.0),
   );
 
-  static const backIconColor = Colors.white;
+  /// Icons and spinners over a photo or a video: white in both modes.
+  static const onMediaColor = Colors.white;
 
   static const EdgeInsets endOfBubbleWidgetPadding = EdgeInsets.symmetric(
     vertical: 4,
@@ -85,7 +85,7 @@ class MessageContentStyle {
       Theme.of(context)
           .extension<LinagoraTextThemeExtension>()!
           .bodyMedium4
-          .copyWith(color: Theme.of(context).colorScheme.secondary);
+          .copyWith(color: Theme.of(context).colorScheme.onPrimaryContainer);
 
   static const blurhashSize = 32;
 

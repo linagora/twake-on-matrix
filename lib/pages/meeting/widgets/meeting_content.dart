@@ -63,13 +63,13 @@ class _MeetingBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final textTheme = theme.extension<LinagoraTextThemeExtension>()!;
-    final sysColors = LinagoraSysColors.material();
+    final twakeColors = TwakeUiColors.of(context);
     final onSurface = theme.colorScheme.onSurface;
     final shown = meeting.isAllDay ? meeting.start : meeting.start.toLocal();
     final zone = meeting.isAllDay ? null : _zones(context, shown);
 
     return ColoredBox(
-      color: sysColors.warning.withValues(alpha: _tintOpacity),
+      color: twakeColors.warning.main.withValues(alpha: _tintOpacity),
       child: Padding(
         padding: const EdgeInsets.all(_padding),
         child: Row(
@@ -101,7 +101,7 @@ class _MeetingBand extends StatelessWidget {
                     Text(
                       zone,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: sysColors.onWarning,
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],

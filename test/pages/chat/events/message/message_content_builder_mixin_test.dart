@@ -174,7 +174,7 @@ Future<void> main() async {
 
       await tester.pumpWidget(
         ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => MaterialApp(
+          builder: (context, themeMode) => MaterialApp(
             locale: const Locale('en'),
             scrollBehavior: CustomScrollBehavior(),
             localizationsDelegates: const [
@@ -185,11 +185,7 @@ Future<void> main() async {
               GlobalWidgetsLocalizations.delegate,
             ],
             supportedLocales: LocalizationService.supportedLocales,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             builder: (context, child) => MediaQuery(
               data: const MediaQueryData(textScaler: textScaler),
               child: child!,
@@ -1051,13 +1047,9 @@ Future<void> main() async {
       MessageMetrics? metrics;
       await tester.pumpWidget(
         ThemeBuilder(
-          builder: (context, themeMode, primaryColor) => MaterialApp(
+          builder: (context, themeMode) => MaterialApp(
             locale: const Locale('en'),
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
-            ),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             localizationsDelegates: const [
               L10n.delegate,
               GlobalMaterialLocalizations.delegate,

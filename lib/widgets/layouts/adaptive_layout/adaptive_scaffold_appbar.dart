@@ -8,7 +8,6 @@ import 'package:twake_chat/widgets/layouts/adaptive_layout/adaptive_scaffold_vie
 import 'package:flutter/material.dart';
 import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class AdaptiveScaffoldAppBar extends StatefulWidget {
   const AdaptiveScaffoldAppBar({super.key});
@@ -30,7 +29,7 @@ class _AdaptiveScaffoldAppBarState extends State<AdaptiveScaffoldAppBar> {
             return Container(
               height: AppScaffoldViewStyle.appBarSize,
               decoration: BoxDecoration(
-                color: LinagoraSysColors.material().onPrimary,
+                color: Theme.of(context).colorScheme.surfaceContainerLowest,
               ),
               child: Padding(
                 padding: AdaptiveScaffoldAppBarStyle.appBarPadding,

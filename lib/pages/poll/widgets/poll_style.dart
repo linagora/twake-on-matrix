@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 typedef PollRowColors = ({Color background, Color border});
 
@@ -10,18 +9,15 @@ typedef PollInk = ({Color accent, Color check, Color onCheck, Color label});
 class PollStyle {
   const PollStyle._({required this.rows, required this.ink});
 
-  static final light = PollStyle._light(LinagoraSysColors.material());
-
-  static final dark = PollStyle._dark(LinagoraSysColors.material());
-
   static const _idleBorderAlpha = 0.4;
-  static const _chosenDarkAlpha = 0.24;
 
-  PollStyle._light(LinagoraSysColors colors)
+  /// The roles of the theme, as PollCard.tsx: the option I chose is tinted with
+  /// the primary colour, the others stay on paper.
+  PollStyle._of(ColorScheme colors)
     : this._(
         rows: (
           idle: (
-            background: colors.onPrimary,
+            background: colors.surfaceContainerLowest,
             border: colors.primary.withValues(alpha: _idleBorderAlpha),
           ),
           chosen: (background: colors.primaryContainer, border: colors.primary),
@@ -31,23 +27,6 @@ class PollStyle {
           check: colors.primary,
           onCheck: colors.onPrimary,
           label: colors.onSurface,
-        ),
-      );
-
-  PollStyle._dark(LinagoraSysColors colors)
-    : this._(
-        rows: (
-          idle: (background: colors.surfaceDark, border: colors.outlineDark),
-          chosen: (
-            background: colors.primaryDark.withValues(alpha: _chosenDarkAlpha),
-            border: colors.primaryDark,
-          ),
-        ),
-        ink: (
-          accent: colors.primaryDark,
-          check: colors.primaryDark,
-          onCheck: colors.onPrimaryDark,
-          label: colors.onSurfaceDark,
         ),
       );
 
@@ -63,8 +42,8 @@ class PollStyle {
   final PollRowSet rows;
   final PollInk ink;
 
-  static PollStyle of(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+  factory PollStyle.of(BuildContext context) =>
+      PollStyle._of(Theme.of(context).colorScheme);
 
   PollRowColors rowColors(double chosenAmount) => (
     background: Color.lerp(

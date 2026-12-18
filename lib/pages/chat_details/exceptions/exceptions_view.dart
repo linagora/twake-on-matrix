@@ -21,7 +21,6 @@ class ExceptionsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: l10n.exceptions,
@@ -64,7 +63,7 @@ class ExceptionsView extends StatelessWidget {
                   context,
                 )!.readOnlyCount(controller.exceptionsMember.length),
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: LinagoraRefColors.material().neutral[40],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -192,7 +191,7 @@ class ExceptionsView extends StatelessWidget {
                               .extension<LinagoraTextThemeExtension>()!
                               .bodyMedium2
                               .copyWith(
-                                color: LinagoraSysColors.material().onSurface,
+                                color: Theme.of(context).colorScheme.onSurface,
                               ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
@@ -205,7 +204,7 @@ class ExceptionsView extends StatelessWidget {
                   Text(
                     member.id,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -242,7 +241,7 @@ class ExceptionsView extends StatelessWidget {
         Text(
           role,
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: LinagoraRefColors.material().tertiary[30],
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
           overflow: TextOverflow.ellipsis,
           maxLines: 1,
@@ -251,7 +250,7 @@ class ExceptionsView extends StatelessWidget {
         if (controller.widget.room.canUpdateRoleInRoom(member))
           Icon(
             Icons.arrow_drop_down,
-            color: LinagoraRefColors.material().tertiary[30],
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
       ],
     ),

@@ -12,7 +12,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/widgets/mixins/upload_file_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/widgets/blur_hash_background.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class SendingVideoWidget extends StatefulWidget {
@@ -78,7 +77,7 @@ class _SendingVideoWidgetState extends State<SendingVideoWidget>
 
   @override
   Widget build(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final imageWidth = _displayImageInfo.size.width;
     final imageHeight = _displayImageInfo.size.height;
     final maxWidth =
@@ -117,10 +116,10 @@ class _SendingVideoWidgetState extends State<SendingVideoWidget>
             EventStatus.error => [
               IconButton(
                 onPressed: onRetryUpload,
-                icon: Icon(Icons.refresh, color: sysColor.primary, size: 24),
+                icon: Icon(Icons.refresh, color: colorScheme.primary, size: 24),
                 padding: const EdgeInsets.all(4),
                 style: IconButton.styleFrom(
-                  backgroundColor: sysColor.onPrimary,
+                  backgroundColor: colorScheme.surfaceContainerLowest,
                   shape: const CircleBorder(),
                 ),
               ),
@@ -130,13 +129,13 @@ class _SendingVideoWidgetState extends State<SendingVideoWidget>
                 width: MessageContentStyle.videoCenterButtonSize,
                 height: MessageContentStyle.videoCenterButtonSize,
                 decoration: const BoxDecoration(
-                  color: Colors.black38,
+                  color: MessageContentStyle.backgroundColorCenterButton,
                   shape: BoxShape.circle,
                 ),
                 alignment: Alignment.center,
-                child: Icon(
+                child: const Icon(
                   Icons.close,
-                  color: LinagoraRefColors.material().primary[100],
+                  color: MessageContentStyle.onMediaColor,
                   size: MessageContentStyle.iconInsideVideoButtonSize,
                 ),
               ),
@@ -164,7 +163,7 @@ class _SendingVideoWidgetState extends State<SendingVideoWidget>
                       height: MessageContentStyle.videoCenterButtonSize,
                       child: CircularProgressIndicator(
                         strokeWidth: MessageContentStyle.strokeVideoWidth,
-                        color: LinagoraRefColors.material().primary[100],
+                        color: MessageContentStyle.onMediaColor,
                         value: progress,
                       ),
                     ),

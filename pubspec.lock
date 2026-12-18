@@ -650,7 +650,7 @@ packages:
     source: hosted
     version: "2.1.0"
   dynamic_color:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: dynamic_color
       sha256: "4aeb76de323e8eb660bab5557d826ad7ebbf1434a598f0c6aa8a11a9696a6757"
@@ -976,7 +976,7 @@ packages:
     source: hosted
     version: "5.15.0"
   flutter_highlight:
-    dependency: transitive
+    dependency: "direct main"
     description:
       path: flutter_highlight
       ref: master
@@ -1217,8 +1217,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: "70a33d6db7b9685a391d63d155021b7b4482f5fc"
+      ref: "01207c03ff01f812ca904bf8b6043d91a3fecc87"
+      resolved-ref: "01207c03ff01f812ca904bf8b6043d91a3fecc87"
       url: "https://github.com/linagora/flutter_matrix_html.git"
     source: git
     version: "1.2.0"
@@ -1841,8 +1841,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "1056da1c7672dc9bcc3de428704782e1d962527d"
-      resolved-ref: "1056da1c7672dc9bcc3de428704782e1d962527d"
+      ref: cf94af62c1d97bb27312c09b48f54b4785f02284
+      resolved-ref: cf94af62c1d97bb27312c09b48f54b4785f02284
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class CollapsingTabsSliverAppBar extends StatelessWidget {
   const CollapsingTabsSliverAppBar({
@@ -58,7 +57,7 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
       indicatorWeight: 3.0,
       labelStyle: titleStyle?.copyWith(color: theme.colorScheme.primary),
       unselectedLabelStyle: titleStyle?.copyWith(
-        color: LinagoraRefColors.material().tertiary[30],
+        color: theme.colorScheme.onSurfaceVariant,
       ),
       tabs: tabTitles.map((title) {
         return Tab(

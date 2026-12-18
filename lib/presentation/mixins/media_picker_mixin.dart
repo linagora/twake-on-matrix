@@ -12,8 +12,6 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/images_picker/images_picker.dart'
     as linagora_image_picker;
 import 'package:linagora_design_flutter/images_picker/images_picker_grid.dart';
@@ -106,7 +104,9 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
       minChildSize: MediaPickerStyle.initialChildSize,
       permissionStatus: permissionStatusPhotos,
       gridPadding: MediaPickerStyle.gridPadding,
-      assetBackgroundColor: LinagoraSysColors.material().background,
+      assetBackgroundColor: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerLowest,
       counterImageBuilder: (counterImage) {
         if (counterImage == 0) {
           return const SizedBox.shrink();
@@ -142,12 +142,10 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
             return Container(
               padding: MediaPickerStyle.itemPickerPadding,
               decoration: BoxDecoration(
-                color: LinagoraSysColors.material().surface,
+                color: Theme.of(context).colorScheme.surface,
                 border: Border(
                   top: BorderSide(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceTint.withOpacity(0.16),
+                    color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
               ),
@@ -167,7 +165,7 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
           return child!;
         },
         child: ColoredBox(
-          color: LinagoraSysColors.material().background,
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
           child: Column(
             children: [
               Stack(
@@ -317,7 +315,7 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
           Text(
             L10n.of(context)!.tapToAllowAccessToYourGallery,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: LinagoraRefColors.material().neutral,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: MediaPickerStyle.photoPermissionFontWeight,
               fontSize: MediaPickerStyle.photoPermissionFontSize,
             ),

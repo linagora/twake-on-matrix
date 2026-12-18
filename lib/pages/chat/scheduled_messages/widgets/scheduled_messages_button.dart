@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
@@ -44,7 +43,7 @@ class ScheduledMessagesButton extends ConsumerWidget {
         child: TwakeIconButton(
           tooltip: L10n.of(context)!.scheduledMessages,
           icon: Icons.schedule_send_outlined,
-          iconColor: LinagoraSysColors.material().tertiary,
+          iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
           paddingAll: ChatInputRowStyle.chatInputRowPaddingBtnWeb,
           onTap: onTap,
         ),

@@ -2,8 +2,6 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class EmptySupportChatView extends StatelessWidget {
   const EmptySupportChatView({super.key});
@@ -27,7 +25,7 @@ class EmptySupportChatView extends StatelessWidget {
             style: textTheme.headlineSmall?.copyWith(
               fontSize: 24,
               height: 32 / 24,
-              color: LinagoraSysColors.material().onSurface,
+              color: Theme.of(context).colorScheme.onSurface,
             ),
           ),
           const SizedBox(height: 17),
@@ -39,7 +37,7 @@ class EmptySupportChatView extends StatelessWidget {
               style: textTheme.bodyLarge?.copyWith(
                 fontSize: 17,
                 height: 24 / 17,
-                color: LinagoraRefColors.material().tertiary[20],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

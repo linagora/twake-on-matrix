@@ -59,8 +59,9 @@ class SelectedPeopleBar extends StatelessWidget {
                                     matrixId;
                                 return TwakeChip(
                                   text: name,
-                                  textColor:
-                                      LinagoraSysColors.material().onSurface,
+                                  textColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
                                   leading: Avatar(
                                     mxContent: isMatrixId
                                         ? ref.watch(
@@ -90,8 +91,9 @@ class SelectedPeopleBar extends StatelessWidget {
                               l10n.selectedCount(contacts.length),
                               style: LinagoraTextStyle.material().bodyMedium2
                                   .copyWith(
-                                    color: LinagoraRefColors.material()
-                                        .tertiary[30],
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                           ),
@@ -102,7 +104,7 @@ class SelectedPeopleBar extends StatelessWidget {
                             styleMessage: LinagoraTextStyle.material()
                                 .bodyMedium2
                                 .copyWith(
-                                  color: LinagoraSysColors.material().primary,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                           ),
                         ],

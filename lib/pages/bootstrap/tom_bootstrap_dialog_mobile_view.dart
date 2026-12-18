@@ -58,14 +58,9 @@ class TomBootstrapDialogMobileView extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
+          const Padding(
             padding: TomBootstrapDialogMobileStyle.paddingDivider,
-            child: Divider(
-              height: 1,
-              color: LinagoraStateLayer(
-                LinagoraSysColors.material().surfaceTintDark,
-              ).opacityLayer3,
-            ),
+            child: Divider(height: 1),
           ),
           SizedBox(
             height: TomBootstrapDialogStyle.sizedDialogWeb,
@@ -78,7 +73,7 @@ class TomBootstrapDialogMobileView extends StatelessWidget {
                   Text(
                     L10n.of(context)!.settingUpYourTwake,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      color: LinagoraSysColors.material().onBackground,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -93,7 +88,7 @@ class TomBootstrapDialogMobileView extends StatelessWidget {
                   Text(
                     description,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: LinagoraSysColors.material().tertiary,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     textAlign: TextAlign.center,
                   ),

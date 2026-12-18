@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
+import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast_style.dart';
 
@@ -18,6 +22,12 @@ Future<void> _pump(WidgetTester tester, Widget toast) {
 }
 
 void main() {
+  setUpAll(() {
+    if (!getIt.isRegistered<ResponsiveUtils>()) {
+      getIt.registerSingleton(ResponsiveUtils());
+    }
+  });
+
   testWidgets('lays out icon, message, action and close', (tester) async {
     await _pump(
       tester,
@@ -42,20 +52,53 @@ void main() {
     expect(close.right, toast.right - 4);
   });
 
-  testWidgets('picks the icon and colour of each kind', (tester) async {
-    for (final (kind, icon, color) in [
-      (TwakeToastKind.info, Icons.info, TwakeToastStyle.infoIconColor),
-      (
-        TwakeToastKind.success,
-        Icons.check_circle,
-        TwakeToastStyle.successIconColor,
-      ),
-      (TwakeToastKind.error, Icons.error, TwakeToastStyle.errorIconColor),
-    ]) {
-      await _pump(tester, TwakeToast(message: _message, kind: kind));
-      expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
-    }
-  });
+  for (final (name, dark, opposite) in [
+    ('light', false, TwakeUiColors.dark),
+    ('dark', true, TwakeUiColors.light),
+  ]) {
+    testWidgets(
+      'in the $name theme the toast is inverted and its icons use the '
+      'opposite palette',
+      (tester) async {
+        for (final (kind, icon, color) in [
+          (TwakeToastKind.info, Icons.info, opposite.info.main),
+          (TwakeToastKind.success, Icons.check_circle, opposite.success.main),
+          (TwakeToastKind.error, Icons.error, opposite.error.main),
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: Builder(
+                builder: (context) {
+                  final themes = TwakeThemes.buildThemes(context);
+                  return Theme(
+                    data: dark ? themes.dark : themes.light,
+                    child: Scaffold(
+                      body: Center(
+                        child: TwakeToast(message: _message, kind: kind),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+          expect(tester.widget<Icon>(find.byIcon(icon)).color, color);
+        }
+        final background = tester
+            .widgetList<Container>(
+              find.descendant(
+                of: find.byType(TwakeToast),
+                matching: find.byType(Container),
+              ),
+            )
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>()
+            .first
+            .color;
+        expect(background, opposite.background.defaultColor);
+      },
+    );
+  }
 
   testWidgets('shows no icon without a kind', (tester) async {
     await _pump(tester, const TwakeToast(message: _message));

@@ -1,14 +1,12 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class DraftChatEmptyWidgetStyle {
   static final ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
 
-  static final Color greetingButtonBackground = LinagoraSysColors.material()
-      .onPrimary
-      .withOpacity(0.5);
+  static Color greetingButtonBackground(BuildContext context) =>
+      Theme.of(context).colorScheme.surfaceContainerLowest.withOpacity(0.5);
 
   static const double _mobileIconSize = 140;
   static const double _nonMobileIconSize = 180;
@@ -26,11 +24,11 @@ class DraftChatEmptyWidgetStyle {
   static TextStyle? titleStyle(BuildContext context) {
     if (responsiveUtils.isMobile(context)) {
       return Theme.of(context).textTheme.headlineSmall?.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       );
     } else {
       return Theme.of(context).textTheme.headlineLarge?.copyWith(
-        color: LinagoraSysColors.material().onSurface,
+        color: Theme.of(context).colorScheme.onSurface,
       );
     }
   }
@@ -38,11 +36,11 @@ class DraftChatEmptyWidgetStyle {
   static TextStyle? subTitleStyle(BuildContext context) {
     if (responsiveUtils.isMobile(context)) {
       return Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     } else {
       return Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     }
   }

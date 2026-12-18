@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_filter.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
@@ -9,6 +9,7 @@ import 'package:twake_chat/providers/room_list/folders_controller.dart';
 import 'package:twake_chat/providers/room_list/room_list_filter_controller.dart';
 
 import '../../../providers/fake_active_account.dart';
+import '../../../utils/app_theme.dart';
 import '../../../utils/pump_localized.dart';
 
 late ProviderContainer _container;
@@ -18,6 +19,7 @@ Future<void> _pump(
   List<Folder> folders, {
   bool enabled = true,
   double width = 400,
+  Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
@@ -33,6 +35,7 @@ Future<void> _pump(
     tester,
     _container,
     Scaffold(body: RoomListFilterPills(enabled: enabled)),
+    theme: await appThemeOf(tester, brightness),
   );
 }
 
@@ -61,24 +64,29 @@ void main() {
     expect(spaces.center.dy, moreOrLessEquals(all.center.dy));
   });
 
-  testWidgets('whenSelected_isFilledInPrimaryWithoutCheckMark', (tester) async {
-    await _pump(tester, const [_spaces]);
-    final colors = LinagoraSysColors.material();
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('whenSelected_isFilledInPrimaryWithoutCheckMark_$mode', (
+      tester,
+    ) async {
+      await _pump(tester, const [_spaces], brightness: brightness);
 
-    expect(_pill(tester, 'All').color, colors.primary);
-    expect(_labelColor(tester, 'All'), colors.onPrimary);
-    expect(find.byIcon(Icons.check), findsNothing);
-  });
+      expect(_pill(tester, 'All').color, tokens.primary.main);
+      expect(_labelColor(tester, 'All'), tokens.primary.contrastText);
+      expect(find.byIcon(Icons.check), findsNothing);
+    });
 
-  testWidgets('whenNotSelected_isLightGreyWithoutBorder', (tester) async {
-    await _pump(tester, const [_spaces]);
-    final colors = LinagoraSysColors.material();
+    testWidgets('whenNotSelected_isGreyWithoutBorder_$mode', (tester) async {
+      await _pump(tester, const [_spaces], brightness: brightness);
 
-    final pill = _pill(tester, 'Spaces');
-    expect(pill.color, colors.surface);
-    expect(pill.shape, const StadiumBorder());
-    expect(_labelColor(tester, 'Spaces'), colors.onSurface);
-  });
+      final pill = _pill(tester, 'Spaces');
+      expect(pill.color, tokens.background.defaultColor);
+      expect(pill.shape, const StadiumBorder());
+      expect(_labelColor(tester, 'Spaces'), tokens.text.primary);
+    });
+  }
 
   testWidgets('always_startsOnTheSixteenPointEdge', (tester) async {
     await _pump(tester, const [_spaces]);
@@ -110,7 +118,7 @@ void main() {
     await tester.pump();
 
     expect(_selected(), const RoomListFilter.builtin(BuiltinFolder.spaces));
-    expect(_pill(tester, 'Spaces').color, LinagoraSysColors.material().primary);
+    expect(_pill(tester, 'Spaces').color, TwakeUiColors.light.primary.main);
   });
 
   testWidgets('whenTappedJustBelowThePill_selectsItsFolder', (tester) async {

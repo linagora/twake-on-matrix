@@ -13,13 +13,10 @@ class InputBarStyle {
   static const double suggestionListPadding = 8.0;
 
   static TextStyle getTypeAheadTextStyle(BuildContext context) =>
-      Theme.of(
-        context,
-      ).extension<LinagoraTextThemeExtension>()!.bodyMedium4.copyWith(
-        color: Theme.of(context).brightness == Brightness.light
-            ? Colors.black
-            : Colors.white,
-      );
+      Theme.of(context)
+          .extension<LinagoraTextThemeExtension>()!
+          .bodyMedium4
+          .copyWith(color: Theme.of(context).colorScheme.onSurface);
 
   static const double suggestionTileAvatarTextGap = 8.0;
 }
