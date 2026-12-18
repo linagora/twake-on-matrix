@@ -13,10 +13,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/utils/string_extension.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart' hide Contact;
 
 class ChatProfileInfoAppBarView extends ConsumerWidget {
@@ -86,7 +86,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
                     userInfo: userInfo,
                     userInfoModel: userInfoModel,
                     animationController: animationController,
-                    presence: presence?.badge,
+                    presence: presence,
                   ),
                 ),
                 Positioned.fill(
@@ -141,7 +141,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
     required Either<Failure, Success> userInfo,
     required UserInfo? userInfoModel,
     required AnimationController animationController,
-    required LinagoraPresence? presence,
+    required PersonPresence? presence,
   }) {
     return userInfo.fold(
       (failure) {

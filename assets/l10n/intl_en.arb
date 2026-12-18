@@ -1236,6 +1236,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "doNotDisturb": "Do not disturb",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
   "aWhileAgo": "a while ago",
   "@aWhileAgo": {
     "type": "text",
@@ -4535,6 +4540,36 @@
     "type": "text",
     "placeholders": {}
   },
+  "analyticsBannerText": "Twake Chat measures how it is used, without the content of your messages nor your name, to improve it. Nothing is sent before you say yes. You can change your mind in Settings > Personalization.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Allow",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "No thanks",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Usage measurement",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Without the content of your messages nor your name.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
   "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
   "@sessionEndedOnServer": {
     "type": "text",
@@ -4665,6 +4700,40 @@
       "offset": {}
     }
   },
+  "assistantRequestTitle": "{name} asks to bring their assistant into this conversation. Do you agree?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "The assistant would read the messages sent once it is in, to propose actions to {name} alone. It never writes here. If a member refuses, it does not come.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accept",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuse",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Your answer cannot be saved: this conversation does not let members answer yet. Ask an admin of the conversation.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Your answer could not be saved. Try again.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callMinimize": "Minimize the call",
   "@callMinimize": {
     "type": "text",
@@ -4691,6 +4760,50 @@
   },
   "notSentRefusedByServer": "Not sent · refused by the server",
   "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} started a call",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "You started a call",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Ongoing",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Call ended",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Join",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Start without ringing",
+  "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
   }

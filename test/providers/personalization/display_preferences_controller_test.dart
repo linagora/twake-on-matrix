@@ -6,6 +6,7 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 
 import 'fake_display_preferences_repository.dart';
+import '../fake_active_account.dart';
 
 /// One option of the display preferences: a choice that is not the default,
 /// how to choose it, how to read it and the choices with it set.
@@ -94,6 +95,7 @@ class _App {
     container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
+        ...activeAccountOverrides(null),
         displayPreferencesRepositoryProvider.overrideWithValue(storage),
       ],
     );

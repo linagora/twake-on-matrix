@@ -21,6 +21,7 @@ class CallScreen extends ConsumerStatefulWidget {
     required this.roomId,
     required this.title,
     this.avatarUrl,
+    this.ring,
     super.key,
   });
 
@@ -28,14 +29,23 @@ class CallScreen extends ConsumerStatefulWidget {
   final String title;
   final Uri? avatarUrl;
 
+  final bool? ring;
+
   static Future<void> open(
     BuildContext context, {
     required String roomId,
     required String title,
     Uri? avatarUrl,
-  }) => Navigator.of(
-    context,
-  ).push(route(context, roomId: roomId, title: title, avatarUrl: avatarUrl));
+    bool? ring,
+  }) => Navigator.of(context).push(
+    route(
+      context,
+      roomId: roomId,
+      title: title,
+      avatarUrl: avatarUrl,
+      ring: ring,
+    ),
+  );
 
   /// Every way into the call screen hides the band of its call.
   static Route<void> route(
@@ -43,6 +53,7 @@ class CallScreen extends ConsumerStatefulWidget {
     required String roomId,
     required String title,
     Uri? avatarUrl,
+    bool? ring,
   }) {
     ProviderScope.containerOf(
       context,
@@ -50,8 +61,12 @@ class CallScreen extends ConsumerStatefulWidget {
     ).read(miniCallControllerProvider.notifier).expand(roomId);
     return MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) =>
-          CallScreen(roomId: roomId, title: title, avatarUrl: avatarUrl),
+      builder: (_) => CallScreen(
+        roomId: roomId,
+        title: title,
+        avatarUrl: avatarUrl,
+        ring: ring,
+      ),
     );
   }
 
@@ -64,7 +79,10 @@ class _CallScreenState extends ConsumerState<CallScreen> {
   late final MiniCallController _mini;
   var _isClosing = false;
 
-  void _join() => unawaited(_calls.switchTo(widget.roomId, isVideo: false));
+  bool get _ring => widget.ring ?? _calls.ringOf(widget.roomId) ?? true;
+
+  void _join() =>
+      unawaited(_calls.switchTo(widget.roomId, isVideo: false, ring: _ring));
 
   void _minimize() =>
       _mini.minimizeOrLeave(roomId: widget.roomId, title: widget.title);
@@ -167,6 +185,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
               roomId: widget.roomId,
               title: widget.title,
               avatarUrl: widget.avatarUrl,
+              ring: _ring,
               onJoin: _join,
             ),
             CallConnecting() => _CallMessage(

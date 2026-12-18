@@ -7,6 +7,8 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward.dart';
 import 'package:twake_chat/pages/forward/forward_controller.dart';
 import 'package:twake_chat/pages/forward/forward_recent_chat_list.dart';
+import 'package:twake_chat/pages/forward/forward_saved_messages_tile.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/pages/forward/forward_state.dart';
 import 'package:twake_chat/pages/forward/forward_view_style.dart';
 import 'package:twake_chat/pages/forward/recent_chat_title.dart';
@@ -14,6 +16,7 @@ import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 
 class ForwardView extends ConsumerWidget {
   final ForwardScreenState screen;
@@ -23,7 +26,10 @@ class ForwardView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(forwardControllerProvider);
-    final rooms = screen.recentChats;
+    final savedMessagesRoomId = ref.watch(savedMessagesRoomIdProvider).value;
+    final rooms = screen.recentChats
+        .where((room) => !room.isSavedMessagesRoom(savedMessagesRoomId))
+        .toList();
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: screen.isFullScreen
@@ -52,6 +58,12 @@ class ForwardView extends ConsumerWidget {
               child: Column(
                 children: [
                   const RecentChatsTitle(),
+                  if (screen.isSavedMessagesShown)
+                    ForwardSavedMessagesTile(
+                      isSelectedNotifier:
+                          screen.isSavedMessagesSelectedNotifier,
+                      onTap: screen.onToggleSavedMessages,
+                    ),
                   if (rooms.isNotEmpty)
                     ForwardRecentChatList(
                       rooms: rooms,
@@ -65,22 +77,22 @@ class ForwardView extends ConsumerWidget {
             ),
           ),
           if (!screen.isFullScreen)
-            ValueListenableBuilder<List<String>>(
-              valueListenable: screen.selectedRoomIdsNotifier,
-              builder: (context, selectedRoomIds, _) => _WebActionsButton(
+            ListenableBuilder(
+              listenable: screen.selectionListenable,
+              builder: (context, _) => _WebActionsButton(
                 state: state,
-                hasSelection: selectedRoomIds.isNotEmpty,
+                hasSelection: screen.hasSelection,
                 forwardAction: screen.forwardAction,
               ),
             ),
         ],
       ),
       floatingActionButton: screen.isFullScreen
-          ? ValueListenableBuilder<List<String>>(
-              valueListenable: screen.selectedRoomIdsNotifier,
-              builder: (context, selectedRoomIds, _) => _ForwardButton(
+          ? ListenableBuilder(
+              listenable: screen.selectionListenable,
+              builder: (context, _) => _ForwardButton(
                 state: state,
-                hasSelection: selectedRoomIds.isNotEmpty,
+                hasSelection: screen.hasSelection,
                 forwardAction: screen.forwardAction,
               ),
             )

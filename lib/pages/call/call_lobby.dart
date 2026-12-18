@@ -13,6 +13,7 @@ class CallLobby extends ConsumerWidget {
     required this.title,
     required this.onJoin,
     this.avatarUrl,
+    this.ring = true,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class CallLobby extends ConsumerWidget {
   final String title;
   final Uri? avatarUrl;
   final VoidCallback onJoin;
+  final bool ring;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,9 +83,11 @@ class CallLobby extends ConsumerWidget {
                 foregroundColor: Colors.white,
               ),
               child: Text(
-                people.isEmpty
+                people.isNotEmpty
+                    ? l10n.callJoinPeople(people.length)
+                    : ring
                     ? l10n.startCall
-                    : l10n.callJoinPeople(people.length),
+                    : l10n.startCallWithoutRinging,
               ),
             ),
           ],

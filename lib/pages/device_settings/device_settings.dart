@@ -154,10 +154,6 @@ class _DevicesList extends ConsumerWidget {
     final state = ref.watch(devicesSettingsControllerProvider);
     final thisDevice = notifier.thisDevice(client);
     final notThisDevice = notifier.notThisDevice(client);
-    final errorDeletingDevices = switch (state) {
-      DevicesSettingsDeleteDevicesError(:final message) => message,
-      _ => null,
-    };
     final loadingDeletingDevices = state is DevicesSettingsDeletingDevices;
     final isMobile = getIt.get<ResponsiveUtils>().isMobile(context);
 
@@ -171,8 +167,7 @@ class _DevicesList extends ConsumerWidget {
               if (thisDevice != null)
                 UserDeviceListItem(
                   thisDevice,
-                  rename: (d) =>
-                      renameDeviceAction(context, client, notifier, d),
+                  rename: (d) => renameDeviceAction(context, notifier, d),
                   verify: (d) =>
                       verifyDeviceAction(context, client, notifier, d),
                 ),
@@ -187,8 +182,7 @@ class _DevicesList extends ConsumerWidget {
               if (notThisDevice.isNotEmpty)
                 ListTile(
                   title: Text(
-                    errorDeletingDevices ??
-                        L10n.of(context)!.removeAllOtherDevices,
+                    L10n.of(context)!.removeAllOtherDevices,
                     style: Theme.of(context)
                         .extension<LinagoraTextThemeExtension>()!
                         .bodyMedium2
@@ -198,7 +192,6 @@ class _DevicesList extends ConsumerWidget {
                       ? null
                       : () => removeDevicesAction(
                           context,
-                          client,
                           notifier,
                           notThisDevice,
                           removeAll: true,
@@ -226,8 +219,8 @@ class _DevicesList extends ConsumerWidget {
         final device = notThisDevice[i];
         return UserDeviceListItem(
           device,
-          rename: (d) => renameDeviceAction(context, client, notifier, d),
-          remove: (d) => removeDevicesAction(context, client, notifier, [d]),
+          rename: (d) => renameDeviceAction(context, notifier, d),
+          remove: (d) => removeDevicesAction(context, notifier, [d]),
           verify: (d) => verifyDeviceAction(context, client, notifier, d),
           showDivider: isMobile,
         );
@@ -238,7 +231,6 @@ class _DevicesList extends ConsumerWidget {
 
 Future<void> removeDevicesAction(
   BuildContext context,
-  Client client,
   DevicesSettingsController notifier,
   List<Device> devices, {
   bool removeAll = false,
@@ -262,37 +254,19 @@ Future<void> removeDevicesAction(
   if (confirmResult != ConfirmResult.ok || !context.mounted) {
     return;
   }
-  final deviceIds = devices.map((d) => d.deviceId).toList();
-
-  try {
-    notifier.setLoadingDeletingDevices(true);
-    notifier.setErrorDeletingDevices(null);
-    await client.uiaRequestBackground(
-      (auth) => client.deleteDevices(deviceIds, auth: auth),
-    );
-    notifier.removeDevicesFromState(deviceIds);
-  } catch (e, s) {
-    Logs().v('Error while deleting devices', e, s);
-    notifier.setErrorDeletingDevices(e.toString());
-  } finally {
-    notifier.setLoadingDeletingDevices(false);
-  }
+  await notifier.deleteDevices(devices.map((d) => d.deviceId).toList());
 }
 
 Future<void> renameDeviceAction(
   BuildContext context,
-  Client client,
   DevicesSettingsController notifier,
   Device device,
 ) async {
   await ChangeDeviceNameDialog.show(
     context,
     initialName: device.displayname,
-    onSave: (name) => notifier.renameDevice(
-      client: client,
-      deviceId: device.deviceId,
-      displayName: name,
-    ),
+    onSave: (name) =>
+        notifier.renameDevice(deviceId: device.deviceId, displayName: name),
   );
 }
 

@@ -1,4 +1,5 @@
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
@@ -19,7 +20,7 @@ class MockUser extends Mock implements User {
   String get id => _id;
 }
 
-@GenerateNiceMocks([MockSpec<Room>()])
+@GenerateNiceMocks([MockSpec<Room>(), MockSpec<Client>()])
 void main() {
   group('SortByPowerLevel', () {
     test('sortByPowerLevel sorts users by power level in descending order', () {
@@ -204,6 +205,65 @@ void main() {
         roomWithCreate({'room_version': '12'}).hasPermanentCreatorPower(null),
         isFalse,
       );
+    });
+  });
+
+  group('toRecentChatSearchModel', () {
+    const roomId = '!notes:server';
+
+    MockRoom notesRoom({required String? storedRoomId}) {
+      final client = MockClient();
+      when(client.accountData).thenReturn({
+        if (storedRoomId != null)
+          NotesRoomClientExtension.accountDataType: BasicEvent(
+            type: NotesRoomClientExtension.accountDataType,
+            content: {'room_id': storedRoomId},
+          ),
+      });
+      final room = MockRoom();
+      when(room.id).thenReturn(roomId);
+      when(room.client).thenReturn(client);
+      when(room.getLocalizedDisplayname(any)).thenReturn('My notes');
+      when(room.getState(EventTypes.RoomCreate)).thenReturn(
+        Event(
+          content: {'type': NotesRoomExtension.type},
+          type: EventTypes.RoomCreate,
+          eventId: '\$create',
+          senderId: '@me:server',
+          originServerTs: DateTime(2026),
+          stateKey: '',
+          room: room,
+        ),
+      );
+      return room;
+    }
+
+    test('toRecentChatSearchModel_forSavedMessages_usesItsName', () {
+      // Arrange
+      final room = notesRoom(storedRoomId: roomId);
+
+      // Act
+      final model = room.toRecentChatSearchModel(
+        const MatrixDefaultLocalizations(),
+        savedMessagesName: 'Saved messages',
+      );
+
+      // Assert
+      expect(model.displayName, 'Saved messages');
+    });
+
+    test('toRecentChatSearchModel_forAnotherNotesRoom_keepsItsName', () {
+      // Arrange
+      final room = notesRoom(storedRoomId: '!other:server');
+
+      // Act
+      final model = room.toRecentChatSearchModel(
+        const MatrixDefaultLocalizations(),
+        savedMessagesName: 'Saved messages',
+      );
+
+      // Assert
+      expect(model.displayName, 'My notes');
     });
   });
 }

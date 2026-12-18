@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.provider.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
@@ -14,11 +15,12 @@ import 'package:twake_chat/presentation/mixins/chat_list_item_mixin.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 
-class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
+class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
   final Room room;
   final RoomPreviewResult? previewResult;
 
@@ -31,12 +33,16 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
   /// Every row listens to the whole store: a change of one room's thread
   /// counters rebuilds every visible row, not only that room's.
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([?room.client.threadUnread]),
-    builder: (context, _) => _buildContent(context),
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reader = ref.watch(roomAssistantConsentReaderProvider);
+    return ListenableBuilder(
+      listenable: Listenable.merge([?room.client.threadUnread]),
+      builder: (context, _) =>
+          _buildContent(context, reader.waitingCountOf(room)),
+    );
+  }
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, int waitingAssistantRequests) {
     final L10n l10n = L10n.of(context)!;
     final String typingText = room.getLocalizedTypingText(l10n);
     final bool isGroup = !room.isDirectChat;
@@ -57,10 +63,15 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
         lastEvent?.messageType == MessageTypes.Video;
 
     final TextTheme textScheme = Theme.of(context).textTheme;
-    final mentionBadge = _badgeColors(context, mention: true);
+    final mentionBadge = _badgeColors(
+      context,
+      mention: true,
+      waitingAssistantRequests: waitingAssistantRequests,
+    );
     final countBadge = _badgeColors(
       context,
       mention: room.highlightCountWithThreads > 0,
+      waitingAssistantRequests: waitingAssistantRequests,
     );
 
     return Row(
@@ -94,8 +105,12 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                 lastEvent == null) {
               return const SizedBox.shrink();
             }
-            final isMentioned = room.highlightCount > 0;
-            return lastEvent.senderId == room.client.userID
+            final showsMention = showsMentionMarker(
+              room,
+              waitingAssistantRequests: waitingAssistantRequests,
+            );
+            return lastEvent.senderId == room.client.userID &&
+                    !hasWaitingAssistantRequest(waitingAssistantRequests)
                 ? SeenByRow(
                     eventStatus: lastEvent.status,
                     timelineOverlayMessage: false,
@@ -107,7 +122,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                     curve: TwakeThemes.animationCurve,
                     padding: const .only(bottom: 4),
                     height: ChatListItemStyle.mentionIconWidth,
-                    width: isMentioned && room.isUnreadOrInvitedWithThreads
+                    width: showsMention
                         ? ChatListItemStyle.mentionIconWidth
                         : 0,
                     decoration: BoxDecoration(
@@ -115,7 +130,7 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
                       borderRadius: .circular(AppConfig.borderRadius),
                     ),
                     child: Center(
-                      child: isMentioned && room.isUnreadOrInvitedWithThreads
+                      child: showsMention
                           ? Text(
                               '@',
                               style: TextStyle(
@@ -165,9 +180,13 @@ class ChatListItemSubtitle extends StatelessWidget with ChatListItemMixin {
   ({Color background, Color foreground}) _badgeColors(
     BuildContext context, {
     required bool mention,
+    required int waitingAssistantRequests,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    if (!showsUnreadBadge(room)) {
+    if (!showsUnreadBadge(
+      room,
+      waitingAssistantRequests: waitingAssistantRequests,
+    )) {
       return (background: Colors.transparent, foreground: Colors.transparent);
     }
     if (room.membership != Membership.invite &&

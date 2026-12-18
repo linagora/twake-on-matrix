@@ -1,4 +1,5 @@
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:matrix/matrix.dart';
@@ -46,7 +47,7 @@ abstract final class EventVisibilityResolver {
   /// need full accuracy must use [isEligibleForChatListPreview].
   static bool isEligibleForChatListPreviewSync(Event event) {
     if (!EventTypeRules.showInChatListTypes.contains(event.type)) return false;
-    if (event.redacted) return false;
+    if (event.redacted || _isRing(event)) return false;
     if (_isThreadReply(event)) return false;
     // An edit may target a thread reply (the SDK promotes it to lastEvent):
     // only the async check reads its target.
@@ -61,7 +62,7 @@ abstract final class EventVisibilityResolver {
     Event event,
   ) async {
     if (!EventTypeRules.showInChatListTypes.contains(event.type)) return false;
-    if (event.redacted) return false;
+    if (event.redacted || _isRing(event)) return false;
     if (_isThreadReply(event)) return false;
     if (event.relationshipType != RelationshipTypes.edit) return true;
 
@@ -144,6 +145,9 @@ abstract final class EventVisibilityResolver {
   // Layer 4 — Content / room-context heuristics
   // ---------------------------------------------------------------------------
 
+  static bool _isRing(Event event) =>
+      CallEventTypes.isRing(event.type, event.content);
+
   static bool _passesContentLayer(Event event) =>
       !_contentRules.any((rule) => rule(event));
 
@@ -156,6 +160,7 @@ abstract final class EventVisibilityResolver {
     _isGroupAvatarPlaceholder,
     _isJoinedByYourself,
     _isInviteWithoutReason,
+    _isRing,
   ];
 
   static bool _isMemberEventInPublicRoomUnimportant(Event event) {

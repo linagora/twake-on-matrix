@@ -36,6 +36,9 @@ class _FakeRtc implements MatrixRtcDatasource {
   final calls = <String>[];
 
   @override
+  Future<void> waitForRooms() async {}
+
+  @override
   Stream<void> watchRoomEncrypted(CallRoom room) => const Stream.empty();
 
   @override
@@ -84,6 +87,12 @@ class _FakeRtc implements MatrixRtcDatasource {
     CallJoin join, {
     required String membershipEventId,
   }) async => calls.add('ring ${join.room.id} $membershipEventId');
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) async => calls.add('started ${join.room.id} $membershipEventId');
 
   @override
   Stream<void> watchRingDeclined(CallRoom room) => const Stream.empty();
@@ -281,11 +290,13 @@ void main() {
     expect(repository.hasOtherMembers(const CallRoom('!busy')), isTrue);
     expect(repository.hasOtherMembers(_room), isFalse);
     await repository.sendRing(_join, membershipEventId: r'$membership');
+    await repository.sendCallStarted(_join, membershipEventId: r'$membership');
     await repository.declineRing(_ring);
     await repository.ensureCallRingPushRules();
 
     expect(rtc.calls, [
       r'ring !r $membership',
+      r'started !r $membership',
       r'decline $ring',
       'ensureCallRingPushRules',
     ]);

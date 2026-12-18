@@ -21,6 +21,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../utils/option_card_semantics.dart';
+import '../../providers/fake_active_account.dart';
 
 // How the flow draws a step (cards, one big preview with a toggle, …) is not
 // decided: these specs reach a choice only through its key, put on whatever
@@ -237,7 +238,10 @@ class _Flow {
     final store = device.store;
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [if (store != null) storeProvider.overrideWithValue(store)],
+      overrides: [
+        ...activeAccountOverrides(null),
+        if (store != null) storeProvider.overrideWithValue(store),
+      ],
     );
     final router = _router(device, steps);
     addTearDown(router.dispose);
@@ -415,7 +419,10 @@ Matcher _saysStep(int current, int total) =>
 /// The steps the app hands the flow at start, read from the device as the
 /// app does it, for a screen of [size].
 Future<List<PersonalizeStep>> _pendingAt(Size size) {
-  final restarted = ProviderContainer.test(retry: (_, _) => null);
+  final restarted = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: activeAccountOverrides(null),
+  );
   return restarted
       .read(personalizeStepsControllerProvider.notifier)
       .pending(isWide: size.width >= 905);
@@ -767,7 +774,10 @@ void _phoneFlowTests() {
 
     testWidgets('with no step to ask, nothing is shown', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final container = ProviderContainer.test(retry: (_, _) => null);
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: activeAccountOverrides(null),
+      );
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,

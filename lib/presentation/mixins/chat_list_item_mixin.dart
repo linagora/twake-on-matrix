@@ -188,11 +188,19 @@ mixin ChatListItemMixin {
     );
   }
 
+  bool hasWaitingAssistantRequest(int waitingAssistantRequests) =>
+      waitingAssistantRequests > 0;
+
+  bool showsMentionMarker(Room room, {required int waitingAssistantRequests}) =>
+      hasWaitingAssistantRequest(waitingAssistantRequests) ||
+      (room.highlightCount > 0 && room.isUnreadOrInvitedWithThreads);
+
   /// Whether the unread badge shows at all, as on main: a notify room with
   /// no count shows nothing unless its mobile notifications are off.
-  bool showsUnreadBadge(Room room) =>
+  bool showsUnreadBadge(Room room, {int waitingAssistantRequests = 0}) =>
       room.membership == Membership.invite ||
       room.highlightCountWithThreads > 0 ||
+      hasWaitingAssistantRequest(waitingAssistantRequests) ||
       hasNewMessage(room) ||
       room.markedUnread;
 

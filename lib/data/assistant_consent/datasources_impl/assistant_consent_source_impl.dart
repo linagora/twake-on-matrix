@@ -14,7 +14,7 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
   AssistantConsentSourceImpl(
     this._clients, {
     required RoomSendQueueService saves,
-    RoomAssistantConsentReader reader = const RoomAssistantConsentReader(),
+    required RoomAssistantConsentReader reader,
     AssistantConsentContent content = const AssistantConsentContent(),
     DateTime Function()? now,
   }) : _saves = saves,
@@ -67,6 +67,32 @@ class AssistantConsentSourceImpl implements AssistantConsentSource {
       }
     };
     return controller.stream;
+  }
+
+  @override
+  Future<void> loadStoredConsent({
+    required String userId,
+    required String roomId,
+  }) async {
+    final room = _roomOf(userId, roomId);
+    try {
+      final stored = await room.client.database
+          .getUnimportantRoomEventStatesForRoom(
+            room.client.importantStateEvents
+                .difference(AssistantConsentContent.stateTypes)
+                .toList(),
+            room,
+          );
+      for (final event in stored) {
+        if (!AssistantConsentContent.stateTypes.contains(event.type) ||
+            room.getState(event.type, event.stateKey ?? '') != null) {
+          continue;
+        }
+        room.setState(event);
+      }
+    } on Exception catch (_, s) {
+      Logs().w('AssistantConsentSourceImpl::loadStoredConsent failed', null, s);
+    }
   }
 
   @override

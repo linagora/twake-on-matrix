@@ -5,6 +5,6 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
 part 'presence_datasource_impl.provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 PresenceDatasource presenceDatasource(Ref ref) =>
     PresenceDatasourceImpl(ref.watch(activeMatrixClientProvider));

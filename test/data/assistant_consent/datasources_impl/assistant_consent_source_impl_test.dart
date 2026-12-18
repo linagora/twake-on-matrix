@@ -30,7 +30,11 @@ class _Observed<T> extends CachedStreamController<T> {
   Stream<T> get stream => _events.stream;
 }
 
-@GenerateNiceMocks([MockSpec<Client>(), MockSpec<Room>()])
+@GenerateNiceMocks([
+  MockSpec<Client>(),
+  MockSpec<Room>(),
+  MockSpec<DatabaseApi>(),
+])
 void main() {
   const roomId = '!dm:example.com';
   const asker = '@asker:example.com';
@@ -42,6 +46,7 @@ void main() {
 
   late MockClient client;
   late MockRoom room;
+  late MockDatabaseApi database;
   late Map<String, Map<String, StrippedStateEvent>> states;
   late RoomSendQueueService saves;
 
@@ -76,6 +81,7 @@ void main() {
       AssistantConsentSourceImpl(
         clients ?? [client],
         saves: saves,
+        reader: const RoomAssistantConsentReader(),
         now: () => now,
       );
 
@@ -145,6 +151,8 @@ void main() {
     room = MockRoom();
     states = {};
     saves = RoomSendQueueService();
+    database = MockDatabaseApi();
+    when(client.database).thenReturn(database);
     when(client.userID).thenReturn(me);
     when(client.isLogged()).thenReturn(true);
     when(client.getRoomById(roomId)).thenReturn(room);
@@ -679,6 +687,130 @@ void main() {
         save(roomId: '!unknown:example.com'),
         throwsA(isA<AssistantConsentRoomNotFound>()),
       );
+    });
+  });
+
+  group('loadStoredConsent', () {
+    void storedBeforeTheyWereImportant(Future<List<Event>> Function() stored) =>
+        when(
+          database.getUnimportantRoomEventStatesForRoom(any, room),
+        ).thenAnswer((_) => stored());
+
+    Future<void> load({String roomId = roomId}) =>
+        source().loadStoredConsent(userId: me, roomId: roomId);
+
+    setUp(() {
+      when(room.setState(any)).thenAnswer(
+        (invocation) => put(invocation.positionalArguments.first as Event),
+      );
+      when(room.getState(any, any)).thenAnswer(
+        (invocation) =>
+            states[invocation.positionalArguments[0]]?[invocation
+                .positionalArguments[1]],
+      );
+    });
+
+    test('a request stored before its type was important is put in the room, '
+        'and other stored states are left out', () async {
+      final topic = state(EventTypes.RoomTopic, asker, {
+        'topic': 'old',
+      }, ts: 1000);
+      storedBeforeTheyWereImportant(() async => [request(), topic]);
+
+      await load();
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
+
+      expect(first.requests.single.requesterId, asker);
+      expect(states[EventTypes.RoomTopic], isNull);
+    });
+
+    test('asks the database for every state except the important ones other '
+        'than the request and the answers', () async {
+      when(client.importantStateEvents).thenReturn({
+        EventTypes.RoomPowerLevels,
+        AssistantConsentContent.requestType,
+        consentType,
+      });
+
+      await load();
+
+      verify(
+        database.getUnimportantRoomEventStatesForRoom([
+          EventTypes.RoomPowerLevels,
+        ], room),
+      ).called(1);
+    });
+
+    test('a state the room already holds wins over the stored one', () async {
+      put(request(requested: false, ts: 4000));
+      storedBeforeTheyWereImportant(() async => [request()]);
+
+      await load();
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
+
+      expect(first.requests, isEmpty);
+    });
+
+    test('a failed read of the stored states changes nothing and logs a fixed '
+        'message without the exception', () async {
+      Logs().outputEvents.clear();
+      storedBeforeTheyWereImportant(
+        () async => throw Exception('no state for $roomId of $me'),
+      );
+
+      await load();
+
+      verifyNever(room.setState(any));
+      final logged = Logs().outputEvents.single;
+      expect(
+        logged.title,
+        'AssistantConsentSourceImpl::loadStoredConsent failed',
+      );
+      expect(logged.exception, isNull);
+      expect(logged.stackTrace, isNotNull);
+    });
+
+    test('a stored row the SDK cannot decode is rethrown as its error and '
+        'sets nothing', () async {
+      Logs().outputEvents.clear();
+      storedBeforeTheyWereImportant(
+        () async => [
+          Event.fromJson({
+            'type': 1,
+            'state_key': asker,
+            'sender': asker,
+            'content': <String, Object?>{},
+          }, room),
+        ],
+      );
+
+      await expectLater(load(), throwsA(isA<TypeError>()));
+
+      verifyNever(room.setState(any));
+      expect(Logs().outputEvents, isEmpty);
+    });
+
+    test('an unknown room throws room not found', () async {
+      await expectLater(
+        load(roomId: '!unknown:example.com'),
+        throwsA(isA<AssistantConsentRoomNotFound>()),
+      );
+    });
+
+    test('watching alone never reads the stored states', () async {
+      storedBeforeTheyWereImportant(() async => [request()]);
+
+      final first = await source()
+          .watchConsent(userId: me, roomId: roomId)
+          .first;
+
+      expect(first.requests, isEmpty);
+      verifyNever(database.getUnimportantRoomEventStatesForRoom(any, any));
+      verifyNever(room.setState(any));
     });
   });
 

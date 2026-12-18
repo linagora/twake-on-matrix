@@ -6,9 +6,12 @@ import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/presentation/extensions/room_summary_extension.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:matrix/matrix.dart';
 
-class ChatDetailsHeaderStack extends StatelessWidget {
+class ChatDetailsHeaderStack extends ConsumerWidget {
   const ChatDetailsHeaderStack({
     super.key,
     required this.room,
@@ -35,14 +38,23 @@ class ChatDetailsHeaderStack extends StatelessWidget {
   final VoidCallback onGroupInfoTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = L10n.of(context)!;
+    final name =
+        ref.watch(
+          savedMessagesRoomIdProvider.select(
+            (id) => room.isSavedMessagesRoom(id.value),
+          ),
+        )
+        ? l10n.savedMessagesRoom
+        : room.getLocalizedDisplayname();
     return Stack(
       children: [
         Positioned.fill(
           child: SecondaryAvatar(
             animationController: animationController,
             mxContent: room.avatar,
-            name: room.getLocalizedDisplayname(),
+            name: name,
             fontSize: ChatDetailViewStyle.avatarFontSize,
           ),
         ),
@@ -58,11 +70,9 @@ class ChatDetailsHeaderStack extends StatelessWidget {
               height: groupInfoHeight,
               maxHeight: maxGroupInfoHeight,
               animationController: animationController,
-              displayName: room.getLocalizedDisplayname(),
+              displayName: name,
               subTitle: room.summary.actualMembersCount > 0
-                  ? L10n.of(
-                      context,
-                    )?.countMembers(room.summary.actualMembersCount)
+                  ? l10n.countMembers(room.summary.actualMembersCount)
                   : '',
               onTap: onGroupInfoTap,
             ),

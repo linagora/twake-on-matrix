@@ -1,6 +1,8 @@
 import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/device_settings/exceptions/device_settings_exception.dart';
+import 'package:twake_chat/domain/device_settings/usecases/delete_devices_usecase.provider.dart';
 import 'package:twake_chat/domain/device_settings/usecases/fetch_devices_usecase.provider.dart';
+import 'package:twake_chat/domain/device_settings/usecases/rename_device_usecase.provider.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_state.dart';
 import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -22,22 +24,18 @@ class DevicesSettingsController extends _$DevicesSettingsController {
   List<Device>? get _devices => switch (state) {
     DevicesSettingsLoaded(:final devices) => devices,
     DevicesSettingsDeletingDevices(:final devices) => devices,
-    DevicesSettingsDeleteDevicesError(:final devices) => devices,
     _ => null,
   };
 
   VerificationBannerVisibility get _bannerVisibility => switch (state) {
     DevicesSettingsLoaded(:final bannerVisibility) => bannerVisibility,
     DevicesSettingsDeletingDevices(:final bannerVisibility) => bannerVisibility,
-    DevicesSettingsDeleteDevicesError(:final bannerVisibility) =>
-      bannerVisibility,
     _ => VerificationBannerVisibility.shown,
   };
 
   int get _keysRevision => switch (state) {
     DevicesSettingsLoaded(:final keysRevision) => keysRevision,
     DevicesSettingsDeletingDevices(:final keysRevision) => keysRevision,
-    DevicesSettingsDeleteDevicesError(:final keysRevision) => keysRevision,
     _ => 0,
   };
 
@@ -45,7 +43,6 @@ class DevicesSettingsController extends _$DevicesSettingsController {
     List<Device>? devices,
     VerificationBannerVisibility? bannerVisibility,
     int? keysRevision,
-    String? deleteError,
     bool deleting = false,
   }) {
     final resolvedDevices = devices ?? _devices;
@@ -55,13 +52,6 @@ class DevicesSettingsController extends _$DevicesSettingsController {
     if (deleting) {
       state = DevicesSettingsState.deletingDevices(
         devices: resolvedDevices,
-        bannerVisibility: resolvedBannerVisibility,
-        keysRevision: resolvedKeysRevision,
-      );
-    } else if (deleteError != null) {
-      state = DevicesSettingsState.deleteDevicesError(
-        devices: resolvedDevices,
-        message: deleteError,
         bannerVisibility: resolvedBannerVisibility,
         keysRevision: resolvedKeysRevision,
       );
@@ -133,11 +123,12 @@ class DevicesSettingsController extends _$DevicesSettingsController {
   }
 
   Future<void> renameDevice({
-    required Client client,
     required String deviceId,
     required String displayName,
   }) async {
-    await client.updateDevice(deviceId, displayName: displayName);
+    await ref
+        .read(renameDeviceUseCaseProvider)
+        .execute(deviceId: deviceId, displayName: displayName);
     if (!ref.mounted) return;
     // Keep the new name if soft-reload fails with preserveStateOnFailure.
     _applyLocalDisplayName(deviceId, displayName);
@@ -163,13 +154,21 @@ class DevicesSettingsController extends _$DevicesSettingsController {
     );
   }
 
-  void setLoadingDeletingDevices(bool loading) =>
-      _transition(deleting: loading);
+  Future<void> deleteDevices(List<String> deviceIds) async {
+    final deleteDevices = ref.read(deleteDevicesUseCaseProvider);
+    _transition(deleting: true);
+    try {
+      await deleteDevices.execute(deviceIds);
+      if (!ref.mounted) return;
+      _removeDevices(deviceIds);
+    } on DeleteDevicesException catch (e, s) {
+      Logs().w('DevicesSettingsController::deleteDevices', e, s);
+    } finally {
+      if (ref.mounted && state is DevicesSettingsDeletingDevices) _transition();
+    }
+  }
 
-  void setErrorDeletingDevices(String? error) =>
-      _transition(deleteError: error);
-
-  void removeDevicesFromState(List<String> deviceIds) {
+  void _removeDevices(List<String> deviceIds) {
     final devices = _devices;
     if (devices == null) return;
     final idsToRemove = deviceIds.toSet();

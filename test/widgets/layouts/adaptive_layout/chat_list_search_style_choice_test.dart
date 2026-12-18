@@ -14,6 +14,7 @@ import 'package:twake_chat/widgets/layouts/adaptive_layout/app_adaptive_scaffold
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 
 import '../../../providers/personalization/fake_display_preferences_repository.dart';
+import '../../../providers/fake_active_account.dart';
 
 // D37 and the review of #3824: the search style of the chat list on a phone,
 // `ChatListSearchStyle.collapsing` or the bottom bar, is the user's choice in
@@ -50,6 +51,7 @@ Future<ProviderContainer> _pumpTabs(
   final container = ProviderContainer.test(
     retry: (_, _) => null,
     overrides: [
+      ...activeAccountOverrides(null),
       displayPreferencesRepositoryProvider.overrideWithValue(
         FakeDisplayPreferencesRepository(stored: stored),
       ),

@@ -5,6 +5,11 @@ import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 /// All failures are `CallException`s.
 abstract class CallRepository {
+  /// Completes once the rooms and the account data of the account are
+  /// loaded. Throws `CallAccountDataNotLoadedException` when the account
+  /// data cannot be read.
+  Future<void> waitForRooms();
+
   CallRoomInfo getRoomInfo(CallRoom room);
 
   Future<CallServer> fetchServer(CallJoin join);
@@ -22,6 +27,11 @@ abstract class CallRepository {
   Stream<List<CallPerson>> watchPeople(CallRoom room);
 
   Future<void> sendRing(CallJoin join, {required String membershipEventId});
+
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  });
 
   /// Emits when someone else declines the last ring this device sent in
   /// [room].

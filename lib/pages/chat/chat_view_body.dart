@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/chat/add_contact_banner.dart';
+import 'package:twake_chat/pages/chat/assistant_request/widgets/assistant_request_card.dart';
 import 'package:twake_chat/pages/chat/blocked_message_view.dart';
 import 'package:twake_chat/pages/chat/blocked_user_banner.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
@@ -236,6 +237,15 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                         onRequestUndecryptedMessagesRetry: () => controller
                             .timeline
                             ?.requestKeys(onlineKeyBackupOnly: false),
+                      ),
+                    if (controller.room case final room?
+                        when room.client.userID != null)
+                      AssistantRequestCard(
+                        userId: room.client.userID!,
+                        roomId: room.id,
+                        displayNameOf: (userId) => room
+                            .unsafeGetUserFromMemoryOrFallback(userId)
+                            .calcDisplayname(),
                       ),
                     PinnedEventsView(controller),
                     WhilePinnedBarShows(

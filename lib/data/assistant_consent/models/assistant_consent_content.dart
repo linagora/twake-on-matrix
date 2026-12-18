@@ -7,6 +7,7 @@ class AssistantConsentContent {
 
   static const requestType = 'app.twake.chat.assistant_request';
   static const consentType = 'app.twake.chat.assistant_consent';
+  static const stateTypes = {requestType, consentType};
   static const _maxEpochMillis = 8640000000000000;
 
   AssistantRequest? requestOf({

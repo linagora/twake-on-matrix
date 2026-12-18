@@ -274,5 +274,9 @@ void main() {
         expect(actions[2].backgroundColor, TwakeUiColors.dark.success.main);
       });
     });
+
+    test('openSavedMessages_afterDispose_doesNothing', () {
+      expect(ChatListController().openSavedMessages, returnsNormally);
+    });
   });
 }

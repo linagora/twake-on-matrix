@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/event/twake_inapp_event_types.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_dialog.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/presentation/mixins/connect_page_mixin.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
@@ -128,8 +129,10 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     final client = this.client;
     final twakeSupported = ref.read(twakeSupportedProvider);
     final pushRemovals = ref.read(pushRemovalsControllerProvider.notifier);
+    final call = ref.read(callControllerProvider.notifier);
     return () async {
       try {
+        await call.leaveAndWait();
         await pushRemovals.removeBeforeLogout(client);
         // Clearing the client also removes the recovery key
         // (`TwakeClient.clear`).

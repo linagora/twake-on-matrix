@@ -185,7 +185,7 @@ void main() {
           .setMockMethodCallHandler(channel, null),
     );
 
-    Future<void> show(CallRing ring) => CallRingNotification.show(
+    Future<bool> show(CallRing ring) => CallRingNotification.show(
       FlutterLocalNotificationsPlugin(),
       ring,
       receiverId: '@bob:hs.test',
@@ -199,9 +199,10 @@ void main() {
       );
 
       // Act
-      await show(lapsed);
+      final posted = await show(lapsed);
 
       // Assert
+      expect(posted, isFalse);
       expect(shown, isEmpty);
     });
 
@@ -212,9 +213,10 @@ void main() {
       );
 
       // Act
-      await show(ringing);
+      final posted = await show(ringing);
 
       // Assert
+      expect(posted, isTrue);
       final android = shown.single['platformSpecifics']! as Map;
       expect(android['timeoutAfter'], inInclusiveRange(29000, 30000));
     });

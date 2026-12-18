@@ -67,6 +67,7 @@ void main() {
     String sender = '@alice:example.org',
     double screenWidth = 400,
     VoidCallback? onCardTap,
+    bool isReply = false,
     OnSwipe? onSwipe,
   }) async {
     tester.view.devicePixelRatio = 1;
@@ -75,7 +76,14 @@ void main() {
 
     final room = Room(id: '!room:example.org', client: client);
     final root = Event(
-      content: {'msgtype': 'm.text', 'body': rootBody},
+      content: {
+        'msgtype': 'm.text',
+        'body': rootBody,
+        if (isReply)
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': r'$quoted:example.org'},
+          },
+      },
       type: EventTypes.Message,
       eventId: r'$root:example.org',
       senderId: sender,
@@ -84,7 +92,20 @@ void main() {
     );
     final timeline = Timeline(
       room: room,
-      chunk: TimelineChunk(events: [root]),
+      chunk: TimelineChunk(
+        events: [
+          root,
+          if (isReply)
+            Event(
+              content: {'msgtype': 'm.text', 'body': 'quoted'},
+              type: EventTypes.Message,
+              eventId: r'$quoted:example.org',
+              senderId: '@bob:example.org',
+              originServerTs: DateTime.now().subtract(const Duration(hours: 2)),
+              room: room,
+            ),
+        ],
+      ),
     );
     final isHoverNotifier = ValueNotifier<String?>(null);
     addTearDown(isHoverNotifier.dispose);
@@ -196,6 +217,18 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a reply with a row has no empty line between its text and '
+      'its time', (tester) async {
+    await pumpRootWithRow(tester, isReply: true);
+
+    expect(tester.takeException(), isNull);
+    expect(bubbleTime(), findsOneWidget);
+    final text = tester.getRect(
+      find.textContaining('the root', findRichText: true).last,
+    );
+    expect(tester.getRect(bubbleTime()).top - text.bottom, lessThan(16));
   });
 
   testWidgets('the row comes after the text of the root and under the time '

@@ -1,3 +1,4 @@
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/data/thread/models/sync_thread_counts.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
@@ -168,11 +169,11 @@ class TwakeClient extends Client
       if (AppConfig.threadsEnabled) activityReactions.see(event, live: false);
     });
 
-    // The SDK adds call events after the given set: a call would mark the
-    // room unread.
     roomPreviewLastEvents
       ..removeWhere(CallEventTypes.isCallEvent)
       ..add(CallEventTypes.callLine)
+      ..add(RtcNotificationContent.eventType)
+      ..add(CallEventTypes.callNotify)
       ..addAll(PollEventTypes.starts);
   }
 
@@ -292,6 +293,8 @@ class TwakeClient extends Client
     int? timeout,
     bool? useStateAfter,
   }) async {
+    await accountDataLoading;
+    final presence = syncPresenceFor(setPresence);
     // Build the request identically to the generated Api.sync().
     final requestUri = Uri(
       path: '_matrix/client/v3/sync',
@@ -299,7 +302,7 @@ class TwakeClient extends Client
         if (filter != null) 'filter': filter,
         if (since != null) 'since': since,
         if (fullState != null) 'full_state': fullState.toString(),
-        if (setPresence != null) 'set_presence': setPresence.name,
+        if (presence != null) 'set_presence': presence.name,
         if (timeout != null) 'timeout': timeout.toString(),
         if (useStateAfter != null) 'use_state_after': useStateAfter.toString(),
       },
