@@ -826,7 +826,11 @@ class BackgroundPush {
   }) async {
     TwakeLocalNotificationPayload payload;
     try {
-      final raw = jsonDecode(response?.payload ?? '{}') as Map<String, dynamic>;
+      // A notification shown without a room has an empty payload, not null.
+      final text = response?.payload;
+      final raw =
+          jsonDecode(text == null || text.isEmpty ? '{}' : text)
+              as Map<String, dynamic>;
       payload = TwakeLocalNotificationPayload.fromJson(raw);
     } catch (e) {
       Logs().w('[Push] onSelectNotification: failed to parse payload', e);
