@@ -3558,6 +3558,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "saveToDrive": "Save to Drive",
+  "@saveToDrive": {
+    "type": "text",
+    "placeholders": {}
+  },
   "savedToDrive": "{count, plural, =1{Saved to Drive} other{{count} files saved to Drive}}",
   "@savedToDrive": {
     "type": "text",
