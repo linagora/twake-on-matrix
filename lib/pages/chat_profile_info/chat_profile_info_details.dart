@@ -10,6 +10,7 @@ import 'package:twake_chat/presentation/extensions/contact/unified_contact_exten
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/calendar_intent/calendar_intent_launcher.dart';
+import 'package:twake_chat/pages/calendar_intent/calendar_view_page.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
@@ -116,6 +117,17 @@ class ChatProfileInfoDetails extends StatelessWidget {
                   },
                 ),
                 if (room?.isDirectChat == true) ...[
+                  Consumer(
+                    builder: (context, ref, child) => InkWell(
+                      onTap: () => CalendarViewPage.open(context, ref),
+                      child: child,
+                    ),
+                    child: const _CopiableRow(
+                      materialIcon: Icons.calendar_month,
+                      text: 'Open Calendar',
+                      enableCopy: false,
+                    ),
+                  ),
                   Consumer(
                     builder: (context, ref, child) => InkWell(
                       onTap: () => CalendarIntentLauncher(ref).createEvent(
