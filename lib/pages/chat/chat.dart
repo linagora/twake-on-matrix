@@ -1233,19 +1233,6 @@ class ChatController extends ConsumerState<Chat>
     });
   }
 
-  void _resetComposer() {
-    sendController.value = TextEditingValue(
-      text: pendingText,
-      selection: const TextSelection.collapsed(offset: 0),
-    );
-    inputText.value = pendingText;
-    _updateReplyEvent();
-    setState(() {
-      editEventNotifier.value = null;
-      pendingText = '';
-    });
-  }
-
   Future<void> send({Map<String, Object?> extraContent = const {}}) async {
     showEmojiPickerNotifier.value = false;
 
