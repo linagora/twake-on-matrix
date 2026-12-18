@@ -1,4 +1,5 @@
 import 'package:twake_chat/pages/homeserver_picker/homeserver_state.dart';
+import 'package:twake_chat/presentation/mixins/connect_page_mixin.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/layouts/login_scaffold.dart';
@@ -21,7 +22,7 @@ class HomeserverPickerView extends StatelessWidget {
     final benchmarkResults = controller.benchmarkResults;
     final l10n = L10n.of(context)!;
     return LoginScaffold(
-      appBar: PlatformInfos.isMobile
+      appBar: PlatformInfos.isMobile || Navigator.canPop(context)
           ? AppBar(
               leading: TwakeIconButton(
                 icon: Icons.arrow_back_ios,
@@ -83,7 +84,9 @@ class HomeserverPickerView extends StatelessWidget {
                           context,
                         ).colorScheme.onPrimary,
                       ),
-                      onPressed: () => controller.loginButtonPressed(),
+                      onPressed: controller.waitingForBrowser
+                          ? ConnectPageMixin.cancelWebAuthenticate
+                          : () => controller.loginButtonPressed(),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [_getLabelLoginButton(context)],
@@ -109,6 +112,9 @@ class HomeserverPickerView extends StatelessWidget {
       case HomeserverState.otherLoginMethod:
         return Text(l10n.continueProcess, style: textStyle);
       case HomeserverState.loading:
+        if (controller.waitingForBrowser) {
+          return Text(l10n.cancel, style: textStyle);
+        }
         return const Expanded(child: LinearProgressIndicator());
       case HomeserverState.ssoLoginServer:
       case HomeserverState.wrongServerName:
