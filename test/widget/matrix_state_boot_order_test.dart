@@ -352,16 +352,20 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   bool fails = false;
   final refreshes = <String>[];
 
-  /// Holds the answer of the first refresh, read before the hold.
+  final lookups = <String>[];
+
+  /// Hold the answer of the first refresh or lookup, read before the hold.
   Completer<void>? firstRefreshHold;
+  Completer<void>? firstLookupHold;
 
   @override
   Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
     final id = Uri.decodeComponent(userId);
-    if (refresh) refreshes.add(id);
+    (refresh ? refreshes : lookups).add(id);
     if (fails) throw Exception('offline');
     final language = languages[id];
     if (refresh && refreshes.length == 1) await firstRefreshHold?.future;
+    if (!refresh && lookups.length == 1) await firstLookupHold?.future;
     return UserInfo(language: language);
   }
 }
@@ -2197,6 +2201,94 @@ void main() {
 
       expect(_languageCode(), 'ru');
       expect(LocalizationService.sharedLocale.value, const Locale('ru'));
+    });
+
+    Future<void> resumeAndApplyA(
+      WidgetTester tester,
+      Future<void> Function(_Harness harness, AccountSwitchCoordinator c) body,
+    ) async {
+      final harness = _Harness(tester, [
+        _BootClient('a', userID: '@a:s'),
+      ], overrides: _languageOverrides(userInfo, languages));
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        await tester.runAsync(() => body(harness, coordinator));
+      });
+    }
+
+    void resume(_Harness harness) =>
+        harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+    testWidgets('a lookup answered after a newer resume does not undo it', (
+      tester,
+    ) async {
+      userInfo
+        ..languages['@a:s'] = 'vi'
+        ..firstLookupHold = Completer<void>.sync();
+
+      await resumeAndApplyA(tester, (harness, coordinator) async {
+        unawaited(coordinator.apply(harness.clients.single));
+        await _until(() => userInfo.lookups.length == 1);
+        userInfo.languages['@a:s'] = 'ru';
+        resume(harness);
+        await _until(() => _languageCode() == 'ru');
+        userInfo.firstLookupHold!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(_languageCode(), 'ru');
+      expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    testWidgets('a resume answered after a newer lookup does not undo it', (
+      tester,
+    ) async {
+      userInfo
+        ..languages['@a:s'] = 'vi'
+        ..firstRefreshHold = Completer<void>.sync();
+
+      await resumeAndApplyA(tester, (harness, coordinator) async {
+        resume(harness);
+        await _until(() => userInfo.refreshes.length == 1);
+        userInfo.languages['@a:s'] = 'ru';
+        unawaited(coordinator.apply(harness.clients.single));
+        await _until(() => _languageCode() == 'ru');
+        userInfo.firstRefreshHold!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(_languageCode(), 'ru');
+      expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    testWidgets('a resume applies it even when it cannot be kept', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+      languages.writeFails = true;
+
+      await resumeAndApplyA(tester, (harness, _) async {
+        resume(harness);
+        await _until(() => _languageCode() == 'vi');
+      });
+
+      expect(LocalizationService.sharedLocale.value, const Locale('vi'));
+    });
+
+    testWidgets('a resume forgets a removed one kept on the device', (
+      tester,
+    ) async {
+      languages.shared['@a:s'] = 'fr';
+
+      await resumeAndApplyA(tester, (harness, _) async {
+        resume(harness);
+        await _until(() => userInfo.refreshes.isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(languages.shared, isEmpty);
     });
 
     testWidgets('is read again, past the cache, when the app resumes', (
