@@ -73,6 +73,37 @@ class _FakeClient extends Client {
   String? get userID => '@alice:example.org';
 }
 
+Widget _appWith(ProviderContainer container, Widget body) =>
+    UncontrolledProviderScope(
+      container: container,
+      child: ThemeBuilder(
+        builder: (context, _, primaryColor) => MaterialApp(
+          locale: const Locale('en'),
+          scrollBehavior: CustomScrollBehavior(),
+          localizationsDelegates: const [
+            L10n.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: L10n.supportedLocales,
+          theme: TwakeThemes.buildTheme(
+            context,
+            Brightness.light,
+            primaryColor,
+          ),
+          home: Scaffold(body: body),
+        ),
+      ),
+    );
+
+Future<void> _pressMore(WidgetTester tester) async {
+  await tester.longPress(find.byType(MessageContentWithTimestampBuilder));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.text('More'));
+  await tester.pump(const Duration(seconds: 1));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final room = Room(id: _roomId, client: _FakeClient());
@@ -98,13 +129,6 @@ void main() {
     status: EventStatus.synced,
     room: room,
   );
-
-  Future<void> pressMore(WidgetTester tester) async {
-    await tester.longPress(find.byType(MessageContentWithTimestampBuilder));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('More'));
-    await tester.pump(const Duration(seconds: 1));
-  }
 
   Future<void> openMenuOf(
     WidgetTester tester,
@@ -140,44 +164,24 @@ void main() {
       selectMode: false,
     );
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: drive.container,
-        child: ThemeBuilder(
-          builder: (context, _, primaryColor) => MaterialApp(
-            locale: const Locale('en'),
-            scrollBehavior: CustomScrollBehavior(),
-            localizationsDelegates: const [
-              L10n.delegate,
-              GlobalMaterialLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-            ],
-            supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(
-              context,
-              Brightness.light,
-              primaryColor,
+      _appWith(
+        drive.container,
+        ValueListenableBuilder(
+          valueListenable: chatOpen,
+          builder: (_, isOpen, _) => switch ((isOpen, events.length)) {
+            (false, _) => const SizedBox(),
+            (true, 1) => message,
+            (true, _) => MediaAlbumScope<Event>(
+              members: events,
+              idOf: mediaAlbumEventId,
+              child: message,
             ),
-            home: Scaffold(
-              body: ValueListenableBuilder(
-                valueListenable: chatOpen,
-                builder: (_, isOpen, _) => switch ((isOpen, events.length)) {
-                  (false, _) => const SizedBox(),
-                  (true, 1) => message,
-                  (true, _) => MediaAlbumScope<Event>(
-                    members: events,
-                    idOf: mediaAlbumEventId,
-                    child: message,
-                  ),
-                },
-              ),
-            ),
-          ),
+          },
         ),
       ),
     );
     await tester.pump(const Duration(seconds: 1));
-    await pressMore(tester);
+    await _pressMore(tester);
   }
 
   Future<void> openMenu(
@@ -242,6 +246,73 @@ void main() {
     expect(logo.colorFilter, isNull);
   });
 
+  testWidgets('an album saves every image from its menu, with a spinner over '
+      'each image while it saves', (tester) async {
+    final album = [
+      for (final id in [r'$a', r'$b', r'$c'])
+        eventOf({'msgtype': MessageTypes.Image, ..._url}, eventId: id),
+    ];
+    await openMenuOf(tester, album, width: 600);
+    final upload = Completer<DriveSaveOutcome>();
+    drive.uploads.onUpload = () => upload.future;
+    await tester.tap(saveToDrive);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(drive.attachments.fetched, [
+      const DriveAttachmentRef(roomId: _roomId, eventId: r'$a'),
+    ]);
+    expect(spinner, findsNWidgets(3));
+
+    upload.complete(
+      const DriveSaved(DriveSavedFile(fileId: 'file-1', name: 'a.png')),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(drive.attachments.fetched, [
+      for (final event in album)
+        DriveAttachmentRef(roomId: _roomId, eventId: event.eventId),
+    ]);
+    expect(spinner, findsNothing);
+  });
+
+  testWidgets('an album saves only the images that can be saved', (
+    tester,
+  ) async {
+    final album = [
+      eventOf({'msgtype': MessageTypes.Image, ..._url}, eventId: r'$a'),
+      eventOf({'msgtype': MessageTypes.Image}, eventId: r'$b'),
+      eventOf({'msgtype': MessageTypes.Image, ..._url}, eventId: r'$c'),
+    ];
+    await openMenuOf(tester, album, width: 600);
+    drive.uploads.onUpload = () async =>
+        const DriveSaved(DriveSavedFile(fileId: 'file-1', name: 'a.png'));
+    await tester.tap(saveToDrive);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(drive.attachments.fetched, [
+      const DriveAttachmentRef(roomId: _roomId, eventId: r'$a'),
+      const DriveAttachmentRef(roomId: _roomId, eventId: r'$c'),
+    ]);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('an album of an account without Drive does not offer it', (
+    tester,
+  ) async {
+    await openMenuOf(
+      tester,
+      [
+        for (final id in [r'$a', r'$b'])
+          eventOf({'msgtype': MessageTypes.Image, ..._url}, eventId: id),
+      ],
+      config: _withoutDrive,
+      width: 600,
+    );
+    expect(saveToDrive, findsNothing);
+  });
+
   testWidgets('a text does not offer it', (tester) async {
     await openMenu(tester, {'msgtype': MessageTypes.Text});
     expect(saveToDrive, findsNothing);
@@ -293,7 +364,7 @@ void main() {
     await tester.tap(saveToDrive);
     await tester.pump(const Duration(seconds: 1));
 
-    await pressMore(tester);
+    await _pressMore(tester);
     await tester.tap(saveToDrive);
     await tester.pump(const Duration(seconds: 1));
 

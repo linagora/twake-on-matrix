@@ -82,16 +82,19 @@ class MessageContent extends StatelessWidget
     required double height,
   }) {
     if (!member.status.isSent) return PendingImageTile(event: member);
-    return ImageBubble(
-      member,
-      maxSize: false,
-      rounded: false,
-      width: width,
-      height: height,
-      fit: BoxFit.cover,
-      animated: true,
-      onTapPreview: onTapPreview != null ? () {} : null,
-      onTapSelectMode: () => onTapSelectMode?.call(),
+    return DriveSaveProgress(
+      attachment: member.driveAttachment,
+      child: ImageBubble(
+        member,
+        maxSize: false,
+        rounded: false,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        animated: true,
+        onTapPreview: onTapPreview != null ? () {} : null,
+        onTapSelectMode: () => onTapSelectMode?.call(),
+      ),
     );
   }
 

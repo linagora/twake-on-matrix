@@ -340,7 +340,7 @@ class _MessageContentWithTimestampBuilderState
       canReport: event.room.canReportContent,
       canEditCaption: album.last.canEditEvents(widget.matrixState),
       canStartThread: widget.onStartThread != null,
-    );
+    ).withSaveToDrive(album.any(_canSaveToDrive));
   }
 
   List<MessageContextMenuAction> _singleMessageContextMenu(Event event) =>
@@ -844,8 +844,13 @@ class _MessageContentWithTimestampBuilderState
     if (result != MessageContextMenuAction.saveToDrive.name) {
       return _handleResultFromHeroPage(context, result, event, album: album);
     }
-    _saveToDrive([event]);
+    _saveToDrive(album == null ? [event] : _albumFilesToSave(album, event));
   }
+
+  Iterable<Event> _albumFilesToSave(List<Event> album, Event pressed) =>
+      const AlbumMenuTargets()
+          .of(MessageContextMenuAction.saveToDrive, album, pressed: pressed)
+          .where(_canSaveToDrive);
 
   void _saveToDrive(Iterable<Event> events) {
     if (!mounted) return;
@@ -947,7 +952,6 @@ class _MessageContentWithTimestampBuilderState
           MessageContextMenuAction.unsave ||
           MessageContextMenuAction.translate ||
           MessageContextMenuAction.saveToDownload ||
-          MessageContextMenuAction.saveToDrive ||
           MessageContextMenuAction.trySendAgain ||
           MessageContextMenuAction.endPoll:
         break;
