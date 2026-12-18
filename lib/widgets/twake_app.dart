@@ -89,6 +89,7 @@ class TwakeAppState extends State<TwakeApp> {
   }
 
   Widget _withNotices(Widget? child) => DriveSaveNotices(
+    navigatorKey: TwakeApp.routerKey,
     child: ForceUpdateGate(child: NavigationButtonsSafeArea(child: child)),
   );
 

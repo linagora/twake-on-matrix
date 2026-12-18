@@ -29,15 +29,17 @@ class _SignedInSession extends DriveSessionNotifier {
 }
 
 class DriveSaveHarness {
-  DriveSaveHarness({this.moreOverrides = const []}) {
+  DriveSaveHarness({this.moreOverrides = const [], this.hasNavigator = true}) {
     getIt.registerSingleton(ResponsiveUtils());
     addTearDown(getIt.reset);
   }
 
   final List<Override> moreOverrides;
+  final bool hasNavigator;
   final attachments = FakeAttachmentSource();
   final intents = FakeFileIntentSource();
   final uploads = FakeUploadSource();
+  final navigatorKey = GlobalKey<NavigatorState>();
 
   late final container = ProviderContainer.test(
     retry: (_, _) => null,
@@ -61,6 +63,7 @@ class DriveSaveHarness {
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
+        navigatorKey: hasNavigator ? navigatorKey : null,
         locale: const Locale('en'),
         localizationsDelegates: const [
           L10n.delegate,
@@ -69,7 +72,8 @@ class DriveSaveHarness {
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: L10n.supportedLocales,
-        builder: (_, child) => DriveSaveNotices(child: child!),
+        builder: (_, child) =>
+            DriveSaveNotices(navigatorKey: navigatorKey, child: child!),
         home: Scaffold(body: body),
       ),
     ),
