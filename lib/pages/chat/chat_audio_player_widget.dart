@@ -216,24 +216,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       return;
     }
 
-    matrix!.audioPlayer = AudioPlayer();
-
-    await matrix?.audioPlayer.setFilePath(file.path);
-
-    // Set up auto-dispose listener managed globally in MatrixState
-    matrix?.setupAudioPlayerAutoDispose();
-
-    matrix?.audioPlayer.play().onError((e, s) {
-      Logs().e('Could not play audio file', e, s);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e?.toLocalizedString(context) ??
-                L10n.of(context)!.couldNotPlayAudioFile,
-          ),
-        ),
-      );
-    });
+    await startVoicePlayer(context, matrix!, file);
   }
 
   Future<void> _handlePlayOrPauseAudioPlayer(BuildContext context) async {
