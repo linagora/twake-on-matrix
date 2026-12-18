@@ -1,4 +1,5 @@
 import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_selected_widget.dart';
@@ -9,6 +10,7 @@ import 'package:twake_chat/pages/chat/optional_gesture_detector.dart';
 import 'package:twake_chat/pages/chat/optional_padding.dart';
 import 'package:twake_chat/utils/extension/event_status_custom_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
@@ -58,24 +60,30 @@ class MessageContainer extends StatelessWidget {
         child: SwipeableMessage(
           event: event,
           onSwipe: onSwipe,
-          child: OptionalGestureDetector(
-            onLongPress: () => onSelect!(event),
-            onTap: () => onSelect!(event),
+          child: _SelectableSemantics(
+            event: event,
+            selected: selected,
             isEnabled: selectMode && event.status.isAvailable,
-            child: OptionalPadding(
-              padding: EdgeInsetsDirectional.only(
-                end:
-                    event.isOwnMessage ||
-                        Message.responsiveUtils.isDesktop(context)
-                    ? 8.0
-                    : 16.0,
-              ),
-              isEnabled: !selected,
-              child: MessageSelectedWidget(
-                event: event,
-                selected: selected,
-                selectMode: selectMode,
-                child: row,
+            onSelect: () => onSelect!(event),
+            child: OptionalGestureDetector(
+              onLongPress: () => onSelect!(event),
+              onTap: () => onSelect!(event),
+              isEnabled: selectMode && event.status.isAvailable,
+              child: OptionalPadding(
+                padding: EdgeInsetsDirectional.only(
+                  end:
+                      event.isOwnMessage ||
+                          Message.responsiveUtils.isDesktop(context)
+                      ? 8.0
+                      : 16.0,
+                ),
+                isEnabled: !selected,
+                child: MessageSelectedWidget(
+                  event: event,
+                  selected: selected,
+                  selectMode: selectMode,
+                  child: row,
+                ),
               ),
             ),
           ),
@@ -141,6 +149,54 @@ class _MessageBackground extends StatelessWidget {
       builder: (context, highlightedEventId, _) => highlightedEventId == eventId
           ? ColoredBox(color: MessageStyle.jumpHighlightTint)
           : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// One checkable node per message in select mode, so a screen reader hears who
+/// wrote what and whether it is part of the bulk selection.
+class _SelectableSemantics extends StatelessWidget {
+  final Event event;
+  final bool selected;
+  final bool isEnabled;
+  final VoidCallback onSelect;
+  final Widget child;
+
+  const _SelectableSemantics({
+    required this.event,
+    required this.selected,
+    required this.isEnabled,
+    required this.onSelect,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isEnabled) return child;
+    final l10n = L10n.of(context);
+    final i18n = l10n == null
+        ? const MatrixDefaultLocalizations()
+        : MatrixLocals(l10n);
+    // Not senderFromMemoryOrFallback: it fires a network request per unknown sender.
+    final sender =
+        event.room
+            .getState(EventTypes.RoomMember, event.senderId)
+            ?.asUser(event.room)
+            .displayName ??
+        event.senderId;
+    final body = event.calcLocalizedBodyFallback(
+      i18n,
+      hideReply: true,
+      hideEdit: true,
+      plaintextBody: true,
+    );
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      checked: selected,
+      label: '$sender: $body',
+      onTap: onSelect,
+      child: child,
     );
   }
 }
