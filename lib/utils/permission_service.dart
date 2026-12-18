@@ -16,14 +16,21 @@ class PermissionHandlerService {
     return _instance;
   }
 
-  PermissionHandlerService._internal();
+  PermissionHandlerService._internal({String? operatingSystem})
+    : _operatingSystem = operatingSystem ?? Platform.operatingSystem;
+
+  @visibleForTesting
+  PermissionHandlerService.on(String operatingSystem)
+    : this._internal(operatingSystem: operatingSystem);
+
+  final String _operatingSystem;
 
   Future<PermissionStatus?>? requestPermissionForMediaActions(
     BuildContext context,
   ) async {
-    if (Platform.isIOS) {
+    if (_operatingSystem == 'ios') {
       return _handlePhotosPermissionIOSAction(context);
-    } else if (Platform.isAndroid) {
+    } else if (_operatingSystem == 'android') {
       if (await getCurrentAndroidVersion() >= 33) {
         return _handleMediaPickerPermissionAndroidHigher33Action(context);
       }

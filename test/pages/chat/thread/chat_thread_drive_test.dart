@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -65,6 +66,7 @@ import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:twake_drive_picker/core.dart';
 import 'package:twake_drive_picker/ui.dart';
 
+import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../../fake_client.dart';
 import '../../../providers/fake_active_account.dart';
 
@@ -440,6 +442,7 @@ class _Screen {
       ...activeAccountOverrides(client),
       ...threadOverrides,
       ..._driveOverrides(),
+      ..._scheduleOverrides(),
     ],
     child: provider.Provider<MatrixState>.value(
       value: _FakeMatrixState(client),
@@ -458,6 +461,12 @@ class _Screen {
       ),
     ),
   );
+
+  List<Override> _scheduleOverrides() => [
+    scheduledMessageSourceProvider.overrideWithValue(
+      FakeScheduledMessageSource(),
+    ),
+  ];
 
   List<Override> _driveOverrides() => [
     driveConfigProvider.overrideWithValue(

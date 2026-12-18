@@ -5,6 +5,7 @@ import 'package:twake_chat/pages/chat/chat_input_row_send_btn.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_web.dart';
 import 'package:twake_chat/pages/chat/reply_display.dart';
+import 'package:twake_chat/pages/chat/scheduled_messages/widgets/scheduled_messages_button.dart';
 import 'package:twake_chat/pages/scribe/widgets/scribe_button.dart';
 import 'package:twake_chat/pages/scribe/widgets/scribe_send_hold.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
@@ -19,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
@@ -294,7 +296,8 @@ class ChatInputRow extends StatelessWidget {
                             encode: AudioEncoderType.AAC,
                             fullRecordPackageHeight:
                                 ChatInputRowStyle.chatInputRowHeight,
-                            initRecordPackageWidth: 50,
+                            initRecordPackageWidth:
+                                ChatInputRowStyle.recorderWidth,
                             cancelTextBackGroundColor: Colors.transparent,
                             cancelText: L10n.of(context)!.cancel,
                             cancelTextStyle: Theme.of(context)
@@ -448,6 +451,7 @@ class ChatInputRow extends StatelessWidget {
 
   ChatInputRowMobile _buildMobileInputRow(BuildContext context) {
     return ChatInputRowMobile(
+      trailing: _scheduledMessagesButton(),
       inputBar: ValueListenableBuilder(
         valueListenable: controller.showEmojiPickerNotifier,
         builder: (context, value, _) {
@@ -477,6 +481,7 @@ class ChatInputRow extends StatelessWidget {
     child: ChatInputRowSendBtn(
       inputText: controller.inputText,
       onTap: controller.onInputBarSubmitted,
+      sendingNotifier: controller.schedulingNotifier,
       menuActions: controller.sendMenuActions,
       onMenuAction: controller.onSendMenuAction,
       onTapRecorderWeb: () => controller.onTapRecorderWeb(context: context),
@@ -486,10 +491,29 @@ class ChatInputRow extends StatelessWidget {
     ),
   );
 
+  Widget? _scheduledMessagesButton() {
+    if (!PlatformInfos.isMobile || controller.isThread) return null;
+    final room = controller.room!;
+    return Consumer(
+      builder: (context, ref, _) {
+        if (!identical(ref.watch(activeMatrixClientProvider), room.client)) {
+          return const SizedBox.shrink();
+        }
+        return ScheduledMessagesButton(
+          roomId: room.id,
+          inputText: controller.inputText,
+          replyEvent: controller.replyEventNotifier,
+          onTap: controller.openScheduledMessages,
+        );
+      },
+    );
+  }
+
   /// [sendButton], when given, goes in the row of tools under the text.
   Widget _buildWebInputRow(BuildContext context, {Widget? sendButton}) {
     return Consumer(
       builder: (context, ref, _) => ChatInputRowWeb(
+        trailing: _scheduledMessagesButton(),
         sendButton: sendButton,
         editEventNotifier: controller.editEventNotifier,
         onCloseEditAction: controller.cancelEditEventAction,

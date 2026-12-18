@@ -16,6 +16,7 @@ import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:twake_chat/config/themes.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
@@ -41,6 +42,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
+import '../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../fake_client.dart';
 import '../../providers/fake_active_account.dart';
 
@@ -270,6 +272,9 @@ void main() {
           ),
           getRecentReactionsUseCaseProvider.overrideWithValue(
             GetRecentReactionsUseCase(_NoRecentReactions()),
+          ),
+          scheduledMessageSourceProvider.overrideWithValue(
+            FakeScheduledMessageSource(),
           ),
         ],
         child: provider.Provider<MatrixState>.value(
