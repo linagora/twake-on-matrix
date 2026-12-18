@@ -26,6 +26,7 @@ import 'dart:typed_data';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:hive/hive.dart';
+import 'package:twake_chat/data/hive/hive_collection_files.dart';
 
 import 'package:matrix/encryption/utils/olm_session.dart';
 import 'package:matrix/encryption/utils/outbound_group_session.dart';
@@ -57,7 +58,7 @@ abstract class _ClientBoxKeys {
 /// Use [MatrixSdkDatabase] instead. Don\'t forget to properly migrate!
 class HiveCollectionsDatabase extends DatabaseApi {
   final String name;
-  final String? path;
+  final String path;
   final HiveCipher? key;
   final OnStartMigrating? onStartMigrating;
   final Future<BoxCollection> Function(
@@ -160,30 +161,36 @@ class HiveCollectionsDatabase extends DatabaseApi {
   @override
   int get maxFileSize => 0;
 
+  Set<String> get _boxNames => {
+    _clientBoxName,
+    _accountDataBoxName,
+    _roomsBoxName,
+    _toDeviceQueueBoxName,
+    _roomStateBoxName,
+    _roomMembersBoxName,
+    _roomAccountDataBoxName,
+    _inboundGroupSessionsBoxName,
+    _outboundGroupSessionsBoxName,
+    _olmSessionsBoxName,
+    _userDeviceKeysBoxName,
+    _userDeviceKeysOutdatedBoxName,
+    _userCrossSigningKeysBoxName,
+    _ssssCacheBoxName,
+    _presencesBoxName,
+    _timelineFragmentsBoxName,
+    _eventsBoxName,
+    _seenDeviceIdsBoxName,
+    _seenDeviceKeysBoxName,
+  };
+
+  /// Deletes the files of this database, also when it cannot be opened.
+  Future<void> deleteFiles() =>
+      deleteHiveCollectionFiles(name, _boxNames, path);
+
   Future<void> open() async {
     _collection = await collectionFactory(
       name,
-      {
-        _clientBoxName,
-        _accountDataBoxName,
-        _roomsBoxName,
-        _toDeviceQueueBoxName,
-        _roomStateBoxName,
-        _roomMembersBoxName,
-        _roomAccountDataBoxName,
-        _inboundGroupSessionsBoxName,
-        _outboundGroupSessionsBoxName,
-        _olmSessionsBoxName,
-        _userDeviceKeysBoxName,
-        _userDeviceKeysOutdatedBoxName,
-        _userCrossSigningKeysBoxName,
-        _ssssCacheBoxName,
-        _presencesBoxName,
-        _timelineFragmentsBoxName,
-        _eventsBoxName,
-        _seenDeviceIdsBoxName,
-        _seenDeviceKeysBoxName,
-      },
+      _boxNames,
       key: key,
       path: path,
     );

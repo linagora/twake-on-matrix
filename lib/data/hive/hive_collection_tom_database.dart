@@ -7,12 +7,13 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
+import 'package:twake_chat/data/hive/hive_collection_files.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
 
 class HiveCollectionToMDatabase {
   final String name;
-  final String? path;
+  final String path;
   final HiveCipher? key;
 
   late BoxCollection _collection;
@@ -93,13 +94,15 @@ class HiveCollectionToMDatabase {
     try {
       await db.open();
     } catch (e, s) {
-      Logs().w('Unable to open ToM Hive.', e, s);
-      secureStorage.delete(
-        key: FlutterHiveCollectionsDatabase.cipherStorageKey,
+      // A cache of the ToM server: start an empty one rather than fail on the
+      // same unreadable file at every launch.
+      Logs().w(
+        'Unable to open ToM Hive. Delete its files and reopen it.',
+        e,
+        s,
       );
-      await db.clear().catchError((_) {});
-      await Hive.deleteFromDisk();
-      rethrow;
+      await db.deleteFiles();
+      await db.open();
     }
     Logs().d('Hive for ToM is ready');
     return db;
@@ -128,16 +131,22 @@ class HiveCollectionToMDatabase {
     return directory.path;
   }
 
+  Set<String> get _boxNames => {
+    _tomConfigurationsBoxName,
+    _federationConfigurationsBoxName,
+    _thirdPartyContactsBox,
+    _invitationStatusBox,
+    _unifiedContactsBoxName,
+  };
+
+  /// Deletes the files of this database, also when it cannot be opened.
+  Future<void> deleteFiles() =>
+      deleteHiveCollectionFiles(name, _boxNames, path);
+
   Future<void> open() async {
     _collection = await BoxCollection.open(
       name,
-      {
-        _tomConfigurationsBoxName,
-        _federationConfigurationsBoxName,
-        _thirdPartyContactsBox,
-        _invitationStatusBox,
-        _unifiedContactsBoxName,
-      },
+      _boxNames,
       path: path,
       key: key,
     );
