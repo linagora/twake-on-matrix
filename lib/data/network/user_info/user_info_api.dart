@@ -21,7 +21,7 @@ class UserInfoApi {
       uri,
       options: refresh
           ? _memCacheInterceptor.cacheOptions
-                .copyWith(policy: CachePolicy.refresh)
+                .copyWith(policy: CachePolicy.refreshForceCache)
                 .toOptions()
           : null,
     );

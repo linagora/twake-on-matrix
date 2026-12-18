@@ -14,6 +14,7 @@ import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.prov
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.provider.dart';
 import 'package:twake_chat/data/network/tom_endpoint.dart';
+import 'package:twake_chat/data/network/user_info/user_info_api.dart';
 
 void main() {
   late HttpServer server;
@@ -34,7 +35,12 @@ void main() {
       await utf8.decoder.bind(request).join();
       request.response
         ..headers.contentType = ContentType.json
-        ..write(jsonEncode({'request': requests.length}));
+        ..write(
+          jsonEncode({
+            'request': requests.length,
+            'language': 'l${requests.length}',
+          }),
+        );
       await request.response.close();
     });
     cache = MatrixDioCacheInterceptor(
@@ -73,6 +79,21 @@ void main() {
       'Bearer token',
     );
     expect(second, first);
+  });
+
+  test('a refreshed user info replaces the cached one', () async {
+    final api = UserInfoApi(client, cache);
+
+    await api.getUserInfo('@alice:example.com');
+    final refreshed = await api.getUserInfo(
+      '@alice:example.com',
+      refresh: true,
+    );
+    final cached = await api.getUserInfo('@alice:example.com');
+
+    expect(requests, hasLength(2));
+    expect(refreshed.language, 'l2');
+    expect(cached.language, 'l2');
   });
 
   test('sends every video call room creation to the server', () async {

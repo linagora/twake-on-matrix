@@ -1669,35 +1669,48 @@ class MatrixState extends ConsumerState<Matrix>
       serverLanguage = result.language;
     } catch (e, s) {
       Logs().wtf('Matrix::_getUserInfoWithActiveClient(): Error', e, s);
-      serverLanguage = await languages.getSharedLanguage(userId);
+      try {
+        serverLanguage = await languages.getSharedLanguage(userId);
+      } catch (e, s) {
+        Logs().e('Matrix::_getUserInfoWithActiveClient(): Kept language', e, s);
+      }
     }
-    await languages.persistSharedLanguage(userId, serverLanguage);
+    try {
+      await languages.persistSharedLanguage(userId, serverLanguage);
+    } catch (e, s) {
+      Logs().e('Matrix::_getUserInfoWithActiveClient(): Keep language', e, s);
+    }
     if (!_isCurrent(token)) return;
     await _applyInitialLocale(token, serverLanguage: serverLanguage);
   }
 
+  int _sharedLanguageRefresh = 0;
+
   Future<void> _refreshSharedLanguage(Client client) async {
     final userId = client.userID;
     if (userId == null) return;
+    final refresh = ++_sharedLanguageRefresh;
+    bool stillApplies() =>
+        mounted &&
+        refresh == _sharedLanguageRefresh &&
+        _stillApplies(client, null);
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId), refresh: true);
       final shared = LocalizationService.supportedLocaleOf(result.language);
-      if (!mounted ||
-          !_stillApplies(client, null) ||
-          shared == LocalizationService.sharedLocale.value) {
+      if (!stillApplies() || shared == LocalizationService.sharedLocale.value) {
         return;
       }
       await ref
           .read(languageCacheManagerProvider)
           .persistSharedLanguage(userId, result.language);
-      if (!mounted) return;
+      if (!stillApplies()) return;
       final locale = await LocalizationService.resolveInitialLocale(
         context,
         serverLanguage: result.language,
       );
-      if (!mounted || !_stillApplies(client, null)) return;
+      if (!stillApplies()) return;
       LocalizationService.sharedLocale.value = shared;
       await LocalizationService.applyLocale(locale);
     } catch (e, s) {
