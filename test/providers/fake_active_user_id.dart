@@ -8,7 +8,7 @@ class FakeActiveUserId extends Notifier<String?> {
   @override
   String? build() => '@alice:example.org';
 
-  void switchTo(String userId) => state = userId;
+  void switchTo(String? userId) => state = userId;
 }
 
 final fakeActiveUserIdProvider = NotifierProvider<FakeActiveUserId, String?>(
