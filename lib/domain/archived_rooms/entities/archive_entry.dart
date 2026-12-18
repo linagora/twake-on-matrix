@@ -4,6 +4,8 @@ part 'archive_entry.freezed.dart';
 
 @freezed
 abstract class ArchiveEntry with _$ArchiveEntry {
+  const ArchiveEntry._();
+
   const factory ArchiveEntry({
     required String roomId,
     @Default('') String name,
@@ -11,7 +13,10 @@ abstract class ArchiveEntry with _$ArchiveEntry {
     DateTime? leftAt,
     String? avatarUrl,
     ArchiveBan? ban,
+    @Default(false) bool hasHistory,
   }) = _ArchiveEntry;
+
+  String get displayName => name.isEmpty ? roomId : name;
 }
 
 @freezed
