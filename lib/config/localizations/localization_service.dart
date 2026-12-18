@@ -11,6 +11,8 @@ class LocalizationService {
 
   static ValueNotifier<Locale> currentLocale = ValueNotifier(defaultLocale);
 
+  static ValueNotifier<Locale?> sharedLocale = ValueNotifier(null);
+
   static const List<Locale> supportedLocales = <Locale>[
     Locale(LanguageCodeConstants.english),
     Locale(LanguageCodeConstants.vietnamese),
@@ -88,9 +90,8 @@ class LocalizationService {
     BuildContext context,
     String? serverLanguage,
   ) async {
-    if (serverLanguage != null && _isLanguageSupported(serverLanguage)) {
-      return serverLanguage;
-    }
+    final sharedLocale = supportedLocaleOf(serverLanguage);
+    if (sharedLocale != null) return sharedLocale.languageCode;
 
     final storedLanguage = await getIt
         .get<LanguageCacheManager>()
@@ -106,6 +107,13 @@ class LocalizationService {
     }
 
     return LanguageCodeConstants.english;
+  }
+
+  static Locale? supportedLocaleOf(String? language) {
+    final languageCode = language?.split(RegExp('[-_]')).first.toLowerCase();
+    return supportedLocales.firstWhereOrNull(
+      (locale) => locale.languageCode == languageCode,
+    );
   }
 
   static bool _isLanguageSupported(String langCode) {

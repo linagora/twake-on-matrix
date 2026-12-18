@@ -1,3 +1,4 @@
+import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:twake_chat/data/network/dio_client.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.dart';
 import 'package:twake_chat/data/network/tom_endpoint.dart';
@@ -11,12 +12,19 @@ class UserInfoApi {
   final DioClient _client;
   final MatrixDioCacheInterceptor _memCacheInterceptor;
 
-  Future<UserInfo> getUserInfo(String userId) async {
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
     final uri = TomEndpoint.userInfoServicePath.generateTomUserInfoEndpoint(
       userId,
     );
     _memCacheInterceptor.addUriSupportsCache([uri]);
-    final response = await _client.get(uri);
+    final response = await _client.get(
+      uri,
+      options: refresh
+          ? _memCacheInterceptor.cacheOptions
+                .copyWith(policy: CachePolicy.refreshForceCache)
+                .toOptions()
+          : null,
+    );
     return UserInfo.fromJson(response);
   }
 

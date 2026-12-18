@@ -1413,6 +1413,22 @@ plain away.
   no « Call declined ».
 - Joining a call someone is already in sends nothing, rung or not.
 
+## D65. The language of the Common Settings wins (proposed by Johann, 2026-12-17; follows Twake Space Chat D67)
+
+- When ToM returns a `language` in `user_info` that the app has (`fr-FR` is
+  French), the app shows it at every start, over the language picked on the
+  device.
+- The app cannot write the Common Settings: ToM has no route for it. The App
+  Language screen then says the language is set in the Common Settings, links
+  to them when the homeserver gives their address, and its languages cannot be
+  picked.
+- Without a language there (or one the app lacks), the language picked on the
+  device is used, as before. That choice is kept while the shared language
+  wins, and comes back once it is removed.
+- The shared language is kept on the device for each account, so a start
+  without ToM keeps it, and it is read again when the app comes back to the
+  foreground.
+
 ## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
 
 The `release_note` job of `release.yaml` posts the note of a nightly as soon as
