@@ -162,6 +162,7 @@ class SettingsSecurityView extends ConsumerWidget {
                           title: l10n.recoveryKey,
                           titleColor: colorScheme.onSurface,
                           subtitle: '\u2022' * 32,
+                          excludeSubtitleFromSemantics: true,
                           subtitleStyle: linagoraTextStyleBodyMedium.copyWith(
                             color: refColorTertiary30,
                             letterSpacing: 2,
@@ -173,10 +174,11 @@ class SettingsSecurityView extends ConsumerWidget {
                               BlendMode.srcIn,
                             ),
                           ),
-                          trailingWidget: InkWell(
+                          trailingWidget: IconButton(
                             key: SettingsKeys.recoveryKeyCopyButton.key,
-                            onTap: controller.copyRecoveryKey,
-                            child: const Icon(Icons.content_copy),
+                            tooltip: l10n.copyRecoveryKey,
+                            onPressed: controller.copyRecoveryKey,
+                            icon: const Icon(Icons.content_copy),
                           ),
                           onTap: controller.copyRecoveryKey,
                         ),
@@ -230,6 +232,7 @@ class SettingsSecurityView extends ConsumerWidget {
                     title: l10n.yourPublicKey,
                     titleColor: colorScheme.onSurface,
                     subtitle: client.fingerprintKey.beautified,
+                    excludeSubtitleFromSemantics: true,
                     subtitleStyle: linagoraTextStyleBodyMedium.copyWith(
                       color: refColorTertiary30,
                       fontFamily: 'monospace',
@@ -237,9 +240,10 @@ class SettingsSecurityView extends ConsumerWidget {
                     leading: Icons.notifications_outlined,
                     onTap: controller.copyPublicKey,
                     leadingIconColor: refColorTertiary30,
-                    trailingWidget: InkWell(
-                      onTap: controller.copyPublicKey,
-                      child: const Icon(Icons.content_copy),
+                    trailingWidget: IconButton(
+                      tooltip: l10n.copyPublicKey,
+                      onPressed: controller.copyPublicKey,
+                      icon: const Icon(Icons.content_copy),
                     ),
                   ),
                 ),

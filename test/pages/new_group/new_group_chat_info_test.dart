@@ -26,6 +26,7 @@ import 'package:mockito/mockito.dart';
 
 import 'new_group_chat_info_test.mocks.dart';
 import '../../providers/fake_active_account.dart';
+import '../../utils/accessible_name.dart';
 
 @GenerateNiceMocks([
   MockSpec<NewGroupChatInfoScreenState>(),
@@ -526,6 +527,53 @@ void main() {
       // Assert
       final context = tester.element(find.byType(TwakeAppBar));
       expect(find.text(L10n.of(context)!.encryptionWarning), findsNothing);
+    });
+  });
+  group('NewGroupChatInfo accessibility - widget test', () {
+    Future<void> pumpView(WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: ProviderScope(
+            overrides: activeAccountOverrides(null),
+            child: NewGroupChatInfoView(mockController),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the way back is a button named "Back"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(tester);
+
+      final back = byAccessibleName('Back');
+      expect(back, findsOneWidget);
+      expect(isActivatableButton(back.evaluate().single), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('the avatar picker is a button named "Choose avatar"', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(tester);
+
+      final picker = byAccessibleName('Choose avatar');
+      expect(picker, findsOneWidget);
+      expect(isActivatableButton(picker.evaluate().single), isTrue);
+      handle.dispose();
+    });
+
+    testWidgets('Back and Choose avatar pass the labeled tap target '
+        'guideline', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(tester);
+
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      handle.dispose();
     });
   });
 }

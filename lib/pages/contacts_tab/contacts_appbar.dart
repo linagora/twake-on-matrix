@@ -51,6 +51,7 @@ class ContactsAppBar extends StatelessWidget {
               Padding(
                 padding: const EdgeInsetsDirectional.only(end: 4),
                 child: IconButton(
+                  tooltip: l10n.newContact,
                   onPressed: () => showAddContactDialog(context),
                   icon: Icon(
                     Icons.person_add_alt,

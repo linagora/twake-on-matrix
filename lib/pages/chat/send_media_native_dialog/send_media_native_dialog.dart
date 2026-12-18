@@ -181,6 +181,7 @@ class _SendMediaNativeDialogState extends State<SendMediaNativeDialog> {
         leading: IconButton(
           color: Colors.white,
           icon: const Icon(Icons.close),
+          tooltip: L10n.of(context)!.closePreview,
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: _files.length > 1
@@ -193,6 +194,11 @@ class _SendMediaNativeDialogState extends State<SendMediaNativeDialog> {
           IconButton(
             color: Colors.white,
             icon: const Icon(Icons.delete_outline),
+            tooltip: _files.length > 1
+                ? L10n.of(
+                    context,
+                  )!.removeAttachmentOfTotal(_currentPage + 1, _files.length)
+                : L10n.of(context)!.removeAttachment,
             onPressed: _removeCurrent,
           ),
         ],
