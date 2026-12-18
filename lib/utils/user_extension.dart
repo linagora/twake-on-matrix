@@ -63,30 +63,33 @@ extension UserExtension on User {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: closeButtonPadding,
-                      child: IconButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        icon: const Icon(Icons.close),
+              Flexible(
+                child: Stack(
+                  children: [
+                    ProfileInfoBody(
+                      user: this,
+                      onNewChatOpen: () {
+                        Navigator.of(dialogContext).pop();
+                      },
+                      onTransferOwnershipSuccess: () {
+                        Navigator.of(dialogContext).pop();
+                        onTransferOwnershipSuccess?.call();
+                      },
+                      onUpdatedMembers: onUpdatedMembers,
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: Padding(
+                        padding: closeButtonPadding,
+                        child: IconButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          icon: const Icon(Icons.close),
+                        ),
                       ),
                     ),
-                  ),
-                  ProfileInfoBody(
-                    user: this,
-                    onNewChatOpen: () {
-                      Navigator.of(dialogContext).pop();
-                    },
-                    onTransferOwnershipSuccess: () {
-                      Navigator.of(dialogContext).pop();
-                      onTransferOwnershipSuccess?.call();
-                    },
-                    onUpdatedMembers: onUpdatedMembers,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
