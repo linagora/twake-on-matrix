@@ -71,6 +71,9 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  // The SDK keeps no copy of an unsent file: asking for it throws and cancels
+  // the message.
+  if (!event.status.isSent) return;
   matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
