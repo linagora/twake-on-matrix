@@ -10,10 +10,4 @@ class ChatListHeaderStyle {
 
   static const EdgeInsetsDirectional searchInputPadding =
       EdgeInsetsDirectional.only(start: 16, end: 16, bottom: 8);
-
-  /// The thin search field of the collapsing style, and the room it takes
-  /// with its padding.
-  static const double collapsingSearchFieldHeight = 40;
-  static double get collapsingSearchExtent =>
-      collapsingSearchFieldHeight + searchInputPadding.vertical;
 }
