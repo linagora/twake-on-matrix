@@ -48,8 +48,8 @@ void main() {
       of: find.byType(FilterPill),
       matching: find.byType(Text),
     );
-    expect(labels, findsNWidgets(4));
-    // All, Unread, Mentions, Replies: the order the filters keep.
+    expect(labels, findsNWidgets(5));
+    // All, Unread, Mentions, Replies, Saved: the order the filters keep.
     final unread = tester.getRect(labels.at(1)).height;
     final mentions = tester.getRect(find.text('Mentions')).height;
 
