@@ -174,10 +174,10 @@ void main() {
     expect(values, [const PersonPresence(status: PresenceStatus.away)]);
   });
 
-  test('says offline when the server fails and nothing is cached', () async {
+  test('says nothing when the server fails and nothing is cached', () async {
     await watch();
 
-    expect(values, [const PersonPresence(status: PresenceStatus.offline)]);
+    expect(values, [null]);
   });
 
   test('shows the cached value without asking the server', () async {

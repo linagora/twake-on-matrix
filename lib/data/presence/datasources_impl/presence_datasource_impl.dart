@@ -30,8 +30,13 @@ class PresenceDatasourceImpl implements PresenceDatasource {
           userId,
           controller,
         );
-        void addRead(CachedPresence presence) {
-          if (!hasChanged) awareEmitter.add(presence);
+        void addRead(CachedPresence? presence) {
+          if (hasChanged) return;
+          if (presence == null) {
+            controller.add(null);
+          } else {
+            awareEmitter.add(presence);
+          }
         }
 
         // Listen before reading: a change that lands during the reads wins
@@ -60,7 +65,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
   static Future<void> _read(
     Client client,
     String userId,
-    void Function(CachedPresence) add, {
+    void Function(CachedPresence?) add, {
     required bool readFromServer,
   }) async {
     final cached = await client.fetchCurrentPresence(
@@ -78,7 +83,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
       add(CachedPresence.fromPresenceResponse(response, userId));
     } on Exception catch (e) {
       Logs().w('Failed to read the presence of $userId', e);
-      if (!isKnown) add(cached);
+      if (!isKnown) add(null);
     }
   }
 
