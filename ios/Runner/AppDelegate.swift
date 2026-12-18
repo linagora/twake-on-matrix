@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 import Flutter
 import Intents
 import receive_sharing_intent
@@ -26,6 +27,7 @@ let sharesToSkipKey = "twakeSharesToSkip"
     
     func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
         GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+        KeyboardImagePaste.install(engineBridge.applicationRegistrar.messenger())
         twakeApnChannel = createApnChannel(engineBridge.applicationRegistrar.messenger())
         createShareTargetsChannel(engineBridge.applicationRegistrar.messenger())
         deleteLegacyShareSuggestionsOnce()
@@ -152,5 +154,83 @@ let sharesToSkipKey = "twakeSharesToSkip"
         let userInfo = response.notification.request.content.userInfo
         twakeApnChannel?.invokeMethod("didReceive", arguments: userInfo)
         completionHandler()
+    }
+}
+
+// FlutterTextInputView pastes strings only (flutter/flutter#132577): send images as Android's commitContent.
+enum KeyboardImagePaste {
+    private static var acceptedTypesKey: UInt8 = 0
+    private static var channel: FlutterMethodChannel?
+
+    static func install(_ messenger: FlutterBinaryMessenger) {
+        guard channel == nil, let view = NSClassFromString("FlutterTextInputView") else { return }
+        channel = FlutterMethodChannel(
+            name: "flutter/textinput",
+            binaryMessenger: messenger,
+            codec: FlutterJSONMethodCodec.sharedInstance())
+
+        let configure = NSSelectorFromString("configureWithDictionary:")
+        let canPerform = #selector(UIResponder.canPerformAction(_:withSender:))
+        let paste = #selector(UIResponderStandardEditActions.paste(_:))
+        guard let configureMethod = class_getInstanceMethod(view, configure),
+              let canPerformMethod = class_getInstanceMethod(view, canPerform),
+              let pasteMethod = class_getInstanceMethod(view, paste) else { return }
+
+        typealias Configure = @convention(c) (AnyObject, Selector, NSDictionary) -> Void
+        let originalConfigure = unsafeBitCast(method_getImplementation(configureMethod), to: Configure.self)
+        let newConfigure: @convention(block) (AnyObject, NSDictionary) -> Void = { input, configuration in
+            originalConfigure(input, configure, configuration)
+            let types = configuration["contentCommitMimeTypes"] as? [String] ?? []
+            objc_setAssociatedObject(input, &acceptedTypesKey, types, .OBJC_ASSOCIATION_COPY_NONATOMIC)
+        }
+        method_setImplementation(configureMethod, imp_implementationWithBlock(newConfigure))
+
+        typealias CanPerform = @convention(c) (AnyObject, Selector, Selector, Any?) -> Bool
+        let originalCanPerform = unsafeBitCast(method_getImplementation(canPerformMethod), to: CanPerform.self)
+        let newCanPerform: @convention(block) (AnyObject, Selector, Any?) -> Bool = { input, action, sender in
+            if originalCanPerform(input, canPerform, action, sender) { return true }
+            return action == paste && pastableType(for: input) != nil
+        }
+        method_setImplementation(canPerformMethod, imp_implementationWithBlock(newCanPerform))
+
+        typealias Paste = @convention(c) (AnyObject, Selector, Any?) -> Void
+        let originalPaste = unsafeBitCast(method_getImplementation(pasteMethod), to: Paste.self)
+        let newPaste: @convention(block) (AnyObject, Any?) -> Void = { input, sender in
+            guard !UIPasteboard.general.hasStrings, commitImage(from: input) else {
+                return originalPaste(input, paste, sender)
+            }
+        }
+        method_setImplementation(pasteMethod, imp_implementationWithBlock(newPaste))
+    }
+
+    private static func pastableType(for input: AnyObject) -> (mimeType: String, pasteboardType: String?)? {
+        let pasteboard = UIPasteboard.general
+        guard pasteboard.hasImages,
+              let accepted = objc_getAssociatedObject(input, &acceptedTypesKey) as? [String] else { return nil }
+        for mimeType in accepted {
+            if let type = UTType(mimeType: mimeType)?.identifier,
+               pasteboard.contains(pasteboardTypes: [type]) {
+                return (mimeType, type)
+            }
+        }
+        return accepted.contains("image/png") ? ("image/png", nil) : nil
+    }
+
+    private static func commitImage(from input: AnyObject) -> Bool {
+        guard let (mimeType, pasteboardType) = pastableType(for: input),
+              input.responds(to: NSSelectorFromString("textInputClient")),
+              let client = (input.value(forKey: "textInputClient") as? NSNumber)?.intValue, client != 0 else {
+            return false
+        }
+        let pasteboard = UIPasteboard.general
+        let data = pasteboardType.flatMap { pasteboard.data(forPasteboardType: $0) }
+            ?? pasteboard.image?.pngData()
+        guard let data else { return false }
+        channel?.invokeMethod("TextInputClient.performAction", arguments: [
+            client,
+            "TextInputAction.commitContent",
+            ["mimeType": mimeType, "uri": "", "data": [UInt8](data)],
+        ])
+        return true
     }
 }
