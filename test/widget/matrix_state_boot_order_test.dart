@@ -2206,84 +2206,73 @@ void main() {
       expect(_languageCode(), 'fr');
     });
 
+    void resume(_Harness harness) =>
+        harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+    // A locale write ends with a reassemble that waits for a frame: the apply
+    // ends only once frames are pumped.
+    Future<void> withAApplied(
+      WidgetTester tester,
+      Future<void> Function(_Harness harness, AccountSwitchCoordinator c)
+      body, {
+      List<Client>? clients,
+    }) async {
+      final harness = _Harness(
+        tester,
+        clients ?? [_BootClient('a', userID: '@a:s')],
+        overrides: _languageOverrides(userInfo, languages),
+      );
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        final a = harness.clients.first;
+        await tester.runAsync(() async {
+          unawaited(coordinator.apply(a));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        for (var i = 0; i < 20 && !coordinator.isAppliedTo(a); i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+        }
+        expect(coordinator.isAppliedTo(a), isTrue);
+        await tester.runAsync(() => body(harness, coordinator));
+      });
+    }
+
     testWidgets('an older read on resume does not override a newer one', (
       tester,
     ) async {
-      userInfo
-        ..languages['@a:s'] = 'vi'
-        ..firstRefreshHold = Completer<void>.sync();
-      final harness = _Harness(tester, [
-        _BootClient('a', userID: '@a:s'),
-      ], overrides: _languageOverrides(userInfo, languages));
-
-      await harness.run(() async {
-        await harness.switchingWith(_UserInfoOnlyEffects.new);
-        await tester.runAsync(() async {
-          harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
-          await _until(() => userInfo.refreshes.length == 1);
-          userInfo.languages['@a:s'] = 'ru';
-          harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
-          await _until(() => _languageCode() == 'ru');
-          userInfo.firstRefreshHold!.complete();
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
+      await withAApplied(tester, (harness, _) async {
+        userInfo
+          ..languages['@a:s'] = 'vi'
+          ..firstRefreshHold = Completer<void>.sync();
+        resume(harness);
+        await _until(() => userInfo.refreshes.length == 1);
+        userInfo.languages['@a:s'] = 'ru';
+        resume(harness);
+        await _until(() => _languageCode() == 'ru');
+        userInfo.firstRefreshHold!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
       });
 
       expect(_languageCode(), 'ru');
       expect(LocalizationService.sharedLocale.value, const Locale('ru'));
     });
 
-    Future<void> resumeAndApplyA(
-      WidgetTester tester,
-      Future<void> Function(_Harness harness, AccountSwitchCoordinator c) body,
-    ) async {
-      final harness = _Harness(tester, [
-        _BootClient('a', userID: '@a:s'),
-      ], overrides: _languageOverrides(userInfo, languages));
-      await harness.run(() async {
-        final coordinator = await harness.switchingWith(
-          _UserInfoOnlyEffects.new,
-        );
-        await tester.runAsync(() => body(harness, coordinator));
-      });
-    }
-
-    void resume(_Harness harness) =>
-        harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
-
-    testWidgets('a lookup answered after a newer resume does not undo it', (
-      tester,
-    ) async {
-      userInfo
-        ..languages['@a:s'] = 'vi'
-        ..firstLookupHold = Completer<void>.sync();
-
-      await resumeAndApplyA(tester, (harness, coordinator) async {
-        unawaited(coordinator.apply(harness.clients.single));
-        await _until(() => userInfo.lookups.length == 1);
-        userInfo.languages['@a:s'] = 'ru';
-        resume(harness);
-        await _until(() => _languageCode() == 'ru');
-        userInfo.firstLookupHold!.complete();
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      });
-
-      expect(_languageCode(), 'ru');
-      expect(languages.shared, {'@a:s': 'ru'});
-    });
-
     testWidgets('a resume answered after a newer lookup does not undo it', (
       tester,
     ) async {
-      userInfo
-        ..languages['@a:s'] = 'vi'
-        ..firstRefreshHold = Completer<void>.sync();
-
-      await resumeAndApplyA(tester, (harness, coordinator) async {
+      await withAApplied(tester, (harness, coordinator) async {
+        userInfo
+          ..languages['@a:s'] = 'vi'
+          ..firstRefreshHold = Completer<void>.sync();
         resume(harness);
         await _until(() => userInfo.refreshes.length == 1);
         userInfo.languages['@a:s'] = 'ru';
-        unawaited(coordinator.apply(harness.clients.single));
+        unawaited(coordinator.apply(harness.clients.first));
         await _until(() => _languageCode() == 'ru');
         userInfo.firstRefreshHold!.complete();
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -2293,28 +2282,39 @@ void main() {
       expect(languages.shared, {'@a:s': 'ru'});
     });
 
+    testWidgets('is not read on resume while its account is being applied', (
+      tester,
+    ) async {
+      await withAApplied(tester, (harness, coordinator) async {
+        userInfo.firstLookupHold = Completer<void>.sync();
+        final lookups = userInfo.lookups.length;
+        unawaited(coordinator.apply(harness.clients.first));
+        await _until(() => userInfo.lookups.length > lookups);
+        resume(harness);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(userInfo.refreshes, isEmpty);
+    });
+
     testWidgets('is not read on resume while switching to another account', (
       tester,
     ) async {
-      userInfo.firstLookupHold = Completer<void>.sync();
-      final harness = _Harness(tester, [
-        _BootClient('a', userID: '@a:s'),
-        _BootClient('b', userID: '@b:s'),
-      ], overrides: _languageOverrides(userInfo, languages));
-
-      await harness.run(() async {
-        final coordinator = await harness.switchingWith(
-          _UserInfoOnlyEffects.new,
-        );
-        await tester.runAsync(() async {
+      await withAApplied(
+        tester,
+        clients: [
+          _BootClient('a', userID: '@a:s'),
+          _BootClient('b', userID: '@b:s'),
+        ],
+        (harness, coordinator) async {
+          userInfo.firstLookupHold = Completer<void>.sync();
+          final lookups = userInfo.lookups.length;
           unawaited(coordinator.apply(harness.clients[1]));
-          await _until(() => userInfo.lookups.isNotEmpty);
+          await _until(() => userInfo.lookups.length > lookups);
           resume(harness);
           await Future<void>.delayed(const Duration(milliseconds: 50));
-          userInfo.firstLookupHold!.complete();
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        });
-      });
+        },
+      );
 
       expect(userInfo.refreshes, isEmpty);
     });
@@ -2322,10 +2322,9 @@ void main() {
     testWidgets('a resume applies it even when it cannot be kept', (
       tester,
     ) async {
-      userInfo.languages['@a:s'] = 'vi';
-      languages.writeFails = true;
-
-      await resumeAndApplyA(tester, (harness, _) async {
+      await withAApplied(tester, (harness, _) async {
+        userInfo.languages['@a:s'] = 'vi';
+        languages.writeFails = true;
         resume(harness);
         await _until(() => _languageCode() == 'vi');
       });
@@ -2336,9 +2335,8 @@ void main() {
     testWidgets('a resume forgets a removed one kept on the device', (
       tester,
     ) async {
-      languages.shared['@a:s'] = 'fr';
-
-      await resumeAndApplyA(tester, (harness, _) async {
+      await withAApplied(tester, (harness, _) async {
+        languages.shared['@a:s'] = 'fr';
         resume(harness);
         await _until(() => userInfo.refreshes.isNotEmpty);
         await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -2350,17 +2348,10 @@ void main() {
     testWidgets('is read again, past the cache, when the app resumes', (
       tester,
     ) async {
-      userInfo.languages['@a:s'] = 'vi';
-      final harness = _Harness(tester, [
-        _BootClient('a', userID: '@a:s'),
-      ], overrides: _languageOverrides(userInfo, languages));
-
-      await harness.run(() async {
-        await harness.switchingWith(_UserInfoOnlyEffects.new);
-        await tester.runAsync(() async {
-          harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
-          await _until(() => _languageCode() == 'vi');
-        });
+      await withAApplied(tester, (harness, _) async {
+        userInfo.languages['@a:s'] = 'vi';
+        resume(harness);
+        await _until(() => _languageCode() == 'vi');
       });
 
       expect(userInfo.refreshes, ['@a:s']);

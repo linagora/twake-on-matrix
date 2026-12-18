@@ -1675,8 +1675,9 @@ class MatrixState extends ConsumerState<Matrix>
 
   Future<void> _refreshSharedLanguage(Client client) async {
     final userId = client.userID;
-    // During a switch the ToM token may already be the target's.
-    if (userId == null || !_stillApplies(client, null)) return;
+    // Until its effects are applied, the ToM token and server may be another
+    // account's.
+    if (userId == null || !_switchCoordinator.isAppliedTo(client)) return;
     final lookup = ++_languageLookups;
     bool stillApplies() =>
         mounted && _languageWrittenBy == lookup && _stillApplies(client, null);
