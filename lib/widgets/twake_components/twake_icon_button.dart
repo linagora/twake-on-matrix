@@ -4,7 +4,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 typedef OnTapIconButtonCallbackAction = void Function();
 typedef OnTapDownIconButtonCallbackAction = void Function(TapDownDetails);
 
-class TwakeIconButton extends StatelessWidget {
+enum TwakeTapTargetSize { padded, shrinkWrap }
+
+class TwakeIconButton extends StatefulWidget {
   final BoxDecoration? buttonDecoration;
 
   final IconData? icon;
@@ -45,6 +47,8 @@ class TwakeIconButton extends StatelessWidget {
 
   final void Function()? onLongPress;
 
+  final TwakeTapTargetSize tapTargetSize;
+
   const TwakeIconButton({
     super.key,
     this.tooltip,
@@ -67,60 +71,108 @@ class TwakeIconButton extends StatelessWidget {
     this.splashColor,
     this.tooltipTriggerMode,
     this.onLongPress,
+    this.tapTargetSize = TwakeTapTargetSize.padded,
   });
 
   @override
+  State<TwakeIconButton> createState() => _TwakeIconButtonState();
+}
+
+class _TwakeIconButtonState extends State<TwakeIconButton> {
+  // InkWell reports the finger on pointer down; the menu must open on activation.
+  TapDownDetails? _lastDown;
+
+  void _activate() {
+    widget.onTap?.call();
+    final onTapDown = widget.onTapDown;
+    if (onTapDown == null) return;
+    final box = context.findRenderObject()! as RenderBox;
+    onTapDown(
+      _lastDown ??
+          TapDownDetails(
+            globalPosition: box.localToGlobal(box.size.center(Offset.zero)),
+          ),
+    );
+    _lastDown = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final iconWidget = icon != null
-        ? Icon(icon, size: size, fill: fill, weight: weight, color: iconColor)
-        : imagePath != null
+    final w = widget;
+    final iconWidget = w.icon != null
+        ? Icon(
+            w.icon,
+            size: w.size,
+            fill: w.fill,
+            weight: w.weight,
+            color: w.iconColor,
+          )
+        : w.imagePath != null
         ? SvgPicture.asset(
-            imagePath!,
-            height: imageSize,
-            width: imageSize,
-            colorFilter: iconColor != null
-                ? ColorFilter.mode(iconColor!, BlendMode.srcIn)
+            w.imagePath!,
+            height: w.imageSize,
+            width: w.imageSize,
+            colorFilter: w.iconColor != null
+                ? ColorFilter.mode(w.iconColor!, BlendMode.srcIn)
                 : null,
           )
         : null;
+    final padding = Padding(
+      padding: w.padding ?? EdgeInsets.all(w.paddingAll ?? 8.0),
+      child: iconWidget,
+    );
+    final content = w.tooltip != null
+        ? Tooltip(
+            key: ValueKey(
+              'TwakeIconButtonTooltip_${w.tooltip}_${w.icon ?? w.imagePath}',
+            ),
+            showDuration: const Duration(seconds: 1),
+            waitDuration: const Duration(seconds: 1),
+            preferBelow: w.preferBelow,
+            message: w.tooltip!,
+            triggerMode: w.tooltipTriggerMode,
+            // The Semantics label above already names the button.
+            excludeFromSemantics: true,
+            child: padding,
+          )
+        : padding;
+    final enabled = w.onTap != null || w.onTapDown != null;
 
     return Material(
       color: Colors.transparent,
       child: Container(
-        padding: margin,
+        padding: w.margin,
         decoration:
-            buttonDecoration ?? const BoxDecoration(shape: BoxShape.circle),
-        child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: onTap,
-          onTapDown: onTapDown != null
-              ? (tapDownDetails) => onTapDown!.call(tapDownDetails)
-              : null,
-          onLongPress: onLongPress,
-          customBorder: const CircleBorder(),
-          radius: paddingAll,
-          hoverColor: hoverColor,
-          highlightColor: highlightColor,
-          splashColor: splashColor,
-          child: tooltip != null
-              ? Tooltip(
-                  key: ValueKey(
-                    'TwakeIconButtonTooltip_${tooltip}_${icon ?? imagePath}',
-                  ),
-                  showDuration: const Duration(seconds: 1),
-                  waitDuration: const Duration(seconds: 1),
-                  preferBelow: preferBelow,
-                  message: tooltip!,
-                  triggerMode: tooltipTriggerMode,
-                  child: Padding(
-                    padding: padding ?? EdgeInsets.all(paddingAll ?? 8.0),
-                    child: iconWidget,
-                  ),
-                )
-              : Padding(
-                  padding: padding ?? EdgeInsets.all(paddingAll ?? 8.0),
-                  child: iconWidget,
-                ),
+            w.buttonDecoration ?? const BoxDecoration(shape: BoxShape.circle),
+        child: Semantics(
+          button: true,
+          label: w.tooltip,
+          enabled: enabled,
+          child: InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: enabled ? _activate : null,
+            onTapDown: w.onTapDown != null ? (d) => _lastDown = d : null,
+            onTapCancel: () => _lastDown = null,
+            onLongPress: w.onLongPress,
+            customBorder: const CircleBorder(),
+            radius: w.paddingAll,
+            hoverColor: w.hoverColor,
+            highlightColor: w.highlightColor,
+            splashColor: w.splashColor,
+            child: w.tapTargetSize == TwakeTapTargetSize.padded
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: content,
+                    ),
+                  )
+                : content,
+          ),
         ),
       ),
     );

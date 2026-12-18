@@ -54,6 +54,7 @@ class MessageTime extends StatelessWidget {
               size: MessageStyle.pushpinIconSize,
               paddingAll: MessageStyle.paddingAllPushpin,
               margin: EdgeInsets.zero,
+              tapTargetSize: TwakeTapTargetSize.shrinkWrap,
               iconColor: timelineOverlayMessage
                   ? Colors.white
                   : LinagoraRefColors.material().neutral[50],
