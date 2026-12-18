@@ -16,6 +16,7 @@ Future<List<TapDownDetails>> _pumpMenuButton(
   WidgetTester tester, {
   bool svg = false,
   bool enabled = true,
+  double size = 20,
 }) async {
   final calls = <TapDownDetails>[];
   await tester.pumpWidget(
@@ -29,7 +30,7 @@ Future<List<TapDownDetails>> _pumpMenuButton(
               icon: svg ? null : Icons.more_vert,
               imagePath: svg ? _svg : null,
               imageSize: svg ? 16 : null,
-              size: 20,
+              size: size,
               paddingAll: 0,
               tooltip: _more,
               onTapDown: enabled ? calls.add : null,
@@ -42,6 +43,22 @@ Future<List<TapDownDetails>> _pumpMenuButton(
   await tester.pumpAndSettle();
   return calls;
 }
+
+const _box = 48.0;
+
+/// Unit direction of each edge of the 48 dp box, from its centre.
+const _edges = <String, Offset>{
+  'left': Offset(-1, 0),
+  'right': Offset(1, 0),
+  'top': Offset(0, -1),
+  'bottom': Offset(0, 1),
+};
+
+/// The middle of an edge of the centred 48 dp box, moved [outward] px away
+/// from the centre (negative = inside).
+Offset _boxPoint(WidgetTester tester, Offset direction, double outward) =>
+    tester.getCenter(find.byType(TwakeIconButton)) +
+    direction * (_box / 2 + outward);
 
 SemanticsNode _theButton(WidgetTester tester) {
   final buttons = _buttons(tester);
@@ -186,19 +203,47 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('$variant variant is at least 48x48 with zero padding', (
+      testWidgets('$variant variant takes at least 48x48 of layout with a '
+          '24 dp icon and no padding', (tester) async {
+        await _pumpMenuButton(tester, svg: svg, size: 24);
+
+        final size = tester.getSize(find.byType(TwakeIconButton));
+        expect(size.width, greaterThanOrEqualTo(48));
+        expect(size.height, greaterThanOrEqualTo(48));
+      });
+
+      testWidgets('$variant variant meets the tap target guidelines', (
         tester,
       ) async {
         final handle = tester.ensureSemantics();
         await _pumpMenuButton(tester, svg: svg);
 
-        final size = _theButton(tester).rect.size;
-        expect(size.width, greaterThanOrEqualTo(48));
-        expect(size.height, greaterThanOrEqualTo(48));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         handle.dispose();
       });
+
+      for (final edge in _edges.entries) {
+        testWidgets('$variant variant: a tap 2 px inside the ${edge.key} '
+            'edge of its 48 dp box taps once', (tester) async {
+          final calls = await _pumpMenuButton(tester, svg: svg);
+
+          await tester.tapAt(_boxPoint(tester, edge.value, -2));
+          await tester.pump();
+
+          expect(calls, hasLength(1));
+        });
+
+        testWidgets('$variant variant: a tap 2 px outside the ${edge.key} '
+            'edge of its 48 dp box does nothing', (tester) async {
+          final calls = await _pumpMenuButton(tester, svg: svg);
+
+          await tester.tapAt(_boxPoint(tester, edge.value, 2));
+          await tester.pump();
+
+          expect(calls, isEmpty);
+        });
+      }
     }
   });
 }

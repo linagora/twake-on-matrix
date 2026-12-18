@@ -4,6 +4,8 @@ import 'package:flutter_svg/flutter_svg.dart';
 typedef OnTapIconButtonCallbackAction = void Function();
 typedef OnTapDownIconButtonCallbackAction = void Function(TapDownDetails);
 
+enum TwakeTapTargetSize { padded, shrinkWrap }
+
 class TwakeIconButton extends StatefulWidget {
   final BoxDecoration? buttonDecoration;
 
@@ -45,6 +47,8 @@ class TwakeIconButton extends StatefulWidget {
 
   final void Function()? onLongPress;
 
+  final TwakeTapTargetSize tapTargetSize;
+
   const TwakeIconButton({
     super.key,
     this.tooltip,
@@ -67,6 +71,7 @@ class TwakeIconButton extends StatefulWidget {
     this.splashColor,
     this.tooltipTriggerMode,
     this.onLongPress,
+    this.tapTargetSize = TwakeTapTargetSize.padded,
   });
 
   @override
@@ -116,6 +121,21 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
       padding: w.padding ?? EdgeInsets.all(w.paddingAll ?? 8.0),
       child: iconWidget,
     );
+    final content = w.tooltip != null
+        ? Tooltip(
+            key: ValueKey(
+              'TwakeIconButtonTooltip_${w.tooltip}_${w.icon ?? w.imagePath}',
+            ),
+            showDuration: const Duration(seconds: 1),
+            waitDuration: const Duration(seconds: 1),
+            preferBelow: w.preferBelow,
+            message: w.tooltip!,
+            triggerMode: w.tooltipTriggerMode,
+            // The Semantics label above already names the button.
+            excludeFromSemantics: true,
+            child: padding,
+          )
+        : padding;
     final enabled = w.onTap != null || w.onTapDown != null;
 
     return Material(
@@ -139,28 +159,19 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
             hoverColor: w.hoverColor,
             highlightColor: w.highlightColor,
             splashColor: w.splashColor,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              child: Center(
-                widthFactor: 1,
-                heightFactor: 1,
-                child: w.tooltip != null
-                    ? Tooltip(
-                        key: ValueKey(
-                          'TwakeIconButtonTooltip_${w.tooltip}_${w.icon ?? w.imagePath}',
-                        ),
-                        showDuration: const Duration(seconds: 1),
-                        waitDuration: const Duration(seconds: 1),
-                        preferBelow: w.preferBelow,
-                        message: w.tooltip!,
-                        triggerMode: w.tooltipTriggerMode,
-                        // The Semantics label above already names the button.
-                        excludeFromSemantics: true,
-                        child: padding,
-                      )
-                    : padding,
-              ),
-            ),
+            child: w.tapTargetSize == TwakeTapTargetSize.padded
+                ? ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: content,
+                    ),
+                  )
+                : content,
           ),
         ),
       ),
