@@ -9,6 +9,7 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/utils/push_helper.dart';
 
 import '../fake_client.dart';
@@ -20,11 +21,15 @@ const _roomId = '!team:example.com';
 class _EventApi extends http.BaseClient {
   final inner = FakeMatrixApi();
   bool hang = false;
+  bool forbidden = false;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = Uri.decodeFull(request.url.path);
     if (path.endsWith('/notifications')) {
+      if (forbidden) {
+        return _json(403, {'errcode': 'M_FORBIDDEN', 'error': 'Forbidden'});
+      }
       return _json(200, {'notifications': []});
     }
     if (path.contains('/event/')) {
@@ -74,6 +79,7 @@ void main() {
   setUp(() {
     shown.clear();
     api.hang = false;
+    api.forbidden = false;
     Logs().outputEvents.clear();
     SharedPreferences.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -111,6 +117,10 @@ void main() {
       )
       .map((e) => e.level);
 
+  Iterable<LogEvent> trackedLogs() => Logs().outputEvents.where(
+    (e) => e.title == SentryTrackedEvents.pushEventFetchFailed.message,
+  );
+
   test('an event the server does not find shows the fallback and is not '
       'reported as a crash', () async {
     final thrown = await push();
@@ -137,6 +147,32 @@ void main() {
 
     expect(thrown, isA<ArgumentError>());
     expect(crashLevels(), [Level.wtf]);
+    expect(shown.single['body'], l10n.openAppToReadMessages);
+  });
+
+  test('an event the server does not find is not sent to Sentry', () async {
+    await push();
+
+    expect(trackedLogs(), isEmpty);
+    expect(shown.single['body'], l10n.openAppToReadMessages);
+  });
+
+  test('a server timeout is not sent to Sentry', () async {
+    api.hang = true;
+
+    await push();
+
+    expect(trackedLogs(), isEmpty);
+    expect(shown.single['body'], l10n.openAppToReadMessages);
+  });
+
+  test('an unexpected fetch error is still sent to Sentry, with the '
+      'fallback', () async {
+    api.forbidden = true;
+
+    await push();
+
+    expect(trackedLogs(), hasLength(1));
     expect(shown.single['body'], l10n.openAppToReadMessages);
   });
 }
