@@ -557,7 +557,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "askVerificationRequest": "Glac leis an iarratas fíoraithe seo ó {username}?",
+  "askVerificationRequest": "Glac leis an iarratas fíoraithe seo ó {username}",
   "@askVerificationRequest": {
     "type": "text",
     "placeholders": {
@@ -1133,7 +1133,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "newVerificationRequest": "Iarratas fíoraithe nua!",
+  "newVerificationRequest": "Iarratas nua ar fhíorú",
   "@newVerificationRequest": {
     "type": "text",
     "placeholders": {}
@@ -2785,6 +2785,36 @@
   "chatBackupSetUpDescription": "Tá d’eochair aisghabhála sábháilte. Is féidir leat í a úsáid chun do theachtaireachtaí criptithe a athchóiriú ar aon fheiste.",
   "messageCannotBeResent": "Ní féidir an teachtaireacht seo a sheoladh arís toisc nach bhfuil a sonraí ar fáil",
   "@messageCannotBeResent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editDisplayNameForSession": "Cuir in eagar an t-ainm taispeána don seisiún seo",
+  "@editDisplayNameForSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterNewDisplayName": "Cuir isteach ainm taispeána nua.",
+  "@enterNewDisplayName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startVerification": "Cuir tús leis an bhfíorú",
+  "@startVerification": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "syncDeviceWithCurrentSession": "Déan an gléas seo a shioncronú le do sheisiún reatha",
+  "@syncDeviceWithCurrentSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "signOutAndRemoveSession": "Logáil amach agus bain an seisiún seo go buan",
+  "@signOutAndRemoveSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSaveChangesTryLater": "Níorbh fhéidir linn na hathruithe a shábháil. Bain triail as arís níos déanaí",
+  "@couldNotSaveChangesTryLater": {
     "type": "text",
     "placeholders": {}
   }
