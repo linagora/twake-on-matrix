@@ -14,6 +14,7 @@ class FakeSsoRefreshTokenStore implements SsoRefreshTokenStore {
   final issuers = <String, String>{};
   bool failing = false;
   final deleted = <String>[];
+  final reads = <String>[];
 
   /// How many times `write` was called.
   int writes = 0;
@@ -23,6 +24,7 @@ class FakeSsoRefreshTokenStore implements SsoRefreshTokenStore {
 
   @override
   Future<String?> read(String userId, {required String issuer}) async {
+    reads.add(userId);
     await readGate?.future;
     if (failing) throw Exception('the store is closed');
     final writtenFor = issuers[userId];
