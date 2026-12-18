@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/data/repository/activity/activity_repository.provider.dart';
@@ -150,6 +151,48 @@ void main() {
 
     expect(room.unreadCount, 2);
     expect(room.quote, anyOf(isNull, 'old news'));
+  });
+
+  test('a room whose last message is a call started reads as a call, as in '
+      'the chat list', () async {
+    await _TeamSync(
+      timeline: [
+        callNotificationEvent(id: r'$call', sender: _alice, at: 9.utc),
+      ],
+      notificationCount: 1,
+    ).send();
+
+    expect(_unreadRoom(await _shown()).quote, 'Alice Durand started a call');
+  });
+
+  test('a video sent without a caption reads as a video, in its room and as '
+      'a reply in a followed thread', () async {
+    final clip = videoEvent((id: r'$clip', sender: _bob, body: '', at: 9.utc));
+    final clipReply = videoEvent((
+      id: r'$clipReply',
+      sender: _bob,
+      body: '',
+      at: (10, 30).utc,
+    ));
+    (clipReply['content']! as Map<String, Object?>)['m.relates_to'] = {
+      'rel_type': RelationshipTypes.thread,
+      'event_id': lunchThread.rootEventId,
+      'is_falling_back': true,
+      'm.in_reply_to': {'event_id': lunchThread.rootEventId},
+    };
+    await _TeamSync(
+      timeline: [clip, clipReply],
+      notificationCount: 1,
+      threadNotifications: 1,
+    ).send();
+
+    final items = await _shown();
+
+    expect(_unreadRoom(items).quote, '🎥 Bob Martin sent a video');
+    expect(
+      items.singleWhere((item) => item.kind == ActivityKind.reply).quote,
+      '🎥 Bob Martin sent a video',
+    );
   });
 
   test('a room whose only message is a reply in a followed thread is unread '
