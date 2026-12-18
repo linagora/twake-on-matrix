@@ -20,6 +20,9 @@ bool _isRetryableStatus(int? status) =>
 /// not by a bug in the app. Judged on the object, never on its class name,
 /// because release builds obfuscate names.
 bool isTransientNetworkError(Object error) => switch (error) {
+  SyncConnectionException(:final originalException) => isTransientNetworkError(
+    originalException,
+  ),
   _ when isOfflineFailure(error) => true,
   TlsException() || HttpException() => true,
   OSError(:final errorCode) => _networkErrnos.contains(errorCode),

@@ -14,6 +14,7 @@ import 'package:twake_chat/domain/model/extensions/push/push_notification_extens
 import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
+import 'package:twake_chat/utils/logging/transient_error.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -32,7 +33,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 // The SDK throws a bare Exception with this text when the event is redacted
 // or not visible to the user.
 bool _isExpectedPushFailure(Object e) =>
-    e is TimeoutException ||
+    isTransientNetworkError(e) ||
     e.toString() ==
         'Exception: Unable to find event for this push notification!';
 
@@ -55,11 +56,7 @@ Future<void> pushHelper(
       onSelectNotification: onSelectNotification,
     );
   } catch (e, s) {
-    if (_isExpectedPushFailure(e)) {
-      Logs().w('Push Helper could not fetch the event', e, s);
-    } else {
-      Logs().wtf('Push Helper has crashed!', e, s);
-    }
+    Logs().wtf('Push Helper has crashed!', e, s);
     await _showFallbackNotification(
       notification,
       client: client,
@@ -226,7 +223,11 @@ Future<void> _tryPushHelper(
       Logs().v('Room is in foreground and the event failed. Stop push helper.');
       return;
     }
-    Logs().w(SentryTrackedEvents.pushEventFetchFailed.message, e, s);
+    if (_isExpectedPushFailure(e)) {
+      Logs().w('[Push] The event of the push is not readable', e, s);
+    } else {
+      Logs().w(SentryTrackedEvents.pushEventFetchFailed.message, e, s);
+    }
     await _showFallbackNotification(
       notification,
       client: client,
