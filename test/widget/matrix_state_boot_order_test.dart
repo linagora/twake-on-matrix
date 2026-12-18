@@ -376,6 +376,7 @@ class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   final hold = _Hold();
   final shared = <String, String>{};
   bool writeFails = false;
+  bool readFails = false;
 
   @override
   Future<void> persistSharedLanguage(String userId, String? language) async {
@@ -384,7 +385,10 @@ class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   }
 
   @override
-  Future<String?> getSharedLanguage(String userId) async => shared[userId];
+  Future<String?> getSharedLanguage(String userId) async {
+    if (readFails) throw Exception('disk unreadable');
+    return shared[userId];
+  }
 
   @override
   Future<Locale?> getStoredLanguage() async {
@@ -2167,6 +2171,32 @@ void main() {
       expect(_languageCode(), 'fr');
     });
 
+    testWidgets('stays kept when neither ToM nor the device can tell it', (
+      tester,
+    ) async {
+      userInfo.fails = true;
+      languages
+        ..shared['@b:s'] = 'fr'
+        ..readFails = true;
+      final harness = _Harness(tester, [
+        _BootClient('a', userID: '@a:s'),
+        _BootClient('b', userID: '@b:s'),
+      ], overrides: _languageOverrides(userInfo, languages));
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        await tester.runAsync(() async {
+          unawaited(coordinator.apply(harness.clients[1]));
+          await _until(() => userInfo.lookups.isNotEmpty);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+      });
+
+      expect(languages.shared, {'@b:s': 'fr'});
+    });
+
     testWidgets('is applied even when it cannot be kept', (tester) async {
       languages.writeFails = true;
 
@@ -2261,6 +2291,32 @@ void main() {
 
       expect(_languageCode(), 'ru');
       expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    testWidgets('is not read on resume while switching to another account', (
+      tester,
+    ) async {
+      userInfo.firstLookupHold = Completer<void>.sync();
+      final harness = _Harness(tester, [
+        _BootClient('a', userID: '@a:s'),
+        _BootClient('b', userID: '@b:s'),
+      ], overrides: _languageOverrides(userInfo, languages));
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        await tester.runAsync(() async {
+          unawaited(coordinator.apply(harness.clients[1]));
+          await _until(() => userInfo.lookups.isNotEmpty);
+          resume(harness);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          userInfo.firstLookupHold!.complete();
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+      });
+
+      expect(userInfo.refreshes, isEmpty);
     });
 
     testWidgets('a resume applies it even when it cannot be kept', (
