@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/shared_chats/entities/shared_chat.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
 import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section_style.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 
 class SharedChatsSection extends ConsumerWidget {
@@ -90,12 +91,23 @@ class _SharedChatRow extends StatelessWidget {
 
   final VoidCallback? onNewChatOpen;
 
+  VoidCallback? _closeProfileIn(BuildContext context) {
+    if (PlatformInfos.isMobile) {
+      return () => Navigator.of(context).popUntil(
+        (route) =>
+            route.isFirst ||
+            (route.settings.name?.startsWith(RoomRoute.pathPrefix) ?? false),
+      );
+    }
+    return onNewChatOpen;
+  }
+
   VoidCallback? _openRoomIn(BuildContext context) {
-    final onNewChatOpen = this.onNewChatOpen;
-    if (onNewChatOpen == null) return null;
+    final closeProfile = _closeProfileIn(context);
+    if (closeProfile == null) return null;
     return () {
       final router = GoRouter.of(context);
-      onNewChatOpen();
+      closeProfile();
       router.go(RoomRoute(roomid: chat.roomId).location);
     };
   }

@@ -2,7 +2,8 @@ import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix/matrix.dart' show Room;
+import 'package:matrix/matrix.dart'
+    show MatrixDefaultLocalizations, MatrixLocalizations, Room, User;
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
@@ -11,6 +12,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
+import 'package:twake_chat/domain/shared_chats/entities/shared_chat.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
@@ -19,11 +21,14 @@ import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dar
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar_view.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
+import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../chat_details/chat_details_app_bar_test.mocks.dart';
 import '../chat_details/room_mobile_notifications/fake_mobile_notifications_repository.dart';
+import '../shared_chats/shared_chat_fixture.dart';
 
 class _NoContacts extends ContactsController {
   @override
@@ -31,11 +36,36 @@ class _NoContacts extends ContactsController {
 }
 
 class _ProfileScreen {
-  _ProfileScreen(this.tester, {this.room, this.hasFullProfile = false});
+  _ProfileScreen(
+    this.tester, {
+    this.room,
+    this.user,
+    this.hasFullProfile = false,
+    this.sharedChatsCount = 0,
+    this.onNewChatOpen,
+    this.contact,
+  });
+
+  final PresentationContact? contact;
+
+  PresentationContact? get presentationContact =>
+      contact ??
+      (hasFullProfile
+          ? const PresentationContact(
+              matrixId: '@bob:example.org',
+              displayName: 'Bob',
+            )
+          : null);
+
+  final int sharedChatsCount;
+
+  final VoidCallback? onNewChatOpen;
 
   final bool hasFullProfile;
 
   final Room? room;
+
+  final User? user;
 
   static const double itemHeight = 60;
 
@@ -69,11 +99,15 @@ class _ProfileScreen {
     addTearDown(blockLoading.dispose);
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [
           contactsControllerProvider.overrideWith(_NoContacts.new),
           mobileNotificationsRepositoryProvider.overrideWithValue(
             FakeMobileNotificationsRepository(),
           ),
+          sharedChatsProvider(
+            '@bob:example.org',
+          ).overrideWith((ref) => Stream.value(_sharedChats(sharedChatsCount))),
         ],
         child: MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
@@ -87,12 +121,8 @@ class _ProfileScreen {
                   ChatProfileInfoAppBar(
                     userInfoNotifier: userInfo,
                     room: room,
-                    presentationContact: hasFullProfile
-                        ? const PresentationContact(
-                            matrixId: '@bob:example.org',
-                            displayName: 'Bob',
-                          )
-                        : null,
+                    user: user,
+                    presentationContact: presentationContact,
                     isDraftInfo: false,
                     tabList: const [ChatDetailsPage.media],
                     isBlockedUserNotifier: isBlocked,
@@ -100,6 +130,7 @@ class _ProfileScreen {
                     innerBoxIsScrolled: innerBoxIsScrolled,
                     onMessage: () {},
                     onSearch: () {},
+                    onNewChatOpen: onNewChatOpen,
                   ),
                 ],
                 body: _items(itemCount),
@@ -138,6 +169,151 @@ class _ProfileScreen {
     }
     expect(tabs.top, body.top);
   }
+}
+
+List<SharedChat> _sharedChats(int count) => [
+  for (var i = 0; i < count; i++)
+    sharedChatFixture(roomId: '!$i:example.org', name: 'Room $i'),
+];
+
+class _Bob extends Fake implements User {
+  @override
+  String get id => '@bob:example.org';
+
+  @override
+  Uri? get avatarUrl => null;
+
+  @override
+  String calcDisplayname({
+    bool? formatLocalpart,
+    bool? mxidLocalPartFallback,
+    MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
+  }) => 'Bob';
+}
+
+Future<double> _headerGrowthWithThreeSharedChats(
+  WidgetTester tester, {
+  bool hasFullProfile = false,
+  User? user,
+}) async {
+  Future<double> tabsTopWith(int sharedChatsCount) async {
+    final screen = _ProfileScreen(
+      tester,
+      room: _room(isDirectChat: true),
+      hasFullProfile: hasFullProfile,
+      user: user,
+      sharedChatsCount: sharedChatsCount,
+    );
+    await screen.pump();
+    return screen.tabs.top;
+  }
+
+  final tabsTopWithoutChats = await tabsTopWith(0);
+  await tester.pumpWidget(const SizedBox());
+  return await tabsTopWith(3) - tabsTopWithoutChats;
+}
+
+void _sharedChatsWiringTests() {
+  for (final (profile, hasFullProfile, contact, user) in [
+    ('a contact', true, null, null),
+    (
+      'a contact without Matrix ID',
+      false,
+      const PresentationContact(displayName: 'Bob'),
+      _Bob(),
+    ),
+    ('a member', false, null, _Bob()),
+  ]) {
+    testWidgets('$profile lets its shared chats close contact info first', (
+      tester,
+    ) async {
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(() => getIt.unregister<ResponsiveUtils>());
+      void closeContactInfo() {}
+      final screen = _ProfileScreen(
+        tester,
+        room: _room(isDirectChat: true),
+        hasFullProfile: hasFullProfile,
+        contact: contact,
+        user: user,
+        sharedChatsCount: 1,
+        onNewChatOpen: closeContactInfo,
+      );
+
+      await screen.pump();
+
+      expect(
+        tester
+            .widget<SharedChatsSection>(find.byType(SharedChatsSection))
+            .onNewChatOpen,
+        closeContactInfo,
+      );
+    });
+  }
+}
+
+void _sharedChatsTests() {
+  testWidgets('the header grows by the height of the shared chats', (
+    tester,
+  ) async {
+    getIt.registerSingleton(ResponsiveUtils());
+    addTearDown(() => getIt.unregister<ResponsiveUtils>());
+
+    final growth = await _headerGrowthWithThreeSharedChats(
+      tester,
+      hasFullProfile: true,
+    );
+
+    expect(find.text('Chats in common'), findsOneWidget);
+    expect(find.text('Room 2'), findsOneWidget);
+    expect(growth, tester.getSize(find.byType(SharedChatsSection)).height);
+  });
+
+  testWidgets('a member without a contact shows the chats shared with them', (
+    tester,
+  ) async {
+    final growth = await _headerGrowthWithThreeSharedChats(
+      tester,
+      user: _Bob(),
+    );
+
+    expect(find.text('Room 2'), findsOneWidget);
+    expect(growth, tester.getSize(find.byType(SharedChatsSection)).height);
+  });
+
+  testWidgets('a profile without a Matrix ID shows no shared chats', (
+    tester,
+  ) async {
+    final screen = _ProfileScreen(
+      tester,
+      room: _room(isDirectChat: true),
+      sharedChatsCount: 3,
+    );
+
+    await screen.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Chats in common'), findsNothing);
+  });
+
+  testWidgets('every shared chat fits above the tabs', (tester) async {
+    getIt.registerSingleton(ResponsiveUtils());
+    addTearDown(() => getIt.unregister<ResponsiveUtils>());
+    final screen = _ProfileScreen(
+      tester,
+      room: _room(isDirectChat: true),
+      hasFullProfile: true,
+      sharedChatsCount: 30,
+    );
+
+    await screen.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
+      lessThanOrEqualTo(screen.tabs.top),
+    );
+  });
 }
 
 MockRoom _room({required bool isDirectChat}) {
@@ -196,6 +372,8 @@ void main() {
     _mobileNotificationsTests();
     _collapseTests();
     _scrollTests();
+    _sharedChatsTests();
+    _sharedChatsWiringTests();
   });
 }
 

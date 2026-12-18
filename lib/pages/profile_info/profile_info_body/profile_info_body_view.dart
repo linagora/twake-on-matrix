@@ -4,6 +4,7 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_bod
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_header.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,6 +41,13 @@ class ProfileInfoBodyView extends StatelessWidget {
             Padding(
               padding: ProfileInfoBodyViewStyle.actionsPadding,
               child: controller.buildProfileInfoActions(context),
+            ),
+            Padding(
+              padding: ProfileInfoBodyViewStyle.sharedChatsPadding,
+              child: SharedChatsSection(
+                userId: controller.user!.id,
+                onNewChatOpen: controller.widget.onNewChatOpen,
+              ),
             ),
           ] else
             const SizedBox(height: 16),

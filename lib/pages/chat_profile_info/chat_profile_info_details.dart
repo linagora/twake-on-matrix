@@ -12,6 +12,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -42,6 +43,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
     this.onLeaveChat,
     this.onReportChat,
     this.onReportUser,
+    this.onNewChatOpen,
   });
 
   final String? displayName;
@@ -55,6 +57,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
   final void Function()? onLeaveChat;
   final VoidCallback? onReportChat;
   final VoidCallback? onReportUser;
+  final VoidCallback? onNewChatOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -231,6 +234,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
               ],
             ),
           ),
+          SharedChatsSection(userId: matrixId, onNewChatOpen: onNewChatOpen),
         ],
       ),
     );
