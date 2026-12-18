@@ -9,10 +9,12 @@ import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar.dart';
+import 'package:twake_chat/pages/contacts_tab/contacts_tab_view_style.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
+import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 import 'activity/activity_test_support.dart';
 import 'chat_list/chat_list_header_test_harness.dart';
@@ -26,8 +28,10 @@ class _FakeClient extends Fake implements Client {
 const _me = '@alice:example.org';
 const _collapsingField = Key('navigation.collapsingSearchField');
 
-Future<Rect> _contacts(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(390 * 3, 900 * 3);
+const _contactsBody = Key('contacts_body');
+
+Future<Rect> _contacts(WidgetTester tester, {double width = 390}) async {
+  tester.view.physicalSize = Size(width * 3, 900 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
   final searchMode = ValueNotifier(false);
@@ -52,16 +56,18 @@ Future<Rect> _contacts(WidgetTester tester) async {
         locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          appBar: PreferredSize(
-            preferredSize: const Size.fromHeight(120),
-            child: ContactsAppBar(
-              isSearchModeNotifier: searchMode,
-              searchFocusNode: focus,
-              textEditingController: text,
+        home: Builder(
+          builder: (context) => Scaffold(
+            appBar: PreferredSize(
+              preferredSize: ContactsTabViewStyle.preferredSizeAppBar(context),
+              child: ContactsAppBar(
+                isSearchModeNotifier: searchMode,
+                searchFocusNode: focus,
+                textEditingController: text,
+              ),
             ),
+            body: const SizedBox.expand(key: _contactsBody),
           ),
-          body: const SizedBox.expand(),
         ),
       ),
     ),
@@ -70,10 +76,10 @@ Future<Rect> _contacts(WidgetTester tester) async {
   return tester.getRect(find.byType(LinagoraSearchBar));
 }
 
-Future<Rect> _activity(WidgetTester tester) async {
+Future<Rect> _activity(WidgetTester tester, {bool wide = false}) async {
   await pumpActivityPage(
     tester,
-    ActivityPageSetup(repository: FakeActivityRepository()),
+    ActivityPageSetup(repository: FakeActivityRepository(), wide: wide),
   );
   return tester.getRect(find.byType(LinagoraSearchBar));
 }
@@ -113,5 +119,23 @@ void main() {
     expect(activity.top, contacts.top, reason: 'Activity vs Contacts top');
     expect(chats.height, contacts.height);
     expect(activity.height, contacts.height);
+  });
+
+  testWidgets('on a wide screen, Contacts keeps its 56 pt search region', (
+    tester,
+  ) async {
+    final contacts = await _contacts(tester, width: 1300);
+
+    expect(contacts.top, 60);
+    expect(tester.getTopLeft(find.byKey(_contactsBody)).dy, 56 + 56);
+  });
+
+  testWidgets('on a wide screen, Activity keeps its 57 pt search region', (
+    tester,
+  ) async {
+    final activity = await _activity(tester, wide: true);
+
+    expect(activity.top, 60.5);
+    expect(tester.getTopLeft(find.byType(FilterPills)).dy, 56 + 57);
   });
 }

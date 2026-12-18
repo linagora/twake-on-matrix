@@ -1,4 +1,5 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
@@ -64,20 +65,21 @@ class ContactsAppBar extends StatelessWidget {
         ValueListenableBuilder<bool>(
           valueListenable: isSearchModeNotifier,
           builder: (context, isSearchMode, child) {
-            return ColoredBox(
-              color: isPhone
-                  ? Colors.transparent
-                  : LinagoraSysColors.material().onPrimary,
-              child: HeaderSearchBarSlot(
-                child: LinagoraSearchBar(
-                  controller: textEditingController,
-                  focusNode: searchFocusNode,
-                  hintText: l10n.search,
-                  clearTooltip: l10n.clear,
-                  contextMenuBuilder: mobileTwakeContextMenuBuilder,
-                  onTapOutside: (_) => dismissKeyboard(context),
-                ),
-              ),
+            final field = LinagoraSearchBar(
+              controller: textEditingController,
+              focusNode: searchFocusNode,
+              hintText: l10n.search,
+              clearTooltip: l10n.clear,
+              contextMenuBuilder: mobileTwakeContextMenuBuilder,
+              onTapOutside: (_) => dismissKeyboard(context),
+            );
+            if (isPhone) return HeaderSearchBarSlot(child: field);
+            return Container(
+              color: LinagoraSysColors.material().onPrimary,
+              height: ContactsAppbarStyle.textFieldHeight,
+              padding: ContactsAppbarStyle.searchFieldPadding,
+              alignment: Alignment.center,
+              child: field,
             );
           },
         ),
