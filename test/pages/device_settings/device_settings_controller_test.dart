@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/domain/device_settings/exceptions/device_settings_exception.dart';
+import 'package:twake_chat/domain/device_settings/usecases/delete_devices_usecase.dart';
+import 'package:twake_chat/domain/device_settings/usecases/delete_devices_usecase.provider.dart';
 import 'package:twake_chat/domain/device_settings/usecases/fetch_devices_usecase.dart';
 import 'package:twake_chat/domain/device_settings/usecases/fetch_devices_usecase.provider.dart';
+import 'package:twake_chat/domain/device_settings/usecases/rename_device_usecase.dart';
+import 'package:twake_chat/domain/device_settings/usecases/rename_device_usecase.provider.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_controller.dart';
 import 'package:twake_chat/pages/device_settings/device_settings_state.dart';
-
-import '../../fake_client.dart';
 
 typedef _FetchResult = Future<List<Device>> Function();
 
@@ -38,17 +40,62 @@ _FetchResult _failure() =>
 _FetchResult _pending(Completer<List<Device>> gate) =>
     () => gate.future;
 
-ProviderContainer _container(_FakeFetchDevicesUseCase useCase) {
+class _FakeRenameDeviceUseCase extends Fake implements RenameDeviceUseCase {
+  _FakeRenameDeviceUseCase({this.gate, this.failing = false});
+
+  final Completer<void>? gate;
+  final bool failing;
+
+  @override
+  Future<void> execute({
+    required String deviceId,
+    required String displayName,
+  }) async {
+    await gate?.future;
+    if (failing) throw RenameDeviceException(Exception('network error'));
+  }
+}
+
+class _FakeDeleteDevicesUseCase extends Fake implements DeleteDevicesUseCase {
+  _FakeDeleteDevicesUseCase({this.gate, this.failing = false});
+
+  final Completer<void>? gate;
+  final bool failing;
+  final deleted = <List<String>>[];
+
+  @override
+  Future<void> execute(List<String> deviceIds) async {
+    await gate?.future;
+    if (failing) {
+      throw DeleteDevicesException(Exception('Request has been canceled'));
+    }
+    deleted.add(deviceIds);
+  }
+}
+
+ProviderContainer _container(
+  _FakeFetchDevicesUseCase useCase, {
+  RenameDeviceUseCase? rename,
+  DeleteDevicesUseCase? delete,
+}) {
   return ProviderContainer.test(
     retry: (_, _) => null,
-    overrides: [fetchDevicesUseCaseProvider.overrideWithValue(useCase)],
+    overrides: [
+      fetchDevicesUseCaseProvider.overrideWithValue(useCase),
+      renameDeviceUseCaseProvider.overrideWithValue(
+        rename ?? _FakeRenameDeviceUseCase(),
+      ),
+      deleteDevicesUseCaseProvider.overrideWithValue(
+        delete ?? _FakeDeleteDevicesUseCase(),
+      ),
+    ],
   );
 }
 
 final _androidDevice = Device(deviceId: 'QBUAZIFURK', displayName: 'android');
+final _iosDevice = Device(deviceId: 'IOSDEVICE', displayName: 'ios');
 
 Future<void> _softReloadFailurePreservesLoadedDevices(_) async {
-  final client = await getClient();
   final useCase = _FakeFetchDevicesUseCase([
     _success([_androidDevice]),
     _failure(),
@@ -62,11 +109,7 @@ Future<void> _softReloadFailurePreservesLoadedDevices(_) async {
     isA<DevicesSettingsLoaded>(),
   );
 
-  await notifier.renameDevice(
-    client: client,
-    deviceId: 'QBUAZIFURK',
-    displayName: 'New name',
-  );
+  await notifier.renameDevice(deviceId: 'QBUAZIFURK', displayName: 'New name');
 
   final state = container.read(devicesSettingsControllerProvider);
   expect(
@@ -80,7 +123,7 @@ Future<void> _softReloadFailurePreservesLoadedDevices(_) async {
     (state as DevicesSettingsLoaded).devices.single.displayName,
     'New name',
     reason:
-        'a successful updateDevice must keep the new name even when the '
+        'a successful rename must keep the new name even when the '
         'follow-up fetch fails',
   );
 }
@@ -126,34 +169,28 @@ Future<void> _disposeWhileFetchingLeavesStateUntouched(_) async {
 }
 
 class _KeysClient extends Fake implements Client {
-  _KeysClient({this.failing = false, this.updateDeviceGate});
+  _KeysClient({this.failing = false});
 
   final bool failing;
-  final Completer<void>? updateDeviceGate;
 
   @override
   Future<void> updateUserDeviceKeys({Set<String>? additionalUsers}) async {
     if (failing) throw Exception('network error');
   }
-
-  @override
-  Future<void> updateDevice(String deviceId, {String? displayName}) async {
-    await updateDeviceGate?.future;
-  }
 }
 
 Future<void> _disposeWhileRenamingLeavesStateUntouched(_) async {
+  final gate = Completer<void>();
   final container = _container(
     _FakeFetchDevicesUseCase([
       _success([_androidDevice]),
     ]),
+    rename: _FakeRenameDeviceUseCase(gate: gate),
   );
   final notifier = container.read(devicesSettingsControllerProvider.notifier);
   await notifier.loadUserDevices();
-  final gate = Completer<void>();
 
   final rename = notifier.renameDevice(
-    client: _KeysClient(updateDeviceGate: gate),
     deviceId: 'QBUAZIFURK',
     displayName: 'New name',
   );
@@ -161,6 +198,105 @@ Future<void> _disposeWhileRenamingLeavesStateUntouched(_) async {
   gate.complete();
 
   await expectLater(rename, completes);
+}
+
+Future<void> _renameFailureKeepsTheOldName(_) async {
+  final container = _container(
+    _FakeFetchDevicesUseCase([
+      _success([_androidDevice]),
+    ]),
+    rename: _FakeRenameDeviceUseCase(failing: true),
+  );
+  final notifier = container.read(devicesSettingsControllerProvider.notifier);
+  await notifier.loadUserDevices();
+
+  await expectLater(
+    notifier.renameDevice(deviceId: 'QBUAZIFURK', displayName: 'New name'),
+    throwsA(isA<RenameDeviceException>()),
+  );
+  expect(
+    container.read(devicesSettingsControllerProvider),
+    DevicesSettingsState.loaded(devices: [_androidDevice]),
+  );
+}
+
+Future<void> _deleteRemovesTheDevices(_) async {
+  final delete = _FakeDeleteDevicesUseCase();
+  final container = _container(
+    _FakeFetchDevicesUseCase([
+      _success([_androidDevice, _iosDevice]),
+    ]),
+    delete: delete,
+  );
+  final notifier = container.read(devicesSettingsControllerProvider.notifier);
+  await notifier.loadUserDevices();
+
+  await notifier.deleteDevices(['IOSDEVICE']);
+
+  expect(delete.deleted, [
+    ['IOSDEVICE'],
+  ]);
+  expect(
+    container.read(devicesSettingsControllerProvider),
+    DevicesSettingsState.loaded(devices: [_androidDevice]),
+  );
+}
+
+Future<void> _deleteInFlightShowsDeleting(_) async {
+  final gate = Completer<void>();
+  final container = _container(
+    _FakeFetchDevicesUseCase([
+      _success([_androidDevice, _iosDevice]),
+    ]),
+    delete: _FakeDeleteDevicesUseCase(gate: gate),
+  );
+  final notifier = container.read(devicesSettingsControllerProvider.notifier);
+  await notifier.loadUserDevices();
+
+  final delete = notifier.deleteDevices(['IOSDEVICE']);
+
+  expect(
+    container.read(devicesSettingsControllerProvider),
+    isA<DevicesSettingsDeletingDevices>(),
+  );
+  gate.complete();
+  await delete;
+}
+
+Future<void> _deleteFailureKeepsTheDevices(_) async {
+  final container = _container(
+    _FakeFetchDevicesUseCase([
+      _success([_androidDevice, _iosDevice]),
+    ]),
+    delete: _FakeDeleteDevicesUseCase(failing: true),
+  );
+  final notifier = container.read(devicesSettingsControllerProvider.notifier);
+  await notifier.loadUserDevices();
+
+  await notifier.deleteDevices(['IOSDEVICE']);
+
+  expect(
+    container.read(devicesSettingsControllerProvider),
+    DevicesSettingsState.loaded(devices: [_androidDevice, _iosDevice]),
+  );
+}
+
+Future<void> _disposeWhileDeletingLeavesStateUntouched(_) async {
+  final gate = Completer<void>();
+  final container = _container(
+    _FakeFetchDevicesUseCase([
+      _success([_androidDevice]),
+    ]),
+    delete: _FakeDeleteDevicesUseCase(gate: gate),
+  );
+  final notifier = container.read(devicesSettingsControllerProvider.notifier);
+  await notifier.loadUserDevices();
+
+  final delete = notifier.deleteDevices(['QBUAZIFURK']);
+  container.dispose();
+  gate.complete();
+
+  await expectLater(delete, completes);
 }
 
 Future<int> _keysRevisionAfterSync({required bool failing}) async {
@@ -204,6 +340,31 @@ void main() {
   test(
     'disposing the controller while a rename is in flight does not throw',
     () => _disposeWhileRenamingLeavesStateUntouched(null),
+  );
+
+  test(
+    'a failed rename throws and keeps the old name',
+    () => _renameFailureKeepsTheOldName(null),
+  );
+
+  test(
+    'deleting devices removes them from the list',
+    () => _deleteRemovesTheDevices(null),
+  );
+
+  test(
+    'the list is in the deleting state while the deletion is in flight',
+    () => _deleteInFlightShowsDeleting(null),
+  );
+
+  test(
+    'a failed or cancelled deletion keeps every device in the list',
+    () => _deleteFailureKeepsTheDevices(null),
+  );
+
+  test(
+    'disposing the controller while a deletion is in flight does not throw',
+    () => _disposeWhileDeletingLeavesStateUntouched(null),
   );
 
   test(
