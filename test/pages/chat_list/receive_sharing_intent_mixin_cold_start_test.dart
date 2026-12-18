@@ -205,6 +205,48 @@ void main() {
     });
   });
 
+  group('the initial share is read after the processing gave up waiting', () {
+    Future<void> initialShareReadAfterTenSeconds(
+      WidgetTester tester,
+      SharedMediaFile share,
+    ) async {
+      final release = (await tester.runAsync(() async => Completer<void>()))!;
+      await open(tester, [share], gate: release.future);
+
+      late Future<void> setup;
+      await tester.runAsync(() async {
+        setup = host.setupSharingIntentStreams();
+      });
+      unawaited(host.processCachedSharingIntents());
+      await tester.pump(const Duration(seconds: 11));
+      await tester.runAsync(() async {
+        release.complete();
+        await setup.timeout(_timeout);
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+    }
+
+    testWidgets('a big file copied at cold start is still shared in this '
+        'run', (tester) async {
+      await initialShareReadAfterTenSeconds(tester, await sharedFile(tester));
+
+      expect(matrix.shareContentList, hasLength(1));
+    });
+
+    testWidgets('a text read after the wait is still shared in this run', (
+      tester,
+    ) async {
+      await initialShareReadAfterTenSeconds(tester, sharedText);
+
+      expect(matrix.shareContent, {
+        'msgtype': 'm.text',
+        'body': 'look at this',
+      });
+    });
+  });
+
   group('setup finished before the processing', () {
     testWidgets('a file shared to the closed app reaches the picker', (
       tester,

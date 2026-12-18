@@ -32,11 +32,13 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// Both file and URI caches can have values simultaneously
   String? _cachedSharedUri;
 
-  /// Completer to ensure setupSharingIntentStreams completes before
-  /// processCachedSharingIntents processes the cached values.
   static const _setupWait = Duration(seconds: 10);
 
+  /// Completer to ensure setupSharingIntentStreams completes before
+  /// processCachedSharingIntents processes the cached values.
   final _setupCompleter = Completer<void>();
+
+  bool _setupWaitElapsed = false;
 
   bool _intentOpenApp(String text) {
     return text.contains('twake.chat://openApp');
@@ -258,6 +260,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setup complete, completer signaled',
         );
       }
+      if (_setupWaitElapsed) await processCachedSharingIntents();
     }
   }
 
@@ -279,9 +282,12 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
       await _setupCompleter.future.timeout(
         _setupWait,
-        onTimeout: () => Logs().w(
-          'ReceiveSharingIntentMixin::processCachedSharingIntents: Setup never ended',
-        ),
+        onTimeout: () {
+          _setupWaitElapsed = true;
+          Logs().w(
+            'ReceiveSharingIntentMixin::processCachedSharingIntents: Setup never ended',
+          );
+        },
       );
     }
 
