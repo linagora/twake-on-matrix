@@ -12,6 +12,8 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
@@ -36,10 +38,13 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// Both file and URI caches can have values simultaneously
   String? _cachedSharedUri;
 
+  static const _setupWait = Duration(seconds: 10);
+
   /// Completer to ensure setupSharingIntentStreams completes before
   /// processCachedSharingIntents processes the cached values.
-  /// Prevents race condition when app is opened from terminated state.
-  Completer<void>? _setupCompleter;
+  final _setupCompleter = Completer<void>();
+
+  bool _setupWaitElapsed = false;
 
   bool _intentOpenApp(String text) {
     return text.contains('twake.chat://openApp');
@@ -67,16 +72,26 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         (files.first.isAndroidText() || files.first.isIOSTextAndUrl())) {
       return _processIncomingSharedText(files.first.path, rawId);
     }
-    final converted = await Future.wait(
-      files.map((sharedMediaFile) async {
-        final file = await sharedMediaFile.toMatrixFile();
-        Logs().d(
-          'ReceiveSharingIntentMixin::_processIncomingSharedFiles: Size ${file.size}',
-        );
-        return {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file};
-      }),
+    final batch = await readSharedFiles(files);
+    if (!mounted) return;
+    if (batch.unreadableCount > 0) {
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.sharedFilesNotOpened(batch.unreadableCount),
+      );
+    }
+    if (batch.files.isEmpty) {
+      return _processIncomingSharedText(batch.text, rawId);
+    }
+    await _openShare(
+      rawId,
+      PendingShare(
+        files: [
+          for (final file in batch.files)
+            {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
+        ],
+      ),
     );
-    await _openShare(rawId, PendingShare(files: converted));
   }
 
   ShareAccounts get _accounts => ShareAccounts(
@@ -86,6 +101,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   );
 
   Future<void> _openShare(String? rawId, PendingShare share) async {
+    _clearPendingShare();
     final target = await _accounts.shareToPickedChat(
       rawId: rawId,
       share: share,
@@ -95,8 +111,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     if (target != null) {
       return openTargetRoute(target, TwakeApp.router.go);
     }
-    matrixState.shareContent = share.content;
-    matrixState.shareContentList = share.files;
+    if (share.content != null) matrixState.shareContent = share.content;
+    if (share.files.isNotEmpty) matrixState.shareContentList = share.files;
     openSharePage();
   }
 
@@ -160,7 +176,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     });
   }
 
-  void _clearPendingSharedFiles() {
+  void _clearPendingShare() {
     matrixState.shareContentList = null;
     matrixState.shareContent = null;
   }
@@ -182,9 +198,6 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// and processCachedSharingIntents() is called before initial intents are cached.
   Future<void> setupSharingIntentStreams() async {
     if (!PlatformInfos.isMobile) return;
-
-    // Initialize completer to coordinate with processCachedSharingIntents
-    _setupCompleter = Completer<void>();
 
     Logs().d(
       'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setting up streams and caching initial values',
@@ -297,12 +310,13 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
     } finally {
       // Complete the setup completer to signal processCachedSharingIntents can proceed
-      if (_setupCompleter != null && !_setupCompleter!.isCompleted) {
-        _setupCompleter!.complete();
+      if (!_setupCompleter.isCompleted) {
+        _setupCompleter.complete();
         Logs().d(
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setup complete, completer signaled',
         );
       }
+      if (_setupWaitElapsed) await processCachedSharingIntents();
     }
   }
 
@@ -315,23 +329,27 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   Future<void> processCachedSharingIntents() async {
     if (!PlatformInfos.isMobile) return;
 
+    _clearPendingShare();
+
     // Wait for setup to complete before processing cached values
-    if (_setupCompleter == null) {
-      Logs().d(
-        'ReceiveSharingIntentMixin::processCachedSharingIntents: No setup completer, skipping wait',
-      );
-    } else if (!_setupCompleter!.isCompleted) {
+    if (!_setupCompleter.isCompleted) {
       Logs().d(
         'ReceiveSharingIntentMixin::processCachedSharingIntents: Waiting for setup to complete',
       );
-      await _setupCompleter!.future;
+      await _setupCompleter.future.timeout(
+        _setupWait,
+        onTimeout: () {
+          _setupWaitElapsed = true;
+          Logs().w(
+            'ReceiveSharingIntentMixin::processCachedSharingIntents: Setup never ended',
+          );
+        },
+      );
     }
 
     Logs().d(
       'ReceiveSharingIntentMixin::processCachedSharingIntents: Processing cached intents',
     );
-
-    _clearPendingSharedFiles();
 
     // Process cached files if any
     if (_cachedSharedMediaFiles != null) {
