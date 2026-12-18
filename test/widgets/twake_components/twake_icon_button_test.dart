@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
@@ -17,6 +18,8 @@ Future<List<TapDownDetails>> _pumpMenuButton(
   bool svg = false,
   bool enabled = true,
   double size = 20,
+  double imageSize = 16,
+  TwakeTapTargetSize tapTargetSize = TwakeTapTargetSize.padded,
 }) async {
   final calls = <TapDownDetails>[];
   await tester.pumpWidget(
@@ -29,9 +32,10 @@ Future<List<TapDownDetails>> _pumpMenuButton(
             child: TwakeIconButton(
               icon: svg ? null : Icons.more_vert,
               imagePath: svg ? _svg : null,
-              imageSize: svg ? 16 : null,
+              imageSize: svg ? imageSize : null,
               size: size,
               paddingAll: 0,
+              tapTargetSize: tapTargetSize,
               tooltip: _more,
               onTapDown: enabled ? calls.add : null,
             ),
@@ -210,6 +214,25 @@ void main() {
         final size = tester.getSize(find.byType(TwakeIconButton));
         expect(size.width, greaterThanOrEqualTo(48));
         expect(size.height, greaterThanOrEqualTo(48));
+      });
+
+      testWidgets('$variant variant with shrinkWrap keeps the size of its '
+          '14 dp icon', (tester) async {
+        await _pumpMenuButton(
+          tester,
+          svg: svg,
+          size: 14,
+          imageSize: 14,
+          tapTargetSize: TwakeTapTargetSize.shrinkWrap,
+        );
+
+        final icon = find.descendant(
+          of: find.byType(TwakeIconButton),
+          matching: find.byType(svg ? SvgPicture : Icon),
+        );
+        final size = tester.getSize(find.byType(TwakeIconButton));
+        expect(size, tester.getSize(icon));
+        expect(size.height, 14);
       });
 
       testWidgets('$variant variant meets the tap target guidelines', (

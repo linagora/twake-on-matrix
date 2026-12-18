@@ -468,6 +468,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                     size: MessageStyle.pushpinIconSize,
                     paddingAll: MessageStyle.paddingAllPushpin,
                     margin: EdgeInsets.zero,
+                    tapTargetSize: TwakeTapTargetSize.shrinkWrap,
                     iconColor: LinagoraRefColors.material().neutral[50],
                   ),
                   const SizedBox(width: 4.0),
