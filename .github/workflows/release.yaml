@@ -170,7 +170,7 @@ jobs:
           name: twake-release-${{ matrix.os }}
           path: twake-${{ github.ref_name }}*
 
-  # D63: the note leaves as soon as the stores have the build, whichever machine is awake.
+  # D66: the note leaves as soon as the stores have the build, whichever machine is awake.
   release_note:
     name: Post the nightly release note
     if: ${{ always() && contains(github.ref_name, '-nightly.') }}

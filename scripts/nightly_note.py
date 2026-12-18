@@ -192,7 +192,7 @@ def secret(name):
 def ask_claude(key, system, user):
     data = call(
         "https://api.anthropic.com/v1/messages",
-        {"model": "claude-sonnet-5-5", "max_tokens": 4000, "system": system,
+        {"model": "claude-sonnet-5-5", "max_tokens": 16000, "system": system,
          "messages": [{"role": "user", "content": user}]},
         {"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
     )
