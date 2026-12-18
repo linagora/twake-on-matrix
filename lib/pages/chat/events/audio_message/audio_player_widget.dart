@@ -523,58 +523,64 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     required AudioPlayer? audioPlayer,
     bool isCurrentAudio = false,
   }) {
-    return InkWell(
-      onTap: () async => _onButtonTap(),
-      child: status == AudioPlayerStatus.downloading && isCurrentAudio
-          ? Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
+    final isPlaying =
+        audioPlayer?.playing == true && audioPlayer?.isAtEndPosition == false;
+    return Semantics(
+      container: true,
+      button: true,
+      label: isPlaying
+          ? L10n.of(context)!.pauseVoiceMessage
+          : L10n.of(context)!.playVoiceMessage,
+      child: InkWell(
+        onTap: () async => _onButtonTap(),
+        child: status == AudioPlayerStatus.downloading && isCurrentAudio
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularLoadingDownloadWidget(
+                      style: MessageFileTileStyle(),
+                    ),
+                  ),
+                  Container(
+                    width: 40,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      status == AudioPlayerStatus.downloaded
+                          ? Icons.arrow_downward
+                          : Icons.play_arrow,
+                      color: Theme.of(context).colorScheme.surface,
+                      size: 24,
+                    ),
+                  ),
+                ],
+              )
+            : Container(
+                height: 40,
+                width: 40,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: CircularLoadingDownloadWidget(
-                    style: MessageFileTileStyle(),
-                  ),
+                child: Icon(
+                  isPlaying ? Icons.pause_outlined : Icons.play_arrow,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
-                Container(
-                  width: 40,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    status == AudioPlayerStatus.downloaded
-                        ? Icons.arrow_downward
-                        : Icons.play_arrow,
-                    color: Theme.of(context).colorScheme.surface,
-                    size: 24,
-                  ),
-                ),
-              ],
-            )
-          : Container(
-              height: 40,
-              width: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
               ),
-              child: Icon(
-                audioPlayer?.playing == true &&
-                        audioPlayer?.isAtEndPosition == false
-                    ? Icons.pause_outlined
-                    : Icons.play_arrow,
-                color: Theme.of(context).colorScheme.onPrimary,
-              ),
-            ),
+      ),
     );
   }
 
@@ -602,6 +608,11 @@ class _SeekArea extends StatefulWidget {
 }
 
 class _SeekAreaState extends State<_SeekArea> {
+  static const _keyboardStep = 0.1;
+
+  static String _percent(double fraction) =>
+      '${(fraction.clamp(0.0, 1.0) * 100).round()}%';
+
   double? _dragFraction;
 
   @override
@@ -629,25 +640,39 @@ class _SeekAreaState extends State<_SeekArea> {
   @override
   Widget build(BuildContext context) {
     final onSeek = widget.onSeek;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: onSeek == null
+    final progress = widget.progress;
+    return Semantics(
+      container: true,
+      label: L10n.of(context)!.seek,
+      value: _percent(progress),
+      increasedValue: _percent(progress + _keyboardStep),
+      decreasedValue: _percent(progress - _keyboardStep),
+      onIncrease: onSeek == null
           ? null
-          : (details) {
-              final fraction = _fractionAt(details.localPosition);
-              if (fraction != null) onSeek(fraction);
-            },
-      onHorizontalDragStart: onSeek == null
+          : () => onSeek((progress + _keyboardStep).clamp(0.0, 1.0)),
+      onDecrease: onSeek == null
           ? null
-          : (details) => _drag(details.localPosition),
-      onHorizontalDragUpdate: onSeek == null
-          ? null
-          : (details) => _drag(details.localPosition),
-      onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
-      onHorizontalDragCancel: onSeek == null
-          ? null
-          : () => setState(() => _dragFraction = null),
-      child: widget.builder(_dragFraction ?? widget.progress),
+          : () => onSeek((progress - _keyboardStep).clamp(0.0, 1.0)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: onSeek == null
+            ? null
+            : (details) {
+                final fraction = _fractionAt(details.localPosition);
+                if (fraction != null) onSeek(fraction);
+              },
+        onHorizontalDragStart: onSeek == null
+            ? null
+            : (details) => _drag(details.localPosition),
+        onHorizontalDragUpdate: onSeek == null
+            ? null
+            : (details) => _drag(details.localPosition),
+        onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
+        onHorizontalDragCancel: onSeek == null
+            ? null
+            : () => setState(() => _dragFraction = null),
+        child: widget.builder(_dragFraction ?? widget.progress),
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:record/record.dart' show AudioRecorder;
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_send_target.dart';
 import 'dart:async';
 
@@ -151,6 +152,15 @@ class DraftChatScreenState extends ConsumerState<DraftChat>
   void onLongPressAudioRecordInMobile() {
     handleLongPressAudioRecordInMobile(context: context);
   }
+
+  /// The tap-to-record path asks like the hold-to-record one on a phone.
+  @override
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) => PlatformInfos.isMobile
+      ? handleLongPressAudioRecordInMobile(context: context)
+      : super.ensureMicrophonePermission(context, recorder);
 
   @override
   Future<void> sendMedia(
