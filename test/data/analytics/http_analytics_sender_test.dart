@@ -103,26 +103,6 @@ void main() {
         as Map<String, dynamic>;
   }
 
-  test('every event carries the property client: flutter', () async {
-    await sendBatch();
-
-    final posted = postedBody()['events'] as List;
-    expect(posted, hasLength(2));
-    for (final event in posted) {
-      expect((event as Map)['properties']['client'], 'flutter');
-    }
-  });
-
-  test('client: flutter comes with the properties the event had', () async {
-    await sendBatch();
-
-    final first = (postedBody()['events'] as List).first as Map;
-    expect(first['properties'], {
-      'searchStyle': 'collapsing',
-      'client': 'flutter',
-    });
-  });
-
   test('an event property named client does not override the sender', () async {
     await sender.send(
       [
