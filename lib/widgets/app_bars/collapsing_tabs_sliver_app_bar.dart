@@ -12,7 +12,7 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
     required this.backgroundColor,
   });
 
-  static const double _maxHeaderTextScaleFactor = 1.34;
+  static const double _tabHeight = 46;
 
   final Widget header;
   final double headerHeight;
@@ -34,10 +34,7 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
           alignment: Alignment.topCenter,
           minHeight: 0,
           maxHeight: double.infinity,
-          child: MediaQuery.withClampedTextScaling(
-            maxScaleFactor: _maxHeaderTextScaleFactor,
-            child: header,
-          ),
+          child: header,
         ),
       ),
       automaticallyImplyLeading: false,
@@ -50,6 +47,8 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
   TabBar _buildTabBar(BuildContext context) {
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
+    // The tabs grow with the text so that a long title wraps instead of being cut.
+    final tabHeight = MediaQuery.textScalerOf(context).scale(_tabHeight);
     return TabBar(
       physics: const NeverScrollableScrollPhysics(),
       indicatorSize: TabBarIndicatorSize.tab,
@@ -62,12 +61,8 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
       ),
       tabs: tabTitles.map((title) {
         return Tab(
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.fade,
-          ),
+          height: tabHeight,
+          child: Text(title, textAlign: TextAlign.center),
         );
       }).toList(),
       controller: tabController,

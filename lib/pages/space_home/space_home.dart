@@ -82,7 +82,11 @@ class _SpaceHomeBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onShowInfo;
 
   @override
-  Size get preferredSize => const Size.fromHeight(SpaceHomeStyle.barHeight);
+  Size get preferredSize => Size.fromHeight(
+    TextScaler.linear(
+      WidgetsBinding.instance.platformDispatcher.textScaleFactor,
+    ).scale(SpaceHomeStyle.barHeight),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -94,9 +98,10 @@ class _SpaceHomeBar extends StatelessWidget implements PreferredSizeWidget {
           onTap: onShowInfo,
           child: Padding(
             padding: SpaceHomeStyle.barPadding,
-            // The bar has a fixed height: the text must not outgrow it.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: SpaceHomeStyle.barMaxTextScale,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: SpaceHomeStyle.barHeight,
+              ),
               child: Row(
                 spacing: SpaceHomeStyle.gap,
                 children: [

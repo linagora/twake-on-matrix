@@ -15,21 +15,15 @@ class FilterPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: FilterPillsStyle.maxTextScale,
-      child: SizedBox(
-        height: FilterPillsStyle.height,
-        child: Semantics(
-          label: semanticsLabel,
-          child: _EndFade(
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: FilterPillsStyle.padding,
-              itemCount: pills.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: FilterPillsStyle.spacing),
-              itemBuilder: (_, index) => pills[index],
-            ),
+    return SizedBox(
+      height: FilterPillsStyle.heightOf(context),
+      child: Semantics(
+        label: semanticsLabel,
+        child: _EndFade(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: FilterPillsStyle.padding,
+            child: Row(spacing: FilterPillsStyle.spacing, children: pills),
           ),
         ),
       ),
@@ -104,8 +98,10 @@ class FilterPill extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         onSecondaryTapUp: onSecondaryTapUp,
-        child: SizedBox(
-          height: FilterPillsStyle.touchTargetHeight,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: FilterPillsStyle.touchTargetHeight,
+          ),
           child: Center(
             widthFactor: 1,
             child: Material(
@@ -116,7 +112,7 @@ class FilterPill extends StatelessWidget {
                 onTap: onTap,
                 onLongPress: onLongPress,
                 onSecondaryTapUp: onSecondaryTapUp,
-                child: _content(colors),
+                child: _content(context, colors),
               ),
             ),
           ),
@@ -125,12 +121,14 @@ class FilterPill extends StatelessWidget {
     );
   }
 
-  Widget _content(LinagoraSysColors colors) {
+  Widget _content(BuildContext context, LinagoraSysColors colors) {
     final dotColor = this.dotColor;
     return Container(
-      height: FilterPillsStyle.pillHeight,
-      constraints: const BoxConstraints(
-        maxWidth: FilterPillsStyle.pillMaxWidth,
+      constraints: BoxConstraints(
+        minHeight: FilterPillsStyle.pillHeight,
+        maxWidth: MediaQuery.textScalerOf(
+          context,
+        ).scale(FilterPillsStyle.pillMaxWidth),
       ),
       padding: FilterPillsStyle.pillContentPadding,
       child: Row(
@@ -146,8 +144,6 @@ class FilterPill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: LinagoraTextStyle.material().labelLarge.copyWith(
                 color: isSelected ? colors.onPrimary : colors.onSurface,
               ),

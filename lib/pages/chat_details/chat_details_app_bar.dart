@@ -46,6 +46,8 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
   static const int _animationDuration = 100;
   static const double _groupInfoHeight = 224;
+  // Height of the one-line name and the one-line member count at scale 1.
+  static const double _groupInfoTextHeight = 48;
   static const double _actionsHeight = 69;
   static const double _actionsExpandedBottomPadding = 16;
 
@@ -77,6 +79,11 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
   @override
   Widget build(BuildContext context) {
+    final textScaler = MediaQuery.textScalerOf(context);
+    final groupInfoHeight =
+        _groupInfoHeight +
+        textScaler.scale(_groupInfoTextHeight) -
+        _groupInfoTextHeight;
     return SliverOverlapAbsorber(
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
       sliver: SliverLayoutBuilder(
@@ -90,7 +97,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
               maxGroupInfoHeight = min(maxGroupInfoHeight, 300);
 
               final animatedGroupInfoHeight = Tween<double>(
-                begin: _groupInfoHeight,
+                begin: groupInfoHeight,
                 end: maxGroupInfoHeight,
               ).transform(animationController.value);
 
@@ -120,7 +127,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                       ChatDetailsHeaderStack(
                         room: widget.room,
                         animationController: animationController,
-                        groupInfoHeight: _groupInfoHeight,
+                        groupInfoHeight: groupInfoHeight,
                         maxGroupInfoHeight: maxGroupInfoHeight,
                         onMessage: widget.onMessage,
                         onSearch: widget.onSearch,
