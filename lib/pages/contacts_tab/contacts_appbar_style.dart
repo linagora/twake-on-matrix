@@ -7,6 +7,8 @@ class ContactsAppbarStyle {
   static ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
   static const double iconSize = 24.0;
 
+  static const double textFieldHeight = 56.0;
+
   static const double textFieldBorderRadius = 24.0;
 
   static EdgeInsetsDirectional contentPadding = EdgeInsetsDirectional.zero;
@@ -14,5 +16,10 @@ class ContactsAppbarStyle {
 
   static EdgeInsets titlePadding(context) =>
       EdgeInsets.only(left: responsiveUtils.isMobile(context) ? 0 : 16.0);
+  static const EdgeInsets searchFieldPadding = EdgeInsets.only(
+    left: 16.0,
+    right: 16.0,
+    bottom: 8.0,
+  );
   static const trailingIconSize = 24.0;
 }
