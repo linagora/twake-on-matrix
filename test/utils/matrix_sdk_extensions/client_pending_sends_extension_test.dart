@@ -7,6 +7,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/services/message_splitter.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/services/room_send_queue_service.dart';
 import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
@@ -114,6 +115,68 @@ void main() {
         txid: 'first',
       ),
     ).called(1);
+  });
+
+  test('should send a pending poll vote and end again, with their type and '
+      'transaction id', () async {
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('end', type: PollEventTypes.end),
+        stored('vote', type: PollEventTypes.response),
+      ],
+    );
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    expect(sentTxids, equals(['vote', 'end']));
+    verify(
+      room.sendEvent(any, type: PollEventTypes.response, txid: 'vote'),
+    ).called(1);
+    verify(
+      room.sendEvent(any, type: PollEventTypes.end, txid: 'end'),
+    ).called(1);
+    verifyNever(client.handleSync(any));
+  });
+
+  test('should fail, not resend, the pending texts and poll sends of a '
+      'direct room the peer left, once the peer is loaded', () async {
+    var peerLoaded = false;
+    when(room.directChatMatrixID).thenReturn('@peer:example.org');
+    when(
+      room.requestUser(
+        '@peer:example.org',
+        ignoreErrors: true,
+        requestState: false,
+        requestProfile: false,
+      ),
+    ).thenAnswer((_) async {
+      peerLoaded = true;
+      return null;
+    });
+    when(room.isAbandonedDMRoom).thenAnswer((_) => peerLoaded);
+    when(database.getEventById(any, room)).thenAnswer(
+      (invocation) async => stored(invocation.positionalArguments.first),
+    );
+    when(database.getEventList(room, onlySending: true)).thenAnswer(
+      (_) async => [
+        stored('vote', type: PollEventTypes.response),
+        stored('text'),
+      ],
+    );
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+
+    final SyncUpdate update =
+        verify(client.handleSync(captureAny)).captured.single as SyncUpdate;
+    expect(
+      update.rooms!.join!['!room:example.org']!.timeline!.events!.map(
+        (event) => event.eventId,
+      ),
+      equals(['text', 'vote']),
+    );
+    expect(sentTxids, isEmpty);
   });
 
   test('should send a pending text again when the clock went back since '
