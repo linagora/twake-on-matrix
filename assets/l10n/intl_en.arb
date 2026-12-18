@@ -4892,5 +4892,10 @@
   "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
+  },
+  "chatsInCommon": "Chats in common",
+  "@chatsInCommon": {
+    "type": "text",
+    "placeholders": {}
   }
 }
