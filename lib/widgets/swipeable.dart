@@ -391,6 +391,7 @@ class SwipeableState extends State<Swipeable>
     _dragUnderway = false;
     if (_moveController.value >= widget.maxOffset &&
         await _confirmStartSwipeAnimation() == true) {
+      if (!mounted) return;
       _startSwipeAnimation();
       return;
     }
