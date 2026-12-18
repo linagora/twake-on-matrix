@@ -335,6 +335,7 @@ class FakeChatListController extends Mock implements ChatListController {
   @override
   late final ChatList widget = ChatList(
     activeRoomIdNotifier: activeRoomIdNotifier,
+    scrollController: scrollController,
   );
   @override
   MatrixState get matrixState => _matrix;

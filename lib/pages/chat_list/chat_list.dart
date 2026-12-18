@@ -65,9 +65,13 @@ class ChatList extends ConsumerStatefulWidget {
   /// See [ChatListView.searchStyle].
   final ChatListSearchStyle searchStyle;
 
+  /// Owned by the tabs, which scroll it to the top when Chats is tapped again.
+  final ScrollController scrollController;
+
   const ChatList({
     super.key,
     required this.activeRoomIdNotifier,
+    required this.scrollController,
     this.bottomNavigationBar,
     this.onOpenSettings,
     this.adaptiveScaffoldBodyArgs,
@@ -103,7 +107,7 @@ class ChatListController extends ConsumerState<ChatList>
 
   final TextEditingController searchChatController = TextEditingController();
 
-  final ScrollController scrollController = ScrollController();
+  ScrollController get scrollController => widget.scrollController;
 
   final StreamController<Client> _clientStream = StreamController.broadcast();
 
@@ -687,7 +691,6 @@ class ChatListController extends ConsumerState<ChatList>
     selectModeNotifier.dispose();
     conversationSelectionNotifier.dispose();
     searchChatController.dispose();
-    scrollController.dispose();
     _clientStream.close();
     super.dispose();
   }
