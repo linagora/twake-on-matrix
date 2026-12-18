@@ -150,4 +150,49 @@ void main() {
     expect(toast.action, isNull);
     expect(find.text('Retry'), findsNothing);
   });
+
+  testWidgets('a toast requested after its screen is gone shows nothing and '
+      'raises no error', (tester) async {
+    late BuildContext gone;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              gone = context;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+
+    final shown = TwakeSnackBar.show(gone, 'Link copied');
+
+    expect(shown, isNull);
+    expect(find.byType(TwakeToast), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a toast requested where there is no ScaffoldMessenger shows '
+      'nothing and raises no error', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+
+    final shown = TwakeSnackBar.show(context, 'Link copied');
+
+    expect(shown, isNull);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -391,6 +391,7 @@ class SwipeableState extends State<Swipeable>
     _dragUnderway = false;
     if (_moveController.value >= widget.maxOffset &&
         await _confirmStartSwipeAnimation() == true) {
+      if (!mounted) return;
       _startSwipeAnimation();
       return;
     }
@@ -426,14 +427,18 @@ class SwipeableState extends State<Swipeable>
   }
 
   Future<void> _handleDismissStatusChanged(AnimationStatus status) async {
+    // The confirmation is awaited: the row can leave the list meanwhile, and a
+    // keep-alive update on it then reaches a detached render object.
     if (status == AnimationStatus.completed && !_dragUnderway) {
-      if (await _confirmStartSwipeAnimation() == true) {
+      final confirmed = await _confirmStartSwipeAnimation();
+      if (!mounted) return;
+      if (confirmed) {
         _startSwipeAnimation();
       } else {
         await _moveController.reverse();
       }
     }
-    updateKeepAlive();
+    if (mounted) updateKeepAlive();
   }
 
   Future<bool> _confirmStartSwipeAnimation() async {

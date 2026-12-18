@@ -71,6 +71,9 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  // The SDK keeps no copy of an unsent file: asking for it throws and cancels
+  // the message.
+  if (!event.status.isSent) return;
   matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
@@ -111,15 +114,41 @@ Future<void> playVoiceMessage(
     matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
     return;
   }
-  matrix.audioPlayer = AudioPlayer();
   matrix.voiceMessageEvent.value = event;
+  await startVoicePlayer(context, matrix, file, onEnded: onEnded);
+}
 
-  matrix.audioPlayer.setFilePath(file.path);
+/// Plays [file] on a new shared player of [matrix]. A file the platform
+/// player cannot open (corrupt, unsupported, aborted) ends in the
+/// not-downloaded state with a message, as a failed download does.
+Future<void> startVoicePlayer(
+  BuildContext context,
+  MatrixState matrix,
+  File file, {
+  VoidCallback? onEnded,
+}) async {
+  final player = matrix.audioPlayer = AudioPlayer();
+  try {
+    await player.setFilePath(file.path);
+  } catch (e, s) {
+    Logs().w('Could not load audio file', e, s);
+    // Another message started meanwhile and owns the shared state.
+    if (matrix.audioPlayer != player) return;
+    matrix.voiceMessageEvent.value = null;
+    matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
+    await player.dispose();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context)!.couldNotPlayAudioFile)),
+    );
+    return;
+  }
+  if (matrix.audioPlayer != player) return;
 
   // Set up auto-dispose listener managed globally in MatrixState
   matrix.setupAudioPlayerAutoDispose(onCompleted: onEnded);
 
-  matrix.audioPlayer.play().onError((e, s) {
+  player.play().onError((e, s) {
     Logs().e('Could not play audio file', e, s);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

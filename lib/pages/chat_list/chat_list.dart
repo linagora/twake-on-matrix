@@ -285,49 +285,42 @@ class ChatListController extends ConsumerState<ChatList>
 
   Future<void> _waitForFirstSyncAfterLogin() async {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final result = await TomBootstrapDialog(
-        client: activeClient,
-      ).show(context);
+      if (!mounted) return;
+      final state = matrixState;
+      final client = state.client;
+      final result = await TomBootstrapDialog(client: client).show(context);
 
+      if (!mounted) return;
       setState(() {});
 
       if (result == false) {
-        await BootstrapDialog(client: activeClient).show();
+        await BootstrapDialog(client: client).show();
       }
 
-      await activeClient.roomsLoading;
-      await activeClient.accountDataLoading;
-      if (activeClient.userID != null) {
-        await setupAdditionalDioCacheOption(activeClient.userID!);
-      }
-      if (!mounted) return;
-      setState(() {
-        matrixState.waitForFirstSync = true;
-        matrixState.handleShowQrCodeDownload(_filteredRooms.isEmpty);
-      });
-
-      matrixState.publishShareTargets();
-      // Process cached sharing intents after first sync
-      await matrixState.processCachedSharingIntents();
-      await _askPersonalization();
+      await _completeFirstSync(state, client);
     });
   }
 
   Future<void> _waitForFirstSync() async {
-    await activeClient.roomsLoading;
-    await activeClient.accountDataLoading;
-    if (activeClient.userID != null) {
-      await setupAdditionalDioCacheOption(activeClient.userID!);
+    final state = matrixState;
+    await _completeFirstSync(state, state.client);
+  }
+
+  Future<void> _completeFirstSync(MatrixState state, Client client) async {
+    await client.roomsLoading;
+    await client.accountDataLoading;
+    if (client.userID != null) {
+      await setupAdditionalDioCacheOption(client.userID!);
     }
     if (!mounted) return;
     setState(() {
-      matrixState.waitForFirstSync = true;
-      matrixState.handleShowQrCodeDownload(_filteredRooms.isEmpty);
+      state.waitForFirstSync = true;
+      state.handleShowQrCodeDownload(_filteredRooms.isEmpty);
     });
 
-    matrixState.publishShareTargets();
+    state.publishShareTargets();
     // Process cached sharing intents after first sync
-    await matrixState.processCachedSharingIntents();
+    await state.processCachedSharingIntents();
     await _askPersonalization();
   }
 

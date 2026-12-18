@@ -9,6 +9,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_question.dart';
 import 'package:twake_chat/pages/personalize/personalize_drawings.dart';
 import 'package:twake_chat/providers/personalization/personalize_steps_controller.dart';
+import 'package:twake_chat/widgets/twake_app.dart';
 
 /// The steps the device has not seen, one per screen. A choice applies at
 /// once; the steps are fixed when the flow opens, and every way out (Done,
@@ -38,7 +39,8 @@ class _PersonalizeFlowState extends ConsumerState<PersonalizeFlow> {
   void _close() => Navigator.of(context).maybePop();
 
   void _moreOptions() {
-    final router = GoRouter.of(context);
+    // The page can sit on a navigator above the router's inherited widget.
+    final router = GoRouter.maybeOf(context) ?? TwakeApp.router;
     _markSeen();
     Navigator.of(context).pop();
     router.push(const PersonalizationRoute().location);

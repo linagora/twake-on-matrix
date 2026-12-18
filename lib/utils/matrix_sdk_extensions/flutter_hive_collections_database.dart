@@ -15,7 +15,7 @@ import 'package:twake_chat/utils/platform_infos.dart';
 class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
   FlutterHiveCollectionsDatabase(
     super.name,
-    String super.path, {
+    super.path, {
     super.key,
     super.onStartMigrating,
   });
@@ -71,11 +71,11 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
       Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
       await db.open();
     } catch (e, s) {
-      Logs().w('Unable to open Hive. Delete database and storage key...', e, s);
-      secureStorage.delete(key: cipherStorageKey);
-      await db.clear(supportDeleteCollections: true).catchError((_) {});
-      await Hive.deleteFromDisk();
-      rethrow;
+      // An unreadable legacy database has nothing left to migrate: start an
+      // empty one, or every init and logout fails on the same file.
+      Logs().w('Unable to open Hive. Delete its files and reopen it...', e, s);
+      await db.deleteFiles();
+      await db.open();
     }
     Logs().d('Hive is ready');
     return db;
