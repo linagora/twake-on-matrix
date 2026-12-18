@@ -11,107 +11,129 @@ import '../../fake_client.dart';
 
 class _FakeUser extends Fake implements User {}
 
+Widget _app(Widget child) => MaterialApp(
+  locale: const Locale('en'),
+  localizationsDelegates: L10n.localizationsDelegates,
+  supportedLocales: L10n.supportedLocales,
+  home: Scaffold(body: child),
+);
+
+Widget _row({EventStatus? status, bool seen = false}) => _app(
+  SeenByRow(
+    eventStatus: status,
+    getSeenByUsers: seen ? [_FakeUser()] : [],
+    timelineOverlayMessage: false,
+  ),
+);
+
+enum _Status {
+  sending('Sending'),
+  sent('Sent'),
+  read('Read'),
+  error('Failed to send');
+
+  const _Status(this.label);
+
+  final String label;
+
+  Widget get widget => switch (this) {
+    sending => _row(status: EventStatus.sending),
+    sent => _row(status: EventStatus.synced),
+    read => _row(status: EventStatus.synced, seen: true),
+    error => _row(status: EventStatus.error),
+  };
+}
+
+IconData? _iconOf(WidgetTester tester) =>
+    tester.widget<Icon>(find.byType(Icon)).icon;
+
+void _expectOnlyLabel(_Status status) {
+  expect(find.bySemanticsLabel(status.label), findsOneWidget);
+  for (final other in _Status.values.where((s) => s != status)) {
+    expect(find.bySemanticsLabel(other.label), findsNothing);
+  }
+}
+
+void _announcementTests() {
+  for (final status in _Status.values) {
+    testWidgets('a ${status.name} message announces "${status.label}" once', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(status.widget);
+
+      _expectOnlyLabel(status);
+      handle.dispose();
+    });
+  }
+}
+
+void _iconTests() {
+  testWidgets('sent and read use different icons, not only a colour', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_Status.sent.widget);
+    final sent = _iconOf(tester);
+    await tester.pumpWidget(_Status.read.widget);
+    final read = _iconOf(tester);
+
+    expect(sent, isNot(read));
+  });
+
+  testWidgets('all four states use four distinct icons', (tester) async {
+    final icons = <IconData?>{};
+    for (final status in _Status.values) {
+      await tester.pumpWidget(status.widget);
+      icons.add(_iconOf(tester));
+    }
+
+    expect(icons, hasLength(4));
+  });
+}
+
+Event _failedEvent(Room room) => Event(
+  content: {'body': 'Hi', 'msgtype': MessageTypes.Text},
+  type: EventTypes.Message,
+  eventId: 'txid',
+  senderId: room.client.userID!,
+  originServerTs: DateTime(2026, 12, 15),
+  status: EventStatus.error,
+  room: room,
+);
+
+Widget _timelineTime(Room room) => _app(
+  MessageTime(
+    event: _failedEvent(room),
+    showSeenIcon: true,
+    timeline: Timeline(
+      room: room,
+      chunk: TimelineChunk(events: []),
+    ),
+    timelineOverlayMessage: false,
+    room: room,
+  ),
+);
+
+void _timelineTests(Room room) {
+  testWidgets('a failed message in the timeline announces its state once', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_timelineTime(room));
+
+    expect(find.bySemanticsLabel('Failed to send'), findsOneWidget);
+    handle.dispose();
+  });
+}
+
 void main() async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final client = await getClient();
   final room = Room(id: '!room:example.abc', client: client);
 
-  Widget app(Widget child) => MaterialApp(
-    locale: const Locale('en'),
-    localizationsDelegates: L10n.localizationsDelegates,
-    supportedLocales: L10n.supportedLocales,
-    home: Scaffold(body: child),
-  );
-
-  Widget row({EventStatus? status, bool seen = false}) => app(
-    SeenByRow(
-      eventStatus: status,
-      getSeenByUsers: seen ? [_FakeUser()] : [],
-      timelineOverlayMessage: false,
-    ),
-  );
-
-  const states = <String, String>{
-    'Sending': 'sending',
-    'Sent': 'sent',
-    'Read': 'read',
-    'Failed to send': 'error',
-  };
-
-  Widget forState(String state) => switch (state) {
-    'sending' => row(status: EventStatus.sending),
-    'sent' => row(status: EventStatus.synced),
-    'read' => row(status: EventStatus.synced, seen: true),
-    _ => row(status: EventStatus.error),
-  };
-
   group('message status indicator', () {
-    for (final entry in states.entries) {
-      testWidgets('a ${entry.value} message announces "${entry.key}" once', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await tester.pumpWidget(forState(entry.value));
-
-        expect(find.bySemanticsLabel(entry.key), findsOneWidget);
-        for (final other in states.keys.where((k) => k != entry.key)) {
-          expect(find.bySemanticsLabel(other), findsNothing);
-        }
-        handle.dispose();
-      });
-    }
-
-    testWidgets('sent and read use different icons, not only a colour', (
-      tester,
-    ) async {
-      await tester.pumpWidget(forState('sent'));
-      final sent = tester.widget<Icon>(find.byType(Icon)).icon;
-      await tester.pumpWidget(forState('read'));
-      final read = tester.widget<Icon>(find.byType(Icon)).icon;
-
-      expect(sent, isNot(read));
-    });
-
-    testWidgets('all four states use four distinct icons', (tester) async {
-      final icons = <IconData?>{};
-      for (final state in states.values) {
-        await tester.pumpWidget(forState(state));
-        icons.add(tester.widget<Icon>(find.byType(Icon)).icon);
-      }
-
-      expect(icons, hasLength(4));
-    });
+    _announcementTests();
+    _iconTests();
   });
-
-  testWidgets('a failed message in the timeline announces its state once', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    final event = Event(
-      content: {'body': 'Hi', 'msgtype': MessageTypes.Text},
-      type: EventTypes.Message,
-      eventId: 'txid',
-      senderId: client.userID!,
-      originServerTs: DateTime(2026, 12, 15),
-      status: EventStatus.error,
-      room: room,
-    );
-    await tester.pumpWidget(
-      app(
-        MessageTime(
-          event: event,
-          showSeenIcon: true,
-          timeline: Timeline(
-            room: room,
-            chunk: TimelineChunk(events: []),
-          ),
-          timelineOverlayMessage: false,
-          room: room,
-        ),
-      ),
-    );
-
-    expect(find.bySemanticsLabel('Failed to send'), findsOneWidget);
-    handle.dispose();
-  });
+  _timelineTests(room);
 }
