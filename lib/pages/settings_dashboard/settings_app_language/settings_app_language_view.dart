@@ -1,4 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
+import 'package:twake_chat/pages/settings_dashboard/common_settings_link.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_app_language/settings_app_language.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_user_info_provider.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_app_language/settings_app_language_view_style.dart';
 import 'package:twake_chat/presentation/extensions/localizations/locale_extension.dart';
 import 'package:twake_chat/utils/extension/string_extension.dart';
@@ -12,14 +18,9 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SettingsAppLanguageView extends StatelessWidget {
   final SettingsAppLanguageController controller;
-  final String? commonSettingsUrl;
   final ResponsiveUtils responsiveUtils = ResponsiveUtils();
 
-  SettingsAppLanguageView({
-    super.key,
-    required this.controller,
-    this.commonSettingsUrl,
-  });
+  SettingsAppLanguageView({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
@@ -51,10 +52,7 @@ class SettingsAppLanguageView extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (sharedLocale != null)
-                _CommonSettingsNotice(
-                  commonSettingsUrl: commonSettingsUrl,
-                  onOpen: controller.openCommonSettings,
-                ),
+                _CommonSettingsNotice(onOpen: controller.openCommonSettings),
               ListView.separated(
                 padding: SettingsAppLanguageViewStyle.paddingListItems,
                 shrinkWrap: true,
@@ -118,19 +116,28 @@ class SettingsAppLanguageView extends StatelessWidget {
   }
 }
 
-class _CommonSettingsNotice extends StatelessWidget {
-  const _CommonSettingsNotice({
-    required this.commonSettingsUrl,
-    required this.onOpen,
-  });
+class _CommonSettingsNotice extends ConsumerWidget {
+  const _CommonSettingsNotice({required this.onOpen});
 
-  final String? commonSettingsUrl;
   final void Function(String url) onOpen;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
-    final url = commonSettingsUrl;
+    final userId = ref.watch(activeMatrixClientProvider)?.userID;
+    final url = commonSettingsLink(
+      information: ref
+          .watch(loginHomeserverSummaryProvider)
+          ?.appTwakeInformation
+          ?.commonSettingsInformation,
+      userId: userId,
+      workplaceFqdn: userId == null
+          ? null
+          : ref
+                .watch(settingsProfileUserInfoProvider(userId))
+                .value
+                ?.workplaceFqdn,
+    );
     return Padding(
       padding: SettingsAppLanguageViewStyle.paddingNotice,
       child: Column(

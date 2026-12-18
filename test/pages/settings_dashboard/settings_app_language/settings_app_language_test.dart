@@ -16,6 +16,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/model/app_twake_information.dart';
 import 'package:twake_chat/domain/model/common_settings_information.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
+import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/user_info/usecases/get_user_info_usecase.dart';
 import 'package:twake_chat/domain/user_info/usecases/get_user_info_usecase.provider.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
@@ -38,6 +39,16 @@ class _FakeLocalizationsRepository implements LocalizationsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _CountingUserInfoRepository extends FakeUserInfoRepository {
+  int reads = 0;
+
+  @override
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) {
+    reads++;
+    return super.getUserInfo(userId, refresh: refresh);
+  }
+}
+
 class _FakeLanguageCacheManager implements LanguageCacheManager {
   void Function()? onRead;
 
@@ -54,10 +65,12 @@ class _FakeLanguageCacheManager implements LanguageCacheManager {
 void main() {
   late _FakeLocalizationsRepository repository;
   late _FakeLanguageCacheManager languages;
+  late _CountingUserInfoRepository userInfo;
 
   setUp(() {
     repository = _FakeLocalizationsRepository();
     languages = _FakeLanguageCacheManager();
+    userInfo = _CountingUserInfoRepository();
     getIt
       ..registerSingleton<LanguageCacheManager>(languages)
       ..registerSingleton(ResponsiveUtils());
@@ -97,7 +110,7 @@ void main() {
           ),
         ),
         getUserInfoUseCaseProvider.overrideWithValue(
-          GetUserInfoUseCase(FakeUserInfoRepository()),
+          GetUserInfoUseCase(userInfo),
         ),
         saveLanguageUseCaseProvider.overrideWithValue(
           SaveLanguageUseCase(repository),
@@ -169,6 +182,19 @@ void main() {
       expect(LocalizationService.currentLocale.value.languageCode, 'en');
       expect(repository.persisted, isEmpty);
     });
+  });
+
+  testWidgets('without one, the user info is not read', (tester) async {
+    await pumpScreen(
+      tester,
+      commonSettings: const CommonSettingsInformation(
+        enabled: true,
+        applicationUrl: 'https://settings.example.com/{username}',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(userInfo.reads, 0);
   });
 
   testWidgets('without one, a tapped language is saved', (tester) async {

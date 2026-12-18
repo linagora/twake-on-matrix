@@ -2,13 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
-import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/localizations/usecases/save_language_usecase.provider.dart';
 import 'package:twake_chat/pages/settings_dashboard/common_settings_link.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_app_language/settings_app_language_view.dart';
-import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_user_info_provider.dart';
-import 'package:twake_chat/providers/active_matrix_client_provider.dart';
-import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 
 class SettingsAppLanguage extends ConsumerStatefulWidget {
   const SettingsAppLanguage({super.key});
@@ -53,24 +49,6 @@ class SettingsAppLanguageController extends ConsumerState<SettingsAppLanguage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final userId = ref.watch(activeMatrixClientProvider)?.userID;
-    final commonSettingsUrl = commonSettingsLink(
-      information: ref
-          .watch(loginHomeserverSummaryProvider)
-          ?.appTwakeInformation
-          ?.commonSettingsInformation,
-      userId: userId,
-      workplaceFqdn: userId == null
-          ? null
-          : ref
-                .watch(settingsProfileUserInfoProvider(userId))
-                .value
-                ?.workplaceFqdn,
-    );
-    return SettingsAppLanguageView(
-      controller: this,
-      commonSettingsUrl: commonSettingsUrl,
-    );
-  }
+  Widget build(BuildContext context) =>
+      SettingsAppLanguageView(controller: this);
 }

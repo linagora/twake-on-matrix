@@ -1663,11 +1663,13 @@ class MatrixState extends ConsumerState<Matrix>
     final lookup = ++_languageLookups;
     final languages = ref.read(languageCacheManagerProvider);
     String? serverLanguage;
+    var answered = false;
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId));
       serverLanguage = result.language;
+      answered = true;
     } catch (e, s) {
       Logs().wtf('Matrix::_getUserInfoWithActiveClient(): Error', e, s);
       try {
@@ -1677,7 +1679,7 @@ class MatrixState extends ConsumerState<Matrix>
       }
     }
     if (!_isCurrent(token) || !_claimLanguageWrite(lookup)) return;
-    await _keepSharedLanguage(userId, serverLanguage);
+    if (answered) await _keepSharedLanguage(userId, serverLanguage);
     if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
     await _applyInitialLocale(token, lookup, serverLanguage: serverLanguage);
   }
@@ -1704,7 +1706,8 @@ class MatrixState extends ConsumerState<Matrix>
 
   Future<void> _refreshSharedLanguage(Client client) async {
     final userId = client.userID;
-    if (userId == null) return;
+    // During a switch the ToM token may already be the target's.
+    if (userId == null || !_stillApplies(client, null)) return;
     final lookup = ++_languageLookups;
     bool stillApplies() =>
         mounted && _languageWrittenBy == lookup && _stillApplies(client, null);
