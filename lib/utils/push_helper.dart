@@ -1,4 +1,5 @@
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -28,6 +29,13 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart'
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// The SDK throws a bare Exception with this text when the event is redacted
+// or not visible to the user.
+bool _isExpectedPushFailure(Object e) =>
+    e is TimeoutException ||
+    e.toString() ==
+        'Exception: Unable to find event for this push notification!';
+
 Future<void> pushHelper(
   PushNotification notification, {
   Client? client,
@@ -47,7 +55,11 @@ Future<void> pushHelper(
       onSelectNotification: onSelectNotification,
     );
   } catch (e, s) {
-    Logs().wtf('Push Helper has crashed!', e, s);
+    if (_isExpectedPushFailure(e)) {
+      Logs().w('Push Helper could not fetch the event', e, s);
+    } else {
+      Logs().wtf('Push Helper has crashed!', e, s);
+    }
     await _showFallbackNotification(
       notification,
       client: client,
