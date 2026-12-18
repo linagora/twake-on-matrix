@@ -1,5 +1,7 @@
+import 'package:twake_chat/pages/chat/events/event_video_player.dart';
 import 'package:twake_chat/presentation/extensions/media/url_preview_extension.dart';
 import 'package:twake_chat/presentation/model/media/url_preview_presentation.dart';
+import 'package:twake_chat/presentation/model/media/youtube_video_link.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/providers/url_preview_provider.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
@@ -174,11 +176,31 @@ class LinkPreviewBuilder extends StatelessWidget {
 
   static ValueKey<String> get subtitleKey => LinkPreviewKeys.subtitle.valueKey;
 
+  static ValueKey<String> get siteNameKey => LinkPreviewKeys.siteName.valueKey;
+
   static ValueKey<String> get imageDefaultKey =>
       LinkPreviewKeys.imageDefault.valueKey;
 
+  static const YoutubeVideoLink _youtubeVideoLink = YoutubeVideoLink();
+
+  bool get _isYoutubeVideoLink => _youtubeVideoLink.matches(previewLink);
+
+  bool get _hasThumbnail =>
+      urlPreviewPresentation.imageUri != null &&
+      urlPreviewPresentation.imageWidth != null &&
+      urlPreviewPresentation.imageHeight != null;
+
+  String? get _youtubeSiteName {
+    final siteName = urlPreviewPresentation.siteName;
+    if (!_isYoutubeVideoLink || !_hasThumbnail) return null;
+    if (siteName == null || siteName.isEmpty) return null;
+    if (siteName == urlPreviewPresentation.title) return null;
+    return siteName;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final siteName = _youtubeSiteName;
     return InkWell(
       onTap: () {
         if (previewLink == null) return;
@@ -196,33 +218,37 @@ class LinkPreviewBuilder extends StatelessWidget {
             child: SizedBox(
               width: TwakeLinkPreviewItemStyle.heightMxcImagePreview,
               height: TwakeLinkPreviewItemStyle.heightMxcImagePreview,
-              child:
-                  (urlPreviewPresentation.imageUri != null &&
-                      urlPreviewPresentation.imageWidth != null &&
-                      urlPreviewPresentation.imageHeight != null)
-                  ? MxcImage(
-                      key: LinkPreviewBuilder.mxcImageKey,
-                      uri: urlPreviewPresentation.imageUri,
-                      height: MediaQuery.sizeOf(context).height,
-                      width: MediaQuery.sizeOf(context).width,
-                      fit: BoxFit.cover,
-                      isThumbnail: false,
-                      placeholder: (_) => const Skeletonizer.zone(
-                        child: Bone.button(
-                          width:
-                              TwakeLinkPreviewItemStyle.heightMxcImagePreview,
-                          height:
-                              TwakeLinkPreviewItemStyle.heightMxcImagePreview,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(
-                              TwakeLinkPreviewItemStyle.radiusBorder,
-                            ),
-                            bottom: Radius.circular(
-                              TwakeLinkPreviewItemStyle.radiusBorder,
+              child: _hasThumbnail
+                  ? Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        MxcImage(
+                          key: LinkPreviewBuilder.mxcImageKey,
+                          uri: urlPreviewPresentation.imageUri,
+                          height: MediaQuery.sizeOf(context).height,
+                          width: MediaQuery.sizeOf(context).width,
+                          fit: BoxFit.cover,
+                          isThumbnail: false,
+                          placeholder: (_) => const Skeletonizer.zone(
+                            child: Bone.button(
+                              width: TwakeLinkPreviewItemStyle
+                                  .heightMxcImagePreview,
+                              height: TwakeLinkPreviewItemStyle
+                                  .heightMxcImagePreview,
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(
+                                  TwakeLinkPreviewItemStyle.radiusBorder,
+                                ),
+                                bottom: Radius.circular(
+                                  TwakeLinkPreviewItemStyle.radiusBorder,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                        if (_isYoutubeVideoLink)
+                          const CenterVideoButton(icon: Icons.play_arrow),
+                      ],
                     )
                   : SizedBox(
                       key: LinkPreviewBuilder.imageDefaultKey,
@@ -238,9 +264,27 @@ class LinkPreviewBuilder extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (siteName != null)
+                  Padding(
+                    padding: TwakeLinkPreviewItemStyle.paddingSiteName,
+                    child: Text(
+                      key: LinkPreviewBuilder.siteNameKey,
+                      siteName,
+                      style: Theme.of(context)
+                          .extension<LinagoraTextThemeExtension>()!
+                          .titleSmall2
+                          .copyWith(
+                            color: LinagoraRefColors.material().tertiary[20],
+                          ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
                 Padding(
                   key: LinkPreviewBuilder.paddingTitleKey,
-                  padding: TwakeLinkPreviewItemStyle.paddingTitle,
+                  padding: TwakeLinkPreviewItemStyle.titlePadding(
+                    withSiteName: siteName != null,
+                  ),
                   child: Text(
                     key: LinkPreviewBuilder.titleKey,
                     urlPreviewPresentation.title ?? '',
@@ -266,7 +310,9 @@ class LinkPreviewBuilder extends StatelessWidget {
                         .copyWith(
                           color: LinagoraRefColors.material().tertiary[20],
                         ),
-                    maxLines: 2,
+                    maxLines: TwakeLinkPreviewItemStyle.descriptionMaxLines(
+                      withSiteName: siteName != null,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),

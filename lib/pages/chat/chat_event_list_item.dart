@@ -1,6 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
+import 'package:twake_chat/data/assistant/models/question_message_reader.provider.dart';
+import 'package:twake_chat/pages/assistant/widgets/assistant_question_answers.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/thread/movable_message_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
@@ -11,6 +17,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/media_album_context_exten
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -51,13 +58,70 @@ class ChatEventListItem extends StatelessWidget {
     if (hiddenAlbumMember && !controller.selectMode) {
       return SizedBox(key: GlobalObjectKey(event.eventId));
     }
-    final message = _buildMessage(context);
+    final message = withAssistantQuestion(_buildMessage(context));
     final members = albumMembers;
     if (members == null || controller.selectMode) return message;
     return MediaAlbumScope<Event>(
       members: members,
       idOf: mediaAlbumEventId,
       child: message,
+    );
+  }
+
+  @visibleForTesting
+  void Function(Event)? moveToThread({required bool startsThread}) {
+    final timeline = controller.timeline;
+    if (timeline == null || albumMembers != null) return null;
+    final message = event.toMovableMessage(
+      timeline: timeline,
+      startsThread: startsThread,
+      inThreadScreen: controller.isThread,
+    );
+    if (!controller.canMoveToThread(message)) return null;
+    return (_) => controller.moveToThreadAction(
+      message,
+      content: () => event.threadCopyContent(timeline),
+    );
+  }
+
+  @visibleForTesting
+  Widget withAssistantQuestion(Widget message) {
+    final userId = event.room.client.userID;
+    if (userId == null || event.senderId == userId || controller.isThread) {
+      return message;
+    }
+    final timeline = controller.timeline!;
+    return Consumer(
+      builder: (context, ref, _) {
+        final reader = ref.watch(questionMessageReaderProvider);
+        if (!reader.marksQuestion(event, timeline)) return message;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            message,
+            if (!controller.selectMode)
+              SizeChangedLayoutNotifier(
+                child: AssistantQuestionAnswers(
+                  userId: userId,
+                  roomId: event.room.id,
+                  askerId: event.senderId,
+                  eventId: event.eventId,
+                  readMessages: () => reader.read(timeline),
+                  padding: EdgeInsetsDirectional.only(
+                    start:
+                        LinagoraSpacing.base +
+                        (event.room.isDirectChat
+                            ? 0
+                            : MessageStyle.avatarSize +
+                                  MessageStyle.paddingAvatar.right),
+                    top: LinagoraSpacing.base / 2,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 
@@ -86,6 +150,7 @@ class ChatEventListItem extends StatelessWidget {
       onStartThread: canStartThread
           ? (root) => _openThread(context, start: true, root: root)
           : null,
+      onMoveToThread: moveToThread(startsThread: threadSummary != null),
       onSwipe: (direction) => controller.replyAction(replyTo: event),
       onAvatarTap: (Event event) => controller.onContactTap(
         contactPresentationSearch: event.senderFromMemoryOrFallback
@@ -144,8 +209,9 @@ class ChatEventListItem extends StatelessWidget {
       onPin: (event) {
         controller.pinEventAction(event);
       },
-      onSaveToDownload: (event) =>
-          controller.saveSelectedEventToDownloadAndroid(context, event),
+      onSaveToDownload: (event) => PlatformInfos.isIOS
+          ? event.shareFile(context)
+          : controller.saveSelectedEventToDownloadAndroid(context, event),
       onSaveToGallery: (event) =>
           controller.saveSelectedEventToGallery(context, event),
       onForwardAlbum: (events) =>

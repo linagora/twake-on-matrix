@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/domain/repository/call/call_repository.dart';
 
@@ -26,6 +27,7 @@ class FakeCallRepository implements CallRepository {
       isEncrypted: false,
       isDirect: false,
       canJoin: true,
+      isVoiceRoom: false,
     ),
     this.fetchError,
     this.connectError,
@@ -80,6 +82,11 @@ class FakeCallRepository implements CallRepository {
   @override
   Stream<void> watchRoomEncrypted(CallRoom room) => encryptions.stream;
 
+  Completer<void>? roomsGate;
+
+  @override
+  Future<void> waitForRooms() async => await roomsGate?.future;
+
   @override
   CallRoomInfo getRoomInfo(CallRoom room) => roomInfo;
 
@@ -110,6 +117,12 @@ class FakeCallRepository implements CallRepository {
     return othersInCall;
   }
 
+  /// What `watchPeople` emits.
+  final people = StreamController<List<CallPerson>>.broadcast();
+
+  @override
+  Stream<List<CallPerson>> watchPeople(CallRoom room) => people.stream;
+
   @override
   Future<void> sendRing(
     CallJoin join, {
@@ -117,6 +130,19 @@ class FakeCallRepository implements CallRepository {
   }) async {
     calls.add(
       'ring ${join.room.id} video=${join.isVideo} '
+      'membership=$membershipEventId',
+    );
+    await ringGate?.future;
+    if (ringError case final error?) throw error;
+  }
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) async {
+    calls.add(
+      'started ${join.room.id} video=${join.isVideo} '
       'membership=$membershipEventId',
     );
     await ringGate?.future;
@@ -178,9 +204,13 @@ class FakeCallRepository implements CallRepository {
   @override
   Future<void> stopMediaKeys() async => calls.add('stopKeys');
 
+  /// The media disconnects only once this completes.
+  Completer<void>? disconnectGate;
+
   @override
   Future<void> disconnectMedia() async {
     calls.add('disconnect');
+    await disconnectGate?.future;
     if (disconnectError case final error?) throw error;
   }
 

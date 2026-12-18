@@ -36,6 +36,10 @@ struct HTTPNotificationItem: NotificationItemProxyProtocol {
     let isNoisy: Bool
     let isNeutral: Bool
     let threadRootID: String?
+    var callRing: CallRing?
+    var isCallStart = false
+    /// The `m.room.name` of the room of a ring, nil when it has none.
+    var callRoomName: String?
 
     var event: NotificationEvent? { nil }
     var roomCanonicalAlias: String? { nil }
@@ -50,6 +54,12 @@ private enum RoomEncryption {
     case clear, encrypted, unknown
 }
 
+/// `hidden`: a ring that no longer rings for the receiver, or a call start naming other people only: nothing shows.
+enum HTTPNotification {
+    case item(HTTPNotificationItem)
+    case hidden
+}
+
 private struct ClassifiedEvent {
     var body: String?
     var isInvite = false
@@ -62,12 +72,72 @@ struct NSEHTTPSession: MediaProviderProtocol {
     // MARK: - Notification
 
     /// Returns nil when the notification must stay neutral (redacted, other event type, any HTTP failure).
-    func notificationItem(roomID: String, eventID: String) async -> HTTPNotificationItem? {
+    func notification(roomID: String, eventID: String) async -> HTTPNotification? {
         guard let event = await fetchEvent(roomID: roomID, eventID: eventID),
               let sender = event["sender"] as? String,
               (event["unsigned"] as? [String: Any])?["redacted_because"] == nil else {
             return nil
         }
+        if let call = await callNotification(event, roomID: roomID, eventID: eventID, sender: sender) {
+            return call
+        }
+        return await notificationItem(event, roomID: roomID, eventID: eventID, sender: sender).map { .item($0) }
+    }
+
+    /// nil when the event is neither a ring nor a call started without ringing.
+    private func callNotification(_ event: [String: Any], roomID: String, eventID: String, sender: String) async -> HTTPNotification? {
+        if CallRing.isCallStart(event, for: credentials.userId) {
+            let mentioned = isMentioned(event["content"] as? [String: Any])
+            let roomRule = mentioned ? nil : await roomRuleSound(roomID)
+            let noisy = CallRing.callStartIsNoisy(mentioned: mentioned, roomRuleSound: roomRule)
+            return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, isNoisy: noisy))
+        }
+        if CallRing.isCallStart(event) { return .hidden }
+        guard CallRing.isRingType(event["type"] as? String) else { return nil }
+        guard let ring = CallRing(event: event, receiverID: credentials.userId),
+              await callStillRings(ring, roomID: roomID, ringID: eventID) else { return .hidden }
+        return .item(await callItem(roomID: roomID, eventID: eventID, sender: sender, ring: ring))
+    }
+
+    /// A failed request rings: a late ring beats a missed call.
+    func callStillRings(_ ring: CallRing, roomID: String, ringID: String) async -> Bool {
+        let filter = enc(CallRing.contextFilter)
+        guard let context = await json("/_matrix/client/v3/rooms/\(enc(roomID))/context/\(enc(ringID))?limit=50&filter=\(filter)",
+                                       label: "context", timeout: 4) else { return true }
+        return CallRing.stillRings(context: context, ringID: ringID, callerID: ring.callerID,
+                                        callerMembershipID: ring.callerMembershipID, receiverID: credentials.userId)
+    }
+
+    /// A ring, or a call started without ringing when `ring` is nil. Both are sent in the clear (DECISION.md D21),
+    /// also in an encrypted room: they hold no message.
+    private func callItem(roomID: String, eventID: String, sender: String, ring: CallRing? = nil, isNoisy: Bool = true) async -> HTTPNotificationItem {
+        async let member = state(roomID, "m.room.member", sender)
+        async let avatar = state(roomID, "m.room.avatar")
+        async let name = state(roomID, "m.room.name")
+        async let direct = isDirectRoom(roomID)
+        let (memberContent, avatarContent, nameContent, isDirect) = await (member, avatar, name, direct)
+        let senderName = memberContent?["displayname"] as? String
+        let roomName = (nameContent?["name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return HTTPNotificationItem(eventID: eventID,
+                                    roomID: roomID,
+                                    receiverID: credentials.userId,
+                                    senderID: sender,
+                                    senderDisplayName: senderName,
+                                    senderAvatarMediaSource: (memberContent?["avatar_url"] as? String).flatMap(mediaSource),
+                                    roomDisplayName: roomName ?? senderName ?? sender,
+                                    roomAvatarMediaSource: (avatarContent?["url"] as? String).flatMap(mediaSource),
+                                    isRoomDirect: isDirect,
+                                    body: nil,
+                                    isInvite: false,
+                                    isNoisy: isNoisy,
+                                    isNeutral: false,
+                                    threadRootID: nil,
+                                    callRing: ring,
+                                    isCallStart: ring == nil,
+                                    callRoomName: roomName)
+    }
+
+    private func notificationItem(_ event: [String: Any], roomID: String, eventID: String, sender: String) async -> HTTPNotificationItem? {
         let content = event["content"] as? [String: Any]
         guard let classified = await classify(event, content: content, roomID: roomID) else { return nil }
         let body = classified.body

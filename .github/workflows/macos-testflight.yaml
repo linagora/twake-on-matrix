@@ -104,7 +104,7 @@ jobs:
 
       - name: Compute Sentry release version
         id: sentry_version
-        run: echo "release=$(git describe --tags --abbrev=0 | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+        run: echo "release=$(git describe --tags --abbrev=0 --exclude '*-nightly*' | sed 's/^v//')" >> "$GITHUB_OUTPUT"
 
       - name: Release on TestFlight
         if: steps.macos_signing.outputs.available == 'true'

@@ -10,6 +10,8 @@ import 'package:twake_chat/domain/app_state/contact/get_phonebook_contact_state.
 import 'package:twake_chat/domain/app_state/search/search_state.dart';
 import 'package:twake_chat/domain/contact/entities/contact_source_kind.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
+import 'package:twake_chat/domain/direct_chat/entities/gone_direct_chats.dart';
+import 'package:twake_chat/domain/direct_chat/usecases/get_gone_direct_chats_usecase.provider.dart';
 import 'package:twake_chat/presentation/model/contact/contacts_warning_preferences.dart';
 import 'package:twake_chat/domain/model/contact/contact.dart'
     show ThirdPartyIdType;
@@ -29,13 +31,11 @@ import 'package:twake_chat/presentation/model/contact/presentation_contact_succe
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search_state_extension.dart';
 import 'package:twake_chat/utils/extension/presentation_search_extension.dart';
-import 'package:twake_chat/utils/permission_dialog.dart';
 import 'package:twake_chat/utils/permission_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -86,6 +86,12 @@ mixin class ContactsViewControllerMixin {
 
   ProviderSubscription<AsyncValue<List<UnifiedContact>>>?
   _unifiedContactsSubscription;
+
+  /// The direct chats the other person left: their people are hidden from
+  /// every list, even when the address book or the directory returns them.
+  GoneDirectChats _goneDirectChats = const GoneDirectChats();
+
+  bool _isGone(String? matrixId) => _goneDirectChats.peerIds.contains(matrixId);
 
   /// Returns the Riverpod container when the widget is under a
   /// `ProviderScope`. Some legacy/unit-test contexts are not, so the mixin
@@ -159,10 +165,16 @@ mixin class ContactsViewControllerMixin {
     }
 
     if (PlatformInfos.isMobile && !warningPreferences.doNotShowDialogAgain) {
-      await displayContactPermissionDialog(context);
-    } else {
-      await _initWarningBanner();
+      final status = await _permissionHandlerService.contactsPermissionStatus;
+      // A refusal the system won't ask again shows the banner, never Settings.
+      if (!status.isPermanentlyDenied) {
+        if (!context.mounted) return;
+        await displayContactPermissionDialog(context);
+        return;
+      }
+      warningPreferences.doNotShowDialogAgain = true;
     }
+    await _initWarningBanner();
   }
 
   bool get phoneBookFilterSuccess => presentationPhonebookContactNotifier.value
@@ -221,39 +233,22 @@ mixin class ContactsViewControllerMixin {
 
     contactsPermissionStatus = fetchContactsPermissionStatus;
 
-    if (PlatformInfos.isMobile &&
-        !_canReadPhonebookContacts(fetchContactsPermissionStatus)) {
-      await showDialog(
-        useRootNavigator: false,
-        context: context,
-        builder: (dialogContext) {
-          return PermissionDialog(
-            icon: const Icon(Icons.contact_page_outlined),
-            permission: Permission.contacts,
-            explainTextRequestPermission: Text(
-              L10n.of(context)!.explainPermissionToAccessContacts,
-              style: Theme.of(context).textTheme.bodyMedium,
-            ),
-            onRefuseTap: _handleDenyPermissionDialog,
-            onAcceptButton: () async {
-              Navigator.of(dialogContext).pop();
-              await _handleRequestContactsPermission(
-                context: context,
-                client: ProviderScope.containerOf(
-                  context,
-                  listen: false,
-                ).read(matrixClientProvider),
-              );
-            },
-          );
-        },
-      );
+    if (!PlatformInfos.isMobile ||
+        _canReadPhonebookContacts(fetchContactsPermissionStatus)) {
+      return;
     }
-  }
-
-  void _handleDenyPermissionDialog() {
-    warningBannerNotifier.value = WarningContactsBannerState.display;
-    warningPreferences.doNotShowDialogAgain = true;
+    if (fetchContactsPermissionStatus.isPermanentlyDenied) {
+      goToSettingsForPermissionActions();
+      return;
+    }
+    if (!context.mounted) return;
+    await _handleRequestContactsPermission(
+      context: context,
+      client: ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(matrixClientProvider),
+    );
   }
 
   Future<void> _initWarningBanner() async {
@@ -445,7 +440,11 @@ mixin class ContactsViewControllerMixin {
   /// Copies the store snapshot. False while the store has not emitted yet:
   /// an empty list then would be a fake "no contacts" result.
   bool _syncUnifiedContacts(BuildContext context) {
-    final store = _tryContainer(context)?.read(contactsControllerProvider);
+    final container = _tryContainer(context);
+    _goneDirectChats =
+        container?.read(getGoneDirectChatsUseCaseProvider).execute() ??
+        const GoneDirectChats();
+    final store = container?.read(contactsControllerProvider);
     if (store == null) return true;
     if (store.isLoading && !store.hasValue) return false;
     _unifiedContacts = store.value ?? _unifiedContacts;
@@ -493,7 +492,9 @@ mixin class ContactsViewControllerMixin {
   }
 
   Either<Failure, Success>? _checkExternalContact(String keyword) {
-    if (keyword.isValidMatrixId && keyword.startsWith("@")) {
+    if (keyword.isValidMatrixId &&
+        keyword.startsWith("@") &&
+        !_isGone(keyword)) {
       return Right(
         PresentationExternalContactSuccess(
           contact: PresentationContact(
@@ -564,13 +565,16 @@ mixin class ContactsViewControllerMixin {
         source.kind == ContactSourceKind.manual,
   );
 
-  List<UnifiedContact> _tomContactsForTab(String keyword) => _unifiedContacts
+  Iterable<UnifiedContact> get _reachableContacts =>
+      _unifiedContacts.where((contact) => !_isGone(contact.matrixId));
+
+  List<UnifiedContact> _tomContactsForTab(String keyword) => _reachableContacts
       .where((contact) => _hasAddressBookSource(contact))
       .where((contact) => !_hasPhonebookSource(contact))
       .searchContacts(keyword);
 
   List<UnifiedContact> _phonebookContactsForTab(String keyword) =>
-      _unifiedContacts.where(_hasPhonebookSource).searchContacts(keyword);
+      _reachableContacts.where(_hasPhonebookSource).searchContacts(keyword);
 
   Future<void> _refreshRecentContacts({
     required BuildContext context,
@@ -591,6 +595,10 @@ mixin class ContactsViewControllerMixin {
                   .toPresentation()
                   .contacts
                   .where((contact) => contact.directChatMatrixID != null)
+                  .where((contact) => !_isGone(contact.directChatMatrixID))
+                  .where(
+                    (contact) => !_goneDirectChats.roomIds.contains(contact.id),
+                  )
                   .toList();
 
               final tomPresentationSearchContacts = _tomContactsForTab(

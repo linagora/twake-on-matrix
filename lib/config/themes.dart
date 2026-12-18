@@ -90,11 +90,7 @@ abstract class TwakeThemes {
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        ),
-      ),
+      style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
     ),
     dialogTheme: DialogThemeData(
       shape: RoundedRectangleBorder(

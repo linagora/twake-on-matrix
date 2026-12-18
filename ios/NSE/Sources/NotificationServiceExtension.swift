@@ -102,7 +102,21 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
                 MXLog.info("\(tag) no notification for the event")
                 return false
             }
-            
+
+            if let ringEvent = itemProxy.callRingEvent {
+                guard let ring = CallRing(event: ringEvent, receiverID: credentials.userID),
+                      await userSession.callStillRings(ring, roomID: roomId, ringID: eventId) else {
+                    MXLog.info("\(tag) ring no longer rings")
+                    hide()
+                    return true
+                }
+            }
+            if let startEvent = itemProxy.callStartEvent, !CallRing.isCallStart(startEvent, for: credentials.userID) {
+                MXLog.info("\(tag) call start for other people only")
+                hide()
+                return true
+            }
+
             // After the first processing, update the modified content
             modifiedContent = try await notificationContentBuilder.content(for: itemProxy, mediaProvider: nil)
             
@@ -144,7 +158,15 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         MXLog.info("\(tag) runHTTP start")
 
         let session = NSEHTTPSession(credentials: credentials)
-        guard let item = await session.notificationItem(roomID: roomId, eventID: eventId) else {
+        let item: HTTPNotificationItem
+        switch await session.notification(roomID: roomId, eventID: eventId) {
+        case .item(let found):
+            item = found
+        case .hidden:
+            MXLog.info("\(tag) call hidden: ring over or call start for others")
+            hide()
+            return true
+        case nil:
             MXLog.info("\(tag) no HTTP notification for the event")
             return false
         }
@@ -176,6 +198,14 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         }
 
         handler?(modifiedContent)
+        cleanUp()
+    }
+
+    /// Without the notification filtering entitlement iOS shows a push anyway: keep the default one, silent.
+    private func hide() {
+        let content = modifiedContent ?? UNMutableNotificationContent()
+        content.sound = nil
+        handler?(content)
         cleanUp()
     }
 

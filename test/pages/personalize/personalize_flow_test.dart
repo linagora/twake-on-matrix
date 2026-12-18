@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
@@ -19,6 +20,7 @@ import 'package:twake_chat/utils/famedlysdk_store.provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../utils/option_card_semantics.dart';
+import '../../providers/fake_active_account.dart';
 
 // How the flow draws a step (cards, one big preview with a toggle, …) is not
 // decided: these specs reach a choice only through its key, put on whatever
@@ -211,9 +213,10 @@ GoRouter _router(_Device device, List<PersonalizeStep> steps) => GoRouter(
 
 /// The flow, opened full screen over the page of the [_Device].
 class _Flow {
-  _Flow(this.tester);
+  _Flow(this.tester, {this.brightness});
 
   final WidgetTester tester;
+  final Brightness? brightness;
   late final ProviderContainer container;
 
   Future<void> open(
@@ -227,7 +230,10 @@ class _Flow {
     final store = device.store;
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [if (store != null) storeProvider.overrideWithValue(store)],
+      overrides: [
+        ...activeAccountOverrides(null),
+        if (store != null) storeProvider.overrideWithValue(store),
+      ],
     );
     final router = _router(device, steps);
     addTearDown(router.dispose);
@@ -240,12 +246,19 @@ class _Flow {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: MaterialApp.router(
-          routerConfig: router,
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
+        child: Builder(
+          builder: (context) => MaterialApp.router(
+            routerConfig: router,
+            theme: switch (brightness) {
+              final brightness? => TwakeThemes.buildTheme(context, brightness),
+              null => ThemeData(
+                extensions: [LinagoraTextThemeExtension.material()],
+              ),
+            },
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+          ),
         ),
       ),
     );
@@ -341,6 +354,7 @@ class _Flow {
     PersonalizeStep.seenStyle => preferences.seenStyle.name,
     PersonalizeStep.composer => preferences.composerStyle.name,
     PersonalizeStep.align => preferences.bubbleAlign.name,
+    PersonalizeStep.textSize => preferences.textSize.name,
   };
 
   /// The step ids the device remembers as seen.
@@ -391,7 +405,10 @@ Matcher _saysStep(int current, int total) =>
 /// The steps the app hands the flow at start, read from the device as the
 /// app does it, for a screen of [size].
 Future<List<PersonalizeStep>> _pendingAt(Size size) {
-  final restarted = ProviderContainer.test(retry: (_, _) => null);
+  final restarted = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: activeAccountOverrides(null),
+  );
   return restarted
       .read(personalizeStepsControllerProvider.notifier)
       .pending(isWide: size.width >= 905);
@@ -409,6 +426,7 @@ void main() {
   _pendingAtStartTests();
   _phoneFlowTests();
   _phoneButtonsTests();
+  _navigationShapeTests();
   _wideFlowTests();
   _fixedStepsTests();
   _choiceTests();
@@ -418,6 +436,46 @@ void main() {
   _orderPreviewTests();
   _searchBarTests();
   _searchBarPreviewTests();
+}
+
+void _navigationShapeTests() {
+  for (final brightness in Brightness.values) {
+    for (final (layout, device, steps) in [
+      ('phone', const _Device(), _phoneAll),
+      ('wide screen', _onWide, _wideAll),
+    ]) {
+      testWidgets('navigation buttons are capsules in ${brightness.name} '
+          'theme on a $layout', (tester) async {
+        final flow = _Flow(tester, brightness: brightness);
+        await flow.open(steps, device);
+
+        Material buttonMaterial(Key key) => tester.widget<Material>(
+          find.descendant(of: find.byKey(key), matching: find.byType(Material)),
+        );
+
+        await flow.walkThrough(steps, (index, _) {
+          final primary = index == steps.length - 1 ? _done : _next;
+          expect(tester.widget(find.byKey(primary)), isA<FilledButton>());
+          expect(buttonMaterial(primary).shape, isA<StadiumBorder>());
+          if (index > 0) {
+            expect(tester.widget(find.byKey(_back)), isA<OutlinedButton>());
+            expect(
+              buttonMaterial(_back).shape,
+              isA<StadiumBorder>().having(
+                (shape) => shape.side.style,
+                'outline',
+                BorderStyle.solid,
+              ),
+            );
+            expect(
+              tester.getSize(find.byKey(_back)),
+              tester.getSize(find.byKey(primary)),
+            );
+          }
+        });
+      });
+    }
+  }
 }
 
 void _searchBarTests() {
@@ -621,7 +679,10 @@ void _phoneFlowTests() {
 
     testWidgets('with no step to ask, nothing is shown', (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final container = ProviderContainer.test(retry: (_, _) => null);
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: activeAccountOverrides(null),
+      );
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,

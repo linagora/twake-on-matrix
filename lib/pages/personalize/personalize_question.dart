@@ -9,4 +9,5 @@ String personalizeQuestion(L10n l10n, PersonalizeStep step) => switch (step) {
   PersonalizeStep.seenStyle => l10n.personalizeSeenStyleQuestion,
   PersonalizeStep.composer => l10n.personalizeComposerQuestion,
   PersonalizeStep.align => l10n.personalizeAlignQuestion,
+  PersonalizeStep.textSize => l10n.personalizeTextSizeQuestion,
 };

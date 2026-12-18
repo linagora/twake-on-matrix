@@ -3,21 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
+import 'package:twake_chat/data/room_members/repositories/room_members_repository_impl.provider.dart';
 import 'package:twake_chat/domain/exception/report/report_exception.dart';
 import 'package:twake_chat/domain/report/usecases/report_user_usecase.dart';
 import 'package:twake_chat/domain/report/usecases/report_user_usecase.provider.dart';
+import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../domain/report/fake_report_repository.dart';
+import '../chat_details/fake_room_members_repository.dart';
 
 class _FakeGetUserInfoInteractor extends Fake implements GetUserInfoInteractor {
   @override
@@ -51,7 +56,14 @@ class _FakeRoom extends Fake implements Room {
 }
 
 class _FakeUser extends Fake implements User {
-  _FakeUser(this.membership, {this.id = '@member:example.com'});
+  _FakeUser(this.membership, {this.id = '@member:example.com', this.banError});
+
+  final Object? banError;
+
+  @override
+  Future<void> ban() async {
+    if (banError != null) throw banError!;
+  }
 
   @override
   final Membership membership;
@@ -124,6 +136,57 @@ void main() {
         );
       });
     }
+  });
+
+  group('ProfileInfoBody remove from group failure', () {
+    testWidgets('shows the localized error once and keeps the user', (
+      tester,
+    ) async {
+      final navigatorKey = TwakeApp.routerKey = GlobalKey<NavigatorState>();
+      final user = _FakeUser(
+        Membership.join,
+        banError: MatrixException(
+          http.Response('{"errcode":"M_FORBIDDEN","error":"Nope"}', 403),
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [matrixClientProvider.overrideWithValue(_FakeClient())],
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            theme: ThemeData(
+              extensions: [LinagoraTextThemeExtension.material()],
+            ),
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: L10n.supportedLocales,
+            home: Scaffold(
+              body: SingleChildScrollView(child: ProfileInfoBody(user: user)),
+            ),
+          ),
+        ),
+      );
+      // The action closes the warning dialog that asked for confirmation.
+      navigatorKey.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const SizedBox()),
+      );
+      await tester.pumpAndSettle();
+
+      final action = find.byKey(
+        const Key('profile_action_removeFromGroup'),
+        skipOffstage: false,
+      );
+      tester.widget<InkWell>(action).onTap!();
+      await tester.pumpAndSettle();
+
+      expect(find.text('No permission'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byKey(const Key('profile_action_removeFromGroup')), findsOne);
+    });
   });
 
   group('ProfileInfoBody report user action', () {
@@ -214,5 +277,63 @@ void main() {
       expect(find.text('Send this report?'), findsNothing);
       expect(repository.userReports, isEmpty);
     });
+  });
+
+  group('ProfileInfoBody transfer ownership failure', () {
+    final cases = [
+      (
+        const RoomMembersPermissionDeniedException(),
+        (L10n l10n) => l10n.permissionErrorChangeRole,
+      ),
+      (
+        const RoomMembersFailedException('No power levels'),
+        (L10n l10n) => l10n.oopsSomethingWentWrong,
+      ),
+    ];
+    for (final (error, message) in cases) {
+      testWidgets('shows the snackbar for ${error.runtimeType}', (
+        tester,
+      ) async {
+        final repository = FakeRoomMembersRepository();
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              matrixClientProvider.overrideWithValue(_FakeClient()),
+              roomMembersRepositoryProvider.overrideWithValue(repository),
+            ],
+            child: MaterialApp(
+              navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
+              theme: ThemeData(
+                extensions: [LinagoraTextThemeExtension.material()],
+              ),
+              locale: const Locale('en'),
+              localizationsDelegates: L10n.localizationsDelegates,
+              supportedLocales: L10n.supportedLocales,
+              home: Scaffold(
+                body: SingleChildScrollView(
+                  child: ProfileInfoBody(user: _FakeUser(Membership.join)),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final body = tester.element(find.byType(ProfileInfoBody));
+        final container = ProviderScope.containerOf(body);
+
+        final transfer = container
+            .read(
+              transferOwnershipControllerProvider('!room:example.com').notifier,
+            )
+            .transfer('@member:example.com');
+        await tester.pump();
+        repository.pending.completeError(error);
+        await transfer;
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(find.text(message(L10n.of(body)!)), findsOneWidget);
+      });
+    }
   });
 }

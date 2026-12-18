@@ -10,6 +10,7 @@ import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_folders/folder_actions.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_folders/widgets/folder_check_row.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_folders/widgets/folder_color_swatch.dart';
@@ -485,12 +486,16 @@ class _ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return FolderCheckRow(
       key: ValueKey('folder_chat_${chat.id}'),
-      leading: Avatar(
-        mxContent: chat.avatar,
-        name: chat.name,
-        size: SettingsFoldersStyle.chatAvatarSize,
-      ),
-      title: chat.name,
+      leading: chat.isPeerGone
+          ? const GhostAvatar(size: SettingsFoldersStyle.chatAvatarSize)
+          : Avatar(
+              mxContent: chat.avatar,
+              name: chat.name,
+              size: SettingsFoldersStyle.chatAvatarSize,
+            ),
+      title: chat.isPeerGone
+          ? L10n.of(context)!.discussionWith(chat.name)
+          : chat.name,
       subtitle: parentNames.isEmpty ? null : parentNames.join(', '),
       isChecked: isPicked,
       onChanged: onChanged,

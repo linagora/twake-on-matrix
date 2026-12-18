@@ -2,6 +2,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/domain/matrix_events/event_visibility_resolver.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -98,8 +99,6 @@ void main() {
           EventTypes.CallNegotiate,
           EventTypes.GroupCallMember,
           CallEventTypes.callMember,
-          RtcNotificationContent.eventType,
-          CallEventTypes.callNotify,
           'm.call.sdp_stream_metadata_changed',
           'org.matrix.call.sdp_stream_metadata_changed',
           'com.famedly.call.member',
@@ -111,6 +110,22 @@ void main() {
           );
         }
       });
+
+      test(
+        'a call notification is typed visible, its ring hidden by content',
+        () {
+          for (final type in [
+            RtcNotificationContent.eventType,
+            CallEventTypes.callNotify,
+          ]) {
+            expect(
+              EventTypeRules.getGroup(type),
+              EventVisibilityGroup.alwaysVisible,
+              reason: type,
+            );
+          }
+        },
+      );
 
       test('policy rules are unknown', () {
         for (final type in [
@@ -137,35 +152,40 @@ void main() {
     });
 
     group('derived sets', () {
-      test('messageContentTypes = message + sticker + encrypted', () {
+      test('messageContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.messageContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
           }),
         );
       });
 
-      test('userContentTypes = message + sticker + encrypted', () {
+      test('userContentTypes = message + sticker + encrypted + poll', () {
         expect(
           EventTypeRules.userContentTypes,
           equals({
             EventTypes.Message,
             EventTypes.Sticker,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
           }),
         );
       });
 
-      test('showInChatListTypes = message + encrypted + call line', () {
+      test('showInChatListTypes = message + encrypted + calls + poll', () {
         expect(
           EventTypeRules.showInChatListTypes,
           equals({
             EventTypes.Message,
             EventTypes.Encrypted,
+            ...PollEventTypes.starts,
             CallEventTypes.callLine,
+            RtcNotificationContent.eventType,
+            CallEventTypes.callNotify,
           }),
         );
       });

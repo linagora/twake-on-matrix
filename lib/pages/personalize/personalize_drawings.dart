@@ -8,6 +8,7 @@ import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/domain/personalization/personalize_step.dart';
 import 'package:twake_chat/domain/personalization/room_sections.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/widgets/text_size/chosen_text_scaler.dart';
 import 'package:twake_chat/pages/chat/seen_readers.dart';
 import 'package:twake_chat/pages/personalize/personalize_choices.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
@@ -274,6 +275,35 @@ class _MiniBubbles extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _MiniText extends StatelessWidget {
+  const _MiniText({required this.size});
+
+  final TextSize size;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 140,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: const BorderRadius.all(Radius.circular(12)),
+      ),
+      child: Text(
+        'Aa',
+        textScaler: ChosenTextScaler.forSize(
+          system: TextScaler.noScaling,
+          size: size,
+        ),
+        style: LinagoraTextStyle.material().bodyMedium4.copyWith(
+          color: theme.colorScheme.onSurface,
+        ),
+      ),
+    );
+  }
 }
 
 /// An own message read by Alice, Bruno and Chloé, in [style].

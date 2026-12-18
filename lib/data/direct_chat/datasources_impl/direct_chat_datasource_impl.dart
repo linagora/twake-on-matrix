@@ -1,5 +1,8 @@
+import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
+import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/direct_chat/datasources/direct_chat_datasource.dart';
+import 'package:twake_chat/domain/direct_chat/entities/gone_direct_chats.dart';
 import 'package:twake_chat/domain/direct_chat/exceptions/create_direct_chat_exception.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 
@@ -92,12 +95,101 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   String? findDirectChat({required String contactMxId}) {
     final client = _requireClient;
     final roomId = client.getDirectChatFromUserId(contactMxId);
-    if (roomId == null) return null;
-    final room = client.getRoomById(roomId);
-    if (room == null || room.isAbandonedDMRoom) return null;
-    if (!room.isUsableDirectChatWith(contactMxId)) return null;
-    return roomId;
+    final room = roomId == null ? null : client.getRoomById(roomId);
+    if (room != null && _isLiveWith(room, contactMxId)) return roomId;
+    // The SDK picks the most recent room: a left one can hide a live one.
+    return _joinedDirectChats(
+      client,
+      contactMxId,
+    ).firstWhereOrNull((room) => _isLiveWith(room, contactMxId))?.id;
   }
+
+  @override
+  String? findGoneDirectChat({required String contactMxId}) =>
+      _joinedDirectChats(
+        _requireClient,
+        contactMxId,
+      ).firstWhereOrNull((room) => _isGoneWith(room, contactMxId))?.id;
+
+  @override
+  Future<bool> inviteBack({
+    required String roomId,
+    required String contactMxId,
+  }) async {
+    try {
+      await _requireClient.inviteUser(roomId, contactMxId);
+      return true;
+    } on MatrixException catch (e) {
+      Logs().w('DirectChatDatasourceImpl: invite back refused', e);
+      return false;
+    } on Exception catch (e, s) {
+      Logs().e('DirectChatDatasourceImpl: invite back failed', e, s);
+      throw InviteBackFailedException(e);
+    }
+  }
+
+  /// Asks the server: `Client.getUserProfile` may answer from its cache.
+  @override
+  Future<bool> isUnknownUser({required String contactMxId}) async {
+    try {
+      await _requireClient.request(
+        RequestType.GET,
+        '/client/v3/profile/${Uri.encodeComponent(contactMxId)}',
+      );
+      return false;
+    } on MatrixException catch (e) {
+      // Synapse answers a deactivated account with 404 M_UNKNOWN.
+      return e.response?.statusCode == 404;
+    } on Exception catch (e) {
+      Logs().w('DirectChatDatasourceImpl: profile lookup failed', e);
+      return false;
+    }
+  }
+
+  @override
+  bool isIgnoredUser({required String contactMxId}) =>
+      _requireClient.ignoredUsers.contains(contactMxId);
+
+  @override
+  GoneDirectChats goneDirectChats() {
+    final client = _client;
+    if (client == null) return const GoneDirectChats();
+    final goneRooms = <String>{};
+    final gone = <String>{};
+    final live = <String>{};
+    // `Client.directChats` rebuilds the map at each call.
+    client.directChats.forEach((userId, roomIds) {
+      for (final room in _roomsOf(client, roomIds)) {
+        if (_isGoneWith(room, userId)) {
+          gone.add(userId);
+          goneRooms.add(room.id);
+        } else if ({
+              Membership.join,
+              Membership.invite,
+            }.contains(room.membership) &&
+            _isLiveWith(room, userId)) {
+          live.add(userId);
+        }
+      }
+    });
+    return GoneDirectChats(peerIds: gone.difference(live), roomIds: goneRooms);
+  }
+
+  Iterable<Room> _roomsOf(Client client, List<String> roomIds) =>
+      roomIds.map(client.getRoomById).nonNulls;
+
+  Iterable<Room> _joinedDirectChats(Client client, String userId) => _roomsOf(
+    client,
+    client.directChats[userId] ?? const [],
+  ).where((room) => room.membership == Membership.join);
+
+  bool _isLiveWith(Room room, String userId) =>
+      !room.isAbandonedDMRoom && room.isUsableDirectChatWith(userId);
+
+  bool _isGoneWith(Room room, String userId) =>
+      room.membership == Membership.join &&
+      room.isAbandonedDMRoom &&
+      room.directChatMatrixID == userId;
 
   /// A forbidden profile stops the creation. Any other Matrix error is logged
   /// and the creation goes on, as the contact may have no profile yet. A

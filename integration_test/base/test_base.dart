@@ -30,6 +30,8 @@ class TestBase {
     bool requiresDisposableServer = false,
     // Logs in to another account than the default SERVER_URL/USERNAME one.
     TestLogin? login,
+    // Runs before the app starts, e.g. to replace a plugin the app reads at boot.
+    void Function()? beforeAppStart,
   }) {
     // LOCAL_HARNESS: throwaway Synapse, no TOM backend or real hardware.
     const localHarness = bool.fromEnvironment('LOCAL_HARNESS');
@@ -94,6 +96,7 @@ class TestBase {
       tags: tags,
       framePolicy: LiveTestWidgetsFlutterBindingFramePolicy.fullyLive,
       ($) async {
+        beforeAppStart?.call();
         await initTwakeChat();
         await loginAndRun($, login: login);
         final robots = createRobotFactory($);

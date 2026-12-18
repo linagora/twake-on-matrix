@@ -37,13 +37,20 @@ class CallController extends _$CallController {
   Future<void>? _cleanup;
   Future<void>? _joining;
   var _cancellation = CallCancellation();
+  var _ring = true;
+  ({String roomId, CallCancellation cancellation})? _switch;
 
   bool get _isLeaveRequested => _cancellation.isCancelled;
 
   @override
   CallState build() {
     ref.onDispose(() {
-      unawaited(_participants?.cancel());
+      unawaited(
+        _participants?.cancel().catchError(
+          (Object error, StackTrace stackTrace) =>
+              _log('participants cancel failed', error, stackTrace),
+        ),
+      );
       unawaited(_encryption?.cancel());
       unawaited(_declined?.cancel());
     });
@@ -52,11 +59,11 @@ class CallController extends _$CallController {
     return const CallState.idle();
   }
 
-  Future<void> join(String roomId, {required bool isVideo}) {
+  Future<void> join(String roomId, {required bool isVideo, bool ring = true}) {
     if (state is CallConnecting || state is CallConnected) {
       return Future.value();
     }
-    final joining = _join(roomId, isVideo: isVideo);
+    final joining = _join(roomId, isVideo: isVideo, ring: ring);
     _joining = joining;
     return joining.whenComplete(() {
       if (identical(_joining, joining)) _joining = null;
@@ -64,20 +71,50 @@ class CallController extends _$CallController {
   }
 
   /// Leaves the call of this device, waits for a connecting one to be
-  /// cancelled, then joins [roomId].
-  Future<void> switchTo(String roomId, {required bool isVideo}) async {
+  /// cancelled, then joins [roomId]. Does nothing while already in [roomId]
+  /// and not leaving it. A leave, a later switch or [leaveRoom] of [roomId]
+  /// drops it while it waits.
+  Future<void> switchTo(
+    String roomId, {
+    required bool isVideo,
+    bool ring = true,
+  }) async {
+    if (state
+        case CallConnecting(roomId: final current) ||
+            CallConnected(roomId: final current)
+        when current == roomId && !_isLeaveRequested) {
+      return;
+    }
     final joining = _joining;
     // The leave is immediate for the state; its membership ends behind it.
-    unawaited(leave());
+    unawaited(_leaveCurrent());
+    _switch?.cancellation.cancel();
+    final cancellation = CallCancellation();
+    _switch = (roomId: roomId, cancellation: cancellation);
     await joining;
-    if (!ref.mounted) return;
-    await join(roomId, isVideo: isVideo);
+    if (!ref.mounted || cancellation.isCancelled) return;
+    _switch = null;
+    await join(roomId, isVideo: isVideo, ring: ring);
   }
 
-  Future<void> _join(String roomId, {required bool isVideo}) async {
+  bool isSwitchingTo(String roomId) => _switch?.roomId == roomId;
+
+  bool? ringOf(String roomId) => switch (state) {
+    CallConnecting(roomId: final current) ||
+    CallConnected(roomId: final current) ||
+    CallFailed(roomId: final current) when current == roomId => _ring,
+    _ => null,
+  };
+
+  Future<void> _join(
+    String roomId, {
+    required bool isVideo,
+    required bool ring,
+  }) async {
     _start(roomId);
+    _ring = ring;
     try {
-      final room = await _execute(roomId, isVideo: isVideo);
+      final room = await _execute(roomId, isVideo: isVideo, ring: ring);
       if (ref.mounted) await _onJoined(roomId, room, isVideo: isVideo);
     } catch (error, stackTrace) {
       _onJoinFailed(roomId, error, stackTrace);
@@ -92,7 +129,11 @@ class CallController extends _$CallController {
     _leaveCall = ref.read(leaveCallUseCaseProvider);
   }
 
-  Future<CallRoomInfo?> _execute(String roomId, {required bool isVideo}) async {
+  Future<CallRoomInfo?> _execute(
+    String roomId, {
+    required bool isVideo,
+    required bool ring,
+  }) async {
     final joinCall = ref.read(joinCallUseCaseProvider);
     final serviceUrl = ref
         .read(loginHomeserverSummaryProvider)
@@ -105,6 +146,7 @@ class CallController extends _$CallController {
       roomId: roomId,
       serviceUrl: serviceUrl,
       isVideo: isVideo,
+      ring: ring,
       cancellation: _cancellation,
     );
   }
@@ -139,7 +181,7 @@ class CallController extends _$CallController {
     state = CallState.connected(
       roomId: roomId,
       isDirect: room.isDirect,
-      isSpeakerOn: isVideo,
+      isSpeakerOn: isVideo && !room.isVoiceRoom,
     );
     _participants = ref
         .read(watchCallParticipantsUseCaseProvider)
@@ -160,7 +202,7 @@ class CallController extends _$CallController {
           .execute(roomId)
           .listen((_) => _onDeclined());
     }
-    if (_isLeaveRequested) await leave();
+    if (_isLeaveRequested) await _leaveCurrent();
   }
 
   static CallException _typed(Object error) => error is CallException
@@ -174,7 +216,7 @@ class CallController extends _$CallController {
     // DECISION.md D14: a direct call ends when the other person leaves.
     if (!current.isDirect) return;
     if (_hasOtherUser(current.participants) && !_hasOtherUser(participants)) {
-      unawaited(leave());
+      unawaited(_leaveCurrent());
     }
   }
 
@@ -220,7 +262,26 @@ class CallController extends _$CallController {
   }
 
   /// Hanging up is immediate for the user; the membership ends behind it.
-  Future<void> leave() async {
+  Future<void> leave() {
+    _switch?.cancellation.cancel();
+    _switch = null;
+    return _leaveCurrent();
+  }
+
+  Future<void> leaveAndWait() async {
+    final joining = _joining;
+    try {
+      await (() async {
+        await leave();
+        await joining;
+        await _cleanup;
+      }()).timeout(_cleanupWait, onTimeout: () {});
+    } catch (error, stackTrace) {
+      _log('leave and wait failed', error, stackTrace);
+    }
+  }
+
+  Future<void> _leaveCurrent() async {
     final current = state;
     if (current is CallConnecting) {
       _cancellation.cancel();
@@ -232,18 +293,33 @@ class CallController extends _$CallController {
 
   /// Leaves only if the call of this device is in [roomId].
   Future<void> leaveRoom(String roomId) async {
+    if (state case CallFailed(roomId: final failed) when failed == roomId) {
+      _ring = true;
+    }
+    if (_switch case (
+      roomId: final waiting,
+      :final cancellation,
+    ) when waiting == roomId) {
+      cancellation.cancel();
+      _switch = null;
+    }
     final roomInCall = switch (state) {
       CallConnecting(:final roomId) || CallConnected(:final roomId) => roomId,
       _ => null,
     };
-    if (roomInCall == roomId) await leave();
+    if (roomInCall == roomId) await _leaveCurrent();
   }
 
   Future<void> _end(CallConnected current, {required CallState then}) {
     final LeaveCallUseCase leaveCall =
         _leaveCall ?? ref.read(leaveCallUseCaseProvider);
     _leaveCall = null;
-    final participants = _participants;
+    unawaited(
+      _participants?.cancel().catchError(
+        (Object error, StackTrace stackTrace) =>
+            _log('participants cancel failed', error, stackTrace),
+      ),
+    );
     _participants = null;
     unawaited(_encryption?.cancel());
     _encryption = null;
@@ -251,7 +327,6 @@ class CallController extends _$CallController {
     _declined = null;
     state = then;
     return _cleanup = () async {
-      await participants?.cancel();
       try {
         await leaveCall.execute(current.roomId);
       } on Exception catch (error, stackTrace) {

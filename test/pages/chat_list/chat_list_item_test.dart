@@ -14,6 +14,8 @@ import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
+import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
@@ -640,11 +642,11 @@ void main() {
   });
 
   group('kind badge', () {
-    void makeFeed(MockRoom room) {
+    void makeFeed(MockRoom room, {String type = FeedConfig.roomType}) {
       when(room.getState(EventTypes.RoomCreate)).thenReturn(
         StrippedStateEvent(
           type: EventTypes.RoomCreate,
-          content: {'type': FeedConfig.roomType},
+          content: {'type': type},
           senderId: '@owner:server.tld',
           stateKey: '',
         ),
@@ -780,6 +782,41 @@ void main() {
         expect(shownBadge(tester), badge);
       });
     }
+
+    testWidgets('build_whenWebBroadcast_showsBroadcastBadge', (tester) async {
+      final room = buildRoom(name: 'Team');
+      when(room.isDirectChat).thenReturn(false);
+      makeFeed(room, type: 'app.twake.chat.page');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.broadcast);
+    });
+
+    testWidgets('build_whenWebVoiceRoom_showsVoiceBadge', (tester) async {
+      final room = buildRoom(name: 'Team');
+      when(room.isDirectChat).thenReturn(false);
+      when(room.joinRules).thenReturn(JoinRules.public);
+      makeFeed(room, type: 'app.twake.chat.voice_room');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.voice);
+    });
+
+    testWidgets('build_whenVoiceRoomMarkedAsDirectChat_showsVoiceBadge', (
+      tester,
+    ) async {
+      final room = buildRoom(name: 'Team');
+      makeFeed(room, type: 'app.twake.chat.voice_room');
+
+      await tester.pumpWidget(wrap(ChatListItem(room)));
+      await tester.pump();
+
+      expect(shownBadge(tester), AvatarKindBadge.voice);
+    });
   });
 
   group('file preview', () {
@@ -928,6 +965,26 @@ void main() {
       );
       expect(badge.userId, peer);
       expect(find.byKey(const ValueKey('linagora-presence-dot')), findsOne);
+    });
+
+    testWidgets('build_whenThePeerLeft_showsAGhostWithoutPresence', (
+      tester,
+    ) async {
+      // Arrange
+      final room = buildRoom(name: 'Discussion with Alice');
+      when(room.directChatMatrixID).thenReturn(peer);
+      when(room.isAbandonedDMRoom).thenReturn(true);
+
+      // Act
+      await tester.pumpWidget(withPresence(ChatListItem(room)));
+      await tester.pump();
+      await tester.pump();
+
+      // Assert
+      expect(find.byType(GhostAvatar), findsOneWidget);
+      expect(find.byType(Avatar), findsNothing);
+      expect(find.byType(PersonPresenceBadge), findsNothing);
+      expect(find.text('Discussion with Alice'), findsOneWidget);
     });
 
     testWidgets('build_whenGroup_showsNoPresence', (tester) async {

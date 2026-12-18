@@ -21,16 +21,28 @@ class ImageDownloadQueue {
     _instance = ImageDownloadQueue._internal();
   }
 
-  ImageDownloadQueue._internal({this.maxConcurrent = 4});
+  ImageDownloadQueue._internal({
+    this.maxConcurrent = 4,
+    this.slotTimeout = const Duration(seconds: 15),
+  });
 
   @visibleForTesting
-  factory ImageDownloadQueue.forTesting({int maxConcurrent = 4}) =>
-      ImageDownloadQueue._internal(maxConcurrent: maxConcurrent);
+  factory ImageDownloadQueue.forTesting({
+    int maxConcurrent = 4,
+    Duration slotTimeout = const Duration(seconds: 15),
+  }) => ImageDownloadQueue._internal(
+    maxConcurrent: maxConcurrent,
+    slotTimeout: slotTimeout,
+  );
 
   /// Maximum number of image loads running simultaneously.
   /// 4 is a good balance: enough parallelism for fast scrolling,
   /// low enough to avoid memory pressure on iOS.
   final int maxConcurrent;
+
+  // A hung download must not hold its slot forever: it keeps running, but
+  // stops counting against the limit.
+  final Duration slotTimeout;
 
   int _running = 0;
   final Queue<_QueueEntry> _queue = Queue<_QueueEntry>();
@@ -46,9 +58,7 @@ class ImageDownloadQueue {
     final ticket = ImageDownloadTicket._();
 
     if (_running < maxConcurrent) {
-      _running++;
-      ticket._granted = true;
-      ticket._completer.complete(true);
+      _grant(ticket);
     } else {
       final entry = _QueueEntry(ticket);
       _queue.add(entry);
@@ -67,10 +77,20 @@ class ImageDownloadQueue {
       return;
     }
 
+    ticket._slotTimer?.cancel();
     ticket._granted = false;
     _running--;
 
     _drainQueue();
+  }
+
+  void _grant(ImageDownloadTicket ticket) {
+    _running++;
+    ticket._granted = true;
+    ticket._slotTimer = Timer(slotTimeout, () => release(ticket));
+    if (!ticket._completer.isCompleted) {
+      ticket._completer.complete(true);
+    }
   }
 
   void _drainQueue() {
@@ -82,12 +102,7 @@ class ImageDownloadQueue {
         }
         continue;
       }
-      _running++;
-      next.ticket._granted = true;
-      // Ticket granted; no longer in queue.
-      if (!next.ticket._completer.isCompleted) {
-        next.ticket._completer.complete(true);
-      }
+      _grant(next.ticket);
     }
   }
 
@@ -106,6 +121,7 @@ class ImageDownloadTicket {
   final Completer<bool> _completer = Completer<bool>();
   bool _granted = false;
   bool _cancelled = false;
+  Timer? _slotTimer;
 
   /// Resolves to `true` when a slot is available and work should start,
   /// or `false` if the ticket was cancelled before being granted.

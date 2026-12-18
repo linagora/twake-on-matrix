@@ -18,6 +18,12 @@ class FakeAccountClient extends Fake implements Client {
 
   @override
   bool isLogged() => logged;
+
+  @override
+  Future<void>? get roomsLoading => null;
+
+  @override
+  List<Room> get rooms => const [];
 }
 
 class FakeAccountClientDataSource implements AccountClientDataSource {
@@ -29,6 +35,20 @@ class FakeAccountClientDataSource implements AccountClientDataSource {
   Future<void>? addGate;
   bool failRemoveName = false;
   bool createLoggedIn = false;
+
+  /// Clients whose token `canRefreshToken` says can be refreshed.
+  final refreshable = <String>{};
+
+  bool failCanRefreshToken = false;
+
+  final refreshTokenChecks = <String>[];
+
+  @override
+  Future<bool> canRefreshToken(Client client) async {
+    refreshTokenChecks.add(client.clientName);
+    if (failCanRefreshToken) throw StateError('database');
+    return refreshable.contains(client.clientName);
+  }
 
   /// Makes the clients `createClient` returns, when a test needs its own.
   Client Function(String clientName)? clientFactory;

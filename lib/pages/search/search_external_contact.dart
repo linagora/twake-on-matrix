@@ -9,6 +9,7 @@ import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/widgets/search/empty_search_widget.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class SearchExternalContactWidget extends ConsumerWidget {
   const SearchExternalContactWidget({
@@ -34,7 +35,7 @@ class SearchExternalContactWidget extends ConsumerWidget {
       ),
       AsyncLoading() => const Padding(
         padding: EdgeInsets.only(top: 48),
-        child: CenterLoadingIndicator(),
+        child: CenterLoadingIndicator(size: TwakeProgressIndicatorSize.large),
       ),
       _ => const EmptySearchWidget(),
     };

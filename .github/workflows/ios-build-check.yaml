@@ -26,6 +26,12 @@ jobs:
     name: Build iOS without code signing
     runs-on: xcode-27
     timeout-minutes: 45
+    # GitHub caps the organization at 5 macOS jobs at once: one PR build at a
+    # time leaves room for the nightly release, which otherwise waits and is
+    # cancelled without a runner.
+    concurrency:
+      group: ${{ github.workflow }}-xcode-27
+      queue: max
     # secrets (SSH_KEY) are empty on fork PRs
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
@@ -33,6 +39,9 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      - name: Test the call ring rules of the notification extension
+        run: ./scripts/test-nse-call-ring.sh
 
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0

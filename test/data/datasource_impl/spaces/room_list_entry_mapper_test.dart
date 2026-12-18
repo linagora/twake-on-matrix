@@ -4,8 +4,13 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/space_child.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.dart';
+import 'package:twake_chat/domain/personalization/display_preferences.dart';
+import 'package:twake_chat/domain/personalization/room_sections.dart';
+import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
+import 'package:twake_chat/domain/spaces/room_list_filter.dart';
 
 import '../../../fake_client.dart' show MockDatabase;
 import 'room_list_entry_mapper_test.mocks.dart';
@@ -53,6 +58,9 @@ MockRoom _room(
   when(room.isSpace).thenReturn(isSpace);
   when(room.membership).thenReturn(Membership.join);
   when(room.tags).thenReturn({});
+  when(
+    room.unsafeGetUserFromMemoryOrFallback(any),
+  ).thenAnswer((i) => User(i.positionalArguments.first as String, room: room));
   when(room.spaceChildren).thenReturn([
     for (final child in children)
       SpaceChild.fromState(_relation(EventTypes.SpaceChild, child)),
@@ -84,7 +92,11 @@ MockRoom _room(
 List<RoomListEntry> entriesOf(
   List<Room> rooms, {
   Map<String, List<String>> directChats = const {},
-}) => roomListEntriesOf(rooms, directChats: directChats);
+}) => roomListEntriesOf(
+  rooms,
+  directChats: directChats,
+  assistantConsent: const RoomAssistantConsentReader(),
+);
 
 RoomKind _kindWithState(
   String eventType,
@@ -132,6 +144,7 @@ void main() {
   _kindTests();
   _kindDirectTests();
   _kindPowerLevelTests();
+  _assistantRequestTests();
 }
 
 late Client _client;
@@ -277,6 +290,7 @@ void _unnamedDirectChatTests() {
 
         expect(entry.name, 'Alice');
         expect(entry.name, room.getLocalizedDisplayname());
+        expect(entry.isPeerGone, isFalse);
       });
 
       test('whenNoHeroes_isThePartner', () {
@@ -290,7 +304,7 @@ void _unnamedDirectChatTests() {
         expect(entry.name, room.getLocalizedDisplayname());
       });
 
-      test('whenPartnerLeft_isTheNameTheSdkGives', () {
+      test('whenPartnerLeft_isTheirNameAndMarksThemGone', () {
         final room = _direct(
           summary: {
             'm.heroes': ['@alice:b.org'],
@@ -304,8 +318,8 @@ void _unnamedDirectChatTests() {
           room,
         ], directChats: _client.directChats).single;
 
-        expect(entry.name, isNot('Alice'));
-        expect(entry.name, room.getLocalizedDisplayname());
+        expect(entry.name, 'Alice');
+        expect(entry.isPeerGone, isTrue);
       });
     });
   });
@@ -401,6 +415,14 @@ void _kindDirectTests() {
         expect(kind, RoomKind.broadcast);
       });
 
+      test('whenWebBroadcast_isBroadcast', () {
+        final kind = _kindWithState(EventTypes.RoomCreate, {
+          'type': 'app.twake.chat.page',
+        });
+
+        expect(kind, RoomKind.broadcast);
+      });
+
       test('whenMembersMayNotPost_isBroadcast', () {
         final kind = _kindWithState(EventTypes.RoomPowerLevels, {
           'events_default': 50,
@@ -448,6 +470,79 @@ void _kindPowerLevelTests() {
 
         expect(kind, RoomKind.space);
       });
+    });
+  });
+}
+
+class _Me extends Fake implements Client {
+  @override
+  String? get userID => '@me:example.com';
+}
+
+void _assistantRequestTests() {
+  group('a waiting assistant request', () {
+    MockRoom roomAsked({required bool encrypted}) {
+      final room = _room('!dm:example.com');
+      when(room.client).thenReturn(_Me());
+      when(room.encrypted).thenReturn(encrypted);
+      when(room.highlightCount).thenReturn(2);
+      when(room.states).thenReturn({
+        'app.twake.chat.assistant_request': {
+          '@asker:example.com': Event(
+            type: 'app.twake.chat.assistant_request',
+            stateKey: '@asker:example.com',
+            senderId: '@asker:example.com',
+            eventId: r'$request',
+            originServerTs: DateTime.fromMillisecondsSinceEpoch(2000),
+            content: {'assistant_id': '@hermes:example.com', 'requested': true},
+            room: room,
+          ),
+        },
+      });
+      return room;
+    }
+
+    test('is counted apart from the mentions of an encrypted room', () {
+      final entry = entriesOf([roomAsked(encrypted: true)]).single;
+
+      expect(entry.waitingAssistantRequests, 1);
+      expect(entry.mentionCount, 2);
+    });
+
+    test('is not counted in an unencrypted room', () {
+      final entry = entriesOf([roomAsked(encrypted: false)]).single;
+
+      expect(entry.waitingAssistantRequests, 0);
+      expect(entry.mentionCount, 2);
+    });
+
+    test('a read room with a waiting request counts as unread: it shows in '
+        'the unread filter and the unread section', () {
+      final room = roomAsked(encrypted: true);
+      when(room.highlightCount).thenReturn(0);
+      final entries = entriesOf([room]);
+
+      expect(entries.single.isUnread, isTrue);
+      expect(
+        visibleEntries(
+          entries,
+          view: const RoomListFilter.builtin(BuiltinFolder.unread),
+        ),
+        entries,
+      );
+      expect(
+        roomSections(entries, RoomOrder.sections).single.kind,
+        RoomSectionKind.unread,
+      );
+    });
+
+    test('is not counted without a request', () {
+      final room = _room('!quiet:example.com');
+      when(room.client).thenReturn(_Me());
+      when(room.encrypted).thenReturn(true);
+      when(room.states).thenReturn({});
+
+      expect(entriesOf([room]).single.waitingAssistantRequests, 0);
     });
   });
 }

@@ -158,4 +158,26 @@ void main() {
       expect(rect.right, lessThanOrEqualTo(310 - 8));
     });
   });
+
+  group('TwakeContextMenu entry animation', () {
+    testWidgets('scales and fades the menu with transitions, not Opacity', (
+      tester,
+    ) async {
+      await _openMenuAt(tester, const Offset(40, 200));
+
+      final card = find.byType(Card);
+      expect(
+        find.ancestor(of: card, matching: find.byType(Opacity)),
+        findsNothing,
+      );
+      expect(
+        find.ancestor(of: card, matching: find.byType(ScaleTransition)),
+        findsOneWidget,
+      );
+      final fade = tester.widget<FadeTransition>(
+        find.ancestor(of: card, matching: find.byType(FadeTransition)).first,
+      );
+      expect(fade.opacity.value, 1.0);
+    });
+  });
 }

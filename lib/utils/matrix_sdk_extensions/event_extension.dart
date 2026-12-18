@@ -4,8 +4,10 @@ import 'package:collection/collection.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_line.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
+import 'package:twake_chat/domain/meeting/entities/meeting.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/presentation/extensions/call_line_extension.dart';
 import 'package:twake_chat/presentation/extensions/media_thumbnail_extension.dart';
@@ -30,7 +32,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
+import 'package:twake_chat/utils/dialog/loading_dialog_result.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
@@ -208,9 +210,18 @@ extension LocalizedBody on Event {
 
   bool get isTimelineBubble =>
       EventTypeRules.messageContentTypes.contains(type) ||
-      type == CallEventTypes.callLine;
+      type == CallEventTypes.callLine ||
+      isCallStarted;
 
   bool get isOwnMessage => senderId == room.client.userID;
+
+  /// A text waiting for the connection stays pending, so a failed one was
+  /// refused by the server.
+  bool get isRefusedOwnText =>
+      status.isError &&
+      isOwnMessage &&
+      type == EventTypes.Message &&
+      messageType == MessageTypes.Text;
 
   /// An own message drawn on the other side, when [alignOwnRight] (the
   /// preference `alignOwnMessagesRightProvider`).
@@ -449,6 +460,11 @@ extension LocalizedBody on Event {
   }
 
   bool canEditEvents(MatrixState? matrix) {
+    if (room.isAbandonedDMRoom) return false;
+    if (meeting != null) {
+      return false;
+    }
+
     final isAuthoredByCurrentClient = clientsInRoom(
       matrix,
     ).any((cl) => senderId == cl!.userID);
@@ -461,7 +477,7 @@ extension LocalizedBody on Event {
       return false;
     }
 
-    if (!room.canSendDefaultMessages) {
+    if (!room.canPostMessages) {
       return false;
     }
 
@@ -506,7 +522,6 @@ extension LocalizedBody on Event {
     return ((messageType == MessageTypes.Image ||
                 messageType == MessageTypes.Video ||
                 messageType == MessageTypes.File) &&
-            text.isNotEmpty &&
             isBodyDiffersFromFilename()) ||
         isReplyEvent();
   }
@@ -523,9 +538,9 @@ extension LocalizedBody on Event {
   /// so it must not be treated as a caption.
   bool isBodyDiffersFromFilename() {
     final rawFilename = content.tryGet<String>('filename');
-    if (rawFilename == null) return false;
+    if (rawFilename == null || text.isEmpty) return false;
 
-    return body != rawFilename;
+    return text != rawFilename;
   }
 
   /// Returns true if this event is a reply to another event.
@@ -587,32 +602,25 @@ extension LocalizedBody on Event {
     return null;
   }
 
-  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
-    if (redacted) {
-      return this;
-    }
-
-    if (!hasAggregatedEvents(timeline, RelationshipTypes.edit)) {
-      return this;
-    }
-
-    // Get all valid edit events from the original author
-    final editEvents = aggregatedEvents(timeline, RelationshipTypes.edit)
-        .where((e) => e.senderId == senderId && e.type == EventTypes.Message)
-        .toList();
-
-    if (editEvents.isEmpty) {
-      return this;
-    }
-
-    // Find the most recent edit event
-    final latestEdit = editEvents.reduce(
-      (latest, current) =>
-          current.originServerTs.millisecondsSinceEpoch >
-              latest.originServerTs.millisecondsSinceEpoch
+  Event latestVersion(Timeline timeline) {
+    if (redacted) return this;
+    final edits = aggregatedEvents(
+      timeline,
+      RelationshipTypes.edit,
+    ).where((e) => e.senderId == senderId && e.type == EventTypes.Message);
+    if (edits.isEmpty) return this;
+    return edits.reduce(
+      (latest, current) => current.originServerTs.isAfter(latest.originServerTs)
           ? current
           : latest,
     );
+  }
+
+  Event getDisplayEventWithoutEditEvent(Timeline timeline) {
+    final latestEdit = latestVersion(timeline);
+    if (identical(latestEdit, this)) {
+      return this;
+    }
 
     final editEventJson = latestEdit.toJson();
     final editContent =
@@ -687,9 +695,30 @@ extension FutureEventExtension on Event {
   String callThreadRootText(L10n l10n) =>
       l10n.callStartedAt(DateFormat('HH:mm').format(originServerTs));
 
+  bool get isCallStarted =>
+      !redacted && CallEventTypes.isCallStarted(type, content);
+
+  String callStartedText(L10n l10n) => senderId == room.client.userID
+      ? l10n.callStartedByYou
+      : l10n.callStartedBy(
+          senderFromMemoryOrFallback.calcDisplayname(i18n: MatrixLocals(l10n)),
+        );
+
   CallLine? get callLine => type == CallEventTypes.callLine && !redacted
       ? CallLine.fromContent(content, isOwn: senderId == room.client.userID)
       : null;
+
+  Meeting? get meeting {
+    if (type != EventTypes.Message || redacted) return null;
+    final latest = _latestContent;
+    final msgtype = latest.tryGet<String>('msgtype') ?? MessageTypes.Text;
+    if (msgtype != MessageTypes.Text) return null;
+    return Meeting.fromContent(latest[Meeting.contentKey]);
+  }
+
+  Map<String, Object?> get _latestContent =>
+      content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
+      content;
 
   String? get fileCaption {
     final shownFilename = _shownContent.tryGet<String>('filename');
@@ -714,9 +743,18 @@ extension FutureEventExtension on Event {
 
   String get chatListFileIcon => mimeType.getIcon(fileType: fileType);
 
+  String? _stablePollStartText(L10n l10n) =>
+      type == PollEventTypes.stableStart && !redacted
+      ? l10n.startedAPoll(
+          senderFromMemoryOrFallback.calcDisplayname(i18n: MatrixLocals(l10n)),
+        )
+      : null;
+
   Future<String> calcLocalizedBodyRemoveBreakLine(L10n l10n) async {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (isCallStarted) return callStartedText(l10n);
+    if (_stablePollStartText(l10n) case final text?) return text;
     final body = await calcLocalizedBody(
       MatrixLocals(l10n),
       hideReply: true,
@@ -731,6 +769,8 @@ extension FutureEventExtension on Event {
   String calcLocalizedBodyFallbackRemoveBreakLine(L10n l10n) {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (isCallStarted) return callStartedText(l10n);
+    if (_stablePollStartText(l10n) case final text?) return text;
     final body = calcLocalizedBodyFallback(
       MatrixLocals(l10n),
       hideReply: true,

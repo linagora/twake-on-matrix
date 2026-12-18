@@ -6,15 +6,23 @@ import 'dart:ui';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
+import 'package:twake_chat/data/model/push/twake_local_notification_payload.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/extensions/push/push_notification_extension.dart';
+import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
+import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/push_decrypt_retry.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
@@ -40,37 +48,112 @@ Future<void> pushHelper(
     );
   } catch (e, s) {
     Logs().wtf('Push Helper has crashed!', e, s);
-
-    // Initialise the plugin. app_icon needs to be a added as a drawable resource to the Android head project
-    final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-    await flutterLocalNotificationsPlugin.initialize(
-      const InitializationSettings(
-        android: AndroidInitializationSettings('notifications_icon'),
-        iOS: DarwinInitializationSettings(),
-      ),
-      onDidReceiveNotificationResponse: onSelectNotification,
-      onDidReceiveBackgroundNotificationResponse: onSelectNotification,
-    );
-
-    l10n ??= lookupL10n(const Locale('en'));
-    flutterLocalNotificationsPlugin.show(
-      0,
-      l10n.newMessageInTwake,
-      l10n.openAppToReadMessages,
-      NotificationDetails(
-        iOS: const DarwinNotificationDetails(),
-        android: AndroidNotificationDetails(
-          AppConfig.pushNotificationsChannelId,
-          AppConfig.pushNotificationsChannelName,
-          channelDescription: AppConfig.pushNotificationsChannelDescription,
-          number: notification.counts?.unread,
-          ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
-          importance: Importance.max,
-          priority: Priority.high,
-        ),
-      ),
+    await _showFallbackNotification(
+      notification,
+      client: client,
+      l10n: l10n,
+      onSelectNotification: onSelectNotification,
     );
     rethrow;
+  }
+}
+
+/// Shown when the event of the push cannot be read: it may not be encrypted.
+Future<void> _showFallbackNotification(
+  PushNotification notification, {
+  Client? client,
+  L10n? l10n,
+  void Function(NotificationResponse?)? onSelectNotification,
+}) async {
+  // Initialise the plugin. app_icon needs to be a added as a drawable resource to the Android head project
+  final flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
+  await flutterLocalNotificationsPlugin.initialize(
+    const InitializationSettings(
+      android: AndroidInitializationSettings('notifications_icon'),
+      iOS: DarwinInitializationSettings(),
+    ),
+    onDidReceiveNotificationResponse: onSelectNotification,
+    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
+  );
+
+  l10n ??= lookupL10n(const Locale('en'));
+  final roomId = notification.roomId;
+  final hasRoom = roomId != null && roomId.startsWith('!');
+  Room? room;
+  if (client != null && hasRoom) {
+    try {
+      room =
+          client.getRoomById(roomId) ??
+          await client.database.getSingleRoom(client, roomId);
+    } catch (e, s) {
+      Logs().w('[Push] Unable to read the room of the push', e, s);
+    }
+  }
+  await flutterLocalNotificationsPlugin.show(
+    hasRoom ? await mapRoomIdToInt(roomId) : 0,
+    room?.getLocalizedDisplayname(MatrixLocals(l10n)) ?? l10n.newMessage,
+    l10n.openAppToReadMessages,
+    NotificationDetails(
+      iOS: const DarwinNotificationDetails(),
+      android: AndroidNotificationDetails(
+        AppConfig.pushNotificationsChannelId,
+        AppConfig.pushNotificationsChannelName,
+        channelDescription: AppConfig.pushNotificationsChannelDescription,
+        number: notification.counts?.unread,
+        ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    ),
+    payload: hasRoom
+        ? jsonEncode(
+            TwakeLocalNotificationPayload(
+              roomId: roomId,
+              receiverId: client?.userID,
+              eventId: notification.eventId,
+            ).toJson(),
+          )
+        : null,
+  );
+}
+
+// FCM gives a push "several seconds" (10 s in its samples): two short fetches fit.
+@visibleForTesting
+({Duration budget, Duration timeout, Duration retryDelay}) pushFetchTiming = (
+  budget: const Duration(seconds: 9),
+  timeout: const Duration(seconds: 4),
+  retryDelay: const Duration(seconds: 1),
+);
+
+/// Each attempt reads the local store first: a sync may have brought the event.
+Future<Event?> _fetchPushEvent(
+  Client client,
+  PushNotification notification, {
+  required bool storeInDatabase,
+}) async {
+  final (:budget, :timeout, :retryDelay) = pushFetchTiming;
+  final elapsed = Stopwatch()..start();
+  while (true) {
+    try {
+      // An attempt chains several requests, some without a timeout.
+      return await client
+          .getEventByPushNotification(
+            notification,
+            storeInDatabase: storeInDatabase,
+            timeoutForServerRequests: timeout,
+          )
+          .timeout(budget - elapsed.elapsed);
+    } catch (e) {
+      final isNetworkError =
+          e is TimeoutException ||
+          e is http.ClientException ||
+          e is IOException;
+      if (!isNetworkError || elapsed.elapsed + retryDelay >= budget) {
+        rethrow;
+      }
+      Logs().w('[Push] Unable to fetch the event, retrying', e);
+      await Future.delayed(retryDelay);
+    }
   }
 }
 
@@ -82,6 +165,7 @@ Future<void> _tryPushHelper(
   ({String roomId, String threadRootId})? activeThread,
   void Function(NotificationResponse?)? onSelectNotification,
 }) async {
+  final sincePush = Stopwatch()..start();
   final isBackgroundMessage = client == null;
   if (client != null && !client.isLogged()) {
     // A client kept for its pending removal cannot fetch the event.
@@ -101,6 +185,7 @@ Future<void> _tryPushHelper(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
+    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
   );
 
   if (client == null) {
@@ -114,11 +199,12 @@ Future<void> _tryPushHelper(
   }
   final Event? fetched;
   try {
-    fetched = await client.getEventByPushNotification(
+    fetched = await _fetchPushEvent(
+      client,
       notification,
       storeInDatabase: isBackgroundMessage,
     );
-  } catch (_) {
+  } catch (e, s) {
     // The room on screen is read live: a failed fetch must not raise the
     // fallback notification for it.
     if (!isBackgroundMessage &&
@@ -128,7 +214,14 @@ Future<void> _tryPushHelper(
       Logs().v('Room is in foreground and the event failed. Stop push helper.');
       return;
     }
-    rethrow;
+    Logs().w(SentryTrackedEvents.pushEventFetchFailed.message, e, s);
+    await _showFallbackNotification(
+      notification,
+      client: client,
+      l10n: l10n,
+      onSelectNotification: onSelectNotification,
+    );
+    return;
   }
 
   if (fetched == null) {
@@ -187,36 +280,85 @@ Future<void> _tryPushHelper(
     client.backgroundSync = false;
   }
 
-  if (CallEventTypes.isCallEvent(event.type)) {
-    Logs().v('Push message is a call event. Do not display.');
+  if (CallEventTypes.isCallStarted(event.type, event.content)) {
+    if (CallEventTypes.mentionsOnlyOthers(event.content, client.userID!)) {
+      Logs().v('Call started for other people only. Do not display.');
+      return;
+    }
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+    await _showNotification(
+      flutterLocalNotificationsPlugin,
+      event,
+      notification,
+      l10n,
+      body: _callStartedText(event, l10n),
+    );
     return;
   }
 
-  // ignore: deprecated_member_use
-  l10n ??= await L10n.delegate.load(window.locale);
+  if (CallEventTypes.isCallEvent(event.type)) {
+    bool ringsHere() => CallRingNotification.ringsFromPush(
+      isBackgroundMessage: isBackgroundMessage,
+      lifecycle: WidgetsBinding.instance.lifecycleState,
+    );
+    final ring = ringsHere() ? CallRingTracker.ringFor(event, client) : null;
+    if (!PlatformInfos.isAndroid || ring == null) {
+      Logs().v('Push message is a call event. Do not display.');
+      return;
+    }
+    if (!await CallRingTracker.stillRings(event, client) || !ringsHere()) {
+      Logs().v('The call of the push rings no more here. Do not display.');
+      return;
+    }
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+    final shown = await CallRingNotification.show(
+      flutterLocalNotificationsPlugin,
+      ring,
+      receiverId: client.userID!,
+      l10n: l10n,
+    );
+    if (shown) {
+      await CallRingNotification.markNotified(
+        await SharedPreferences.getInstance(),
+      );
+    }
+    return;
+  }
 
+  l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+
+  final sessionId = event.content.tryGet<String>('session_id');
+  final encryption = client.encryption;
+  // getEventByPushNotification already tried to decrypt: the key is missing.
+  final waitsForKey =
+      event.type == EventTypes.Encrypted &&
+      sessionId != null &&
+      encryption != null;
+
+  // The silent flag is in the encrypted content: alert once it is known.
   await _showNotification(
     flutterLocalNotificationsPlugin,
     event,
     notification,
     l10n,
+    holdAlert: waitsForKey,
   );
 
-  final sessionId = event.content.tryGet<String>('session_id');
-  final encryption = client.encryption;
-  // getEventByPushNotification already tried to decrypt: the key is missing.
-  if (event.type == EventTypes.Encrypted &&
-      sessionId != null &&
-      encryption != null) {
+  if (waitsForKey) {
     // The generic notification is shown: a failure below must not show
     // another one from pushHelper's catch.
+    var waiting = true;
     try {
-      // A paused app does not sync: fetch the to-device room key once. This
-      // reuses the running sync when there is one.
+      // A paused app does not sync: keep syncing while the room key is
+      // awaited. This reuses the running sync when there is one.
       if (!isBackgroundMessage) {
         unawaited(
-          client.oneShotSync().catchError(
-            (e) => Logs().w('[Push] One-shot sync for the room key failed', e),
+          Future(() async {
+            while (waiting) {
+              await event.room.client.oneShotSync(timeout: _roomKeySyncTimeout);
+            }
+          }).catchError(
+            (e) => Logs().w('[Push] Sync for the room key failed', e),
           ),
         );
       }
@@ -228,6 +370,7 @@ Future<void> _tryPushHelper(
           return e.type == EventTypes.Encrypted ? null : e;
         },
         client.onSync.stream,
+        timeout: _remaining(pushRoomKeyTimeout, sincePush.elapsed),
         kick: Future(
           () => encryption.keyManager.maybeAutoRequest(
             event.room.id,
@@ -237,20 +380,54 @@ Future<void> _tryPushHelper(
           ),
         ),
       );
-      if (decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)) {
-        await _showNotification(
-          flutterLocalNotificationsPlugin,
-          decrypted,
-          notification,
-          l10n,
-          replace: true,
-        );
-      }
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)
+            ? decrypted
+            : event,
+        notification,
+        l10n,
+        replace: true,
+      );
     } catch (e, s) {
       Logs().w('[Push] Unable to show the decrypted notification', e, s);
+      // The generic notification is still silent.
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        event,
+        notification,
+        l10n,
+        replace: true,
+      ).catchError(
+        (e, s) => Logs().w('[Push] Unable to alert the notification', e, s),
+      );
+    } finally {
+      waiting = false;
     }
   }
   Logs().v('Push helper has been completed!');
+}
+
+/// Counted from the arrival of the push: the process may not outlive the
+/// time FCM gives it.
+@visibleForTesting
+Duration pushRoomKeyTimeout = const Duration(seconds: 8);
+
+Duration _remaining(Duration timeout, Duration elapsed) =>
+    elapsed >= timeout ? Duration.zero : timeout - elapsed;
+
+const _roomKeySyncTimeout = Duration(seconds: 2);
+
+/// « Alice started a call », or « Alice started a call in General » in a group.
+String _callStartedText(Event event, L10n l10n) {
+  final sender = event.senderFromMemoryOrFallback.calcDisplayname();
+  final room = event.room;
+  return room.isDirectChat
+      ? l10n.startedACall(sender)
+      : l10n.startedACallIn(
+          sender,
+          room.getLocalizedDisplayname(MatrixLocals(l10n)),
+        );
 }
 
 /// Chains the shows: each one reads the active messaging style and writes it
@@ -263,6 +440,8 @@ Future<void> _showNotification(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
+  String? body,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -271,6 +450,8 @@ Future<void> _showNotification(
       notification,
       l10n,
       replace: replace,
+      holdAlert: holdAlert,
+      body: body,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -283,12 +464,14 @@ Future<void> _showNotificationNow(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
+  String? body,
 }) async {
   final client = event.room.client;
+  final silent = holdAlert || event.isSilent;
   final matrixLocals = MatrixLocals(l10n);
 
-  // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  body ??= event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
       : await event.calcLocalizedBody(
           matrixLocals,
@@ -313,6 +496,13 @@ Future<void> _showNotificationNow(
   }
 
   final id = await mapRoomIdToInt(event.room.id);
+
+  // Dismissed meanwhile, or cleared by opening the room: do not show it again.
+  if (replace && PlatformInfos.isIOS) {
+    final active = await flutterLocalNotificationsPlugin
+        .getActiveNotifications();
+    if (!active.any((n) => n.id == id)) return;
+  }
 
   // Show notification
   final newMessage = Message(
@@ -366,11 +556,11 @@ Future<void> _showNotificationNow(
     ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
     importance: Importance.max,
     priority: Priority.high,
-    onlyAlertOnce: replace,
+    silent: silent,
     groupKey: event.room.id,
   );
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
-    presentSound: !replace,
+    presentSound: !silent,
   );
   final platformChannelSpecifics = NotificationDetails(
     android: androidPlatformChannelSpecifics,

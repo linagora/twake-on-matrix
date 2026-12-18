@@ -11,12 +11,18 @@ import 'package:twake_chat/pages/chat/events/message_video_upload_content.dart';
 import 'package:twake_chat/pages/chat/events/sending_video_widget.dart';
 import 'package:twake_chat/pages/chat/events/unknown_content.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
+import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
+import 'package:twake_chat/pages/poll/poll_send_state.dart';
+import 'package:twake_chat/pages/poll/widgets/poll_content.dart';
+import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
 import 'package:twake_chat/utils/extension/event_info_extension.dart';
 import 'package:twake_chat/utils/extension/image_size_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/audio_event_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
@@ -87,6 +93,12 @@ class MessageContent extends StatelessWidget
     );
   }
 
+  static PollSendState pollSendStateOf(EventStatus status) => switch (status) {
+    EventStatus.error => PollSendState.failed,
+    EventStatus.sending => PollSendState.sending,
+    EventStatus.sent || EventStatus.synced => PollSendState.sent,
+  };
+
   Widget _buildAlbum(BuildContext context, List<Event> members) {
     final album = OptionalSelectionContainerDisabled(
       isEnabled: PlatformInfos.isDesktop,
@@ -97,8 +109,7 @@ class MessageContent extends StatelessWidget
       ),
     );
     final captionEvent = members.last.getDisplayEventWithoutEditEvent(timeline);
-    if (!captionEvent.isBodyDiffersFromFilename() ||
-        captionEvent.text.isEmpty) {
+    if (!captionEvent.isBodyDiffersFromFilename()) {
       return album;
     }
     return Column(
@@ -122,6 +133,16 @@ class MessageContent extends StatelessWidget
       ],
     );
   }
+
+  String? _removedNotice(BuildContext context) => event.redacted
+      ? event.calcLocalizedBodyFallback(
+          MatrixLocals(L10n.of(context)!),
+          hideReply: true,
+        )
+      : null;
+
+  VoidCallback? get _selectInsteadOfVote =>
+      onTapPreview == null ? onTapSelectMode : null;
 
   @override
   Widget build(BuildContext context) {
@@ -191,11 +212,25 @@ class MessageContent extends StatelessWidget
           case CuteEventContent.eventType:
             return CuteContent(event);
           case MessageTypes.Audio:
-            if (PlatformInfos.isMobile || PlatformInfos.isMacOS
-            // Disabled until https://github.com/bleonard252/just_audio_mpv/issues/3
-            // is fixed
-            //   || PlatformInfos.isLinux
-            ) {
+            final caption = event.isBodyDiffersFromFilename()
+                ? TwakeLinkPreview(
+                    key: ValueKey('TwakeLinkPreview%${event.eventId}%'),
+                    event: event,
+                    localizedBody: event.body,
+                    ownMessage: ownMessage,
+                    fontSize: fontSize,
+                    linkStyle: MessageContentStyle.linkStyleMessageContent(
+                      context,
+                    ),
+                    richTextStyle: event.getMessageTextStyle(context),
+                  )
+                : null;
+            if ((PlatformInfos.isMobile || PlatformInfos.isMacOS
+                // Disabled until https://github.com/bleonard252/just_audio_mpv/issues/3
+                // is fixed
+                //   || PlatformInfos.isLinux
+                ) &&
+                event.playsInBubble) {
               return OptionalSelectionContainerDisabled(
                 isEnabled: PlatformInfos.isDesktop,
                 child: AudioPlayerWidget(
@@ -205,12 +240,31 @@ class MessageContent extends StatelessWidget
                   threadRootId: inThread
                       ? event.threadRootId ?? event.eventId
                       : null,
+                  caption: caption,
                 ),
               );
             }
-            return OptionalSelectionContainerDisabled(
-              isEnabled: PlatformInfos.isDesktop,
-              child: MessageDownloadContent(event),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OptionalSelectionContainerDisabled(
+                  isEnabled: PlatformInfos.isDesktop,
+                  child: MessageDownloadContent(event),
+                ),
+                if (caption != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: caption,
+                  ),
+                Padding(
+                  padding: MessageContentStyle.endOfBubbleWidgetPadding,
+                  child: OptionalSelectionContainerDisabled(
+                    isEnabled: PlatformInfos.isDesktop,
+                    child: Text.rich(WidgetSpan(child: endOfBubbleWidget)),
+                  ),
+                ),
+              ],
             );
 
           case MessageTypes.Video:
@@ -333,6 +387,15 @@ class MessageContent extends StatelessWidget
                 style: event.getMessageTextStyle(context),
               );
             }
+            if (event.meeting case final meeting?) {
+              return AbsorbPointer(
+                absorbing: onTapPreview == null && onTapSelectMode != null,
+                child: MeetingContent(
+                  meeting: meeting,
+                  meetBaseUrl: videoCallBaseUrl,
+                ),
+              );
+            }
             final videoCallUrl = VideoCallHelper.extractUrl(
               event,
               videoCallBaseUrl,
@@ -423,6 +486,15 @@ class MessageContent extends StatelessWidget
               },
             );
         }
+      case final type when PollEventTypes.starts.contains(type):
+        return PollContent(
+          pollRef: PollRef(roomId: event.room.id, pollEventId: event.eventId),
+          sendState: pollSendStateOf(event.status),
+          textColor: textColor,
+          endOfBubbleWidget: endOfBubbleWidget,
+          removedNotice: _removedNotice(context),
+          onSelectMessage: _selectInsteadOfVote,
+        );
       default:
         return OptionalSelectionContainerDisabled(
           isEnabled: PlatformInfos.isDesktop,

@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/pages/chat/events/message_content.dart';
+import 'package:twake_chat/pages/translation/widgets/message_translation_frame.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
 import 'package:matrix/matrix.dart' hide Visibility;
 import 'message.dart';
 
@@ -28,6 +30,7 @@ class MessageContentBuilder extends ConsumerWidget
 
   /// True on the thread screen.
   final bool inThread;
+  final bool hasTimeBelow;
 
   const MessageContentBuilder({
     super.key,
@@ -38,6 +41,7 @@ class MessageContentBuilder extends ConsumerWidget
     this.selectMode = true,
     this.onRetryTextMessage,
     this.inThread = false,
+    this.hasTimeBelow = false,
   });
 
   @override
@@ -65,13 +69,40 @@ class MessageContentBuilder extends ConsumerWidget
         );
         final stepWidth = sizeMessageBubble?.totalMessageWidth;
         final isNeedAddNewLine = sizeMessageBubble?.isNeedAddNewLine ?? false;
+        final latestVersion = event.latestVersion(timeline);
+        final isMeeting = displayEvent.meeting != null;
         final isTextMessageError =
-            event.status.isError && event.messageType == MessageTypes.Text;
+            latestVersion.status.isError &&
+            latestVersion.messageType == MessageTypes.Text;
         final videoCallBaseUrl = ref.watch(
           loginHomeserverSummaryProvider.select(
             (summary) => summary?.videoCallBaseUrl,
           ),
         );
+        final timestamp = Padding(
+          padding: MessageStyle.paddingTimestamp,
+          child: MessageTime(
+            timelineOverlayMessage: timelineOverlay,
+            event: event,
+            showSeenIcon: event.isOwnMessage,
+            timeline: timeline,
+            room: event.room,
+            onRetryTextMessage: onRetryTextMessage,
+          ),
+        );
+        final content = MessageContent(
+          displayEvent,
+          inThread: inThread,
+          videoCallBaseUrl: videoCallBaseUrl,
+          textColor: textColor,
+          textWidth: stepWidth,
+          endOfBubbleWidget: timestamp,
+          onTapSelectMode: () => selectMode ? onSelect!(event) : null,
+          onTapPreview: !selectMode ? () {} : null,
+          ownMessage: event.isOwnMessage,
+          timeline: timeline,
+        );
+        final translatable = displayEvent.translatableMessage;
 
         return OptionalPadding(
           padding: const EdgeInsets.only(bottom: 8),
@@ -81,6 +112,7 @@ class MessageContentBuilder extends ConsumerWidget
                 isContainsTagName(event) ||
                     isContainsSpecialHTMLTag(event) ||
                     context.albumHasCaptionOrReply(event) ||
+                    isMeeting ||
                     VideoCallHelper.extractUrl(event, videoCallBaseUrl) != null
                 ? null
                 : stepWidth,
@@ -91,29 +123,15 @@ class MessageContentBuilder extends ConsumerWidget
                 OptionalStack(
                   isEnabled: timelineOverlay,
                   children: [
-                    MessageContent(
-                      displayEvent,
-                      inThread: inThread,
-                      videoCallBaseUrl: videoCallBaseUrl,
-                      textColor: textColor,
-                      textWidth: stepWidth,
-                      endOfBubbleWidget: Padding(
-                        padding: MessageStyle.paddingTimestamp,
-                        child: MessageTime(
-                          timelineOverlayMessage: timelineOverlay,
-                          event: event,
-                          showSeenIcon: event.isOwnMessage,
-                          timeline: timeline,
-                          room: event.room,
-                          onRetryTextMessage: onRetryTextMessage,
-                        ),
-                      ),
-                      onTapSelectMode: () =>
-                          selectMode ? onSelect!(event) : null,
-                      onTapPreview: !selectMode ? () {} : null,
-                      ownMessage: event.isOwnMessage,
-                      timeline: timeline,
-                    ),
+                    if (translatable.isTranslatable)
+                      MessageTranslationFrame(
+                        roomId: event.room.id,
+                        message: translatable,
+                        original: content,
+                        timestamp: timestamp,
+                      )
+                    else
+                      content,
                     PositionedDirectional(
                       end: 8,
                       bottom: 4.0,
@@ -135,8 +153,10 @@ class MessageContentBuilder extends ConsumerWidget
                     ),
                   ],
                 ),
-                if (!event.isReplyEventWithAudio() &&
+                if (!hasTimeBelow &&
+                    !event.isReplyEventWithAudio() &&
                     (isNeedAddNewLine ||
+                        isMeeting ||
                         isTextMessageError ||
                         isContainsTagName(event) ||
                         isContainsSpecialHTMLTag(event)))

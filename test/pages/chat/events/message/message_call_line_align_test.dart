@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/domain/drive/entities/drive_config.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
@@ -109,6 +111,11 @@ void main() {
     final room = newestFirst.first.room;
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [
+          driveConfigProvider.overrideWithValue(
+            const DriveConfig(ssoUrl: '', ssoClientId: ''),
+          ),
+        ],
         child: ThemeBuilder(
           builder: (context, themeMode, primaryColor) => MaterialApp(
             locale: const Locale('en'),

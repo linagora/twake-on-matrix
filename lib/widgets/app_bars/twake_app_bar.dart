@@ -1,4 +1,6 @@
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
+import 'package:twake_chat/widgets/twake_components/twake_header_account_button.dart';
+import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
@@ -24,6 +26,13 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool isDialog;
   final Widget? connectionStatusHeaderWidget;
 
+  /// After the title, such as a count.
+  final Widget? titleTrailing;
+
+  /// Set on the root tabs: the account avatar leads the bar, except on
+  /// desktop, where the rail has its own settings destination.
+  final VoidCallback? onOpenSettings;
+
   const TwakeAppBar({
     super.key,
     required this.title,
@@ -38,11 +47,19 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.enableLeftTitle = false,
     this.isDialog = false,
     this.connectionStatusHeaderWidget,
+    this.titleTrailing,
+    this.onOpenSettings,
   });
 
   @override
   Widget build(BuildContext context) {
     final isMobile = TwakeAppBarStyle.responsiveUtils.isMobile(context);
+    final openSettings = onOpenSettings;
+    final accountButton =
+        openSettings == null ||
+            TwakeAppBarStyle.responsiveUtils.isDesktop(context)
+        ? null
+        : TwakeHeaderAccountButton(onTap: openSettings);
     final appBar = AppBar(
       backgroundColor: isMobile
           ? LinagoraSysColors.material().onPrimary
@@ -50,8 +67,10 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
       toolbarHeight: TwakeAppBarStyle.toolbarHeight(context),
       centerTitle: centerTitle ?? isMobile,
       automaticallyImplyLeading: false,
-      leading: leading,
-      leadingWidth: leadingWidth,
+      leading: accountButton ?? leading,
+      leadingWidth: accountButton != null
+          ? TwakeHeaderStyle.accountAvatarLeadingWidth
+          : leadingWidth,
       title: isDialog || isMobile
           ? Column(
               children: [
@@ -59,9 +78,8 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   padding: centerTitle == true
                       ? EdgeInsets.zero
                       : ContactsAppbarStyle.titlePadding(context),
-                  child: Text(
-                    title,
-                    style: TwakeAppBarStyle.titleTextStyle(
+                  child: _title(
+                    TwakeAppBarStyle.titleTextStyle(
                       context,
                       isDialog: isDialog && !isMobile,
                     ),
@@ -80,9 +98,8 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        title,
-                        style: TwakeAppBarStyle.titleTextStyle(
+                      _title(
+                        TwakeAppBarStyle.titleTextStyle(
                           context,
                           isDialog: isDialog,
                         ),
@@ -120,6 +137,21 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
             children: capsuleActions,
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _title(TextStyle? style) {
+    final trailing = titleTrailing;
+    if (trailing == null) return Text(title, style: style);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: TwakeAppBarStyle.titleTrailingSpacing,
+      children: [
+        Flexible(
+          child: Text(title, overflow: TextOverflow.ellipsis, style: style),
+        ),
+        trailing,
       ],
     );
   }

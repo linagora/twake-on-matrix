@@ -153,6 +153,87 @@ void main() {
     });
   });
 
+  group('removeMember', () {
+    void stubPowerLevel(String id, int level, {bool hasState = true}) {
+      when(room.getPowerLevelByUserId(id)).thenReturn(PowerLevel(level));
+      when(room.getState(EventTypes.RoomPowerLevels)).thenReturn(
+        hasState
+            ? StrippedStateEvent(
+                type: EventTypes.RoomPowerLevels,
+                content: {
+                  'users': {id: level},
+                },
+                senderId: bob,
+                stateKey: '',
+              )
+            : null,
+      );
+    }
+
+    test('removeMember_whenAdmin_demotesToMemberThenBans', () async {
+      // Arrange
+      stubPowerLevel(alice, 80);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyInOrder([room.setPower(alice, 10), room.ban(alice)]);
+    });
+
+    test('removeMember_whenMember_bansWithoutDemoting', () async {
+      // Arrange
+      stubPowerLevel(alice, 10);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyNever(room.setPower(any, any));
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenNoPowerLevelsState_bansWithoutDemoting', () async {
+      // Arrange
+      stubPowerLevel(alice, 80, hasState: false);
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verifyNever(room.setPower(any, any));
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenDemotionFails_stillBans', () async {
+      // Arrange
+      stubPowerLevel(alice, 80);
+      when(room.setPower(any, any)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act
+      await datasource.removeMember(roomId: roomId, userId: alice);
+
+      // Assert
+      verify(room.ban(alice)).called(1);
+    });
+
+    test('removeMember_whenBanForbidden_throwsPermissionDenied', () async {
+      // Arrange
+      stubPowerLevel(alice, 10);
+      when(room.ban(alice)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.removeMember(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersPermissionDeniedException>()),
+      );
+    });
+  });
+
   group('canBan', () {
     test('canBan_always_readsTheMemberPermission', () {
       // Arrange
@@ -172,6 +253,108 @@ void main() {
 
       // Assert
       verify(room.unban(alice)).called(1);
+    });
+  });
+
+  group('transferOwnership', () {
+    void stubPowerLevels(Map<String, Object?>? content) {
+      when(room.client).thenReturn(client);
+      when(client.userID).thenReturn(bob);
+      when(room.ownPowerLevel).thenReturn(PowerLevel(100));
+      when(room.getState(EventTypes.RoomPowerLevels)).thenReturn(
+        content == null
+            ? null
+            : StrippedStateEvent(
+                type: EventTypes.RoomPowerLevels,
+                content: content,
+                senderId: bob,
+                stateKey: '',
+              ),
+      );
+      when(
+        client.setRoomStateWithKey(any, any, any, any),
+      ).thenAnswer((_) async => r'$event');
+    }
+
+    test(
+      'transferOwnership_always_swapsLevelsInOneEventAndKeepsTheRest',
+      () async {
+        // Arrange
+        stubPowerLevels({
+          'users_default': 10,
+          'ban': 50,
+          'users': {bob: 100, '@carol:example.com': 50},
+        });
+
+        // Act
+        await datasource.transferOwnership(roomId: roomId, userId: alice);
+
+        // Assert
+        verify(
+          client.setRoomStateWithKey(roomId, EventTypes.RoomPowerLevels, '', {
+            'users_default': 10,
+            'ban': 50,
+            'users': {bob: 10, '@carol:example.com': 50, alice: 100},
+          }),
+        ).called(1);
+      },
+    );
+
+    test('transferOwnership_whenNoPowerLevels_throwsWithoutWriting', () async {
+      // Arrange
+      stubPowerLevels(null);
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersFailedException>()),
+      );
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
+
+    test('transferOwnership_toOneself_throwsWithoutWriting', () async {
+      // Arrange
+      stubPowerLevels({
+        'users': {bob: 100},
+      });
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: bob),
+        throwsA(isA<RoomMembersFailedException>()),
+      );
+      verifyNever(client.setRoomStateWithKey(any, any, any, any));
+    });
+
+    test(
+      'transferOwnership_whenUsersIsMalformed_throwsWithoutWriting',
+      () async {
+        // Arrange
+        stubPowerLevels({'users': 'not a map'});
+
+        // Act & Assert
+        await expectLater(
+          datasource.transferOwnership(roomId: roomId, userId: alice),
+          throwsA(isA<RoomMembersFailedException>()),
+        );
+        verifyNever(client.setRoomStateWithKey(any, any, any, any));
+      },
+    );
+
+    test('transferOwnership_whenForbidden_throwsPermissionDenied', () async {
+      // Arrange
+      stubPowerLevels({
+        'users': {bob: 100},
+      });
+      when(client.setRoomStateWithKey(any, any, any, any)).thenThrow(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+
+      // Act & Assert
+      await expectLater(
+        datasource.transferOwnership(roomId: roomId, userId: alice),
+        throwsA(isA<RoomMembersPermissionDeniedException>()),
+      );
     });
   });
 

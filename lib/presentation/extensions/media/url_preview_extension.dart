@@ -6,6 +6,7 @@ extension UrlPreviewExtension on UrlPreview {
     return UrlPreviewPresentation(
       description: description,
       title: titlePreview,
+      siteName: siteName,
       imageUri: imageUri,
       imageHeight: imageHeight,
       imageWidth: imageWidth,

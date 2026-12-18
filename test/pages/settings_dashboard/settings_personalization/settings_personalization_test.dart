@@ -13,6 +13,7 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../utils/option_card_semantics.dart';
+import '../../../providers/fake_active_account.dart';
 
 ValueKey<String> _card(String stepId, String choice) =>
     ValueKey<String>('option-$stepId-$choice');
@@ -100,6 +101,13 @@ const _allSections = [
     storeKey: SettingKeys.bubbleAlign,
     sideBySide: false,
   ),
+  _Section(
+    'text-size',
+    ['small', 'medium', 'large'],
+    storeKey: SettingKeys.textSize,
+    sideBySide: false,
+    byDefault: 'medium',
+  ),
 ];
 
 /// The options of a wide screen: no search bar, its search stays in the
@@ -125,7 +133,10 @@ Future<ProviderContainer> _pump(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer.test(retry: (_, _) => null);
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: activeAccountOverrides(null),
+  );
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
@@ -179,6 +190,7 @@ String _current(ProviderContainer container, String id) {
     'composer' => preferences.composerStyle.name,
     'align' => preferences.bubbleAlign.name,
     'search-bar' => preferences.searchStyle.name,
+    'text-size' => preferences.textSize.name,
     _ => throw ArgumentError(id),
   };
 }

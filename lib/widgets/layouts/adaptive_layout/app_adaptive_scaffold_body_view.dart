@@ -216,6 +216,7 @@ class _ColumnPageView extends ConsumerWidget {
           navigatorBarType: AdaptiveDestinationEnum.contacts,
           navigatorBarWidget: ContactsTab(
             bottomNavigationBar: _bottomNavigationBarBuilder(context),
+            onOpenSettings: onOpenSettings,
           ),
         ),
         ChatList(
@@ -243,6 +244,7 @@ class _ColumnPageView extends ConsumerWidget {
             navigatorBarType: AdaptiveDestinationEnum.activity,
             navigatorBarWidget: ActivityPage(
               bottomNavigationBar: _bottomNavigationBarBuilder(context),
+              onOpenSettings: onOpenSettings,
             ),
           ),
         _triggerPageViewBuilder(

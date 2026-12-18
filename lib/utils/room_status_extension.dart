@@ -127,6 +127,17 @@ extension RoomStatusExtension on Room {
     ...?receiptState.mainThread?.otherUsers.entries,
   ];
 
+  String get othersReceiptsKey => _receipts
+      .map((receipt) {
+        final member = getState(EventTypes.RoomMember, receipt.key)?.content;
+        return '${receipt.key} ${receipt.value.eventId} '
+            '${member?['membership']} ${member?['avatar_url']} '
+            '${member?['displayname']}';
+      })
+      .join('\n');
+
+  int get memberStateCount => states[EventTypes.RoomMember]?.length ?? 0;
+
   /// Other users whose read receipt is on [eventId] or on a newer event.
   /// [eventIds] is ordered newest first; when it doesn't contain [eventId],
   /// only receipts on [eventId] itself count.

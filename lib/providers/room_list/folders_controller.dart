@@ -6,6 +6,7 @@ import 'package:twake_chat/domain/exception/spaces/folder_exception.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/domain/spaces/room_list_filter.dart';
+import 'package:twake_chat/domain/spaces/usecases/get_room_list_entries_usecase.provider.dart';
 import 'package:twake_chat/domain/spaces/usecases/save_folders_usecase.provider.dart';
 import 'package:twake_chat/domain/spaces/usecases/watch_folders_usecase.provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
@@ -56,8 +57,9 @@ class FoldersController extends _$FoldersController {
       );
     });
     // Once no entry holds a tag any more, the name is free again.
-    ref.listen(roomListEntriesProvider, (_, entries) {
-      final held = entries.expand((entry) => entry.folders).toSet();
+    ref.listen(roomListEntriesProvider, (_, _) {
+      if (state.leavingTags.isEmpty) return;
+      final held = _entriesWithDeleted.expand((entry) => entry.folders).toSet();
       final leaving = state.leavingTags.intersection(held);
       if (leaving.length != state.leavingTags.length) {
         state = state.copyWith(leavingTags: leaving);
@@ -75,6 +77,9 @@ class FoldersController extends _$FoldersController {
         .toSet()
         .difference(state.leavingTags),
   );
+
+  List<RoomListEntry> get _entriesWithDeleted =>
+      ref.read(getRoomListEntriesUseCaseProvider).execute(includeDeleted: true);
 
   /// One save at a time, so two drags reach the server in their order.
   Future<void> _pendingSave = Future.value();
@@ -140,7 +145,7 @@ class FoldersController extends _$FoldersController {
       changes: switch (removed) {
         BuiltinFolderEntry() => const [],
         UserFolder(:final name) => [
-          for (final entry in ref.read(roomListEntriesProvider))
+          for (final entry in _entriesWithDeleted)
             if (entry.folders.contains(name))
               FolderTagChange(roomId: entry.id, folderName: name, isIn: false),
         ],
@@ -186,6 +191,7 @@ class FoldersController extends _$FoldersController {
       previous: previous,
       picked: picked,
       chats: chats,
+      unlisted: _entriesWithDeleted,
     );
     final views = ref.read(roomListFilterControllerProvider.notifier);
     final isSelected =

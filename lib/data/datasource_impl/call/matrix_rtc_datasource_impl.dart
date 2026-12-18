@@ -4,52 +4,70 @@ import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart' hide CallParticipant;
 import 'package:twake_chat/data/datasource/call/matrix_rtc_datasource.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_membership_extender.dart';
+import 'package:twake_chat/data/datasource_impl/call/call_people.dart';
 import 'package:twake_chat/data/datasource_impl/call/call_ring_tracker.dart';
 import 'package:twake_chat/data/datasource_impl/call/matrix_rtc_media_keys.dart';
 import 'package:twake_chat/data/datasource_impl/call/outgoing_calls.dart';
 import 'package:twake_chat/data/model/call/call_member_content.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/data/model/call/sfu_token_request.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/call/call_media_key.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 /// The own membership event of a call: its room and its state key.
 typedef _Slot = ({String roomId, String stateKey});
 
-/// An underride push rule that rings for a call notification (MSC4075).
-class _RingPushRule {
-  _RingPushRule(this.id, String type, String typeKey)
+/// An underride push rule for a call notification (MSC4075): the ring rings,
+/// a call started without ringing notifies like a message.
+class _CallPushRule {
+  _CallPushRule(this.id, String type, String typeKey, String value)
     : conditions = [
         PushCondition(kind: 'event_match', key: 'type', pattern: type),
         PushCondition(
           kind: 'event_match',
           key: 'content.$typeKey',
-          pattern: 'ring',
+          pattern: value,
         ),
+      ],
+      actions = [
+        'notify',
+        {'set_tweak': 'sound', 'value': value == 'ring' ? 'ring' : 'default'},
       ];
-
-  static const actions = [
-    'notify',
-    {'set_tweak': 'sound', 'value': 'ring'},
-  ];
 
   final String id;
   final List<PushCondition> conditions;
+  final List<Object?> actions;
 }
 
-final _ringPushRules = [
-  _RingPushRule(
+final _callPushRules = [
+  _CallPushRule(
     'app.twake.chat.call_ring',
     RtcNotificationContent.eventType,
     'notification_type',
+    'ring',
   ),
-  _RingPushRule(
+  _CallPushRule(
     'app.twake.chat.call_ring_legacy',
     CallEventTypes.callNotify,
     'notify_type',
+    'ring',
+  ),
+  _CallPushRule(
+    'app.twake.chat.call_quiet',
+    RtcNotificationContent.eventType,
+    'notification_type',
+    'notification',
+  ),
+  _CallPushRule(
+    'app.twake.chat.call_quiet_legacy',
+    CallEventTypes.callNotify,
+    'notify_type',
+    'notify',
   ),
 ];
 
@@ -67,8 +85,10 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
 
   final Client? _maybeClient;
   String? _delayId;
+  String? _joinedRoomId;
   Future<void> Function()? _resendMembership;
   Future<void>? _restarting;
+  final _leaving = <String, Future<void>>{};
   var _session = 0;
   Timer? _restartTimer;
   CallMembershipExtender? _extender;
@@ -106,12 +126,23 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
   );
 
   @override
+  Future<void> waitForRooms() async {
+    await _maybeClient?.roomsLoading?.then((_) {}, onError: (_) {});
+    try {
+      await _maybeClient?.accountDataLoading;
+    } catch (error) {
+      throw CallAccountDataNotLoadedException(cause: error);
+    }
+  }
+
+  @override
   CallRoomInfo getRoomInfo(CallRoom call) {
     final room = _room(call);
     return CallRoomInfo(
       isEncrypted: room.encrypted,
       isDirect: room.isDirectChat,
       canJoin: room.canChangeStateEvent(memberEventType),
+      isVoiceRoom: room.isVoiceRoom,
     );
   }
 
@@ -170,8 +201,11 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     }
     final slot = _ownSlot(room);
     final device = _device;
+    _joinedRoomId = join.room.id;
     // A ring of an earlier call that left no line must not end this one.
     _outgoing.forget(join.room);
+    // A leave already sent may land after this membership otherwise.
+    await _leaving[join.room.id];
     await _scheduleDelayedLeave(slot);
     final String eventId;
     try {
@@ -230,17 +264,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
       return;
     }
     if (session != _session) {
-      unawaited(
-        _client
-            .manageDelayedEvent(delayId, DelayedEventAction.cancel)
-            .catchError(
-              (Object error, StackTrace stackTrace) => Logs().w(
-                'MatrixRtcDatasource: delayed leave not cancelled',
-                error,
-                stackTrace,
-              ),
-            ),
-      );
+      unawaited(_cancelDelayedLeave(delayId));
       return;
     }
     _delayId = delayId;
@@ -251,6 +275,18 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
         slot,
       ).whenComplete(() => _restarting = null);
     });
+  }
+
+  Future<void> _cancelDelayedLeave(String delayId) async {
+    try {
+      await _client.manageDelayedEvent(delayId, DelayedEventAction.cancel);
+    } on Exception catch (error, stackTrace) {
+      Logs().w(
+        'MatrixRtcDatasource: delayed leave not cancelled',
+        error,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _restartDelayedLeave(_Slot slot) async {
@@ -283,6 +319,7 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     _extender = null;
     _restartTimer?.cancel();
     _restartTimer = null;
+    _joinedRoomId = null;
     final delayId = _delayId;
     _delayId = null;
     return (delayId: delayId, extended: extended);
@@ -296,31 +333,52 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     final restarting = _restarting;
     await extended;
     await restarting;
+    // A call joined since in this room has the same state key.
+    if (_joinedRoomId == call.id) {
+      if (delayId != null) await _cancelDelayedLeave(delayId);
+      return;
+    }
     if (delayId != null) {
       try {
-        await _client.manageDelayedEvent(delayId, DelayedEventAction.send);
+        await _sendingLeave(
+          call,
+          _client.manageDelayedEvent(delayId, DelayedEventAction.send),
+        );
         return;
       } on Exception catch (error, stackTrace) {
         Logs().w('MatrixRtcDatasource: delayed leave', error, stackTrace);
       }
     }
+    if (_joinedRoomId == call.id) return;
     final room = _room(call);
     try {
-      await _write(_ownSlot(room), {});
+      await _sendingLeave(call, _write(_ownSlot(room), {}));
     } on Exception catch (error) {
       throw CallMembershipFailedException(cause: error);
     }
   }
 
-  @override
-  bool hasOtherMembers(CallRoom call) {
-    final members = _room(call).states[memberEventType]?.values ?? const [];
-    return members.any(
-      (member) =>
-          !(member.senderId == _client.userID &&
-              member.content['device_id'] == _client.deviceID) &&
-          CallRingTracker.isLiveMembership(member),
+  Future<T> _sendingLeave<T>(CallRoom call, Future<T> request) {
+    final leaving = _leaving[call.id] = request.then<void>(
+      (_) {},
+      onError: (_) {},
     );
+    leaving.whenComplete(() {
+      if (_leaving[call.id] == leaving) _leaving.remove(call.id);
+    }).ignore();
+    return request;
+  }
+
+  @override
+  bool hasOtherMembers(CallRoom call) =>
+      CallPeople(_client, _room(call)).othersIn().isNotEmpty;
+
+  @override
+  Stream<List<CallPerson>> watchPeople(CallRoom call) {
+    final client = _maybeClient;
+    final room = client?.getRoomById(call.id);
+    if (client == null || room == null) return const Stream.empty();
+    return CallPeople(client, room).watch();
   }
 
   /// DECISION.md D21: the whole room rings, direct chats and groups alike.
@@ -339,24 +397,46 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
     );
     _answerWatch ??= _client.onSync.stream.listen((_) => _watchAnswers());
     late final String ringId;
-    // The slot of the room, as the web client sends it.
     await _logged('ring not sent', () async {
-      ringId = await _send(join.room, RtcNotificationContent.eventType, {
-        'slot_id': 'm.call#ROOM',
-        'notification_type': 'ring',
-        'sender_ts': sentAt.millisecondsSinceEpoch,
-        'lifetime': CallRingTracker.defaultLifetime.inMilliseconds,
-        'm.mentions': <String, Object?>{},
-        'm.relates_to': {
-          'rel_type': 'm.reference',
-          'event_id': membershipEventId,
-        },
-        'm.call.intent': join.isVideo ? 'video' : 'audio',
-      });
+      ringId = await _sendNotification(
+        join,
+        type: 'ring',
+        membershipEventId: membershipEventId,
+        sentAt: sentAt,
+      );
     }, onError: () => _outgoing.dropRing(join.room, outgoing));
     // The caller hung up while the ring was being sent.
     await _publishLine(join.room, _outgoing.rang(outgoing, ringId));
   }
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) => _logged(
+    'call notification not sent',
+    () => _sendNotification(
+      join,
+      type: 'notification',
+      membershipEventId: membershipEventId,
+      sentAt: DateTime.now(),
+    ),
+  );
+
+  Future<String> _sendNotification(
+    CallJoin join, {
+    required String type,
+    required String membershipEventId,
+    required DateTime sentAt,
+  }) => _send(join.room, RtcNotificationContent.eventType, {
+    'slot_id': 'm.call#ROOM',
+    'notification_type': type,
+    'sender_ts': sentAt.millisecondsSinceEpoch,
+    'lifetime': CallRingTracker.defaultLifetime.inMilliseconds,
+    'm.mentions': <String, Object?>{},
+    'm.relates_to': {'rel_type': 'm.reference', 'event_id': membershipEventId},
+    'm.call.intent': join.isVideo ? 'video' : 'audio',
+  });
 
   void _watchAnswers() {
     final now = DateTime.now();
@@ -425,13 +505,20 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
 
   @override
   Future<void> declineRing(CallRing ring) async {
-    await _send(ring.room, CallEventTypes.callDecline, {
-      'm.relates_to': {'rel_type': 'm.reference', 'event_id': ring.eventId},
-    });
+    await _send(
+      ring.room,
+      CallEventTypes.callDecline,
+      declineContentOf(ring.eventId),
+    );
     for (final tracker in _trackers) {
       tracker.dismiss(ring.eventId);
     }
   }
+
+  /// The decline (MSC4310) of the ring [ringId].
+  static Map<String, Object?> declineContentOf(String ringId) => {
+    'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
+  };
 
   /// In the clear, as `Room.sendEvent` would encrypt it: the push gateway and
   /// the other devices read a ring without the keys of the room.
@@ -489,13 +576,13 @@ class MatrixRtcDatasourceImpl implements MatrixRtcDatasource {
         final rules = client.globalPushRules;
         if (rules == null) return;
         final underride = rules.underride ?? const [];
-        for (final rule in _ringPushRules) {
+        for (final rule in _callPushRules) {
           // Only when absent: a rule that differs is left to its owner.
           if (underride.any((r) => r.ruleId == rule.id)) continue;
           await client.setPushRule(
             PushRuleKind.underride,
             rule.id,
-            _RingPushRule.actions,
+            rule.actions,
             conditions: rule.conditions,
           );
         }

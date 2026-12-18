@@ -2,30 +2,22 @@ import 'dart:async';
 
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:dartz/dartz.dart' hide State;
-import 'package:twake_chat/app_state/failure.dart';
-import 'package:twake_chat/app_state/success.dart';
-import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/app_state/room/update_group_chat_failure.dart';
-import 'package:twake_chat/domain/app_state/room/update_group_chat_success.dart';
-import 'package:twake_chat/domain/app_state/room/upload_content_state.dart';
-import 'package:twake_chat/domain/app_state/validator/verify_name_view_state.dart';
-import 'package:twake_chat/domain/model/extensions/validator_failure_extension.dart';
-import 'package:twake_chat/domain/model/verification/empty_name_validator.dart';
-import 'package:twake_chat/domain/model/verification/name_with_space_only_validator.dart';
-import 'package:twake_chat/domain/usecase/room/update_group_chat_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/upload_content_for_web_interactor.dart';
-import 'package:twake_chat/domain/usecase/room/upload_content_interactor.dart';
-import 'package:twake_chat/domain/usecase/verify_name_interactor.dart';
+import 'package:twake_chat/domain/group_info/entities/group_info_changes.dart';
+import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
+import 'package:twake_chat/domain/profile/exceptions/profile_exception.dart';
 import 'package:twake_chat/domain/room_access/exceptions/room_access_exception.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles/assign_roles.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_context_menu_actions.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_edit_controller.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_view_style.dart';
 import 'package:twake_chat/pages/chat_details/exceptions/exceptions.dart';
 import 'package:twake_chat/pages/chat_details/removed/removed.dart';
 import 'package:twake_chat/pages/chat_details/room_access/room_access_controller.dart';
 import 'package:twake_chat/pages/chat_details/room_access/room_access_draft.dart';
+import 'package:twake_chat/presentation/extensions/settings/avatar_upload_extension.dart';
 import 'package:twake_chat/presentation/mixins/common_media_picker_mixin.dart';
 import 'package:twake_chat/presentation/mixins/leave_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/pick_avatar_mixin.dart';
@@ -36,7 +28,6 @@ import 'package:twake_chat/utils/extension/value_notifier_extension.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_mixin.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
@@ -55,28 +46,17 @@ class ChatDetailsEdit extends ConsumerStatefulWidget {
   const ChatDetailsEdit({super.key, required this.roomId});
 
   @override
-  ChatDetailsEditController createState() => ChatDetailsEditController();
+  ChatDetailsEditScreenState createState() => ChatDetailsEditScreenState();
 }
 
-class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
+class ChatDetailsEditScreenState extends ConsumerState<ChatDetailsEdit>
     with
         PopupMenuWidgetMixin,
         CommonMediaPickerMixin,
         SingleImagePickerMixin,
         LeaveChatMixin,
         PickAvatarMixin {
-  final updateGroupChatInteractor = getIt.get<UpdateGroupChatInteractor>();
-
-  final uploadContentInteractor = getIt.get<UploadContentInteractor>();
-  final uploadContentWebInteractor = getIt
-      .get<UploadContentInBytesInteractor>();
-  final verifyNameInteractor = getIt.get<VerifyNameInteractor>();
-
   Room? room;
-
-  static const Duration _delayedUpdateAvatarDuration = Duration(
-    milliseconds: 500,
-  );
 
   final groupNameTextEditingController = TextEditingController();
   final groupNameEmptyNotifier = ValueNotifier<bool>(false);
@@ -92,10 +72,10 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
 
   final isEditedGroupInfoNotifier = ValueNotifier<bool>(false);
   final isValidGroupNameNotifier = ValueNotifier<bool>(true);
-  final isRoomEnabledEncryptionNotifier = ValueNotifier<bool>(false);
   final roomAccessDraftNotifier = ValueNotifier(const RoomAccessDraft());
 
-  Client get client => ref.read(matrixClientProvider);
+  ChatDetailsEditController get _controller =>
+      ref.read(chatDetailsEditControllerProvider(widget.roomId).notifier);
 
   bool _isDeleteAvatar = false;
 
@@ -110,8 +90,6 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
 
   bool get _enableDeleteAvatarButton =>
       (room?.avatar != null || _isEditAvatar) && !_isDeleteAvatar;
-
-  bool get isSupportChat => room?.id == Matrix.of(context).supportChatRoomId;
 
   void onBack() {
     Navigator.of(context).pop();
@@ -242,124 +220,57 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
     }
   }
 
-  void _setAvatarInStream() {
-    if (avatarAssetEntity != null) {
-      uploadContentInteractor
-          .execute(matrixClient: client, entity: avatarAssetEntity!)
-          .listen(
-            (event) => _handleUploadAvatarOnData(context, event),
-            onDone: () {
-              Logs().d('ChatDetailsEdit::_setAvatarInStream() - done');
-            },
-            onError: (error) {
-              Logs().e('ChatDetailsEdit::_setAvatarInStream() - error: $error');
-              TwakeSnackBar.show(
-                context,
-                L10n.of(context)!.oopsSomethingWentWrong,
-              );
-            },
-          );
-    } else {
-      _updateGroupInfo(
-        displayName: groupNameTextEditingController.text,
-        description: descriptionTextEditingController.text,
-      );
-    }
-  }
-
-  void _handleUploadAvatarOnData(
-    BuildContext context,
-    Either<Failure, Success> event,
-  ) {
-    Logs().d('ChatDetailsEdit::_handleUploadAvatarOnData()');
-    event.fold(
-      (failure) {
-        Logs().e(
-          'ChatDetailsEdit::_handleUploadAvatarOnData() - failure: $failure',
-        );
-      },
-      (success) {
-        Logs().d(
-          'ChatDetailsEdit::_handleUploadAvatarOnData() - success: $success',
-        );
-        if (success is UploadContentSuccess) {
-          _updateGroupInfo(
-            avatarUr: success.uri,
-            displayName: groupNameTextEditingController.text,
-            description: descriptionTextEditingController.text,
-          );
-        }
-      },
-    );
-  }
-
-  void _setAvatarInBytes() {
-    if (avatarFilePicker != null) {
-      uploadContentWebInteractor
-          .execute(matrixClient: client, matrixFile: avatarFilePicker!)
-          .listen(
-            (event) => _handleUploadAvatarOnData(context, event),
-            onDone: () {
-              Logs().d('ChatDetailsEdit::_setAvatarInBytes() - done');
-            },
-            onError: (error) {
-              Logs().e('ChatDetailsEdit::_setAvatarInBytes() - error: $error');
-              TwakeSnackBar.show(
-                context,
-                L10n.of(context)!.oopsSomethingWentWrong,
-              );
-            },
-          );
-    } else {
-      _updateGroupInfo(
-        displayName: groupNameTextEditingController.text,
-        description: descriptionTextEditingController.text,
-      );
-    }
-  }
-
-  void _updateGroupInfo({
-    Uri? avatarUr,
-    String? displayName,
-    String? description,
-  }) {
-    if (room == null) return;
-    updateGroupChatInteractor
-        .execute(
-          client: client,
-          room: room!,
-          avatarUrl: avatarUr,
-          displayName: displayName,
-          description: description,
-          isDeleteAvatar: _isDeleteAvatar,
-        )
-        .listen(
-          (event) {
-            _handleUpdateGroupInfoOnEvents(context, event);
-          },
-          onDone: _handleUpdateGroupInfoOnDone,
-          onError: (error) {
-            Logs().e('ChatDetailsEdit::_uploadGroupInfo() - error: $error');
-          },
-        );
-  }
-
-  void handleSaveAction(BuildContext context) async {
+  Future<void> handleSaveAction(BuildContext context) async {
     if (groupNameFocusNode.hasFocus) groupNameFocusNode.unfocus();
     if (descriptionFocusNode.hasFocus) descriptionFocusNode.unfocus();
     TwakeDialog.showLoadingDialog(context);
     try {
       await _saveRoomAccess();
-    } catch (_) {
+      if (!mounted) return;
+      await _saveGroupInfo();
+    } finally {
       if (mounted) TwakeDialog.hideLoadingDialog(context);
-      rethrow;
     }
-    if (!mounted) return;
-    if (PlatformInfos.isMobile) {
-      _setAvatarInStream();
-    } else {
-      _setAvatarInBytes();
+  }
+
+  Future<void> _saveGroupInfo() async {
+    try {
+      await _controller.save(
+        GroupInfoChanges(
+          avatar: await _avatarChange(),
+          name: _isEditGroupName ? groupNameTextEditingController.text : null,
+          topic: _isEditDescription
+              ? descriptionTextEditingController.text
+              : null,
+        ),
+      );
+      if (!mounted) return;
+      _isDeleteAvatar = false;
+      _clearImageInMemory();
+      isEditedGroupInfoNotifier.value = false;
+    } on GroupInfoException catch (e) {
+      if (!mounted) return;
+      TwakeSnackBar.show(context, e.toLocalizedString(context));
+    } on ProfileException {
+      if (mounted) {
+        TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      }
     }
+  }
+
+  Future<GroupAvatarChange?> _avatarChange() async {
+    if (_isDeleteAvatar) return const GroupAvatarChange.remove();
+    if (avatarFilePicker case final file?) {
+      return GroupAvatarChange.set(
+        AvatarUpload.fromBytes(
+          bytes: file.bytes,
+          name: file.name,
+          mimeType: file.mimeType,
+        ),
+      );
+    }
+    final upload = await avatarAssetEntity?.toAvatarUpload();
+    return upload == null ? null : GroupAvatarChange.set(upload);
   }
 
   Future<void> _saveRoomAccess() async {
@@ -381,102 +292,14 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
     }
   }
 
-  void _handleUpdateGroupInfoOnEvents(
-    BuildContext context,
-    Either<Failure, Success> event,
-  ) {
-    Logs().d('ChatDetailsEdit::_handleUpdateGroupInfoOnEvents()');
-    event.fold(
-      (failure) {
-        if (failure is UpdateGroupDisplayNameFailure) {
-          Logs().e(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateGroupDisplayNameFailure - ${failure.exception}',
-          );
-          TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
-        } else if (failure is UpdateGroupAvatarFailure) {
-          Logs().e(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateGroupAvatarFailure - ${failure.exception}',
-          );
-          TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
-        } else if (failure is UpdateGroupDescriptionFailure) {
-          Logs().e(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateGroupDescriptionFailure - ${failure.exception}',
-          );
-          TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
-        } else if (failure is UpdateGroupNameIsEmptyFailure) {
-          TwakeSnackBar.show(context, L10n.of(context)!.groupNameCannotBeEmpty);
-        } else if (failure is UpdateGroupChatFailure) {
-          TwakeSnackBar.show(
-            context,
-            failure.exception.toLocalizedString(context),
-          );
-        } else {
-          Logs().e(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - failure: UNKNOWN',
-          );
-        }
-      },
-      (success) async {
-        if (success is UpdateAvatarGroupChatSuccess) {
-          Logs().d(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateAvatarGroupChatSuccess',
-          );
-          _handleSaveIconOnUpdateSuccess();
-          await Future.delayed(_delayedUpdateAvatarDuration);
-          if (!mounted) return;
-          room = client.getRoomById(widget.roomId);
-          _isDeleteAvatar = false;
-          avatarFilePicker = null;
-          avatarAssetEntity = null;
-        } else if (success is UpdateDisplayNameGroupChatSuccess) {
-          Logs().d(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateDisplayNameGroupChatSuccess',
-          );
-          _handleSaveIconOnUpdateSuccess();
-        } else if (success is UpdateDescriptionGroupChatSuccess) {
-          Logs().d(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - UpdateDescriptionGroupChatSuccess',
-          );
-          _handleSaveIconOnUpdateSuccess();
-        } else {
-          Logs().d(
-            'ChatDetailsEdit::_handleUpdateGroupInfoOnEvents() - success: $success',
-          );
-        }
-      },
-    );
-  }
-
-  void _handleSaveIconOnUpdateSuccess() {
-    if (isEditedGroupInfoNotifier.value) {
-      isEditedGroupInfoNotifier.toggle();
-    }
-  }
-
-  void _handleUpdateGroupInfoOnDone() {
-    Logs().d('ChatDetailsEdit::_handleUpdateGroupInfoOnDone()');
-    TwakeDialog.hideLoadingDialog(context);
-  }
-
   void _clearImageInMemory() {
     avatarFilePicker = null;
     avatarAssetEntity = null;
   }
 
   String? getErrorMessage(String content) {
-    if (content == room?.name) {
-      return null;
-    }
-    final result = verifyNameInteractor.execute(content, [
-      EmptyNameValidator(),
-      NameWithSpaceOnlyValidator(),
-    ]);
-
-    return result.fold(
-      (failure) =>
-          failure is VerifyNameFailure ? failure.getMessage(context) : null,
-      (success) => null,
-    );
+    if (content == room?.name || content.trim().isNotEmpty) return null;
+    return L10n.of(context)!.thisFieldCannotBeBlank;
   }
 
   void enableEncryption(_) async {
@@ -500,11 +323,9 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
     if (consent != OkCancelResult.ok) return;
     // The room may have become public while the dialog was open.
     if (!mounted || _blocksEncryptionNow()) return;
-    final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () => room!.enableEncryption(),
+    await TwakeDialog.showFutureLoadingDialogFullScreen(
+      future: _controller.enableEncryption,
     );
-    if (!mounted) return;
-    isRoomEnabledEncryptionNotifier.value = result.error == null;
   }
 
   bool _blocksEncryptionNow() =>
@@ -565,7 +386,6 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
     isEditedGroupInfoNotifier.dispose();
     descriptionFocusNode.dispose();
     groupNameFocusNode.dispose();
-    isRoomEnabledEncryptionNotifier.dispose();
     roomAccessDraftNotifier.dispose();
     isValidGroupNameNotifier.dispose();
     groupNameEmptyNotifier.dispose();
@@ -609,8 +429,7 @@ class ChatDetailsEditController extends ConsumerState<ChatDetailsEdit>
 
   @override
   void initState() {
-    room = client.getRoomById(widget.roomId);
-    isRoomEnabledEncryptionNotifier.value = room?.encrypted ?? false;
+    room = ref.read(matrixClientProvider).getRoomById(widget.roomId);
     _setupGroupNameTextEditingController();
     _setupDescriptionTextEditingController();
     listenToPickAvatarUIState(context);

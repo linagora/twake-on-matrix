@@ -42,6 +42,11 @@ import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
+import 'package:twake_chat/pages/call/incoming/incoming_call_screen.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
@@ -218,6 +223,12 @@ class BackgroundPush {
     // runs again on the next launch.
     if (context == null || !context.mounted) return;
     final l10n = L10n.of(context)!;
+    final call = _isActiveClient(targetClient)
+        ? ProviderScope.containerOf(
+            context,
+            listen: false,
+          ).read(callControllerProvider.notifier)
+        : null;
     await showOkAlertDialog(
       context: context,
       title: l10n.deviceIdentityRenewTitle,
@@ -231,6 +242,7 @@ class BackgroundPush {
     } catch (e, s) {
       Logs().w('[Push] Unable to prepare the session renewal', e, s);
     }
+    await call?.leaveAndWait();
     await logoutAndCleanUp(
       targetClient,
       twakeSupported: _matrixState?.twakeSupported ?? false,
@@ -825,6 +837,25 @@ class BackgroundPush {
     );
     final outcome = await _switchAccount(payload.receiverId);
     if (outcome is NotificationAccountFailed) return;
+    final call = CallRingNotification.ringOf(response?.payload)?.ring;
+    if (call != null && call.expiresAt.isAfter(DateTime.now())) {
+      final isAnswered =
+          response?.actionId == CallRingNotification.answerAction;
+      // A closed app gets the full-screen intent twice: as it opens, then
+      // from its launch details.
+      if (_openedRingId == call.eventId) {
+        if (isAnswered) _answerShownRing(call.eventId);
+        return;
+      }
+      _openedRingId = call.eventId;
+      final navigator = await _navigatorOnceBuilt();
+      if (navigator == null) {
+        _openedRingId = null;
+      } else {
+        await IncomingCallScreen.open(navigator, call, isAnswered: isAnswered);
+        return;
+      }
+    }
     await goToRoom(
       payload.roomId,
       eventId: eventId ?? payload.eventId,
@@ -835,6 +866,29 @@ class BackgroundPush {
           ? outcome.client
           : null,
     );
+  }
+
+  String? _openedRingId;
+
+  /// Its full-screen screen shows it: the screen answers.
+  void _answerShownRing(String ringId) {
+    final context = TwakeApp.callNavigatorKey.currentContext;
+    if (context == null) return;
+    ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(ringAnswerControllerProvider.notifier).answer(ringId);
+  }
+
+  /// A closed app opened by a call gets its response before its first screen.
+  static Future<NavigatorState?> _navigatorOnceBuilt() async {
+    try {
+      return await TwakeApp.callNavigatorBuilt.built.timeout(
+        const Duration(seconds: 10),
+      );
+    } on TimeoutException {
+      return null;
+    }
   }
 
   Future<void> goToRoom(
@@ -955,6 +1009,8 @@ class BackgroundPush {
       l10n: l10n,
       activeRoomId: _matrixState?.activeRoomId,
       activeThread: _matrixState?.activeThread,
+      onSelectNotification: (data) =>
+          onSelectNotification(data, eventId: notification.eventId),
     );
   }
 
@@ -1022,6 +1078,12 @@ class BackgroundPush {
     if (!pushClient.isLogged()) return;
     try {
       _clearingPushLock = true;
+      // The rooms are read from the database after the first frame. Unread,
+      // they leave no room to clear: the notifications stay.
+      await pushClient.roomsLoading?.then(
+        (_) {},
+        onError: (e) => Logs().w('[Push] Rooms not loaded', e),
+      );
       late Iterable<String> emptyRooms;
       if (getFromServer) {
         Logs().v('[Push] Got new clearing push');

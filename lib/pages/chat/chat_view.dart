@@ -1,5 +1,6 @@
 import 'package:twake_chat/pages/chat/chat.dart';
-import 'package:twake_chat/widgets/twake_components/unread_count_badge.dart';
+import 'package:twake_chat/pages/chat/chat_floating_button_badge.dart';
+import 'package:twake_chat/pages/chat/unread_mention_jump_button.dart';
 import 'package:twake_chat/pages/chat/chat_app_bar_title.dart';
 import 'package:twake_chat/pages/chat/chat_invitation_body.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_button.dart';
@@ -13,7 +14,7 @@ import 'package:twake_chat/pages/chat/thread/thread_menu_controller.dart';
 import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/utils/stream_extension.dart';
+import 'package:twake_chat/pages/chat/room_update_builder.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -107,27 +108,28 @@ class ChatView extends StatelessWidget with MessageContentMixin {
 
     return Focus(
       focusNode: controller.chatFocusNode,
-      child: StreamBuilder(
-        stream: controller.room!.onUpdate.stream.rateLimit(
-          const Duration(seconds: 1),
-        ),
-        builder: (context, snapshot) => FutureBuilder(
-          future: controller.loadTimelineFuture,
-          builder: (BuildContext context, snapshot) {
-            return Scaffold(
-              backgroundColor: controller.responsive.isMobile(context)
-                  ? LinagoraSysColors.material().background
-                  : LinagoraSysColors.material().onPrimary,
-              appBar: controller.isThread && !controller.selectMode
-                  ? _threadAppBar(context)
-                  : _roomAppBar(context),
-              floatingActionButton: ValueListenableBuilder(
+      child: FutureBuilder(
+        future: controller.loadTimelineFuture,
+        builder: (BuildContext context, snapshot) {
+          return Scaffold(
+            backgroundColor: controller.responsive.isMobile(context)
+                ? LinagoraSysColors.material().background
+                : LinagoraSysColors.material().onPrimary,
+            appBar: controller.isThread && !controller.selectMode
+                ? _threadAppBar(context)
+                : _liveRoomAppBar(context),
+            floatingActionButton: RoomUpdateBuilder(
+              roomUpdates: controller.room!.onUpdate.stream,
+              builder: (context) => ValueListenableBuilder(
                 valueListenable: controller.showScrollDownButtonNotifier,
                 builder: (context, showScrollDownButton, _) {
                   return ValueListenableBuilder(
                     valueListenable: controller.replyEventNotifier,
                     builder: (context, replyEvent, _) {
-                      if (showScrollDownButton &&
+                      final unreadMentionEventIds =
+                          controller.unreadMentionEventIds;
+                      if ((showScrollDownButton ||
+                              unreadMentionEventIds.isNotEmpty) &&
                           controller.selectedEvents.isEmpty &&
                           replyEvent == null) {
                         return ValueListenableBuilder(
@@ -142,27 +144,28 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                                 : controller.room?.notificationCount ?? 0;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 56.0),
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: ChatViewStyle.floatingButtonsSpacing,
                                 children: [
-                                  FloatingActionButton(
-                                    onPressed: controller.scrollDown,
-                                    mini: true,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    child: const Icon(
-                                      Icons.arrow_downward_outlined,
+                                  if (unreadMentionEventIds.isNotEmpty)
+                                    UnreadMentionJumpButton(
+                                      roomId: controller.roomId!,
+                                      unreadMentionEventIds:
+                                          unreadMentionEventIds,
+                                      onJump: controller.jumpToUnreadMention,
                                     ),
-                                  ),
-                                  if (unreadCount > 0)
-                                    Positioned(
-                                      top: -10,
-                                      child: UnreadCountBadge(
-                                        count: unreadCount,
-                                        backgroundColor: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
+                                  if (showScrollDownButton)
+                                    ChatFloatingButtonBadge(
+                                      count: unreadCount,
+                                      child: FloatingActionButton(
+                                        onPressed: controller.scrollDown,
+                                        mini: true,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        child: const Icon(
+                                          Icons.arrow_downward_outlined,
+                                        ),
                                       ),
                                     ),
                                 ],
@@ -176,13 +179,35 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                   );
                 },
               ),
-              body: _buildBody(),
-            );
-          },
-        ),
+            ),
+            body: RoomUpdateBuilder(
+              roomUpdates: controller.room!.onUpdate.stream,
+              select: () => (
+                controller.room!.membership,
+                controller.room!.canSendDefaultMessages,
+                controller.room!.encrypted,
+                controller.room!.isAbandonedDMRoom,
+                controller.room!.isExtinct,
+                controller.room!.pinnedEventIds.isEmpty,
+              ),
+              builder: (_) => _buildBody(),
+            ),
+          );
+        },
       ),
     );
   }
+
+  PreferredSizeWidget _liveRoomAppBar(BuildContext context) => PreferredSize(
+    preferredSize: Size.fromHeight(
+      ChatViewStyle.appBarHeight(context) +
+          _appBarBottomSeparator().preferredSize.height,
+    ),
+    child: RoomUpdateBuilder(
+      roomUpdates: controller.room!.onUpdate.stream,
+      builder: _roomAppBar,
+    ),
+  );
 
   PreferredSizeWidget _roomAppBar(BuildContext context) => AppBar(
     backgroundColor: controller.responsive.isMobile(context)
@@ -201,7 +226,6 @@ class ChatView extends StatelessWidget with MessageContentMixin {
               room: controller.room,
               isArchived: controller.isArchived,
               sendController: controller.sendController,
-              connectivityResultStream: controller.connectivityResultStream,
               actions: _appBarActions(context),
               onPushDetails: controller.onPushDetails,
               roomName: controller.roomName,

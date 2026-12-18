@@ -25,6 +25,7 @@ class PersonalizeStepCards extends ConsumerWidget {
         PersonalizeStep.seenStyle => OptionCardsLayout.stacked,
         PersonalizeStep.composer => OptionCardsLayout.stacked,
         PersonalizeStep.align => OptionCardsLayout.stacked,
+        PersonalizeStep.textSize => OptionCardsLayout.stacked,
       },
       onChanged: (choice) => choice.onSelected(),
       choices: [
@@ -62,6 +63,9 @@ class PersonalizeStepCards extends ConsumerWidget {
         ),
         PersonalizeStep.align => _MiniBubbles(
           ownRight: name == BubbleAlign.ownRight.name,
+        ),
+        PersonalizeStep.textSize => _MiniText(
+          size: TextSize.values.byName(name),
         ),
       };
 }

@@ -16,9 +16,8 @@ import 'package:twake_chat/pages/new_group/widget/expansion_participants_list.da
 import 'package:twake_chat/presentation/model/pick_avatar_state.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
-import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/stream_image_view.dart';
-import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,39 +91,34 @@ class NewGroupChatInfoView extends StatelessWidget {
           child: ExpansionParticipantsList(contactsList: screen.contactsList),
         ),
       ),
-      floatingActionButton: ValueListenableBuilder<bool>(
-        valueListenable: screen.haveGroupNameNotifier,
-        builder: (context, value, child) {
-          if (!value) {
-            return const SizedBox.shrink();
-          }
-          return child!;
-        },
-        child: _BusyBuilder(
-          screen: screen,
-          builder: (context, isBusy) {
-            if (isBusy) {
-              return const TwakeFloatingActionButton(
-                customIcon: SizedBox(child: CircularProgressIndicator()),
-              );
-            }
-            // The parent may be dropped or set to None: ask again.
-            return ValueListenableBuilder<String?>(
+      bottomNavigationBar: SafeArea(
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: ValueListenableBuilder<bool>(
+          valueListenable: screen.haveGroupNameNotifier,
+          builder: (context, haveGroupName, _) => _BusyBuilder(
+            screen: screen,
+            builder: (context, isBusy) => ValueListenableBuilder<String?>(
               valueListenable: screen.parentSpaceNotifier,
               builder: (context, _, _) => Consumer(
                 builder: (context, ref, _) {
-                  // `canSubmit` checks the parent among these.
                   ref.watch(addableSpacesProvider);
-                  return screen.canSubmit
-                      ? TwakeFloatingActionButton(
-                          icon: Icons.done,
-                          onTap: screen.moveToGroupChatScreen,
-                        )
-                      : const SizedBox.shrink();
+                  final canCreate =
+                      haveGroupName && !isBusy && screen.canSubmit;
+                  return LinagoraButton(
+                    key: const ValueKey('new_group_create'),
+                    label: L10n.of(context)!.create,
+                    width: double.infinity,
+                    iconWidget: isBusy
+                        ? const TwakeProgressIndicator(
+                            size: TwakeProgressIndicatorSize.small,
+                          )
+                        : null,
+                    onPressed: canCreate ? screen.moveToGroupChatScreen : null,
+                  );
                 },
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -138,7 +132,7 @@ class NewGroupChatInfoView extends StatelessWidget {
         title: switch (screen.kind) {
           NewGroupKind.feed => l10n.newFeed,
           NewGroupKind.space => l10n.newSpace,
-          NewGroupKind.group => l10n.newGroupChat,
+          NewGroupKind.group => l10n.groupInfo,
         },
         context: context,
         centerTitle: true,
@@ -191,43 +185,22 @@ class NewGroupChatInfoView extends StatelessWidget {
           return ValueListenableBuilder(
             valueListenable: screen.groupNameTextEditingController,
             builder: (context, value, _) {
-              return TextField(
+              final name = screen.groupNameTextEditingController.text;
+              return LinagoraTextField(
                 key: const ValueKey('new_group_name'),
                 controller: screen.groupNameTextEditingController,
                 focusNode: screen.groupNameFocusNode,
                 enabled: !isBusy,
-                decoration: InputDecoration(
-                  errorBorder: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: LinagoraSysColors.material().error,
-                    ),
-                  ),
-                  border: OutlineInputBorder(
-                    borderSide: BorderSide(
-                      color: Theme.of(context).colorScheme.shadow,
-                    ),
-                  ),
-                  errorText: screen.getErrorMessage(
-                    screen.groupNameTextEditingController.text,
-                  ),
-                  errorStyle: TextStyle(
-                    color: LinagoraSysColors.material().error,
-                  ),
-                  labelText: l10n.widgetName,
-                  labelStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                  hintText: switch (screen.kind) {
-                    NewGroupKind.feed => l10n.enterFeedName,
-                    NewGroupKind.space => l10n.enterSpaceName,
-                    NewGroupKind.group => l10n.enterGroupName,
-                  },
-                  hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: LinagoraRefColors.material().neutral[60],
-                  ),
-                  contentPadding: NewGroupChatInfoStyle.contentPadding,
-                ),
-                contextMenuBuilder: mobileTwakeContextMenuBuilder,
+                label: l10n.widgetName,
+                hintText: switch (screen.kind) {
+                  NewGroupKind.feed => l10n.enterFeedName,
+                  NewGroupKind.space => l10n.enterSpaceName,
+                  NewGroupKind.group => l10n.enterGroupName,
+                },
+                errorText: screen.getErrorMessage(name),
+                supportingText: name.trim().isEmpty
+                    ? l10n.giveTheGroupAName
+                    : null,
               );
             },
           );
@@ -487,7 +460,7 @@ class _EncryptionSettingTile extends StatelessWidget {
         LinagoraSettingItem.selectable(
           title: l10n.enableEncryption,
           subtitle: isEnabled
-              ? l10n.encryptionMessage
+              ? l10n.encryptionCannotBeTurnedOff
               : l10n.encryptionUnavailableForPublicChat,
           subtitleMaxLines: null,
           value: isEncrypted,

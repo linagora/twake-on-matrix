@@ -1,5 +1,6 @@
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
@@ -8,9 +9,11 @@ import 'package:matrix/matrix.dart';
 enum MessageContextMenuAction {
   reply,
   startThread,
+  moveToThread,
   forward,
   copy,
   copyLink,
+  translate,
   report,
   edit,
   editHistory,
@@ -25,7 +28,8 @@ enum MessageContextMenuAction {
   seenBy,
   saveToDownload,
   saveToGallery,
-  trySendAgain;
+  trySendAgain,
+  endPoll;
 
   static List<List<MessageContextMenuAction>> pagesOf(
     List<MessageContextMenuAction> actions,
@@ -59,13 +63,16 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.selectAll ||
     MessageContextMenuAction.saveToDownload ||
     MessageContextMenuAction.saveToGallery ||
+    MessageContextMenuAction.moveToThread ||
     MessageContextMenuAction.report => true,
     MessageContextMenuAction.reply ||
     MessageContextMenuAction.startThread ||
     MessageContextMenuAction.forward ||
     MessageContextMenuAction.copy ||
+    MessageContextMenuAction.translate ||
     MessageContextMenuAction.edit ||
     MessageContextMenuAction.trySendAgain ||
+    MessageContextMenuAction.endPoll ||
     MessageContextMenuAction.delete => false,
   };
 
@@ -79,6 +86,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.startThread:
         Navigator.of(context).pop('startThread');
         break;
+      case MessageContextMenuAction.moveToThread:
+        Navigator.of(context).pop('moveToThread');
+        break;
       case MessageContextMenuAction.forward:
         Navigator.of(context).pop('forward');
         break;
@@ -87,6 +97,9 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.copyLink:
         Navigator.of(context).pop('copyLink');
+        break;
+      case MessageContextMenuAction.translate:
+        Navigator.of(context).pop('translate');
         break;
       case MessageContextMenuAction.report:
         Navigator.of(context).pop('report');
@@ -127,6 +140,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.trySendAgain:
         Navigator.of(context).pop('trySendAgain');
         break;
+      case MessageContextMenuAction.endPoll:
+        Navigator.of(context).pop('endPoll');
+        break;
     }
   }
 
@@ -136,12 +152,16 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.reply;
       case MessageContextMenuAction.startThread:
         return L10n.of(context)!.startThread;
+      case MessageContextMenuAction.moveToThread:
+        return L10n.of(context)!.moveToThread;
       case MessageContextMenuAction.forward:
         return L10n.of(context)!.forward;
       case MessageContextMenuAction.copy:
         return L10n.of(context)!.copy;
       case MessageContextMenuAction.copyLink:
         return L10n.of(context)!.copyLink;
+      case MessageContextMenuAction.translate:
+        return L10n.of(context)!.translateMessage;
       case MessageContextMenuAction.report:
         return L10n.of(context)!.report;
       case MessageContextMenuAction.select:
@@ -157,7 +177,9 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.seenBy:
         return L10n.of(context)!.seenBy;
       case MessageContextMenuAction.saveToDownload:
-        return L10n.of(context)!.saveToDownloads;
+        return PlatformInfos.isIOS
+            ? L10n.of(context)!.saveFile
+            : L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
         return L10n.of(context)!.saveToGallery;
       case MessageContextMenuAction.edit:
@@ -168,6 +190,8 @@ enum MessageContextMenuAction {
         return L10n.of(context)!.delete;
       case MessageContextMenuAction.trySendAgain:
         return L10n.of(context)!.tryToSendAgain;
+      case MessageContextMenuAction.endPoll:
+        return L10n.of(context)!.endPoll;
     }
   }
 
@@ -184,12 +208,16 @@ enum MessageContextMenuAction {
         return null;
       case MessageContextMenuAction.startThread:
         return null;
+      case MessageContextMenuAction.moveToThread:
+        return Icons.drive_file_move_outline;
       case MessageContextMenuAction.forward:
         return Icons.shortcut;
       case MessageContextMenuAction.copy:
         return Icons.content_copy;
       case MessageContextMenuAction.copyLink:
         return Icons.link;
+      case MessageContextMenuAction.translate:
+        return Icons.translate;
       case MessageContextMenuAction.report:
         return Icons.flag_outlined;
       case MessageContextMenuAction.select:
@@ -216,6 +244,8 @@ enum MessageContextMenuAction {
         return Icons.delete_outlined;
       case MessageContextMenuAction.trySendAgain:
         return Icons.refresh;
+      case MessageContextMenuAction.endPoll:
+        return Icons.stop_circle_outlined;
     }
   }
 
@@ -227,12 +257,14 @@ enum MessageContextMenuAction {
         return Assets.images.icReply.path;
       case MessageContextMenuAction.startThread:
         return Assets.images.icThread.path;
+      case MessageContextMenuAction.moveToThread:
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:
       case MessageContextMenuAction.editHistory:
       case MessageContextMenuAction.seenBy:
       case MessageContextMenuAction.copy:
       case MessageContextMenuAction.copyLink:
+      case MessageContextMenuAction.translate:
       case MessageContextMenuAction.report:
       case MessageContextMenuAction.select:
       case MessageContextMenuAction.selectAll:
@@ -242,6 +274,7 @@ enum MessageContextMenuAction {
       case MessageContextMenuAction.saveToGallery:
       case MessageContextMenuAction.delete:
       case MessageContextMenuAction.trySendAgain:
+      case MessageContextMenuAction.endPoll:
         return null;
     }
   }

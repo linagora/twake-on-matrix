@@ -28,6 +28,21 @@ struct NotificationItemProxy: NotificationItemProxyProtocol {
         notificationItem.event
     }
 
+    var callRingEvent: [String: Any]? {
+        guard let event = rawEvent, CallRing.isRingType(event["type"] as? String),
+              !CallRing.isCallStart(event) else { return nil }
+        return event
+    }
+
+    var callStartEvent: [String: Any]? {
+        rawEvent.flatMap { CallRing.isCallStart($0) ? $0 : nil }
+    }
+
+    private var rawEvent: [String: Any]? {
+        notificationItem.rawEvent.data(using: .utf8)
+            .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
     var senderDisplayName: String? {
         notificationItem.senderInfo.displayName
     }

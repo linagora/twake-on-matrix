@@ -12,7 +12,6 @@ import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/domain/exception/report/report_exception.dart';
 import 'package:twake_chat/domain/report/usecases/report_room_usecase.dart';
 import 'package:twake_chat/domain/report/usecases/report_room_usecase.provider.dart';
-import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
@@ -68,7 +67,6 @@ MockClient _clientWithGroup() {
   MockSpec<Client>(),
   MockSpec<Room>(),
   MockSpec<Timeline>(),
-  MockSpec<BanUserInteractor>(),
   MockSpec<TimelineSearchEventInteractor>(),
 ])
 void main() {
@@ -77,7 +75,6 @@ void main() {
   setUp(() {
     GetIt.instance
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton<BanUserInteractor>(MockBanUserInteractor())
       ..registerSingleton<TimelineSearchEventInteractor>(
         MockTimelineSearchEventInteractor(),
       );

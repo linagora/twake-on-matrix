@@ -36,7 +36,7 @@ void main() {
       'receipts at a time', (tester) async {
     await pumpActivityPage(tester, ActivityPageSetup(repository: repository));
 
-    await tester.tap(find.text('Mark all read'));
+    await tester.tap(find.byTooltip('Mark all read'));
     await tester.pump();
 
     expect(
@@ -53,7 +53,7 @@ void main() {
       'one of them', (tester) async {
     await pumpActivityPage(tester, ActivityPageSetup(repository: repository));
 
-    await tester.tap(find.text('Mark all read'));
+    await tester.tap(find.byTooltip('Mark all read'));
     await repository.answerAll(tester);
 
     expect(repository.markedRead, unorderedEquals(roomIds));
@@ -67,7 +67,7 @@ void main() {
       'reads every room', (tester) async {
     await pumpActivityPage(tester, ActivityPageSetup(repository: repository));
 
-    await tester.tap(find.text('Mark all read'));
+    await tester.tap(find.byTooltip('Mark all read'));
     await tester.pump();
     GoRouter.of(
       tester.element(find.byType(ActivityPage)),
@@ -87,7 +87,7 @@ void main() {
     repository.failing.add(roomIds[stays]);
     await pumpActivityPage(tester, ActivityPageSetup(repository: repository));
 
-    await tester.tap(find.text('Mark all read'));
+    await tester.tap(find.byTooltip('Mark all read'));
     await repository.answerAll(tester);
 
     expect(tester.takeException(), isNull);

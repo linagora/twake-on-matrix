@@ -70,9 +70,6 @@ class _FakeLoginClient extends Fake implements Client {
 
 class _FakeMatrixState extends Fake implements MatrixState {
   @override
-  String? loginType;
-
-  @override
   final StreamController<ClientLoginStateEvent> onClientLoginStateChanged =
       StreamController<ClientLoginStateEvent>.broadcast();
 
@@ -206,6 +203,7 @@ void main() {
     await result;
 
     expect(client.loginTypes, ['org.matrix.login.jwt']);
+    expect(sessions.loginTypes, [LoginType.mLoginToken]);
   });
 
   testWidgets('logs in with the login token type by default', (tester) async {
@@ -218,6 +216,7 @@ void main() {
     await result;
 
     expect(client.loginTypes, [LoginType.mLoginToken]);
+    expect(sessions.loginTypes, [LoginType.mLoginToken]);
   });
 
   testWidgets('the user can start the login again', (tester) async {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:get_it/get_it.dart';
 import 'package:matrix/matrix.dart';
@@ -10,6 +11,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
 import 'package:twake_chat/domain/model/rtc_focus.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.dart';
 import 'package:twake_chat/domain/video_call/usecases/start_video_call_usecase.provider.dart';
 import 'package:twake_chat/domain/exception/video_call/video_call_exception.dart';
@@ -17,10 +19,13 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
 import 'package:twake_chat/pages/chat/chat_video_call_button.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
+import '../../domain/call/fake_call_repository.dart';
 import 'chat_video_call_button_test.mocks.dart';
 
 class _FakeChatController extends Fake implements ChatController {
@@ -46,6 +51,7 @@ void main() {
   late MockStartVideoCallUseCase mockUseCase;
   late MockClient mockClient;
   late MockRoom mockRoom;
+  late FakeCallRepository repository;
 
   const testRoomId = '!room:example.com';
 
@@ -106,13 +112,19 @@ void main() {
     WidgetTester tester, {
     bool withVideoCall = true,
     bool withTokenService = false,
+    String? savedMessagesRoomId,
   }) async {
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
+        savedMessagesRoomIdProvider.overrideWith(
+          (ref) => Stream.value(savedMessagesRoomId),
+        ),
         startVideoCallUseCaseProvider(
           mockClient,
         ).overrideWithValue(mockUseCase),
+        callRepositoryProvider.overrideWithValue(repository),
+        activeMatrixClientProvider.overrideWithValue(null),
       ],
     );
     container
@@ -128,9 +140,18 @@ void main() {
     return container;
   }
 
+  Future<void> startTheCall(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('call-start')));
+    for (var i = 0; i < 2; i++) {
+      await tester.pumpAndSettle();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+  }
+
   setUp(() {
     GetIt.instance.registerSingleton(ResponsiveUtils());
     mockUseCase = MockStartVideoCallUseCase();
+    repository = FakeCallRepository();
     mockClient = MockClient();
     mockRoom = MockRoom();
     when(mockRoom.client).thenReturn(mockClient);
@@ -142,6 +163,50 @@ void main() {
   tearDown(() => GetIt.instance.reset());
 
   group('ChatVideoCallButton', () {
+    void markAsNotesRoom() =>
+        when(mockRoom.getState(EventTypes.RoomCreate)).thenReturn(
+          Event(
+            content: {'type': NotesRoomExtension.type},
+            type: EventTypes.RoomCreate,
+            eventId: '\$create',
+            senderId: '@alice:example.com',
+            originServerTs: DateTime(2026),
+            stateKey: '',
+            room: mockRoom,
+          ),
+        );
+
+    testWidgets('build_inSavedMessages_isHidden', (tester) async {
+      // Arrange
+      markAsNotesRoom();
+
+      // Act
+      await pumpButton(
+        tester,
+        withTokenService: true,
+        savedMessagesRoomId: testRoomId,
+      );
+      await tester.pump();
+
+      // Assert
+      expect(find.byTooltip('Start Call'), findsNothing);
+    });
+
+    testWidgets('build_inAStoredRoomOfAnotherType_offersTheCall', (
+      tester,
+    ) async {
+      // Act
+      await pumpButton(
+        tester,
+        withTokenService: true,
+        savedMessagesRoomId: testRoomId,
+      );
+      await tester.pump();
+
+      // Assert
+      expect(find.byTooltip('Start Call'), findsOneWidget);
+    });
+
     testWidgets('build_whenHomeserverHasNoVideoCall_isHidden', (tester) async {
       // Act
       await pumpButton(tester, withVideoCall: false);
@@ -186,6 +251,35 @@ void main() {
           startedTitle: anyNamed('startedTitle'),
         ),
       );
+    });
+
+    testWidgets('onTap_withATokenService_opensACallThatRings', (tester) async {
+      when(mockRoom.getLocalizedDisplayname()).thenReturn('Team');
+      await pumpButton(tester, withTokenService: true);
+
+      await tester.tap(find.byTooltip('Start Call'));
+      await tester.pumpAndSettle();
+      await startTheCall(tester);
+
+      expect(repository.calls, contains(startsWith('ring $testRoomId')));
+      expect(repository.calls, isNot(contains(startsWith('started'))));
+    });
+
+    testWidgets('onLongPress_startWithoutRinging_opensACallThatDoesNotRing', (
+      tester,
+    ) async {
+      when(mockRoom.getLocalizedDisplayname()).thenReturn('Team');
+      await pumpButton(tester, withTokenService: true);
+
+      await tester.longPress(find.byType(TwakeIconButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Start Call'), findsOneWidget);
+      await tester.tap(find.text('Start without ringing'));
+      await tester.pumpAndSettle();
+      await startTheCall(tester);
+
+      expect(repository.calls, contains(startsWith('started $testRoomId')));
+      expect(repository.calls, isNot(contains(startsWith('ring'))));
     });
 
     testWidgets('build_withATokenServiceInAnEncryptedRoom_offersTheCall', (
@@ -385,6 +479,34 @@ void main() {
       // Assert
       expect(find.text('Failed to start the call'), findsOneWidget);
       expect(find.byType(TwakeIconButton), findsOneWidget);
+    });
+
+    testWidgets('onRetry_afterTheCallFailedToStart_startsItAgain', (
+      tester,
+    ) async {
+      // Arrange
+      whenExecute().thenAnswer(
+        (_) => Future.error(
+          VideoCallRoomCreationFailedException(cause: Exception('502')),
+        ),
+      );
+      await pumpButton(tester);
+      await tester.tap(find.byType(TwakeIconButton));
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+
+      // Assert
+      verify(
+        mockUseCase.execute(
+          roomId: anyNamed('roomId'),
+          baseUrl: anyNamed('baseUrl'),
+          startedTitle: anyNamed('startedTitle'),
+        ),
+      ).called(2);
     });
   });
 }

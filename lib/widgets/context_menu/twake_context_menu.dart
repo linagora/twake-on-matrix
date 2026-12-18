@@ -130,73 +130,73 @@ class TwakeContextMenuState extends State<TwakeContextMenu>
                     ? contextMenuPosition.bottom
                     : null,
                 right: contextMenuPosition.right,
-                child: AnimatedBuilder(
-                  animation: _animationController,
-                  builder: (context, child) {
-                    return Transform.scale(
-                      scale: _animation.value,
-                      alignment: contextMenuPosition.alignment,
-                      child: Opacity(opacity: _animation.value, child: child),
-                    );
-                  },
-                  child: Card(
-                    key: _menuKey,
-                    elevation: TwakeContextMenuStyle.menuElevation,
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        TwakeContextMenuStyle.menuBorderRadius,
+                child: ScaleTransition(
+                  scale: _animation,
+                  alignment: contextMenuPosition.alignment,
+                  child: FadeTransition(
+                    opacity: _animation,
+                    child: Card(
+                      key: _menuKey,
+                      elevation: TwakeContextMenuStyle.menuElevation,
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          TwakeContextMenuStyle.menuBorderRadius,
+                        ),
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(
-                        TwakeContextMenuStyle.menuBorderRadius,
-                      ),
-                      child: Material(
-                        color: TwakeContextMenuStyle.defaultMenuColor(context),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minWidth: min(
-                              TwakeContextMenuStyle.menuMinWidth,
-                              _maxMenuWidth,
-                            ),
-                            maxWidth: _maxMenuWidth,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(
+                          TwakeContextMenuStyle.menuBorderRadius,
+                        ),
+                        child: Material(
+                          color: TwakeContextMenuStyle.defaultMenuColor(
+                            context,
                           ),
-                          child: IntrinsicWidth(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                vertical:
-                                    widget.verticalPadding ??
-                                    TwakeContextMenuStyle
-                                        .defaultVerticalPadding,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minWidth: min(
+                                TwakeContextMenuStyle.menuMinWidth,
+                                _maxMenuWidth,
                               ),
-                              child: ScrollConfiguration(
-                                behavior: ScrollConfiguration.of(
-                                  context,
-                                ).copyWith(scrollbars: false),
-                                child: SingleChildScrollView(
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  primary: false,
-                                  clipBehavior: Clip.none,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      for (final item in items) ...[
-                                        item,
-                                        if (item != items.last)
-                                          Divider(
-                                            height: PopupMenuWidgetStyle
-                                                .dividerHeight,
-                                            thickness: PopupMenuWidgetStyle
-                                                .dividerThickness,
-                                            color:
-                                                PopupMenuWidgetStyle.defaultDividerColor(
-                                                  context,
-                                                ),
-                                          ),
+                              maxWidth: _maxMenuWidth,
+                            ),
+                            child: IntrinsicWidth(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical:
+                                      widget.verticalPadding ??
+                                      TwakeContextMenuStyle
+                                          .defaultVerticalPadding,
+                                ),
+                                child: ScrollConfiguration(
+                                  behavior: ScrollConfiguration.of(
+                                    context,
+                                  ).copyWith(scrollbars: false),
+                                  child: SingleChildScrollView(
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    primary: false,
+                                    clipBehavior: Clip.none,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        for (final item in items) ...[
+                                          item,
+                                          if (item != items.last)
+                                            Divider(
+                                              height: PopupMenuWidgetStyle
+                                                  .dividerHeight,
+                                              thickness: PopupMenuWidgetStyle
+                                                  .dividerThickness,
+                                              color:
+                                                  PopupMenuWidgetStyle.defaultDividerColor(
+                                                    context,
+                                                  ),
+                                            ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),

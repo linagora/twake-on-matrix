@@ -299,12 +299,10 @@ with the camera off:
 - the button opens the screen before the call; « Start Call » joins it;
 - in the call: one tile per device, with its avatar, its name, « Microphone
   off » and a ring while it speaks; a microphone button and « Leave the call »;
-- leaving the screen leaves the call: no call keeps running without a screen
-  that shows it.
+- leaving the screen minimizes the call (D47).
 
-Not yet: the camera and the videos, the speaker and device choice, a call
-that goes on in a small window, the number of people already in a call on
-the button.
+Not yet: the camera and the videos, the speaker and device choice, the number
+of people already in a call on the button.
 
 Joining a call writes the state event `org.matrix.msc3401.call.member`
 (decided by Johann, 2026-11-10):
@@ -417,10 +415,23 @@ counts as someone: only the first to join rings.
 - The ring is sent in the clear, also in an encrypted room: the push gateway
   and the other devices read it without the keys of the room. It holds no
   message content.
-- The ring sound of the push comes from two underride push rules of the
-  account, one for the ring and one for the legacy `call.notify`, added only
-  when absent, once the account has synced its push rules, at each start of
-  the app. An override would sound over the mute of a room.
+- The sound of a call push comes from four underride push rules of the
+  account, added only when absent, once the account has synced its push
+  rules, at each start of the app. An override would sound over the mute of a
+  room:
+  - `app.twake.chat.call_ring` (`notification_type: ring`) and
+    `app.twake.chat.call_ring_legacy` (legacy `call.notify`,
+    `notify_type: ring`) play the ring sound;
+  - `app.twake.chat.call_quiet` (`notification_type: notification`) and
+    `app.twake.chat.call_quiet_legacy` (`notify_type: notify`) play the
+    default sound (#4051).
+- A call started without ringing (`notification_type: notification`, sent by
+  Twake Space Chat, its D921) notifies like a message: « Pierre started a
+  call » for a direct chat, « Clément started a call in General » for a
+  group, with the message sound, never the ring screen. A tap opens the room.
+  It never counts as a missed call. Like a ring, one that names other people
+  only does not notify; iOS still shows a silent generic notification for its
+  push in the background (#4051).
 - With the app open, a ring shows over the app: « Pierre is calling you » for
   a direct chat, « Clément · is calling you in General » for a group, with
   « Decline » and « Answer » (the words of Twake Space Chat, its D134). It
@@ -496,7 +507,8 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row.
+server for the presence of each row (an away person costs reads of the Do
+not disturb field, see D63).
 
 In a group, the avatar beside a message carries the dot of its author, from
 the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
@@ -793,6 +805,11 @@ With the compact density, only the tiles of the Settings root menu (the left
 column on a wide screen) become compact. Security and every other Settings
 sub-page keep the comfortable tiles. Decided by Clément, 2026-12-02.
 
+Text size is an option of Settings › Personalization on every screen: Small,
+Medium (the default) or Large, 0.9, 1 and 1.15 times the text of the whole app,
+on top of the system text size, as Twake Space Chat does (its D261). It is kept
+on the device and not asked at launch.
+
 Out of scope: dark mode (a later step, id `theme` kept).
 
 ## D40. A banner reminds the user to turn notifications on (decided by Johann, 2026-11-30)
@@ -816,6 +833,42 @@ On iOS the banner already shows at the first start, behind the system dialog
 that asks for the permission. Its text: « Notifications are turned off »,
 « Turn them on so you don't miss any message. », with « Not now » and
 « Turn on ».
+
+## D41. Android: a call rings full screen from its push (proposed by Johann, 2026-11-30)
+
+With the app in the background or closed, the push of a ring (D21) rings the
+phone like a call. The push carries the ids of the event only
+(`event_id_only`); the app fetches the event, which the ring sends in the
+clear, so it knows a ring without the keys of the room. The ring push rules of
+D21 give it a high priority. No server change.
+
+- The ring follows the rules of the in-app ring (D21): someone else's, not
+  lapsed, not naming other people only, for a room this device is not in the
+  call of. In the foreground the app rings it itself, as before.
+- A call notification (category « call », channel « Incoming calls ») with
+  « Pierre is calling you » or « Clément · is calling you in General », the
+  ringtone of D21 in a loop, « Decline » and « Answer ». It stops when the
+  ring lapses (60 s, at most 120 s).
+- Locked or screen off, the phone opens a full-screen ring: who calls,
+  « Decline », « Answer ». Unlocked, Android shows the notification at the top
+  of the screen; a tap opens the same full-screen ring.
+- Only this ring shows over the lock screen. « Answer » asks to unlock first,
+  then joins audio only (D15) and opens the call. « Decline » needs no unlock
+  and sends the decline of D21 without opening the app. Back does not leave
+  the ring.
+- The full-screen ring closes when the ring lapses. When the app was open in
+  the background it also closes once the ring is answered on another device or
+  the caller leaves; a closed app rings to the end of the ring.
+- Android 14 gives the full screen only to the apps the user allows; without
+  it the call still rings as a notification with its buttons. After a call
+  rang from a push, the app asks once to allow it (« Show calls on the lock
+  screen »). Google Play also reviews the declaration of the permission.
+
+Not yet: stopping the notification as soon as the caller leaves or another
+device answers (no push tells it), the system call screen (ConnectionService,
+CallKit), iOS.
+
+Completes D21.
 
 ## D42. Every page has the same header (decided by Johann, 2026-11-30; extends D27)
 
@@ -846,3 +899,516 @@ Wide layouts keep their headers.
 Choices made without the design team: the Figma files could not be read when
 this was decided; the rules follow D27 and the web client (Twake Space Chat),
 except its large title on the left, which Johann declined on 2026-11-24.
+
+## D43. Loading and error states speak one language (decided by Johann, 2026-11-30)
+
+Source: audit of the loading, error and empty states of the mobile app
+(2026-11-30), approved as recommended.
+
+- A spinner follows the platform (iOS activity indicator, Material ring),
+  in one size scale (16, 24, 32) and one colour: `TwakeProgressIndicator`.
+  A content whose layout is known loads as a skeleton (`TwakeSkeleton`),
+  never as a spinner.
+- Every reversible action is optimistic: it shows at once and comes back
+  with a toast offering Retry if the server refuses it. The blocking veil
+  stays only for logout, encryption reset and account deletion.
+- No pull-to-refresh on Chats, where sync is continuous; Contacts keeps it,
+  where it restarts a real synchronisation.
+- Losing the server or the network shows a banner under the header of Chats
+  and of a room, from one source (sync and connectivity together).
+- One toast: a dark surface, an icon coloured by kind (info, success,
+  error), an optional action and a close button (`TwakeToast`, shown by
+  `TwakeSnackBar.show`). An error toast that offers an action stays until
+  closed; the others close after 6 s.
+- Empty states and load errors use one card, with an error tone for a
+  failure and Retry. The mascot illustrates them for now; three dedicated
+  illustrations are asked of design (empty media, offline, error).
+- These are generic components of the app (`lib/widgets/`), not of the
+  design system: the spinner, skeleton, toast, busy button, empty and error
+  card, media placeholder and offline banner. No other app shares them
+  today (decided by Johann, 2026-12-02).
+
+## D44. The phone tab bar keeps one length on every tab (proposed by Johann, 2026-12-02)
+
+Switching tabs never makes the tab capsule longer or shorter: its tabs have the
+same width on every tab, even on a narrow phone. Only the selected tab changes.
+The tabs always leave room for the round search button of D37, which only the
+Chats tab shows, so they are as wide on Contacts, Activity and Settings as on
+Chats, whether the button is shown or not.
+
+## D49. iOS: a call rings as a notification from its push (proposed by Johann, 2026-12-02; the roadmap decided by Johann, 2026-11-23: mobile behaves as the web, step by step towards CallKit)
+
+With the app in the background or closed, the push of a ring (D21) shows as a
+call notification. The push carries the ids of the event only
+(`event_id_only`); the notification extension reads the event with the app
+token, which works in an encrypted room too since the ring is sent in the
+clear. No server change.
+
+- The ring follows the rules of the in-app ring (D21): someone else's, not
+  lapsed (60 s, at most 120 s, from the server time of the event), not naming
+  other people only. Its call must still ring when the push arrives: the
+  caller did not leave an empty call, and no other device of the account
+  joined it or declined the ring. The extension reads the call without
+  decrypting it: a decline sent encrypted (by another client) does not stop
+  the ring; Twake sends its declines in the clear. Any other ring event
+  shows the default push, with no sound: hiding it needs the notification
+  filtering entitlement (#4009).
+- « Pierre » / « is calling you » for a direct chat, « Clément » / « is calling
+  you in General » for a group, « is calling you » for a group with no name,
+  with the avatar of a message notification.
+- It rings with the ringtone of D21, 28 s once: iOS plays a notification sound
+  of less than 30 s, and does not loop it.
+  The call is checked once, when the push arrives: a hang-up or an answer
+  elsewhere after that does not stop the sound. A known limit until CallKit.
+- No « Answer » or « Decline » on the notification: a tap opens the room, where
+  the ring of D21 takes over while it still rings. In the foreground the app
+  rings it itself, as before.
+
+Not yet: removing the notification once the ring lapses or another device
+answers, the Time Sensitive level (an entitlement of the app), CallKit.
+
+Completes D21.
+
+## D45. A direct chat the other person left turns into a read-only discussion (proposed by Johann, 2026-12-02)
+
+When the other person of a direct chat has left it (#3913), as on the web:
+
+- the chat list and the header show a grey ghost in place of their avatar,
+  with no presence dot and no presence line, and name the chat « Discussion
+  with {name} », {name} being the last name the room knew;
+- the history stays readable. « This user is no longer available. Messaging
+  and interactions are disabled. » takes the place of the composer: no
+  message, reaction, reply, thread or call in that chat, and it is no longer
+  offered as a target to forward or share to;
+- « Reopen chat » and the « Leave » button under the history are gone: the
+  first left the old room to open a new one with someone who may no longer
+  exist. Leaving stays possible from the usual menus of the chat.
+
+A chat counts as left when the room is marked direct, the other member's last
+known state is `leave` and nobody else is in it. A member whose state is not
+loaded yet is not gone. Matrix gives a client no way to tell a deactivated
+account from someone who left: both get the same treatment, and nothing says
+« deactivated ». Calls are blocked as #3913 asks; the web has no such guard.
+
+### Lists, pickers and reopening (decided by Johann, 2026-12-03)
+
+The person of such a chat is left out of Contacts, the recent suggestions, New
+chat, New group and Add members, search results and a typed Matrix ID
+included, even when the address book returns them. A live direct chat with the
+same person keeps them in every list.
+
+An entry point that opens a chat with them (a contact, a search result, a
+matrix.to link) first reads their profile. A 404 opens the old chat,
+read-only, and nobody is invited: Synapse accepts an invite to a deactivated
+account, which would make the chat look live again. Otherwise they are invited
+back into the old chat, which opens; if the server refuses, a draft starts as
+before. Any other failure of the profile is no proof and changes nothing.
+
+## D51. A call answered over the app lock skips the app PIN (decided by Johann, 2026-12-03; updates D41)
+
+With the app lock on, a call rings above the app's PIN screen, like the
+phone's own call app over the phone's lock. « Answer » opens the call without
+the app PIN: the call screen shows no chat. When the call ends, the PIN screen
+is back. « Answer » from a locked phone still asks to unlock the phone first
+(D41).
+
+## D50. Nightlies use the current tester groups, and a bot posts their notes (decided by Clément, 2026-12-03)
+
+A nightly of `main` goes to the same Play internal track and TestFlight groups as
+the releases: no track or group of its own.
+
+Trade-off: the nightly after a release tag replaces the candidate on
+the internal track, and a promotion from that track can pick the nightly. Who
+promotes picks the build of the release tag by its version and build number.
+
+Every nightly that reaches a store gets its release note (D36).
+`@cguyon-bot:linagora.com` posts it from Clément's Mac, without a review of each
+note.
+
+## D52. New chat finds people before they are typed in full (decided by Johann, 2026-12-03)
+
+- With an empty search, New chat lists the 8 most recent direct chats under
+  « Recent », as the group picker already did.
+- A search matches the people already met: members of the joined rooms,
+  direct chat partners and the phone contacts found on the server. A person
+  with an existing direct chat reads « Existing chat » instead of a Matrix ID.
+- From 2 characters, it also asks the homeserver user directory and lists the
+  other matches under « On this server ». This works without ToM; what the
+  directory returns is the server's setting.
+- A typed Matrix ID shows its profile name and avatar.
+- The create entries (new group, feed, space, contact) hide while the user
+  types. « New contact » stays in the list.
+- Opening a direct chat with someone new keeps the draft room: nothing is
+  created on the server before the first message.
+
+## D53. The contacts permission is asked without a pre-dialog (decided by Johann, 2026-12-03)
+
+The app no longer shows its own explanation before the system prompt: the
+system prompt carries the explanation. After a refusal, a one-line banner
+offers « Allow », which opens the system settings once the system will not ask
+again. A refusal never opens the settings without a tap.
+
+## D54. Creating a group (decided by Johann, 2026-12-03)
+
+- The people picked show as chips under the search bar, with their count and
+  « Clear all ».
+- « Next » stays visible at the bottom, disabled until someone is picked.
+- The group needs a name: « Create » stays disabled, and a line under the field
+  says why.
+- End-to-end encryption is off by default, as before.
+
+## D55. The owner can delete a group (decided by Johann, 2026-12-04)
+
+Matrix cannot delete a room: deleting a group empties and closes it. Neither a
+ticket nor the web client (Twake Space Chat) offers it; Johann chose the rules.
+
+- **Who**: in a group, not a direct chat or a space, a member at the Owner level
+  or above (the creator included) who may remove members and outranks every
+  other joined or invited member. A co-owner at the same level hides the action,
+  since Matrix forbids removing an equal.
+- **Where**: Group info › Edit › Danger zone, a red « Delete group » row under
+  « Leave group ».
+- **Confirmation**: « Delete this group? », « Everyone is removed from <name>
+  and the group disappears from your chats. This cannot be undone. », Cancel or
+  Delete.
+- **Steps**: the group turns invite-only and leaves the public directory; every
+  joined member is removed and every pending invitation revoked, without a
+  reason; the owner leaves and forgets it, and lands on the chat list.
+- **Members** see the owner remove them, as for any removal.
+- **A removal that fails** does not stop the others; the owner then stays in
+  the closed group with those left, and a toast says « Some members could not be
+  removed. » with a Retry button that removes the rest without asking again.
+
+## D57. A session the server ended says so (proposed by Johann, 2026-12-04)
+
+When the server ends the session (its access token is refused and cannot be
+refreshed), the app no longer goes back to the welcome screen without a word.
+
+- Last account: the welcome screen shows an error toast « Your session has
+  ended on the server. Sign in again to continue. » with « Sign in ». It
+  stays until closed (D43). The text is the web client's (Twake Space Chat,
+  `login.sessionEnded`).
+- One of several accounts: the logout toast names the account: « Your
+  session for @user:server has ended on the server. Sign in again to
+  continue. »
+- A logout by the user is unchanged.
+
+Keeping unsent messages and downloads before the wipe needs its own product
+decision and is not part of this one.
+
+## D58. A reply moves to the thread of the message it quotes (proposed by Huy, 2026-12-05)
+
+The author of a reply sent in the main chat can move it to the thread of the
+message it quotes (#3928): long-press → More → Move to thread, after a
+confirmation. Matrix has no way to move an event, so the move is a copy and a
+deletion:
+
+1. a copy of the text or media is sent into the thread, without the reply
+   quote and without mentions;
+2. the original is redacted, with the reason "Moved to a thread".
+
+What is lost with the original: its reactions, read receipts, pin and save,
+and edit history (the copy is the last version, unedited). Anyone who quoted
+the original now sees a deleted message. The confirmation says the message is
+deleted and its reactions are not kept.
+
+Only the author's own sent reply qualifies; not a reply inside a thread, not a
+message that starts a thread, not a reply to a deleted message, not a notice,
+and nothing when threads are off. If the copy fails, the original stays. If
+the deletion fails, the copy stays and the user is told the original was kept.
+
+## D59. No link previews in encrypted chats (proposed by Johann, 2026-12-07)
+
+A link in an end-to-end encrypted chat shows no preview card, in the chat and in
+the chat details' Links tab, which keeps the link as its title. Asking the
+homeserver for a preview would send the link in clear and undo the encryption
+for it (#3974). Unencrypted chats keep their previews.
+
+## D48. The call screen shows the call before joining it (proposed by Johann, 2026-12-03; completes D15 and D26)
+
+Before the user is in the call of a room, the call screen shows the room,
+not a bare button.
+
+- The room's avatar and name are in the middle of the screen; the header
+  keeps only the close button.
+- When a call already runs in the room, the line under the name says how
+  many people are in it, their avatars follow (five at most, then a count),
+  and the button says « Join the call (n people) ». The count leaves out
+  this device, not the other devices of the same account.
+- When no call runs, the line says the call starts with the microphone on
+  and the camera off (D26), and the button stays « Start call ».
+- Joining a running call is audio-only too, like starting one.
+
+## D46. Message Markdown is read line by line, as on the web (decided by Johann, 2026-12-02)
+
+The composer turned `text` followed by a `---` or `===` line into a heading,
+and a line typed under a `> quote` joined the quote (#3296). The mobile app
+now reads the Markdown of a message as the web client does:
+
+- a line of `-` or `=` under a line of text stays text; after a blank line,
+  `---` is still a divider;
+- a line that does not start with `>` ends the quote above it;
+- headings are only the lines that start with `#`;
+- code and maths blocks are kept as written, and the other marks (bold,
+  italic, strike, lists, code, links, mentions) are unchanged.
+
+## D47. A call goes on in a band while the user leaves its screen (decided by Johann, 2026-12-03; replaces « leaving the screen leaves the call » of D15)
+
+Testers could not reduce a call: leaving its screen left it. Johann decided on
+2026-12-03 that a running call can be minimized, as the band of Twake Space
+Chat on a phone (its D571).
+
+- **Minimize**: the arrow at the top left of a connected call, system Back,
+  or the screen closed by a navigation. The call goes on: its audio, its
+  camera and its connection.
+- **Band**: above the app, which it pushes down, on every screen: the name of
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
+- **Before the call is connected**, leaving the screen still leaves it: a
+  joining call has nothing to show in the band.
+- **Another call**: « Start Call » in another chat leaves the minimized call
+  first, as « Answer » does (D21).
+- **Not done**: picture-in-picture outside the app, and a call that goes on
+  when the app is in the background on Android (a foreground service), as
+  before this change. The band shows no duration, and keeps the name the
+  chat had when the call was minimized.
+
+## D60. Usage measurement, asked once (proposed by Clément, 2026-12-10)
+
+The app measures how it is used, to improve it, and only after a yes. It is the measurement of Twake Chat on the web, with the same consent.
+
+What is sent, and nothing else:
+
+- `settings_snapshot`: once per ISO week and per device (`2026-W50`, the year
+  of the Thursday; the week is kept on the device and claimed before the event
+  is queued), the display choices of D39 (density,
+  room order, search style, seen style, composer style, bubble side, text
+  size), the system (`os`: ios, android, macos, windows, linux or web) and the
+  language of the app.
+- `display_setting_changed`: the setting (snake_case) and its new value, when
+  the user changes a choice of Settings › Personalization.
+- `analytics_consent_given`: once, when the user says yes.
+
+What is never sent: message text, names, Matrix ids, room ids, contacts. The
+events carry choices only. The side service knows the user by the token, and
+publishes the events without them, with the name of the server: the app does
+not call the measurement anonymous, and says what is left out, as on the web.
+
+The consent is the account data `app.twake.chat.analytics_consent`
+(`{"granted": bool, "at": ISO date}`), the one the web client writes: the
+answer follows the user across devices, and a change made on another device
+applies at once (a no drops what waits).
+
+Once per run, after the first sync, a bottom sheet asks when the user has not
+answered: two buttons of the same weight, « Allow » and « No thanks », one tap
+each. Settings › Personalization has a switch « Usage measurement » on the same
+consent. Closing the sheet without a button stores nothing: it asks again at
+the next launch.
+
+A no that cannot be saved still applies on this device: the measurement stops
+and what waits is dropped, the user is offered Retry, and an older yes read
+back from the sync does not resume it. Until a Retry succeeds the server keeps
+the yes, so the other devices and the next launch still measure. A yes that
+cannot be saved changes nothing: the stored consent stays.
+
+An answer given for an account that is no longer the active one (a Retry
+tapped after a switch) is dropped without a message, and that account is not
+asked again during this run: it is asked at the next launch.
+
+The chain: the app posts batches (every 5 s, and when it goes to the
+background) to `POST /analytics/events` of the side service, with a Matrix
+OpenID token, then the side service publishes to twake-user-activity, which
+records in PostHog. The side service is the `app.twake.chat.side_service` of
+the well-known (or the former `assistants`), over https only: a plain http
+address is refused, as the token would travel in the clear. Without one,
+nothing is asked and nothing is sent. The body is `app` (`twake-chat`),
+`version`, `visit`, `platform` and `events`. The visit is a random UUID v4 kept
+on the device, renewed after 30 minutes without an event and forgotten by a
+no; it ties the events of one sitting together and nothing else. After a no
+(here, or on another device once this one has synced it) nothing new is
+queued or posted, and a batch not yet posting is dropped; a request already in
+flight cannot be recalled. The body names the platform `mobile` (ios, android), `desktop`
+(macos, windows, linux) or `web`, the only values the bridge accepts. A failed
+batch is dropped, never sent again, and the app never waits on it.
+
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11; numbering 2026-12-14)
+
+On iOS and Android, when the public store (App Store, Play Store) has a version
+whose `major.minor` is higher than the installed one, the app is replaced by a
+full screen « Update required » whose one button opens the store
+(`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
+app comes back to the foreground, and the store is asked at most once an hour.
+A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
+reached, nor web and desktop. Nor is the app blocked when the OS of the device
+is too old for the store build (iOS only, from the `minimumOsVersion` of the
+App Store lookup: the Play page gives no minimum, so an Android device below a
+raised minSdk stays blocked until its server turns the switch off), or
+when the app did not come from the store (the APK of a GitHub release, a
+TestFlight build). Nothing rings over that screen, but a call already open stays
+on it until it ends, so that the user can hang up, and the band of a minimized
+call (D47) still opens it. A call answered from its
+notification while the app is blocked is not joined.
+
+The homeserver turns the block off for its users with
+`"app.twake.chat": { "enable_forced_update": false }` in its
+`/.well-known/matrix/client`, read again before each block (cached 5 minutes):
+for a store version that must not be installed, or for an organisation whose
+MDM decides when the app is updated. Absent, or a server that never answered,
+means on.
+
+A patch release holds fixes only: a `feat` bumps the middle number, and
+`scripts/ci/check-semver-bump.sh` refuses a smaller bump. So each release with a
+feature blocks the older installs until they are updated. That is the aim: all
+the devices of the users must handle what a feature sends. With threads, a
+device still on the older version would have had problems. Publish such a version
+at 100 %: a staged or phased rollout announces it to users the store does not
+offer it to yet.
+
+## D62. A call started without ringing reads « <name> started a call » (proposed by Johann, 2026-12-14; follows Twake Space Chat D921, completes D12 and D31)
+
+Twake Space Chat can start a call without ringing: it sends the MatrixRTC
+notification with `notification_type: "notification"` (the legacy
+`org.matrix.msc4075.call.notify` with `notify_type: "notify"`) instead of a
+ring. Twake Chat reads it as the web does:
+
+- **In the chat**: a call bubble « Bob started a call » (« You started a
+  call » for its caller). While someone is in the call it reads « Ongoing »
+  in green with a green « Join », which opens the call screen before the call
+  (D48); once nobody is in it, « Call ended » in grey. Only the newest call
+  notification of the chat can still go on.
+- **In the chat list**: the same words are the preview, and the room is
+  unread as after a message. It never counts as a missed call.
+- **A ring** still never shows (D12): it is told apart by its content, so it
+  is neither the preview nor makes the room unread; an unread message before
+  it keeps the room unread. With threads off, the app keeps no newest
+  message of its own: a ring as last event reads as no new message.
+
+Deviations from Twake Space Chat: in a channel the web keeps the root of the
+call thread (« Meeting started at 14:32 ») as the only card of the call;
+Twake Chat shows both. A ring now moves its chat to the top of the list, as
+the SDK picks the last event of a room by its type.
+
+## D56. « Saved messages »: a conversation with yourself (decided by Johann, 2026-12-04)
+
+- **What**: a private, end-to-end encrypted room where the user is the only
+  member, to write notes and forward messages to, as Telegram's Saved Messages
+  (ORG-14 « Note à soi-même »). The same room as « My notes » of the web
+  client (#4046).
+- **Created on first use**: opening it from « New chat › Saved messages », or
+  forwarding to it, creates it the first time, named « Saved messages » in the
+  language of that device, with the user's picture as its avatar. Nothing is
+  created at login.
+- **Found again**: the room type `app.twake.chat.notes` in its `m.room.create`,
+  and the account data `app.twake.chat.notes_room`, `{ "room_id": "!…" }`, both
+  shared with the web client. A stored room is used only if it has that type
+  and the user is joined. Without one, the oldest joined room of that type is
+  reused and stored. Not the `m.bookmarks` room type of MSC4482: that room
+  holds pointers to other messages, this one holds real messages, and a room
+  type cannot change once the room exists.
+- **No duplicate**: the stored id is read from the server before creating and
+  again before and after storing; a room another device stored meanwhile wins.
+  The one just created is left and forgotten only when another stored room is
+  read; after a failed read or sync it is kept, as another device may already
+  use it. Account data has no
+  compare-and-swap, so two devices creating it within the same second can still
+  end with two rooms; at the next opening, the other ones are left while the
+  server shows no message back to their creation, and kept once they hold
+  one. A room created less than 10 minutes ago is never left: another device
+  may not have stored it yet.
+- **Left or deleted**: a stored room the user is no longer joined to is
+  replaced by a new one on the next opening.
+- **In the chat list**: its own title « Saved messages » and a bookmark avatar,
+  sorted by its last message like any chat, not pinned. In the forward picker
+  it is always the first row.
+- No call button in Saved messages (decided by Johann, 2026-12-14).
+- **« Save » on a message (D59 of the web, #3878)**: it stays a bookmark.
+  « Save » keeps the message in Activity › Saved, synced with the web;
+  forwarding to Saved messages copies it into the room. The two stay apart.
+- **Name**: « Saved messages » for now. It is close to Activity's « Saved »
+  filter, which means something else; a better name is still open.
+
+## D63. Do not disturb is a moon in the presence badge (proposed 2026-12-14, following Twake Space Chat D650 and D792; completes D25)
+
+A person who muted all their notifications is shown with a moon instead of
+the amber away dot, on every avatar that carries the presence dot. The state
+is the profile field `app.twake.chat.do_not_disturb` (MSC4133, read with
+[`GET /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3profileuseridkeyname)),
+read only for a person whose presence is `unavailable`. An absent field
+(`M_NOT_FOUND`) or a server without profile fields (`M_UNRECOGNIZED`) shows
+plain away.
+
+- The moon is red, like the web client (`palette.error.main`), so the same
+  person has the same colour on both clients. It has the size and the ring of
+  the dot.
+- An away person costs one read when a presence arrives, then up to ten
+  rechecks while the person stays away (also when the field is set, so a
+  cleared field shows away again), because a profile field change is not
+  pushed by `/sync` and the web client writes the field after the presence.
+  The rechecks start 30 seconds apart and double up to 5 minutes, with jitter.
+  Each presence change from `/sync` forces a new read past the cache and
+  restarts the rechecks. A row that is gone stops reading.
+- A read that fails (rate limit, unknown token, timeout, network) keeps the
+  last known answer, so a shown moon stays. A rate limit
+  ([`M_LIMIT_EXCEEDED`](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting))
+  holds back every read of the field for its `retry_after_ms`, or 30 seconds
+  without it. The `Retry-After` header is not read: Matrix Dart SDK 13.0.0
+  builds the error from the response body only.
+- A read is shared by every row of the same person and its answer kept for
+  10 seconds, so rows that show up together cost one request per away person;
+  the rechecks and the forced reads come on top of it.
+- Muting all notifications on the phone publishes the state for each
+  account, not only from the settings switch: once the stored account data is
+  loaded and at each change of the push rules, the app reads its own field
+  and, when it differs from the rule, writes it
+  ([`PUT /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3profileuseridkeyname))
+  or deletes it
+  ([`DELETE /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#delete_matrixclientv3profileuseridkeyname)),
+  then sets the presence to `unavailable` or `online` with the status message
+  kept
+  ([`PUT /presence/{userId}/status`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3presenceuseridstatus)),
+  so readers find the field. An account muted before this update, or from
+  another client, so gets its moon.
+- While muted, each `/sync` asks for `unavailable`
+  ([`set_presence`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3sync)), unless the app asks for
+  `offline`.
+- When the own field cannot be read (rate limit, unknown token, timeout,
+  network), nothing is written. A server without profile fields
+  (`M_UNRECOGNIZED`) only gets the `unavailable` presence, and only when muted.
+  A failed field write is repaired at the next publish; a failed presence
+  write is tried up to three times with backoff (or after its
+  `retry_after_ms`), then again at the next publish while the app keeps
+  running (an owed write is lost at a restart). The writes of one
+  account, with the status message the app sends at launch, run one after the
+  other, so a publish cannot put an older status back.
+- A presence write refused with `M_UNKNOWN_TOKEN`, with or without
+  `soft_logout`, is not retried
+  ([soft logout](https://spec.matrix.org/v1.16/client-server-api/#soft-logout)).
+  One refused with `M_LIMIT_EXCEEDED` waits the server delay
+  ([rate limiting](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting)).
+  The Matrix SDK 13.0.0 drops the `Retry-After` header on its generated
+  calls and gives only the deprecated `retry_after_ms` body field
+  (`MatrixException.retryAfterMs`), so the app reads that field and the
+  header is waived. As a client policy, the app waits at most 30 seconds,
+  whatever the server asks, so one rate limit does not hold the other writes
+  of the account. These expected failures, and a lost connection, are logged
+  as warnings; any other first failure is logged as an error.
+
+## D64. A long press on the call button starts a call without ringing (proposed by Johann, 2026-12-16; follows Twake Space Chat D921, completes D21 and D62)
+
+- A tap on the call button of a chat opens the call screen and rings, as
+  before (D21).
+- A long press offers « Start Call » (rings) and « Start without ringing ».
+  The second opens the call screen with « Start without ringing » as its
+  button.
+- Without ringing, joining a call that nobody else is in sends the MatrixRTC
+  notification with `notification_type: "notification"` and the other fields
+  of a ring (slot, lifetime, no mention, intent, reference to the
+  membership), in the clear like the ring, as Twake Space Chat sends it. The
+  others read « <name> started a call » (D62) with the message sound.
+- No ring was sent, so the caller writes no call line (D31): no missed call,
+  no « Call declined ».
+- Joining a call someone is already in sends nothing, rung or not.

@@ -205,9 +205,65 @@ void main() {
       host.calls.clear();
 
       await sessions.loginClient();
+      await pumpEventQueue();
 
       expect(host.calls, contains('removeAccount:c1'));
       expect(sessions.sessionOf('c1')!.state, LoginSessionState.disposed);
+    });
+
+    test('a slow cleanup retry does not delay the client', () async {
+      final client = await sessions.loginClient();
+      host.failing.addAll(['switchTo:c1', 'removeAccount:c1']);
+      host.logIn(client.clientName);
+      await pumpEventQueue();
+      host.failing.remove('removeAccount:c1');
+      host.gates['removeAccount:c1'] = Completer<void>();
+      host.calls.clear();
+
+      final next = await sessions.loginClient();
+      await pumpEventQueue();
+
+      expect(next.clientName, 'c2');
+      expect(host.calls, contains('removeAccount:c1'));
+      expect(sessions.sessionOf('c1')!.state, LoginSessionState.rollingBack);
+
+      host.gates['removeAccount:c1']!.complete();
+      await pumpEventQueue();
+      expect(sessions.sessionOf('c1')!.state, LoginSessionState.disposed);
+    });
+
+    test('a login waits for the cleanup retry of an earlier session', () async {
+      final client = await sessions.loginClient();
+      host.failing.addAll(['switchTo:c1', 'removeAccount:c1']);
+      host.logIn(client.clientName);
+      await pumpEventQueue();
+      host.failing.remove('removeAccount:c1');
+      final gate = host.gates['removeAccount:c1'] = Completer<void>();
+      final next = await sessions.loginClient();
+      final steps = <String>[];
+
+      final login = sessions.trackLogin(next, () async {
+        steps.add('login');
+      }, loginType: LoginType.mLoginPassword);
+      await pumpEventQueue();
+      expect(steps, isEmpty);
+
+      gate.complete();
+      await login;
+      expect(steps, ['login']);
+    });
+
+    test('a cleanup that fails again does not stop the login', () async {
+      final client = await sessions.loginClient();
+      host.failing.addAll(['switchTo:c1', 'removeAccount:c1']);
+      host.logIn(client.clientName);
+      await pumpEventQueue();
+      expect(sessions.sessionOf('c1')!.state, LoginSessionState.cleanupFailed);
+      final next = await sessions.loginClient();
+      await pumpEventQueue();
+
+      expect(next.clientName, 'c2');
+      expect(sessions.sessionOf('c1')!.state, LoginSessionState.cleanupFailed);
     });
   });
 
@@ -244,7 +300,11 @@ void main() {
 
       expect(next.clientName, 'c1');
       await expectLater(
-        sessions.trackLogin(next, () async => 'logged in'),
+        sessions.trackLogin(
+          next,
+          () async => 'logged in',
+          loginType: LoginType.mLoginPassword,
+        ),
         completion('logged in'),
       );
       expect(
@@ -269,7 +329,11 @@ void main() {
       expect((await next).clientName, 'c1');
       await logging;
       await expectLater(
-        sessions.trackLogin(host.clientOf('c1'), () async => 'ok'),
+        sessions.trackLogin(
+          host.clientOf('c1'),
+          () async => 'ok',
+          loginType: LoginType.mLoginPassword,
+        ),
         completion('ok'),
       );
       expect(
@@ -352,7 +416,13 @@ void main() {
       final client = await sessions.loginClient();
       final login = Completer<void>();
       unawaited(
-        sessions.trackLogin(client, () => login.future).catchError((_) {}),
+        sessions
+            .trackLogin(
+              client,
+              () => login.future,
+              loginType: LoginType.mLoginPassword,
+            )
+            .catchError((_) {}),
       );
 
       final discarded = sessions.discardPending();
@@ -433,7 +503,11 @@ void main() {
       expect(host.openListeners('a'), 1);
 
       host.calls.clear();
-      await sessions.trackLogin(host.clientOf('a'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('a'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
 
       expect(host.calls, contains('tom:a'));
       expect(host.openListeners('a'), 1);
@@ -443,11 +517,78 @@ void main() {
       host.failing.remove('tom:a');
       host.calls.clear();
       await sessions.loginClient();
+      await pumpEventQueue();
 
       expect(host.calls, contains('tom:a'));
       expect(first.needsRetry, isFalse);
       expect(host.openListeners('a'), 1);
     });
+
+    test(
+      'a cleanup retry that throws is reported and the login goes on',
+      () async {
+        await activeWithFailedTom();
+        host.isStoredError = const FormatException('store unreadable');
+        host.reports.clear();
+
+        final client = await sessions.loginClient();
+        await pumpEventQueue();
+
+        expect(client, isNotNull);
+        expect(host.reports, contains('retry of the failed cleanups'));
+      },
+    );
+
+    test(
+      'a set-up retry that never ends does not block any later login',
+      () async {
+        await activeWithFailedTom();
+        host.failing.remove('tom:a');
+        host.gates['tom:a'] = Completer<void>();
+        host.calls.clear();
+
+        final first = await sessions.loginClient();
+        final second = await sessions.loginClient();
+
+        expect(second, same(first));
+        expect(host.calls.where((c) => c == 'tom:a'), hasLength(1));
+      },
+    );
+
+    test('a logout during a set-up retry leaves no listener behind', () async {
+      await activeWithFailedTom();
+      host.failing.remove('tom:a');
+      final gate = host.gates['tom:a'] = Completer<void>();
+      host.reports.clear();
+
+      await sessions.loginClient();
+      await logOut('a');
+      gate.complete();
+      await pumpEventQueue();
+
+      expect(host.openListeners('a'), lessThanOrEqualTo(1));
+      expect(host.reports, isEmpty);
+    });
+
+    test(
+      'a retry that throws after the account was removed is reported each time it runs',
+      () async {
+        await activeWithFailedTom();
+        host.failing.remove('tom:a');
+        host.stored.remove('a');
+        host.isStoredError = const FormatException('gone');
+        host.reports.clear();
+
+        await sessions.loginClient();
+        await sessions.loginClient();
+        await pumpEventQueue();
+
+        expect(host.reports, [
+          'retry of the failed cleanups',
+          'retry of the failed cleanups',
+        ]);
+      },
+    );
 
     test('a login try on an active placeholder starts a new session that sets '
         'the account up again', () async {
@@ -456,7 +597,11 @@ void main() {
       host.failing.clear();
       host.calls.clear();
 
-      await sessions.trackLogin(host.clientOf('a'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('a'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       host.logIn('a');
       await sessions.onLoggedIn(host.clientOf('a'), LoginState.loggedIn);
 
@@ -495,7 +640,11 @@ void main() {
     /// A candidate that listens for its login, and the watch of a placeholder.
     Future<void> openSessions() async {
       await sessions.loginClient();
-      await sessions.trackLogin(host.clientOf('boot'), () async {});
+      await sessions.trackLogin(
+        host.clientOf('boot'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       expect(host.openListeners('c1'), 1);
       expect(host.openListeners('boot'), 1);
     }
@@ -538,7 +687,11 @@ void main() {
       final failingHost = _FailingCancelHost();
       sessions = LoginSessions(failingHost);
       await sessions.loginClient();
-      await sessions.trackLogin(failingHost.clientOf('boot'), () async {});
+      await sessions.trackLogin(
+        failingHost.clientOf('boot'),
+        () async {},
+        loginType: LoginType.mLoginPassword,
+      );
       final uncaught = <Object>[];
 
       await runZonedGuarded(() async {
@@ -558,9 +711,20 @@ void main() {
     test('returns what the login returns and passes its error on', () async {
       final client = await sessions.loginClient();
 
-      expect(await sessions.trackLogin(client, () async => 7), 7);
+      expect(
+        await sessions.trackLogin(
+          client,
+          () async => 7,
+          loginType: LoginType.mLoginPassword,
+        ),
+        7,
+      );
       await expectLater(
-        sessions.trackLogin(client, () async => throw StateError('x')),
+        sessions.trackLogin(
+          client,
+          () async => throw StateError('x'),
+          loginType: LoginType.mLoginPassword,
+        ),
         throwsStateError,
       );
     });

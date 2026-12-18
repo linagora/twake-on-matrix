@@ -152,7 +152,8 @@ class FloatingNavigationBar extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final searchButtonRoom = hasSearch ? height + _searchGap : 0;
+            // Room for the Chats search button on every tab: one tab width.
+            const searchButtonRoom = height + _searchGap;
             final itemWidth = math.min(
               _itemWidth(context, labels),
               (constraints.maxWidth - 2 * innerPadding - searchButtonRoom) /

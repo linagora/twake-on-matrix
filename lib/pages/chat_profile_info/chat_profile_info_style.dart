@@ -19,8 +19,6 @@ class ChatProfileInfoStyle {
 
   static const double maxAvatarHeight = 304.0;
 
-  static const double indicatorWeight = 3.0;
-
   static BorderRadius copiableContainerBorderRadius = BorderRadius.circular(16);
 
   static const EdgeInsetsGeometry mainPadding = EdgeInsets.symmetric(
@@ -46,20 +44,6 @@ class ChatProfileInfoStyle {
 
   static const EdgeInsetsGeometry titleSharedMediaAndFilesPadding =
       EdgeInsets.only(top: 30);
-
-  static const EdgeInsetsGeometry indicatorPadding = EdgeInsets.symmetric(
-    horizontal: 12.0,
-  );
-
-  static TextStyle? tabBarLabelStyle(BuildContext context) => Theme.of(context)
-      .textTheme
-      .titleSmall
-      ?.copyWith(color: Theme.of(context).colorScheme.primary);
-
-  static TextStyle? tabBarUnselectedLabelStyle(BuildContext context) =>
-      Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-      );
 
   static Decoration tabViewDecoration = BoxDecoration(
     color: LinagoraRefColors.material().primary[100],

@@ -1,4 +1,3 @@
-import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
@@ -9,13 +8,16 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_subtitle.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/space_row_body.dart';
 import 'package:twake_chat/presentation/model/chat_list/space_row_data.dart';
-import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
+import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
@@ -82,32 +84,14 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
     }
   }
 
-  Future<void> archiveAction(BuildContext context) async {
-    {
-      if ([Membership.leave, Membership.ban].contains(room.membership)) {
-        await TwakeDialog.showFutureLoadingDialogFullScreen(
-          future: () => room.forget(),
-        );
-        return;
-      }
-      final confirmed = await showOkCancelAlertDialog(
-        useRootNavigator: false,
-        context: context,
-        title: L10n.of(context)!.areYouSure,
-        okLabel: L10n.of(context)!.yes,
-        cancelLabel: L10n.of(context)!.no,
-      );
-      if (confirmed == OkCancelResult.cancel) return;
-      await TwakeDialog.showFutureLoadingDialogFullScreen(
-        future: () => room.leave(),
-      );
-      return;
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isChild = depth > 0;
+    final isSavedMessages = ref.watch(
+      savedMessagesRoomIdProvider.select(
+        (id) => room.isSavedMessagesRoom(id.value),
+      ),
+    );
     final compact = ref.watch(
       displayPreferencesProvider.select(
         (preferences) => preferences.density == ChatListDensity.compact,
@@ -126,22 +110,21 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
         child: _HeroUsersLoader(
           room: room,
           builder: (context) {
-            final displayName = room.getLocalizedDisplayname(
-              MatrixLocals(L10n.of(context)!),
-            );
+            final displayName = isSavedMessages
+                ? L10n.of(context)!.savedMessagesRoom
+                : room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)!));
+            final rowMinHeight = space != null && (isChild || compact)
+                ? null
+                : compact
+                ? ChatListItemStyle.compactChatItemHeight
+                : ChatListItemStyle.chatItemHeight;
             return Container(
               height: space != null && isChild
                   ? ChatListItemStyle.spaceItemHeight
-                  : compact
-                  ? null
-                  : ChatListItemStyle.chatItemHeight,
-              // A compact group row shows three lines: it grows past the
-              // minimum instead of overflowing.
-              constraints: space == null && compact
-                  ? const BoxConstraints(
-                      minHeight: ChatListItemStyle.compactChatItemHeight,
-                    )
                   : null,
+              constraints: rowMinHeight == null
+                  ? null
+                  : BoxConstraints(minHeight: rowMinHeight),
               padding: bodyPadding.add(
                 EdgeInsetsDirectional.only(
                   start: depth * ChatListItemStyle.depthIndent,
@@ -156,6 +139,7 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                     child: _ChatListAvatar(
                       room: room,
                       name: displayName,
+                      isSavedMessages: isSavedMessages,
                       size: isChild
                           ? ChatListItemStyle.childAvatarSize
                           : compact
@@ -169,10 +153,9 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                       bottomInset: bodyPadding.bottom,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
-                          minHeight: space == null && compact
-                              ? ChatListItemStyle.compactChatItemHeight -
-                                    bodyPadding.vertical
-                              : 0,
+                          minHeight: rowMinHeight == null
+                              ? 0
+                              : rowMinHeight - bodyPadding.vertical,
                         ),
                         child: switch (space) {
                           final SpaceRowData space => SpaceRowBody(
@@ -188,6 +171,7 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
                             children: [
                               ChatListItemTitle(
                                 room: room,
+                                displayName: displayName,
                                 originServerTs: switch (previewResult) {
                                   RoomPreviewFound(:final event) =>
                                     event.originServerTs,
@@ -282,15 +266,18 @@ class _ChatListAvatar extends StatelessWidget {
     required this.room,
     required this.name,
     required this.size,
+    required this.isSavedMessages,
     this.onTap,
   });
 
   final Room room;
   final String name;
   final double size;
+  final bool isSavedMessages;
   final VoidCallback? onTap;
 
   AvatarKindBadge? get _badge {
+    if (room.isVoiceRoom) return AvatarKindBadge.voice;
     if (room.isDirectChat) return null;
     if (room.isSpace) return AvatarKindBadge.space;
     if (room.isFeed) return AvatarKindBadge.broadcast;
@@ -301,6 +288,8 @@ class _ChatListAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (isSavedMessages) return SavedMessagesAvatar(size: size, onTap: onTap);
+    if (room.isAbandonedDMRoom) return GhostAvatar(size: size, onTap: onTap);
     final badge = _badge;
     if (badge == null) {
       final avatar = Avatar(

@@ -7,10 +7,14 @@ import 'package:get_it/get_it.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_screen.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/call_video.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_controller.dart';
+import 'package:twake_chat/pages/call/mini/mini_call_state.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
@@ -45,7 +49,7 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool? ring}) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -55,8 +59,12 @@ void main() {
           supportedLocales: L10n.supportedLocales,
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  CallScreen.open(context, roomId: _roomId, title: 'Team'),
+              onPressed: () => CallScreen.open(
+                context,
+                roomId: _roomId,
+                title: 'Team',
+                ring: ring,
+              ),
               child: const Text('open'),
             ),
           ),
@@ -93,8 +101,50 @@ void main() {
 
     // Assert
     expect(find.text('Team'), findsOneWidget);
+    expect(
+      find.text('The call starts with your microphone on and your camera off.'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('call-start')), findsOneWidget);
     expect(repository.calls, isEmpty);
+  });
+
+  testWidgets('build_whenACallRunsInTheRoom_showsWhoIsInItAndOffersToJoin', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+
+    // Act
+    repository.people.add(const [
+      CallPerson(userId: '@alice:hs.test', displayName: 'Alice'),
+      CallPerson(userId: '@carol:hs.test', displayName: 'Carol'),
+    ]);
+    await settle(tester);
+
+    // Assert
+    expect(find.text('A call is going on, 2 people in it'), findsOneWidget);
+    expect(find.byKey(const Key('call-people')), findsOneWidget);
+    expect(find.text('Join the call (2 people)'), findsOneWidget);
+    expect(find.byKey(const Key('call-start')), findsNothing);
+  });
+
+  testWidgets('join_whenACallRunsInTheRoom_joinsItWithoutVideo', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+    repository.people.add(const [
+      CallPerson(userId: '@alice:hs.test', displayName: 'Alice'),
+    ]);
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-join')));
+    await tester.pump();
+
+    // Assert
+    expect(repository.calls, contains('join $_roomId video=false'));
   });
 
   testWidgets('startCall_always_joinsTheRoomWithoutVideo', (tester) async {
@@ -106,6 +156,158 @@ void main() {
 
     // Assert
     expect(repository.calls, contains('join $_roomId video=false'));
+  });
+
+  testWidgets('startCall_always_ringsTheOthers', (tester) async {
+    await pumpScreen(tester);
+
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
+  });
+
+  testWidgets('startCall_withoutRinging_saysSoAndRingsNobody', (tester) async {
+    await pumpScreen(tester, ring: false);
+
+    expect(find.text('Start without ringing'), findsOneWidget);
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('started $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('retry_afterReopeningACallWithoutRinging_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(
+      repository.calls.where((call) => call.startsWith('started $_roomId')),
+      hasLength(2),
+    );
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('retry_afterClosingTheLobbyOfAnotherRoom_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: '!other:hs.test',
+        title: 'Other',
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('tap_afterClosingAFailedCallWithoutRinging_ringsAgain', (
+    tester,
+  ) async {
+    // Arrange
+    repository.fetchError = const CallTokenFailedException();
+    await pumpScreen(tester, ring: false);
+    await tester.tap(find.byKey(const Key('call-start')));
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    repository.fetchError = null;
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
+  });
+
+  testWidgets('answer_whileACancelledJoinOfTheRoomEnds_staysOpenAndJoins', (
+    tester,
+  ) async {
+    // Arrange
+    final gate = repository.joinGate = Completer<void>();
+    await pumpScreen(tester);
+    await tester.tap(find.byKey(const Key('call-start')));
+    await tester.pump();
+    await tester.tap(find.byType(CloseButton));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('open'));
+    await tester.pump(const Duration(seconds: 1));
+    final answered = container
+        .read(callControllerProvider.notifier)
+        .switchTo(_roomId, isVideo: false);
+    await tester.pump();
+
+    // Act
+    gate.complete();
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    await answered;
+
+    // Assert
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(container.read(callControllerProvider), isA<CallConnected>());
+    expect(
+      repository.calls.where((call) => call == 'join $_roomId video=false'),
+      hasLength(2),
+    );
   });
 
   testWidgets('build_inTheCall_showsEachDeviceAndWhoIsMuted', (tester) async {
@@ -149,7 +351,7 @@ void main() {
     expect(find.byType(CallScreen), findsNothing);
   });
 
-  testWidgets('back_inTheCall_leavesTheCall', (tester) async {
+  testWidgets('back_inTheCall_minimizesTheCall', (tester) async {
     // Arrange
     await pumpScreen(tester);
     await join(tester);
@@ -159,8 +361,78 @@ void main() {
     await settle(tester);
 
     // Assert
-    expect(repository.calls, contains('leave $_roomId'));
+    expect(repository.calls, isNot(contains('leave $_roomId')));
     expect(find.byType(CallScreen), findsNothing);
+    expect(container.read(callControllerProvider), isA<CallConnected>());
+    expect(
+      container.read(miniCallControllerProvider),
+      const MiniCallState.shown(roomId: _roomId, title: 'Team', peopleCount: 2),
+    );
+  });
+
+  testWidgets('minimize_inTheCall_closesTheScreenAndKeepsTheCall', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester);
+    await join(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-minimize')));
+    await settle(tester);
+
+    // Assert
+    expect(find.byType(CallScreen), findsNothing);
+    expect(repository.calls, isNot(contains('leave $_roomId')));
+    expect(container.read(miniCallControllerProvider), isA<MiniCallShown>());
+  });
+
+  testWidgets('build_beforeTheCall_offersCloseNotMinimize', (tester) async {
+    // Act
+    await pumpScreen(tester);
+
+    // Assert
+    expect(find.byType(CloseButton), findsOneWidget);
+    expect(find.byKey(const Key('call-minimize')), findsNothing);
+  });
+
+  testWidgets('open_theRoomOfTheMinimizedCall_hidesTheBand', (tester) async {
+    // Arrange
+    await pumpScreen(tester);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byKey(const Key('call-minimize')), findsOneWidget);
+    expect(
+      container.read(miniCallControllerProvider),
+      const MiniCallState.hidden(),
+    );
+  });
+
+  testWidgets('startCall_whileInACallOfAnotherRoom_leavesItFirst', (
+    tester,
+  ) async {
+    // Arrange
+    await tester.runAsync(
+      () => container
+          .read(callControllerProvider.notifier)
+          .join('!other:hs.test', isVideo: false),
+    );
+    await pumpScreen(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-start')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, contains('leave !other:hs.test'));
+    expect(repository.calls, contains('join $_roomId video=false'));
   });
 
   testWidgets('build_whenTheTokenIsRefused_saysWhyAndOffersARetry', (
@@ -182,7 +454,7 @@ void main() {
     expect(find.byKey(const Key('call-retry')), findsOneWidget);
   });
 
-  testWidgets('dispose_whenTheRouteIsRemovedWithoutAPop_leavesTheCall', (
+  testWidgets('dispose_whenTheRouteIsRemovedWithoutAPop_minimizesTheCall', (
     tester,
   ) async {
     // Arrange
@@ -201,7 +473,8 @@ void main() {
     await settle(tester);
 
     // Assert
-    expect(repository.calls, contains('leave $_roomId'));
+    expect(repository.calls, isNot(contains('leave $_roomId')));
+    expect(container.read(miniCallControllerProvider), isA<MiniCallShown>());
   });
 
   testWidgets('build_whenTheCallOfAnotherRoomEnds_staysOpen', (tester) async {

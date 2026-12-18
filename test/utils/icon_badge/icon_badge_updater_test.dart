@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread_state.dart';
 import 'package:twake_chat/utils/icon_badge/icon_badge_updater.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/deleted_chat_extension.dart';
 
 import 'icon_badge_fakes.dart';
 
@@ -61,6 +63,29 @@ IconBadgeUpdater _onIphone() =>
     _updater = IconBadgeUpdater(client: _account, badge: _badge, onIos: true);
 
 void _roomCountTests() {
+  test('a deleted chat does not count', () async {
+    final general = _account.joined(_general)..notificationCount = 1;
+    general.lastEvent = Event(
+      content: {'body': 'Hello', 'msgtype': MessageTypes.Text},
+      type: EventTypes.Message,
+      eventId: r'$last',
+      senderId: '@bob:example.com',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1000),
+      room: general,
+    );
+    _account.accountData[deletedChatsAccountDataType] = BasicEvent(
+      type: deletedChatsAccountDataType,
+      content: {
+        general.id: {'before_ts': 1000},
+      },
+    );
+    _onIphone();
+
+    await _account.syncs(general);
+
+    expect(_badge.writes, [removed]);
+  });
+
   test('a room with unread messages counts', () async {
     final general = _account.joined(_general)..notificationCount = 1;
     _account.joined(_random);

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:twake_chat/data/memory/mxc_image_cache_manager.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
 import 'package:twake_chat/pages/media_viewer/media_viewer.dart';
@@ -47,6 +49,7 @@ class MxcImage extends ConsumerStatefulWidget {
   final ImageData? imageData;
   final bool isPreview;
   final bool enableHeroAnimation;
+  final bool heroFlightAtFullSize;
 
   /// Enable it if the image is stretched, and you don't want to resize it
   final bool noResize;
@@ -71,7 +74,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.placeholder,
     this.isThumbnail = true,
     this.animated = false,
-    this.animationDuration = const Duration(milliseconds: 500),
+    this.animationDuration = TwakeThemes.animationDuration,
     this.retryDuration = const Duration(seconds: 2),
     this.animationCurve = TwakeThemes.animationCurve,
     this.thumbnailMethod = ThumbnailMethod.scale,
@@ -87,6 +90,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.cacheWidth,
     this.cacheHeight,
     this.enableHeroAnimation = true,
+    this.heroFlightAtFullSize = false,
     this.keepAlive = false,
     super.key,
   });
@@ -98,10 +102,12 @@ class MxcImage extends ConsumerStatefulWidget {
 class _MxcImageState extends ConsumerState<MxcImage>
     with AutomaticKeepAliveClientMixin {
   static const String placeholderKey = 'placeholder';
+  static const _downloadTimeout = Duration(seconds: 30);
   ImageData? _imageDataNoCache;
   bool isLoadDone = false;
   String? filePath;
   ImageDownloadTicket? _downloadTicket;
+  Completer<void>? _abortDownload;
 
   ImageData? get _imageData {
     final cacheKey = widget.cacheKey;
@@ -135,6 +141,8 @@ class _MxcImageState extends ConsumerState<MxcImage>
   }
 
   bool? _isCached;
+
+  bool _loadedFromNetwork = false;
 
   Future<({Uint8List? imageData, String? filePath})> _load(
     BuildContext context,
@@ -170,7 +178,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
         _isCached = false;
       }
 
-      final response = await http.get(httpUri);
+      final response = await _get(httpUri);
       if (response.statusCode != 200) {
         if (response.statusCode == 404) {
           return (imageData: null, filePath: null);
@@ -178,6 +186,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
         throw Exception();
       }
       final remoteData = response.bodyBytes;
+      _loadedFromNetwork = true;
 
       if (widget.event != null) {
         await client.database.storeFile(httpUri, remoteData, 0);
@@ -190,6 +199,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
       try {
         final fileInfo = await event.getFileInfo(
           getThumbnail: widget.isThumbnail,
+          progressCallback: (_, _) => _loadedFromNetwork = true,
         );
         Logs().d('MxcImage::Downloaded get file info = $fileInfo');
         if (fileInfo != null) {
@@ -198,6 +208,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
         final matrixFile = await event.downloadAndDecryptAttachment(
           getThumbnail: widget.isThumbnail,
+          onDownloadProgress: (_) => _loadedFromNetwork = true,
         );
         Logs().d(
           'MxcImage::Downloaded attachment name = ${matrixFile.name} - mimeType = ${matrixFile.mimeType} - bytes = ${matrixFile.bytes.length}',
@@ -213,6 +224,32 @@ class _MxcImageState extends ConsumerState<MxcImage>
     }
 
     return (imageData: null, filePath: null);
+  }
+
+  // A timeout only stops waiting: the abort closes the stalled connection.
+  Future<http.Response> _get(Uri uri) async {
+    final abort = _abortDownload = Completer<void>();
+    final client = http.Client();
+    try {
+      final request = http.AbortableRequest(
+        'GET',
+        uri,
+        abortTrigger: abort.future,
+      );
+      return await client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(_downloadTimeout);
+    } on TimeoutException {
+      _abort(abort);
+      rethrow;
+    } finally {
+      client.close();
+    }
+  }
+
+  static void _abort(Completer<void>? abort) {
+    if (abort != null && !abort.isCompleted) abort.complete();
   }
 
   bool _notImageOrVideo(MatrixFile matrixFile, Event event) =>
@@ -278,6 +315,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
   void _onTap(BuildContext context) async {
     if (widget.onTapPreview != null) {
       widget.onTapPreview!();
+      _precacheFullSizeImage(context);
       final result =
           await Navigator.of(
             context,
@@ -323,6 +361,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
   @override
   void dispose() {
+    _abort(_abortDownload);
     _releaseDownloadTicket();
     _imageDataNoCache = null;
     super.dispose();
@@ -333,13 +372,21 @@ class _MxcImageState extends ConsumerState<MxcImage>
     super.build(context);
     Widget imageWidget = widget.animated
         ? AnimatedSwitcher(
-            duration: widget.animationDuration,
+            duration: _loadedFromNetwork
+                ? widget.animationDuration
+                : Duration.zero,
+            reverseDuration: widget.animationDuration,
+            switchInCurve: widget.animationCurve,
             child: _buildImageWidget(context),
           )
         : _buildImageWidget(context);
 
     if (widget.event?.eventId != null && widget.enableHeroAnimation) {
-      imageWidget = Hero(tag: widget.event!.eventId, child: imageWidget);
+      imageWidget = Hero(
+        tag: widget.event!.eventId,
+        flightShuttleBuilder: _fliesAtFullSize ? _fullSizeFlightShuttle : null,
+        child: imageWidget,
+      );
     }
 
     if (widget.isPreview) {
@@ -358,6 +405,54 @@ class _MxcImageState extends ConsumerState<MxcImage>
     } else {
       return imageWidget;
     }
+  }
+
+  bool get _fliesAtFullSize =>
+      widget.heroFlightAtFullSize &&
+      (widget.cacheWidth != null || widget.cacheHeight != null);
+
+  ImageProvider? get _fullSizeImageProvider {
+    if (widget.event?.mimeType == TwakeMimeTypeExtension.avifMimeType) {
+      return null;
+    }
+    final path = filePath;
+    if (path != null && path.isNotEmpty) return FileImage(File(path));
+    final data = _imageData;
+    return data == null ? null : MemoryImage(data);
+  }
+
+  void _precacheFullSizeImage(BuildContext context) {
+    final provider = _fullSizeImageProvider;
+    if (!_fliesAtFullSize || provider == null) return;
+    unawaited(precacheImage(provider, context));
+  }
+
+  Widget _fullSizeFlightShuttle(
+    BuildContext flightContext,
+    Animation<double> animation,
+    HeroFlightDirection flightDirection,
+    BuildContext fromHeroContext,
+    BuildContext toHeroContext,
+  ) {
+    final provider = _fullSizeImageProvider;
+    if (flightDirection == HeroFlightDirection.push || provider == null) {
+      return (toHeroContext.widget as Hero).child;
+    }
+    return ClipRRect(
+      borderRadius: widget.rounded
+          ? BorderRadius.circular(12.0)
+          : BorderRadius.zero,
+      child: Image(
+        image: provider,
+        width: widget.width,
+        height: widget.height,
+        fit: widget.fit,
+        filterQuality: FilterQuality.medium,
+        frameBuilder: (context, child, frame, _) =>
+            frame == null ? _buildImageWidget(context) : child,
+        errorBuilder: (context, _, _) => _buildImageWidget(context),
+      ),
+    );
   }
 
   Widget _buildImageWidget(BuildContext context) {

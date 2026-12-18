@@ -176,6 +176,25 @@ void _folderEditScreenTests() {
 
 void _folderEditScreenChatsTests() {
   group('FolderEditScreen', () {
+    testWidgets('whenThePeerLeft_namesTheChatADiscussion', (tester) async {
+      await _pump(
+        tester,
+        const FolderEditScreen(),
+        entries: () => const [
+          RoomListEntry(
+            id: '!dm',
+            name: 'Alice',
+            kind: RoomKind.direct,
+            isPeerGone: true,
+          ),
+        ],
+      );
+      await tester.pump();
+      await _loadFolders(tester, const []);
+
+      expect(find.text('Discussion with Alice'), findsOneWidget);
+    });
+
     testWidgets('whenChatsShareAName_showsTheirSpaceToTellThemApart', (
       tester,
     ) async {
@@ -306,6 +325,30 @@ void _folderEditScreenSaveTests() {
               as List<Folder>;
       expect(saved.whereType<UserFolder>().single.emoji, isNull);
       // The picker's visibility detector settles after half a second.
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('whenKeyboardIsOpen_keepsTheEmojiPickerAboveIt', (
+      tester,
+    ) async {
+      await _pump(tester, const FolderEditScreen());
+      await tester.pump();
+      await _loadFolders(tester, const []);
+
+      await tester.tap(find.byKey(const ValueKey('folder_emoji')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 700);
+      await tester.pumpAndSettle();
+
+      final keyboardTop =
+          tester.view.physicalSize.height - tester.view.viewInsets.bottom;
+      expect(
+        tester.getRect(find.byType(EmojiPicker)).bottom,
+        lessThanOrEqualTo(keyboardTop),
+      );
+      tester.view.resetViewInsets();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 1));
     });
 

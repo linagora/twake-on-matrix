@@ -157,6 +157,7 @@ mixin SendFilesMixin {
     // from the new input-bar popup menu there is no sheet to close, so the
     // caller passes false to avoid popping the chat route.
     if (popContext) Navigator.pop(context);
+    final picked = fileInfos == null;
     final result = await FilePicker.platform.pickFiles(
       allowMultiple: true,
       readSequential: true,
@@ -175,6 +176,7 @@ mixin SendFilesMixin {
       fileInfos: fileInfos,
       inReplyTo: inReplyTo,
       thread: thread,
+      copiedForSend: picked,
     );
     onSendFileCallback?.call();
   }

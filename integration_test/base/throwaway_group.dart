@@ -9,14 +9,16 @@ import 'base_test_scenario.dart';
 const _timeout = Duration(seconds: 30);
 
 /// Runs [body] in a private group made for the test with [invite] invited,
-/// opened on Group info. Whatever happens, every invite still pending is
-/// retracted and every ban lifted, for [invite] and for the [invitedLater]
-/// users [body] invites itself, then the group is left.
+/// opened on Group info after [prepare] ran on it. Whatever happens, every
+/// invite still pending is retracted, every member who joined kicked and every
+/// ban lifted, for [invite] and for the [invitedLater] users [body] invites
+/// itself, then the group is left.
 Future<void> runInThrowawayGroup(
   BaseTestScenario scenario, {
   required String titlePrefix,
   required List<String> invite,
   List<String> invitedLater = const [],
+  Future<void> Function(Room room)? prepare,
   required Future<void> Function(Room room) body,
 }) async {
   final $ = scenario.$;
@@ -33,6 +35,7 @@ Future<void> runInThrowawayGroup(
   var passed = false;
   try {
     final room = await _waitForRoom(scenario, client, roomId);
+    await prepare?.call(room);
     await scenario.robots.chatListRobot().openSearchScreen();
     if (!await scenario.robots.searchViewRobot().searchAndOpenRoom(title)) {
       throw Exception('Room "$title" was not found.');
@@ -99,7 +102,7 @@ Future<void> _undoMembership(
     rethrow;
   }
   switch (member['membership']) {
-    case 'invite':
+    case 'invite' || 'join':
       await client.kick(roomId, userId);
     case 'ban':
       await client.unban(roomId, userId);

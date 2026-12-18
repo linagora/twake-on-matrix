@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:twake_chat/data/assistant_consent/models/assistant_consent_content.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/utils/custom_http_client.dart';
@@ -82,6 +83,57 @@ abstract class ClientManager {
     // A logged-out client next to others is not deleted here: the account
     // repository lists it as a pending removal, which is retried until it works.
     return clients;
+  }
+
+  /// The session of [userId], read from its database, for one request from an
+  /// isolate that must not run a second client on that database: its
+  /// encryption would write the device keys the app writes too.
+  static Future<MatrixApi?> sessionApiOf(String userId) async {
+    final raw =
+        await Store().getItem(clientNamespace) ??
+        await Store().getItem(_legacyClientNamespace);
+    if (raw == null) return null;
+    return sessionApiAmong(
+      (jsonDecode(raw) as List).cast<String>(),
+      userId,
+      readSession: _storedSession,
+    );
+  }
+
+  /// One account whose session cannot be read must not stop the others.
+  @visibleForTesting
+  static Future<MatrixApi?> sessionApiAmong(
+    Iterable<String> names,
+    String userId, {
+    required Future<Map<String, dynamic>?> Function(String name) readSession,
+  }) async {
+    for (final name in names) {
+      final Map<String, dynamic>? session;
+      try {
+        session = await readSession(name);
+      } catch (e, s) {
+        Logs().w('Unable to read the session of $name', e, s);
+        continue;
+      }
+      if (session?['user_id'] != userId) continue;
+      final homeserver = session?['homeserver_url'];
+      final token = session?['token'];
+      if (homeserver is! String || token is! String) return null;
+      return MatrixApi(homeserver: Uri.parse(homeserver), accessToken: token);
+    }
+    return null;
+  }
+
+  static Future<Map<String, dynamic>?> _storedSession(String name) async {
+    final database = await MatrixSdkDatabase.init(
+      name,
+      database: await openSqfliteDb(name: name),
+    );
+    try {
+      return await database.getClient(name);
+    } finally {
+      await database.close();
+    }
   }
 
   /// Initialises [client] and syncs its session to the keychain. A failure is
@@ -215,6 +267,13 @@ abstract class ClientManager {
     ),
   );
 
+  static Set<String> get importantStateEvents => {
+    'im.ponies.room_emotes',
+    EventTypes.RoomPowerLevels,
+    EventTypes.RoomJoinRules,
+    ...AssistantConsentContent.stateTypes,
+  };
+
   static Future<Client> createClient(String clientName) async {
     final database = await MatrixSdkDatabase.init(
       clientName,
@@ -231,15 +290,7 @@ abstract class ClientManager {
         if (PlatformInfos.isMobile || PlatformInfos.isLinux)
           KeyVerificationMethod.emoji,
       },
-      importantStateEvents: <String>{
-        // To make room emotes work
-        'im.ponies.room_emotes',
-        // To check which story room we can post in
-        EventTypes.RoomPowerLevels,
-        // Globe badge on public rooms in the chat list; rooms synced before
-        // this was added only get it on their next join_rules change.
-        EventTypes.RoomJoinRules,
-      },
+      importantStateEvents: importantStateEvents,
       // Matrix 12+ no longer caches loadArchive() results for getRoomById().
       // Persist left rooms via sync; keep SDK default member lazy-loading.
       syncFilter: syncFilter,
@@ -254,8 +305,12 @@ abstract class ClientManager {
       },
       nativeImplementations: nativeImplementations,
       customImageResizer: PlatformInfos.isMobile ? customImageResizer : null,
+      // A text stays pending until the server takes or refuses it.
+      sendTimelineEventTimeout: pendingSendTimeout,
     );
   }
+
+  static const Duration pendingSendTimeout = Duration(days: 365);
 
   /// The SDK defines a sync filter only when none is saved, so the saved
   /// filter id is dropped once for the leave rooms, then whenever the threads

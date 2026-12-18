@@ -5,6 +5,9 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/domain/drive/entities/drive_config.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
@@ -13,6 +16,7 @@ import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -25,7 +29,6 @@ import 'package:twake_chat/domain/thread/entities/thread_replies_page.dart';
 import 'package:twake_chat/domain/thread/repositories/thread_repository.dart';
 import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.dart';
 import 'package:twake_chat/domain/thread/usecases/get_thread_replies_use_case.provider.dart';
-import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
@@ -40,7 +43,6 @@ import 'package:twake_chat/pages/chat/events/reply_content.dart';
 import 'package:twake_chat/pages/chat/reply_display.dart';
 import 'package:twake_chat/utils/background_push.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
@@ -155,22 +157,18 @@ class _Room extends Room {
   Future<void> setTyping(bool isTyping, {int? timeout}) async {}
 
   @override
-  Future<String?> sendTextEvent(
-    String message, {
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
     String? editEventId,
-    bool parseMarkdown = true,
-    bool parseCommands = true,
-    String msgtype = MessageTypes.Text,
     String? threadRootEventId,
     String? threadLastEventId,
-    StringBuffer? commandStdout,
-    bool addMentions = true,
     bool displayPendingEvent = true,
   }) async {
     sent.add((
-      text: message,
+      text: content['body'] as String,
       rootId: threadRootEventId,
       lastEventId: threadLastEventId,
       quotedId: inReplyTo?.eventId,
@@ -306,12 +304,10 @@ void main() {
     threads = _ThreadRepository();
     getIt
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(NetworkConnectionService(Connectivity()))
       ..registerSingleton(ChatGetPinnedEventsInteractor())
       ..registerFactory(PinnedEventsController.new)
       ..registerSingleton(UnblockUserInteractor())
       ..registerSingleton(DeleteEventInteractor())
-      ..registerSingleton(BanUserInteractor())
       ..registerSingleton(const SearchEngine())
       ..registerSingleton<UploadManager>(_NoUploads());
   });
@@ -345,7 +341,11 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          connectivityProvider.overrideWithValue(_OnlineConnectivity()),
           ...activeAccountOverrides(client),
+          driveConfigProvider.overrideWithValue(
+            const DriveConfig(ssoUrl: '', ssoClientId: ''),
+          ),
           getThreadRepliesUseCaseProvider(
             client,
           ).overrideWithValue(GetThreadRepliesUseCase<Event>(threads)),
@@ -410,6 +410,24 @@ void main() {
     expect(room.sent, [
       (text: 'hello', rootId: _rootId, lastEventId: _r1, quotedId: null),
     ]);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('the Send button of a thread does not offer to send without '
+      'sound', (tester) async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+
+    expect(
+      tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
+      isEmpty,
+    );
     await leaveTheApp(tester);
   });
 
@@ -821,4 +839,78 @@ void main() {
       await leaveTheApp(tester);
     });
   });
+
+  testWidgets('a message edited a second time keeps the keys of its current '
+      'version', (tester) async {
+    final editing = _ContentRoom(client);
+    client.rooms
+      ..clear()
+      ..add(editing);
+    editing.rootLoad.complete(_event(editing, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(editing, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final controller = tester.state<ChatController>(find.byType(Chat));
+    final original = _event(editing, _r1, 1);
+    controller.timeline!.addAggregatedEvent(
+      Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': '* second',
+          'm.new_content': {
+            'msgtype': MessageTypes.Text,
+            'body': 'second',
+            'app.twake.chat.silent': true,
+          },
+          'm.relates_to': {'rel_type': RelationshipTypes.edit, 'event_id': _r1},
+        },
+        eventId: r'$edit:example.org',
+        senderId: original.senderId,
+        originServerTs: DateTime.utc(2026, 12, 8),
+        room: editing,
+      ),
+    );
+    controller.editEventNotifier.value = original;
+
+    await sendReply(tester, 'third');
+
+    expect(
+      editing.contents.single,
+      containsPair('app.twake.chat.silent', true),
+    );
+    await leaveTheApp(tester);
+  });
+}
+
+class _ContentRoom extends _Room {
+  _ContentRoom(super.client);
+
+  final List<Map<String, Object?>> contents = [];
+
+  @override
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
+    String? txid,
+    Event? inReplyTo,
+    String? editEventId,
+    String? threadRootEventId,
+    String? threadLastEventId,
+    bool displayPendingEvent = true,
+  }) async {
+    contents.add(content);
+    return r'$sent:example.org';
+  }
+}
+
+class _OnlineConnectivity extends Fake implements Connectivity {
+  @override
+  Stream<List<ConnectivityResult>> get onConnectivityChanged =>
+      const Stream.empty();
+
+  @override
+  Future<List<ConnectivityResult>> checkConnectivity() async => const [
+    ConnectivityResult.wifi,
+  ];
 }

@@ -13,6 +13,9 @@ abstract class RoomListEntry with _$RoomListEntry {
     Uri? avatar,
     @Default(RoomKind.group) RoomKind kind,
 
+    /// A direct chat the other person left.
+    @Default(false) bool isPeerGone,
+
     /// An invitation is listed but holds nothing yet.
     @Default(true) bool isJoined,
 
@@ -24,6 +27,7 @@ abstract class RoomListEntry with _$RoomListEntry {
     @Default(false) bool isMarkedUnread,
     @Default(0) int unreadCount,
     @Default(0) int mentionCount,
+    @Default(0) int waitingAssistantRequests,
 
     /// The joined spaces that hold this room, those listing it first.
     @Default(<String>[]) List<String> parentSpaceIds,
@@ -42,5 +46,9 @@ abstract class RoomListEntry with _$RoomListEntry {
   /// A direct chat, with a person or a bot.
   bool get isDirect => kind == RoomKind.direct || kind == RoomKind.bot;
 
-  bool get isUnread => isMarkedUnread || unreadCount > 0 || mentionCount > 0;
+  bool get isUnread =>
+      isMarkedUnread ||
+      unreadCount > 0 ||
+      mentionCount > 0 ||
+      waitingAssistantRequests > 0;
 }

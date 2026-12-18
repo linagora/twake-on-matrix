@@ -1,16 +1,14 @@
-import 'package:twake_chat/config/themes.dart';
+import 'dart:async';
+
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
-
-const Duration _snackBarDefaultDisplayDuration = Duration(milliseconds: 4000);
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast_style.dart';
 
 class TwakeSnackBarStyle {
   static ResponsiveUtils responsiveUtils = getIt.get<ResponsiveUtils>();
-
-  static const EdgeInsetsDirectional snackBarPadding =
-      EdgeInsetsDirectional.symmetric(horizontal: 16, vertical: 14);
 
   static double? widthSnackBar(BuildContext context) {
     if (responsiveUtils.isDesktopPlatformWide(context)) {
@@ -22,43 +20,74 @@ class TwakeSnackBarStyle {
 }
 
 class TwakeSnackBar {
-  static void show(
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _latest;
+
+  static void showError(
     BuildContext context,
     String message, {
-    Duration duration = _snackBarDefaultDisplayDuration,
+    VoidCallback? onRetry,
   }) {
-    ScaffoldMessenger.of(context).clearSnackBars();
+    show(
+      context,
+      message,
+      kind: TwakeToastKind.error,
+      action: onRetry == null
+          ? null
+          : TwakeToastAction(
+              label: L10n.of(context)!.retry,
+              onPressed: onRetry,
+            ),
+    );
+  }
 
-    ScaffoldMessenger.of(context).showSnackBar(
+  /// Takes [toast] off the screen or out of the queue, unless a later toast
+  /// already replaced it.
+  static void dismiss(
+    ScaffoldMessengerState messenger,
+    ScaffoldFeatureController<SnackBar, SnackBarClosedReason> toast,
+  ) {
+    // Without animations this rebuilds at once, which a locked tree refuses.
+    scheduleMicrotask(() {
+      if (messenger.mounted && identical(toast, _latest)) {
+        messenger.clearSnackBars();
+      }
+    });
+  }
+
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(
+    BuildContext context,
+    String message, {
+    Duration? duration,
+    TwakeToastKind? kind,
+    TwakeToastAction? action,
+  }) {
+    final messenger = ScaffoldMessenger.of(context);
+    final toast = TwakeToast(
+      message: message,
+      kind: kind,
+      action: action == null
+          ? null
+          : TwakeToastAction(
+              label: action.label,
+              onPressed: () {
+                messenger.hideCurrentSnackBar();
+                action.onPressed();
+              },
+            ),
+      onClose: messenger.hideCurrentSnackBar,
+      closeTooltip: L10n.of(context)?.close,
+    );
+
+    messenger.clearSnackBars();
+    return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
-        padding: TwakeSnackBarStyle.snackBarPadding,
-        duration: duration,
-        content: Row(
-          children: [
-            Expanded(
-              child: Text(
-                message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: TwakeThemes.backgroundColor(context),
-                ),
-              ),
-            ),
-            InkWell(
-              hoverColor: Colors.transparent,
-              focusColor: Colors.transparent,
-              highlightColor: Colors.transparent,
-              splashColor: Colors.transparent,
-              onTap: () {
-                ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              },
-              child: Icon(
-                Icons.close,
-                color: LinagoraSysColors.material().onInverseSurface,
-              ),
-            ),
-          ],
-        ),
+        padding: EdgeInsets.zero,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        duration: duration ?? TwakeToastStyle.autoCloseDuration,
+        persist: duration == null && toast.isPersistent,
+        content: toast,
       ),
     );
   }

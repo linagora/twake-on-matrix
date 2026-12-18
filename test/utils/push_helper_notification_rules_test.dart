@@ -180,6 +180,23 @@ void main() {
 
       expect(shown, hasLength(1));
     });
+
+    test('the fallback does not claim the message is encrypted', () async {
+      await push();
+
+      final l10n = lookupL10n(const Locale('en'));
+      expect(shown.single['title'], isNot(l10n.newMessageInTwake));
+      expect(shown.single['body'], l10n.openAppToReadMessages);
+    });
+
+    test('a tap on the fallback opens its room', () async {
+      final eventId = await push();
+
+      final payload = payloadOfLastNotification();
+      expect(payload, containsPair('room_id', roomId));
+      expect(payload, containsPair('receiver_id', client.userID));
+      expect(payload, containsPair('event_id', eventId));
+    });
   });
 
   group('threads flag off: a thread reply is a message of the room', () {

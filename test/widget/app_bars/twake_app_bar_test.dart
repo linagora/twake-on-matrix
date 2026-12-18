@@ -18,12 +18,14 @@ class _Bar {
     this.isDialog = false,
     this.backgroundColor,
     this.capsuleActions = const [],
+    this.titleTrailing,
   });
 
   final bool withDivider;
   final bool isDialog;
   final Color? backgroundColor;
   final List<Widget> capsuleActions;
+  final Widget? titleTrailing;
 }
 
 Future<void> _pump(
@@ -48,6 +50,7 @@ Future<void> _pump(
                 isDialog: bar.isDialog,
                 backgroundColor: bar.backgroundColor,
                 capsuleActions: bar.capsuleActions,
+                titleTrailing: bar.titleTrailing,
               ),
             ),
           ),
@@ -56,6 +59,10 @@ Future<void> _pump(
     ),
   );
 }
+
+/// The colour the icon of the capsule is drawn in, under the app theme.
+Color? _iconColor(WidgetTester tester) =>
+    IconTheme.of(tester.element(find.byIcon(Icons.done_all))).color;
 
 TwakeAppBarAction _action({VoidCallback? onPressed}) => TwakeAppBarAction(
   key: const Key('action'),
@@ -71,6 +78,7 @@ void main() {
     }
   });
   _phoneBarTests();
+  _phoneTitleTests();
   _phoneCapsuleTests();
   _wideBarTests();
   _actionTests();
@@ -93,8 +101,12 @@ void _phoneBarTests() {
 
       expect(tester.widget<AppBar>(find.byType(AppBar)).bottom, isNull);
     });
+  });
+}
 
-    testWidgets('centres a 17 pt semi-bold title, also in dialog mode', (
+void _phoneTitleTests() {
+  group('TwakeAppBar title on a phone', () {
+    testWidgets('is a centred 17 pt semi-bold, also in dialog mode', (
       tester,
     ) async {
       await _pump(tester, _phone, const _Bar(isDialog: true));
@@ -105,7 +117,7 @@ void _phoneBarTests() {
       expect(tester.widget<AppBar>(find.byType(AppBar)).centerTitle, isTrue);
     });
 
-    testWidgets('keeps that title under a theme without the text extension', (
+    testWidgets('stays so under a theme without the text extension', (
       tester,
     ) async {
       tester.view.physicalSize = _phone;
@@ -127,6 +139,15 @@ void _phoneBarTests() {
 
       expect(tester.takeException(), isNull);
       expect(tester.widget<Text>(find.text('Settings')).style!.fontSize, 17);
+    });
+
+    testWidgets('shows what follows the title next to it', (tester) async {
+      await _pump(tester, _phone, const _Bar(titleTrailing: Text('3')));
+
+      final title = tester.getRect(find.text('Settings'));
+      final count = tester.getRect(find.text('3'));
+      expect(count.left, title.right + 8);
+      expect(count.center.dy, closeTo(title.center.dy, 1));
     });
   });
 }
@@ -222,13 +243,29 @@ void _actionTests() {
       expect(taps, 1);
     });
 
-    testWidgets('without an action is disabled', (tester) async {
+    testWidgets('without an action is disabled and greyed out', (tester) async {
       await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
 
       expect(
         tester.widget<IconButton>(find.byType(IconButton)).onPressed,
         isNull,
       );
+      expect(
+        _iconColor(tester),
+        LinagoraSysColors.material().onSurface.withValues(
+          alpha: LinagoraStateLayer.disabledContentOpacity,
+        ),
+      );
+    });
+
+    testWidgets('with an action draws its icon dark', (tester) async {
+      await _pump(
+        tester,
+        _phone,
+        _Bar(capsuleActions: [_action(onPressed: () {})]),
+      );
+
+      expect(_iconColor(tester), LinagoraSysColors.material().onSurface);
     });
   });
 }

@@ -59,10 +59,36 @@ Future<void> main() async {
     return timeline;
   }
 
+  Event failedEdit({
+    String senderId = '@alice:example.abc',
+    String eventId = 'txid-failed',
+    int ts = 1700000090000,
+  }) => Event(
+    content: edit().content,
+    type: EventTypes.Message,
+    eventId: eventId,
+    senderId: senderId,
+    originServerTs: DateTime.fromMillisecondsSinceEpoch(ts),
+    status: EventStatus.error,
+    room: room,
+  );
+
+  Timeline timelineOf(List<Event> edits) {
+    final timeline = Timeline(
+      room: room,
+      chunk: TimelineChunk(events: []),
+    );
+    for (final event in edits) {
+      timeline.addAggregatedEvent(event);
+    }
+    return timeline;
+  }
+
   Future<void> pumpMessageTime(
     WidgetTester tester, {
     required Event event,
     required Timeline timeline,
+    Future<void> Function(Event)? onRetry,
   }) {
     return tester.pumpWidget(
       MaterialApp(
@@ -76,6 +102,7 @@ Future<void> main() async {
             timeline: timeline,
             timelineOverlayMessage: false,
             room: room,
+            onRetryTextMessage: onRetry,
           ),
         ),
       ),
@@ -101,5 +128,75 @@ Future<void> main() async {
 
     expect(event.redacted, isTrue);
     expect(find.text('edited '), findsNothing);
+  });
+
+  testWidgets('GIVEN a sent message whose last edit failed\n'
+      'THEN a retry of that edit is offered\n', (tester) async {
+    final retried = <Event>[];
+
+    await pumpMessageTime(
+      tester,
+      event: original(),
+      timeline: timelineOf([edit(), failedEdit()]),
+      onRetry: (event) async => retried.add(event),
+    );
+    await tester.tap(find.text('Tap to retry'));
+
+    expect(retried.single.eventId, 'txid-failed');
+  });
+
+  testWidgets('GIVEN a failed edit followed by a sent one\n'
+      'THEN no retry is offered\n', (tester) async {
+    await pumpMessageTime(
+      tester,
+      event: original(),
+      timeline: timelineOf([failedEdit(ts: 1700000030000), edit()]),
+    );
+
+    expect(find.text('Tap to retry'), findsNothing);
+  });
+
+  testWidgets('GIVEN a failed edit followed by an event that is no message\n'
+      'THEN a retry of that edit is still offered\n', (tester) async {
+    final unreadable = Event(
+      content: edit().content,
+      type: EventTypes.Encrypted,
+      eventId: '\$unreadable',
+      senderId: '@alice:example.abc',
+      originServerTs: DateTime.fromMillisecondsSinceEpoch(1700000100000),
+      room: room,
+    );
+
+    await pumpMessageTime(
+      tester,
+      event: original(),
+      timeline: timelineOf([failedEdit(), unreadable]),
+    );
+
+    expect(find.text('Tap to retry'), findsOneWidget);
+  });
+
+  testWidgets('GIVEN a failed edit signed by someone else\n'
+      'THEN no retry is offered\n', (tester) async {
+    await pumpMessageTime(
+      tester,
+      event: original(),
+      timeline: timelineOf([failedEdit(senderId: '@mallory:example.abc')]),
+    );
+
+    expect(find.text('Tap to retry'), findsNothing);
+  });
+
+  testWidgets('GIVEN a deleted message with a failed edit\n'
+      'THEN no retry is offered\n', (tester) async {
+    final event = original()..setRedactionEvent(redaction());
+
+    await pumpMessageTime(
+      tester,
+      event: event,
+      timeline: timelineOf([failedEdit()]),
+    );
+
+    expect(find.text('Tap to retry'), findsNothing);
   });
 }

@@ -196,8 +196,11 @@ class _RealHost implements LoginHost {
   HomeserverSummary? get loginHomeserverSummary => null;
 
   @override
-  Future<void> setUpToM(Client client, HomeserverSummary? summary) =>
-      _step('tom:${client.clientName}');
+  Future<void> setUpToM(
+    Client client,
+    HomeserverSummary? summary,
+    String? loginType,
+  ) => _step('tom:${client.clientName}');
 
   @override
   Future<void> setUpFederation(Client client, HomeserverSummary? summary) =>
@@ -440,6 +443,7 @@ void main() {
         await sessions.loginClient();
         await pumpEventQueue();
         await sessions.loginClient();
+        await pumpEventQueue();
 
         expect(sessions.sessionOf(id)!.state, LoginSessionState.disposed);
         expect(container.read(accountClientRegistryProvider)[id], isNull);

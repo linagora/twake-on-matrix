@@ -4,6 +4,7 @@ class UrlPreviewPresentation with EquatableMixin {
   final String? description;
   final Uri? imageUri;
   final String? title;
+  final String? siteName;
   final int? imageHeight;
   final int? imageWidth;
 
@@ -11,6 +12,7 @@ class UrlPreviewPresentation with EquatableMixin {
     this.description,
     this.imageUri,
     this.title,
+    this.siteName,
     this.imageHeight,
     this.imageWidth,
   });
@@ -20,6 +22,7 @@ class UrlPreviewPresentation with EquatableMixin {
     description,
     imageUri,
     title,
+    siteName,
     imageHeight,
     imageWidth,
   ];

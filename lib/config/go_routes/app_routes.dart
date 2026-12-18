@@ -45,7 +45,6 @@ import 'package:twake_chat/pages/settings_dashboard/settings_security/settings_s
 import 'package:twake_chat/pages/settings_dashboard/settings_stories/settings_stories.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_personalization/settings_personalization.dart';
 import 'package:twake_chat/pages/share/share.dart';
-import 'package:twake_chat/pages/splash/splash.dart';
 import 'package:twake_chat/pages/story/story_page.dart';
 import 'package:twake_chat/pages/twake_welcome/twake_welcome.dart';
 import 'package:twake_chat/presentation/model/chat/chat_router_input_argument.dart';
@@ -112,15 +111,6 @@ Page<void> _transitionPage(
 // ===========================================================================
 // Top-level routes
 // ===========================================================================
-
-@TypedGoRoute<SplashRoute>(path: '/splash')
-class SplashRoute extends GoRouteData with $SplashRoute {
-  const SplashRoute();
-
-  @override
-  Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      _defaultPage(context, const Splash());
-}
 
 @TypedGoRoute<RootRoute>(path: '/')
 class RootRoute extends GoRouteData with $RootRoute {
@@ -189,7 +179,9 @@ class HomeLoginRoute extends GoRouteData with $HomeLoginRoute, _LoginRoute {
 }
 
 class HomeTwakeWelcomeRoute extends GoRouteData with $HomeTwakeWelcomeRoute {
-  const HomeTwakeWelcomeRoute();
+  const HomeTwakeWelcomeRoute({this.sessionEnded = false});
+
+  final bool sessionEnded;
 
   @override
   FutureOr<String?> redirect(BuildContext context, GoRouterState state) =>
@@ -197,7 +189,7 @@ class HomeTwakeWelcomeRoute extends GoRouteData with $HomeTwakeWelcomeRoute {
 
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
-      _defaultPage(context, const TwakeWelcome());
+      _defaultPage(context, TwakeWelcome(sessionEnded: sessionEnded));
 }
 
 class HomeHomeserverPickerRoute extends GoRouteData

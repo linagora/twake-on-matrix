@@ -9,6 +9,7 @@ import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 
 import 'chat_list_item_test.dart' show buildRoom, wrap;
 import 'chat_list_item_test.mocks.dart';
@@ -18,12 +19,19 @@ import 'chat_list_item_test.mocks.dart';
 Future<void> _show(
   WidgetTester tester,
   String? density,
-  ChatListItem item,
-) async {
+  ChatListItem item, {
+  String? textSize,
+}) async {
   SharedPreferences.setMockInitialValues({
     if (density != null) SettingKeys.chatListDensity: density,
+    if (textSize != null) SettingKeys.textSize: textSize,
   });
-  await tester.pumpWidget(ProviderScope(key: UniqueKey(), child: wrap(item)));
+  await tester.pumpWidget(
+    ProviderScope(
+      key: UniqueKey(),
+      child: wrap(ChosenTextSize(child: item)),
+    ),
+  );
   for (var i = 0; i < 4; i++) {
     await tester.pump(const Duration(milliseconds: 250));
   }
@@ -187,5 +195,21 @@ void _compactRowsTests() {
 
       _expectFits(tester, [_roomName, _message]);
     });
+  });
+
+  testWidgets('a comfortable group row fits its three lines at Large', (
+    tester,
+  ) async {
+    _phone(tester);
+    final (room, preview) = _groupWithMessageFromOther();
+
+    await _show(
+      tester,
+      'comfortable',
+      ChatListItem(room, previewResult: preview),
+      textSize: 'large',
+    );
+
+    _expectFits(tester, [_roomName, _senderName, _message]);
   });
 }

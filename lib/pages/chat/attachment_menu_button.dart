@@ -4,22 +4,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_actions.dart';
 import 'package:twake_chat/pages/chat/chat_input_row_style.dart';
+import 'package:twake_chat/pages/gif_picker/providers/gif_search_placeholder_provider.dart';
 
-/// The "+" button of the composer on mobile: its menu holds Gallery, Documents,
-/// Camera and, when the homeserver has a Twake SSO, Add from Drive.
 class AttachmentMenuButton extends ConsumerWidget {
   const AttachmentMenuButton({
     super.key,
     required this.onSelected,
+    required this.allowsPoll,
     this.iconColor,
   });
 
   final ValueChanged<AttachmentMenuAction> onSelected;
+  final bool allowsPoll;
   final Color? iconColor;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final driveEnabled = ref.watch(driveConfigProvider).isEnabled;
+    final gifEnabled = ref.watch(gifSearchPlaceholderProvider).value != null;
     return PopupMenuButton<AttachmentMenuAction>(
       tooltip: L10n.of(context)!.more,
       iconSize: ChatInputRowStyle.chatInputRowMoreBtnSize,
@@ -28,6 +30,8 @@ class AttachmentMenuButton extends ConsumerWidget {
       itemBuilder: (context) => [
         for (final action in AttachmentMenuAction.available(
           driveEnabled: driveEnabled,
+          gifEnabled: gifEnabled,
+          allowsPoll: allowsPoll,
         ))
           PopupMenuItem<AttachmentMenuAction>(
             value: action,

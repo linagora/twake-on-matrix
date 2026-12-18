@@ -8,11 +8,13 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/pages/translation/message_translation_controller.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/usecase/room/chat_get_pinned_events_interactor.dart';
@@ -20,7 +22,6 @@ import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
-import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
@@ -89,6 +90,10 @@ class _Room extends Room {
     notificationCount = 0;
   }
 
+  List<Event> Function(Room room) firstEvents = (room) => [
+    _message(room, r'$first', 'Hello'),
+  ];
+
   @override
   Future<Timeline> getTimeline({
     void Function(int index)? onChange,
@@ -100,7 +105,7 @@ class _Room extends Room {
     int? limit = Room.defaultHistoryCount,
   }) async => Timeline(
     room: this,
-    chunk: TimelineChunk(events: [_message(this, r'$first', 'Hello')]),
+    chunk: TimelineChunk(events: firstEvents(this)),
     onChange: onChange,
     onRemove: onRemove,
     onInsert: onInsert,
@@ -181,7 +186,6 @@ void main() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
     getIt
       ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(NetworkConnectionService(_OnlineConnectivity()))
       ..registerFactory(ChatGetPinnedEventsInteractor.new)
       ..registerFactory(PinnedEventsController.new)
       ..registerFactory(DeleteEventInteractor.new)
@@ -212,7 +216,10 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [activeMatrixClientProvider.overrideWithValue(client)],
+        overrides: [
+          connectivityProvider.overrideWithValue(_OnlineConnectivity()),
+          activeMatrixClientProvider.overrideWithValue(client),
+        ],
         child: Provider<MatrixState>.value(
           value: _FakeMatrix(client),
           child: Builder(
@@ -314,4 +321,21 @@ void main() {
 
     expect(client.room.readMarkers, isEmpty);
   });
+
+  testWidgets(
+    'an open chat keeps the translations of its room with no bubble to hold them',
+    (tester) async {
+      client.room.firstEvents = (_) => [];
+      await openChat(tester);
+      await settle(tester);
+
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(Chat)),
+      );
+      expect(
+        container.exists(messageTranslationControllerProvider(_roomId)),
+        isTrue,
+      );
+    },
+  );
 }

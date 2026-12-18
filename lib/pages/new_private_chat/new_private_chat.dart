@@ -5,13 +5,17 @@ import 'package:twake_chat/presentation/mixins/contacts_view_controller_mixin.da
 import 'package:twake_chat/presentation/mixins/go_to_group_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/invite_external_contact_mixin.dart';
 import 'package:twake_chat/pages/new_private_chat/new_private_chat_controller.dart';
+import 'package:twake_chat/pages/saved_messages/open_saved_messages_controller.dart';
+import 'package:twake_chat/pages/saved_messages/open_saved_messages_listener.dart';
 import 'package:twake_chat/pages/new_private_chat/new_private_chat_state.dart';
 import 'package:twake_chat/pages/new_private_chat/new_private_chat_view.dart';
 import 'package:twake_chat/presentation/mixins/go_to_direct_chat_mixin.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/utils/localized_exception_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -85,7 +89,23 @@ class NewPrivateChatScreenState extends ConsumerState<NewPrivateChat>
     );
   }
 
-  void _onStateChanged(NewPrivateChatState? _, NewPrivateChatState next) {
+  void openSavedMessages() {
+    if (!mounted) return;
+    unawaited(
+      ref
+          .read(
+            openSavedMessagesControllerProvider(
+              OpenSavedMessagesFrom.newChat,
+            ).notifier,
+          )
+          .open(name: L10n.of(context)!.savedMessagesRoom),
+    );
+  }
+
+  void _onStateChanged(
+    NewPrivateChatState? previous,
+    NewPrivateChatState next,
+  ) {
     switch (next) {
       case NewPrivateChatRoom(:final roomId):
         RoomRoute(roomid: roomId).push(context);
@@ -98,6 +118,8 @@ class NewPrivateChatScreenState extends ConsumerState<NewPrivateChat>
             displayName: displayName,
           ),
         );
+      case NewPrivateChatFailed(:final error):
+        TwakeSnackBar.show(context, error.toLocalizedString(context));
       case NewPrivateChatIdle() || NewPrivateChatOpening():
         break;
     }
@@ -133,6 +155,15 @@ class NewPrivateChatScreenState extends ConsumerState<NewPrivateChat>
   @override
   Widget build(BuildContext context) {
     ref.listen(newPrivateChatControllerProvider, _onStateChanged);
+    ref.listen(
+      openSavedMessagesControllerProvider(OpenSavedMessagesFrom.newChat),
+      (previous, next) => onOpenSavedMessagesStateChanged(
+        context,
+        previous,
+        next,
+        onRetry: openSavedMessages,
+      ),
+    );
     return NewPrivateChatView(this);
   }
 }

@@ -1,21 +1,24 @@
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/pages/translation/widgets/auto_translate_setting_tile.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/layouts/max_width_body.dart';
 import 'package:twake_chat/widgets/settings_switch_list_tile.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
-class SettingsChatView extends StatelessWidget {
+class SettingsChatView extends ConsumerWidget {
   const SettingsChatView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final responsive = ResponsiveUtils();
     return Scaffold(
       backgroundColor: LinagoraSysColors.material().onPrimary,
@@ -75,6 +78,8 @@ class SettingsChatView extends StatelessWidget {
                 storeKey: SettingKeys.gifAutoplay,
                 defaultValue: AppConfig.gifAutoplay,
               ),
+              if (ref.watch(driveConfigProvider.select((c) => c.isEnabled)))
+                const AutoTranslateSettingTile(),
               const Divider(),
               // FIXME: This is temporary for short term objective: not support separated
             ],

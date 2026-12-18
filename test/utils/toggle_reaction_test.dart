@@ -8,9 +8,10 @@ import 'package:twake_chat/utils/toggle_reaction.dart';
 
 import 'toggle_reaction_test.mocks.dart';
 
-@GenerateNiceMocks([MockSpec<Event>()])
+@GenerateNiceMocks([MockSpec<Event>(), MockSpec<Room>()])
 void main() {
   late List<String> calls;
+  late MockRoom room;
 
   MockEvent reaction(String? key, {EventStatus status = EventStatus.synced}) {
     final event = MockEvent();
@@ -36,16 +37,31 @@ void main() {
     required String emoji,
     List<Event> mine = const [],
     bool sent = true,
+    bool? react,
   }) => toggleReaction(
+    room: room,
     emoji: emoji,
     myReactions: mine,
+    react: react,
     sendReaction: () async {
       calls.add('send $emoji');
       return sent;
     },
   );
 
-  setUp(() => calls = []);
+  setUp(() {
+    calls = [];
+    room = MockRoom();
+    when(room.ownPowerLevel).thenReturn(PowerLevel(0));
+  });
+
+  test('does nothing once the other person left the direct chat', () async {
+    when(room.isAbandonedDMRoom).thenReturn(true);
+
+    await run(emoji: '👍', mine: [reaction('❤️')]);
+
+    expect(calls, isEmpty);
+  });
 
   test('sends when there is no existing reaction', () async {
     await run(emoji: '👍');
@@ -94,6 +110,7 @@ void main() {
   test('waits for the replacement before redacting the old reaction', () async {
     final replacement = Completer<bool>();
     final change = toggleReaction(
+      room: room,
       emoji: '😂',
       myReactions: [reaction('👍')],
       sendReaction: () {
@@ -117,6 +134,7 @@ void main() {
 
   test('keeps the old reaction when sending the replacement throws', () async {
     final change = toggleReaction(
+      room: room,
       emoji: '😂',
       myReactions: [reaction('👍')],
       sendReaction: () async {
@@ -203,5 +221,36 @@ void main() {
   test('only removes the matching reaction when tapping one I hold', () async {
     await run(emoji: '😂', mine: [reaction('👍'), reaction('😂')]);
     expect(calls, ['redact 😂']);
+  });
+
+  test('a Retry to add does not remove a reaction that went through', () async {
+    await run(emoji: '👍', mine: [reaction('👍')], react: true);
+    expect(calls, isEmpty);
+  });
+
+  test(
+    'a Retry to add removes the old reaction left by a failed redaction',
+    () async {
+      await run(
+        emoji: '😂',
+        mine: [
+          reaction('👍'),
+          reaction('😂'),
+          reaction('🎉', status: EventStatus.error),
+        ],
+        react: true,
+      );
+      expect(calls, ['redact 👍', 'cancel 🎉']);
+    },
+  );
+
+  test('a Retry to remove does not send back a removed reaction', () async {
+    await run(emoji: '👍', react: false);
+    expect(calls, isEmpty);
+  });
+
+  test('a Retry still sends a reaction that did not go through', () async {
+    await run(emoji: '👍', react: true);
+    expect(calls, ['send 👍']);
   });
 }

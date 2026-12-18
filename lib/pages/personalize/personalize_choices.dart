@@ -105,6 +105,19 @@ class PersonalizeChoices {
           },
         ),
     ],
+    PersonalizeStep.textSize => [
+      for (final size in TextSize.values)
+        _choice(
+          size,
+          preferences.textSize,
+          controller.setTextSize,
+          switch (size) {
+            TextSize.small => l10n.textSizeSmall,
+            TextSize.medium => l10n.textSizeMedium,
+            TextSize.large => l10n.textSizeLarge,
+          },
+        ),
+    ],
   };
 
   PersonalizeChoice _choice<T extends Enum>(

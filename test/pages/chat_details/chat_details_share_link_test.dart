@@ -11,7 +11,6 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart' show Provider;
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/config/themes.dart';
-import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/timeline_search_event_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
@@ -125,7 +124,6 @@ List<Object?> _recordClipboard() {
 void _registerServices() {
   GetIt.instance
     ..registerSingleton(ResponsiveUtils())
-    ..registerSingleton<BanUserInteractor>(MockBanUserInteractor())
     ..registerSingleton<TimelineSearchEventInteractor>(
       MockTimelineSearchEventInteractor(),
     );
@@ -135,7 +133,6 @@ void _registerServices() {
   MockSpec<Client>(),
   MockSpec<Room>(),
   MockSpec<Timeline>(),
-  MockSpec<BanUserInteractor>(),
   MockSpec<TimelineSearchEventInteractor>(),
 ])
 void main() {

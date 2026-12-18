@@ -67,10 +67,13 @@ jobs:
           df -h
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: "temurin"
+
+      - name: Check Java version
+        run: bash scripts/ci/check-java.sh ${{ env.JAVA_VERSION }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -228,19 +231,22 @@ jobs:
       max-parallel: 5
       matrix:
         include:
-          # 10 test cases (chat_group_test 7, room_members_mobile_test 3)
+          # 16 test cases (chat_group_test 7, room_settings_mobile_test 4, room_members_mobile_test 3, room_media_mobile_test 2)
           - shard: shard_1_chat_group
             targets: >-
               integration_test/tests/chat/chat_group_test.dart
+              integration_test/tests/chat/room_settings_mobile_test.dart
+              integration_test/tests/chat/room_media_mobile_test.dart
               integration_test/tests/chat/room_members_mobile_test.dart
-          # 10 test cases (chat_list_test 4, chat_list_actions_mobile_test 3, chat_invitation_mobile_test 2, device_settings_test 1)
+          # 15 test cases (chat_list_test 4, chat_list_actions_mobile_test 3, chat_invitation_mobile_test 2, device_settings_test 1, room_roles_mobile_test 5)
           - shard: shard_2_chat_list
             targets: >-
               integration_test/tests/chat/chat_list_test.dart
               integration_test/tests/chat/chat_list_actions_mobile_test.dart
               integration_test/tests/chat/chat_invitation_mobile_test.dart
               integration_test/tests/setting/device_settings_test.dart
-          # 18 repeatable message test cases. transfer_ownership_test is
+              integration_test/tests/chat/room_roles_mobile_test.dart
+          # 21 repeatable message test cases. transfer_ownership_test is
           # intentionally excluded: it transfers the persistent fixture to a
           # different owner.
           - shard: shard_3_chat_messages
@@ -253,6 +259,7 @@ jobs:
               integration_test/tests/chat/custom_scheme_link_test.dart
               integration_test/tests/chat/message_reactions_mobile_test.dart
               integration_test/tests/chat/chat_screen_mobile_test.dart
+              integration_test/tests/chat/share_mobile_test.dart
           # 22 stateful chat flows (thread_mobile_test runs 5 cases, thread_prefs_mobile_test 4, chat_media_download_mobile_test 4, activity_mobile_test 3, room_details_mobile_test 3, thread_pins_mobile_test 2), isolated from the message scenarios above.
           - shard: shard_4_chat_flows
             targets: >-
@@ -306,10 +313,13 @@ jobs:
           df -h
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: "temurin"
+
+      - name: Check Java version
+        run: bash scripts/ci/check-java.sh ${{ env.JAVA_VERSION }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -469,10 +479,13 @@ jobs:
           df -h
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: ${{ env.JAVA_VERSION }}
           distribution: "temurin"
+
+      - name: Check Java version
+        run: bash scripts/ci/check-java.sh ${{ env.JAVA_VERSION }}
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

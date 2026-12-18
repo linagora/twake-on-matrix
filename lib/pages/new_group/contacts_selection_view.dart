@@ -1,4 +1,6 @@
 import 'package:twake_chat/domain/app_state/contact/get_contacts_state.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/people_search/entities/person.dart';
 import 'package:twake_chat/pages/contacts_tab/empty_contacts_body.dart';
 import 'package:twake_chat/pages/new_group/contacts_selection.dart';
 import 'package:twake_chat/pages/new_group/contacts_selection_view_style.dart';
@@ -12,10 +14,13 @@ import 'package:twake_chat/presentation/model/contact/get_presentation_contacts_
 import 'package:twake_chat/presentation/model/contact/presentation_contact_success.dart';
 import 'package:twake_chat/presentation/model/search/presentation_search.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
 import 'package:twake_chat/widgets/contacts_warning_banner/contacts_warning_banner_view.dart';
 import 'package:twake_chat/widgets/sliver_expandable_list.dart';
-import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
+import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
+import 'package:twake_chat/widgets/contacts/people_search_sliver.dart';
+import 'package:twake_chat/widgets/contacts/selected_people_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
@@ -75,13 +80,47 @@ class ContactsSelectionView extends StatelessWidget {
                           controller.displayContactPermissionDialog(context),
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: SelectedParticipantsList(
-                      contactsSelectionController: controller,
+                  if (controller.isFullScreen) ...[
+                    SliverToBoxAdapter(
+                      child: SelectedPeopleBar(
+                        selection: controller.selectedContactsMapNotifier,
+                      ),
                     ),
-                  ),
-                  _sliverRecentContacts(),
-                  _sliverContactsList(),
+                    ListenableBuilder(
+                      listenable: Listenable.merge([
+                        controller.selectedContactsMapNotifier,
+                        controller.presentationContactNotifier,
+                      ]),
+                      builder: (context, _) => PeopleSearchSliver(
+                        textEditingController: controller.textEditingController,
+                        addressBook: controller
+                            .presentationContactNotifier
+                            .value
+                            .fold(
+                              (_) => const [],
+                              (success) =>
+                                  success is PresentationContactsSuccess
+                                  ? success.contacts
+                                  : const [],
+                            ),
+                        isSelected: (matrixId) => controller
+                            .selectedContactsMapNotifier
+                            .contactsList
+                            .any((c) => c.matrixId == matrixId),
+                        isDisabled: controller.disabledContactIds.contains,
+                        isBanned: _isBanned,
+                        onTap: (contact) => _onPersonTap(context, contact),
+                      ),
+                    ),
+                  ] else ...[
+                    SliverToBoxAdapter(
+                      child: SelectedParticipantsList(
+                        contactsSelectionController: controller,
+                      ),
+                    ),
+                    _sliverRecentContacts(),
+                    _sliverContactsList(),
+                  ],
                   if (PlatformInfos.isMobile) _sliverPhonebookList(),
                 ],
               ),
@@ -90,26 +129,46 @@ class ContactsSelectionView extends StatelessWidget {
           if (!controller.isFullScreen) _webActionButton(context),
         ],
       ),
-      floatingActionButton: controller.isFullScreen
+      bottomNavigationBar: controller.isFullScreen
           ? ValueListenableBuilder<bool>(
               valueListenable: controller
                   .selectedContactsMapNotifier
                   .haveSelectedContactsNotifier,
-              builder: (context, haveSelectedContacts, child) {
-                if (!haveSelectedContacts && controller.isSelectionRequired) {
-                  return const SizedBox.shrink();
-                }
-                return child!;
-              },
-              child: TwakeFloatingActionButton(
-                icon: Icons.arrow_forward,
-                onTap: () => controller.trySubmit(context),
+              builder: (context, haveSelectedContacts, _) => SafeArea(
+                minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: LinagoraButton(
+                  label: L10n.of(context)!.next,
+                  width: double.infinity,
+                  onPressed:
+                      haveSelectedContacts || !controller.isSelectionRequired
+                      ? () => controller.trySubmit(context)
+                      : null,
+                ),
               ),
             )
           : null,
     );
 
     return ScaffoldMessenger(child: child);
+  }
+
+  bool _isBanned(String matrixId) =>
+      bannedHighlight && !room.canSelectToInvite(matrixId);
+
+  void _onPersonTap(BuildContext context, PresentationContact contact) {
+    if (_isBanned(contact.matrixId!)) {
+      TwakeSnackBar.show(context, L10n.of(context)!.cannotInviteBannedMember);
+      return;
+    }
+    _toggle(context, contact);
+  }
+
+  void _toggle(BuildContext context, PresentationContact contact) {
+    final selection = controller.selectedContactsMapNotifier;
+    final existing = selection.contactsList
+        .where((c) => c.matrixId == contact.matrixId)
+        .firstOrNull;
+    selection.onContactTileTap(context, existing ?? contact);
   }
 
   Widget _sliverRecentContacts() {
@@ -305,7 +364,7 @@ class ContactsSelectionView extends StatelessWidget {
       builder: (context, phonebookContactState, child) {
         return phonebookContactState.fold(
           (failure) {
-            if (!PlatformInfos.isMobile) {
+            if (!PlatformInfos.isMobile || controller.isFullScreen) {
               return child!;
             }
             final presentationRecentContact =
@@ -363,6 +422,9 @@ class ContactsSelectionView extends StatelessWidget {
           (success) {
             if (success is PresentationContactsSuccess) {
               final contacts = success.contacts;
+              if (controller.isFullScreen) {
+                return _phonebookPeople(context, contacts);
+              }
               return SliverExpandableList(
                 title: L10n.of(context)!.linagoraContactsCount(contacts.length),
                 itemCount: contacts.length,
@@ -395,6 +457,63 @@ class ContactsSelectionView extends StatelessWidget {
         );
       },
       child: const SliverToBoxAdapter(child: SizedBox()),
+    );
+  }
+
+  Widget _phonebookPeople(
+    BuildContext context,
+    List<PresentationContact> contacts,
+  ) {
+    final people = contacts
+        .where((contact) => contact.matrixId?.isNotEmpty == true)
+        .toList();
+    if (people.isEmpty) return const SliverToBoxAdapter();
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: PeopleSectionHeader(L10n.of(context)!.contacts),
+        ),
+        _phonebookRows(people),
+      ],
+    );
+  }
+
+  Widget _phonebookRows(List<PresentationContact> people) {
+    return ListenableBuilder(
+      listenable: controller.selectedContactsMapNotifier,
+      builder: (context, _) => SliverList.builder(
+        itemCount: people.length,
+        itemBuilder: (context, index) {
+          final contact = people[index];
+          final matrixId = contact.matrixId!;
+          final banned = _isBanned(matrixId);
+          final row = PersonPickerRow(
+            person: Person(
+              matrixId: matrixId,
+              displayName: contact.displayName,
+            ),
+            selected: controller.selectedContactsMapNotifier.contactsList.any(
+              (c) => c.matrixId == matrixId,
+            ),
+            enabled: !controller.disabledContactIds.contains(matrixId),
+            onTap: () {
+              if (_isBanned(matrixId)) {
+                TwakeSnackBar.show(
+                  context,
+                  L10n.of(context)!.cannotInviteBannedMember,
+                );
+                return;
+              }
+              _toggle(context, contact);
+            },
+          );
+          if (!banned) return row;
+          return Opacity(
+            opacity: LinagoraStateLayer.disabledContentOpacity,
+            child: row,
+          );
+        },
+      ),
     );
   }
 

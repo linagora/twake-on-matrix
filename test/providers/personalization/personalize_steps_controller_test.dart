@@ -13,6 +13,7 @@ const _allIds = {
   'seen-style',
   'composer',
   'align',
+  'text-size',
 };
 const _phoneIds = {'density', 'order', 'search-bar', 'seen-style', 'align'};
 

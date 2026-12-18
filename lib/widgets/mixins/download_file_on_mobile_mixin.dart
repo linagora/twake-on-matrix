@@ -16,6 +16,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 mixin DownloadFileOnMobileMixin<T extends StatefulWidget> on State<T> {
   final downloadManager = getIt.get<DownloadManager>();
@@ -104,7 +105,11 @@ mixin DownloadFileOnMobileMixin<T extends StatefulWidget> on State<T> {
           return;
         }
         if (mounted) {
-          TwakeSnackBar.show(context, L10n.of(context)!.fileDownloadFailed);
+          TwakeSnackBar.show(
+            context,
+            L10n.of(context)!.fileDownloadFailed,
+            kind: TwakeToastKind.error,
+          );
         }
       },
       (success) {

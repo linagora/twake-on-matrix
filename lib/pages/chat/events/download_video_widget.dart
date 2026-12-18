@@ -15,6 +15,7 @@ import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 class DownloadVideoWidget extends StatefulWidget {
   final Event event;
@@ -77,7 +78,11 @@ class _DownloadVideoWidgetState extends State<DownloadVideoWidget>
     } catch (e, s) {
       if (!mounted) return;
       _downloadStateNotifier.value = DownloadVideoState.failed;
-      TwakeSnackBar.show(context, L10n.of(context)!.fileDownloadFailed);
+      TwakeSnackBar.show(
+        context,
+        L10n.of(context)!.fileDownloadFailed,
+        kind: TwakeToastKind.error,
+      );
       Logs().e('Error while playing video', e, s);
     }
   }

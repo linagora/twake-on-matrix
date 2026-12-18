@@ -16,6 +16,18 @@ class TwakeLinkPreviewItemStyle {
     bottom: 8,
   );
 
+  static const EdgeInsetsDirectional paddingSiteName =
+      EdgeInsetsDirectional.only(start: 8, end: 8, top: 8);
+
+  static const EdgeInsetsDirectional paddingTitleBelowSiteName =
+      EdgeInsetsDirectional.only(start: 8, end: 8, bottom: 8);
+
+  static EdgeInsetsDirectional titlePadding({required bool withSiteName}) =>
+      withSiteName ? paddingTitleBelowSiteName : paddingTitle;
+
+  static int descriptionMaxLines({required bool withSiteName}) =>
+      withSiteName ? 1 : 2;
+
   static const EdgeInsetsDirectional paddingSubtitle =
       EdgeInsetsDirectional.only(start: 8, end: 8, top: 2, bottom: 8);
   static const EdgeInsetsDirectional paddingWidgetNoPreview =

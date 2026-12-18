@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
@@ -146,14 +147,46 @@ class CallRingTracker {
       event.type == CallEventTypes.callDeclineStable;
 
   /// The ring a decline relates to.
-  static String? ringIdOf(Event event) {
-    final relates = event.content['m.relates_to'];
-    final ringId = relates is Map ? relates['event_id'] : null;
-    return ringId is String ? ringId : null;
+  static String? ringIdOf(Event event) => _relatedId(event.content);
+
+  static String? _relatedId(Map<String, Object?> content) {
+    final relates = content['m.relates_to'];
+    final eventId = relates is Map ? relates['event_id'] : null;
+    return eventId is String ? eventId : null;
   }
 
   void _onRing(Event event) {
-    if (!_isForUs(event)) return;
+    if (_rings.containsKey(event.eventId)) return;
+    final ring = ringFor(event, _client);
+    if (ring == null) return;
+    _rings[ring.eventId] = ring;
+    if (event.content['m.relates_to'] case {
+      'event_id': final String membership,
+    }) {
+      _memberships[ring.eventId] = membership;
+    }
+    _pending[ring.eventId] = MissedCall(
+      ringEventId: ring.eventId,
+      room: ring.room,
+      callerId: ring.senderId,
+      sentAt: event.originServerTs,
+      isVideo: ring.isVideo,
+    );
+    _timers[ring.eventId] = Timer(
+      ring.expiresAt.difference(DateTime.now()),
+      () => _lapse(ring.eventId),
+    );
+    _emit();
+  }
+
+  /// The ring [event] makes for the account of [client]: someone else's,
+  /// still ringing, for a room this device is not in the call of, that does
+  /// not mention only other people.
+  static CallRing? ringFor(Event event, Client client) {
+    final userId = client.userID;
+    if (userId == null || event.senderId == userId) return null;
+    if (!_isRing(event) || _isInCallHere(event.room, client)) return null;
+    if (CallEventTypes.mentionsOnlyOthers(event.content, userId)) return null;
     final room = event.room;
     final caller = event.senderFromMemoryOrFallback;
     final ring = CallRing(
@@ -168,44 +201,60 @@ class CallRingTracker {
       avatarUrl: room.isDirectChat ? room.avatar : caller.avatarUrl,
       isDirect: room.isDirectChat,
     );
-    final left = ring.expiresAt.difference(DateTime.now());
-    if (left <= Duration.zero) return;
-    _rings[ring.eventId] = ring;
-    if (event.content['m.relates_to'] case {
-      'event_id': final String membership,
-    }) {
-      _memberships[ring.eventId] = membership;
+    return ring.expiresAt.isAfter(DateTime.now()) ? ring : null;
+  }
+
+  static final _contextFilter = jsonEncode({
+    'types': [
+      CallEventTypes.callMember,
+      CallEventTypes.callDecline,
+      CallEventTypes.callDeclineStable,
+    ],
+  });
+
+  static Future<bool> stillRings(Event event, Client client) async {
+    final EventContext context;
+    try {
+      context = await client
+          .getEventContext(
+            event.roomId!,
+            event.eventId,
+            limit: 50,
+            filter: _contextFilter,
+          )
+          .timeout(const Duration(seconds: 4));
+    } catch (error, stackTrace) {
+      Logs().w('CallRingTracker: ring context not read', error, stackTrace);
+      return true;
     }
-    _pending[ring.eventId] = MissedCall(
-      ringEventId: ring.eventId,
-      room: ring.room,
-      callerId: ring.senderId,
-      sentAt: event.originServerTs,
-      isVideo: ring.isVideo,
+    final state = context.state;
+    if (state == null) return true;
+    final userId = client.userID;
+    final members = state.where((e) => e.type == CallEventTypes.callMember);
+    final live = members.where(isLiveMembership);
+    if (live.any((member) => member.senderId == userId)) return false;
+    final membership = _relatedId(event.content);
+    if (live.isEmpty &&
+        members.any(
+          (member) =>
+              member.senderId == event.senderId &&
+              (membership == null
+                  ? !member.originServerTs.isBefore(event.originServerTs)
+                  : member.eventId != membership),
+        )) {
+      return false;
+    }
+    return !(context.eventsAfter ?? []).any(
+      (after) =>
+          after.senderId == userId &&
+          switch (after.type) {
+            CallEventTypes.callMember => isLiveMembership(after),
+            CallEventTypes.callDecline || CallEventTypes.callDeclineStable =>
+              _relatedId(after.content) == event.eventId,
+            _ => false,
+          },
     );
-    _timers[ring.eventId] = Timer(left, () => _lapse(ring.eventId));
-    _emit();
   }
-
-  /// A ring of someone else, not yet answered here, that mentions the
-  /// account.
-  bool _isForUs(Event event) {
-    final userId = _client.userID;
-    if (userId == null || _isOwnOrKnown(event)) return false;
-    if (!_isRing(event) || _isInCallHere(event.room)) return false;
-    return !_mentionsOnlyOthers(event, userId);
-  }
-
-  /// A ring rings the whole room unless it names other people only.
-  static bool _mentionsOnlyOthers(Event event, String userId) {
-    final mentions = event.content['m.mentions'];
-    if (mentions is! Map || mentions['room'] == true) return false;
-    final userIds = mentions['user_ids'];
-    return userIds is List && userIds.isNotEmpty && !userIds.contains(userId);
-  }
-
-  bool _isOwnOrKnown(Event event) =>
-      event.senderId == _client.userID || _rings.containsKey(event.eventId);
 
   static bool _isRing(Event event) {
     final key = event.type == CallEventTypes.callNotify
@@ -223,11 +272,11 @@ class CallRingTracker {
     return bounded > maxLifetime ? maxLifetime : bounded;
   }
 
-  bool _isInCallHere(Room room) =>
+  static bool _isInCallHere(Room room, Client client) =>
       room.states[CallEventTypes.callMember]?.values.any(
         (member) =>
-            member.senderId == _client.userID &&
-            member.content['device_id'] == _client.deviceID &&
+            member.senderId == client.userID &&
+            member.content['device_id'] == client.deviceID &&
             isLiveMembership(member),
       ) ??
       false;
@@ -237,14 +286,19 @@ class CallRingTracker {
   static bool isLiveMembership(StrippedStateEvent member) {
     final content = member.content;
     if (content['device_id'] is! String) return false;
+    if ((content['application'] ?? 'm.call') != 'm.call') return false;
     final expires = content['expires'];
     final createdTs =
         content['created_ts'] ??
-        (member is Event ? member.originServerTs.millisecondsSinceEpoch : null);
-    return expires is! int ||
-        createdTs is! int ||
-        createdTs + expires >= DateTime.now().millisecondsSinceEpoch;
+        (member is MatrixEvent
+            ? member.originServerTs.millisecondsSinceEpoch
+            : null);
+    return createdTs is! int ||
+        createdTs + (expires is int ? expires : _defaultExpiry) >=
+            DateTime.now().millisecondsSinceEpoch;
   }
+
+  static final _defaultExpiry = const Duration(hours: 4).inMilliseconds;
 
   void _lapse(String ringId) {
     final missed = _pending[ringId];

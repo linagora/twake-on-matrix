@@ -14,8 +14,10 @@ MockRoom _room(
   Membership membership, {
   bool isSpace = false,
   bool isStory = false,
+  bool isPeerGone = false,
 }) {
   final room = MockRoom();
+  when(room.isAbandonedDMRoom).thenReturn(isPeerGone);
   when(room.id).thenReturn(id);
   when(room.membership).thenReturn(membership);
   when(room.isSpace).thenReturn(isSpace);
@@ -39,6 +41,7 @@ void main() {
     client = MockClient();
     final rooms = [
       _room('!joined', Membership.join),
+      _room('!gone', Membership.join, isPeerGone: true),
       _room('!invited', Membership.invite),
       _room('!space', Membership.join, isSpace: true),
       _room('!story', Membership.join, isStory: true),
@@ -52,10 +55,10 @@ void main() {
   List<String> ids(List<Room> rooms) => rooms.map((room) => room.id).toList();
 
   test('listedRooms_always_keepsJoinedAndInvitedWithoutStories', () {
-    expect(ids(client.listedRooms), ['!joined', '!invited', '!space']);
+    expect(ids(client.listedRooms), ['!joined', '!gone', '!invited', '!space']);
   });
 
-  test('acceptedRooms_always_keepsOnlyJoinedConversations', () {
+  test('acceptedRooms_always_keepsOnlyJoinedConversationsWithSomeoneIn', () {
     expect(client.acceptedRooms.map((room) => room.id), ['!joined']);
   });
 }

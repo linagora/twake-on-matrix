@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
+import 'package:twake_chat/pages/forward/widgets/forwarded_label.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/forwarded_event_extension.dart';
 import 'package:twake_chat/domain/seen_by/usecases/get_message_readers_usecase.provider.dart';
 import 'package:twake_chat/domain/seen_by/entities/seen_by_message.dart';
 import 'package:twake_chat/pages/chat/events/message/seen_by/seen_by_sheet.dart';
@@ -24,6 +26,7 @@ import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
+import 'package:twake_chat/pages/chat/events/message/message_not_sent_reason.dart';
 import 'package:twake_chat/pages/chat/events/message/width_matched_footer.dart';
 import 'package:twake_chat/pages/chat/events/message/multi_platform_message_container.dart';
 import 'package:twake_chat/pages/chat/events/message_reactions.dart';
@@ -49,8 +52,20 @@ import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/pages/chat/seen_readers.dart';
+import 'package:twake_chat/pages/poll/end_poll_flow.dart';
+import 'package:twake_chat/domain/poll/entities/poll_ref.dart';
+import 'package:twake_chat/domain/matrix_events/poll_event_types.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import 'package:twake_chat/domain/scribe/entities/scribe_room.dart';
+import 'package:twake_chat/pages/scribe/providers/scribe_room_provider.dart';
+import 'package:twake_chat/pages/translation/message_translation_controller.dart';
+import 'package:twake_chat/pages/translation/translation_failure_message.dart';
+import 'package:twake_chat/providers/drive_session_provider.dart';
+import 'package:twake_chat/pages/translation/translation_encryption_notice.dart';
+import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.dart';
+import 'package:twake_chat/providers/drive_config_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -89,6 +104,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
 
   /// Null when "Start a thread" is not offered on this message.
   final void Function(Event)? onStartThread;
+  final void Function(Event)? onMoveToThread;
 
   /// On the thread screen: the voice playlist stays in the thread.
   final bool inThread;
@@ -148,6 +164,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     this.onPickEmojiReaction,
     this.onReply,
     this.onStartThread,
+    this.onMoveToThread,
     this.inThread = false,
     this.onEdit,
     this.onDelete,
@@ -214,6 +231,13 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       !event.redacted &&
       event.hasAggregatedEvents(timeline, RelationshipTypes.edit);
 
+  static bool showsTimeOverText(Event event) =>
+      !PollEventTypes.starts.contains(event.type) &&
+      {
+        MessageTypes.Text,
+        MessageTypes.BadEncrypted,
+      }.contains(event.messageType);
+
   static bool offersSeenBy(Event event) =>
       !event.room.isDirectChat && event.status.isSent;
 
@@ -221,6 +245,57 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       timeline.allowNewEvent
       ? [for (final event in timeline.events) event.eventId]
       : const [];
+
+  @visibleForTesting
+  static List<MessageContextMenuAction> singleMessageContextMenuOf(
+    Event event, {
+    required bool canReply,
+    required bool canStartThread,
+    required bool canMoveToThread,
+    required bool canEdit,
+    required bool canSeeEditHistory,
+    required bool canTranslate,
+    required bool isSaved,
+    required bool canSeeSeenBy,
+  }) => [
+    if (canReply) MessageContextMenuAction.reply,
+    if (canStartThread) MessageContextMenuAction.startThread,
+    if (canMoveToThread) MessageContextMenuAction.moveToThread,
+    MessageContextMenuAction.forward,
+    MessageContextMenuAction.copy,
+    if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
+      MessageContextMenuAction.copyLink,
+    if (canTranslate) MessageContextMenuAction.translate,
+    if (event.room.canReportContent) MessageContextMenuAction.report,
+    if (canEdit) MessageContextMenuAction.edit,
+    if (canSeeEditHistory) MessageContextMenuAction.editHistory,
+    MessageContextMenuAction.select,
+    MessageContextMenuAction.pin,
+    if (event.status.isSent && !event.redacted)
+      isSaved ? MessageContextMenuAction.unsave : MessageContextMenuAction.save,
+    if (canSeeSeenBy) MessageContextMenuAction.seenBy,
+    if (PlatformInfos.isAndroid) ...[
+      if (event.hasAttachment && !event.isVideoOrImage)
+        MessageContextMenuAction.saveToDownload,
+    ],
+    if (PlatformInfos.isIOS &&
+        event.messageType == MessageTypes.Audio &&
+        event.hasAttachment)
+      MessageContextMenuAction.saveToDownload,
+    if (event.isVideoOrImage && PlatformInfos.isMobile)
+      MessageContextMenuAction.saveToGallery,
+    if (event.canDelete) MessageContextMenuAction.delete,
+  ];
+
+  @visibleForTesting
+  static bool canTranslateOf(
+    Event displayEvent, {
+    required bool isDriveConfigured,
+    required ScribeRoom? scribeRoom,
+  }) =>
+      isDriveConfigured &&
+      scribeRoom?.offersScribe == true &&
+      displayEvent.translatableMessage.isTranslatable;
 
   @override
   ConsumerState<MessageContentWithTimestampBuilder> createState() =>
@@ -265,38 +340,61 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
-  List<MessageContextMenuAction> _singleMessageContextMenu(Event event) => [
-    if (ThreadRules.canQuoteReply(event)) ...[MessageContextMenuAction.reply],
-    if (widget.onStartThread != null) MessageContextMenuAction.startThread,
-    MessageContextMenuAction.forward,
-    MessageContextMenuAction.copy,
-    if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
-      MessageContextMenuAction.copyLink,
+  List<MessageContextMenuAction> _singleMessageContextMenu(Event event) =>
+      PollEventTypes.starts.contains(event.type)
+      ? _pollContextMenu(event)
+      : MessageContentWithTimestampBuilder.singleMessageContextMenuOf(
+          event,
+          canReply: ThreadRules.canQuoteReply(event),
+          canStartThread: widget.onStartThread != null,
+          canMoveToThread: widget.onMoveToThread != null,
+          canEdit: event.canEditEvents(widget.matrixState),
+          canSeeEditHistory:
+              MessageContentWithTimestampBuilder.offersEditHistory(
+                event,
+                widget.timeline,
+              ),
+          canTranslate: _canTranslate(event),
+          isSaved: _isSaved(event),
+          canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
+        );
+
+  List<MessageContextMenuAction> _pollContextMenu(Event event) => [
+    if (ThreadRules.canQuoteReply(event)) MessageContextMenuAction.reply,
+    if (const EndPollFlow().canEnd(ref, _pollRefOf(event)))
+      MessageContextMenuAction.endPoll,
     if (event.room.canReportContent) MessageContextMenuAction.report,
-    if (event.canEditEvents(widget.matrixState)) ...[
-      MessageContextMenuAction.edit,
-    ],
-    if (MessageContentWithTimestampBuilder.offersEditHistory(
-      event,
-      widget.timeline,
-    ))
-      MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
     if (event.status.isSent && !event.redacted)
       _isSaved(event)
           ? MessageContextMenuAction.unsave
           : MessageContextMenuAction.save,
-    if (MessageContentWithTimestampBuilder.offersSeenBy(event))
-      MessageContextMenuAction.seenBy,
-    if (PlatformInfos.isAndroid) ...[
-      if (event.hasAttachment && !event.isVideoOrImage)
-        MessageContextMenuAction.saveToDownload,
-    ],
-    if (event.isVideoOrImage && PlatformInfos.isMobile)
-      MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  PollRef _pollRefOf(Event event) =>
+      PollRef(roomId: event.room.id, pollEventId: event.eventId);
+
+  bool _canTranslate(Event event) {
+    final displayEvent = event.getDisplayEventWithoutEditEvent(widget.timeline);
+    if (!displayEvent.translatableMessage.isTranslatable) return false;
+    final isDriveConfigured = ref.read(driveConfigProvider).isEnabled;
+    return MessageContentWithTimestampBuilder.canTranslateOf(
+      displayEvent,
+      isDriveConfigured: isDriveConfigured,
+      scribeRoom: isDriveConfigured
+          ? ref.read(scribeRoomProvider(event.room.id)).value
+          : null,
+    );
+  }
+
+  void _watchTranslationAvailability() {
+    final isDriveConfigured = ref.watch(
+      driveConfigProvider.select((config) => config.isEnabled),
+    );
+    if (isDriveConfigured) ref.watch(scribeRoomProvider(widget.event.room.id));
+  }
 
   bool _isSaved(Event event) => ref
       .read(savedMessagesRepositoryProvider)
@@ -311,6 +409,7 @@ class _MessageContentWithTimestampBuilderState
     Event event, {
     required bool isSaved,
   }) async {
+    if (!mounted) return;
     final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
     try {
       await setMessageSaved.execute(
@@ -320,7 +419,11 @@ class _MessageContentWithTimestampBuilderState
       );
     } on SavedMessagesException {
       if (!context.mounted) return;
-      TwakeSnackBar.show(context, L10n.of(context)!.oopsSomethingWentWrong);
+      TwakeSnackBar.showError(
+        context,
+        L10n.of(context)!.oopsSomethingWentWrong,
+        onRetry: () => _setSaved(context, event, isSaved: isSaved),
+      );
     }
   }
 
@@ -335,7 +438,8 @@ class _MessageContentWithTimestampBuilderState
   };
 
   List<MessageContextMenuAction> _errorMessageContextMenu(Event event) => [
-    if (_uploadedMessageTypes.contains(event.messageType))
+    if (_uploadedMessageTypes.contains(event.messageType) ||
+        PollEventTypes.starts.contains(event.type))
       MessageContextMenuAction.trySendAgain,
     if (event.isCopyable) MessageContextMenuAction.copy,
     if (event.canDelete) MessageContextMenuAction.delete,
@@ -354,6 +458,12 @@ class _MessageContentWithTimestampBuilderState
     ref.watch(
       displayPreferencesProvider.select((preferences) => preferences.seenStyle),
     );
+    if (widget.event
+        .getDisplayEventWithoutEditEvent(widget.timeline)
+        .translatableMessage
+        .isTranslatable) {
+      _watchTranslationAvailability();
+    }
     final displayTime =
         widget.event.type == EventTypes.RoomCreate ||
         widget.nextEvent == null ||
@@ -362,10 +472,7 @@ class _MessageContentWithTimestampBuilderState
         );
 
     final timelineText =
-        {
-          MessageTypes.Text,
-          MessageTypes.BadEncrypted,
-        }.contains(widget.event.messageType) ||
+        MessageContentWithTimestampBuilder.showsTimeOverText(widget.event) ||
         context.albumHasCaptionOrReply(widget.event);
 
     return _trackAlbumPress(
@@ -614,6 +721,29 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
+  void _trySendAgain(BuildContext context, Event event) {
+    if (PollEventTypes.starts.contains(event.type)) {
+      unawaited(_resendPoll(context, event));
+    } else {
+      _retryUpload(context, event);
+    }
+  }
+
+  Future<void> _resendPoll(BuildContext context, Event event) async {
+    String? sentEventId;
+    try {
+      sentEventId = await event.room.sendEvent(
+        event.content,
+        type: event.type,
+        txid: event.transactionId ?? event.eventId,
+      );
+    } on Exception catch (e) {
+      Logs().w('MessageContentWithTimestampBuilder::resendPoll', e);
+    }
+    if (sentEventId != null || !context.mounted) return;
+    TwakeSnackBar.show(context, L10n.of(context)!.pollStartFailed);
+  }
+
   Future<void> _retryUpload(BuildContext context, Event event) async {
     final result = await _uploadManager.retryUpload(event);
     if (!context.mounted) return;
@@ -638,6 +768,9 @@ class _MessageContentWithTimestampBuilderState
         case 'startThread':
           widget.onStartThread?.call(widget.event);
           break;
+        case 'moveToThread':
+          widget.onMoveToThread?.call(event);
+          break;
         case 'forward':
           widget.onForward?.call(event);
           break;
@@ -646,6 +779,9 @@ class _MessageContentWithTimestampBuilderState
           break;
         case 'copyLink':
           widget.onCopyLink?.call(event);
+          break;
+        case 'translate':
+          unawaited(_translate(context, event));
           break;
         case 'report':
           widget.onReport?.call(event);
@@ -681,11 +817,47 @@ class _MessageContentWithTimestampBuilderState
           widget.onDelete?.call(context, event);
           break;
         case 'trySendAgain':
-          _retryUpload(context, event);
+          _trySendAgain(context, event);
+          break;
+        case 'endPoll':
+          unawaited(const EndPollFlow().run(context, ref, _pollRefOf(event)));
           break;
       }
     }
     widget.onHideEmojiReaction?.call();
+  }
+
+  Future<void> _translate(BuildContext context, Event event) async {
+    final room = ref.read(scribeRoomProvider(event.room.id)).value;
+    if (room == null) return;
+    final language = await TranslationLanguageSheet.show(
+      context,
+      encryptionNotice: const TranslationEncryptionNotice().of(
+        L10n.of(context)!,
+        room,
+        host: ref.read(driveSessionProvider)?.platformUrl.host,
+      ),
+    );
+    if (language == null || !context.mounted) return;
+    try {
+      await ref
+          .read(messageTranslationControllerProvider(event.room.id).notifier)
+          .translate(
+            room: room,
+            message: event
+                .getDisplayEventWithoutEditEvent(widget.timeline)
+                .translatableMessage,
+            language: language,
+          );
+    } on Exception catch (e) {
+      Logs().w('MessageTranslation::translate', e);
+      if (!context.mounted) return;
+      final message = const TranslationFailureMessage().of(
+        L10n.of(context)!,
+        e,
+      );
+      if (message != null) TwakeSnackBar.show(context, message);
+    }
   }
 
   /// Routes a menu result of an album to the images [AlbumMenuTargets]
@@ -729,11 +901,14 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.seenBy:
         unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.moveToThread ||
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||
           MessageContextMenuAction.unsave ||
+          MessageContextMenuAction.translate ||
           MessageContextMenuAction.saveToDownload ||
-          MessageContextMenuAction.trySendAgain:
+          MessageContextMenuAction.trySendAgain ||
+          MessageContextMenuAction.endPoll:
         break;
     }
   }
@@ -844,7 +1019,23 @@ class _MessageContentWithTimestampBuilderState
       selectMode: widget.selectMode,
       onRetryTextMessage: widget.onRetryTextMessage,
       inThread: widget.inThread,
+      hasTimeBelow: card != null && timelineText,
     );
+    final body = widget.event.isForwarded
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: isMediaOnly
+                    ? MessageStyle.paddingForwardedLabelOverMedia
+                    : EdgeInsets.zero,
+                child: const ForwardedLabel(),
+              ),
+              messageContent,
+            ],
+          )
+        : messageContent;
     // With a thread row, the time goes above it, not over the text.
     final time =
         widget.event.isReplyEventWithAudio() || (card != null && !timelineText)
@@ -883,7 +1074,7 @@ class _MessageContentWithTimestampBuilderState
               padding: bubblePadding,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [?displayName, messageContent],
+                children: [?displayName, body],
               ),
             ),
             footer: Column(
@@ -910,7 +1101,7 @@ class _MessageContentWithTimestampBuilderState
               OptionalStack(
                 isEnabled: timelineText,
                 alignment: AlignmentDirectional.bottomEnd,
-                children: [messageContent, ?time],
+                children: [body, ?time],
               ),
             ],
           );
@@ -923,30 +1114,38 @@ class _MessageContentWithTimestampBuilderState
         : null;
 
     if (isDisplayOnlyEmoji) {
-      return _withReaders(
-        MessageBubble.plain(
+      return _withNotSentReason(
+        _withReaders(
+          MessageBubble.plain(
+            key: key,
+            constraints: bubbleConstraints,
+            isAlignedToEnd: alignOwnMessageRight,
+            reactions: reactions,
+            child: bubbleContent,
+          ),
+          alignEnd: alignOwnMessageRight,
+        ),
+        alignEnd: alignOwnMessageRight,
+        maxWidth: bubbleConstraints.maxWidth,
+      );
+    }
+    final bubble = _withNotSentReason(
+      _withReaders(
+        MessageBubble(
           key: key,
+          isOwnMessage: widget.event.isOwnMessage,
+          tailDirection: tailDirection,
+          contentType: bubbleContentType,
+          padding: card != null ? EdgeInsets.zero : null,
           constraints: bubbleConstraints,
           isAlignedToEnd: alignOwnMessageRight,
           reactions: reactions,
           child: bubbleContent,
         ),
         alignEnd: alignOwnMessageRight,
-      );
-    }
-    final bubble = _withReaders(
-      MessageBubble(
-        key: key,
-        isOwnMessage: widget.event.isOwnMessage,
-        tailDirection: tailDirection,
-        contentType: bubbleContentType,
-        padding: card != null ? EdgeInsets.zero : null,
-        constraints: bubbleConstraints,
-        isAlignedToEnd: alignOwnMessageRight,
-        reactions: reactions,
-        child: bubbleContent,
       ),
       alignEnd: alignOwnMessageRight,
+      maxWidth: bubbleConstraints.maxWidth,
     );
     if (!widget.event.isReplyEvent()) return bubble;
 
@@ -966,6 +1165,28 @@ class _MessageContentWithTimestampBuilderState
           ),
         ),
         bubble,
+      ],
+    );
+  }
+
+  /// [bubble], with under it why this own text was not sent.
+  Widget _withNotSentReason(
+    Widget bubble, {
+    required bool alignEnd,
+    required double maxWidth,
+  }) {
+    if (!widget.event.isRefusedOwnText) return bubble;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        bubble,
+        Padding(
+          padding: MessageStyle.paddingSeenReaders,
+          child: MessageNotSentReason(maxWidth: maxWidth),
+        ),
       ],
     );
   }

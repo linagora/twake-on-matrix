@@ -167,11 +167,14 @@ extension UNMutableNotificationContent {
             recipients = [sender, me]
         }
 
+        // "<roomId> <userId>", as Android names its share targets: the share
+        // sheet then knows which account the chat belongs to.
+        let conversationID = [roomID, receiverID].compactMap { $0 }.joined(separator: " ")
         let intent = INSendMessageIntent(recipients: recipients,
                                          outgoingMessageType: .outgoingMessageText,
                                          content: nil,
                                          speakableGroupName: speakableGroupName,
-                                         conversationIdentifier: roomID,
+                                         conversationIdentifier: conversationID.isEmpty ? nil : conversationID,
                                          serviceName: nil,
                                          sender: sender,
                                          attachments: nil)
@@ -185,6 +188,9 @@ extension UNMutableNotificationContent {
         // Interaction direction is incoming because the user is
         // receiving this message.
         interaction.direction = .incoming
+
+        // Lets the app delete the donations of a room the user leaves.
+        interaction.groupIdentifier = conversationID.isEmpty ? nil : conversationID
 
         // Donate the interaction before updating notification content.
         try await interaction.donate()

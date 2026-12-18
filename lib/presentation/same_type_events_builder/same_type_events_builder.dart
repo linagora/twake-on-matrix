@@ -4,6 +4,7 @@ import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/presentation/same_type_events_builder/same_type_events_controller.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 import 'package:flutter/material.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class SameTypeEventsBuilder extends StatelessWidget {
   final SameTypeEventsBuilderController controller;
@@ -29,7 +30,9 @@ class SameTypeEventsBuilder extends StatelessWidget {
           valueListenable: controller.refreshing,
           builder: (context, refreshing, child) => SliverToBoxAdapter(
             child: refreshing
-                ? const CenterLoadingIndicator()
+                ? const CenterLoadingIndicator(
+                    size: TwakeProgressIndicatorSize.large,
+                  )
                 : const SizedBox(),
           ),
         ),

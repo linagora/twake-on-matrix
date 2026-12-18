@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/feed_config.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
@@ -15,6 +16,7 @@ final RegExp _botId = RegExp(r'^@(bot_|hermes_)');
 List<RoomListEntry> roomListEntriesOf(
   List<Room> rooms, {
   required Map<String, List<String>> directChats,
+  required RoomAssistantConsentReader assistantConsent,
 }) {
   final directByRoom = _directByRoom(directChats);
   final spaces = rooms.where((room) => room.isSpace).toList();
@@ -27,6 +29,7 @@ List<RoomListEntry> roomListEntriesOf(
     for (final room in rooms)
       _entryOf(
         room,
+        assistantConsent: assistantConsent,
         directId: _directIdOf(room, directByRoom),
         childIds: childIdsOf[room.id] ?? const [],
         parentSpaceIds: _canonicalFirst(room, {
@@ -97,6 +100,7 @@ bool _mayName(Room room, Room? space, String parentId) {
 
 RoomListEntry _entryOf(
   Room room, {
+  required RoomAssistantConsentReader assistantConsent,
   required String? directId,
   required List<String> childIds,
   required List<String> parentSpaceIds,
@@ -105,6 +109,7 @@ RoomListEntry _entryOf(
   name: _nameOf(room, directId),
   avatar: room.avatar,
   kind: _kindOf(room, directId),
+  isPeerGone: _isPeerGone(room, directId),
   isJoined: _isJoined(room),
   canAddChildren:
       room.isSpace && room.canChangeStateEvent(EventTypes.SpaceChild),
@@ -112,6 +117,7 @@ RoomListEntry _entryOf(
   isMarkedUnread: room.markedUnread || room.membership == Membership.invite,
   unreadCount: room.unreadBadgeCount,
   mentionCount: room.highlightCountWithThreads,
+  waitingAssistantRequests: assistantConsent.waitingCountOf(room),
   parentSpaceIds: parentSpaceIds,
   childIds: childIds,
   folders: room.tags.keys
@@ -127,8 +133,9 @@ String? _directIdOf(Room room, Map<String, String> directByRoom) =>
     ? room.directChatMatrixID
     : directByRoom[room.id];
 
-/// The name `Room.getLocalizedDisplayname` gives to a DM with no name: it asks
-/// the SDK three times who the partner is, each time rebuilding `directChats`.
+/// The name `Room.getLocalizedDisplayname` gives to a DM with no name, less the
+/// mark of a partner who left ([RoomListEntry.isPeerGone]): it asks the SDK
+/// three times who the partner is, each time rebuilding `directChats`.
 String _nameOf(Room room, String? directId) {
   final isUnnamedDm = directId != null && _isJoined(room) && !_hasOwnName(room);
   return isUnnamedDm
@@ -142,22 +149,22 @@ bool _hasOwnName(Room room) =>
 
 String _nameOfUnnamedDm(Room room, String directId) {
   final heroes = room.summary.mHeroes ?? [directId];
-  final name = (heroes.isEmpty ? [directId] : heroes)
+  return (heroes.isEmpty ? [directId] : heroes)
       .where((hero) => hero.isNotEmpty && hero != room.client.userID)
       .map(
         (hero) =>
             room.unsafeGetUserFromMemoryOrFallback(hero).calcDisplayname(),
       )
       .join(', ');
-  final partner = room.unsafeGetUserFromMemoryOrFallback(directId);
-  final isAbandoned =
-      partner.membership == Membership.leave &&
-      room.summary.mJoinedMemberCount == 1 &&
-      room.summary.mInvitedMemberCount == 0;
-  return isAbandoned
-      ? const MatrixDefaultLocalizations().wasDirectChatDisplayName(name)
-      : name;
 }
+
+/// `Room.isAbandonedDMRoom`, with the partner already known.
+bool _isPeerGone(Room room, String? directId) =>
+    directId != null &&
+    room.unsafeGetUserFromMemoryOrFallback(directId).membership ==
+        Membership.leave &&
+    room.summary.mJoinedMemberCount == 1 &&
+    room.summary.mInvitedMemberCount == 0;
 
 RoomKind _kindOf(Room room, String? directId) {
   if (room.isSpace) return RoomKind.space;
@@ -173,7 +180,7 @@ bool _isBroadcast(Room room) {
       .getState(EventTypes.RoomCreate)
       ?.content
       .tryGet<String>('type');
-  if (createType == FeedConfig.roomType) return true;
+  if (FeedConfig.roomTypes.contains(createType)) return true;
   final levels = room.getState(EventTypes.RoomPowerLevels)?.content;
   final postLevel =
       levels

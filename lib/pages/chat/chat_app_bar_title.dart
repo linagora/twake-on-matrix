@@ -2,25 +2,29 @@ import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:twake_chat/pages/chat/chat_app_bar_title_style.dart';
 import 'package:twake_chat/pages/chat/typing_timer_wrapper.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
-import 'package:twake_chat/utils/common_helper.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
 import 'package:flutter/material.dart';
-import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
+import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
+import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 
 class ChatAppBarTitle extends StatelessWidget {
   final Widget? actions;
@@ -28,7 +32,6 @@ class ChatAppBarTitle extends StatelessWidget {
   final List<Event> selectedEvents;
   final bool isArchived;
   final TextEditingController sendController;
-  final Stream<ConnectivityResult> connectivityResultStream;
   final VoidCallback onPushDetails;
   final String? roomName;
 
@@ -40,7 +43,6 @@ class ChatAppBarTitle extends StatelessWidget {
     required this.selectedEvents,
     required this.isArchived,
     required this.sendController,
-    required this.connectivityResultStream,
     required this.onPushDetails,
   });
 
@@ -48,6 +50,7 @@ class ChatAppBarTitle extends StatelessWidget {
     final localizedRoomName = room?.getLocalizedDisplayname(
       MatrixLocals(L10n.of(context)!),
     );
+    if (room?.isAbandonedDMRoom == true) return localizedRoomName ?? '';
     return resolveChatAppBarTitle(
       directChatMatrixId: room?.directChatMatrixID,
       fallbackRoomName: roomName,
@@ -81,23 +84,31 @@ class ChatAppBarTitle extends StatelessWidget {
       // when the contacts notifier emits.
       child: Consumer(
         child: ConnectionStatusHeader(
-          connectedWidget: _ChatAppBarStatusContent(
-            connectivityResultStream: connectivityResultStream,
-            room: room!,
-          ),
+          connectedWidget: _ChatAppBarStatusContent(room: room!),
         ),
         builder: (context, ref, statusContent) {
           final contacts =
               ref.watch(contactsControllerProvider).asData?.value ??
               const <UnifiedContact>[];
-          final resolvedRoomName = _getRoomName(context, contacts);
+          final isSavedMessages = ref.watch(
+            savedMessagesRoomIdProvider.select(
+              (id) => room!.isSavedMessagesRoom(id.value),
+            ),
+          );
+          final resolvedRoomName = isSavedMessages
+              ? L10n.of(context)!.savedMessagesRoom
+              : _getRoomName(context, contacts);
           return Row(
             children: [
               Padding(
                 padding: ChatAppBarTitleStyle.avatarPadding,
                 child: Hero(
                   tag: 'content_banner',
-                  child: _ChatAppBarAvatar(room: room!, name: resolvedRoomName),
+                  child: isSavedMessages
+                      ? SavedMessagesAvatar(
+                          size: ChatAppBarTitleStyle.avatarSize(context),
+                        )
+                      : ChatAppBarAvatar(room: room!, name: resolvedRoomName),
                 ),
               ),
               Expanded(
@@ -144,34 +155,25 @@ class ChatAppBarTitle extends StatelessWidget {
 }
 
 class _ChatAppBarStatusContent extends StatelessWidget {
-  const _ChatAppBarStatusContent({
-    required this.connectivityResultStream,
-    required this.room,
-  });
+  const _ChatAppBarStatusContent({required this.room});
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
 
   @override
   Widget build(BuildContext context) {
+    if (room.isAbandonedDMRoom) return const SizedBox.shrink();
     final peerId = room.directChatMatrixID;
     if (peerId != null) {
-      return DirectChatAppBarStatusContent(
-        connectivityResultStream: connectivityResultStream,
-        room: room,
-        peerId: peerId,
-      );
+      return DirectChatAppBarStatusContent(room: room, peerId: peerId);
     }
 
-    return _GroupChatAppBarStatusContent(
-      connectivityResultStream: connectivityResultStream,
-      room: room,
-    );
+    return _GroupChatAppBarStatusContent(room: room);
   }
 }
 
-class _ChatAppBarAvatar extends StatelessWidget {
-  const _ChatAppBarAvatar({required this.room, required this.name});
+@visibleForTesting
+class ChatAppBarAvatar extends StatelessWidget {
+  const ChatAppBarAvatar({super.key, required this.room, required this.name});
 
   final Room room;
   final String name;
@@ -179,6 +181,16 @@ class _ChatAppBarAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = ChatAppBarTitleStyle.avatarSize(context);
+    if (room.isAbandonedDMRoom) return GhostAvatar(size: size);
+    if (room.isVoiceRoom) {
+      return AvatarWithKindBadge(
+        badge: AvatarKindBadge.voice,
+        mxContent: room.avatar,
+        name: name,
+        size: size,
+        fontSize: ChatAppBarTitleStyle.avatarFontSize,
+      );
+    }
     final avatar = Avatar(
       fontSize: ChatAppBarTitleStyle.avatarFontSize,
       mxContent: room.avatar,
@@ -220,12 +232,10 @@ class ChatAppBarPresenceBadge extends ConsumerWidget {
 class DirectChatAppBarStatusContent extends ConsumerWidget {
   const DirectChatAppBarStatusContent({
     super.key,
-    required this.connectivityResultStream,
     required this.room,
     required this.peerId,
   });
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
   final String peerId;
 
@@ -233,65 +243,38 @@ class DirectChatAppBarStatusContent extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final presence = ref.watch(personPresenceProvider(peerId));
-    return StreamBuilder(
-      stream: connectivityResultStream,
-      builder: (context, connectivitySnapshot) {
-        if (connectivitySnapshot.data == ConnectivityResult.none) {
-          return ChatAppBarTitleText(text: l10n.noConnection);
-        }
-        if (presence.isLoading) {
-          return ChatAppBarTitleText(text: l10n.loadingStatus);
-        }
-        final subtitle =
-            presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
-        return TypingTimerWrapper(
-          room: room,
-          l10n: l10n,
-          typingWidget: _ChatAppBarTitleTyping(
-            typingText: room.getLocalizedTypingText(l10n),
-          ),
-          notTypingWidget: ChatAppBarTitleText(
-            text: subtitle.capitalize(context),
-          ),
-        );
-      },
+    if (presence.isLoading) {
+      return ChatAppBarTitleText(text: l10n.loadingStatus);
+    }
+    final subtitle = presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
+    return TypingTimerWrapper(
+      room: room,
+      l10n: l10n,
+      typingWidget: _ChatAppBarTitleTyping(
+        typingText: room.getLocalizedTypingText(l10n),
+      ),
+      notTypingWidget: ChatAppBarTitleText(text: subtitle.capitalize(context)),
     );
   }
 }
 
 class _GroupChatAppBarStatusContent extends StatelessWidget {
-  const _GroupChatAppBarStatusContent({
-    required this.connectivityResultStream,
-    required this.room,
-  });
+  const _GroupChatAppBarStatusContent({required this.room});
 
-  final Stream<ConnectivityResult> connectivityResultStream;
   final Room room;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<ConnectivityResult>(
-      stream: connectivityResultStream,
-      builder: (context, snapshot) {
-        final connectivityResult = tryCast<ConnectivityResult>(
-          snapshot.data,
-          fallback: ConnectivityResult.none,
-        );
-
-        if (snapshot.hasData && connectivityResult == ConnectivityResult.none) {
-          return ChatAppBarTitleText(text: L10n.of(context)!.noConnection);
-        }
-        return TypingTimerWrapper(
-          room: room,
-          l10n: L10n.of(context)!,
-          typingWidget: _ChatAppBarTitleTyping(
-            typingText: room.getLocalizedTypingText(L10n.of(context)!),
-          ),
-          notTypingWidget: ChatAppBarTitleText(
-            text: room.getLocalizedStatus(context).capitalize(context),
-          ),
-        );
-      },
+    final l10n = L10n.of(context)!;
+    return TypingTimerWrapper(
+      room: room,
+      l10n: l10n,
+      typingWidget: _ChatAppBarTitleTyping(
+        typingText: room.getLocalizedTypingText(l10n),
+      ),
+      notTypingWidget: ChatAppBarTitleText(
+        text: room.getLocalizedStatus(context).capitalize(context),
+      ),
     );
   }
 }

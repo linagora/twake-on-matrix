@@ -94,6 +94,7 @@ class _ChatBlankRichText extends StatelessWidget with GoToGroupChatMixin {
   @override
   Widget build(BuildContext context) {
     return RichText(
+      textScaler: MediaQuery.textScalerOf(context),
       textAlign: TextAlign.center,
       text: TextSpan(children: _buildInlineSpans(context)),
     );

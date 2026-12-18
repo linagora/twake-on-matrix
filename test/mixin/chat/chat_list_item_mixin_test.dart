@@ -1,5 +1,6 @@
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/presentation/mixins/chat_list_item_mixin.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -38,7 +39,7 @@ void main() {
 
     /// Bob's last message at 10:05; the user read the main timeline at
     /// [readAtMinute] (a threaded `main` receipt, as the app sends them).
-    void lastMessageFromBob({required int readAtMinute}) {
+    MockClient lastMessageFromBob({required int readAtMinute}) {
       final client = MockClient();
       when(client.userID).thenReturn('@me:example.com');
       when(
@@ -70,6 +71,23 @@ void main() {
           ),
         ),
       );
+      return client;
+    }
+
+    void mobileNotificationsOff(MockClient client) {
+      when(room.id).thenReturn('!room:example.com');
+      when(client.globalPushRules).thenReturn(
+        PushRuleSet(
+          override: [
+            PushRule(
+              ruleId: pushOffRuleId('!room:example.com'),
+              actions: [],
+              default$: false,
+              enabled: true,
+            ),
+          ],
+        ),
+      );
     }
 
     group('Test highlight message and invitation', () {
@@ -82,6 +100,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -97,6 +116,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -113,6 +133,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -129,6 +150,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -143,6 +165,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -157,6 +180,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -175,6 +199,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);
@@ -193,6 +218,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -213,6 +239,66 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
+        );
+
+        expect(color, Colors.transparent);
+      });
+
+      testWidgets('WHEN mobile notifications are off\n'
+          'AND has new message without notification count\n'
+          'AND pushRuleState is notify\n'
+          'THEN color should be primary\n', (WidgetTester tester) async {
+        when(room.pushRuleState).thenReturn(PushRuleState.notify);
+        mobileNotificationsOff(lastMessageFromBob(readAtMinute: 1));
+        when(room.notificationCount).thenReturn(0);
+        when(room.highlightCount).thenReturn(0);
+        when(room.markedUnread).thenReturn(false);
+        when(room.membership).thenReturn(Membership.join);
+
+        final color = chatListItemMixinTest.notificationColor(
+          context: context,
+          room: room,
+          waitingAssistantRequests: 0,
+        );
+
+        expect(color, Theme.of(context).colorScheme.primary);
+      });
+
+      testWidgets('WHEN mobile notifications are off\n'
+          'AND the last message is already read\n'
+          'THEN color should be transparent\n', (WidgetTester tester) async {
+        when(room.pushRuleState).thenReturn(PushRuleState.notify);
+        mobileNotificationsOff(lastMessageFromBob(readAtMinute: 6));
+        when(room.notificationCount).thenReturn(0);
+        when(room.highlightCount).thenReturn(0);
+        when(room.markedUnread).thenReturn(false);
+        when(room.membership).thenReturn(Membership.join);
+
+        final color = chatListItemMixinTest.notificationColor(
+          context: context,
+          room: room,
+          waitingAssistantRequests: 0,
+        );
+
+        expect(color, Colors.transparent);
+      });
+
+      testWidgets('WHEN mobile notifications are off\n'
+          'AND has new message without notification count\n'
+          'AND pushRuleState is dontNotify\n'
+          'THEN color should be transparent\n', (WidgetTester tester) async {
+        when(room.pushRuleState).thenReturn(PushRuleState.dontNotify);
+        mobileNotificationsOff(lastMessageFromBob(readAtMinute: 1));
+        when(room.notificationCount).thenReturn(0);
+        when(room.highlightCount).thenReturn(0);
+        when(room.markedUnread).thenReturn(false);
+        when(room.membership).thenReturn(Membership.join);
+
+        final color = chatListItemMixinTest.notificationColor(
+          context: context,
+          room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Colors.transparent);
@@ -228,6 +314,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, Theme.of(context).colorScheme.primary);
@@ -242,6 +329,7 @@ void main() {
         final color = chatListItemMixinTest.notificationColor(
           context: context,
           room: room,
+          waitingAssistantRequests: 0,
         );
 
         expect(color, LinagoraRefColors.material().tertiary[30]);

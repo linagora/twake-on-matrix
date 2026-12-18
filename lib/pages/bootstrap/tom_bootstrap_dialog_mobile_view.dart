@@ -1,6 +1,6 @@
 import 'package:twake_chat/pages/bootstrap/tom_bootstrap_dialog_mobile_style.dart';
 import 'package:twake_chat/pages/bootstrap/tom_bootstrap_dialog_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_skeletonizer_widget.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_skeleton.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +101,12 @@ class TomBootstrapDialogMobileView extends StatelessWidget {
               ),
             ),
           ),
-          const Expanded(child: ChatListSkeletonizerWidget()),
+          const Expanded(
+            child: Padding(
+              padding: TomBootstrapDialogMobileStyle.paddingSkeleton,
+              child: ChatListSkeleton(),
+            ),
+          ),
         ],
       ),
     );

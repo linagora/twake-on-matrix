@@ -1236,6 +1236,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "doNotDisturb": "Do not disturb",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
   "aWhileAgo": "a while ago",
   "@aWhileAgo": {
     "type": "text",
@@ -1268,6 +1273,16 @@
   },
   "oopsSomethingWentWrong": "Oops, something went wrong…",
   "@oopsSomethingWentWrong": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "serverNotResponding": "The server is not responding. Try again later.",
+  "@serverNotResponding": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountDeactivated": "This account has been deactivated.",
+  "@accountDeactivated": {
     "type": "text",
     "placeholders": {}
   },
@@ -1688,6 +1703,18 @@
       "senderName": {}
     }
   },
+  "startedACallIn": "{senderName} started a call in {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
   "status": "Status",
   "@status": {
     "type": "text",
@@ -2078,19 +2105,11 @@
   },
   "hideUnimportantStateEvents": "Hide unimportant events",
   "doNotShowAgain": "Do not show again",
-  "wasDirectChatDisplayName": "Empty chat (was {oldDisplayName})",
-  "@wasDirectChatDisplayName": {
-    "type": "text",
-    "placeholders": {
-      "oldDisplayName": {}
-    }
-  },
   "encryptThisChat": "Encrypt this chat",
   "endToEndEncryption": "End to end encryption",
   "disableEncryptionWarning": "For security reasons you can not disable encryption in a chat, where it has been enabled before.",
   "sorryThatsNotPossible": "Sorry... that is not possible",
   "deviceKeys": "Device keys:",
-  "reopenChat": "Reopen chat",
   "noOtherDevicesFound": "No other devices found",
   "fileIsTooBigForServer": "The server reports that the file is too large to be sent.",
   "onlineStatus": "online",
@@ -2719,6 +2738,7 @@
   "matrixIdOrUsername": "Matrix Id or username",
   "waitingForResponse": "Waiting for response",
   "forwardFailed": "Failed to forward message",
+  "forwardedMessage": "Forwarded message",
   "forwardedToChats": "Forwarded to {count} chats",
   "@forwardedToChats": {
     "placeholders": {
@@ -2919,6 +2939,11 @@
   },
   "roomKindPeople": "Group",
   "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
     "type": "text",
     "placeholders": {}
   },
@@ -3543,6 +3568,25 @@
     "type": "text",
     "placeholders": {}
   },
+  "callPeopleInIt": "{count, plural, =1{A call is going on, 1 person in it} other{A call is going on, {count} people in it}}",
+  "@callPeopleInIt": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callJoinPeople": "{count, plural, =1{Join the call (1 person)} other{Join the call ({count} people)}}",
+  "@callJoinPeople": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callStartsAudioOnly": "The call starts with your microphone on and your camera off.",
+  "@callStartsAudioOnly": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callErrorNoService": "This server offers no calls.",
   "@callErrorNoService": {
     "type": "text",
@@ -3830,6 +3874,61 @@
     "type": "text",
     "placeholders": {}
   },
+  "translateMessage": "Translate",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Translate into",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Translating…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Translated by Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Show original",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateTitle": "Translate received messages automatically",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "The text of the messages you receive goes to Scribe, the AI of your workplace. Never in encrypted conversations. The first manual “Translate” signs you in.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Translate into",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Couldn't change automatic translation. Try again.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Couldn't translate this message. Try again.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "No connection. The message wasn't translated.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callLineIncoming": "Incoming call",
   "@callLineIncoming": {
     "type": "text",
@@ -3992,6 +4091,26 @@
     "type": "text",
     "placeholders": {}
   },
+  "personalizeTextSizeQuestion": "How large should the text be?",
+  "@personalizeTextSizeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeSmall": "Small",
+  "@textSizeSmall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeMedium": "Medium",
+  "@textSizeMedium": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeLarge": "Large",
+  "@textSizeLarge": {
+    "type": "text",
+    "placeholders": {}
+  },
   "roomSectionSpaces": "Spaces",
   "@roomSectionSpaces": {
     "type": "text",
@@ -4113,5 +4232,564 @@
     "placeholders": {
       "members": {}
     }
+  },
+  "callRingChannelName": "Incoming calls",
+  "@callRingChannelName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenTitle": "Show calls on the lock screen",
+  "@callFullScreenTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenBody": "Allow Twake Chat to show incoming calls in full screen, even when your phone is locked.",
+  "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newGroupTitle": "New group",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "findPhoneContacts": "Find the people in your phone contacts",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "existingChat": "Existing chat",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "On this server",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSearchServer": "Couldn't search the server",
+  "@couldNotSearchServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "giveTheGroupAName": "Give the group a name to create it",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "The group could not be created.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "Once turned on, it can't be turned off.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToUnreadMention": "Jump to unread mention",
+  "@jumpToUnreadMention": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gif": "GIF",
+  "@gif": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchUnavailable": "GIFs are not available right now.",
+  "@gifSearchUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchRetry": "Try again",
+  "@gifSearchRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifUntitled": "Untitled GIF",
+  "@gifUntitled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThread": "Move to thread",
+  "@moveToThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "move": "Move",
+  "@move": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationTitle": "Move this message to the thread?",
+  "@moveToThreadConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationMessage": "A copy goes into the thread of the message it replies to, then this message is deleted. Its reactions are not kept.",
+  "@moveToThreadConfirmationMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadFailed": "The message could not be moved.",
+  "@moveToThreadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadOriginalKept": "Moved to the thread, but the original could not be deleted.",
+  "@moveToThreadOriginalKept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "poll": "Poll",
+  "@poll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newPoll": "New poll",
+  "@newPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestion": "Question",
+  "@pollQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestionHint": "Ask a question",
+  "@pollQuestionHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptions": "Options",
+  "@pollOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptionHint": "Option {index}",
+  "@pollOptionHint": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "pollOptionPosition": "Option {index} of {count}",
+  "@pollOptionPosition": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPollOption": "Add option",
+  "@addPollOption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removePollOption": "Remove option {index}",
+  "@removePollOption": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "allowMultipleAnswers": "Allow multiple answers",
+  "@allowMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPoll": "End poll",
+  "@endPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmTitle": "End this poll?",
+  "@endPollConfirmTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmMessage": "Nobody can vote after the end, and everyone sees the final results.",
+  "@endPollConfirmMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEnded": "Poll ended",
+  "@pollEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollFinalResults": "Final results",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "This poll has ended",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
+  "@pollVoteCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "pollResultsHidden": "Results show when the poll ends",
+  "@pollResultsHidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollMultipleAnswers": "Multiple answers",
+  "@pollMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollCannotVote": "You cannot vote in this room",
+  "@pollCannotVote": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollUnavailable": "This poll cannot be shown",
+  "@pollUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollStartFailed": "The poll could not be sent",
+  "@pollStartFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteFailed": "Your vote could not be sent",
+  "@pollVoteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndFailed": "The poll could not be ended",
+  "@pollEndFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesLoading": "Loading votes…",
+  "@pollVotesLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesIncomplete": "Not all votes could be loaded",
+  "@pollVotesIncomplete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "changeNotSaved": "The change could not be saved.",
+  "@changeNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "retry": "Retry",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatCouldNotBeRefreshed": "This conversation could not be refreshed.",
+  "@chatCouldNotBeRefreshed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatNeedsConnection": "A connection is needed to load this conversation.",
+  "@chatNeedsConnection": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerNoNetwork": "You are offline. The chat will update when the connection is back.",
+  "@offlineBannerNoNetwork": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerServerUnreachable": "The server cannot be reached. The chat will update when it is back.",
+  "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsBannerText": "Twake Chat measures how it is used, without the content of your messages nor your name, to improve it. Nothing is sent before you say yes. You can change your mind in Settings > Personalization.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Allow",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "No thanks",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Usage measurement",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Without the content of your messages nor your name.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Your session for {account} has ended on the server. Sign in again to continue.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Send without sound",
+  "@sendWithoutSound": {
+  },
+  "deleteGroup": "Delete group",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Removes every member and the group for good",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Delete this group?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Everyone is removed from {groupName} and the group disappears from your chats. This cannot be undone.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Some members could not be removed.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteGroupFailed": "Failed to delete the group.",
+  "@deleteGroupFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceipts": "Private read receipts",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Others no longer see when you have read their messages.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Couldn't change private read receipts. Try again.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Discussion with {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "This user is no longer available. Messaging and interactions are disabled.",
+  "@peerNoLongerAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateTitle": "Update required",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Version {version} of Twake Chat is available. Update the app to keep using it.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Update",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mobileNotifications": "Mobile notifications",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Join",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "See in your Calendar",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "{zone} time ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "assistantRequestTitle": "{name} asks to bring their assistant into this conversation. Do you agree?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "The assistant would read the messages sent once it is in, to propose actions to {name} alone. It never writes here. If a member refuses, it does not come.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accept",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuse",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Your answer cannot be saved: this conversation does not let members answer yet. Ask an admin of the conversation.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Your answer could not be saved. Try again.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Not sent · refused by the server",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} started a call",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "You started a call",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Ongoing",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Call ended",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Join",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Start without ringing",
+  "@startCallWithoutRinging": {
+    "type": "text",
+    "placeholders": {}
   }
 }

@@ -4,9 +4,7 @@ import 'dart:typed_data';
 
 import 'package:twake_chat/config/default_power_level_member.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
-import 'package:twake_chat/domain/app_state/room/ban_user_state.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
-import 'package:twake_chat/domain/usecase/room/ban_user_interactor.dart';
 import 'package:twake_chat/domain/room_members/exceptions/room_members_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/assign_roles_member_picker/selected_user_notifier.dart';
@@ -53,10 +51,6 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   final GlobalKey<NestedScrollViewState> nestedScrollViewState = GlobalKey();
 
   final responsive = getIt.get<ResponsiveUtils>();
-
-  final banUserInteractor = getIt.get<BanUserInteractor>();
-
-  StreamSubscription? _banUserSubscription;
 
   final ValueNotifier<List<User>?> _membersNotifier = ValueNotifier(null);
 
@@ -387,39 +381,12 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
   }
 
   void _handleOnRemoveMember(User user) {
-    _banUserSubscription = banUserInteractor.execute(user: user).listen((
-      result,
-    ) {
-      result.fold(
-        (failure) {
-          if (failure is BanUserFailure) {
-            TwakeDialog.hideLoadingDialog(context);
-            TwakeSnackBar.show(context, failure.exception.toString());
-            return;
-          }
-
-          if (failure is NoPermissionForBanFailure) {
-            TwakeDialog.hideLoadingDialog(context);
-            TwakeSnackBar.show(
-              context,
-              L10n.of(context)!.permissionErrorBanUser,
-            );
-            return;
-          }
-        },
-        (success) async {
-          if (success is BanUserLoading) {
-            TwakeDialog.showLoadingDialog(context);
-            return;
-          }
-
-          if (success is BanUserSuccess) {
-            TwakeDialog.hideLoadingDialog(context);
-            return;
-          }
-        },
-      );
-    });
+    if (room == null) return;
+    unawaited(
+      ref
+          .read(roomMembersControllerProvider(room!.id).notifier)
+          .removeMember(user.id),
+    );
   }
 
   void _handleChangePermission(User user, {DefaultPowerLevelMember? role}) {
@@ -485,10 +452,12 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
     final l10n = L10n.of(context)!;
     final message = switch (error) {
       RoomMembersFailedException() => l10n.oopsSomethingWentWrong,
-      RoomMembersPermissionDeniedException()
-          when action == RoomMembersAction.remove =>
-        l10n.permissionErrorBanUser,
-      RoomMembersPermissionDeniedException() => l10n.permissionErrorChangeRole,
+      RoomMembersPermissionDeniedException() => switch (action) {
+        RoomMembersAction.changeRole => l10n.permissionErrorChangeRole,
+        RoomMembersAction.removeMember ||
+        RoomMembersAction.remove => l10n.permissionErrorBanUser,
+        RoomMembersAction.unban => l10n.permissionErrorUnbanUser,
+      },
       RoomMembersNotBannedException(:final userIds) => l10n.membersNotRemoved(
         _selectedMemberNames(userIds),
       ),
@@ -597,7 +566,6 @@ mixin ChatDetailsTabMixin<T extends ConsumerStatefulWidget>
     nestedScrollViewState.currentState?.innerController.dispose();
     _powerLevelsSubscription?.cancel();
     removeUsersChangeNotifier.dispose();
-    _banUserSubscription?.cancel();
     _roomMembersSubscription?.close();
     super.dispose();
   }

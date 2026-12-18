@@ -91,4 +91,22 @@ void main() {
     // Assert
     expect(repository.closedAt!.isBefore(leftAt), isTrue);
   });
+
+  test(
+    'execute_whenTheMediaIsSlowToDisconnect_endsKeysAndMembershipAtOnce',
+    () async {
+      // Arrange
+      final repository = FakeCallRepository()
+        ..disconnectGate = Completer<void>();
+
+      // Act
+      final leaving = LeaveCallUseCase(repository).execute('!room');
+      await Future<void>.delayed(Duration.zero);
+
+      // Assert
+      expect(repository.calls, ['disconnect', 'stopKeys', 'leave !room']);
+      repository.disconnectGate!.complete();
+      await leaving;
+    },
+  );
 }

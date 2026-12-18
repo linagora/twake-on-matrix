@@ -77,17 +77,7 @@ extension SendFileExtension on Room {
 
       Logs().d('SendImage::sendFileEvent(): File info $fileInfo');
       if (maxMediaSize != null && maxMediaSize < fileInfo.fileSize) {
-        uploadStreamController?.add(
-          Left(
-            UploadFileFailedState(
-              exception: FileTooBigMatrixException(
-                fileInfo.fileSize,
-                maxMediaSize,
-              ),
-              txid: txid,
-            ),
-          ),
-        );
+        throw FileTooBigMatrixException(fileInfo.fileSize, maxMediaSize);
       }
     } catch (e) {
       Logs().d('Config error while sending file', e);

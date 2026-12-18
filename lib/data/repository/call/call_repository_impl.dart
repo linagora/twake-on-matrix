@@ -5,6 +5,7 @@ import 'package:twake_chat/data/datasource/call/call_token_datasource.dart';
 import 'package:twake_chat/data/datasource/call/matrix_rtc_datasource.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
 import 'package:twake_chat/domain/model/call/call_participant.dart';
+import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/domain/repository/call/call_repository.dart';
 import 'package:twake_chat/utils/logging/log_orchestrator.dart';
@@ -23,6 +24,9 @@ class CallRepositoryImpl implements CallRepository {
   final CallTokenDatasource _token;
   final CallMediaDatasource _media;
   StreamSubscription<Object?>? _mediaKeys;
+
+  @override
+  Future<void> waitForRooms() => _rtc.waitForRooms();
 
   @override
   CallRoomInfo getRoomInfo(CallRoom room) => _rtc.getRoomInfo(room);
@@ -44,8 +48,17 @@ class CallRepositoryImpl implements CallRepository {
   bool hasOtherMembers(CallRoom room) => _rtc.hasOtherMembers(room);
 
   @override
+  Stream<List<CallPerson>> watchPeople(CallRoom room) => _rtc.watchPeople(room);
+
+  @override
   Future<void> sendRing(CallJoin join, {required String membershipEventId}) =>
       _rtc.sendRing(join, membershipEventId: membershipEventId);
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) => _rtc.sendCallStarted(join, membershipEventId: membershipEventId);
 
   @override
   Stream<void> watchRingDeclined(CallRoom room) => _rtc.watchRingDeclined(room);

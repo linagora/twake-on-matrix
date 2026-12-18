@@ -36,6 +36,7 @@ class OthersGroupChatEmptyView extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           RichText(
+            textScaler: MediaQuery.textScalerOf(context),
             textAlign: TextAlign.center,
             text: TextSpan(
               children: [
