@@ -22,14 +22,11 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
   Future<DriveSession>? _obtainFlight;
   Future<DriveSession>? _renewFlight;
 
-  /// Replaced when the account changes, so a sign-in that was running for the
-  /// previous account cannot store its result.
-  _Turn _turn = _Turn();
+  late _Turn _turn;
 
   @override
   DriveSession? build() {
-    ref.watch(activeUserIdProvider);
-    _turn = _Turn();
+    _turn = _Turn(ref.watch(activeUserIdProvider));
     _obtainFlight = null;
     _renewFlight = null;
     return null;
@@ -77,7 +74,10 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
         : DriveIdToken.refreshOnly(refreshToken);
   }
 
-  bool _isCurrent(_Turn turn) => ref.mounted && identical(turn, _turn);
+  bool _isCurrent(_Turn turn) =>
+      ref.mounted &&
+      identical(turn, _turn) &&
+      turn.userId == ref.read(activeUserIdProvider);
 
   void _requireEnabled() {
     if (!ref.read(driveConfigProvider).isEnabled) {
@@ -190,8 +190,11 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
   }
 }
 
-/// One account's run of the notifier, told apart by identity.
-final class _Turn {}
+final class _Turn {
+  _Turn(this.userId);
+
+  final String? userId;
+}
 
 /// The account a session is kept for, and the SSO that signed it in.
 final class _Owner {
