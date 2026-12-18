@@ -22,7 +22,7 @@ class AddMemberRobot extends CoreRobot {
   }
 
   PatrolFinder getNewGroupChatIcon() {
-    return $(InkWell).containing(find.text('New Group Chat'));
+    return $(InkWell).containing(find.text('New group chat'));
   }
 
   PatrolFinder getSearchField() {

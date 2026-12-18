@@ -252,10 +252,7 @@ void main() {
         (userId: '@member:example.com', reason: 'Spam'),
       ]);
       expect(repository.roomReports, isEmpty);
-      expect(
-        find.text('The content has been reported to the server admins'),
-        findsOneWidget,
-      );
+      expect(find.text('Report sent to the server admins'), findsOneWidget);
     });
 
     testWidgets('tells the user when the server cannot take it', (

@@ -530,7 +530,7 @@ void main() {
 
     // Assert
     expect(
-      find.text('The microphone could not be changed. Try again.'),
+      find.text('Couldn’t switch microphones. Try again.'),
       findsOneWidget,
     );
   });
@@ -599,9 +599,6 @@ void main() {
     await tester.pump();
 
     // Assert
-    expect(
-      find.text('The camera could not be changed. Try again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Couldn’t switch cameras. Try again.'), findsOneWidget);
   });
 }

@@ -28,7 +28,7 @@ void main() {
   test('an encrypted room names the workplace the text goes to', () {
     expect(
       notice.of(l10n, _encryptedGroup, host: 'alice.twake.example'),
-      'Sent outside the encryption to alice.twake.example',
+      'Sent to alice.twake.example outside this chat’s end-to-end encryption',
     );
   });
 
