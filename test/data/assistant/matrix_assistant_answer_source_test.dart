@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,10 +10,15 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/models/timeline_chunk.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/assistant/datasources_impl/matrix_assistant_answer_source.dart';
 import 'package:twake_chat/data/assistant/models/question_message_reader.dart';
 import 'package:twake_chat/domain/assistant/policy/open_question_policy.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
+import 'package:twake_chat/domain/services/message_splitter.dart';
+import 'package:twake_chat/domain/services/room_send_queue_service.dart';
+import 'package:twake_chat/domain/usecase/room/send_text_message_interactor.dart';
 
 import '../../fake_client.dart';
 import '../../lenient_database.dart';
@@ -37,7 +43,14 @@ enum _Refusal {
 Future<void> _sendAnswer(
   MatrixAssistantAnswerSource source, {
   String roomId = _roomId,
-}) => source.send(roomId: roomId, text: 'yes', transactionId: _transactionId);
+}) async {
+  final sending = await source.send(
+    roomId: roomId,
+    text: 'yes',
+    transactionId: _transactionId,
+  );
+  await sending.sent;
+}
 
 Future<void> _expectNotSent(Future<void> sending) =>
     expectLater(sending, throwsA(isA<AssistantAnswerNotSent>()));
@@ -49,6 +62,8 @@ Client _clientWhoseSendThrows() {
   ).thenThrow(StateError('signed out while sending'));
   final client = MockMatrixClient();
   when(client.getRoomById(any)).thenReturn(room);
+  when(client.onTimelineEvent).thenReturn(CachedStreamController<Event>());
+  when(room.client).thenReturn(client);
   return client;
 }
 
@@ -67,11 +82,13 @@ class _EncryptingDatabase extends LenientDatabase {
 void main() {
   late List<http.Request> sends;
   late List<http.Response> answers;
+  late bool serverAnswers;
   late Client client;
 
   setUp(() async {
     sends = [];
     answers = [];
+    serverAnswers = true;
     final server = FakeMatrixApi();
     client = await getClient(database: _EncryptingDatabase());
     client.backgroundSync = false;
@@ -90,6 +107,7 @@ void main() {
         );
       }
       sends.add(request);
+      if (!serverAnswers) return Completer<http.Response>().future;
       return answers.isEmpty
           ? http.Response(jsonEncode({'event_id': r'$sent'}), 200)
           : answers.removeAt(0);
@@ -221,6 +239,34 @@ void main() {
 
       expect(isOpen(), isFalse);
       expect(timeline.events.map((event) => event.eventId), [r'$sent', r'$q1']);
+    },
+  );
+
+  test(
+    'a text typed after an answer the server never takes still shows',
+    () async {
+      serverAnswers = false;
+      final queue = RoomSendQueueService();
+      final typed = client.onTimelineEvent.stream.firstWhere(
+        (event) => event.body == 'typed' && event.status.isSending,
+      );
+
+      unawaited(
+        queue.enqueue(
+          _roomId,
+          () => MatrixAssistantAnswerSource(
+            client,
+          ).send(roomId: _roomId, text: 'yes', transactionId: _transactionId),
+        ),
+      );
+      unawaited(
+        SendTextMessageInteractor(
+          splitter: const MessageSplitter(maxLength: 100),
+          sendQueue: queue,
+        ).execute(room: client.getRoomById(_roomId)!, text: 'typed'),
+      );
+
+      await expectLater(typed.timeout(const Duration(seconds: 5)), completes);
     },
   );
 }

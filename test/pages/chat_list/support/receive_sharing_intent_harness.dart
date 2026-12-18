@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/receive_sharing_intent_mixin.dart';
 import 'package:twake_chat/widgets/matrix.dart';
@@ -11,6 +12,12 @@ class FakeMatrixState extends Fake implements MatrixState {
   bool waitForFirstSync = true;
 
   final handed = <Object>[];
+
+  @override
+  List<Client> get accountClients => const [];
+
+  @override
+  Client? get clientOrNull => null;
 
   Map<String, dynamic>? _content;
 

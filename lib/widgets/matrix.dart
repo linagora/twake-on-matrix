@@ -1,3 +1,5 @@
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/do_not_disturb_publisher.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
 import 'package:twake_chat/utils/dock_badge.dart';
@@ -46,8 +48,10 @@ import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart'
 import 'package:twake_chat/domain/account/usecases/create_account_candidate_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/prune_pending_push_removals_usecase.provider.dart';
 import 'package:twake_chat/domain/account/usecases/retryable_push_removals_usecase.provider.dart';
+import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.provider.dart';
 import 'package:twake_chat/data/account/repositories/account_repository_impl.provider.dart';
 import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
+import 'package:twake_chat/providers/analytics/analytics_providers.dart';
 import 'package:twake_chat/providers/account_switch_coordinator.dart';
 import 'package:twake_chat/providers/account_switch_effects_provider.dart';
 import 'package:twake_chat/providers/accounts_provider.dart';
@@ -56,6 +60,8 @@ import 'package:twake_chat/data/repository/tom_configurations_repository_impl.pr
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/account_services_providers.dart';
 import 'package:twake_chat/data/account/client_subscriptions.dart';
+import 'package:twake_chat/domain/room_notifications/expired_mutes_lifter.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/lift_expired_mutes_usecase.provider.dart';
 import 'package:twake_chat/providers/login_candidate_provider.dart';
 import 'package:twake_chat/providers/login_configuration_persister_provider.dart';
 import 'package:twake_chat/data/account/login_host.dart';
@@ -72,13 +78,17 @@ import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/account/quiet_logouts.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_homeserver_summary_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stored_homeserver_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/notification_account_switch.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/share_targets.dart';
+import 'package:twake_chat/utils/share_targets_channel.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_chat/utils/uia_request_manager.dart';
@@ -366,18 +376,23 @@ class MatrixState extends ConsumerState<Matrix>
   File? wallpaper;
 
   void _initWithStore() async {
-    if (clientOrNull == null) return;
+    final client = clientOrNull;
+    if (client == null) return;
     try {
       if (client.isLogged()) {
         // TODO: Figure out how this works in multi account
         final statusMsg = await store.getItem(SettingKeys.ownStatusMessage);
-        if (statusMsg?.isNotEmpty ?? false) {
+        if (statusMsg != null && statusMsg.isNotEmpty && mounted) {
           Logs().v('Send cached status message: "$statusMsg"');
-          await client.setPresence(
-            client.userID!,
-            PresenceType.online,
-            statusMsg: statusMsg,
+          final statusSource = ref.listenManual(
+            statusMessagePublishSourceProvider(client),
+            (_, _) {},
           );
+          try {
+            await statusSource.read().publishStatusMessage(statusMsg);
+          } finally {
+            statusSource.close();
+          }
         }
       }
     } catch (e, s) {
@@ -652,6 +667,19 @@ class MatrixState extends ConsumerState<Matrix>
         }
       }).cancel,
     );
+    if (PlatformInfos.isIOS) {
+      _subscriptions.keep(
+        name,
+        'leftShareTargets',
+        () => currentClient.onSync.stream
+            .listen(
+              (update) => ShareTargetsChannel.remove(
+                leftShareTargetIds(update, currentClient.userID),
+              ),
+            )
+            .cancel,
+      );
+    }
     if (PlatformInfos.isMacOS) {
       _subscriptions.keep(
         name,
@@ -661,6 +689,24 @@ class MatrixState extends ConsumerState<Matrix>
             .cancel,
       );
     }
+    _subscriptions.keep(name, 'expiredMutes', () {
+      final lifter = ExpiredMutesLifter(
+        ref.read(liftExpiredMutesUseCaseProvider(currentClient)),
+        onFailure: (e, s) => _report(e, s, 'expired mutes of $name'),
+      );
+      return currentClient.onSync.stream.listen((_) => lifter.run()).cancel;
+    });
+    _subscriptions.keep(name, 'doNotDisturb', () {
+      final publishSource = ref.listenManual(
+        doNotDisturbPublishSourceProvider(currentClient),
+        (_, _) {},
+      );
+      final publisher = DoNotDisturbPublisher(publishSource.read())..start();
+      return () {
+        publishSource.close();
+        return publisher.cancel();
+      };
+    });
     _subscriptions.keep(
       name,
       'uiaRequest',
@@ -692,6 +738,13 @@ class MatrixState extends ConsumerState<Matrix>
           }
         }
       }).cancel,
+    );
+    unawaited(
+      currentClient
+          .resumePendingSends(ref.read(roomSendQueueServiceProvider))
+          .catchError(
+            (Object e, StackTrace s) => _report(e, s, 'pending sends of $name'),
+          ),
     );
     if (PlatformInfos.isLinux || PlatformInfos.isMacOS) {
       Future<void> initDesktopNotifications() async {
@@ -833,9 +886,38 @@ class MatrixState extends ConsumerState<Matrix>
   // Accounts the server ended whose toast is not shown yet.
   final Set<String> _unannouncedServerEnds = {};
 
+  // Accounts whose token the SDK is refreshing after a soft logout.
+  final Set<String> _refreshingTokens = {};
+
+  Future<bool> _canRefreshToken(Client client) async {
+    try {
+      return await ref
+          .read(accountClientDataSourceProvider)
+          .canRefreshToken(client);
+    } catch (e, s) {
+      _report(e, s, 'refresh token of ${client.clientName}');
+      return true;
+    }
+  }
+
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
+    final name = client.clientName;
+    if (state == LoginState.loggedIn && _refreshingTokens.remove(name)) {
+      if (ref.read(activeMatrixClientProvider) == client) {
+        setUpAuthorization(client);
+      }
+      return;
+    }
+    if (state == LoginState.loggedOut) _refreshingTokens.remove(name);
+    // The SDK refreshes the token: `loggedIn` follows, or `loggedOut` once it
+    // clears the session. Without a refresh token it never clears it.
+    if (state == LoginState.softLoggedOut) {
+      _refreshingTokens.add(name);
+      if (await _canRefreshToken(client)) return;
+      _refreshingTokens.remove(name);
+    }
     final clearedByServer = _sessionsEndedOnServer.remove(client.clientName);
-    // The app leaves the account on a soft logout, refused token included.
+    // A soft logout here cannot be refreshed: the app leaves the account.
     final endedOnServer =
         state == LoginState.softLoggedOut ||
         (clearedByServer && state == LoginState.loggedOut);
@@ -843,6 +925,7 @@ class MatrixState extends ConsumerState<Matrix>
     if (state != LoginState.loggedIn) _homeserverCheckLog.forget(client);
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
+    if (state != LoginState.loggedIn) publishShareTargets(loggedOut: client);
     final loggedInWithMultipleClients = accountClients.length > 1;
     if (loggedInWithMultipleClients && state != LoginState.loggedIn) {
       await _handleLogoutWithMultipleAccount(
@@ -999,9 +1082,12 @@ class MatrixState extends ConsumerState<Matrix>
     if (!mounted) return;
     if (_lastLogoutStarted) return;
     _unannouncedServerEnds.remove(loggedOut.clientName);
+    // The update gate removes the navigator: no toast, the rest goes on.
+    final routerContext = TwakeApp.routerKey.currentContext;
+    if (routerContext == null) return;
     final l10n = L10n.of(context)!;
     TwakeSnackBar.show(
-      TwakeApp.routerKey.currentContext!,
+      routerContext,
       !endedOnServer
           ? l10n.oneClientLoggedOut
           : account == null
@@ -1824,6 +1910,7 @@ class MatrixState extends ConsumerState<Matrix>
   }) async {
     waitForFirstSync = false;
     _lastLogoutStarted = true;
+    publishShareTargets(loggedOut: loggedOut);
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
     await _clearContactsOf(loggedOut);
@@ -1945,8 +2032,31 @@ class MatrixState extends ConsumerState<Matrix>
     await _refreshHomeserverInformation(client);
   }
 
+  void publishShareTargets({Client? loggedOut}) {
+    final clients = accountClients
+        .where((c) => c != loggedOut && c.isLogged())
+        .toList();
+    final targets = pickShareTargets(
+      clients,
+      DateTime.now(),
+      activeClient: clientOrNull,
+    );
+    final clearAll = shouldClearShareTargets(
+      hasAccounts: clients.isNotEmpty,
+      hasTargets: targets.isNotEmpty,
+      loggedOut: loggedOut != null,
+      isIOS: PlatformInfos.isIOS,
+    );
+    unawaited(
+      clearAll
+          ? ShareTargetsChannel.clear()
+          : ShareTargetsChannel.publish(targets, clients),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) publishShareTargets();
     Logs().i('didChangeAppLifecycleState: AppLifecycleState = $state');
     Logs().i('didChangeAppLifecycleState: currentTime: ${DateTime.now()}');
     if (clientOrNull == null) return;
@@ -1956,6 +2066,14 @@ class MatrixState extends ConsumerState<Matrix>
     client.backgroundSync = foreground;
     client.syncPresence = foreground ? null : PresenceType.unavailable;
     backgroundPush?.clearAllNotifications();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(
+        ref
+            .read(analyticsServiceProvider.future)
+            .then((service) => service?.onBackground()),
+      );
+    }
   }
 
   Future<void> initSettings() async {

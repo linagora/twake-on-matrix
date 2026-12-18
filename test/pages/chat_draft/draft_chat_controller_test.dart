@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:super_clipboard/super_clipboard.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
@@ -56,10 +58,10 @@ class _FakeRoom extends Fake implements Room {
   @override
   String get name => 'room';
 
-  final sentTexts = <String>[];
-
   @override
-  Client get client => _SenderClient();
+  final Client client = _EchoClient();
+
+  final sentTexts = <String>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
@@ -72,7 +74,10 @@ class _FakeRoom extends Fake implements Room {
   }
 }
 
-class _SenderClient extends Fake implements Client {
+class _EchoClient extends Fake implements Client {
+  @override
+  final onTimelineEvent = CachedStreamController<Event>();
+
   @override
   String? get userID => '@me:example.org';
 }

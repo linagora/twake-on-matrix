@@ -3,6 +3,10 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/event/twake_event_types.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/secure_storage.dart';
+import 'package:twake_chat/utils/share_targets.dart';
+import 'package:twake_chat/utils/share_targets_channel.dart';
+import 'package:twake_chat/utils/share_to_target.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
 import 'package:twake_chat/widgets/layouts/agruments/receive_content_args.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
@@ -27,6 +31,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
   /// Cached shared media files (last-write-wins among file sources)
   /// Both file and URI caches can have values simultaneously
   List<SharedMediaFile>? _cachedSharedMediaFiles;
+
+  String? _cachedShareTargetId;
 
   /// Cached shared URI (last-write-wins among URI sources)
   /// Both file and URI caches can have values simultaneously
@@ -53,14 +59,18 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     return uri.toLowerCase().startsWith('sharemedia-');
   }
 
-  Future<void> _processIncomingSharedFiles(List<SharedMediaFile> files) async {
-    Logs().d('ReceiveSharingIntentMixin::_processIncomingSharedFiles: $files');
+  Future<void> _processIncomingSharedFiles(
+    List<SharedMediaFile> files,
+    String? rawId,
+  ) async {
+    Logs().d(
+      'ReceiveSharingIntentMixin::_processIncomingSharedFiles: ${files.length} files',
+    );
     if (files.isEmpty) return;
+    if (isShortcutLink(files.first.path)) return;
     if (files.length == 1 &&
         (files.first.isAndroidText() || files.first.isIOSTextAndUrl())) {
-      Logs().d('Received text: ${files.first.path}');
-      _processIncomingSharedText(files.first.path);
-      return;
+      return _processIncomingSharedText(files.first.path, rawId);
     }
     final batch = await readSharedFiles(files);
     if (!mounted) return;
@@ -70,12 +80,39 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         L10n.of(context)!.sharedFilesNotOpened(batch.unreadableCount),
       );
     }
-    if (batch.files.isEmpty) return _processIncomingSharedText(batch.text);
+    if (batch.files.isEmpty) {
+      return _processIncomingSharedText(batch.text, rawId);
+    }
+    await _openShare(
+      rawId,
+      PendingShare(
+        files: [
+          for (final file in batch.files)
+            {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
+        ],
+      ),
+    );
+  }
+
+  ShareAccounts get _accounts => ShareAccounts(
+    clients: matrixState.accountClients,
+    activeClient: matrixState.clientOrNull,
+    setActiveClient: matrixState.setActiveClient,
+  );
+
+  Future<void> _openShare(String? rawId, PendingShare share) async {
     _clearPendingShare();
-    matrixState.shareContentList = [
-      for (final file in batch.files)
-        {'msgtype': TwakeEventTypes.shareFileEventType, 'file': file},
-    ];
+    final target = await _accounts.shareToPickedChat(
+      rawId: rawId,
+      share: share,
+      onRoomsPage: !TwakeApp.isCurrentPageIsNotRooms(),
+      hasAppPin: hasAppPin,
+    );
+    if (target != null) {
+      return openTargetRoute(target, TwakeApp.router.go);
+    }
+    if (share.content != null) matrixState.shareContent = share.content;
+    if (share.files.isNotEmpty) matrixState.shareContentList = share.files;
     openSharePage();
   }
 
@@ -96,7 +133,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     TwakeApp.router.push(const ShareRoute().location);
   }
 
-  void _processIncomingSharedText(String? text) {
+  Future<void> _processIncomingSharedText(String? text, String? rawId) async {
     if (text == null) return;
     if (_intentOpenApp(text)) {
       return;
@@ -107,15 +144,31 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
             !RegExp(r'\s').hasMatch(text))) {
       return _processIncomingUris(text);
     }
-    _clearPendingShare();
-    matrixState.shareContent = {'msgtype': 'm.text', 'body': text};
-    openSharePage();
+    await _openShare(
+      rawId,
+      PendingShare(content: {'msgtype': 'm.text', 'body': text}),
+    );
+  }
+
+  Future<void> _openShortcut(String link) async {
+    try {
+      final target = await _accounts.routeOfShortcut(
+        shortcutLinkTargetId(link),
+      );
+      if (target != null) await openTargetRoute(target, TwakeApp.router.go);
+    } catch (e, s) {
+      Logs().e('Unable to open the chat of a launcher shortcut', e, s);
+    }
   }
 
   void _processIncomingUris(String? text) {
     Logs().d("ReceiveSharingIntentMixin: _processIncomingUris: $text");
     if (text == null) return;
     if (_intentOpenApp(text)) {
+      return;
+    }
+    if (isShortcutLink(text)) {
+      unawaited(_openShortcut(text));
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -155,6 +208,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     intentFileStreamSubscription = ReceiveSharingIntent.instance.getMediaStream().listen(
       (files) async {
         if (files.isEmpty) return;
+        final rawId = await ShareTargetsChannel.takeShareTargetId();
 
         Logs().d(
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: File stream received ${files.length} files',
@@ -166,7 +220,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
             'ReceiveSharingIntentMixin::setupSharingIntentStreams: Already synced, processing files immediately',
           );
           try {
-            await _processIncomingSharedFiles(files);
+            await _processIncomingSharedFiles(files, rawId);
           } catch (e, stackTrace) {
             Logs().e(
               'ReceiveSharingIntentMixin::setupSharingIntentStreams: Error processing incoming files',
@@ -180,6 +234,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
             'ReceiveSharingIntentMixin::setupSharingIntentStreams: Not synced yet, caching files',
           );
           _cachedSharedMediaFiles = files;
+          _cachedShareTargetId = rawId;
         }
       },
       onError: (error, stackTrace) {
@@ -233,6 +288,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
       if (files.isNotEmpty) {
         _cachedSharedMediaFiles = files;
+        _cachedShareTargetId = await ShareTargetsChannel.takeShareTargetId();
       }
       ReceiveSharingIntent.instance.reset();
 
@@ -301,7 +357,10 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         'ReceiveSharingIntentMixin::processCachedSharingIntents: Processing ${_cachedSharedMediaFiles!.length} cached files',
       );
       try {
-        await _processIncomingSharedFiles(_cachedSharedMediaFiles!);
+        await _processIncomingSharedFiles(
+          _cachedSharedMediaFiles!,
+          _cachedShareTargetId,
+        );
       } catch (e, stackTrace) {
         Logs().wtf(
           'ReceiveSharingIntentMixin::processCachedSharingIntents: Error processing cached files',
@@ -310,6 +369,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
         );
       } finally {
         _cachedSharedMediaFiles = null;
+        _cachedShareTargetId = null;
       }
     }
 

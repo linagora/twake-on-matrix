@@ -1236,6 +1236,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "doNotDisturb": "Do not disturb",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
   "aWhileAgo": "a while ago",
   "@aWhileAgo": {
     "type": "text",
@@ -1705,6 +1710,18 @@
     "type": "text",
     "placeholders": {
       "senderName": {}
+    }
+  },
+  "startedACallIn": "{senderName} started a call in {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
     }
   },
   "status": "Status",
@@ -2926,6 +2943,11 @@
   },
   "roomKindPeople": "Group",
   "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Voice room",
+  "@roomKindVoice": {
     "type": "text",
     "placeholders": {}
   },
@@ -4415,6 +4437,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "pollFinalResults": "Final results",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "This poll has ended",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
   "pollVoteCount": "{count, plural, =0{No votes} =1{1 vote} other{{count} votes}}",
   "@pollVoteCount": {
     "type": "text",
@@ -4497,6 +4529,36 @@
     "type": "text",
     "placeholders": {}
   },
+  "analyticsBannerText": "Twake Chat measures how it is used, without the content of your messages nor your name, to improve it. Nothing is sent before you say yes. You can change your mind in Settings > Personalization.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Allow",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "No thanks",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Usage measurement",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Without the content of your messages nor your name.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
   "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
   "@sessionEndedOnServer": {
     "type": "text",
@@ -4541,6 +4603,18 @@
     "type": "text",
     "placeholders": {}
   },
+  "deleteGroupRemovingMember": "Removing member {current} of {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "deleteGroupFailed": "Failed to delete the group.",
   "@deleteGroupFailed": {
     "type": "text",
@@ -4573,6 +4647,25 @@
     "type": "text",
     "placeholders": {}
   },
+  "forceUpdateTitle": "Update required",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Version {version} of Twake Chat is available. Update the app to keep using it.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Update",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
   "mobileNotifications": "Mobile notifications",
   "@mobileNotifications": {
     "type": "text",
@@ -4595,5 +4688,112 @@
       "zone": {},
       "offset": {}
     }
+  },
+  "assistantRequestTitle": "{name} asks to bring their assistant into this conversation. Do you agree?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "The assistant would read the messages sent once it is in, to propose actions to {name} alone. It never writes here. If a member refuses, it does not come.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accept",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuse",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Your answer cannot be saved: this conversation does not let members answer yet. Ask an admin of the conversation.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Your answer could not be saved. Try again.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMinimize": "Minimize the call",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Back to the call",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Hang up",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 person in the call} other{{count} people in the call}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Not sent · refused by the server",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} started a call",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "You started a call",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Ongoing",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Call ended",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Join",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Start without ringing",
+  "@startCallWithoutRinging": {
+    "type": "text",
+    "placeholders": {}
   }
 }

@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/feed_config.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/domain/spaces/room_list_entry.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
@@ -15,6 +16,7 @@ final RegExp _botId = RegExp(r'^@(bot_|hermes_)');
 List<RoomListEntry> roomListEntriesOf(
   List<Room> rooms, {
   required Map<String, List<String>> directChats,
+  required RoomAssistantConsentReader assistantConsent,
 }) {
   final directByRoom = _directByRoom(directChats);
   final spaces = rooms.where((room) => room.isSpace).toList();
@@ -27,6 +29,7 @@ List<RoomListEntry> roomListEntriesOf(
     for (final room in rooms)
       _entryOf(
         room,
+        assistantConsent: assistantConsent,
         directId: _directIdOf(room, directByRoom),
         childIds: childIdsOf[room.id] ?? const [],
         parentSpaceIds: _canonicalFirst(room, {
@@ -97,6 +100,7 @@ bool _mayName(Room room, Room? space, String parentId) {
 
 RoomListEntry _entryOf(
   Room room, {
+  required RoomAssistantConsentReader assistantConsent,
   required String? directId,
   required List<String> childIds,
   required List<String> parentSpaceIds,
@@ -113,6 +117,7 @@ RoomListEntry _entryOf(
   isMarkedUnread: room.markedUnread || room.membership == Membership.invite,
   unreadCount: room.unreadBadgeCount,
   mentionCount: room.highlightCountWithThreads,
+  waitingAssistantRequests: assistantConsent.waitingCountOf(room),
   parentSpaceIds: parentSpaceIds,
   childIds: childIds,
   folders: room.tags.keys

@@ -253,5 +253,9 @@ void main() {
         });
       });
     });
+
+    test('openSavedMessages_afterDispose_doesNothing', () {
+      expect(ChatListController().openSavedMessages, returnsNormally);
+    });
   });
 }

@@ -11,8 +11,6 @@ Stream<PersonPresence?> personPresence(Ref ref, String userId) => ref
     .watch(watchPresenceUseCaseProvider)
     .execute(userId, readFromServer: true);
 
-/// The presence of [userId] as the `/sync` keeps it, without a server read,
-/// for the people of a list.
 @riverpod
 Stream<PersonPresence?> syncedPersonPresence(Ref ref, String userId) => ref
     .watch(watchPresenceUseCaseProvider)

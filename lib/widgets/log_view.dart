@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:twake_chat/config/go_routes/app_routes.dart';
 
 import 'package:matrix/matrix.dart';
 
@@ -22,7 +21,6 @@ class LogViewerState extends State<LogViewer> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         title: Text(logLevel.toString()),
-        leading: BackButton(onPressed: () => const RootRoute().go(context)),
         actions: [
           IconButton(
             icon: const Icon(Icons.zoom_in_outlined),

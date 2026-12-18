@@ -13,6 +13,7 @@ class PollCard extends StatelessWidget {
     required this.textColor,
     required this.endOfBubbleWidget,
     required this.onChoose,
+    required this.onTapEnded,
   });
 
   static const maxWidth = 320.0;
@@ -23,6 +24,7 @@ class PollCard extends StatelessWidget {
   final Color textColor;
   final Widget endOfBubbleWidget;
   final ValueChanged<String> onChoose;
+  final VoidCallback onTapEnded;
 
   @override
   Widget build(BuildContext context) {
@@ -34,10 +36,19 @@ class PollCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _PollHeader(question: poll.question, textColor: textColor),
+          _PollHeader(
+            question: poll.question,
+            isEnded: poll.isEnded,
+            textColor: textColor,
+          ),
           for (final (index, option) in poll.options.indexed) ...[
             SizedBox(height: index == 0 ? _sectionGap : _optionGap),
-            PollOptionTile(poll: poll, option: option, onChoose: onChoose),
+            PollOptionTile(
+              poll: poll,
+              option: option,
+              onChoose: onChoose,
+              onTapEnded: onTapEnded,
+            ),
           ],
           const SizedBox(height: _optionGap),
           if (poll.hasAllVotes && !poll.isEnded && !poll.canVote)
@@ -63,7 +74,7 @@ class PollCard extends StatelessWidget {
   }
 
   String _summary(L10n l10n) => [
-    if (poll.isEnded) l10n.pollEnded,
+    if (poll.showsResults && poll.isEnded) l10n.pollFinalResults,
     switch (poll.votesLoad) {
       PollVotesLoad.loading => l10n.pollVotesLoading,
       PollVotesLoad.incomplete => l10n.pollVotesIncomplete,
@@ -78,28 +89,38 @@ class PollCard extends StatelessWidget {
 }
 
 class _PollHeader extends StatelessWidget {
-  const _PollHeader({required this.question, required this.textColor});
+  const _PollHeader({
+    required this.question,
+    required this.isEnded,
+    required this.textColor,
+  });
 
   static const _gap = 4.0;
   static const _iconSize = 14.0;
 
   final String question;
+  final bool isEnded;
   final Color textColor;
 
   @override
   Widget build(BuildContext context) {
     final textStyle = LinagoraTextStyle.material();
     final accent = PollStyle.of(context).ink.accent;
+    final l10n = L10n.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           children: [
-            Icon(Icons.bar_chart_rounded, size: _iconSize, color: accent),
+            Icon(
+              isEnded ? Icons.flag_rounded : Icons.bar_chart_rounded,
+              size: _iconSize,
+              color: accent,
+            ),
             const SizedBox(width: _gap),
             Text(
-              L10n.of(context)!.poll,
+              isEnded ? l10n.pollEnded : l10n.poll,
               style: textStyle.labelSmall.copyWith(color: accent),
             ),
           ],
