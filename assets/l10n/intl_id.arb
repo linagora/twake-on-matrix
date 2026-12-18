@@ -587,7 +587,7 @@
     "type": "text",
     "placeholder": {}
   },
-  "askVerificationRequest": "Terima permintaan verifikasi ini dari {username}?",
+  "askVerificationRequest": "Terima permintaan verifikasi ini dari {username}",
   "@askVerificationRequest": {
     "type": "text",
     "placeholders": {
@@ -780,7 +780,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "newVerificationRequest": "Permintaan verifikasi baru!",
+  "newVerificationRequest": "Permintaan verifikasi baru",
   "@newVerificationRequest": {
     "type": "text",
     "placeholders": {}
@@ -2235,7 +2235,7 @@
   "pasteImageFailed": "Gagal menempel gambar",
   "copyImageFailed": "Gagal menyalin gambar",
   "fileFormatNotSupported": "Format file tidak didukung",
-  "encryptionMessage": "Lindungi pesan Anda agar tidak dibaca oleh orang lain. Mencegah pesan dicadangkan di server kami. Anda tidak dapat menonaktifkannya nanti.",
+  "encryptionMessage": "Pesan akan dienkripsi, dan salinannya tidak akan disimpan di server kami. Setelah diaktifkan, fitur ini tidak dapat dinonaktifkan.",
   "encryptionWarning": "Anda mungkin kehilangan pesan jika mengakses aplikasi Twake di perangkat lain.",
   "selectedUsers": "Pengguna terpilih",
   "clearAllSelected": "Hapus semua pilihan",
@@ -2355,7 +2355,7 @@
       }
     }
   },
-  "explainPermissionToAccessContacts": "Twake Chat tidak mengumpulkan kontak Anda. Aplikasi hanya mengirim hash kontak ke server kami untuk mengetahui teman Anda yang sudah menggunakan layanan ini. Kontak Anda tidak disinkronkan dengan server kami.",
+  "explainPermissionToAccessContacts": "Twake Chat hanya memeriksa hash terenkripsi dari nomor telepon untuk menemukan teman Anda yang sudah menggunakan layanan ini. Kontak Anda tidak dikirimkan atau disinkronkan dengan server.",
   "explainPermissionToAccessMedias": "Twake Chat tidak menyinkronkan data antara perangkat Anda dan server kami. Kami hanya menyimpan media yang telah Anda kirim ke ruang obrolan. Semua file media yang dikirim ke obrolan dienkripsi dan disimpan dengan aman. Buka Pengaturan > Izin lalu aktifkan izin Penyimpanan: Foto dan Video. Anda juga dapat menolak akses ke pustaka media Anda kapan saja.",
   "explainPermissionToAccessPhotos": "Twake Chat tidak menyinkronkan data antara perangkat Anda dan server kami. Kami hanya menyimpan media yang telah Anda kirim ke ruang obrolan. Semua file media yang dikirim ke obrolan dienkripsi dan disimpan dengan aman. Buka Pengaturan > Izin lalu aktifkan izin Penyimpanan: Foto. Anda juga dapat menolak akses ke pustaka media Anda kapan saja.",
   "explainPermissionToAccessVideos": "Twake Chat tidak menyinkronkan data antara perangkat Anda dan server kami. Kami hanya menyimpan media yang telah Anda kirim ke ruang obrolan. Semua file media yang dikirim ke obrolan dienkripsi dan disimpan dengan aman. Buka Pengaturan > Izin lalu aktifkan izin Penyimpanan: Video. Anda juga dapat menolak akses ke pustaka media Anda kapan saja.",
@@ -2566,7 +2566,7 @@
   "terrorism": "Terorisme",
   "other": "Lainnya",
   "enableRightAndLeftMessageAlignment": "Aktifkan perataan pesan kanan/kiri",
-  "explainPermissionToAccessMicrophone": "Untuk mengirim pesan suara, izinkan Twake Chat mengakses mikrofon.",
+  "explainPermissionToAccessMicrophone": "Mikrofon Anda diperlukan untuk mengirim pesan suara.",
   "allowMicrophoneAccess": "Izinkan akses mikrofon",
   "later": "Nanti",
   "couldNotPlayAudioFile": "Tidak dapat memutar file audio",
@@ -2701,5 +2701,121 @@
       "successCount": {},
       "totalCount": {}
     }
+  },
+  "webPushOnThisBrowser": "Notifikasi di browser ini",
+  "webPushPermissionDeniedHint": "Notifikasi diblokir. Izinkan notifikasi untuk situs ini di pengaturan browser Anda, lalu aktifkan opsi ini.",
+  "editDisplayNameForSession": "Edit nama tampilan untuk sesi ini",
+  "@editDisplayNameForSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterNewDisplayName": "Masukkan nama tampilan baru.",
+  "@enterNewDisplayName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startVerification": "Mulai verifikasi",
+  "@startVerification": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "syncDeviceWithCurrentSession": "Sinkronkan perangkat ini dengan sesi Anda saat ini",
+  "@syncDeviceWithCurrentSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "signOutAndRemoveSession": "Keluar dan hapus sesi ini secara permanen",
+  "@signOutAndRemoveSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSaveChangesTryLater": "Kami tidak dapat menyimpan perubahan. Coba lagi nanti",
+  "@couldNotSaveChangesTryLater": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newMessage": "Pesan baru",
+  "removeDeviceConfirmationTitle": "Hapus perangkat ini?",
+  "@removeDeviceConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeDeviceConfirmationDescription": "Sesi ini akan dikeluarkan dan tidak lagi menerima pesan terenkripsi.",
+  "@removeDeviceConfirmationDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAllOtherDevicesConfirmationTitle": "Hapus semua perangkat lain?",
+  "@removeAllOtherDevicesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAllOtherDevicesConfirmationDescription": "Semua sesi lain akan dikeluarkan dan tidak lagi menerima pesan terenkripsi.",
+  "@removeAllOtherDevicesConfirmationDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newFeed": "Feed baru",
+  "enterFeedName": "Masukkan nama feed",
+  "feedNotSupportedByHomeserver": "Server ini belum mendukung feed. Hubungi administrator Anda.",
+  "gifAutoplay": "Putar otomatis GIF",
+  "videoCallStartedTitle": "Telah memulai panggilan video",
+  "@videoCallStartedTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startVideoCall": "Mulai panggilan video",
+  "@startVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "videoCallCopyLink": "Salin tautan",
+  "@videoCallCopyLink": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "videoCallJoinCall": "Bergabung ke panggilan",
+  "@videoCallJoinCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotLaunchUrl": "Tidak dapat membuka URL",
+  "deviceVerificationWaring": "Pesan terenkripsi mungkin tidak tersedia karena beberapa perangkat Anda tidak sinkron",
+  "deviceVerificationWarningOnSettingsScreen": "Beberapa sesi belum diverifikasi. Pesan terenkripsi mungkin tidak dapat didekripsi dengan benar hingga semua sesi diverifikasi atau dihapus.",
+  "verifyThisDevice": "Verifikasi perangkat ini",
+  "verifyThisDeviceDescription": "Konfirmasikan bahwa ini adalah Anda untuk membuka pesan terenkripsi Anda.",
+  "useAnotherDevice": "Gunakan perangkat lain",
+  "useAnotherDeviceDescription": "Setujui dari salah satu sesi aktif Anda yang lain",
+  "useRecoveryKeyTitle": "Gunakan recovery key",
+  "useRecoveryKeyDescription": "Gunakan kunci yang Anda simpan di Settings > Privacy & Security",
+  "notPossibleToVerify": "Tidak dapat melakukan verifikasi?",
+  "notPossibleToVerifyDescription": "Tidak dapat mengakses perangkat lain atau recovery key",
+  "retryAutomatically": "Coba lagi secara otomatis",
+  "checkYourOtherDevice": "Periksa perangkat Anda yang lain",
+  "checkYourOtherDeviceDescription": "Buka Twake Chat pada salah satu perangkat lain tempat Anda sudah masuk, lalu terima permintaan verifikasi.",
+  "verifyEmojiTitle": "Verifikasi emoji",
+  "verifyEmojiDescription": "Klik Cocok di perangkat ini, lalu konfirmasikan bahwa emoji tersebut cocok pada perangkat Anda yang lain untuk menyelesaikan koneksi aman.",
+  "dontMatch": "Tidak cocok",
+  "match": "Cocok",
+  "deviceVerifiedTitle": "Perangkat terverifikasi",
+  "deviceVerifiedDescription": "Pesan terenkripsi Anda kini telah dibuka",
+  "startChatting": "Mulai mengobrol",
+  "enterRecoveryKey": "Masukkan recovery key",
+  "enterRecoveryKeyDescription": "Tempelkan kunci yang Anda simpan saat menyiapkan backup aman.",
+  "recoveryKeyDoesntMatch": "Recovery key tidak cocok",
+  "recoveryKeyRequired": "Recovery key wajib diisi",
+  "resetEndToEndEncryption": "Atur ulang end-to-end encryption",
+  "resetEndToEndEncryptionDescription": "Gunakan opsi ini hanya jika Anda tidak dapat mengakses perangkat lain yang sudah masuk dan telah kehilangan recovery key.\nPengaturan ulang ini akan menghapus akses ke pesan terenkripsi sebelumnya secara permanen. Tindakan ini tidak dapat dibatalkan.",
+  "reset": "Atur ulang",
+  "resetCompleteTitle": "Pengaturan ulang selesai",
+  "resetCompleteDescription": "Identitas enkripsi baru Anda sudah siap. Pesan yang sebelumnya dienkripsi tidak lagi tersedia.",
+  "verificationFailedTitle": "Verifikasi gagal",
+  "verificationFailedDescription": "Permintaan dibatalkan atau ditolak. Silakan coba lagi.",
+  "retryFailedDescription": "Percobaan ulang otomatis tidak berhasil. Coba cara lain untuk memverifikasi perangkat ini.",
+  "chatBackupSetUpDescription": "Recovery key Anda telah disimpan. Anda dapat menggunakannya untuk memulihkan pesan terenkripsi Anda di perangkat apa pun.",
+  "messageCannotBeResent": "Pesan ini tidak dapat dikirim ulang karena datanya tidak tersedia",
+  "@messageCannotBeResent": {
+    "type": "text",
+    "placeholders": {}
   }
 }
