@@ -120,7 +120,13 @@ extension NullableHomeserverSummaryExtensions on HomeserverSummary? {
 
   /// The Drive of this homeserver: its SSO when it turns Drive on, else off.
   DriveConfig get twakeDriveConfig => DriveConfig(
-    ssoUrl: (isTwakeDriveEnabled ? this?.ssoIssuer : null) ?? '',
+    // Demo only: --dart-define=FORCE_TWAKE_WORKPLACE=true uses the SSO even
+    // when the homeserver does not turn Drive on.
+    ssoUrl:
+        (isTwakeDriveEnabled || TwakeWorkplaceDebugOverride.force
+            ? this?.ssoIssuer
+            : null) ??
+        '',
     ssoClientId: AppConstants.twakeSsoClientId,
   );
 
@@ -150,4 +156,11 @@ extension on Uri? {
       url,
     _ => null,
   };
+}
+
+/// Demo only: turns the workplace flow on for a homeserver that does not set
+/// `app.twake.chat.enable_twake_drive`. Off unless built with
+/// `--dart-define=FORCE_TWAKE_WORKPLACE=true`.
+abstract final class TwakeWorkplaceDebugOverride {
+  static const force = bool.fromEnvironment('FORCE_TWAKE_WORKPLACE');
 }
