@@ -3558,6 +3558,67 @@
     "type": "text",
     "placeholders": {}
   },
+  "savedToDrive": "{count, plural, =1{Saved to Drive} other{{count} files saved to Drive}}",
+  "@savedToDrive": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveSaveFileUnavailable": "Couldn't get the file",
+  "@driveSaveFileUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSaveTooLarge": "{count, plural, =1{The file is too large for Twake Drive} other{The files are too large for Twake Drive}}",
+  "@driveSaveTooLarge": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveSaveUnreachable": "Couldn't reach Twake Drive",
+  "@driveSaveUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSaveNotAvailable": "Save to Drive isn't available",
+  "@driveSaveNotAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSaveFull": "Your Twake Drive is full",
+  "@driveSaveFull": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSaveFailed": "Couldn't save to Twake Drive",
+  "@driveSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveFilesNotSaved": "{count, plural, =1{1 file couldn't be saved to Drive} other{{count} files couldn't be saved to Drive}}",
+  "@driveFilesNotSaved": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveSaveUnconfirmed": "{count, plural, =1{Couldn't confirm the save. Check Twake Drive.} other{Couldn't confirm {count} saves. Check Twake Drive.}}",
+  "@driveSaveUnconfirmed": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "@startCall": {
     "type": "text",
     "placeholders": {}
