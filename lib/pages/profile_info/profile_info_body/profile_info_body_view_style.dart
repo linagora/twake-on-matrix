@@ -28,6 +28,10 @@ class ProfileInfoBodyViewStyle {
 
   static const double bigDividerThickness = 1;
 
+  static const EdgeInsetsGeometry sharedChatsPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+  );
+
   static const EdgeInsetsGeometry actionItemPadding = EdgeInsets.only(
     left: 16.0,
     right: 16.0,
