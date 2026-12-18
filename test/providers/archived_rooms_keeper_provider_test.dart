@@ -1,6 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:twake_chat/data/archived_rooms/datasources_impl/archived_rooms_datasource_impl.dart';
+import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_keeper.dart';
+import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_sessions.dart';
+import 'package:twake_chat/data/delete_group/datasources_impl/delete_group_datasource_impl.dart';
+import 'package:twake_chat/data/delete_group/datasources_impl/delete_group_datasource_impl.provider.dart';
+import 'package:twake_chat/data/direct_chat/datasources_impl/direct_chat_datasource_impl.dart';
+import 'package:twake_chat/data/direct_chat/datasources_impl/direct_chat_datasource_impl.provider.dart';
+import 'package:twake_chat/data/saved_messages_room/datasources_impl/saved_messages_room_datasource.provider.dart';
+import 'package:twake_chat/data/saved_messages_room/datasources_impl/saved_messages_room_datasource_impl.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 
@@ -66,5 +75,28 @@ void main() {
     await pumpEventQueue();
 
     expect(client.serverContent, isNull);
+  });
+
+  test('every datasource that forgets a room drops it through the keeper', () {
+    final keeper = ArchivedRoomsKeeper(
+      (client) => ArchivedRoomsDatasourceImpl(client, ArchivedRoomsSessions()),
+    );
+    final wired = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        activeMatrixClientProvider.overrideWithValue(client),
+        archivedRoomsKeeperProvider.overrideWithValue(keeper),
+      ],
+    );
+
+    expect([
+      (wired.read(deleteGroupDatasourceProvider) as DeleteGroupDatasourceImpl)
+          .onForgotten,
+      (wired.read(directChatDatasourceProvider) as DirectChatDatasourceImpl)
+          .onForgotten,
+      (wired.read(savedMessagesRoomDatasourceProvider)
+              as SavedMessagesRoomDatasourceImpl)
+          .onForgotten,
+    ], everyElement(keeper.dropForgotten));
   });
 }
