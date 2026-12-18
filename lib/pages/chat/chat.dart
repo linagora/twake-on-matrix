@@ -790,7 +790,7 @@ class ChatController extends ConsumerState<Chat>
     try {
       if (isThread) {
         await _loadMoreThreadReplies();
-      } else if (canRequestHistory) {
+      } else if (canRequestHistory && _isSessionActive) {
         Logs().v('Chat::requestHistory(): Requesting history...');
         await timeline!.requestHistory(
           historyCount: historyCount ?? _loadHistoryCount,
@@ -1646,7 +1646,11 @@ class ChatController extends ConsumerState<Chat>
   void requestFuture() async {
     final timeline = this.timeline;
     if (timeline == null) return;
-    if (!timeline.canRequestFuture || timeline.isRequestingFuture) return;
+    if (!timeline.canRequestFuture ||
+        timeline.isRequestingFuture ||
+        !_isSessionActive) {
+      return;
+    }
     Logs().v('Chat::requestFuture(): Requesting future...');
     try {
       await timeline.requestFuture(historyCount: _loadHistoryCount);
