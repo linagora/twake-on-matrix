@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
@@ -25,65 +23,64 @@ class TwakeHeaderAccountButton extends ConsumerStatefulWidget {
 class _TwakeHeaderAccountButtonState
     extends ConsumerState<TwakeHeaderAccountButton>
     with OnProfileChangeMixin {
-  final ValueNotifier<Profile> _profile = ValueNotifier(Profile(userId: ''));
-
-  Future<void> _loadProfile() async {
-    _profile.value = Profile(userId: '');
-    final userId = ref.read(activeUserIdProvider);
-    if (userId == null) return;
-    final data = await ref.read(matrixUserProfileProvider(userId).future);
-    if (!mounted || ref.read(activeUserIdProvider) != userId) return;
-    _profile.value = data.toProfile(userId);
-  }
+  /// Set by the account screen once the user changes their name or avatar.
+  final ValueNotifier<Profile?> _announced = ValueNotifier(null);
 
   void _listenProfileChanges(Client? client) {
     onAccountDataSubscription?.cancel();
     onAccountDataSubscription = null;
+    _announced.value = null;
     // Null once the last account logged out.
     if (client == null) return;
     listenOnProfileChangeStream(
       client: client,
-      currentProfile: _profile.value,
-      onProfileChanged: (newProfile) => _profile.value = newProfile,
+      onProfileChanged: (newProfile) {
+        _announced.value = newProfile;
+        ref.invalidate(matrixUserProfileProvider(newProfile.userId));
+      },
     );
   }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadProfile());
     _listenProfileChanges(ref.read(activeMatrixClientProvider));
   }
 
   @override
   void dispose() {
     onAccountDataSubscription?.cancel();
-    _profile.dispose();
+    _announced.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     ref.listen(activeMatrixClientProvider, (previous, next) {
-      if (next == previous) return;
-      unawaited(_loadProfile());
-      _listenProfileChanges(next);
+      if (next != previous) _listenProfileChanges(next);
     });
-    ref.listen(activeUserIdProvider, (previous, next) {
-      if (next != null && next != previous) unawaited(_loadProfile());
-    });
+    // Watched so the profile stays cached and the next tab paints it at once.
+    final userId = ref.watch(activeUserIdProvider) ?? '';
+    final fetched = userId.isEmpty
+        ? null
+        : ref.watch(matrixUserProfileProvider(userId)).value;
     return Padding(
       padding: TwakeHeaderStyle.accountAvatarPadding,
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: ValueListenableBuilder(
-          valueListenable: _profile,
-          builder: (context, profile, _) => TwakeHeaderAccountAvatar(
-            userId: profile.userId,
-            name: profile.displayName ?? profile.userId.localpart,
-            avatarUrl: profile.avatarUrl,
-            onTap: widget.onTap,
-          ),
+          valueListenable: _announced,
+          builder: (context, announced, _) {
+            final profile = announced?.userId == userId
+                ? announced!
+                : fetched.toProfile(userId);
+            return TwakeHeaderAccountAvatar(
+              userId: profile.userId,
+              name: profile.displayName ?? profile.userId.localpart,
+              avatarUrl: profile.avatarUrl,
+              onTap: widget.onTap,
+            );
+          },
         ),
       ),
     );
