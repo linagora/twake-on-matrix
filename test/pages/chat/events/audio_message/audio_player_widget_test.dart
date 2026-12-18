@@ -21,6 +21,7 @@ import 'package:twake_chat/utils/size_string.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 const _size = 1258291;
 
@@ -132,6 +133,7 @@ void main() {
   Future<void> pump(WidgetTester tester, Event event) async {
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [followFakeActiveUserId()],
         child: Provider<MatrixState>.value(
           value: matrix,
           child: Builder(

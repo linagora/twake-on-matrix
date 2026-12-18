@@ -10,6 +10,7 @@ import 'package:twake_chat/pages/chat/events/message_video_download_content.dart
 import 'package:twake_chat/pages/chat/events/message_video_upload_content.dart';
 import 'package:twake_chat/pages/chat/events/sending_video_widget.dart';
 import 'package:twake_chat/pages/chat/events/unknown_content.dart';
+import 'package:twake_chat/pages/drive_save/widgets/drive_save_progress.dart';
 import 'package:twake_chat/pages/chat/optional_selection_container_disabled.dart';
 import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
 import 'package:twake_chat/pages/poll/poll_send_state.dart';
@@ -43,6 +44,7 @@ import 'message_download_content.dart';
 import 'sticker.dart';
 import 'video_call_content.dart';
 import 'package:twake_chat/utils/voip/video_call_helper.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_drive_attachment_extension.dart';
 
 class MessageContent extends StatelessWidget
     with HandleDownloadAndPreviewFileMixin {
@@ -547,11 +549,14 @@ class _MessageVideoBuilder extends StatelessWidget {
       );
     }
 
-    return MessageVideoDownloadContent(
-      event: event,
-      width: displayImageInfo.size.width,
-      height: displayImageInfo.size.height,
-      bubbleWidth: textWidth,
+    return DriveSaveProgress(
+      attachment: event.driveAttachment,
+      child: MessageVideoDownloadContent(
+        event: event,
+        width: displayImageInfo.size.width,
+        height: displayImageInfo.size.height,
+        bubbleWidth: textWidth,
+      ),
     );
   }
 
