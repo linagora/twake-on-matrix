@@ -788,7 +788,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "emoteWarnNeedToPick": "Choose a short name and an image for the emote.",
+  "emoteWarnNeedToPick": "Choose an emote shortcode and an image.",
   "@emoteWarnNeedToPick": {
     "type": "text",
     "placeholders": {}
@@ -1297,7 +1297,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "oneClientLoggedOut": "You’ve been signed out on one of your devices.",
+  "oneClientLoggedOut": "Signed out of one of your accounts.",
   "addAccount": "Add account",
   "openInMaps": "Open in maps",
   "@openInMaps": {
@@ -2515,7 +2515,7 @@
       "number": {}
     }
   },
-  "removedUsers": "Removed Users",
+  "removedUsers": "Removed users",
   "bannedUsersCount": "BANNED USERS ({number})",
   "@bannedUsersCount": {
     "type": "text",
@@ -2655,13 +2655,13 @@
       "count": {}
     }
   },
-  "failedToAddMembersMixed": "{total, plural, =1{Couldn’t add 1 person.} other{Couldn’t add {total} people.}} Banned: {bannedCount, plural, =1{1} other{{bannedCount}}}. Other reasons: {otherCount, plural, =1{1} other{{otherCount}}}.",
+  "failedToAddMembersMixed": "{total, plural, =1{Couldn’t add 1 person.} other{Couldn’t add {total} people.}} {bannedCount} banned, {otherCount} failed for other reasons.",
   "@failedToAddMembersMixed": {
     "type": "text",
     "placeholders": {
       "total": {},
-      "bannedCount": {},
-      "otherCount": {}
+      "bannedCount": {"type": "num"},
+      "otherCount": {"type": "num"}
     }
   },
   "contactsVisibility": "Contacts visibility",

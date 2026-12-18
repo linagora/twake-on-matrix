@@ -2833,10 +2833,7 @@ void main() {
         hand.active.onSessionCleared.add(SessionClearReason.unknownToken);
         await _logoutAndWait(hand.harness, hand.active, () => false);
         expect(find.textContaining('has ended on the server'), findsNothing);
-        expect(
-          find.text('You’ve been signed out on one of your devices.'),
-          findsNothing,
-        );
+        expect(find.text('Signed out of one of your accounts.'), findsNothing);
         expect(
           hand.harness.container.read(activeMatrixClientProvider),
           hand.active,

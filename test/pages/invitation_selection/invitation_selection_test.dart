@@ -187,6 +187,36 @@ void main() {
       );
     });
 
+    testWidgets('whenBannedAndOtherInvitesFail_showsBothCounts', (
+      tester,
+    ) async {
+      await openInvitationAndSubmit(tester);
+
+      interactor.result.add(
+        Left(
+          InviteUserSomeFailed(
+            inviteUserPartialFailureException:
+                InviteUserPartialFailureException(
+                  failedUsers: const {
+                    '@banned:server': UserBannedException(
+                      userId: '@banned:server',
+                    ),
+                    _remoteUser: GenericInviteException(userId: _remoteUser),
+                  },
+                ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Couldn’t add 2 people. 1 banned, 1 failed for other reasons.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('whenItThrows_showsAnErrorSnackBar', (tester) async {
       await openInvitationAndSubmit(tester);
 
