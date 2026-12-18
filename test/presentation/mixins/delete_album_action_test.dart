@@ -17,6 +17,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../lenient_database.dart';
+import 'delete_dialog_expectations.dart';
 
 /// Records which events it was asked to delete; fails those in [failing]
 /// and refuses those in [forbidden].
@@ -71,9 +72,14 @@ class _DeleteAlbumHostState extends State<_DeleteAlbumHost>
 
 late Room _room;
 
-List<Event> _messages(int count) => [
+/// The events whose index is in [unsent] never reached the server.
+EventStatus _status(int index, Set<int> unsent) =>
+    unsent.contains(index) ? EventStatus.error : EventStatus.synced;
+
+List<Event> _messages(int count, {Set<int> unsent = const {}}) => [
   for (var i = 0; i < count; i++)
     Event(
+      status: _status(i, unsent),
       senderId: '@bob:example.com',
       type: 'm.room.message',
       room: _room,
@@ -83,9 +89,10 @@ List<Event> _messages(int count) => [
     ),
 ];
 
-List<Event> _album(int count) => [
+List<Event> _album(int count, {Set<int> unsent = const {}}) => [
   for (var i = 0; i < count; i++)
     Event(
+      status: _status(i, unsent),
       senderId: '@bob:example.com',
       type: 'm.room.message',
       room: _room,
@@ -278,5 +285,143 @@ void main() {
       expect(interactor.deletedIds, ['message-0', 'message-1', 'message-2']);
       expect(find.text(l10n.noDeletePermissionMessage), findsOneWidget);
     });
+
+    testWidgets('three selected messages ask "Delete these 3 messages?"', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expect(find.text('Delete these 3 messages?'), findsOneWidget);
+    });
+
+    testWidgets('one selected message asks "Delete this message?"', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(1), button: 'delete-selection');
+
+      expect(find.text('Delete this message?'), findsOneWidget);
+    });
+
+    testWidgets('a selection with one sent message says it is for everyone', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(
+        tester,
+        _messages(3, unsent: {0, 2}),
+        button: 'delete-selection',
+      );
+
+      expect(find.text(deleteConsequenceEn), findsOneWidget);
+    });
+
+    testWidgets('the selection dialog says it is for everyone, for good', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expect(find.text(deleteConsequenceEn), findsOneWidget);
+    });
+
+    testWidgets('the selection Delete button is red with white text', (
+      tester,
+    ) async {
+      _useInteractor(_FakeDeleteEventInteractor());
+
+      await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
+
+      expectDeleteButtonIsRed(tester);
+    });
   });
+
+  testWidgets('the album dialog says the images go for everyone, for good', (
+    tester,
+  ) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3));
+
+    expect(find.text(deleteConsequenceEn), findsOneWidget);
+  });
+
+  testWidgets('the album Delete button is red with white text', (tester) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3));
+
+    expectDeleteButtonIsRed(tester);
+  });
+
+  testWidgets('an album with one sent image says it is for everyone', (
+    tester,
+  ) async {
+    _useInteractor(_FakeDeleteEventInteractor());
+
+    await _pumpAndTapDelete(tester, _album(3, unsent: {0, 2}));
+
+    expect(find.text(deleteConsequenceEn), findsOneWidget);
+  });
+
+  testUnsentDeleteConfirmation(
+    DeleteConfirmation(
+      name: 'album',
+      title: 'Delete these 3 images?',
+      open: (tester) async {
+        _useInteractor(_FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(tester, _album(3, unsent: {0, 1, 2}));
+      },
+    ),
+  );
+
+  testUnsentDeleteConfirmation(
+    DeleteConfirmation(
+      name: 'selection',
+      title: 'Delete these 3 messages?',
+      open: (tester) async {
+        _useInteractor(_FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(
+          tester,
+          _messages(3, unsent: {0, 1, 2}),
+          button: 'delete-selection',
+        );
+      },
+    ),
+  );
+
+  late _FakeDeleteEventInteractor interactor;
+
+  testDeleteConfirmation(
+    DeleteConfirmation(
+      name: 'album',
+      title: 'Delete these 3 images?',
+      open: (tester) async {
+        _useInteractor(interactor = _FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(tester, _album(3));
+      },
+    ),
+    deletedIds: () => interactor.deletedIds,
+  );
+
+  testDeleteConfirmation(
+    DeleteConfirmation(
+      name: 'selection',
+      title: 'Delete these 3 messages?',
+      open: (tester) async {
+        _useInteractor(interactor = _FakeDeleteEventInteractor());
+        await _pumpAndTapDelete(
+          tester,
+          _messages(3),
+          button: 'delete-selection',
+        );
+      },
+    ),
+    deletedIds: () => interactor.deletedIds,
+  );
 }
