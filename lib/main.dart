@@ -6,6 +6,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/providers/app_provider_container.dart';
+import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/logging/init_matrix_logger.dart';
 import 'package:twake_chat/utils/manager/legacy_settings_migration_manager.dart';
@@ -86,6 +87,7 @@ Future<void> initializeApp() async {
   // a lazy read would leave the refresh token of an account that logs out
   // before it ever opens Drive.
   container.read(ssoTokenVaultProvider);
+  container.read(archivedRoomsKeeperProvider);
   // Preload the first account that can be used; a logged-out client kept for
   // its pending removal is not one.
   final firstClient = ClientManager.loggedIn(clients).firstOrNull;
