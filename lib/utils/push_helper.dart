@@ -68,14 +68,6 @@ Future<void> pushHelper(
   }
 }
 
-// Null outside the root isolate (the push may run in a background one): the
-// plugin cannot register a callback there and would crash on a null handle.
-DidReceiveBackgroundNotificationResponseCallback?
-get _backgroundActionCallback =>
-    PluginUtilities.getCallbackHandle(onCallRingNotificationAction) == null
-    ? null
-    : onCallRingNotificationAction;
-
 // iOS refuses to post once the user turned the notifications off.
 const _iosNotificationsDenied = 'Error 2003';
 
@@ -103,7 +95,7 @@ Future<void> _showFallbackNotification(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
-    onDidReceiveBackgroundNotificationResponse: _backgroundActionCallback,
+    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
   );
 
   l10n ??= lookupL10n(const Locale('en'));
@@ -217,7 +209,7 @@ Future<void> _tryPushHelper(
       iOS: DarwinInitializationSettings(),
     ),
     onDidReceiveNotificationResponse: onSelectNotification,
-    onDidReceiveBackgroundNotificationResponse: _backgroundActionCallback,
+    onDidReceiveBackgroundNotificationResponse: onCallRingNotificationAction,
   );
 
   if (client == null) {
