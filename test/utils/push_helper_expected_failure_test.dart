@@ -24,19 +24,23 @@ class _EventApi extends http.BaseClient {
   bool forbidden = false;
 
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
     final path = Uri.decodeFull(request.url.path);
-    if (path.endsWith('/notifications')) {
-      if (forbidden) {
-        return _json(403, {'errcode': 'M_FORBIDDEN', 'error': 'Forbidden'});
-      }
-      return _json(200, {'notifications': []});
-    }
-    if (path.contains('/event/')) {
-      if (hang) return Completer<http.StreamedResponse>().future;
-      return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
-    }
+    if (path.endsWith('/notifications')) return _notifications();
+    if (path.contains('/event/')) return _event();
     return inner.send(request);
+  }
+
+  Future<http.StreamedResponse> _notifications() async {
+    if (forbidden) {
+      return _json(403, {'errcode': 'M_FORBIDDEN', 'error': 'Forbidden'});
+    }
+    return _json(200, {'notifications': []});
+  }
+
+  Future<http.StreamedResponse> _event() async {
+    if (hang) return Completer<http.StreamedResponse>().future;
+    return _json(404, {'errcode': 'M_NOT_FOUND', 'error': 'Not found'});
   }
 
   http.StreamedResponse _json(int status, Map<String, Object?> body) =>
