@@ -9,11 +9,12 @@ import 'package:twake_chat/domain/model/room/create_new_group_chat_request.dart'
 import 'package:twake_chat/utils/power_level_manager.dart';
 
 class NewGroupDatasourceImpl implements NewGroupDatasource {
-  const NewGroupDatasourceImpl(this._client);
+  const NewGroupDatasourceImpl(this._client, {this.onForgotten});
 
   static const int _maxInviteRetries = 3;
 
   final Client? _client;
+  final Future<void> Function(Client client, String roomId)? onForgotten;
 
   Client get _activeClient =>
       _client ?? (throw StateError('No active Matrix client'));
@@ -29,6 +30,7 @@ class NewGroupDatasourceImpl implements NewGroupDatasource {
           roomId,
           parentId,
           isSuggested: request.isSuggested,
+          onForgotten: onForgotten,
         );
       }
       return roomId;
