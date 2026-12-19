@@ -40,6 +40,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
     required this.animationController,
     required this.onMessage,
     required this.onSearch,
+    this.onNewChatOpen,
   });
 
   final Uri? avatarUri;
@@ -60,6 +61,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
   final AnimationController animationController;
   final VoidCallback onMessage;
   final VoidCallback onSearch;
+  final VoidCallback? onNewChatOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -129,6 +131,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
               onLeaveChat: onLeaveChat,
               onReportChat: onReportChat,
               onReportUser: onReportUser,
+              onNewChatOpen: onNewChatOpen,
             ),
           ],
         );
