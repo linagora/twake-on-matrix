@@ -2531,7 +2531,7 @@
       "count": {}
     }
   },
-  "failedToAddMembersMixed": "{total, plural, one{Не удалось добавить {total} участника.} few{Не удалось добавить {total} участников.} many{Не удалось добавить {total} участников.} other{Не удалось добавить {total} участника.}} {bannedCount, plural, =1{Заблокировано: 1.} other{Заблокировано: {bannedCount}.}} {otherCount, plural, =1{Другие причины: 1.} other{Другие причины: {otherCount}.}}",
+  "failedToAddMembersMixed": "{total, plural, one{Не удалось добавить {total} участника.} few{Не удалось добавить {total} участников.} many{Не удалось добавить {total} участников.} other{Не удалось добавить {total} участника.}} {bannedCount, plural, one{Заблокировано: {bannedCount}.} other{Заблокировано: {bannedCount}.}} {otherCount, plural, one{Другие причины: {otherCount}} other{Другие причины: {otherCount}}}.",
   "@failedToAddMembersMixed": {
     "type": "text",
     "placeholders": {
