@@ -60,6 +60,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     SettingEnum.privacyAndSecurity,
     SettingEnum.notificationAndSounds,
     SettingEnum.chatFolders,
+    SettingEnum.archive,
     SettingEnum.appLanguage,
     SettingEnum.devices,
     if (PlatformInfos.isMobile) SettingEnum.dataAndStorage,
@@ -245,6 +246,10 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
         if (result == null) {
           optionsSelectNotifier.value = null;
         }
+        break;
+      case SettingEnum.archive:
+        await const ArchiveRoute().push(context);
+        optionsSelectNotifier.value = null;
         break;
       case SettingEnum.appLanguage:
         final result = await const AppLanguageRoute().push(context);
