@@ -20,19 +20,6 @@ class LocalizationService {
     Locale(LanguageCodeConstants.russian),
   ];
 
-  static Future<void> changeLocale(
-    BuildContext context,
-    String langCode,
-  ) async {
-    Logs().d('LocalizationService::changeLocale():langCode: $langCode');
-    final newLocale = await getLocaleFromLanguage(
-      langCode: langCode,
-      context: context,
-    );
-    Logs().d('LocalizationService::changeLocale():newLocale: $newLocale');
-    await applyLocale(newLocale);
-  }
-
   /// Writes [locale] before its first await, so a caller that checks it is
   /// still allowed to write right before this call is not raced.
   static Future<void> applyLocale(Locale locale) async {
