@@ -28,7 +28,7 @@ class _FakeClient extends Fake implements Client {
   final CachedStreamController<BasicEvent> onAccountData =
       CachedStreamController();
 
-  void announce(String displayName) => onAccountData.add(
+  void announce(String? displayName) => onAccountData.add(
     BasicEvent(
       type: TwakeInappEventTypes.uploadAvatarEvent,
       content: Profile(userId: _me, displayName: displayName).toJson(),
@@ -44,7 +44,10 @@ class _LoggedInClient extends Client {
   String? get userID => _me;
 }
 
-Future<Client> _serverClient(String displayName) async {
+Future<Client> _serverClient(
+  String displayName, {
+  bool Function()? isOnline,
+}) async {
   sqfliteFfiInit();
   final fields = {'displayname': displayName};
   final client = _LoggedInClient(
@@ -57,6 +60,7 @@ Future<Client> _serverClient(String displayName) async {
       sqfliteFactory: databaseFactoryFfi,
     ),
     httpClient: MockClient((request) async {
+      if (isOnline?.call() == false) throw http.ClientException('offline');
       if (request.method == 'PUT') {
         fields.addAll(Map<String, String>.from(jsonDecode(request.body)));
         return http.Response('{}', 200);
@@ -91,6 +95,33 @@ Future<void> _pumpTab(WidgetTester tester, ProviderContainer container) =>
         ),
       ),
     );
+
+Future<ProviderContainer> _pumpServerTab(
+  WidgetTester tester,
+  Client client,
+) async {
+  addTearDown(() => tester.runAsync(client.database.close));
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: [
+      activeMatrixClientProvider.overrideWithValue(client),
+      activeUserIdProvider.overrideWithValue(_me),
+      personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
+    ],
+  );
+  await _pumpTab(tester, container);
+  await _settle(tester);
+  return container;
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 10; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump();
+  }
+}
 
 /// The button behind a container whose active client the test changes, the
 /// user id staying [_me] while a client is active.
@@ -164,31 +195,65 @@ void main() {
     expect(_initials('AM'), findsOneWidget);
   });
 
+  testWidgets('a profile announced with neither name nor avatar replaces the '
+      'shown one', (tester) async {
+    final client = _FakeClient();
+    await _pump(tester, () => client);
+    expect(_initials('AM'), findsOneWidget);
+
+    client.announce(null);
+    await tester.pumpAndSettle();
+
+    expect(_initials('AM'), findsNothing);
+  });
+
+  testWidgets('a tab opened once the connection is back shows the profile a '
+      'failed lookup left out', (tester) async {
+    var online = false;
+    final client = (await tester.runAsync(
+      () => _serverClient('Alice Martin', isOnline: () => online),
+    ))!;
+    final container = await _pumpServerTab(tester, client);
+    expect(_initials('AM'), findsNothing);
+
+    online = true;
+    await _pumpTab(tester, container);
+    await _settle(tester);
+
+    expect(_initials('AM'), findsOneWidget);
+  });
+
+  testWidgets('a start without network shows the stored profile, which a new '
+      'tab keeps on every frame', (tester) async {
+    var online = true;
+    final client = (await tester.runAsync(
+      () => _serverClient('Alice Martin', isOnline: () => online),
+    ))!;
+    await tester.runAsync(() async {
+      await client.getProfileFromUserId(_me);
+      await client.database.markUserProfileAsOutdated(_me);
+    });
+
+    online = false;
+    final container = await _pumpServerTab(tester, client);
+    expect(_initials('AM'), findsOneWidget);
+
+    await _pumpTab(tester, container);
+    for (var i = 0; i < 10; i++) {
+      expect(_initials('AM'), findsOneWidget);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+  });
+
   testWidgets('a tab opened after the user changed their name shows the new '
       'name', (tester) async {
     final client = (await tester.runAsync(
       () => _serverClient('Alice Martin'),
     ))!;
-    addTearDown(() => tester.runAsync(client.database.close));
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        activeMatrixClientProvider.overrideWithValue(client),
-        activeUserIdProvider.overrideWithValue(_me),
-        personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
-      ],
-    );
-    Future<void> settle() async {
-      for (var i = 0; i < 10; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
-    }
-
-    await _pumpTab(tester, container);
-    await settle();
+    final container = await _pumpServerTab(tester, client);
     expect(_initials('AM'), findsOneWidget);
 
     await tester.runAsync(
@@ -199,7 +264,7 @@ void main() {
             displayName: 'Bob Stone',
           ),
     );
-    await settle();
+    await _settle(tester);
     expect(_initials('BS'), findsOneWidget);
 
     await _pumpTab(tester, container);

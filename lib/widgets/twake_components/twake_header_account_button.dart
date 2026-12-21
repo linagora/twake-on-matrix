@@ -40,10 +40,17 @@ class _TwakeHeaderAccountButtonState
     );
   }
 
+  void _refetchProfile() {
+    if (!mounted) return;
+    final userId = ref.read(activeUserIdProvider);
+    if (userId != null) ref.invalidate(matrixUserProfileProvider(userId));
+  }
+
   @override
   void initState() {
     super.initState();
     _listenProfileChanges(ref.read(activeMatrixClientProvider));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refetchProfile());
   }
 
   @override
