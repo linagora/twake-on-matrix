@@ -56,8 +56,6 @@ Map<String, Object?> threadReplyEvent(Said said, ThreadRef thread) => {
   },
 };
 
-/// A MatrixRTC call notification from [sender] at [at]: a call started
-/// ([ring] false) or a ring, naming [mentioned].
 Map<String, Object?> callNotificationEvent({
   required String id,
   required String sender,
@@ -77,7 +75,6 @@ Map<String, Object?> callNotificationEvent({
   },
 };
 
-/// A video sent without a caption, as some clients send it: no body.
 Map<String, Object?> videoEvent(Said said) => {
   ...messageEvent(said),
   'content': {
