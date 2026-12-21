@@ -394,8 +394,6 @@ class ChatController extends ConsumerState<Chat>
 
   final AutoScrollController scrollController = AutoScrollController();
 
-  // 2px tolerance absorbs sub-pixel rounding when pixels never lands exactly
-  // on maxScrollExtent.
   bool get _isAtBottom =>
       scrollController.hasClients &&
       scrollController.position.maxScrollExtent -
