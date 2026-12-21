@@ -1,18 +1,37 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:qr/qr.dart';
 
 class TwakeQrCodeView extends StatelessWidget {
-  const TwakeQrCodeView({super.key, required this.data, required this.size});
+  const TwakeQrCodeView({
+    super.key,
+    required String this.data,
+    required this.size,
+  }) : bytes = null;
 
-  final String data;
+  const TwakeQrCodeView.bytes({
+    super.key,
+    required Uint8List this.bytes,
+    required this.size,
+  }) : data = null;
+
+  final String? data;
+  final Uint8List? bytes;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final qrCode = QrCode.fromData(
-      data: data,
-      errorCorrectLevel: QrErrorCorrectLevel.H,
-    );
+    final bytes = this.bytes;
+    final qrCode = bytes != null
+        ? QrCode.fromUint8List(
+            data: bytes,
+            errorCorrectLevel: QrErrorCorrectLevel.M,
+          )
+        : QrCode.fromData(
+            data: data!,
+            errorCorrectLevel: QrErrorCorrectLevel.H,
+          );
     final qrImage = QrImage(qrCode);
 
     return CustomPaint(

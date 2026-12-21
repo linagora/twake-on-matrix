@@ -6,11 +6,15 @@ import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers
 import 'package:twake_chat/presentation/extensions/contact/matrix_user_profile_extension.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_emoji_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_error_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_numbers_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_confirm_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_request_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_styles.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_success_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_waiting_view.dart';
 import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
@@ -43,6 +47,7 @@ class KeyVerificationDialog extends StatefulWidget {
 
 class KeyVerificationPageState extends State<KeyVerificationDialog> {
   void Function()? originalOnUpdate;
+  late final Timer _requestTimeout;
 
   @override
   void initState() {
@@ -52,6 +57,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       setState(() {});
     };
     super.initState();
+    _requestTimeout = widget.request.startLocalTimeout();
     unawaited(_loadProfile());
   }
 
@@ -73,6 +79,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
 
   @override
   void dispose() {
+    _requestTimeout.cancel();
     widget.request.onUpdate =
         originalOnUpdate; // don't want to get updates anymore
     if (![
@@ -129,9 +136,13 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     Widget body;
     final buttons = <Widget>[];
     switch (widget.request.state) {
-      case KeyVerificationState.showQRSuccess:
       case KeyVerificationState.confirmQRScan:
-        throw 'Not implemented';
+        body = KeyVerificationQrConfirmView(
+          onConfirm: widget.request.acceptQRScanConfirmation,
+          onReject: () =>
+              widget.request.cancel(KeyVerificationCodeEnum.user.code),
+        );
+        break;
       case KeyVerificationState.askSSSS:
         // prompt the user for their ssss passphrase / key
         final textEditingController = TextEditingController();
@@ -208,7 +219,17 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           }),
         );
         break;
+      case KeyVerificationState.askChoice when widget.request.canShowQrCode:
+        body = KeyVerificationQrView(
+          qrData: widget.request.qrCodeBytes,
+          comparesEmojis: widget.request.appSupportsEmojis,
+          onCompareSas: widget.request.canCompareSas
+              ? () => widget.request.continueVerification(EventTypes.Sas)
+              : null,
+        );
+        break;
       case KeyVerificationState.askChoice:
+      case KeyVerificationState.showQRSuccess:
       case KeyVerificationState.waitingAccept:
         body = const KeyVerificationWaitingView();
         break;
@@ -220,54 +241,10 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
             onMatch: widget.request.acceptSas,
           );
         } else {
-          title = Text(l10n.compareNumbersMatch);
-          final numbers = widget.request.sasNumbers;
-          final numbstr = '${numbers[0]}-${numbers[1]}-${numbers[2]}';
-          body = Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Text(
-                numbstr,
-                style: const TextStyle(fontSize: 40),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          );
-          buttons.add(
-            TwakeTextButton(
-              onTap: widget.request.rejectSas,
-              message: l10n.theyDontMatch,
-              borderHover: KeyVerificationStyles.borderHoverButtonWaningBanner,
-              styleMessage: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-              margin: KeyVerificationStyles.marginButtonWarningBanner,
-              buttonDecoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLowest,
-                borderRadius: const BorderRadius.all(Radius.circular(100)),
-              ),
-              constraints: BoxConstraints(
-                maxWidth: KeyVerificationStyles.maxWidthMatchButton(context),
-              ),
-            ),
-          );
-          buttons.add(
-            TwakeTextButton(
-              onTap: widget.request.acceptSas,
-              message: l10n.theyMatch,
-              borderHover: KeyVerificationStyles.borderHoverButtonWaningBanner,
-              styleMessage: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onPrimary,
-              ),
-              margin: KeyVerificationStyles.marginButtonWarningBanner,
-              buttonDecoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              constraints: BoxConstraints(
-                maxWidth: KeyVerificationStyles.maxWidthMatchButton(context),
-              ),
-            ),
+          body = KeyVerificationNumbersView(
+            numbers: widget.request.sasNumbers,
+            onDontMatch: widget.request.rejectSas,
+            onMatch: widget.request.acceptSas,
           );
         }
         break;

@@ -1,0 +1,426 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
+import 'package:matrix/encryption.dart';
+import 'package:matrix/matrix.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:twake_chat/domain/app_state/recovery/self_verification_state.dart';
+import 'package:twake_chat/domain/usecase/recovery/start_self_verification_interactor.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/bootstrap/bootstrap_providers.dart';
+import 'package:twake_chat/pages/bootstrap/bootstrap_state.dart';
+import 'package:twake_chat/pages/bootstrap/bootstrap_view_model.dart';
+import 'package:twake_chat/pages/bootstrap/verify_device_option.dart';
+import 'package:twake_chat/pages/bootstrap/verify_device_screen.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_dialog.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
+import 'package:twake_chat/widgets/twake_components/twake_qr_code_view.dart';
+
+import '../../fake_client.dart';
+
+const _userWithCrossSigningKeys = '@test:fakeServer.notExisting';
+const _firstSecretRetry = Duration(seconds: 10);
+const _secondSecretRetry = Duration(seconds: 60);
+const _peerDevice = 'OTHERDEVICE';
+const _transactionId = 'qr-transaction';
+const _waiting = 'Check your other device';
+const _confirmTitle = 'Does your other device show a green check?';
+
+const _allMethods = {
+  KeyVerificationMethod.numbers,
+  KeyVerificationMethod.emoji,
+  KeyVerificationMethod.qrShow,
+};
+
+const _scannerMethods = [
+  EventTypes.Sas,
+  EventTypes.QRScan,
+  EventTypes.Reciprocate,
+];
+
+class _FakeInteractor implements StartSelfVerificationInteractor {
+  final KeyVerification request;
+
+  _FakeInteractor(this.request);
+
+  @override
+  Future<SelfVerificationState> execute({required Client client}) async =>
+      SelfVerificationState.started(request: request);
+}
+
+class _RecordingRequest extends KeyVerification {
+  final sentTypes = <String>[];
+
+  _RecordingRequest({
+    required super.encryption,
+    required super.userId,
+    super.deviceId,
+  });
+
+  @override
+  Future<void> send(String type, Map<String, dynamic> payload) async {
+    makePayload(payload);
+    sentTypes.add(type);
+  }
+}
+
+class _NumbersRequest extends _RecordingRequest {
+  bool? answer;
+
+  _NumbersRequest({required super.encryption, required super.userId});
+
+  @override
+  KeyVerificationState get state => KeyVerificationState.askSas;
+
+  @override
+  List<String> get sasTypes => ['decimal'];
+
+  @override
+  List<int> get sasNumbers => [1234, 5678, 9012];
+
+  @override
+  Future<void> acceptSas() async => answer = true;
+
+  @override
+  Future<void> rejectSas() async => answer = false;
+}
+
+enum _EntryPoint { deviceList, recovery }
+
+void main() {
+  late Client client;
+
+  setUpAll(() async {
+    await getClient();
+    client = Client(
+      'qr-verification-test',
+      httpClient: FakeMatrixApi(),
+      database: await MatrixSdkDatabase.init(
+        'qr-verification-test',
+        database: await databaseFactoryFfiNoIsolate.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+      ),
+    );
+    FakeMatrixApi.client = client;
+    await client.checkHomeserver(
+      Uri.parse('https://fakeServer.notExisting'),
+      checkWellKnown: false,
+    );
+    await client.init(
+      newToken: 'abcd',
+      newUserID: _userWithCrossSigningKeys,
+      newHomeserver: client.homeserver,
+      newDeviceName: 'Text Matrix Client',
+      newDeviceID: 'GHTYAJCE',
+    );
+    await client.updateUserDeviceKeys();
+    final unverifiedSession =
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
+    unverifiedSession.signatures = {};
+  });
+
+  setUp(() => client.verificationMethods = _allMethods);
+
+  _RecordingRequest newRequest() => _RecordingRequest(
+    encryption: client.encryption!,
+    userId: client.userID!,
+    deviceId: _peerDevice,
+  )..transactionId = _transactionId;
+
+  Future<void> receive(
+    WidgetTester tester,
+    KeyVerification request,
+    String type,
+    Map<String, dynamic> content,
+  ) async {
+    await tester.runAsync(
+      () => request.handlePayload(type, {
+        'from_device': _peerDevice,
+        'transaction_id': _transactionId,
+        ...content,
+      }),
+    );
+    await tester.pump();
+  }
+
+  Future<void> receiveReady(
+    WidgetTester tester,
+    KeyVerification request, [
+    List<String> methods = _scannerMethods,
+  ]) => receive(tester, request, EventTypes.KeyVerificationReady, {
+    'methods': methods,
+  });
+
+  Future<void> receiveScan(WidgetTester tester, KeyVerification request) =>
+      receive(tester, request, EventTypes.KeyVerificationStart, {
+        'method': EventTypes.Reciprocate,
+        'secret': request.qrCode!.randomSharedSecret,
+      });
+
+  Future<void> pumpEntryPoint(
+    WidgetTester tester,
+    _EntryPoint entryPoint,
+    KeyVerification request,
+  ) async {
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.binding.setSurfaceSize(const Size(430, 1000));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: ProviderContainer.test(
+          retry: (_, _) => null,
+          overrides: [
+            bootstrapViewModelProvider(
+              client,
+              wipe: false,
+            ).overrideWithValue(const BootstrapVerifyDeviceState()),
+            startSelfVerificationInteractorProvider.overrideWithValue(
+              _FakeInteractor(request),
+            ),
+          ],
+        ),
+        child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: const Locale('en'),
+          localizationsDelegates: const [
+            L10n.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
+          supportedLocales: L10n.supportedLocales,
+          home: const SizedBox.shrink(),
+        ),
+      ),
+    );
+    unawaited(
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => switch (entryPoint) {
+                _EntryPoint.deviceList => KeyVerificationDialog(
+                  request: request,
+                ),
+                _EntryPoint.recovery => VerifyDeviceScreen(
+                  client: client,
+                  wipe: false,
+                  onResetEncryption: () async => false,
+                  options: const [
+                    VerifyDeviceOption(
+                      icon: Icons.smartphone_outlined,
+                      title: 'Use another device',
+                      subtitle: '',
+                      isUseAnotherDevice: true,
+                    ),
+                  ],
+                ),
+              },
+            ),
+          ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    if (entryPoint == _EntryPoint.recovery) {
+      await tester.tap(find.text('Use another device'));
+      await tester.pump();
+      await tester.pump();
+    }
+  }
+
+  Future<void> settleRealIo(WidgetTester tester) async {
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+  }
+
+  Future<void> tapAndSettle(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label));
+    await settleRealIo(tester);
+  }
+
+  Future<void> closeFlowAndStopTimeout(WidgetTester tester) async {
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await settleRealIo(tester);
+  }
+
+  void flowTest(String description, WidgetTesterCallback body) =>
+      testWidgets(description, (tester) async {
+        await body(tester);
+        await closeFlowAndStopTimeout(tester);
+      });
+
+  for (final entryPoint in _EntryPoint.values) {
+    group('From the ${entryPoint.name} entry point', () {
+      flowTest('shows the exact code bytes once a scanner accepted', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        expect(find.text(_waiting), findsOneWidget);
+
+        await receiveReady(tester, request);
+
+        final code = tester.widget<TwakeQrCodeView>(
+          find.byType(TwakeQrCodeView),
+        );
+        expect(code.bytes, request.qrCode!.qrDataRawBytes);
+        expect(find.text('Compare emojis instead'), findsOneWidget);
+        expect(find.text(_waiting), findsNothing);
+      });
+
+      flowTest('starts the emoji comparison instead of the code', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+
+        await tapAndSettle(tester, 'Compare emojis instead');
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(request.state, KeyVerificationState.waitingAccept);
+        expect(find.byType(TwakeQrCodeView), findsNothing);
+      });
+
+      flowTest('offers the numbers when the app has no emojis', (tester) async {
+        client.verificationMethods = {
+          KeyVerificationMethod.numbers,
+          KeyVerificationMethod.qrShow,
+        };
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+
+        await tapAndSettle(tester, 'Compare numbers instead');
+
+        expect(request.state, KeyVerificationState.waitingAccept);
+      });
+
+      flowTest('shows no code to a peer without a scanner', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+
+        await receiveReady(tester, request, [EventTypes.Sas]);
+
+        expect(find.byType(KeyVerificationQrView), findsNothing);
+        expect(request.state, KeyVerificationState.waitingAccept);
+      });
+
+      flowTest('compares the numbers with a numbers-only peer', (tester) async {
+        final request = _NumbersRequest(
+          encryption: client.encryption!,
+          userId: client.userID!,
+        );
+        await pumpEntryPoint(tester, entryPoint, request);
+
+        expect(find.text('1234-5678-9012'), findsOneWidget);
+        await tester.tap(find.text('They match'));
+        expect(request.answer, isTrue);
+      });
+
+      flowTest('Yes completes the verification', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        await receiveScan(tester, request);
+
+        expect(find.text(_confirmTitle), findsOneWidget);
+        expect(find.byType(TwakeQrCodeView), findsNothing);
+        expect(find.text('Device verified'), findsNothing);
+
+        await tapAndSettle(tester, 'Yes');
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationDone]);
+        expect(request.state, KeyVerificationState.done);
+        expect(find.text('Device verified'), findsOneWidget);
+
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('No cancels the request', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        await receiveScan(tester, request);
+
+        await tapAndSettle(tester, 'No');
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+        expect(request.canceledCode, 'm.user');
+        expect(find.text('Verification failed'), findsOneWidget);
+        expect(find.text('Device verified'), findsNothing);
+      });
+
+      flowTest('a remote cancel ends the flow', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+
+        await receive(tester, request, EventTypes.KeyVerificationCancel, {
+          'code': 'm.user',
+          'reason': 'closed',
+        });
+
+        expect(find.text('Verification failed'), findsOneWidget);
+        expect(find.byType(TwakeQrCodeView), findsNothing);
+      });
+
+      flowTest('an unanswered code times out', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+
+        await tester.pump(KeyVerificationExtension.requestLifetime);
+        await settleRealIo(tester);
+
+        expect(request.canceledCode, 'm.timeout');
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      testWidgets('closing the flow cancels the request', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+
+        await closeFlowAndStopTimeout(tester);
+
+        expect(request.canceledCode, 'm.user');
+      });
+    });
+  }
+
+  testWidgets('keeps the comparison when no code can be made', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: KeyVerificationQrView(
+            qrData: null,
+            comparesEmojis: true,
+            onCompareSas: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(TwakeQrCodeView), findsNothing);
+    expect(find.text('Compare emojis instead'), findsOneWidget);
+  });
+}

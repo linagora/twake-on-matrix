@@ -17,6 +17,8 @@ class KeyVerificationSasStyle {
 
   static const double emojiFontSize = 32;
 
+  static const double qrCodeSize = 240;
+
   static Color primaryColor(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
 
@@ -24,6 +26,10 @@ class KeyVerificationSasStyle {
   static const EdgeInsets filledButtonPadding = EdgeInsets.symmetric(
     horizontal: LinagoraSpacing.base * 3,
     vertical: 14,
+  );
+  static const EdgeInsets numbersButtonPadding = EdgeInsets.symmetric(
+    horizontal: LinagoraSpacing.base,
+    vertical: LinagoraSpacing.base * 1.5,
   );
   static const double buttonRadius = 100;
   static const double gapEmojiButtons = 28;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/domain/app_state/recovery/self_verification_state.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_providers.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_state.dart';
@@ -5,6 +7,7 @@ import 'package:twake_chat/pages/bootstrap/bootstrap_view_model.dart';
 import 'package:twake_chat/pages/bootstrap/verify_device_option.dart';
 import 'package:twake_chat/pages/bootstrap/verify_device_state.dart';
 import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -14,6 +17,7 @@ part 'verify_device_view_model.g.dart';
 @riverpod
 class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   KeyVerification? _request;
+  Timer? _requestTimeout;
   bool _showRecoveryKeyForm = false;
   bool _recoveryKeyVerified = false;
   bool _showResetConfirm = false;
@@ -42,6 +46,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   }
 
   void _cancelPendingRequest() {
+    _requestTimeout?.cancel();
     final request = _request;
     if (request == null) return;
     // Detach first so cancel() can't call back into a disposing notifier.
@@ -135,12 +140,15 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   void _attachRequest(KeyVerification request) {
     _request = request;
     request.onUpdate = _refresh;
+    _requestTimeout?.cancel();
+    _requestTimeout = request.startLocalTimeout();
     _refresh();
   }
 
   /// Drops a finished or failed verification request so the chooser is shown
   /// again, instead of leaving the flow stuck on its terminal state.
   void dismissSasRequest() {
+    _requestTimeout?.cancel();
     _request?.onUpdate = null;
     _request = null;
     _refresh();
@@ -149,6 +157,14 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   void rejectSas() => _request?.rejectSas();
 
   void acceptSas() => _request?.acceptSas();
+
+  Future<void> startSas() async =>
+      _request?.continueVerification(EventTypes.Sas);
+
+  Future<void> acceptQrScan() async => _request?.acceptQRScanConfirmation();
+
+  Future<void> rejectQrScan() async =>
+      _request?.cancel(KeyVerificationCodeEnum.user.code);
 
   Future<bool> verifyRecoveryKey(String recoveryKey) async {
     final success = await _bootstrapNotifier.unlockWithRecoveryKey(recoveryKey);

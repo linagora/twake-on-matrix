@@ -9,8 +9,12 @@ import 'package:twake_chat/pages/bootstrap/verify_device_view_model.dart';
 import 'package:twake_chat/pages/bootstrap/verify_device_view_style.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_emoji_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_error_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_numbers_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_confirm_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_success_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_waiting_view.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,7 +154,22 @@ class VerifyDeviceScreen extends ConsumerWidget {
             onMatch: notifier.acceptSas,
           );
         }
-        return const KeyVerificationWaitingView();
+        return KeyVerificationNumbersView(
+          numbers: request.sasNumbers,
+          onDontMatch: notifier.rejectSas,
+          onMatch: notifier.acceptSas,
+        );
+      case KeyVerificationState.askChoice when request.canShowQrCode:
+        return KeyVerificationQrView(
+          qrData: request.qrCodeBytes,
+          comparesEmojis: request.appSupportsEmojis,
+          onCompareSas: request.canCompareSas ? notifier.startSas : null,
+        );
+      case KeyVerificationState.confirmQRScan:
+        return KeyVerificationQrConfirmView(
+          onConfirm: notifier.acceptQrScan,
+          onReject: notifier.rejectQrScan,
+        );
       case KeyVerificationState.done:
         return KeyVerificationSuccessView(
           onStartChatting: () => Navigator.of(context).pop(),
@@ -167,7 +186,6 @@ class VerifyDeviceScreen extends ConsumerWidget {
       case KeyVerificationState.askAccept:
       case KeyVerificationState.askSSSS:
       case KeyVerificationState.showQRSuccess:
-      case KeyVerificationState.confirmQRScan:
         return const KeyVerificationWaitingView();
     }
   }
