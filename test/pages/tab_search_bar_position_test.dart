@@ -30,9 +30,14 @@ const _collapsingField = Key('navigation.collapsingSearchField');
 
 const _contactsBody = Key('contacts_body');
 
-Future<Rect> _contacts(WidgetTester tester, {double width = 390}) async {
+Future<Rect> _contacts(
+  WidgetTester tester, {
+  double width = 390,
+  double statusBar = 0,
+}) async {
   tester.view.physicalSize = Size(width * 3, 900 * 3);
   tester.view.devicePixelRatio = 3;
+  tester.view.padding = FakeViewPadding(top: statusBar * 3);
   addTearDown(tester.view.reset);
   final searchMode = ValueNotifier(false);
   final focus = FocusNode();
@@ -119,6 +124,16 @@ void main() {
     expect(activity.top, contacts.top, reason: 'Activity vs Contacts top');
     expect(chats.height, contacts.height);
     expect(activity.height, contacts.height);
+  });
+
+  testWidgets('on a phone with a status bar, the Contacts header fits '
+      'without overflow', (tester) async {
+    final contacts = await _contacts(tester, statusBar: 59);
+
+    expect(tester.takeException(), isNull);
+    expect(contacts.top, 59 + 56);
+    expect(contacts.height, 40);
+    expect(tester.getTopLeft(find.byKey(_contactsBody)).dy, 59 + 56 + 48);
   });
 
   testWidgets('on a wide screen, Contacts keeps its 56 pt search region', (

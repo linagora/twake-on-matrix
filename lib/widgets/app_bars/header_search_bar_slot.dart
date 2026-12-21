@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-/// Where the search sits under a page header, so it never moves across tabs.
 class HeaderSearchBarSlot extends StatelessWidget {
   const HeaderSearchBarSlot({super.key, required this.child});
 
