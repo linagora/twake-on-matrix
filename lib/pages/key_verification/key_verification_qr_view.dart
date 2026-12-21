@@ -9,12 +9,14 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class KeyVerificationQrView extends StatefulWidget {
   final Uint8List? qrData;
+  final bool isSelfVerification;
   final bool comparesEmojis;
   final Future<void> Function()? onCompareSas;
 
   const KeyVerificationQrView({
     super.key,
     required this.qrData,
+    required this.isSelfVerification,
     required this.comparesEmojis,
     required this.onCompareSas,
   });
@@ -25,6 +27,13 @@ class KeyVerificationQrView extends StatefulWidget {
 
 class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
     with SingleActionMixin {
+  String _description(L10n l10n) {
+    if (widget.qrData == null) return l10n.qrCodeUnavailable;
+    return widget.isSelfVerification
+        ? l10n.scanThisCodeDescription
+        : l10n.scanThisCodeOtherPersonDescription;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
@@ -53,9 +62,7 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
           const SizedBox(height: LinagoraSpacing.base),
         ],
         Text(
-          qrData == null
-              ? l10n.qrCodeUnavailable
-              : l10n.scanThisCodeDescription,
+          _description(l10n),
           textAlign: TextAlign.center,
           style: KeyVerificationSasStyle.supportingStyle(context),
         ),

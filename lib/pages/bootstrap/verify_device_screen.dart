@@ -162,11 +162,13 @@ class VerifyDeviceScreen extends ConsumerWidget {
       case KeyVerificationState.askChoice when request.canShowQrCode:
         return KeyVerificationQrView(
           qrData: request.qrCodeBytes,
+          isSelfVerification: request.isSelfVerification,
           comparesEmojis: request.appSupportsEmojis,
           onCompareSas: request.canCompareSas ? notifier.startSas : null,
         );
       case KeyVerificationState.confirmQRScan:
         return KeyVerificationQrConfirmView(
+          isSelfVerification: request.isSelfVerification,
           onConfirm: notifier.acceptQrScan,
           onReject: notifier.rejectQrScan,
         );

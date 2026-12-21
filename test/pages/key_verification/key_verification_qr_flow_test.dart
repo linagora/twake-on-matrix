@@ -24,6 +24,8 @@ import 'package:twake_chat/widgets/twake_components/twake_qr_code_view.dart';
 import '../../fake_client.dart';
 
 const _userWithCrossSigningKeys = '@test:fakeServer.notExisting';
+const _otherPerson = '@othertest:fakeServer.notExisting';
+const _otherPersonDevice = 'FOXDEVICE';
 const _firstSecretRetry = Duration(seconds: 10);
 const _secondSecretRetry = Duration(seconds: 60);
 const _peerDevice = 'OTHERDEVICE';
@@ -122,7 +124,7 @@ void main() {
       newDeviceName: 'Text Matrix Client',
       newDeviceID: 'GHTYAJCE',
     );
-    await client.updateUserDeviceKeys();
+    await client.updateUserDeviceKeys(additionalUsers: {_otherPerson});
     final unverifiedSession =
         client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
     unverifiedSession.signatures = {};
@@ -130,10 +132,13 @@ void main() {
 
   setUp(() => client.verificationMethods = _allMethods);
 
-  _RecordingRequest newRequest() => _RecordingRequest(
+  _RecordingRequest newRequest({
+    String? userId,
+    String deviceId = _peerDevice,
+  }) => _RecordingRequest(
     encryption: client.encryption!,
-    userId: client.userID!,
-    deviceId: _peerDevice,
+    userId: userId ?? client.userID!,
+    deviceId: deviceId,
   )..transactionId = _transactionId;
 
   Future<void> receive(
@@ -278,6 +283,10 @@ void main() {
           find.byType(TwakeQrCodeView),
         );
         expect(code.bytes, request.qrCode!.qrDataRawBytes);
+        expect(
+          find.text('Use your other device to scan this code.'),
+          findsOneWidget,
+        );
         expect(find.text('Compare emojis instead'), findsOneWidget);
         expect(find.text(_waiting), findsNothing);
       });
@@ -433,6 +442,32 @@ void main() {
     });
   }
 
+  flowTest('speaks of the other person when verifying someone else', (
+    tester,
+  ) async {
+    final ownMasterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+    await tester.runAsync(() => ownMasterKey.setVerified(true, false));
+    addTearDown(() => ownMasterKey.setVerified(false, false));
+    final request = newRequest(
+      userId: _otherPerson,
+      deviceId: _otherPersonDevice,
+    );
+    await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+    await receiveReady(tester, request);
+
+    expect(find.byType(TwakeQrCodeView), findsOneWidget);
+    expect(find.text('Ask the other person to scan this code.'), findsOne);
+    expect(find.textContaining('our other device'), findsNothing);
+
+    await receiveScan(tester, request);
+
+    expect(
+      find.text("Does the other person's device show a green check?"),
+      findsOneWidget,
+    );
+    expect(find.text(_confirmTitle), findsNothing);
+  });
+
   testWidgets('keeps the comparison when no code can be made', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -442,6 +477,7 @@ void main() {
         home: Scaffold(
           body: KeyVerificationQrView(
             qrData: null,
+            isSelfVerification: true,
             comparesEmojis: true,
             onCompareSas: () async {},
           ),

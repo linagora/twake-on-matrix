@@ -138,6 +138,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     switch (widget.request.state) {
       case KeyVerificationState.confirmQRScan:
         body = KeyVerificationQrConfirmView(
+          isSelfVerification: widget.request.isSelfVerification,
           onConfirm: widget.request.acceptQRScanConfirmation,
           onReject: () =>
               widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user),
@@ -222,6 +223,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       case KeyVerificationState.askChoice when widget.request.canShowQrCode:
         body = KeyVerificationQrView(
           qrData: widget.request.qrCodeBytes,
+          isSelfVerification: widget.request.isSelfVerification,
           comparesEmojis: widget.request.appSupportsEmojis,
           onCompareSas: widget.request.canCompareSas
               ? () => widget.request.continueVerification(EventTypes.Sas)

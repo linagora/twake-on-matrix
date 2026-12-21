@@ -7,11 +7,13 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class KeyVerificationQrConfirmView extends StatefulWidget {
+  final bool isSelfVerification;
   final Future<void> Function() onConfirm;
   final Future<void> Function() onReject;
 
   const KeyVerificationQrConfirmView({
     super.key,
+    required this.isSelfVerification,
     required this.onConfirm,
     required this.onReject,
   });
@@ -40,7 +42,9 @@ class _KeyVerificationQrConfirmViewState
         Padding(
           padding: KeyVerificationSasStyle.headingPadding,
           child: Text(
-            l10n.confirmQrScanTitle,
+            widget.isSelfVerification
+                ? l10n.confirmQrScanTitle
+                : l10n.confirmQrScanOtherPersonTitle,
             textAlign: TextAlign.center,
             style: KeyVerificationSasStyle.titleStyle(context),
           ),

@@ -21,6 +21,8 @@ extension KeyVerificationExtension on KeyVerification {
     }
   }
 
+  bool get isSelfVerification => userId == client.userID;
+
   bool get canShowQrCode => possibleMethods.contains(EventTypes.QRShow);
 
   bool get canCompareSas => possibleMethods.contains(EventTypes.Sas);
