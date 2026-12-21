@@ -6,6 +6,7 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/data/repository/activity/activity_repository.provider.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/repository/activity/activity_repository.dart';
 
@@ -163,6 +164,28 @@ void main() {
     ).send();
 
     expect(_unreadRoom(await _shown()).quote, 'Alice Durand started a call');
+  });
+
+  test('a room whose last message is the line of a call nobody answered reads '
+      'as a missed call', () async {
+    await _TeamSync(
+      timeline: [
+        {
+          'type': CallEventTypes.callLine,
+          'event_id': r'$callLine',
+          'sender': _alice,
+          'origin_server_ts': (9, 1).utc.millisecondsSinceEpoch,
+          'content': {
+            'intent': 'audio',
+            'started_ts': 9.utc.millisecondsSinceEpoch,
+            'ended_ts': (9, 1).utc.millisecondsSinceEpoch,
+          },
+        },
+      ],
+      notificationCount: 1,
+    ).send();
+
+    expect(_unreadRoom(await _shown()).quote, 'Missed call');
   });
 
   test('a video sent without a caption reads as a video, in its room and as '
