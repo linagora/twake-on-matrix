@@ -65,7 +65,6 @@ class ChatList extends ConsumerStatefulWidget {
   /// See [ChatListView.searchStyle].
   final ChatListSearchStyle searchStyle;
 
-  /// Owned by the tabs, which scroll it to the top when Chats is tapped again.
   final ScrollController scrollController;
 
   const ChatList({

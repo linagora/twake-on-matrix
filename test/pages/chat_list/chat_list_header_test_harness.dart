@@ -310,6 +310,8 @@ class FakeMatrixState extends Mock implements MatrixState {
   @override
   final initSettingsCompleter = Completer<void>()..complete();
   @override
+  Future<void> retrievePersistedActiveClient() async {}
+  @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       'FakeMatrixState';
 }

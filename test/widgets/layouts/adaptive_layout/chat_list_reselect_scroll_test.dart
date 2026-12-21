@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/layouts/adaptive_layout/app_adaptive_scaffold_body.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 
-/// The chat list of the tabs, scrolled down by [offset].
+import '../../../pages/chat_list/chat_list_header_test_harness.dart';
+
 Future<ScrollController> _pumpScrolledList(
   WidgetTester tester,
   AppAdaptiveScaffoldBodyController tabs, {
@@ -24,7 +25,49 @@ Future<ScrollController> _pumpScrolledList(
   return scroll;
 }
 
+Future<AppAdaptiveScaffoldBodyController> _pumpScrolledTabs(
+  WidgetTester tester,
+) async {
+  await HeaderHarness.pump(
+    tester,
+    const HeaderView.phone(),
+    buildView: (controller) {
+      controller.matrixState.waitForFirstSync = true;
+      return const AppAdaptiveScaffoldBody(args: null);
+    },
+  );
+  await scrollDown(tester, 400);
+  final tabs = tester.state<AppAdaptiveScaffoldBodyController>(
+    find.byType(AppAdaptiveScaffoldBody),
+  );
+  expect(tabs.chatListScrollController.offset, greaterThan(0));
+  return tabs;
+}
+
 void main() {
+  setUpHeaderTests();
+
+  testWidgets('on the mounted tabs, only a tap on the active tab scrolls the '
+      'chat list to the top', (tester) async {
+    final tabs = await _pumpScrolledTabs(tester);
+    final scroll = tabs.chatListScrollController;
+    final offset = scroll.offset;
+    final chats = tabs.destinations.indexOf(AdaptiveDestinationEnum.rooms);
+    final activity = tabs.destinations.indexOf(
+      AdaptiveDestinationEnum.activity,
+    );
+
+    tabs.onDestinationSelected(activity);
+    await tester.pumpAndSettle();
+    tabs.onDestinationSelected(chats);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, offset);
+
+    tabs.onDestinationSelected(chats);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+  });
+
   testWidgets('tapping Chats again scrolls the chat list back to the top', (
     tester,
   ) async {
