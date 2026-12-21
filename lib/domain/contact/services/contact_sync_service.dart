@@ -189,6 +189,29 @@ class ContactSyncService {
     await _useCases.add.execute(_userId, contact);
   });
 
+  Future<void> renameContact(String matrixId, String name) =>
+      _enqueue(() async {
+        final existing = await _repository.getByMatrixId(_userId, matrixId);
+        if (existing == null) return;
+        await _repository.upsert(
+          _userId,
+          _policy.resolve(
+            matrixId: matrixId,
+            values: [
+              for (final value in existing.sources)
+                _isNamedByAddressBook(value.kind)
+                    ? value.copyWith(displayName: name)
+                    : value,
+            ],
+          ),
+        );
+      });
+
+  bool _isNamedByAddressBook(ContactSourceKind kind) =>
+      kind == ContactSourceKind.tomAddressBook ||
+      kind == ContactSourceKind.tomUserInfo ||
+      kind == ContactSourceKind.manual;
+
   /// Removes every stored contact of the account (logout). Cancels the refresh
   /// in progress: whatever it still fetches is dropped, and the store is wiped
   /// once its last write is done.

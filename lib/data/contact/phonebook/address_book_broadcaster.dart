@@ -9,6 +9,11 @@ class AddressBookBroadcaster {
 
   final Client? Function() _client;
 
+  AddressBookBroadcaster pinnedToActiveAccount() {
+    final client = _client();
+    return AddressBookBroadcaster(() => client);
+  }
+
   Future<void> notifyOtherDevices() async {
     final client = _client();
     if (client == null) return;

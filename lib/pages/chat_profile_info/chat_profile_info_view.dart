@@ -1,5 +1,6 @@
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dart';
+import 'package:twake_chat/pages/contacts_tab/widgets/edit_contact/edit_contact_action.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -12,6 +13,14 @@ class ChatProfileInfoView extends StatelessWidget {
   final ChatProfileInfoController controller;
 
   const ChatProfileInfoView(this.controller, {super.key});
+
+  static EditContactAction? editContactActionFor({
+    String? contactMatrixId,
+    String? userId,
+  }) => switch (contactMatrixId ?? userId) {
+    final matrixId? => EditContactAction(matrixId: matrixId),
+    null => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +37,12 @@ class ChatProfileInfoView extends StatelessWidget {
               ? const Icon(Icons.arrow_back_ios)
               : const Icon(Icons.close),
         ),
+        actions: [
+          ?editContactActionFor(
+            contactMatrixId: contact?.matrixId,
+            userId: user?.id,
+          ),
+        ],
         context: context,
       ),
       body: NestedScrollView(
