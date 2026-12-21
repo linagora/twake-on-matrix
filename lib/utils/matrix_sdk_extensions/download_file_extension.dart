@@ -21,6 +21,7 @@ extension DownloadFileExtension on Event {
   static final _downloadsInFlight = <String, Future<void>>{};
   static final _cancelTokensInFlight = <CancelToken>{};
   static final _writesInFlight = <Future<void>>{};
+  static int _partCount = 0;
 
   static Future<void> cancelDownloadsInFlight() async {
     for (final token in _cancelTokensInFlight.toList()) {
@@ -179,9 +180,10 @@ extension DownloadFileExtension on Event {
     if (needsDownload) {
       try {
         final mediaAPI = getIt<MediaAPI>();
+        final part = File('$savePath.${_partCount++}.part');
         final downloadResponse = await mediaAPI.downloadFileInfo(
           uriPath: downloadLink,
-          savePath: savePath,
+          savePath: part.path,
           onReceiveProgress: (receive, total) {
             progressCallback?.call(receive, total);
             downloadStreamController?.add(
@@ -191,11 +193,12 @@ extension DownloadFileExtension on Event {
           cancelToken: cancelToken,
         );
         final status = downloadResponse.statusCode ?? 0;
-        if (status < 200 || status >= 300 || !await File(savePath).exists()) {
+        if (status < 200 || status >= 300 || !await part.exists()) {
           throw Exception(
             'Download failed (status: ${downloadResponse.statusCode}): $filename',
           );
         }
+        await part.rename(savePath);
       } catch (e) {
         if (e is CancelRequestException) {
           Logs().i("downloadOrRetrieveAttachment: user cancel the download");

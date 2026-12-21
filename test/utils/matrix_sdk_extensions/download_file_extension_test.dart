@@ -91,12 +91,13 @@ void main() {
     );
   }
 
-  Event plainFileEvent(Room inRoom) => Event(
+  Event plainFileEvent(Room inRoom, {int? size}) => Event(
     type: EventTypes.Message,
     content: {
       'msgtype': MessageTypes.File,
       'body': fileName,
       'url': 'mxc://example.org/plain',
+      if (size != null) 'info': {'size': size},
     },
     eventId: eventId,
     senderId: '@bob:example.org',
@@ -214,6 +215,43 @@ void main() {
       // Assert
       expect(result, isNull);
       expect(mediaAPI.started.isCompleted, isFalse);
+    });
+  });
+
+  group('getFileInfo', () {
+    tearDown(() {
+      if (getIt.isRegistered<MediaAPI>()) getIt.unregister<MediaAPI>();
+    });
+
+    test(
+      'getFileInfo_whenACancelledDownloadDeletesItsFileLate_keepsTheNewFile',
+      () async {
+        final mediaAPI = _LateDeletingMediaAPI();
+        getIt.registerSingleton<MediaAPI>(mediaAPI);
+        final event = plainFileEvent(room, size: 3);
+        final cancelToken = CancelToken();
+        final cancelled = event.getFileInfo(
+          cancelToken: cancelToken,
+          throwOnError: true,
+        );
+        await mediaAPI.started.future;
+
+        cancelToken.cancel();
+        final result = await event.getFileInfo(throwOnError: true);
+
+        expect(await cancelled, isNull);
+        expect(await File(result!.filePath!).readAsBytes(), [4, 5, 6]);
+        expect(File(result.filePath!).parent.listSync(), hasLength(1));
+      },
+    );
+
+    test('getFileInfo_whenTheMediaIsMissing_throwsAndLeavesNoFile', () async {
+      getIt.registerSingleton<MediaAPI>(_MissingMediaAPI());
+
+      final downloading = plainFileEvent(room).getFileInfo(throwOnError: true);
+
+      await expectLater(downloading, throwsException);
+      expect(tempDir.listSync(recursive: true).whereType<File>(), isEmpty);
     });
   });
 
@@ -387,6 +425,52 @@ class _HangingMediaAPI implements MediaAPI {
       savePath: savePath,
     );
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _LateDeletingMediaAPI implements MediaAPI {
+  final started = Completer<void>();
+  File? _cancelledFile;
+
+  @override
+  Future<DownloadFileResponse> downloadFileInfo({
+    required Uri uriPath,
+    required String savePath,
+    CancelToken? cancelToken,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final file = File(savePath);
+    await file.create(recursive: true);
+    if (_cancelledFile == null) {
+      _cancelledFile = file;
+      await file.writeAsBytes([1]);
+      started.complete();
+      await cancelToken!.whenCancel;
+      throw CancelRequestException();
+    }
+    await file.writeAsBytes([4, 5, 6]);
+    if (await _cancelledFile!.exists()) await _cancelledFile!.delete();
+    return DownloadFileResponse(
+      statusCode: 200,
+      requestOptions: RequestOptions(),
+      savePath: savePath,
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _MissingMediaAPI implements MediaAPI {
+  @override
+  Future<DownloadFileResponse> downloadFileInfo({
+    required Uri uriPath,
+    required String savePath,
+    CancelToken? cancelToken,
+    ProgressCallback? onReceiveProgress,
+  }) async => throw Exception('404');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
