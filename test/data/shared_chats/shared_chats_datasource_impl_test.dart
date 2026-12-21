@@ -689,6 +689,32 @@ void main() {
       });
     });
 
+    final syncsThatChangeRooms = {
+      'account data': SyncUpdate(
+        nextBatch: '2',
+        accountData: [BasicEvent(type: 'm.direct', content: {})],
+      ),
+      'a left room': SyncUpdate(
+        nextBatch: '2',
+        rooms: RoomsUpdate(leave: {'!gone:t': LeftRoomUpdate()}),
+      ),
+    };
+    for (final sync in syncsThatChangeRooms.entries) {
+      test('reads again after a sync with ${sync.key}', () {
+        scenario((async) {
+          lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+          final emissions = collect(async);
+          final lazy = rooms.firstWhere((room) => room.id == '!lazy:t');
+          setMember(lazy, 'leave');
+
+          onSync.add(sync.value);
+          async.elapse(const Duration(seconds: 5));
+
+          expect(emissions.last, ['!known:t']);
+        });
+      });
+    }
+
     test('stops listening to syncs once cancelled', () async {
       final syncs = _SpiedSyncs();
       when(client.onSync).thenReturn(syncs);
