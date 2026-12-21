@@ -91,19 +91,20 @@ void main() {
     );
   }
 
-  Event plainFileEvent(Room inRoom, {int? size}) => Event(
-    type: EventTypes.Message,
-    content: {
-      'msgtype': MessageTypes.File,
-      'body': fileName,
-      'url': 'mxc://example.org/plain',
-      if (size != null) 'info': {'size': size},
-    },
-    eventId: eventId,
-    senderId: '@bob:example.org',
-    originServerTs: DateTime.now(),
-    room: inRoom,
-  );
+  Event plainFileEvent(Room inRoom, {int? size, String body = fileName}) =>
+      Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.File,
+          'body': body,
+          'url': 'mxc://example.org/plain',
+          if (size != null) 'info': {'size': size},
+        },
+        eventId: eventId,
+        senderId: '@bob:example.org',
+        originServerTs: DateTime.now(),
+        room: inRoom,
+      );
 
   group('decryptFile', () {
     test(
@@ -244,6 +245,20 @@ void main() {
         expect(File(result.filePath!).parent.listSync(), hasLength(1));
       },
     );
+
+    test('getFileInfo_whenTheFileNameIsNearTheLimit_downloadsIt', () async {
+      getIt.registerSingleton<MediaAPI>(_WritingMediaAPI());
+      final longName = '${'a' * 246}.pdf';
+
+      final result = await plainFileEvent(
+        room,
+        size: 3,
+        body: longName,
+      ).getFileInfo(throwOnError: true);
+
+      expect(p.basename(result!.filePath!), longName);
+      expect(await File(result.filePath!).readAsBytes(), [4, 5, 6]);
+    });
 
     test('getFileInfo_whenTheMediaIsMissing_throwsAndLeavesNoFile', () async {
       getIt.registerSingleton<MediaAPI>(_MissingMediaAPI());
@@ -471,6 +486,28 @@ class _MissingMediaAPI implements MediaAPI {
     CancelToken? cancelToken,
     ProgressCallback? onReceiveProgress,
   }) async => throw Exception('404');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _WritingMediaAPI implements MediaAPI {
+  @override
+  Future<DownloadFileResponse> downloadFileInfo({
+    required Uri uriPath,
+    required String savePath,
+    CancelToken? cancelToken,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final file = File(savePath);
+    await file.create(recursive: true);
+    await file.writeAsBytes([4, 5, 6]);
+    return DownloadFileResponse(
+      statusCode: 200,
+      requestOptions: RequestOptions(),
+      savePath: savePath,
+    );
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

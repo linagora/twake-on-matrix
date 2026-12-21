@@ -180,7 +180,7 @@ extension DownloadFileExtension on Event {
     if (needsDownload) {
       try {
         final mediaAPI = getIt<MediaAPI>();
-        final part = File('$savePath.${_partCount++}.part');
+        final part = File('${attachment.parent.path}/${_partCount++}.part');
         final downloadResponse = await mediaAPI.downloadFileInfo(
           uriPath: downloadLink,
           savePath: part.path,
