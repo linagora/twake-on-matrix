@@ -124,6 +124,12 @@ extension NullableHomeserverSummaryExtensions on HomeserverSummary? {
     ssoClientId: AppConstants.twakeSsoClientId,
   );
 
+  Uri? get twakeTasksUrl {
+    final url = Uri.tryParse(this?.appTwakeInformation?.twakeTasksUrl ?? '');
+    if (url == null || !url.isScheme('https') || url.host.isEmpty) return null;
+    return Uri.parse(url.origin);
+  }
+
   bool get isPublicGroupsEnabled =>
       this?.appTwakeInformation?.publicGroupsInformation?.isEnabled ?? false;
 

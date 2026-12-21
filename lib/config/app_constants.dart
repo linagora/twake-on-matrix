@@ -16,4 +16,6 @@ class AppConstants {
 
   /// Public OIDC client of this app at the Twake SSO (no secret).
   static const String twakeSsoClientId = 'twake-chat-mobile';
+
+  static const String twakeTasksAudience = 'twaketasks';
 }

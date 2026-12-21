@@ -15,6 +15,7 @@ import 'package:twake_chat/config/app_constants.dart';
 import 'package:twake_chat/data/drive/sources/sso_token_vault.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
+import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/sources/twake_sso_source.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
@@ -85,6 +86,12 @@ class _FakeTwakeSso implements TwakeSsoSource {
 
   final Future<DriveIdToken> Function() _signIn;
   int signIns = 0;
+
+  @override
+  Future<SsoAccessToken> accessTokenFor({
+    required String refreshToken,
+    required String audience,
+  }) => throw UnimplementedError();
 
   @override
   Future<DriveIdToken> signIn() {

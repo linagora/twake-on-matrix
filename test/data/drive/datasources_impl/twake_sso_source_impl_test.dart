@@ -229,6 +229,60 @@ void main() {
     });
   });
 
+  group('TwakeSsoSourceImpl.accessTokenFor', () {
+    const exchange = 'urn:ietf:params:oauth:grant-type:token-exchange';
+    late List<Map<Object?, Object?>> forms;
+
+    setUp(() {
+      forms = [];
+      tokenAnswer = (options) {
+        final form = options.data as Map<Object?, Object?>;
+        forms.add(form);
+        return form['grant_type'] == exchange
+            ? jsonResponse({'access_token': 'for-tasks', 'expires_in': 3600})
+            : jsonResponse({'access_token': 'own', 'expires_in': 3600});
+      };
+    });
+
+    test('exchanges a refreshed token for the audience', () async {
+      final token = await source().accessTokenFor(
+        refreshToken: 'the-refresh-token',
+        audience: 'twaketasks',
+      );
+
+      expect(token.value, 'for-tasks');
+      expect(token.expiresAt, now.add(const Duration(hours: 1)));
+      expect(token.toString(), isNot(contains('for-tasks')));
+      expect(forms, hasLength(2));
+      expect(forms.first['refresh_token'], 'the-refresh-token');
+      expect(forms.last, {
+        'grant_type': exchange,
+        'client_id': _clientId,
+        'subject_token': 'own',
+        'subject_token_type': 'urn:ietf:params:oauth:token-type:access_token',
+        'audience': 'twaketasks',
+        'scope': 'openid profile email',
+      });
+      expect(launcher.lastUrl, isNull);
+    });
+
+    test('a refused exchange fails and opens no browser', () async {
+      final answer = tokenAnswer;
+      tokenAnswer = (options) {
+        final answered = answer(options);
+        return forms.last['grant_type'] == exchange
+            ? jsonResponse({'error': 'unsupported_grant_type'}, 400)
+            : answered;
+      };
+
+      await expectLater(
+        source().accessTokenFor(refreshToken: 'r', audience: 'twaketasks'),
+        throwsA(isA<DriveSignInFailed>()),
+      );
+      expect(launcher.lastUrl, isNull);
+    });
+  });
+
   group('TwakeSsoSourceImpl.signIn', () {
     test('returns the id token with the claims Drive needs', () async {
       final token = await source().signIn();

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:json_annotation/json_annotation.dart'
     show CheckedFromJsonException;
 import 'package:matrix/matrix.dart' show Logs;
+import 'package:twake_chat/data/drive/models/oidc_access_token_model.dart';
 import 'package:twake_chat/data/drive/models/oidc_discovery_model.dart';
 import 'package:twake_chat/data/drive/models/oidc_token_response_model.dart';
 import 'package:twake_chat/data/drive/sources/id_token_claims.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/data/drive/sources/pkce_generator.dart';
 import 'package:twake_chat/data/drive/sources/web_auth_launcher.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
+import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/sources/twake_sso_source.dart';
 
@@ -72,11 +74,11 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
   @override
   Future<DriveIdToken> refresh(String refreshToken) async {
     final discovery = await _discover();
-    final answer = await _postToken(discovery, {
-      'grant_type': 'refresh_token',
-      'refresh_token': refreshToken,
-      'client_id': _config.ssoClientId,
-    });
+    final answer = await _postToken(
+      discovery,
+      _refreshForm(refreshToken),
+      OidcTokenResponseModel.fromJson,
+    );
     return _verified(
       discovery,
       answer,
@@ -84,6 +86,37 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
       fallbackRefreshToken: refreshToken,
     );
   }
+
+  @override
+  Future<SsoAccessToken> accessTokenFor({
+    required String refreshToken,
+    required String audience,
+  }) async {
+    final discovery = await _discover();
+    final own = await _postToken(
+      discovery,
+      _refreshForm(refreshToken),
+      OidcAccessTokenModel.fromJson,
+    );
+    final exchanged = await _postToken(discovery, {
+      'grant_type': 'urn:ietf:params:oauth:grant-type:token-exchange',
+      'client_id': _config.ssoClientId,
+      'subject_token': own.accessToken,
+      'subject_token_type': 'urn:ietf:params:oauth:token-type:access_token',
+      'audience': audience,
+      'scope': 'openid profile email',
+    }, OidcAccessTokenModel.fromJson);
+    return SsoAccessToken(
+      value: exchanged.accessToken,
+      expiresAt: _now().add(Duration(seconds: exchanged.expiresIn)),
+    );
+  }
+
+  Map<String, String> _refreshForm(String refreshToken) => {
+    'grant_type': 'refresh_token',
+    'refresh_token': refreshToken,
+    'client_id': _config.ssoClientId,
+  };
 
   Future<OidcDiscoveryModel> _discover() async {
     final cached = _discovery;
@@ -189,11 +222,12 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
     'code_verifier': verifier,
     'redirect_uri': redirectUri,
     'client_id': _config.ssoClientId,
-  });
+  }, OidcTokenResponseModel.fromJson);
 
-  Future<OidcTokenResponseModel> _postToken(
+  Future<T> _postToken<T>(
     OidcDiscoveryModel discovery,
     Map<String, String> form,
+    T Function(Map<String, dynamic> json) parse,
   ) async {
     try {
       final response = await _dio.post<Object?>(
@@ -206,7 +240,7 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
           followRedirects: false,
         ),
       );
-      return OidcTokenResponseModel.fromJson(_asMap(response.data));
+      return parse(_asMap(response.data));
     } on DioException catch (e) {
       throw _failed(DriveSignInFailure.tokenEndpoint, e);
     } on CheckedFromJsonException {

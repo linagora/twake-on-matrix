@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
+import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
 import 'package:twake_chat/domain/drive/entities/drive_session.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/policy/drive_platform_url_policy.dart';
@@ -46,6 +47,12 @@ class _GatedSsoSource implements TwakeSsoSource {
       refreshToken: refreshToken,
     );
   }
+
+  @override
+  Future<SsoAccessToken> accessTokenFor({
+    required String refreshToken,
+    required String audience,
+  }) => throw UnimplementedError();
 
   @override
   Future<DriveIdToken> signIn() {
@@ -157,6 +164,78 @@ void main() {
     source = _GatedSsoSource();
     store = FakeSsoRefreshTokenStore();
     now = _now;
+  });
+
+  group('DriveSessionNotifier.obtainSilently', () {
+    const alice = '@alice:example.org';
+
+    test('refreshes the stored token and keeps the session', () async {
+      store.tokens[alice] = 'kept';
+      final c = container();
+      final notifier = c.read(driveSessionProvider.notifier);
+
+      final session = await notifier.obtainSilently();
+      final interactive = await notifier.obtain();
+
+      expect(session?.idToken.value, 'refreshed-kept');
+      expect(interactive, session);
+      expect(source.refreshed, ['kept']);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when only the browser could sign in', () async {
+      final session = await container()
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when the SSO refuses the stored token', () async {
+      store.tokens[alice] = 'stale';
+      source.refreshFails = const DriveSignInFailed(
+        DriveSignInFailure.tokenEndpoint,
+      );
+
+      final session = await container()
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when the server has no SSO', () async {
+      store.tokens[alice] = 'kept';
+      final c = container(
+        config: const DriveConfig(ssoUrl: '', ssoClientId: ''),
+      );
+
+      expect(
+        await c.read(driveSessionProvider.notifier).obtainSilently(),
+        isNull,
+      );
+      expect(source.refreshed, isEmpty);
+    });
+
+    test(
+      'a user action during a silent run waits for it, then signs in',
+      () async {
+        store.readGate = Completer<void>();
+        final c = container();
+        final notifier = c.read(driveSessionProvider.notifier);
+        final silent = notifier.obtainSilently();
+        final interactive = notifier.obtain();
+        store.readGate!.complete();
+        await pumpEventQueue();
+        source.complete(0, 'from-browser');
+
+        expect(await silent, isNull);
+        expect((await interactive).idToken.value, 'from-browser');
+        expect(source.signIns, 1);
+      },
+    );
   });
 
   group('DriveSessionNotifier with the refresh token of the secure store', () {
