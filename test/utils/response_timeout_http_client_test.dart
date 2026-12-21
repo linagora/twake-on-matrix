@@ -60,8 +60,11 @@ void main() {
     '$api/join/!room',
     '$api/knock/!room',
     '$api/rooms/!room/messages?dir=b',
+    '$api/room_keys/version',
+    '$api/room_keys/keys?version=1',
     'https://server/_matrix/media/v3/upload?filename=a.mp4',
     'https://server/_matrix/client/v1/media/download/remote/id',
+    'https://server/_matrix/client/v1/media/download/remote/config',
   ]) {
     test('waits as long as it takes for $path', () {
       expect(outcomeAfter(timeout * 10, path), isNull);
@@ -69,10 +72,13 @@ void main() {
     });
   }
 
-  test('limits the media config, read before each upload', () {
-    expect(
-      outcomeAfter(timeout, 'https://server/_matrix/client/v1/media/config'),
-      isA<TimeoutException>(),
-    );
-  });
+  for (final url in [
+    'https://server/_matrix/client/v1/media/config',
+    'https://server/_matrix/media/v3/config',
+    'https://server/join/_matrix/client/v3/logout',
+  ]) {
+    test('limits $url', () {
+      expect(outcomeAfter(timeout, url), isA<TimeoutException>());
+    });
+  }
 }

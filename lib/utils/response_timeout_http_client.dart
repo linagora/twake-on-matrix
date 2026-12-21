@@ -11,24 +11,15 @@ class ResponseTimeoutHttpClient extends http.BaseClient {
   final http.Client _inner;
   final Duration timeout;
 
-  static const _slowPathSegments = {
-    'sync',
-    'media',
-    'createRoom',
-    'invite',
-    'join',
-    'knock',
-    'messages',
-  };
-
-  static bool _mayBeSlow(Uri url) =>
-      url.pathSegments.any(_slowPathSegments.contains) &&
-      url.pathSegments.last != 'config';
+  static final _slowPath = RegExp(
+    r'/_matrix/(.+/)?(sync|media(?!(/v3)?/config$)|createRoom|invite|join'
+    r'|knock|messages|room_keys)(/|$)',
+  );
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     final response = _inner.send(request);
-    if (_mayBeSlow(request.url)) return response;
+    if (_slowPath.hasMatch(request.url.path)) return response;
     return response.timeout(
       timeout,
       onTimeout: () {
