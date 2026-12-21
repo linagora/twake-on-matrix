@@ -28,12 +28,17 @@ class _FakeClient extends Fake implements Client {
   final CachedStreamController<BasicEvent> onAccountData =
       CachedStreamController();
 
-  void announce(String? displayName) => onAccountData.add(
-    BasicEvent(
-      type: TwakeInappEventTypes.uploadAvatarEvent,
-      content: Profile(userId: _me, displayName: displayName).toJson(),
-    ),
-  );
+  String? displayName = 'Alice Martin';
+
+  void announce(String? displayName) {
+    this.displayName = displayName;
+    onAccountData.add(
+      BasicEvent(
+        type: TwakeInappEventTypes.uploadAvatarEvent,
+        content: Profile(userId: _me, displayName: displayName).toJson(),
+      ),
+    );
+  }
 }
 
 class _LoggedInClient extends Client {
@@ -80,21 +85,29 @@ final _avatar = find.byKey(NavigationKeys.accountAvatar.key);
 Finder _initials(String text) =>
     find.descendant(of: _avatar, matching: find.text(text));
 
-Future<void> _pumpTab(WidgetTester tester, ProviderContainer container) =>
-    tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: TwakeHeaderAccountButton(key: UniqueKey(), onTap: () {}),
-          ),
+Future<void> _pumpTab(
+  WidgetTester tester,
+  ProviderContainer container, {
+  List<Key>? tabs,
+}) => tester.pumpWidget(
+  UncontrolledProviderScope(
+    container: container,
+    child: MaterialApp(
+      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+      locale: const Locale('en'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(
+        body: Column(
+          children: [
+            for (final key in tabs ?? [UniqueKey()])
+              TwakeHeaderAccountButton(key: key, onTap: () {}),
+          ],
         ),
       ),
-    );
+    ),
+  ),
+);
 
 Future<ProviderContainer> _pumpServerTab(
   WidgetTester tester,
@@ -114,8 +127,9 @@ Future<ProviderContainer> _pumpServerTab(
   return container;
 }
 
-Future<void> _settle(WidgetTester tester) async {
+Future<void> _settle(WidgetTester tester, {VoidCallback? onFrame}) async {
   for (var i = 0; i < 10; i++) {
+    onFrame?.call();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 20)),
     );
@@ -127,7 +141,7 @@ Future<void> _settle(WidgetTester tester) async {
 /// user id staying [_me] while a client is active.
 Future<ProviderContainer> _pump(
   WidgetTester tester,
-  Client? Function() active,
+  _FakeClient? Function() active,
 ) async {
   final container = ProviderContainer.test(
     retry: (_, _) => null,
@@ -137,8 +151,10 @@ Future<ProviderContainer> _pump(
         (ref) => ref.watch(activeMatrixClientProvider) == null ? null : _me,
       ),
       matrixUserProfileProvider(_me).overrideWith(
-        (ref) async =>
-            const MatrixUserProfile(matrixId: _me, displayName: 'Alice Martin'),
+        (ref) async => MatrixUserProfile(
+          matrixId: _me,
+          displayName: active()?.displayName,
+        ),
       ),
       personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
     ],
@@ -154,7 +170,7 @@ void main() {
 
   testWidgets('the last account logging out while the button is shown '
       'raises no error', (tester) async {
-    Client? active = _FakeClient();
+    _FakeClient? active = _FakeClient();
     final container = await _pump(tester, () => active);
     expect(_initials('AM'), findsOneWidget);
 
@@ -169,7 +185,7 @@ void main() {
       'client shows and one on the previous client does not', (tester) async {
     final previous = _FakeClient();
     final next = _FakeClient();
-    Client? active = previous;
+    _FakeClient? active = previous;
     final container = await _pump(tester, () => active);
 
     active = next;
@@ -239,13 +255,10 @@ void main() {
     expect(_initials('AM'), findsOneWidget);
 
     await _pumpTab(tester, container);
-    for (var i = 0; i < 10; i++) {
-      expect(_initials('AM'), findsOneWidget);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await _settle(
+      tester,
+      onFrame: () => expect(_initials('AM'), findsOneWidget),
+    );
   });
 
   testWidgets('a tab opened after the user changed their name shows the new '
@@ -269,5 +282,45 @@ void main() {
 
     await _pumpTab(tester, container);
     expect(_initials('BS'), findsOneWidget);
+  });
+
+  testWidgets('a name changed here, then on another device, shows on the '
+      'mounted tab once another tab opens', (tester) async {
+    const chats = ValueKey('chats');
+    const contacts = ValueKey('contacts');
+    final client = (await tester.runAsync(
+      () => _serverClient('Alice Martin'),
+    ))!;
+    final container = await _pumpServerTab(tester, client);
+    await _pumpTab(tester, container, tabs: [chats]);
+    await _settle(tester);
+
+    await tester.runAsync(
+      () => container
+          .read(saveOwnProfileUseCaseProvider)
+          .execute(
+            const AccountProfile(userId: _me, displayName: 'Alice Martin'),
+            displayName: 'Bob Stone',
+          ),
+    );
+    await _settle(
+      tester,
+      onFrame: () => expect(
+        _initials('AM').evaluate().length + _initials('BS').evaluate().length,
+        1,
+      ),
+    );
+    expect(_initials('BS'), findsOneWidget);
+
+    await tester.runAsync(() async {
+      await client.setProfileField(_me, 'displayname', {
+        'displayname': 'Carl Dupont',
+      });
+      await client.database.markUserProfileAsOutdated(_me);
+    });
+    await _pumpTab(tester, container, tabs: [chats, contacts]);
+    await _settle(tester);
+
+    expect(_initials('CD'), findsNWidgets(2));
   });
 }

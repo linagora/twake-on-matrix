@@ -23,20 +23,15 @@ class TwakeHeaderAccountButton extends ConsumerStatefulWidget {
 class _TwakeHeaderAccountButtonState
     extends ConsumerState<TwakeHeaderAccountButton>
     with OnProfileChangeMixin {
-  final ValueNotifier<Profile?> _announced = ValueNotifier(null);
-
   void _listenProfileChanges(Client? client) {
     onAccountDataSubscription?.cancel();
     onAccountDataSubscription = null;
-    _announced.value = null;
     // Null once the last account logged out.
     if (client == null) return;
     listenOnProfileChangeStream(
       client: client,
-      onProfileChanged: (newProfile) {
-        _announced.value = newProfile;
-        ref.invalidate(matrixUserProfileProvider(newProfile.userId));
-      },
+      onProfileChanged: (newProfile) =>
+          ref.invalidate(matrixUserProfileProvider(newProfile.userId)),
     );
   }
 
@@ -56,7 +51,6 @@ class _TwakeHeaderAccountButtonState
   @override
   void dispose() {
     onAccountDataSubscription?.cancel();
-    _announced.dispose();
     super.dispose();
   }
 
@@ -69,23 +63,16 @@ class _TwakeHeaderAccountButtonState
     final fetched = userId.isEmpty
         ? null
         : ref.watch(matrixUserProfileProvider(userId)).value;
+    final profile = fetched.toProfile(userId);
     return Padding(
       padding: TwakeHeaderStyle.accountAvatarPadding,
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: ValueListenableBuilder(
-          valueListenable: _announced,
-          builder: (context, announced, _) {
-            final profile = announced?.userId == userId
-                ? announced!
-                : fetched.toProfile(userId);
-            return TwakeHeaderAccountAvatar(
-              userId: profile.userId,
-              name: profile.displayName ?? profile.userId.localpart,
-              avatarUrl: profile.avatarUrl,
-              onTap: widget.onTap,
-            );
-          },
+        child: TwakeHeaderAccountAvatar(
+          userId: profile.userId,
+          name: profile.displayName ?? profile.userId.localpart,
+          avatarUrl: profile.avatarUrl,
+          onTap: widget.onTap,
         ),
       ),
     );
