@@ -1,11 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:twake_chat/data/contact/datasources/matrix_profile_datasource.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
+import 'package:twake_chat/domain/profile/usecases/save_own_profile_usecase.provider.dart';
 import 'package:twake_chat/event/twake_inapp_event_types.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers.dart';
@@ -29,12 +36,61 @@ class _FakeClient extends Fake implements Client {
   );
 }
 
+class _LoggedInClient extends Client {
+  _LoggedInClient({required super.database, required super.httpClient})
+    : super('account_button_test');
+
+  @override
+  String? get userID => _me;
+}
+
+Future<Client> _serverClient(String displayName) async {
+  sqfliteFfiInit();
+  final fields = {'displayname': displayName};
+  final client = _LoggedInClient(
+    database: await MatrixSdkDatabase.init(
+      'account_button_test',
+      database: await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false),
+      ),
+      sqfliteFactory: databaseFactoryFfi,
+    ),
+    httpClient: MockClient((request) async {
+      if (request.method == 'PUT') {
+        fields.addAll(Map<String, String>.from(jsonDecode(request.body)));
+        return http.Response('{}', 200);
+      }
+      return http.Response(jsonEncode(fields), 200);
+    }),
+  );
+  client.homeserver = Uri.parse('https://example.org');
+  client.accessToken = 'token';
+  return client;
+}
+
 const _me = '@alice:example.org';
 
 final _avatar = find.byKey(NavigationKeys.accountAvatar.key);
 
 Finder _initials(String text) =>
     find.descendant(of: _avatar, matching: find.text(text));
+
+Future<void> _pumpTab(WidgetTester tester, ProviderContainer container) =>
+    tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: TwakeHeaderAccountButton(key: UniqueKey(), onTap: () {}),
+          ),
+        ),
+      ),
+    );
 
 /// The button behind a container whose active client the test changes, the
 /// user id staying [_me] while a client is active.
@@ -56,18 +112,7 @@ Future<ProviderContainer> _pump(
       personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
     ],
   );
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-        locale: const Locale('en'),
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(body: TwakeHeaderAccountButton(onTap: () {})),
-      ),
-    ),
-  );
+  await _pumpTab(tester, container);
   await tester.pumpAndSettle();
   return container;
 }
@@ -114,21 +159,50 @@ void main() {
     final container = await _pump(tester, _FakeClient.new);
     expect(_initials('AM'), findsOneWidget);
 
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: TwakeHeaderAccountButton(key: UniqueKey(), onTap: () {}),
-          ),
-        ),
-      ),
-    );
+    await _pumpTab(tester, container);
 
     expect(_initials('AM'), findsOneWidget);
+  });
+
+  testWidgets('a tab opened after the user changed their name shows the new '
+      'name', (tester) async {
+    final client = (await tester.runAsync(
+      () => _serverClient('Alice Martin'),
+    ))!;
+    addTearDown(() => tester.runAsync(client.database.close));
+    final container = ProviderContainer.test(
+      retry: (_, _) => null,
+      overrides: [
+        activeMatrixClientProvider.overrideWithValue(client),
+        activeUserIdProvider.overrideWithValue(_me),
+        personPresenceProvider(_me).overrideWith((ref) => Stream.value(null)),
+      ],
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+    }
+
+    await _pumpTab(tester, container);
+    await settle();
+    expect(_initials('AM'), findsOneWidget);
+
+    await tester.runAsync(
+      () => container
+          .read(saveOwnProfileUseCaseProvider)
+          .execute(
+            const AccountProfile(userId: _me, displayName: 'Alice Martin'),
+            displayName: 'Bob Stone',
+          ),
+    );
+    await settle();
+    expect(_initials('BS'), findsOneWidget);
+
+    await _pumpTab(tester, container);
+    expect(_initials('BS'), findsOneWidget);
   });
 }

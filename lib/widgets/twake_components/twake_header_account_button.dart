@@ -23,7 +23,6 @@ class TwakeHeaderAccountButton extends ConsumerStatefulWidget {
 class _TwakeHeaderAccountButtonState
     extends ConsumerState<TwakeHeaderAccountButton>
     with OnProfileChangeMixin {
-  /// Set by the account screen once the user changes their name or avatar.
   final ValueNotifier<Profile?> _announced = ValueNotifier(null);
 
   void _listenProfileChanges(Client? client) {
@@ -59,7 +58,6 @@ class _TwakeHeaderAccountButtonState
     ref.listen(activeMatrixClientProvider, (previous, next) {
       if (next != previous) _listenProfileChanges(next);
     });
-    // Watched so the profile stays cached and the next tab paints it at once.
     final userId = ref.watch(activeUserIdProvider) ?? '';
     final fetched = userId.isEmpty
         ? null
