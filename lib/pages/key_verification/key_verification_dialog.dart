@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/key_verification/key_verification_emoji_view.da
 import 'package:twake_chat/pages/key_verification/key_verification_error_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_numbers_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_confirm_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_scanned_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_request_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_styles.dart';
@@ -222,7 +223,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           }),
         );
         break;
-      case KeyVerificationState.askChoice when widget.request.canShowQrCode:
+      case KeyVerificationState.askChoice when widget.request.offersQrCode:
         body = KeyVerificationQrView(
           qrData: widget.request.qrCodeBytes,
           isSelfVerification: widget.request.isSelfVerification,
@@ -230,11 +231,18 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           onCompareSas: widget.request.canCompareSas
               ? widget.request.startSasInstead
               : null,
+          onScan: widget.request.canScanQrCode
+              ? widget.request.verifyScannedCode
+              : null,
+        );
+        break;
+      case KeyVerificationState.showQRSuccess:
+        body = KeyVerificationQrScannedView(
+          isSelfVerification: widget.request.isSelfVerification,
         );
         break;
       case KeyVerificationState.askChoice:
       case KeyVerificationState.confirmQRScan:
-      case KeyVerificationState.showQRSuccess:
       case KeyVerificationState.waitingAccept:
         body = const KeyVerificationWaitingView();
         break;
@@ -299,7 +307,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     );
 
     return BootstrapModalChrome(
-      onClose: () => Navigator.maybePop(context),
+      onClose: () => Navigator.pop(context),
       // Mobile sheet scrolls already; wrap the web modal for short viewports.
       content: ResponsiveUtils().isMobile(context)
           ? content

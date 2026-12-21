@@ -11,6 +11,7 @@ import 'package:twake_chat/pages/key_verification/key_verification_emoji_view.da
 import 'package:twake_chat/pages/key_verification/key_verification_error_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_numbers_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_confirm_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_scanned_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_success_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_waiting_view.dart';
@@ -159,18 +160,23 @@ class VerifyDeviceScreen extends ConsumerWidget {
           onDontMatch: notifier.rejectSas,
           onMatch: notifier.acceptSas,
         );
-      case KeyVerificationState.askChoice when request.canShowQrCode:
+      case KeyVerificationState.askChoice when request.offersQrCode:
         return KeyVerificationQrView(
           qrData: request.qrCodeBytes,
           isSelfVerification: request.isSelfVerification,
           comparesEmojis: request.appSupportsEmojis,
           onCompareSas: request.canCompareSas ? notifier.startSas : null,
+          onScan: request.canScanQrCode ? notifier.verifyScannedCode : null,
         );
       case KeyVerificationState.confirmQRScan when request.hasMadeQrCode:
         return KeyVerificationQrConfirmView(
           isSelfVerification: request.isSelfVerification,
           onConfirm: notifier.acceptQrScan,
           onReject: notifier.rejectQrScan,
+        );
+      case KeyVerificationState.showQRSuccess:
+        return KeyVerificationQrScannedView(
+          isSelfVerification: request.isSelfVerification,
         );
       case KeyVerificationState.done:
         return KeyVerificationSuccessView(
@@ -188,7 +194,6 @@ class VerifyDeviceScreen extends ConsumerWidget {
       case KeyVerificationState.waitingSas:
       case KeyVerificationState.askAccept:
       case KeyVerificationState.askSSSS:
-      case KeyVerificationState.showQRSuccess:
         return const KeyVerificationWaitingView();
     }
   }

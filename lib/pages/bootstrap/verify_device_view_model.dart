@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:twake_chat/domain/app_state/recovery/self_verification_state.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_providers.dart';
@@ -163,6 +164,9 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   void acceptSas() => _request?.acceptSas();
 
   Future<bool> startSas() async => await _request?.startSasInstead() ?? false;
+
+  Future<void> verifyScannedCode(Uint8List code) async =>
+      _request?.verifyScannedCode(code);
 
   Future<bool> acceptQrScan() async => await _request?.confirmQrScan() ?? false;
 

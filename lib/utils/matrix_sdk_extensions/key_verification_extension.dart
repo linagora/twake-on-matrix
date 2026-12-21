@@ -101,6 +101,10 @@ extension KeyVerificationExtension on KeyVerification {
 
   bool get canShowQrCode => possibleMethods.contains(EventTypes.QRShow);
 
+  bool get canScanQrCode => possibleMethods.contains(EventTypes.QRScan);
+
+  bool get offersQrCode => canShowQrCode || canScanQrCode;
+
   bool get canCompareSas => possibleMethods.contains(EventTypes.Sas);
 
   bool get appSupportsEmojis =>
@@ -108,6 +112,25 @@ extension KeyVerificationExtension on KeyVerification {
 
   Uint8List? get qrCodeBytes {
     final qrCode = this.qrCode;
-    return qrCode == null ? null : Uint8List.fromList(qrCode.qrDataRawBytes);
+    return !canShowQrCode || qrCode == null
+        ? null
+        : Uint8List.fromList(qrCode.qrDataRawBytes);
+  }
+
+  Future<void> verifyScannedCode(Uint8List code) async {
+    try {
+      await continueVerification(EventTypes.Reciprocate, qrDataRawBytes: code);
+    } catch (error, stackTrace) {
+      Logs().e('Scanned verification code not usable', error, stackTrace);
+      if (!isDone) await cancelEvenOffline(KeyVerificationCodeEnum.invalidKey);
+    }
+  }
+}
+
+extension ScannedCodeExtension on Uint8List {
+  bool get isVerificationCode {
+    const prefix = KeyVerification.prefix;
+    return length > prefix.length &&
+        String.fromCharCodes(this, 0, prefix.length) == prefix;
   }
 }
