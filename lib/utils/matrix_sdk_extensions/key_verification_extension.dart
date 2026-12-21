@@ -9,8 +9,17 @@ extension KeyVerificationExtension on KeyVerification {
   static const requestLifetime = Duration(minutes: 10);
 
   Timer startLocalTimeout() => Timer(requestLifetime, () {
-    if (!isDone) cancel(KeyVerificationCodeEnum.timeout.code);
+    if (!isDone) cancelEvenOffline(KeyVerificationCodeEnum.timeout);
   });
+
+  Future<void> cancelEvenOffline(KeyVerificationCodeEnum reason) async {
+    try {
+      await cancel(reason.code);
+    } catch (error, stackTrace) {
+      Logs().w('Verification cancel not sent', error, stackTrace);
+      if (!isDone) await cancel(reason.code, true);
+    }
+  }
 
   bool get canShowQrCode => possibleMethods.contains(EventTypes.QRShow);
 

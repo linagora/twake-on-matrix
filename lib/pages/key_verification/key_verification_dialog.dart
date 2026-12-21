@@ -140,7 +140,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
         body = KeyVerificationQrConfirmView(
           onConfirm: widget.request.acceptQRScanConfirmation,
           onReject: () =>
-              widget.request.cancel(KeyVerificationCodeEnum.user.code),
+              widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user),
         );
         break;
       case KeyVerificationState.askSSSS:

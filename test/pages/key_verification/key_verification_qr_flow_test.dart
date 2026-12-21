@@ -55,6 +55,7 @@ class _FakeInteractor implements StartSelfVerificationInteractor {
 
 class _RecordingRequest extends KeyVerification {
   final sentTypes = <String>[];
+  bool isOffline = false;
 
   _RecordingRequest({
     required super.encryption,
@@ -65,6 +66,7 @@ class _RecordingRequest extends KeyVerification {
   @override
   Future<void> send(String type, Map<String, dynamic> payload) async {
     makePayload(payload);
+    if (isOffline) throw Exception('offline');
     sentTypes.add(type);
   }
 }
@@ -388,6 +390,34 @@ void main() {
         await settleRealIo(tester);
 
         expect(request.canceledCode, 'm.timeout');
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      flowTest('an unanswered code times out offline', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        request.isOffline = true;
+
+        await tester.pump(KeyVerificationExtension.requestLifetime);
+        await settleRealIo(tester);
+
+        expect(request.sentTypes, isEmpty);
+        expect(request.canceledCode, 'm.timeout');
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      flowTest('No ends the flow offline', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        await receiveScan(tester, request);
+        request.isOffline = true;
+
+        await tapAndSettle(tester, 'No');
+
+        expect(request.sentTypes, isEmpty);
+        expect(request.canceledCode, 'm.user');
         expect(find.text('Verification failed'), findsOneWidget);
       });
 

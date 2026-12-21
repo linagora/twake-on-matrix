@@ -164,7 +164,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   Future<void> acceptQrScan() async => _request?.acceptQRScanConfirmation();
 
   Future<void> rejectQrScan() async =>
-      _request?.cancel(KeyVerificationCodeEnum.user.code);
+      _request?.cancelEvenOffline(KeyVerificationCodeEnum.user);
 
   Future<bool> verifyRecoveryKey(String recoveryKey) async {
     final success = await _bootstrapNotifier.unlockWithRecoveryKey(recoveryKey);
