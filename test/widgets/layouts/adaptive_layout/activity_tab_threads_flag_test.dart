@@ -52,6 +52,7 @@ void main() {
         child: MaterialApp(
           home: AppAdaptiveScaffoldBodyView(
             activeRoomIdNotifier: room,
+            chatListScrollController: ScrollController(),
             pageController: pages,
             activeNavigationBarNotifier: selected,
             onDestinationSelected: (_) {},

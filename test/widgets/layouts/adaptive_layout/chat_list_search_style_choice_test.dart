@@ -65,6 +65,7 @@ Future<ProviderContainer> _pumpTabs(
       child: MaterialApp(
         home: AppAdaptiveScaffoldBodyView(
           activeRoomIdNotifier: room,
+          chatListScrollController: ScrollController(),
           pageController: pages,
           activeNavigationBarNotifier: selected,
           onDestinationSelected: (_) {},
