@@ -172,6 +172,15 @@ void main() {
     expect(chat.lastActivity, DateTime(2026, 2, 3));
   });
 
+  test('marks a shared room without a message', () async {
+    final room = addRoom('!quiet:t');
+    room.lastEvent = null;
+
+    final chat = (await watch().first).single;
+
+    expect(chat.hasMessage, isFalse);
+  });
+
   test('leaves out direct, invited, left and unshared rooms', () async {
     addRoom('!shared:t');
     addRoom('!direct:t');
@@ -419,6 +428,12 @@ void main() {
       (
         name: 'does not ask again when the user is not in the room',
         failure: () => serverError('M_NOT_FOUND'),
+        jitter: 0,
+        steps: [after(const Duration(minutes: 1), asked: 1, sync: true)],
+      ),
+      (
+        name: 'does not ask again when the server refuses the user',
+        failure: () => serverError('M_FORBIDDEN'),
         jitter: 0,
         steps: [after(const Duration(minutes: 1), asked: 1, sync: true)],
       ),
@@ -699,18 +714,24 @@ void main() {
       await expectLater(watch(), emitsThrough(emitsError(isStateError)));
     });
 
-    test('goes on when the rooms never finish loading', () {
-      scenario((async) {
-        when(client.roomsLoading).thenAnswer((_) => Completer<void>().future);
-        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
-        final emissions = collect(async);
-        expect(emissions, isEmpty);
+    final hangingLoads = {
+      'rooms': () => client.roomsLoading,
+      'account data': () => client.accountDataLoading,
+    };
+    for (final load in hangingLoads.entries) {
+      test('goes on when the ${load.key} never finish loading', () {
+        scenario((async) {
+          when(load.value()).thenAnswer((_) => Completer<void>().future);
+          lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+          final emissions = collect(async);
+          expect(emissions, isEmpty);
 
-        async.elapse(const Duration(seconds: 11));
+          async.elapse(const Duration(seconds: 11));
 
-        expect(emissions.last, ['!known:t', '!lazy:t']);
+          expect(emissions.last, ['!known:t', '!lazy:t']);
+        });
       });
-    });
+    }
   });
 
   group('sharedChatsSourceProvider', () {
