@@ -163,18 +163,21 @@ enum KeyboardImagePaste {
     private static var channel: FlutterMethodChannel?
 
     static func install(_ messenger: FlutterBinaryMessenger) {
-        guard channel == nil, let view = NSClassFromString("FlutterTextInputView") else { return }
+        guard channel == nil else { return }
+        let configure = NSSelectorFromString("configureWithDictionary:")
+        let canPerform = #selector(UIResponder.canPerformAction(_:withSender:))
+        let paste = #selector(UIResponderStandardEditActions.paste(_:))
+        guard let view = NSClassFromString("FlutterTextInputView"),
+              let configureMethod = ownMethod(of: view, configure),
+              let canPerformMethod = ownMethod(of: view, canPerform),
+              let pasteMethod = ownMethod(of: view, paste) else {
+            NSLog("KeyboardImagePaste skipped: FlutterTextInputView has changed")
+            return
+        }
         channel = FlutterMethodChannel(
             name: "flutter/textinput",
             binaryMessenger: messenger,
             codec: FlutterJSONMethodCodec.sharedInstance())
-
-        let configure = NSSelectorFromString("configureWithDictionary:")
-        let canPerform = #selector(UIResponder.canPerformAction(_:withSender:))
-        let paste = #selector(UIResponderStandardEditActions.paste(_:))
-        guard let configureMethod = class_getInstanceMethod(view, configure),
-              let canPerformMethod = class_getInstanceMethod(view, canPerform),
-              let pasteMethod = class_getInstanceMethod(view, paste) else { return }
 
         typealias Configure = @convention(c) (AnyObject, Selector, NSDictionary) -> Void
         let originalConfigure = unsafeBitCast(method_getImplementation(configureMethod), to: Configure.self)
@@ -196,41 +199,57 @@ enum KeyboardImagePaste {
         typealias Paste = @convention(c) (AnyObject, Selector, Any?) -> Void
         let originalPaste = unsafeBitCast(method_getImplementation(pasteMethod), to: Paste.self)
         let newPaste: @convention(block) (AnyObject, Any?) -> Void = { input, sender in
-            guard !UIPasteboard.general.hasStrings, commitImage(from: input) else {
-                return originalPaste(input, paste, sender)
+            if UIPasteboard.general.hasStrings {
+                originalPaste(input, paste, sender)
+            } else {
+                commitImage(from: input)
             }
         }
         method_setImplementation(pasteMethod, imp_implementationWithBlock(newPaste))
+    }
+
+    // class_getInstanceMethod also finds inherited methods: patching one would change every responder.
+    private static func ownMethod(of view: AnyClass, _ selector: Selector) -> Method? {
+        var count: UInt32 = 0
+        guard let methods = class_copyMethodList(view, &count) else { return nil }
+        defer { free(methods) }
+        return (0..<Int(count)).map { methods[$0] }.first { method_getName($0) == selector }
     }
 
     private static func pastableType(for input: AnyObject) -> (mimeType: String, pasteboardType: String?)? {
         let pasteboard = UIPasteboard.general
         guard pasteboard.hasImages,
               let accepted = objc_getAssociatedObject(input, &acceptedTypesKey) as? [String] else { return nil }
-        for mimeType in accepted {
-            if let type = UTType(mimeType: mimeType)?.identifier,
-               pasteboard.contains(pasteboardTypes: [type]) {
+        for type in pasteboard.types {
+            if let mimeType = UTType(type)?.preferredMIMEType, accepted.contains(mimeType) {
                 return (mimeType, type)
             }
         }
-        return accepted.contains("image/png") ? ("image/png", nil) : nil
+        return accepted.contains("image/jpeg") ? ("image/jpeg", nil) : nil
     }
 
-    private static func commitImage(from input: AnyObject) -> Bool {
+    private static func commitImage(from input: AnyObject) {
         guard let (mimeType, pasteboardType) = pastableType(for: input),
               input.responds(to: NSSelectorFromString("textInputClient")),
               let client = (input.value(forKey: "textInputClient") as? NSNumber)?.intValue, client != 0 else {
-            return false
+            return
         }
         let pasteboard = UIPasteboard.general
-        let data = pasteboardType.flatMap { pasteboard.data(forPasteboardType: $0) }
-            ?? pasteboard.image?.pngData()
-        guard let data else { return false }
+        let data = pasteboardType.map { pasteboard.data(forPasteboardType: $0) }
+            ?? pasteboard.image?.jpegData(compressionQuality: 0.9)
+        // The channel is JSON: a file keeps the bytes of a large photo out of it.
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        do {
+            guard let data else { throw CocoaError(.fileReadUnknown) }
+            try data.write(to: file)
+        } catch {
+            NSLog("KeyboardImagePaste failed: %@", error.localizedDescription)
+            return
+        }
         channel?.invokeMethod("TextInputClient.performAction", arguments: [
             client,
             "TextInputAction.commitContent",
-            ["mimeType": mimeType, "uri": "", "data": [UInt8](data)],
+            ["mimeType": mimeType, "uri": file.absoluteString],
         ])
-        return true
     }
 }
