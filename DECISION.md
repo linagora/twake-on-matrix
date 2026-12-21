@@ -1425,9 +1425,10 @@ plain away.
 - Without a language there (or one the app lacks), the language picked on the
   device is used, as before. That choice is kept while the shared language
   wins, and comes back once it is removed.
-- The shared language is kept on the device for each account, so a start
-  without ToM keeps it, and it is read again when the app comes back to the
-  foreground.
+- The shared language is kept on the device for each account, so a start while
+  ToM is unreachable keeps it, and it is read again when the app comes back to
+  the foreground. It is removed when the account logs out, and at a start when
+  the homeserver is known to have no ToM.
 
 ## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
 

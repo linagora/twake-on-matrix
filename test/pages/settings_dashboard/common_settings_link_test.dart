@@ -1,7 +1,26 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/utils/web_link_generator.dart';
 import 'package:twake_chat/domain/model/common_settings_information.dart';
 import 'package:twake_chat/pages/settings_dashboard/common_settings_link.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+class _FailingUrlLauncher extends UrlLauncherPlatform {
+  _FailingUrlLauncher({this.error});
+
+  final Object? error;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    if (error != null) throw error!;
+    return false;
+  }
+}
 
 void main() {
   const information = CommonSettingsInformation(
@@ -47,4 +66,40 @@ void main() {
       isNull,
     );
   });
+
+  for (final (name, error, message) in [
+    ('that is not opened', null, 'Could not launch URL'),
+    (
+      'that fails to open',
+      Exception('no browser'),
+      'Oops, something went wrong…',
+    ),
+  ]) {
+    testWidgets('a link $name shows "$message"', (tester) async {
+      final launcher = UrlLauncherPlatform.instance;
+      addTearDown(() => UrlLauncherPlatform.instance = launcher);
+      UrlLauncherPlatform.instance = _FailingUrlLauncher(error: error);
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) {
+                context = ctx;
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        ),
+      );
+
+      await openCommonSettingsLink(context, 'https://settings.example.com');
+      await tester.pump();
+
+      expect(find.text(message), findsOneWidget);
+    });
+  }
 }

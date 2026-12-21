@@ -354,7 +354,6 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
 
   final lookups = <String>[];
 
-  /// Hold the answer of the first refresh or lookup, read before the hold.
   Completer<void>? firstRefreshHold;
   Completer<void>? firstLookupHold;
 
@@ -375,6 +374,7 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
 class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   final hold = _Hold();
   final shared = <String, String>{};
+  Locale? stored;
   bool writeFails = false;
   bool readFails = false;
 
@@ -393,7 +393,7 @@ class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   @override
   Future<Locale?> getStoredLanguage() async {
     if (hold.armed && !hold.reached.isCompleted) await hold.pass();
-    return null;
+    return stored;
   }
 }
 
@@ -728,12 +728,15 @@ _Harness _handoverHarness(
   WidgetTester tester,
   List<Client> clients, {
   ReportFailure? report,
+  LanguageCacheManager? languages,
 }) => _Harness(
   tester,
   clients,
   overrides: [
     phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
     if (report != null) reportFailureProvider.overrideWithValue(report),
+    if (languages != null)
+      languageCacheManagerProvider.overrideWithValue(languages),
   ],
 );
 
@@ -1128,6 +1131,14 @@ class _CountingSubscriptions extends ClientSubscriptions {
     return super.cancelAll();
   }
 }
+
+HomeserverSummary _summaryWithoutToM(String homeserver) => HomeserverSummary(
+  discoveryInformation: DiscoveryInformation(
+    mHomeserver: HomeserverInformation(baseUrl: Uri.parse(homeserver)),
+  ),
+  versions: GetVersionsResponse(versions: []),
+  loginFlows: [],
+);
 
 HomeserverSummary _loginSummaryWith(String issuer) => HomeserverSummary(
   discoveryInformation: DiscoveryInformation(
@@ -2107,8 +2118,6 @@ void main() {
       LocalizationService.sharedLocale.value = null;
     });
 
-    // A locale write ends with a reassemble that waits for a frame, which no
-    // test pumps: the runs are not awaited, their writes are.
     Future<void> switchToB(
       WidgetTester tester, {
       Future<void> Function(_Harness harness)? then,
@@ -2171,6 +2180,50 @@ void main() {
       expect(_languageCode(), 'fr');
     });
 
+    for (final (name, summary, kept) in [
+      ('is forgotten without ToM', _summaryWithoutToM('https://hs.b'), false),
+      (
+        'is kept while ToM is unreachable',
+        _summaryWithToM('https://tom.b', homeserver: 'https://hs.b'),
+        true,
+      ),
+      (
+        'is kept when only another homeserver is known to have no ToM',
+        _summaryWithoutToM('https://hs.a'),
+        true,
+      ),
+      ('is kept when the homeserver is unknown', null, true),
+    ]) {
+      testWidgets(name, (tester) async {
+        userInfo.fails = true;
+        languages
+          ..shared['@b:s'] = 'fr'
+          ..stored = const Locale('vi');
+        final harness = _Harness(tester, [
+          _BootClient('a', userID: '@a:s'),
+          _ToMClient('b', userID: '@b:s', server: Uri.parse('https://hs.b')),
+        ], overrides: _languageOverrides(userInfo, languages));
+
+        await harness.run(() async {
+          final coordinator = await harness.switchingWith(
+            _UserInfoOnlyEffects.new,
+          );
+          harness.matrix.loginHomeserverSummary = summary;
+          await tester.runAsync(() async {
+            unawaited(coordinator.apply(harness.clients[1]));
+            await _until(() => _languageCode() != 'en');
+          });
+        });
+
+        expect(_languageCode(), kept ? 'fr' : 'vi');
+        expect(
+          LocalizationService.sharedLocale.value,
+          kept ? const Locale('fr') : null,
+        );
+        expect(languages.shared, kept ? {'@b:s': 'fr'} : isEmpty);
+      });
+    }
+
     testWidgets('stays kept when neither ToM nor the device can tell it', (
       tester,
     ) async {
@@ -2209,8 +2262,6 @@ void main() {
     void resume(_Harness harness) =>
         harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
 
-    // A locale write ends with a reassemble that waits for a frame: the apply
-    // ends only once frames are pumped.
     Future<void> withAApplied(
       WidgetTester tester,
       Future<void> Function(_Harness harness, AccountSwitchCoordinator c)
@@ -2343,6 +2394,44 @@ void main() {
       });
 
       expect(languages.shared, isEmpty);
+    });
+
+    testWidgets('a resume without one unlocks and restores the picked one', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'fr';
+      languages.stored = const Locale('vi');
+
+      await withAApplied(tester, (harness, _) async {
+        expect(LocalizationService.sharedLocale.value, const Locale('fr'));
+        expect(_languageCode(), 'fr');
+        userInfo.languages['@a:s'] = null;
+        resume(harness);
+        await _until(() => _languageCode() == 'vi');
+      });
+
+      expect(_languageCode(), 'vi');
+      expect(LocalizationService.sharedLocale.value, isNull);
+      expect(languages.shared, isEmpty);
+    });
+
+    testWidgets('a resume that fails keeps the language and the lock', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'fr';
+      languages.stored = const Locale('vi');
+
+      await withAApplied(tester, (harness, _) async {
+        userInfo.fails = true;
+        resume(harness);
+        await _until(() => userInfo.refreshes.isNotEmpty);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(userInfo.refreshes, ['@a:s']);
+      expect(_languageCode(), 'fr');
+      expect(LocalizationService.sharedLocale.value, const Locale('fr'));
+      expect(languages.shared, {'@a:s': 'fr'});
     });
 
     testWidgets('is read again, past the cache, when the app resumes', (
@@ -3026,6 +3115,52 @@ void main() {
         );
         await hand.harness.unmount();
       });
+    });
+
+    testWidgets('the last logout forgets and unlocks the shared language', (
+      tester,
+    ) async {
+      addTearDown(() => LocalizationService.sharedLocale.value = null);
+      final languages = _GatedLanguageCacheManager()..shared['@a:s'] = 'fr';
+      final last = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [last], languages: languages);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        LocalizationService.sharedLocale.value = const Locale('fr');
+        await _logoutAndWait(
+          harness,
+          last,
+          () => harness.container.read(accountsProvider) is LastLoggedOut,
+        );
+      });
+
+      expect(languages.shared, isEmpty);
+      expect(LocalizationService.sharedLocale.value, isNull);
+    });
+
+    testWidgets('logging out one of two accounts forgets only its language', (
+      tester,
+    ) async {
+      final languages = _GatedLanguageCacheManager()
+        ..shared.addAll({'@a:s': 'fr', '@b:s': 'vi'});
+      final active = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [
+        active,
+        _BootClient('b', userID: '@b:s'),
+      ], languages: languages);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        await _logoutAndWait(
+          harness,
+          active,
+          () => !languages.shared.containsKey('@a:s'),
+        );
+        await harness.unmount();
+      });
+
+      expect(languages.shared, {'@b:s': 'vi'});
     });
 
     testWidgets('the last logout deletes the downloaded files', (tester) async {

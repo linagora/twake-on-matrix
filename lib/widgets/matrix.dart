@@ -1050,7 +1050,7 @@ class MatrixState extends ConsumerState<Matrix>
     required bool endedOnServer,
   }) async {
     final account = _contactOwners[loggedOut.clientName];
-    await _clearContactsOf(loggedOut);
+    await _clearStoredDataOf(loggedOut);
     if (!mounted) return;
     if (_lastLogoutStarted) return;
     _unannouncedServerEnds.remove(loggedOut.clientName);
@@ -1632,23 +1632,30 @@ class MatrixState extends ConsumerState<Matrix>
     final lookup = ++_languageLookups;
     final languages = ref.read(languageCacheManagerProvider);
     String? serverLanguage;
-    var answered = false;
+    var known = false;
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId));
       serverLanguage = result.language;
-      answered = true;
+      known = true;
     } catch (e, s) {
       Logs().wtf('Matrix::_getUserInfoWithActiveClient(): Error', e, s);
-      try {
-        serverLanguage = await languages.getSharedLanguage(userId);
-      } catch (e, s) {
-        Logs().e('Matrix::_getUserInfoWithActiveClient(): Kept language', e, s);
+      known = _hasNoToM(newClient);
+      if (!known) {
+        try {
+          serverLanguage = await languages.getSharedLanguage(userId);
+        } catch (e, s) {
+          Logs().e(
+            'Matrix::_getUserInfoWithActiveClient(): Kept language',
+            e,
+            s,
+          );
+        }
       }
     }
     if (!_isCurrent(token) || !_claimLanguageWrite(lookup)) return;
-    if (answered) await _keepSharedLanguage(userId, serverLanguage);
+    if (known) await _keepSharedLanguage(userId, serverLanguage);
     if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
     await _applyInitialLocale(token, lookup, serverLanguage: serverLanguage);
   }
@@ -1656,7 +1663,16 @@ class MatrixState extends ConsumerState<Matrix>
   int _languageLookups = 0;
   int _languageWrittenBy = 0;
 
-  /// A lookup answered after a newer one already wrote must not undo it.
+  bool _hasNoToM(Client client) {
+    final summary = loginHomeserverSummary;
+    return summary != null &&
+        summary.describes(client.homeserver) &&
+        summary.tomServer == null;
+  }
+
+  bool _transportBelongsTo(Client client) =>
+      _switchCoordinator.isAppliedTo(client);
+
   bool _claimLanguageWrite(int lookup) {
     if (lookup < _languageWrittenBy) return false;
     _languageWrittenBy = lookup;
@@ -1675,9 +1691,7 @@ class MatrixState extends ConsumerState<Matrix>
 
   Future<void> _refreshSharedLanguage(Client client) async {
     final userId = client.userID;
-    // Until its effects are applied, the ToM token and server may be another
-    // account's.
-    if (userId == null || !_switchCoordinator.isAppliedTo(client)) return;
+    if (userId == null || !_transportBelongsTo(client)) return;
     final lookup = ++_languageLookups;
     bool stillApplies() =>
         mounted && _languageWrittenBy == lookup && _stillApplies(client, null);
@@ -1707,8 +1721,6 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
-  /// Resolves the locale, then applies it only when [token] is still current
-  /// and no newer lookup wrote: nothing awaits between the check and the write.
   Future<void> _applyInitialLocale(
     SwitchToken? token,
     int lookup, {
@@ -1948,10 +1960,12 @@ class MatrixState extends ConsumerState<Matrix>
   }) async {
     waitForFirstSync = false;
     _lastLogoutStarted = true;
+    _claimLanguageWrite(++_languageLookups);
+    LocalizationService.sharedLocale.value = null;
     publishShareTargets(loggedOut: loggedOut);
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
-    await _clearContactsOf(loggedOut);
+    await _clearStoredDataOf(loggedOut);
     // Nobody is logged in: the next login sets push up again.
     backgroundPush?.forgetSetup();
     if (PlatformInfos.isIOS) {
@@ -2015,18 +2029,17 @@ class MatrixState extends ConsumerState<Matrix>
     if (userId != null) _contactOwners[client.clientName] = userId;
   }
 
-  /// Logout: stops the lookup and removes the account's contacts from the
-  /// local store.
-  Future<void> _clearContactsOf(Client loggedOutClient) async {
+  Future<void> _clearStoredDataOf(Client loggedOutClient) async {
     await cancelContactsLookup();
     final owner =
         _contactOwners.remove(loggedOutClient.clientName) ??
         loggedOutClient.userID;
     if (owner == null) return;
+    await _keepSharedLanguage(owner, null);
     try {
       await ref.read(contactSyncServiceProvider(owner)).clear();
     } catch (exception, stackTrace) {
-      Logs().e('MatrixState::_clearContactsOf', exception, stackTrace);
+      Logs().e('MatrixState::_clearStoredDataOf', exception, stackTrace);
     }
   }
 
