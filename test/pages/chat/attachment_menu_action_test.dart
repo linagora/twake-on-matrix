@@ -9,6 +9,7 @@ void main() {
           driveEnabled: true,
           gifEnabled: true,
           allowsPoll: true,
+          allowsTask: true,
         ),
         AttachmentMenuAction.values,
       );
@@ -19,6 +20,7 @@ void main() {
         driveEnabled: false,
         gifEnabled: true,
         allowsPoll: false,
+        allowsTask: false,
       );
 
       expect(actions, isNot(contains(AttachmentMenuAction.drive)));
@@ -36,6 +38,7 @@ void main() {
           driveEnabled: true,
           gifEnabled: false,
           allowsPoll: false,
+          allowsTask: false,
         ),
         [
           AttachmentMenuAction.gallery,
@@ -52,6 +55,7 @@ void main() {
           driveEnabled: false,
           gifEnabled: false,
           allowsPoll: true,
+          allowsTask: true,
         ),
         contains(AttachmentMenuAction.poll),
       );
@@ -60,6 +64,7 @@ void main() {
           driveEnabled: true,
           gifEnabled: true,
           allowsPoll: false,
+          allowsTask: false,
         ),
         isNot(contains(AttachmentMenuAction.poll)),
       );

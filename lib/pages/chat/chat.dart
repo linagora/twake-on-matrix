@@ -1,6 +1,10 @@
 import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart' show AudioRecorder;
 import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/task_event_extension.dart';
+import 'package:twake_chat/providers/can_create_tasks_provider.dart';
+import 'package:twake_chat/pages/tasks/create_task_flow.dart';
+import 'package:twake_chat/domain/tasks/policy/task_draft_policy.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
@@ -1487,6 +1491,23 @@ class ChatController extends ConsumerState<Chat>
     await context.copyMessageLink(link);
   }
 
+  bool _canCreateTaskFrom(Event event) =>
+      event.canBecomeTask && ref.read(canCreateTasksProvider);
+
+  Future<void> _createTaskFrom(Event event) => const CreateTaskFlow().run(
+    context,
+    draft: const TaskDraftPolicy().fromMessage(
+      text: event.taskText(context, timeline!),
+      author: event.senderFromMemoryOrFallback.calcDisplayname(),
+      roomName: event.room.getLocalizedDisplayname(
+        MatrixLocals(L10n.of(context)!),
+      ),
+      link: ref.read(
+        messageLinkProvider(roomId: event.room.id, eventId: event.eventId),
+      ),
+    ),
+  );
+
   /// Copies the caption of an album as text, never one of its images.
   void copyAlbumCaptionAction(Event caption) async {
     await caption.copyTextEvent(context, timeline!);
@@ -2451,7 +2472,29 @@ class ChatController extends ConsumerState<Chat>
           ),
         );
         break;
+      case AttachmentMenuAction.task:
+        _createTaskForRoom();
+        break;
     }
+  }
+
+  void _createTaskForRoom() {
+    final room = this.room;
+    if (room == null) return;
+    final thread = threadSendTarget;
+    final sendText = ref.read(sendTextMessageInteractorProvider);
+    unawaited(
+      const CreateTaskFlow().run(
+        context,
+        onCreated: (task) => unawaited(
+          sendText.execute(
+            room: room,
+            text: '${task.title}\n${task.url}',
+            thread: thread,
+          ),
+        ),
+      ),
+    );
   }
 
   /// The room, the reply and the thread are fixed here, when the user taps: a
@@ -2763,6 +2806,7 @@ class ChatController extends ConsumerState<Chat>
         if (event.isCopyable) ChatContextMenuActions.copyMessage,
         if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
           ChatContextMenuActions.copyLink,
+        if (_canCreateTaskFrom(event)) ChatContextMenuActions.createTask,
         if (event.canEditEvents(matrix)) ChatContextMenuActions.edit,
         if (event.room.canReportContent) ChatContextMenuActions.report,
         if (event.room.canPinMessage) ChatContextMenuActions.pinChat,
@@ -2808,6 +2852,9 @@ class ChatController extends ConsumerState<Chat>
         break;
       case ChatContextMenuActions.copyLink:
         unawaited(copyMessageLinkAction(event));
+        break;
+      case ChatContextMenuActions.createTask:
+        unawaited(_createTaskFrom(event));
         break;
       case ChatContextMenuActions.pinChat:
         pinEventAction(event);
@@ -3576,6 +3623,7 @@ class ChatController extends ConsumerState<Chat>
       if (event.isCopyable) ChatContextMenuActions.copyMessage,
       if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
         ChatContextMenuActions.copyLink,
+      if (_canCreateTaskFrom(event)) ChatContextMenuActions.createTask,
       if (event.room.canReportContent) ChatContextMenuActions.report,
       ChatContextMenuActions.pinChat,
       if (PlatformInfos.isDesktop && event.hasAttachment)

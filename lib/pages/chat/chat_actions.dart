@@ -81,17 +81,20 @@ enum AttachmentMenuAction {
   document,
   camera,
   drive,
-  poll;
+  poll,
+  task;
 
   static List<AttachmentMenuAction> available({
     required bool driveEnabled,
     required bool gifEnabled,
     required bool allowsPoll,
+    required bool allowsTask,
   }) => [
     for (final action in values)
       if ((action != drive || driveEnabled) &&
           (action != gif || gifEnabled) &&
-          (action != poll || allowsPoll))
+          (action != poll || allowsPoll) &&
+          (action != task || allowsTask))
         action,
   ];
 
@@ -109,6 +112,8 @@ enum AttachmentMenuAction {
         return L10n.of(context)!.addFromTwakeDrive;
       case AttachmentMenuAction.poll:
         return L10n.of(context)!.poll;
+      case AttachmentMenuAction.task:
+        return L10n.of(context)!.createTask;
     }
   }
 
@@ -130,6 +135,8 @@ enum AttachmentMenuAction {
         );
       case AttachmentMenuAction.poll:
         return const Icon(Icons.poll_outlined);
+      case AttachmentMenuAction.task:
+        return const Icon(Icons.add_task);
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:twake_chat/providers/can_create_tasks_provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,12 +17,14 @@ Future<List<AttachmentMenuAction>> _openMenu(
   DriveConfig config, {
   String? gifSearchPlaceholder,
   bool allowsPoll = false,
+  bool allowsTask = false,
 }) async {
   final selected = <AttachmentMenuAction>[];
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         driveConfigProvider.overrideWithValue(config),
+        canCreateTasksProvider.overrideWithValue(allowsTask),
         gifSearchPlaceholderProvider.overrideWith(
           (ref) async => gifSearchPlaceholder,
         ),
@@ -102,5 +105,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(selected, [AttachmentMenuAction.poll]);
+  });
+
+  testWidgets('offers Create a task when Twake Tasks can take one', (
+    tester,
+  ) async {
+    final selected = await _openMenu(tester, _enabled, allowsTask: true);
+    await tester.tap(find.text('Create a task'));
+    await tester.pumpAndSettle();
+    expect(selected, [AttachmentMenuAction.task]);
+  });
+
+  testWidgets('hides Create a task otherwise', (tester) async {
+    await _openMenu(tester, _enabled);
+    expect(find.text('Create a task'), findsNothing);
   });
 }

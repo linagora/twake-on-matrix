@@ -2,6 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:json_annotation/json_annotation.dart'
     show CheckedFromJsonException;
 import 'package:matrix/matrix.dart' show Logs;
+import 'package:twake_chat/domain/tasks/entities/task_destination.dart';
+import 'package:twake_chat/domain/tasks/entities/created_task.dart';
+import 'package:twake_chat/data/tasks/models/task_destination_model.dart';
+import 'package:twake_chat/data/tasks/models/created_task_model.dart';
 import 'package:twake_chat/data/tasks/models/task_board_model.dart';
 import 'package:twake_chat/domain/tasks/entities/task_board.dart';
 import 'package:twake_chat/domain/tasks/exceptions/tasks_exception.dart';
@@ -26,34 +30,84 @@ class TasksSourceImpl implements TasksSource {
   @override
   Future<TaskBoard> readBoard(String boardId) async {
     final board = await _send('GET', ['boards', boardId]);
-    try {
-      return TaskBoardModel.fromJson(board).toEntity();
-    } on CheckedFromJsonException {
-      Logs().w('TasksSourceImpl::readBoard: unexpected board');
-      throw const TasksRequestFailed();
-    }
+    return _read(board, TaskBoardModel.fromJson).toEntity();
   }
 
-  Future<Map<String, dynamic>> _send(String method, List<String> path) async {
-    final tasksUrl = _tasksUrl;
-    if (tasksUrl == null) throw const TasksRequestFailed();
+  @override
+  Future<List<TaskDestination>> listDestinations() async {
+    final boards = await _send('GET', ['boards']);
+    return [
+      for (final board in _read(boards, TaskDestinationsModel.fromJson).boards)
+        board.toEntity(),
+    ];
+  }
+
+  @override
+  Future<CreatedTask> createTask({
+    required String boardId,
+    required String title,
+    String? sectionId,
+  }) async {
+    final answer = await _send(
+      'POST',
+      ['boards', boardId, 'tasks'],
+      body: {'title': title, 'sectionId': sectionId},
+    );
+    final task = _read(answer, CreatedTaskModel.fromJson);
+    return CreatedTask(
+      id: task.id,
+      boardId: boardId,
+      title: task.title,
+      url: _origin.replace(
+        pathSegments: ['boards', boardId],
+        queryParameters: {'task': task.key},
+      ),
+    );
+  }
+
+  @override
+  Future<void> describeTask(CreatedTask task, String markdown) => _send(
+    'PUT',
+    ['boards', task.boardId, 'tasks', task.id, 'description'],
+    body: {'markdown': markdown, 'version': _firstVersion},
+  );
+
+  static const _firstVersion = 0;
+
+  Uri get _origin => _tasksUrl ?? (throw const TasksRequestFailed());
+
+  T _read<T>(Object? answer, T Function(Map<String, dynamic> json) parse) {
+    try {
+      if (answer is Map<String, dynamic>) return parse(answer);
+    } on CheckedFromJsonException {
+      Logs().w('TasksSourceImpl::_read: unexpected $T');
+    }
+    throw const TasksRequestFailed();
+  }
+
+  Future<Object?> _send(
+    String method,
+    List<String> path, {
+    Map<String, Object?>? body,
+  }) async {
+    final url = _origin.replace(pathSegments: ['api', ...path]);
     final token = await _obtainToken();
     try {
       final response = await _dio.requestUri<Object?>(
-        tasksUrl.replace(pathSegments: ['api', ...path]),
+        url,
+        data: body,
         options: Options(
           method: method,
           headers: {'Authorization': 'Bearer $token'},
           followRedirects: false,
         ),
       );
-      final data = response.data;
-      if (data is Map<String, dynamic>) return data;
-      throw const TasksRequestFailed();
+      return response.data;
     } on DioException catch (e) {
       final status = e.response?.statusCode;
       Logs().w('TasksSourceImpl::_send: ${e.type.name}, status $status');
       if (status == 401) _forgetToken();
+      if (status == 403 || status == 404) throw const TasksAccessDenied();
       throw const TasksRequestFailed();
     }
   }

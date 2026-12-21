@@ -1462,3 +1462,23 @@ that choice:
 - The cards of a board share one read. A card shown again after a minute reads
   the board again, and keeps the known one meanwhile.
 - Changing a task from its card (D932 of the web) is out of scope.
+
+## D68. A task is created from a message or from the « + » menu (proposed by Johann, 2026-12-21; follows Twake Space Chat D837, D903 and D931)
+
+- « Create a task » is in the menu of every sent, readable message, own or
+  others', thread replies included, and in the « + » menu of the composer. It
+  shows only when the homeserver gives the address of Tasks and Twake SSO.
+- The title is the first line of the message, cut at 100 characters. The
+  description quotes the whole message, then gives its author, its room and its
+  link. Without text, the title is the name of the attachment.
+- The web opens the form of Tasks. Mobile has its own form on the regular API
+  of Tasks: title, board, section, description. The Inbox and its first
+  « unstarted » section are preselected. Boards the user cannot write to are not
+  listed. Due date and assignee are set in Tasks.
+- Closing the form creates nothing. After a failure the form keeps its values.
+- Without a Twake session the form says so and offers « Connect »: only that
+  button opens the sign-in.
+- A task whose description could not be saved exists already: the app says so
+  and offers « Open task », and never creates it a second time.
+- From the composer, the title and the link of the task are sent to the room,
+  or to the open thread. From a message, nothing is sent.

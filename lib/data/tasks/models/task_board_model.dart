@@ -22,7 +22,11 @@ class TaskBoardModel {
     id: id,
     sections: [
       for (final section in sections)
-        TaskSection(id: section.id, name: section.name),
+        TaskSection(
+          id: section.id,
+          name: section.name,
+          isUnstarted: section.category == 'unstarted',
+        ),
     ],
     tasksByKey: {for (final task in tasks) task.key: task.toEntity()},
   );
@@ -30,13 +34,14 @@ class TaskBoardModel {
 
 @JsonSerializable(checked: true, createToJson: false)
 class TaskSectionModel {
-  const TaskSectionModel({required this.id, required this.name});
+  const TaskSectionModel({required this.id, required this.name, this.category});
 
   factory TaskSectionModel.fromJson(Map<String, dynamic> json) =>
       _$TaskSectionModelFromJson(json);
 
   final String id;
   final String name;
+  final String? category;
 }
 
 @JsonSerializable(checked: true, createToJson: false)

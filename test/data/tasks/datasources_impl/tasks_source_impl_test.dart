@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/tasks/datasources_impl/tasks_source_impl.dart';
+import 'package:twake_chat/domain/tasks/entities/created_task.dart';
 import 'package:twake_chat/domain/tasks/exceptions/tasks_exception.dart';
 
 import '../../drive/support/fake_http_adapter.dart';
@@ -105,7 +106,7 @@ void main() {
 
         await expectLater(
           source(url: tasksUrl).readBoard('b1'),
-          throwsA(isA<TasksRequestFailed>()),
+          throwsA(isA<TasksException>()),
         );
         expect(tokensForgotten, forgotten);
       },
@@ -120,4 +121,59 @@ void main() {
       throwsA(isA<TasksRequestFailed>()),
     );
   });
+
+  test('offers no task to a board that is read-only or archived', () async {
+    answer = () => jsonResponse({
+      'boards': [
+        {'id': 'b1', 'name': 'Inbox', 'role': 'admin', 'inbox': true},
+        {'id': 'b2', 'name': 'Read', 'role': 'viewer', 'archived': false},
+        {'id': 'b3', 'name': 'Old', 'role': 'editor', 'archived': true},
+      ],
+    });
+    final boards = await source(url: tasksUrl).listDestinations();
+    expect(boards.map((board) => (board.name, board.acceptsTasks)), [
+      ('Inbox', true),
+      ('Read', false),
+      ('Old', false),
+    ]);
+    expect(boards.first.isInbox, isTrue);
+  });
+
+  test('creates a task and gives its link on the Tasks origin', () async {
+    answer = () => jsonResponse({'id': 't9', 'key': 'DEMO-9', 'title': 'New'});
+    final task = await source(
+      url: tasksUrl,
+    ).createTask(boardId: 'b1', title: 'New', sectionId: 's1');
+
+    final request = adapter.requests.single;
+    expect(request.method, 'POST');
+    expect(request.uri.path, '/api/boards/b1/tasks');
+    expect(request.data, {'title': 'New', 'sectionId': 's1'});
+    expect(
+      task.url.toString(),
+      'https://tasks.example.com/boards/b1?task=DEMO-9',
+    );
+  });
+
+  test('writes the first version of a description', () async {
+    answer = () => jsonResponse({});
+    await source(url: tasksUrl).describeTask(
+      CreatedTask(id: 't9', boardId: 'b1', title: 'New', url: tasksUrl),
+      '> New',
+    );
+    final request = adapter.requests.single;
+    expect(request.method, 'PUT');
+    expect(request.uri.path, '/api/boards/b1/tasks/t9/description');
+    expect(request.data, {'markdown': '> New', 'version': 0});
+  });
+
+  for (final status in [403, 404]) {
+    test('answer $status refuses the access', () async {
+      answer = () => jsonResponse({}, status);
+      await expectLater(
+        source(url: tasksUrl).createTask(boardId: 'b1', title: 'New'),
+        throwsA(isA<TasksAccessDenied>()),
+      );
+    });
+  }
 }
