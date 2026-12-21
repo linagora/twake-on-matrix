@@ -45,6 +45,32 @@ class _FixedRandom implements Random {
   bool nextBool() => false;
 }
 
+class _SpiedSyncs implements CachedStreamController<SyncUpdate> {
+  final controller = StreamController<SyncUpdate>.broadcast();
+
+  @override
+  Stream<SyncUpdate> get stream => controller.stream;
+
+  @override
+  SyncUpdate? get value => null;
+
+  @override
+  Object? get lastError => null;
+
+  @override
+  bool get isClosed => controller.isClosed;
+
+  @override
+  void add(SyncUpdate value) => controller.add(value);
+
+  @override
+  void addError(Object error, [StackTrace? stackTrace]) =>
+      controller.addError(error, stackTrace);
+
+  @override
+  Future close() => controller.close();
+}
+
 @GenerateNiceMocks([MockSpec<Client>(), MockSpec<DatabaseApi>()])
 void main() {
   late MockClient client;
@@ -644,6 +670,37 @@ void main() {
 
         expect(emissions.last, ['!known:t']);
       });
+    });
+
+    test('ignores a sync without account data or room changes', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        final lazy = rooms.firstWhere((room) => room.id == '!lazy:t');
+        setMember(lazy, 'leave');
+
+        onSync.add(SyncUpdate(nextBatch: '2'));
+        async.elapse(const Duration(seconds: 5));
+        expect(emissions.last, ['!known:t', '!lazy:t']);
+
+        sendSync();
+        async.elapse(const Duration(seconds: 5));
+        expect(emissions.last, ['!known:t']);
+      });
+    });
+
+    test('stops listening to syncs once cancelled', () async {
+      final syncs = _SpiedSyncs();
+      when(client.onSync).thenReturn(syncs);
+      lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+      final subscription = watch().listen((_) {});
+      await pumpEventQueue();
+      expect(syncs.controller.hasListener, isTrue);
+
+      await subscription.cancel();
+      await pumpEventQueue();
+
+      expect(syncs.controller.hasListener, isFalse);
     });
 
     void addLazyRooms(int count) {
