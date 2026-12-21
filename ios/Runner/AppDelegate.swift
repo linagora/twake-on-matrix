@@ -216,16 +216,17 @@ enum KeyboardImagePaste {
         return (0..<Int(count)).map { methods[$0] }.first { method_getName($0) == selector }
     }
 
-    private static func pastableType(for input: AnyObject) -> (mimeType: String, pasteboardType: String?)? {
-        let pasteboard = UIPasteboard.general
-        guard pasteboard.hasImages,
-              let accepted = objc_getAssociatedObject(input, &acceptedTypesKey) as? [String] else { return nil }
-        for type in pasteboard.types {
+    private static func pastableType(for input: AnyObject) -> (mimeType: String, pasteboardType: String)? {
+        guard let accepted = objc_getAssociatedObject(input, &acceptedTypesKey) as? [String] else { return nil }
+        // UIPasteboard.hasImages and image ignore HEIC and WebP.
+        let types = UIPasteboard.general.types.filter { UTType($0)?.conforms(to: .image) == true }
+        for type in types {
             if let mimeType = UTType(type)?.preferredMIMEType, accepted.contains(mimeType) {
                 return (mimeType, type)
             }
         }
-        return accepted.contains("image/jpeg") ? ("image/jpeg", nil) : nil
+        guard accepted.contains("image/jpeg"), let type = types.first else { return nil }
+        return ("image/jpeg", type)
     }
 
     private static func commitImage(from input: AnyObject) {
@@ -234,9 +235,10 @@ enum KeyboardImagePaste {
               let client = (input.value(forKey: "textInputClient") as? NSNumber)?.intValue, client != 0 else {
             return
         }
-        let pasteboard = UIPasteboard.general
-        let data = pasteboardType.map { pasteboard.data(forPasteboardType: $0) }
-            ?? pasteboard.image?.jpegData(compressionQuality: 0.9)
+        var data = UIPasteboard.general.data(forPasteboardType: pasteboardType)
+        if UTType(pasteboardType)?.preferredMIMEType != mimeType {
+            data = data.flatMap(UIImage.init(data:))?.jpegData(compressionQuality: 0.9)
+        }
         // The channel is JSON: a file keeps the bytes of a large photo out of it.
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
