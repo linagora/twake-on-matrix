@@ -11,8 +11,6 @@ class LocalizationService {
 
   static ValueNotifier<Locale> currentLocale = ValueNotifier(defaultLocale);
 
-  static ValueNotifier<Locale?> sharedLocale = ValueNotifier(null);
-
   static const List<Locale> supportedLocales = <Locale>[
     Locale(LanguageCodeConstants.english),
     Locale(LanguageCodeConstants.vietnamese),
@@ -53,33 +51,28 @@ class LocalizationService {
 
   static Future<void> initializeLanguage(
     BuildContext context, {
-    String? serverLanguage,
+    String? sharedLanguage,
   }) async {
     final locale = await resolveInitialLocale(
       context,
-      serverLanguage: serverLanguage,
+      sharedLanguage: sharedLanguage,
     );
     await applyLocale(locale);
   }
 
-  /// The locale [initializeLanguage] applies, without applying it: the server
-  /// language, else the stored one, else the device one, else English.
   static Future<Locale> resolveInitialLocale(
     BuildContext context, {
-    String? serverLanguage,
+    String? sharedLanguage,
   }) async {
-    final langCode = await _initialLanguageCode(context, serverLanguage);
+    final langCode = await _initialLanguageCode(context, sharedLanguage);
     Logs().d('LocalizationService::resolveInitialLocale():langCode: $langCode');
     return getLocaleFromLanguage(langCode: langCode, context: context);
   }
 
   static Future<String> _initialLanguageCode(
     BuildContext context,
-    String? serverLanguage,
+    String? sharedLanguage,
   ) async {
-    final sharedLocale = supportedLocaleOf(serverLanguage);
-    if (sharedLocale != null) return sharedLocale.languageCode;
-
     final storedLanguage = await getIt
         .get<LanguageCacheManager>()
         .getStoredLanguage();
@@ -87,6 +80,9 @@ class LocalizationService {
         _isLanguageSupported(storedLanguage.languageCode)) {
       return storedLanguage.languageCode;
     }
+
+    final sharedLocale = supportedLocaleOf(sharedLanguage);
+    if (sharedLocale != null) return sharedLocale.languageCode;
 
     final deviceLanguage = View.of(context).platformDispatcher.locale;
     if (_isLanguageSupported(deviceLanguage.languageCode)) {

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/domain/localizations/usecases/save_language_usecase.provider.dart';
-import 'package:twake_chat/pages/settings_dashboard/common_settings_link.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_app_language/settings_app_language_view.dart';
 
 class SettingsAppLanguage extends ConsumerStatefulWidget {
@@ -30,13 +29,7 @@ class SettingsAppLanguageController extends ConsumerState<SettingsAppLanguage> {
   // TODO: [transitional] The current locale is still owned by LocalizationService.
   ValueNotifier<Locale> get currentLocale => LocalizationService.currentLocale;
 
-  // TODO: [transitional] TW-4067 Owned by LocalizationService, like currentLocale.
-  ValueNotifier<Locale?> get sharedLocale => LocalizationService.sharedLocale;
-
-  void openCommonSettings(String url) => openCommonSettingsLink(context, url);
-
   Future<void> changeLanguage(Locale selectedLocale) async {
-    if (sharedLocale.value != null) return;
     currentLocale.value = selectedLocale;
     try {
       await ref.read(saveLanguageUseCaseProvider).execute(selectedLocale);
@@ -44,11 +37,12 @@ class SettingsAppLanguageController extends ConsumerState<SettingsAppLanguage> {
       Logs().e('SettingsAppLanguageController::changeLanguage()', e, s);
       return;
     }
-    if (!mounted || sharedLocale.value != null) return;
+    if (!mounted) return;
     LocalizationService.applyLocale(selectedLocale);
   }
 
   @override
-  Widget build(BuildContext context) =>
-      SettingsAppLanguageView(controller: this);
+  Widget build(BuildContext context) {
+    return SettingsAppLanguageView(controller: this);
+  }
 }

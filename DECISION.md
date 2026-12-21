@@ -1413,22 +1413,27 @@ plain away.
   no « Call declined ».
 - Joining a call someone is already in sends nothing, rung or not.
 
-## D65. The language of the Common Settings wins (proposed by Johann, 2026-12-17; follows Twake Space Chat D67)
+## D65. For the app language, the last change wins (decided by Clément, 2026-12-21; differs from Twake Space Chat D67)
 
-- When ToM returns a `language` in `user_info` that the app has (`fr-FR` is
-  French), the app shows it at every start, over the language picked on the
-  device.
-- The app cannot write the Common Settings: ToM has no route for it. The App
-  Language screen then says the language is set in the Common Settings, links
-  to them when the homeserver gives their address, and its languages cannot be
-  picked.
-- Without a language there (or one the app lacks), the language picked on the
-  device is used, as before. That choice is kept while the shared language
-  wins, and comes back once it is removed.
-- The shared language is kept on the device for each account, so a start while
-  ToM is unreachable keeps it, and it is read again when the app comes back to
-  the foreground. It is removed when the account logs out, and at a start when
-  the homeserver is known to have no ToM.
+- The language of the Common Settings (`language` of ToM's `user_info`,
+  `fr-FR` is French) is the default of the account.
+- A language picked in the app wins on that device, for every account and
+  across restarts, until a language changes in the Common Settings.
+- The app keeps the last language received for each account. A received one
+  that differs from it is a change: it is applied and the picked one is
+  dropped. The same one received again changes nothing. It is read at each
+  start and account switch, and when the app comes back to the foreground.
+- With none kept, the first one received is a change too: at a sign-in, and at
+  the first start after the update to this rule, where it is the language the
+  app already showed at each start.
+- A language removed there, or one the app lacks, is not applied: the picked
+  one stays, else the language of the phone.
+- While ToM is unreachable, the picked one stays, else the last received one.
+  The kept one is dropped when the account logs out, and at a start when the
+  homeserver is known to have no ToM.
+- The app never writes the Common Settings: ToM has no route for it.
+- Twake Space Chat D67 locks its picker while the Common Settings have a
+  language. Here the picker is never locked.
 
 ## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
 

@@ -1631,20 +1631,20 @@ class MatrixState extends ConsumerState<Matrix>
     if (userId == null) return;
     final lookup = ++_languageLookups;
     final languages = ref.read(languageCacheManagerProvider);
-    String? serverLanguage;
+    String? sharedLanguage;
     var known = false;
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId));
-      serverLanguage = result.language;
+      sharedLanguage = result.language;
       known = true;
     } catch (e, s) {
       Logs().wtf('Matrix::_getUserInfoWithActiveClient(): Error', e, s);
       known = _hasNoToM(newClient);
       if (!known) {
         try {
-          serverLanguage = await languages.getSharedLanguage(userId);
+          sharedLanguage = await languages.getSharedLanguage(userId);
         } catch (e, s) {
           Logs().e(
             'Matrix::_getUserInfoWithActiveClient(): Kept language',
@@ -1655,9 +1655,13 @@ class MatrixState extends ConsumerState<Matrix>
       }
     }
     if (!_isCurrent(token) || !_claimLanguageWrite(lookup)) return;
-    if (known) await _keepSharedLanguage(userId, serverLanguage);
-    if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
-    await _applyInitialLocale(token, lookup, serverLanguage: serverLanguage);
+    if (known) await _receiveSharedLanguage(userId, sharedLanguage, lookup);
+    await _applyInitialLocale(
+      newClient,
+      token,
+      lookup,
+      sharedLanguage: sharedLanguage,
+    );
   }
 
   int _languageLookups = 0;
@@ -1679,13 +1683,34 @@ class MatrixState extends ConsumerState<Matrix>
     return true;
   }
 
-  Future<void> _keepSharedLanguage(String userId, String? language) async {
+  Future<bool> _receiveSharedLanguage(
+    String userId,
+    String? language,
+    int lookup,
+  ) async {
+    final languages = ref.read(languageCacheManagerProvider);
+    final shared = LocalizationService.supportedLocaleOf(
+      language,
+    )?.languageCode;
+    try {
+      if (await languages.getSharedLanguage(userId) == shared) return false;
+      if (_languageWrittenBy != lookup) return false;
+      if (shared != null) await languages.removeLanguage();
+      if (_languageWrittenBy != lookup) return false;
+      await languages.persistSharedLanguage(userId, shared);
+    } catch (e, s) {
+      Logs().e('Matrix::_receiveSharedLanguage(): Error', e, s);
+    }
+    return true;
+  }
+
+  Future<void> _forgetSharedLanguage(String userId) async {
     try {
       await ref
           .read(languageCacheManagerProvider)
-          .persistSharedLanguage(userId, language);
+          .persistSharedLanguage(userId, null);
     } catch (e, s) {
-      Logs().e('Matrix::_keepSharedLanguage(): Error', e, s);
+      Logs().e('Matrix::_forgetSharedLanguage(): Error', e, s);
     }
   }
 
@@ -1693,47 +1718,41 @@ class MatrixState extends ConsumerState<Matrix>
     final userId = client.userID;
     if (userId == null || !_transportBelongsTo(client)) return;
     final lookup = ++_languageLookups;
-    bool stillApplies() =>
-        mounted && _languageWrittenBy == lookup && _stillApplies(client, null);
     try {
       final result = await ref
           .read(userInfoRepositoryProvider)
           .getUserInfo(Uri.encodeComponent(userId), refresh: true);
       if (!mounted ||
           !_stillApplies(client, null) ||
-          !_claimLanguageWrite(lookup)) {
+          !_claimLanguageWrite(lookup) ||
+          !await _receiveSharedLanguage(userId, result.language, lookup)) {
         return;
       }
-      await _keepSharedLanguage(userId, result.language);
-      final shared = LocalizationService.supportedLocaleOf(result.language);
-      if (!stillApplies() || shared == LocalizationService.sharedLocale.value) {
-        return;
-      }
-      final locale = await LocalizationService.resolveInitialLocale(
-        context,
-        serverLanguage: result.language,
+      await _applyInitialLocale(
+        client,
+        null,
+        lookup,
+        sharedLanguage: result.language,
       );
-      if (!stillApplies()) return;
-      LocalizationService.sharedLocale.value = shared;
-      await LocalizationService.applyLocale(locale);
     } catch (e, s) {
       Logs().w('Matrix::_refreshSharedLanguage(): Error', e, s);
     }
   }
 
   Future<void> _applyInitialLocale(
+    Client client,
     SwitchToken? token,
     int lookup, {
-    String? serverLanguage,
+    String? sharedLanguage,
   }) async {
+    bool stillApplies() =>
+        mounted && _languageWrittenBy == lookup && _stillApplies(client, token);
+    if (!stillApplies()) return;
     final locale = await LocalizationService.resolveInitialLocale(
       context,
-      serverLanguage: serverLanguage,
+      sharedLanguage: sharedLanguage,
     );
-    if (!_isCurrent(token) || _languageWrittenBy != lookup) return;
-    LocalizationService.sharedLocale.value =
-        LocalizationService.supportedLocaleOf(serverLanguage);
-    await LocalizationService.applyLocale(locale);
+    if (stillApplies()) await LocalizationService.applyLocale(locale);
   }
 
   final HomeserverCheckLog _homeserverCheckLog = HomeserverCheckLog();
@@ -1961,7 +1980,6 @@ class MatrixState extends ConsumerState<Matrix>
     waitForFirstSync = false;
     _lastLogoutStarted = true;
     _claimLanguageWrite(++_languageLookups);
-    LocalizationService.sharedLocale.value = null;
     publishShareTargets(loggedOut: loggedOut);
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
@@ -2035,7 +2053,7 @@ class MatrixState extends ConsumerState<Matrix>
         _contactOwners.remove(loggedOutClient.clientName) ??
         loggedOutClient.userID;
     if (owner == null) return;
-    await _keepSharedLanguage(owner, null);
+    await _forgetSharedLanguage(owner);
     try {
       await ref.read(contactSyncServiceProvider(owner)).clear();
     } catch (exception, stackTrace) {
