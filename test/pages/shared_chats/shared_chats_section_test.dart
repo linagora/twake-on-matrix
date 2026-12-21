@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -100,6 +102,28 @@ void _contentTests() {
       }
     },
   );
+
+  testWidgets('follows the list while the screen is open', (tester) async {
+    final updates = StreamController<List<SharedChat>>();
+    addTearDown(updates.close);
+    await _pump(tester, chats: () => updates.stream);
+
+    updates.add([sharedChatFixture(roomId: '!1', name: 'Team')]);
+    await tester.pumpAndSettle();
+    expect(find.text('Team'), findsOneWidget);
+
+    updates.add([
+      sharedChatFixture(roomId: '!1', name: 'Team'),
+      sharedChatFixture(roomId: '!2', name: 'Friends'),
+    ]);
+    await tester.pumpAndSettle();
+    expect(find.text('Friends'), findsOneWidget);
+    _expectReservedHeightFor(tester, 2);
+
+    updates.add(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Chats in common'), findsNothing);
+  });
 
   testWidgets('cuts a long name on one line', (tester) async {
     await _pump(tester, chats: () => _chatsNamed(['Very long name ' * 30]));
