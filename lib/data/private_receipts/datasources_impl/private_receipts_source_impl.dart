@@ -16,9 +16,7 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
   static const _content = PrivateReceiptsContent();
 
   @override
-  Stream<bool> watch() => _watch().distinct();
-
-  Stream<bool> _watch() async* {
+  Stream<bool> watch() async* {
     final client = _client;
     if (client == null) return;
     await client.accountDataLoading?.then((_) {}, onError: (_) {});
@@ -63,8 +61,11 @@ class PrivateReceiptsSourceImpl implements PrivateReceiptsSource {
     var echo = content;
     if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
       if (!enabled) return;
-      echo = await _stored(client) ?? content;
       seen = client.accountData[PrivateReceiptsContent.type];
+      echo = await _stored(client) ?? content;
+      if (!identical(client.accountData[PrivateReceiptsContent.type], seen)) {
+        return;
+      }
     }
     try {
       await client.handleSync(
