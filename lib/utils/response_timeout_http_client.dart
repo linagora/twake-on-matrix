@@ -18,6 +18,7 @@ class ResponseTimeoutHttpClient extends http.BaseClient {
     'invite',
     'join',
     'knock',
+    'messages',
   };
 
   static bool _mayBeSlow(Uri url) =>

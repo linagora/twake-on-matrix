@@ -59,6 +59,7 @@ void main() {
     '$api/rooms/!room/join',
     '$api/join/!room',
     '$api/knock/!room',
+    '$api/rooms/!room/messages?dir=b',
     'https://server/_matrix/media/v3/upload?filename=a.mp4',
     'https://server/_matrix/client/v1/media/download/remote/id',
   ]) {
