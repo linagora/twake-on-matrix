@@ -2,7 +2,6 @@
 // TODO: When changing from RawKeyboardListener to KeyboardListener, the keyboard up and down not working anymore. We will dive deeper into this issue later.
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:emojis/emoji.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -18,12 +17,11 @@ import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/mixins/paste_image_mixin.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
-import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
-import 'package:flutter/foundation.dart' show Uint8List, listEquals;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' as service;
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -488,11 +486,9 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
     return true;
   }
 
-  Future<void> _onContentInserted(
-    service.KeyboardInsertedContent content,
-  ) async {
-    final bytes = content.data ?? await _takeInsertedFile(content.uri);
-    if (bytes == null || !mounted) return;
+  void _onContentInserted(service.KeyboardInsertedContent content) {
+    final bytes = content.data;
+    if (bytes == null) return;
     widget.onPasteImages?.call([
       MatrixFile.fromMimeType(
         bytes: bytes,
@@ -500,22 +496,6 @@ class _InputBarState extends State<InputBar> with PasteImageMixin {
         mimeType: content.mimeType,
       ),
     ]);
-  }
-
-  Future<Uint8List?> _takeInsertedFile(String uri) async {
-    if (!PlatformInfos.isIOS || !uri.startsWith('file://')) return null;
-    try {
-      final file = File.fromUri(Uri.parse(uri));
-      final bytes = await file.readAsBytes();
-      await file.delete();
-      return bytes;
-    } catch (e, s) {
-      Logs().e('InputBar::_takeInsertedFile(): $e', e, s);
-      if (mounted) {
-        TwakeSnackBar.show(context, L10n.of(context)!.pasteImageFailed);
-      }
-      return null;
-    }
   }
 
   // An open box, even empty, makes flutter_typeahead move focus to it on Arrow Up.
