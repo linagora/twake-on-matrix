@@ -1,4 +1,6 @@
+import 'package:twake_chat/domain/tasks/policy/task_link_policy.dart';
 import 'package:twake_chat/pages/chat/events/formatted_text_widget.dart';
+import 'package:twake_chat/pages/tasks/widgets/task_cards.dart';
 import 'package:twake_chat/presentation/mixins/linkify_mixin.dart';
 import 'package:twake_chat/presentation/widget_keys/link_preview_keys.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
@@ -17,6 +19,7 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
   final double fontSize;
   final TextStyle? linkStyle;
   final TextStyle? richTextStyle;
+  final bool canTapTaskCards;
 
   const TwakeLinkPreview({
     super.key,
@@ -26,7 +29,10 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
     required this.fontSize,
     this.linkStyle,
     this.richTextStyle,
+    this.canTapTaskCards = true,
   });
+
+  static const _taskLinks = TaskLinkPolicy();
 
   static ValueKey<String> get twakeLinkViewKey =>
       LinkPreviewKeys.twakeLinkView.valueKey;
@@ -37,11 +43,12 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
   @override
   Widget build(BuildContext context) {
     // A preview would send the link to the homeserver in clear.
-    final previewLink = event.room.encrypted
+    final firstLink = event.room.encrypted
         ? null
         : localizedBody.getFirstValidUrl();
+    final previewLink = _taskLinks.hasTaskShape(firstLink) ? null : firstLink;
     final linkTap = linkTapHandlers(context);
-    return TwakeLinkView(
+    final message = TwakeLinkView(
       key: twakeLinkViewKey,
       firstValidUrl: previewLink,
       body: event.formattedText.isNotEmpty || event.isRoomMention
@@ -80,6 +87,18 @@ class TwakeLinkPreview extends StatelessWidget with LinkifyMixin {
         ownMessage: ownMessage,
         previewLink: previewLink,
       ),
+    );
+    if (!_taskLinks.mentionsTask(localizedBody)) return message;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        message,
+        AbsorbPointer(
+          absorbing: !canTapTaskCards,
+          child: TaskCards(text: localizedBody),
+        ),
+      ],
     );
   }
 }

@@ -33,8 +33,8 @@ void main() {
     );
   });
 
-  Event linkEvent({bool encrypted = false}) => Event(
-    content: {'body': 'see $link', 'msgtype': MessageTypes.Text},
+  Event linkEvent({bool encrypted = false, String url = link}) => Event(
+    content: {'body': 'see $url', 'msgtype': MessageTypes.Text},
     type: EventTypes.Message,
     eventId: r'$link',
     senderId: '@alice:example.com',
@@ -104,6 +104,17 @@ void main() {
       await pumpItem(tester, event: linkEvent(encrypted: true));
 
       expect(find.text(link), findsNWidgets(2));
+      expect(repository.calls, isEmpty);
+    });
+
+    testWidgets('never asks the server for a preview of a task link', (
+      tester,
+    ) async {
+      const task = 'https://tasks.example.com/boards/b1?task=DEMO-1';
+
+      await pumpItem(tester, event: linkEvent(url: task));
+
+      expect(find.text(task), findsNWidgets(2));
       expect(repository.calls, isEmpty);
     });
   });

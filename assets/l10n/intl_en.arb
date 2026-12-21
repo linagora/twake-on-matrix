@@ -3311,6 +3311,23 @@
     "type": "text",
     "placeholders": {}
   },
+  "openTask": "Open task",
+  "@openTask": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskCompleted": "Completed",
+  "@taskCompleted": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskDue": "Due {date}",
+  "@taskDue": {
+    "type": "text",
+    "placeholders": {
+      "date": {}
+    }
+  },
   "thread": "Thread",
   "@thread": {
     "type": "text",

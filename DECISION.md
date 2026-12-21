@@ -1444,3 +1444,21 @@ that choice:
 - When the presence of a contact cannot be read, for example because the server
   hides it, the header of the direct chat shows no second line. It said
   "Offline" before, which the app did not know.
+
+## D67. A link to a Twake Tasks task shows a card under its message (proposed by Johann, 2026-12-21; follows Twake Space Chat D923 and D932)
+
+- A message with a link `<Tasks>/boards/<board>?task=<key>` shows, under it, a
+  read-only card: key, title, section, « Completed » when done, assignees, due
+  date, and « Open task ». Three cards at most per message, each task once.
+- `<Tasks>` is `app.twake.chat.twake_tasks_url` of the homeserver well-known,
+  https only. Without it nothing changes. Only a link on that exact origin
+  counts, and the token of Tasks goes to that origin alone.
+- The reader's own Twake SSO session reads the task on the regular API of
+  Tasks, with a token exchanged for the audience `twaketasks`. No access, no
+  session, offline or any error: no card and never a sign-in.
+- Encrypted rooms too: the homeserver sees nothing. A link with the shape of a
+  task link is never sent to `/preview_url`, whatever its host, because the
+  address of Tasks may not be known yet when a message shows.
+- The cards of a board share one read. A card shown again after a minute reads
+  the board again, and keeps the known one meanwhile.
+- Changing a task from its card (D932 of the web) is out of scope.
