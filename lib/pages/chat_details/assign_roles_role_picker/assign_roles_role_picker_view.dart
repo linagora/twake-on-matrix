@@ -182,7 +182,6 @@ class AssignRolesRolePickerView extends StatelessWidget {
       dividerPadding: isDialog
           ? const EdgeInsets.symmetric(horizontal: 16)
           : null,
-      enableExpand: false,
       isExpanded:
           isSelected == controller.widget.rolePickerType.assignRoles[index],
       parentWidget: Row(
