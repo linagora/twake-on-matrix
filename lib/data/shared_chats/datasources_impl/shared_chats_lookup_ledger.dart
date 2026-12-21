@@ -95,7 +95,7 @@ final class SharedChatsLookupLedger {
     timer = Timer(delay, () {
       _timers.remove(timer);
       onDue();
-      if (!_retryDue.isClosed) _retryDue.add(null);
+      _retryDue.add(null);
     });
     _timers.add(timer);
   }
