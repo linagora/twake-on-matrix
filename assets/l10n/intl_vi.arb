@@ -2160,7 +2160,7 @@
     }
   },
   "linagoraContactsCount": "Danh bạ Linagora ({count})",
-  "hasInvitedYouToAChat": " đã mời bạn trò chuyện. Chấp nhận hay từ chối và xóa cuộc trò chuyện?",
+  "hasInvitedYouToAChat": "đã mời bạn trò chuyện. Chấp nhận hay từ chối và xóa cuộc trò chuyện?",
   "declineTheInvitation": "Từ chối lời mời?",
   "doYouReallyWantToDeclineThisInvitation": "Bạn có thực sự muốn từ chối lời mời này và xóa cuộc trò chuyện không? Bạn sẽ không thể hoàn tác hành động này.",
   "pinThisChat": "Ghim cuộc trò chuyện này",
@@ -2683,6 +2683,2176 @@
   "chatBackupSetUpDescription": "Khóa khôi phục của bạn đã được lưu. Bạn có thể dùng nó để khôi phục tin nhắn mã hóa trên bất kỳ thiết bị nào.",
   "messageCannotBeResent": "Không thể gửi lại tin nhắn này vì dữ liệu không khả dụng",
   "@messageCannotBeResent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deviceIdentityRenewTitle": "Vui lòng đăng nhập lại",
+  "deviceIdentityRenewMessage": "Đăng nhập lại để giữ cho tin nhắn của bạn được bảo mật.",
+  "editDisplayNameForSession": "Chỉnh sửa tên hiển thị cho phiên này",
+  "@editDisplayNameForSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterNewDisplayName": "Nhập tên hiển thị mới.",
+  "@enterNewDisplayName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startVerification": "Bắt đầu xác minh",
+  "@startVerification": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "syncDeviceWithCurrentSession": "Đồng bộ hóa thiết bị này với phiên làm việc hiện tại của bạn",
+  "@syncDeviceWithCurrentSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "signOutAndRemoveSession": "Đăng xuất và xóa phiên này vĩnh viễn",
+  "@signOutAndRemoveSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startedACallIn": "{senderName} đã bắt đầu cuộc gọi trong {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotSaveChangesTryLater": "Không thể lưu các thay đổi. Vui lòng thử lại sau.",
+  "@couldNotSaveChangesTryLater": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "doNotDisturb": "Đừng làm phiền",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "serverNotResponding": "Máy chủ không phản hồi. Vui lòng thử lại sau.",
+  "@serverNotResponding": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountDeactivated": "Tài khoản này đã bị vô hiệu hóa.",
+  "@accountDeactivated": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeDeviceConfirmationTitle": "Xóa thiết bị này?",
+  "@removeDeviceConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeDeviceConfirmationDescription": "Phiên này sẽ bị đăng xuất và không còn nhận được tin nhắn được mã hóa.",
+  "@removeDeviceConfirmationDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAllOtherDevicesConfirmationTitle": "Xóa tất cả thiết bị khác?",
+  "@removeAllOtherDevicesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAllOtherDevicesConfirmationDescription": "Tất cả phiên khác sẽ bị đăng xuất và không còn nhận được tin nhắn được mã hóa.",
+  "@removeAllOtherDevicesConfirmationDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recoveryKeyWarningMessage": "Bất kỳ ai có khóa này đều có thể đọc toàn bộ tin nhắn được mã hóa của bạn. Hãy giữ khóa an toàn và không chia sẻ cho ai.",
+  "recoveryKeyCopiedToClipboard": "Đã sao chép khóa khôi phục vào bộ nhớ tạm",
+  "seenBy": "Đã xem bởi",
+  "nobodyHasSeenThisMessage": "Chưa ai xem tin nhắn này",
+  "seenByLastSeen": "Xem lần cuối {time}",
+  "@seenByLastSeen": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "newFeed": "Bảng tin mới",
+  "enterFeedName": "Nhập tên bảng tin",
+  "feedNotSupportedByHomeserver": "Máy chủ này chưa hỗ trợ bảng tin. Hãy liên hệ quản trị viên của bạn.",
+  "setProfileAvatar": "Đặt ảnh đại diện",
+  "reportChatDesc": "Cuộc trò chuyện này gặp vấn đề gì?",
+  "reportConfirmTitle": "Gửi báo cáo này?",
+  "reportConfirmMessage": "Lý do: {reason}",
+  "@reportConfirmMessage": {
+    "type": "text",
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "reportChat": "Báo cáo cuộc trò chuyện",
+  "reportUser": "Báo cáo người dùng",
+  "reportUserDesc": "Người dùng này gặp vấn đề gì?",
+  "reportNotSupported": "Máy chủ của bạn chưa hỗ trợ báo cáo này",
+  "forwardedMessage": "Tin nhắn được chuyển tiếp",
+  "failedToStartVideoCall": "Không thể bắt đầu cuộc gọi",
+  "@failedToStartVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deviceHasNoEncryptionKeys": "Không thể xác minh thiết bị này vì thiết bị không có khóa mã hóa.",
+  "makeChatPublic": "Đặt cuộc trò chuyện ở chế độ công khai",
+  "makeChatPublicDescription": "Mọi người có thể tìm thấy cuộc trò chuyện này khi tìm kiếm và tham gia mà không cần lời mời",
+  "encryptionUnavailableForPublicChat": "Để bật mã hóa, hãy tắt “Đặt cuộc trò chuyện ở chế độ công khai” trước.",
+  "publicUnavailableForEncryptedChat": "Cuộc trò chuyện được mã hóa không thể công khai. Hãy tắt mã hóa để đặt ở chế độ công khai",
+  "reactionSemanticLabel": "{reaction}, {count, plural, =1{1 biểu cảm} other{{count} biểu cảm}}",
+  "@reactionSemanticLabel": {
+    "type": "text",
+    "placeholders": {
+      "reaction": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customEmoji": "Emoji tùy chỉnh",
+  "@customEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showAllReactions": "Hiển thị tất cả biểu cảm",
+  "@showAllReactions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomAccessTitle": "Ai có thể tham gia",
+  "roomAccessInvite": "Chỉ khi được mời",
+  "roomAccessKnock": "Theo yêu cầu",
+  "roomAccessPublic": "Công khai",
+  "roomAccessHelp": "Công khai: nhóm mở cho tất cả mọi người. Theo yêu cầu: mọi người có thể xin tham gia và quản trị viên phải duyệt từng yêu cầu.",
+  "roomAccessEncrypted": "Phòng được mã hóa không thể công khai hoặc được liệt kê.",
+  "roomAccessPublicPage": "Trang web công khai đang bật: phòng vẫn ở chế độ công khai và được liệt kê.",
+  "roomAccessRestricted": "Thành viên của không gian có thể tham gia. Bạn không thể thay đổi điều này tại đây.",
+  "roomAccessListed": "Trong danh bạ",
+  "roomAccessListedHelp": "Bất kỳ ai cũng có thể tìm thấy phòng này trong danh bạ công khai.",
+  "roomAccessForbidden": "Máy chủ đã từ chối thay đổi này.",
+  "encryptionUnavailableInPublicRoom": "Phòng công khai không thể được mã hóa.",
+  "browsePublicGroups": "Duyệt nhóm công khai",
+  "@browsePublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroups": "Nhóm công khai",
+  "@publicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchPublicGroups": "Tìm kiếm nhóm công khai",
+  "@searchPublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupToJoin": "Không có nhóm công khai nào để tham gia",
+  "@noPublicGroupToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinPublicGroupMembers": "{count, plural, =1{Tham gia · 1 thành viên} other{Tham gia · {count} thành viên}}",
+  "@joinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "publicGroupRequestSentMembers": "{count, plural, =1{Đã gửi yêu cầu · 1 thành viên} other{Đã gửi yêu cầu · {count} thành viên}}",
+  "@publicGroupRequestSentMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "askToJoinPublicGroupMembers": "{count, plural, =1{Xin tham gia · 1 thành viên} other{Xin tham gia · {count} thành viên}}",
+  "@askToJoinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "joinRequestSentAdminMustApprove": "Đã gửi yêu cầu: quản trị viên cần phê duyệt.",
+  "@joinRequestSentAdminMustApprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupRequestFailed": "Không thể gửi yêu cầu của bạn.",
+  "@publicGroupRequestFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupMatchesSearch": "Không có nhóm công khai nào khớp với tìm kiếm của bạn.",
+  "@noPublicGroupMatchesSearch": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindBroadcast": "Bảng tin",
+  "@roomKindBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPublic": "Nhóm công khai",
+  "@roomKindPublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsLoading": "Đang tải các kênh",
+  "@spaceChannelsLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsEmpty": "Chưa có gì ở đây.",
+  "@spaceChannelsEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindSpace": "Không gian",
+  "@roomKindSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPeople": "Nhóm",
+  "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Phòng thoại",
+  "@roomKindVoice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupJoinFailed": "Không thể tham gia nhóm này.",
+  "@publicGroupJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupsLoadFailed": "Không thể tải các nhóm công khai.",
+  "@publicGroupsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListBroadcasts": "Phát sóng",
+  "@roomListBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListDirects": "Trực tiếp",
+  "@roomListDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListSpaces": "Không gian",
+  "@roomListSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFavourites": "Yêu thích",
+  "@roomListFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListEmptyView": "Không có gì ở đây.",
+  "@roomListEmptyView": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFilters": "Hiển thị",
+  "@roomListFilters": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "hideRoomsOf": "Ẩn các phòng của {name}",
+  "@hideRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "showRoomsOf": "Hiển thị các phòng của {name}",
+  "@showRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "spaceRoomCount": "{count, plural, =1{1 phòng} other{{count} phòng}}",
+  "@spaceRoomCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceUnreadCount": "{count, plural, =1{1 chưa đọc} other{{count} chưa đọc}}",
+  "@spaceUnreadCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceAddRoom": "Tạo trong không gian",
+  "@spaceAddRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinWithMembers": "{count, plural, =1{Tham gia · 1 thành viên} other{Tham gia · {count} thành viên}}",
+  "@joinWithMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "folderEdit": "Chỉnh sửa thư mục",
+  "@folderEdit": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDelete": "Xóa thư mục",
+  "@folderDelete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteTitle": "Xóa thư mục này?",
+  "@folderDeleteTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteText": "Xóa thư mục sẽ không xóa các cuộc trò chuyện trong đó.",
+  "@folderDeleteText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleted": "Đã xóa thư mục",
+  "@folderDeleted": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderSaveFailed": "Không thể lưu thư mục. Vui lòng thử lại.",
+  "@folderSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePublic": "Không gian công khai",
+  "@spacePublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePrivate": "Không gian riêng tư",
+  "@spacePrivate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInvitePeople": "Mời mọi người",
+  "@spaceInvitePeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannels": "Các kênh của không gian",
+  "@spaceChannels": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceMemberCount": "{count, plural, =1{1 thành viên} other{{count} thành viên}}",
+  "@spaceMemberCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceShowInfo": "Hiển thị thông tin phòng",
+  "@spaceShowInfo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createInTheSpace": "Trong không gian",
+  "@createInTheSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createNameRequired": "Hãy đặt tên.",
+  "@createNameRequired": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createFailed": "Tạo không thành công.",
+  "createForbidden": "Bạn không được phép thực hiện việc này ở đây.",
+  "@createForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListUnread": "Chưa đọc",
+  "@roomListUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceNewGroup": "Cuộc trò chuyện nhóm mới",
+  "@spaceNewGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInfoTitle": "Thông tin không gian",
+  "@spaceInfoTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeave": "Rời không gian",
+  "@spaceLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeaveSubtitle": "Không gian và các cuộc trò chuyện của nó vẫn tồn tại sau khi bạn rời đi.",
+  "@spaceLeaveSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersTitle": "Thư mục",
+  "@foldersTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersIntro": "Tạo thư mục cho các nhóm cuộc trò chuyện khác nhau và chuyển đổi giữa chúng nhanh chóng.",
+  "@foldersIntro": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersRecommended": "Đề xuất",
+  "@foldersRecommended": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersYours": "Thư mục của bạn",
+  "@foldersYours": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNew": "Thư mục mới",
+  "@folderNew": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderName": "Tên thư mục",
+  "@folderName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTaken": "Đã tồn tại thư mục có tên này.",
+  "@folderTaken": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderEmoji": "Chọn một emoji",
+  "@folderEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderColor": "Màu thư mục",
+  "@folderColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNoColor": "Không có màu",
+  "@folderNoColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncluded": "Cuộc trò chuyện được bao gồm",
+  "@folderIncluded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncludedHelp": "Các cuộc trò chuyện mới và hiện có thuộc những loại này sẽ được thêm tự động.",
+  "@folderIncludedHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeDirect": "Tin nhắn trực tiếp",
+  "@folderTypeDirect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeGroup": "Nhóm",
+  "@folderTypeGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBroadcast": "Kênh",
+  "@folderTypeBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBot": "Bot",
+  "@folderTypeBot": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleUnread": "Cuộc trò chuyện có tin nhắn chưa đọc",
+  "@folderRuleUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleBroadcasts": "Bảng tin và kênh mà chỉ người điều hành đăng bài",
+  "@folderRuleBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleDirects": "Cuộc trò chuyện với một người",
+  "@folderRuleDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleSpaces": "Không gian và các cuộc trò chuyện bên trong",
+  "@folderRuleSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleFavourites": "Cuộc trò chuyện được đánh dấu yêu thích",
+  "@folderRuleFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceJoinFailed": "Không thể tham gia.",
+  "@spaceJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsFailed": "Không thể đọc các kênh.",
+  "@spaceChannelsFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsRetry": "Thử lại",
+  "@spaceChannelsRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterSpaceName": "Nhập tên không gian",
+  "@enterSpaceName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFromUnsupportedApp": "Cuộc gọi từ ứng dụng mà Twake Chat không hỗ trợ",
+  "@callFromUnsupportedApp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedAt": "Cuộc họp bắt đầu lúc {time}",
+  "@callStartedAt": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "publicGroupUnavailable": "Nhóm này không khả dụng.",
+  "@publicGroupUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "tryToJoin": "Thử tham gia",
+  "@tryToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openInBrowser": "Mở trong trình duyệt",
+  "@openInBrowser": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thread": "Luồng",
+  "@thread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startThread": "Bắt đầu một luồng",
+  "@startThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyInThread": "Trả lời trong luồng",
+  "@replyInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMessagesCount": "{n, plural, =1{1 tin nhắn} other{{n} tin nhắn}}",
+  "@threadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "threadCommentsCount": "{n, plural, =1{1 bình luận} other{{n} bình luận}}",
+  "@threadCommentsCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "threadUnreadMessagesCount": "{n, plural, =1{1 tin nhắn chưa đọc} other{{n} tin nhắn chưa đọc}}",
+  "@threadUnreadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "newRepliesInThread": "Có phản hồi mới trong luồng",
+  "@newRepliesInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openThread": "Mở",
+  "@openThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "ageSecondsAgo": "{n, plural, =1{1 giây trước} other{{n} giây trước}}",
+  "@ageSecondsAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageMinutesAgo": "{n, plural, =1{1 phút trước} other{{n} phút trước}}",
+  "@ageMinutesAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageHoursAgo": "{n, plural, =1{1 giờ trước} other{{n} giờ trước}}",
+  "@ageHoursAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageDaysAgo": "{n, plural, =1{1 ngày trước} other{{n} ngày trước}}",
+  "@ageDaysAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "publicGroupsYouCanJoin": "Các nhóm bạn có thể tham gia",
+  "@publicGroupsYouCanJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadFollow": "Theo dõi luồng",
+  "@threadFollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnfollow": "Bỏ theo dõi luồng",
+  "@threadUnfollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMute": "Tắt tiếng luồng",
+  "@threadMute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnmute": "Bật tiếng luồng",
+  "@threadUnmute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMarkResolved": "Đánh dấu là đã giải quyết",
+  "@threadMarkResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadReopen": "Mở lại luồng",
+  "@threadReopen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadResolved": "Đã giải quyết",
+  "@threadResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadChangeFailed": "Không thể thay đổi luồng.",
+  "@threadChangeFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activity": "Hoạt động",
+  "@activity": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentions": "Lượt nhắc đến",
+  "@activityMentions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReplies": "Phản hồi",
+  "@activityReplies": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMarkAllRead": "Đánh dấu tất cả đã đọc",
+  "@activityMarkAllRead": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityUnread": "Chưa đọc",
+  "@activityUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNoThreadFollowed": "Chưa theo dõi luồng nào.",
+  "@activityNoThreadFollowed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingToShow": "Không có gì để hiển thị.",
+  "@activityNothingToShow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySentMessage": "đã gửi một tin nhắn",
+  "@activitySentMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityRepliedInThread": "đã trả lời trong một luồng",
+  "@activityRepliedInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentionedYou": "đã nhắc đến bạn",
+  "@activityMentionedYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReacted": "đã bày tỏ {emoji} với tin nhắn của bạn",
+  "@activityReacted": {
+    "type": "text",
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "activityMentionsLoadFailed": "Không thể tải các lượt nhắc đến.",
+  "@activityMentionsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityTryAgain": "Thử lại",
+  "@activityTryAgain": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "addFromTwakeDrive": "Thêm từ Drive",
+  "@addFromTwakeDrive": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveCouldNotOpen": "Không thể mở Twake Drive",
+  "@driveCouldNotOpen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSignInFailed": "Không thể đăng nhập vào Twake Drive",
+  "@driveSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveChatAppMissing": "Twake Chat chưa được cài đặt trên Twake Drive của bạn. Hãy nhờ quản trị viên cài đặt.",
+  "@driveChatAppMissing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveDownloadFailed": "Không thể thêm một số tệp từ Twake Drive",
+  "@driveDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveShortcutsNotSent": "Bạn không thể đính kèm lối tắt. Hãy gửi liên kết thay thế.",
+  "@driveShortcutsNotSent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callConnecting": "Đang kết nối…",
+  "@callConnecting": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophone": "Micrô",
+  "@callMicrophone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophoneOff": "Micrô đã tắt",
+  "@callMicrophoneOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callCamera": "Camera",
+  "@callCamera": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callSpeaker": "Loa",
+  "@callSpeaker": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorCameraChange": "Không thể chuyển camera. Vui lòng thử lại.",
+  "@callErrorCameraChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLeave": "Rời cuộc gọi",
+  "@callLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callRetry": "Thử lại",
+  "@callRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleInIt": "{count, plural, =1{Đang có cuộc gọi, 1 người tham gia} other{Đang có cuộc gọi, {count} người tham gia}}",
+  "@callPeopleInIt": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callJoinPeople": "{count, plural, =1{Tham gia cuộc gọi (1 người)} other{Tham gia cuộc gọi ({count} người)}}",
+  "@callJoinPeople": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callStartsAudioOnly": "Cuộc gọi bắt đầu với micrô bật và camera tắt.",
+  "@callStartsAudioOnly": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoService": "Máy chủ này không cung cấp cuộc gọi.",
+  "@callErrorNoService": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoPermission": "Bạn không được phép tham gia cuộc gọi trong cuộc trò chuyện này.",
+  "@callErrorNoPermission": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorRoomNotFound": "Cuộc trò chuyện này chưa được tải.",
+  "@callErrorRoomNotFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorTokenFailed": "Máy chủ cuộc gọi đã từ chối cuộc gọi. Hãy thử lại sau giây lát.",
+  "@callErrorTokenFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMembershipFailed": "Không thể tham gia cuộc gọi. Hãy thử lại sau giây lát.",
+  "@callErrorMembershipFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorConnectionFailed": "Không thể kết nối tới máy chủ cuộc gọi.",
+  "@callErrorConnectionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMediaFailed": "Hãy cho phép truy cập micrô trong cài đặt ứng dụng, sau đó thử lại.",
+  "@callErrorMediaFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMicrophoneChange": "Không thể chuyển micrô. Vui lòng thử lại.",
+  "@callErrorMicrophoneChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "fileDownloadFailed": "Không thể tải tệp xuống. Tệp có thể không còn khả dụng.",
+  "@fileDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkCopied": "Đã sao chép liên kết",
+  "@linkCopied": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkToCopy": "Sao chép liên kết này: {link}",
+  "@linkToCopy": {
+    "type": "text",
+    "placeholders": {
+      "link": {}
+    }
+  },
+  "callErrorEncryptionTurnedOn": "Mã hóa hiện đã bật. Hãy tham gia lại cuộc gọi để mã hóa nó.",
+  "@callErrorEncryptionTurnedOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectAllImages": "Chọn tất cả hình ảnh",
+  "@selectAllImages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteAlbumConfirmationTitle": "{count, plural, =1{Xóa hình ảnh này?} other{Xóa {count} hình ảnh này?}}",
+  "@deleteAlbumConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteMessagesConfirmationTitle": "{count, plural, =1{Xóa tin nhắn này?} other{Xóa {count} tin nhắn này?}}",
+  "@deleteMessagesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cannotJoinRoomEveryoneLeft": "Mọi người đã rời cuộc trò chuyện này nên bạn không thể tham gia nữa. Lời mời đã bị xóa.",
+  "@cannotJoinRoomEveryoneLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDeclined": "Đã từ chối cuộc gọi",
+  "@callDeclined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCalling": "đang gọi cho bạn",
+  "@callIsCalling": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCallingIn": "đang gọi cho bạn trong {room}",
+  "@callIsCallingIn": {
+    "type": "text",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Trả lời",
+  "@callAnswer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDecline": "Từ chối",
+  "@callDecline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyToName": "Trả lời {name}",
+  "@replyToName": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scribe": "Scribe",
+  "@scribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeCorrect": "Sửa lỗi",
+  "@scribeCorrect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeImprove": "Cải thiện",
+  "@scribeImprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeMakeShorter": "Rút gọn",
+  "@scribeMakeShorter": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeExpand": "Mở rộng",
+  "@scribeExpand": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeAddEmojis": "Thêm emoji",
+  "@scribeAddEmojis": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeBulletPoints": "Gạch đầu dòng",
+  "@scribeBulletPoints": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTone": "Giọng điệu",
+  "@scribeTone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneProfessional": "Chuyên nghiệp",
+  "@scribeToneProfessional": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneCasual": "Thân mật",
+  "@scribeToneCasual": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTonePolite": "Lịch sự",
+  "@scribeTonePolite": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslate": "Dịch",
+  "@scribeTranslate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateFrench": "Tiếng Pháp",
+  "@scribeTranslateFrench": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateEnglish": "Tiếng Anh",
+  "@scribeTranslateEnglish": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateRussian": "Tiếng Nga",
+  "@scribeTranslateRussian": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateVietnamese": "Tiếng Việt",
+  "@scribeTranslateVietnamese": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSummarize": "Tóm tắt",
+  "@scribeSummarize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSentOutsideEncryptionTo": "Đã gửi đến {host}, bên ngoài mã hóa đầu cuối của cuộc trò chuyện này",
+  "@scribeSentOutsideEncryptionTo": {
+    "type": "text",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "scribeSentOutsideEncryption": "Đã gửi ra ngoài mã hóa",
+  "@scribeSentOutsideEncryption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRewriteFailed": "Không thể viết lại tin nhắn của bạn. Vui lòng thử lại.",
+  "@scribeRewriteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeOffline": "Không có kết nối. Tin nhắn của bạn chưa được viết lại.",
+  "@scribeOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTimedOut": "Scribe phản hồi quá lâu. Vui lòng thử lại.",
+  "@scribeTimedOut": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRateLimited": "Quá nhiều yêu cầu gửi đến Scribe. Hãy thử lại sau giây lát.",
+  "@scribeRateLimited": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSignInFailed": "Không thể đăng nhập vào nơi làm việc của bạn.",
+  "@scribeSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeNotOffered": "Scribe đang tắt trong cuộc trò chuyện này.",
+  "@scribeNotOffered": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingTitle": "Hỗ trợ viết (Scribe)",
+  "@scribeSettingTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOn": "Khi ai đó dùng Scribe để viết lại bản nháp, bản nháp đó sẽ được gửi đến dịch vụ AI của tổ chức bạn, bên ngoài mã hóa đầu cuối của cuộc trò chuyện này. Chỉ bản nháp được chọn mới được gửi.",
+  "@scribeSettingOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOff": "Scribe đang tắt. Các bản nháp của bạn vẫn được bảo vệ bằng mã hóa đầu cuối.",
+  "@scribeSettingOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingFailed": "Không thể thay đổi Scribe. Vui lòng thử lại.",
+  "@scribeSettingFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedTyped": "Tin nhắn của bạn đã thay đổi nên Scribe giữ nguyên như hiện tại.",
+  "@scribeResultDroppedTyped": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedClosed": "Hộp soạn tin nhắn đã đóng nên văn bản của Scribe không được sử dụng.",
+  "@scribeResultDroppedClosed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessage": "Dịch",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Dịch sang",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Đang dịch…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Được dịch bởi Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Hiển thị bản gốc",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateTitle": "Tự động dịch tin nhắn nhận được",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "Nội dung các tin nhắn bạn nhận được sẽ được gửi đến Scribe, AI của nơi làm việc của bạn. Không bao giờ áp dụng trong các cuộc trò chuyện được mã hóa. Lần “Dịch” thủ công đầu tiên sẽ đăng nhập cho bạn.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Dịch sang",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Không thể thay đổi tính năng tự động dịch. Vui lòng thử lại.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Không thể dịch tin nhắn này. Vui lòng thử lại.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "Không có kết nối. Tin nhắn chưa được dịch.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncoming": "Cuộc gọi đến",
+  "@callLineIncoming": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncomingVideo": "Cuộc gọi video đến",
+  "@callLineIncomingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoing": "Cuộc gọi đi",
+  "@callLineOutgoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoingVideo": "Cuộc gọi video đi",
+  "@callLineOutgoingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissed": "Nhỡ",
+  "@callLineMissed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineCanceled": "Đã hủy",
+  "@callLineCanceled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedCall": "Cuộc gọi nhỡ",
+  "@callLineMissedCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedVideoCall": "Cuộc gọi video nhỡ",
+  "@callLineMissedVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalization": "Cá nhân hóa",
+  "@personalization": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeMoreOptions": "Thêm tùy chọn",
+  "@personalizeMoreOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeHelp": "Bạn có thể thay đổi những mục này bất cứ lúc nào trong Cài đặt › Cá nhân hóa.",
+  "@personalizeHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeStepCounter": "{current} / {total}",
+  "@personalizeStepCounter": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personalizeDensityQuestion": "Danh sách cuộc trò chuyện nên hiển thị như thế nào?",
+  "@personalizeDensityQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeOrderQuestion": "Các cuộc trò chuyện nên được sắp xếp theo thứ tự nào?",
+  "@personalizeOrderQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSeenStyleQuestion": "Nên hiển thị gì bên dưới tin nhắn đã đọc?",
+  "@personalizeSeenStyleQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSearchBarQuestion": "Thanh tìm kiếm nên đặt ở đâu?",
+  "@personalizeSearchBarQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarBottom": "Trong thanh dưới cùng",
+  "@searchBarBottom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarCollapsing": "Ở đầu danh sách",
+  "@searchBarCollapsing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeComposerQuestion": "Chọn kiểu ô nhập tin nhắn?",
+  "@personalizeComposerQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeAlignQuestion": "Tin nhắn của bạn nên nằm ở đâu?",
+  "@personalizeAlignQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityComfortable": "Thoải mái",
+  "@densityComfortable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityCompact": "Gọn",
+  "@densityCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderRecent": "Gần đây nhất",
+  "@roomOrderRecent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderSections": "Theo loại",
+  "@roomOrderSections": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleTicks": "Dấu tích",
+  "@seenStyleTicks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleAvatars": "Ảnh đại diện",
+  "@seenStyleAvatars": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleNames": "Tên",
+  "@seenStyleNames": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerCompact": "Gọn",
+  "@composerCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerClassic": "Cổ điển",
+  "@composerClassic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignOwnRight": "Của tôi ở bên phải",
+  "@bubbleAlignOwnRight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignLeft": "Tất cả ở bên trái",
+  "@bubbleAlignLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeTextSizeQuestion": "Cỡ chữ nên lớn đến mức nào?",
+  "@personalizeTextSizeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeSmall": "Nhỏ",
+  "@textSizeSmall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeMedium": "Vừa",
+  "@textSizeMedium": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeLarge": "Lớn",
+  "@textSizeLarge": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomSectionSpaces": "Không gian",
+  "@roomSectionSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeCompareHint": "Chạm vào một lựa chọn, rồi chạm vào lựa chọn khác để so sánh.",
+  "@personalizeCompareHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mentionRoomHint": "Thông báo cho mọi người trong cuộc trò chuyện",
+  "@mentionRoomHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelp": "Hãy xác minh thiết bị này bằng khóa khôi phục để đọc tin nhắn.",
+  "@undecryptableHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpBeforeJoined": "Tin nhắn này được gửi trước khi bạn tham gia cuộc trò chuyện, nên không có khóa nào cho nó.",
+  "@undecryptableHelpBeforeJoined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpNoKey": "Chưa có khóa nào cho tin nhắn này đến được thiết bị này. Có thể tin nhắn đã được gửi trước khi thiết bị này có thể nhận.",
+  "@undecryptableHelpNoKey": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistory": "Lịch sử chỉnh sửa",
+  "@editHistory": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistoryCurrentVersion": "hiện tại",
+  "@editHistoryCurrentVersion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thisChatContinuesAnOlderChat": "Cuộc trò chuyện này tiếp nối một cuộc trò chuyện cũ hơn.",
+  "@thisChatContinuesAnOlderChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seeOlderMessages": "Xem tin nhắn cũ hơn",
+  "@seeOlderMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "saveMessage": "Lưu",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Bỏ khỏi mục đã lưu",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Đã lưu",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "đã lưu",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Tin nhắn này chưa được tải.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Chưa lưu gì.",
+  "@activityNothingSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "notificationsAreOff": "Thông báo đang tắt",
+  "@notificationsAreOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOnNotificationsToNotMissMessages": "Hãy bật để không bỏ lỡ tin nhắn nào.",
+  "@turnOnNotificationsToNotMissMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOn": "Bật",
+  "@turnOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToDate": "Chuyển đến ngày",
+  "@jumpToDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToStart": "Chuyển đến đầu",
+  "@jumpToStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageOnOrAfterThisDate": "Không có tin nhắn nào vào hoặc sau ngày này",
+  "@noMessageOnOrAfterThisDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageFound": "Không tìm thấy tin nhắn",
+  "@noMessageFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "membersNotRemoved": "Không thể xóa {members}",
+  "@membersNotRemoved": {
+    "type": "text",
+    "placeholders": {
+      "members": {}
+    }
+  },
+  "callRingChannelName": "Cuộc gọi đến",
+  "@callRingChannelName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenTitle": "Hiển thị cuộc gọi trên màn hình khóa",
+  "@callFullScreenTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenBody": "Cho phép Twake Chat hiển thị cuộc gọi đến toàn màn hình, ngay cả khi điện thoại của bạn đang khóa.",
+  "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newGroupTitle": "Nhóm mới",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "findPhoneContacts": "Tìm những người trong danh bạ điện thoại của bạn",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "existingChat": "Cuộc trò chuyện hiện có",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "Trên máy chủ này",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSearchServer": "Không thể tìm kiếm trên máy chủ",
+  "@couldNotSearchServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectedCount": "Đã chọn {count}",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "giveTheGroupAName": "Trường này là bắt buộc.",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "Không thể tạo nhóm.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "Sau khi bật thì không thể tắt.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToUnreadMention": "Chuyển đến lượt nhắc đến chưa đọc",
+  "@jumpToUnreadMention": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gif": "GIF",
+  "@gif": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchUnavailable": "Hiện không có GIF.",
+  "@gifSearchUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchRetry": "Thử lại",
+  "@gifSearchRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifUntitled": "GIF không có tiêu đề",
+  "@gifUntitled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThread": "Chuyển vào luồng",
+  "@moveToThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "move": "Chuyển",
+  "@move": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationTitle": "Chuyển tin nhắn này vào luồng?",
+  "@moveToThreadConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationMessage": "Một bản sao sẽ được đưa vào luồng của tin nhắn mà nó trả lời, sau đó tin nhắn này sẽ bị xóa. Các biểu cảm của nó sẽ không được giữ lại.",
+  "@moveToThreadConfirmationMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadFailed": "Không thể chuyển tin nhắn.",
+  "@moveToThreadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadOriginalKept": "Đã chuyển vào luồng, nhưng không thể xóa tin nhắn gốc.",
+  "@moveToThreadOriginalKept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "poll": "Bình chọn",
+  "@poll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newPoll": "Bình chọn mới",
+  "@newPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestion": "Câu hỏi",
+  "@pollQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestionHint": "Đặt một câu hỏi",
+  "@pollQuestionHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptions": "Các lựa chọn",
+  "@pollOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptionHint": "Lựa chọn {index}",
+  "@pollOptionHint": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "pollOptionPosition": "Lựa chọn {index} trên {count}",
+  "@pollOptionPosition": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPollOption": "Thêm lựa chọn",
+  "@addPollOption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removePollOption": "Xóa lựa chọn {index}",
+  "@removePollOption": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "allowMultipleAnswers": "Cho phép chọn nhiều đáp án",
+  "@allowMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPoll": "Kết thúc bình chọn",
+  "@endPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmTitle": "Kết thúc bình chọn này?",
+  "@endPollConfirmTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmMessage": "Sau khi kết thúc sẽ không ai có thể bình chọn, và mọi người sẽ thấy kết quả cuối cùng.",
+  "@endPollConfirmMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEnded": "Bình chọn đã kết thúc",
+  "@pollEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollFinalResults": "Kết quả cuối cùng",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "Bình chọn này đã kết thúc",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteCount": "{count, plural, =0{Chưa có phiếu bầu} =1{1 phiếu bầu} other{{count} phiếu bầu}}",
+  "@pollVoteCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "pollResultsHidden": "Kết quả sẽ hiển thị khi bình chọn kết thúc",
+  "@pollResultsHidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollMultipleAnswers": "Nhiều đáp án",
+  "@pollMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollCannotVote": "Bạn không thể bình chọn trong phòng này",
+  "@pollCannotVote": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollUnavailable": "Không thể hiển thị bình chọn này",
+  "@pollUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollStartFailed": "Không thể gửi bình chọn",
+  "@pollStartFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteFailed": "Không thể gửi phiếu bầu của bạn",
+  "@pollVoteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndFailed": "Không thể kết thúc bình chọn",
+  "@pollEndFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesLoading": "Đang tải phiếu bầu…",
+  "@pollVotesLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesIncomplete": "Không thể tải hết các phiếu bầu",
+  "@pollVotesIncomplete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "changeNotSaved": "Không thể lưu thay đổi.",
+  "@changeNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "retry": "Thử lại",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatCouldNotBeRefreshed": "Không thể làm mới cuộc trò chuyện này.",
+  "@chatCouldNotBeRefreshed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatNeedsConnection": "Cần có kết nối để tải cuộc trò chuyện này.",
+  "@chatNeedsConnection": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerNoNetwork": "Bạn đang ngoại tuyến. Cuộc trò chuyện sẽ cập nhật khi có kết nối trở lại.",
+  "@offlineBannerNoNetwork": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerServerUnreachable": "Không thể kết nối tới máy chủ. Cuộc trò chuyện sẽ cập nhật khi máy chủ hoạt động trở lại.",
+  "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsBannerText": "Twake Chat đo lường cách ứng dụng được sử dụng, không bao gồm nội dung tin nhắn hay tên của bạn, để cải thiện ứng dụng. Sẽ không có gì được gửi đi trước khi bạn đồng ý. Bạn có thể thay đổi quyết định trong Cài đặt > Cá nhân hóa.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Cho phép",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "Không, cảm ơn",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Đo lường mức độ sử dụng",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Không bao gồm nội dung tin nhắn hay tên của bạn.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Không thể lưu lựa chọn của bạn. Vui lòng thử lại.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Phiên của bạn đã kết thúc trên máy chủ. Hãy đăng nhập lại để tiếp tục.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Phiên của {account} đã kết thúc trên máy chủ. Hãy đăng nhập lại để tiếp tục.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Gửi không kèm âm thanh",
+  "scheduleMessage": "Lên lịch tin nhắn",
+  "messageScheduled": "Đã lên lịch tin nhắn",
+  "scheduledMessages": "Tin nhắn đã lên lịch",
+  "@scheduledMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledEmpty": "Không có tin nhắn nào được lên lịch",
+  "@scheduledEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledLoadFailed": "Không thể tải các tin nhắn đã lên lịch",
+  "@scheduledLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledInEncryptedRoom": "Được lên lịch trước khi phòng này được mã hóa: các tin nhắn này sẽ được gửi không mã hóa. Hãy hủy chúng.",
+  "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledChangeTime": "Đổi thời gian",
+  "@scheduledChangeTime": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledSendNow": "Gửi ngay",
+  "@scheduledSendNow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledAlreadyGone": "Tin nhắn này đã được gửi hoặc đã bị hủy.",
+  "@scheduledAlreadyGone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledActionFailed": "Thao tác không thành công, tin nhắn có thể đã được gửi.",
+  "@scheduledActionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduleErrorTimeInPast": "Hãy chọn thời gian sau ít nhất một phút.",
+  "scheduleErrorDateOutOfRange": "Hãy chọn ngày từ hôm nay đến một năm sau.",
+  "scheduleErrorDelayTooLong": "Thời gian này quá xa. Hãy chọn ngày sớm hơn.",
+  "scheduleErrorDelayTooLongMax": "Thời gian này quá xa: tối đa {max}",
+  "@scheduleErrorDelayTooLongMax": {
+    "type": "text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursShort": "{count} giờ",
+  "@durationHoursShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesShort": "{count} phút",
+  "@durationMinutesShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSecondsShort": "{count} giây",
+  "@durationSecondsShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleErrorLimitReached": "Bạn có quá nhiều tin nhắn đã lên lịch. Hãy hủy một tin và thử lại.",
+  "scheduleErrorTextTooLong": "Tin nhắn này quá dài để lên lịch.",
+  "scheduleErrorEncrypted": "Không thể lên lịch tin nhắn trong phòng được mã hóa.",
+  "scheduleErrorUnsupported": "Máy chủ của bạn không hỗ trợ lên lịch tin nhắn.",
+  "scheduleErrorGeneric": "Không thể lên lịch tin nhắn. Vui lòng thử lại.",
+  "deleteGroup": "Xóa nhóm",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Xóa tất cả thành viên và xóa vĩnh viễn nhóm",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Xóa nhóm này?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Mọi người sẽ bị xóa khỏi {groupName} và nhóm sẽ biến mất khỏi các cuộc trò chuyện của bạn. Không thể hoàn tác thao tác này.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Không thể xóa một số thành viên.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupRemovingMember": "Đang xóa thành viên {current} trên {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteGroupFailed": "Không thể xóa nhóm.",
+  "@deleteGroupFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceipts": "Xác nhận đã đọc riêng tư",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Người khác sẽ không còn thấy khi bạn đã đọc tin nhắn của họ.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Không thể thay đổi xác nhận đã đọc riêng tư. Vui lòng thử lại.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Trò chuyện với {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "Người dùng này không còn khả dụng. Việc nhắn tin và tương tác đã bị tắt.",
+  "@peerNoLongerAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateTitle": "Cần cập nhật",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Đã có Twake Chat phiên bản {version}. Hãy cập nhật ứng dụng để tiếp tục sử dụng.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Cập nhật",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mobileNotifications": "Thông báo trên di động",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Tham gia",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "Xem trong Lịch của bạn",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "Giờ {zone} ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "assistantRequestTitle": "{name} yêu cầu đưa trợ lý của họ vào cuộc trò chuyện này. Bạn có đồng ý không?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "Trợ lý sẽ đọc các tin nhắn được gửi sau khi tham gia, để đề xuất hành động chỉ cho {name}. Trợ lý không bao giờ viết ở đây. Nếu một thành viên từ chối, trợ lý sẽ không tham gia.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Chấp nhận",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Từ chối",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Không thể lưu câu trả lời của bạn: cuộc trò chuyện này chưa cho phép thành viên trả lời. Hãy hỏi quản trị viên của cuộc trò chuyện.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Không thể lưu câu trả lời của bạn. Vui lòng thử lại.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMinimize": "Thu nhỏ cuộc gọi",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Quay lại cuộc gọi",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Cúp máy",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 người trong cuộc gọi} other{{count} người trong cuộc gọi}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Chưa gửi · bị máy chủ từ chối",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Tin nhắn đã lưu",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Không thể mở Tin nhắn đã lưu.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} đã bắt đầu một cuộc gọi",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "Bạn đã bắt đầu một cuộc gọi",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Đang diễn ra",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Cuộc gọi đã kết thúc",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Tham gia",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Bắt đầu không đổ chuông",
+  "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
   }
