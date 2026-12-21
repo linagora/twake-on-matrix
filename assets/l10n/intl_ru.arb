@@ -82,12 +82,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "areYouSureYouWantToLogout": "Вы действительно хотите выйти?",
+  "areYouSureYouWantToLogout": "Выйти?",
   "@areYouSureYouWantToLogout": {
     "type": "text",
     "placeholders": {}
   },
-  "askSSSSSign": "Для подписи ключа другого пользователя, пожалуйста, введите вашу парольную фразу или ключ восстановления.",
+  "askSSSSSign": "Для верификации пользователя введите резервную парольную фразу или ключ восстановления.",
   "@askSSSSSign": {
     "type": "text",
     "placeholders": {}
@@ -104,7 +104,7 @@
     "type": "text",
     "placeholder": {}
   },
-  "badServerLoginTypesException": "Домашний сервер поддерживает следующие типы входа в систему:\n{serverVersions}\nНо это приложение поддерживает только:\n{supportedVersions}",
+  "badServerLoginTypesException": "Приложение и сервер поддерживают разные способы входа. На сервере: {serverVersions}. В приложении: {supportedVersions}.",
   "@badServerLoginTypesException": {
     "type": "text",
     "placeholders": {
@@ -306,7 +306,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatBackupDescription": "Старые сообщения защищены ключом восстановления. Пожалуйста, не потеряйте его.",
+  "chatBackupDescription": "Сохраните ключ восстановления, чтобы не потерять сообщения.",
   "@chatBackupDescription": {
     "type": "text",
     "placeholders": {}
@@ -434,7 +434,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contactHasBeenInvitedToTheGroup": "Контакт был приглашен в чат",
+  "contactHasBeenInvitedToTheGroup": "Приглашение отправлено",
   "@contactHasBeenInvitedToTheGroup": {
     "type": "text",
     "placeholders": {}
@@ -449,7 +449,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contentHasBeenReported": "Жалоба отправлена администраторам сервера",
+  "contentHasBeenReported": "Жалоба отправлена администраторам",
   "@contentHasBeenReported": {
     "type": "text",
     "placeholders": {}
@@ -537,7 +537,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "deleteAccount": "Удалить",
+  "deleteAccount": "Удалить аккаунт",
   "@deleteAccount": {
     "type": "text",
     "placeholders": {}
@@ -1067,7 +1067,7 @@
     "placeholders": {}
   },
   "newMessage": "Новое сообщение",
-  "enableNotificationsExplanation": "Включите уведомления, чтобы получать оповещения о новых сообщениях, даже когда Twake закрыт.",
+  "enableNotificationsExplanation": "Получайте уведомления о новых сообщениях, даже когда Twake Chat закрыт.",
   "openCamera": "Открыть камеру",
   "@openCamera": {
     "type": "text",
@@ -2567,7 +2567,7 @@
   "cancelledSend": "Отправка отменена",
   "changePermissions": "Изменить права доступа",
   "commandHint_ignore": "Игнорировать сообщения указанного пользователя",
-  "commandHint_logout": "Выйти из текущего аккаунта на этом устройстве",
+  "commandHint_logout": "Выйти из аккаунта на этом устройстве",
   "commandHint_logoutall": "Выйти из этого аккаунта на всех устройствах",
   "commandHint_roomupgrade": "Обновить текущую комнату до последней версии протокола/функций",
   "commandHint_sendraw": "Отправить необработанную команду на сервер",
@@ -2667,7 +2667,7 @@
     "placeholders": {}
   },
   "webPushOnThisBrowser": "Уведомления в этом браузере",
-  "webPushPermissionDeniedHint": "Уведомления заблокированы. Разрешите их для этого сайта в настройках браузера, затем снова включите этот параметр.",
+  "webPushPermissionDeniedHint": "Разрешите уведомления для этого сайта в настройках браузера, а затем включите их здесь.",
   "removeDeviceConfirmationTitle": "Удалить устройство?",
   "@removeDeviceConfirmationTitle": {
     "type": "text",
@@ -2759,5 +2759,7 @@
   "@couldNotSaveChangesTryLater": {
     "type": "text",
     "placeholders": {}
-  }
+  },
+  "deviceIdentityRenewTitle": "Войдите в аккаунт снова",
+  "deviceIdentityRenewMessage": "Для безопасности сообщений войдите снова."
 }
