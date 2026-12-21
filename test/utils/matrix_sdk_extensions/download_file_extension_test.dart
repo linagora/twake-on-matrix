@@ -260,6 +260,22 @@ void main() {
       expect(await File(result.filePath!).readAsBytes(), [4, 5, 6]);
     });
 
+    test(
+      'getFileInfo_whenTheFileNameIsTooLong_throwsAndLeavesNoFile',
+      () async {
+        getIt.registerSingleton<MediaAPI>(_WritingMediaAPI());
+
+        final downloading = plainFileEvent(
+          room,
+          size: 3,
+          body: '${'a' * 256}.pdf',
+        ).getFileInfo(throwOnError: true);
+
+        await expectLater(downloading, throwsA(isA<FileSystemException>()));
+        expect(tempDir.listSync(recursive: true).whereType<File>(), isEmpty);
+      },
+    );
+
     test('getFileInfo_whenTheMediaIsMissing_throwsAndLeavesNoFile', () async {
       getIt.registerSingleton<MediaAPI>(_MissingMediaAPI());
 

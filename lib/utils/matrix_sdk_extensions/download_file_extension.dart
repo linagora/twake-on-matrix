@@ -178,9 +178,9 @@ extension DownloadFileExtension on Event {
     }
 
     if (needsDownload) {
+      final part = File('${attachment.parent.path}/${_partCount++}.part');
       try {
         final mediaAPI = getIt<MediaAPI>();
-        final part = File('${attachment.parent.path}/${_partCount++}.part');
         final downloadResponse = await mediaAPI.downloadFileInfo(
           uriPath: downloadLink,
           savePath: part.path,
@@ -206,6 +206,9 @@ extension DownloadFileExtension on Event {
           Logs().i("downloadOrRetrieveAttachment: duplicate request");
         } else {
           Logs().e("downloadOrRetrieveAttachment: $e");
+          try {
+            await part.delete();
+          } on FileSystemException catch (_) {}
           downloadStreamController?.add(
             Left(DownloadFileFailureState(exception: e)),
           );
