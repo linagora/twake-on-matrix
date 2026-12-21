@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:fake_async/fake_async.dart';
@@ -145,13 +146,18 @@ void main() {
     client.getRoomStateWithKey('!lazy:t', EventTypes.RoomMember, _bob),
   ).callCount;
 
-  MatrixException rateLimited({required String retryAfter}) => MatrixException(
-    http.Response(
-      '{"errcode":"M_LIMIT_EXCEEDED","error":"slow down"}',
-      429,
-      headers: {'retry-after': retryAfter},
-    ),
-  );
+  MatrixException rateLimited({String? retryAfter, int? retryAfterMs}) =>
+      MatrixException(
+        http.Response(
+          jsonEncode({
+            'errcode': 'M_LIMIT_EXCEEDED',
+            'error': 'slow down',
+            'retry_after_ms': ?retryAfterMs,
+          }),
+          429,
+          headers: {'retry-after': ?retryAfter},
+        ),
+      );
 
   MatrixException serverError(String errcode) =>
       MatrixException.fromJson({'errcode': errcode, 'error': errcode});
@@ -418,6 +424,27 @@ void main() {
           after(const Duration(seconds: 19), asked: 1, sync: true),
           after(const Duration(seconds: 2), asked: 2),
         ],
+      ),
+      (
+        name: 'reads retry_after_ms when Retry-After is not a number',
+        failure: () => rateLimited(retryAfter: 'soon', retryAfterMs: 20000),
+        jitter: 0,
+        steps: [
+          after(const Duration(seconds: 19), asked: 1, sync: true),
+          after(const Duration(seconds: 2), asked: 2),
+        ],
+      ),
+      (
+        name: 'backs off when Retry-After is negative',
+        failure: () => rateLimited(retryAfter: '-5'),
+        jitter: 0,
+        steps: [after(const Duration(seconds: 3), asked: 2)],
+      ),
+      (
+        name: 'backs off when retry_after_ms is negative',
+        failure: () => rateLimited(retryAfterMs: -1),
+        jitter: 0,
+        steps: [after(const Duration(seconds: 3), asked: 2)],
       ),
       (
         name: 'asks again after a network failure',
