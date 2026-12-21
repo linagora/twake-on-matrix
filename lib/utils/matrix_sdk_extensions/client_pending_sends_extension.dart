@@ -89,8 +89,10 @@ extension ClientPendingSendsExtension on Client {
       room,
       onlySending: true,
     );
+    if (stored.isEmpty) return;
+    await accountDataLoading;
     final String? partner = room.directChatMatrixID;
-    if (stored.isNotEmpty && partner != null) {
+    if (partner != null) {
       await room.requestUser(
         partner,
         ignoreErrors: true,

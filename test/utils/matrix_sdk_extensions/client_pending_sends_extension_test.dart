@@ -179,6 +179,60 @@ void main() {
     expect(sentTxids, isEmpty);
   });
 
+  test('should fail the pending sends of a direct room the peer left when '
+      'the account data loads after the rooms', () async {
+    final accountData = Completer<void>();
+    var peerLoaded = false;
+    when(client.accountDataLoading).thenAnswer((_) => accountData.future);
+    when(
+      room.directChatMatrixID,
+    ).thenAnswer((_) => accountData.isCompleted ? '@peer:example.org' : null);
+    when(
+      room.requestUser(
+        '@peer:example.org',
+        ignoreErrors: true,
+        requestState: false,
+        requestProfile: false,
+      ),
+    ).thenAnswer((_) async {
+      peerLoaded = true;
+      return null;
+    });
+    when(room.isAbandonedDMRoom).thenAnswer((_) => peerLoaded);
+    when(
+      database.getEventById(any, room),
+    ).thenAnswer((_) async => stored('text'));
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('text')]);
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+    accountData.complete();
+    await pumpEventQueue();
+
+    expect(sentTxids, isEmpty);
+    verify(client.handleSync(any)).called(1);
+  });
+
+  test('should keep the pending sends ahead of a new send while the '
+      'account data loads', () async {
+    final accountData = Completer<void>();
+    when(client.accountDataLoading).thenAnswer((_) => accountData.future);
+    when(
+      database.getEventList(room, onlySending: true),
+    ).thenAnswer((_) async => [stored('pending')]);
+
+    unawaited(client.resumePendingSends(sendQueue));
+    await pumpEventQueue();
+    unawaited(sendQueue.enqueue(room.id, () async => sentTxids.add('typed')));
+    await pumpEventQueue();
+    accountData.complete();
+    await pumpEventQueue();
+
+    expect(sentTxids, equals(['pending', 'typed']));
+  });
+
   test('should send a pending text again when the clock went back since '
       'it was typed', () async {
     // Arrange
