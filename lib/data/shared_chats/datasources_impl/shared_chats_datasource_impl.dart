@@ -270,6 +270,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
     return SharedChat(
       roomId: room.id,
       name: room.getLocalizedDisplayname(),
+      isNamed: room.name.isNotEmpty || room.canonicalAlias.isNotEmpty,
       avatar: room.avatar,
       personName: member.calcDisplayname(),
       memberCount:

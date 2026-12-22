@@ -17,6 +17,7 @@ SharedChat _chat(String roomId, {String name = 'Team', int day = 1}) =>
     SharedChat(
       roomId: roomId,
       name: name,
+      isNamed: true,
       personName: 'Bob',
       memberCount: 3,
       hasMessage: true,
@@ -48,6 +49,19 @@ void main() {
     ]);
 
     expect(ids, ['named pair']);
+  });
+
+  test('drops an unnamed two member room and keeps a bigger one', () async {
+    final unnamed = _chat(
+      'pair',
+      name: 'Group with Bob',
+    ).copyWith(isNamed: false);
+    final ids = await _idsOf([
+      unnamed.copyWith(memberCount: 2),
+      unnamed.copyWith(roomId: 'trio'),
+    ]);
+
+    expect(ids, ['trio']);
   });
 
   test('keeps a bigger room that is silent or named after them', () async {

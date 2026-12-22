@@ -20,5 +20,6 @@ class WatchSharedChatsUseCase {
   bool _isDirectInDisguise(SharedChat room) =>
       room.memberCount == 2 &&
       (!room.hasMessage ||
+          !room.isNamed ||
           room.name.toLowerCase() == room.personName.toLowerCase());
 }

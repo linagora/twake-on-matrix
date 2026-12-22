@@ -204,6 +204,33 @@ void main() {
     expect(chat.lastActivity, DateTime(2026, 2, 3));
   });
 
+  test('marks a shared room without a name or an address', () async {
+    void setState(Room room, String type, Map<String, Object?> content) =>
+        room.setState(
+          StrippedStateEvent(
+            type: type,
+            stateKey: '',
+            senderId: _me,
+            content: content,
+          ),
+        );
+    addRoom('!named:t');
+    final unnamed = addRoom('!unnamed:t');
+    final addressed = addRoom('!addressed:t');
+    for (final room in [unnamed, addressed]) {
+      room.summary.mHeroes = [_bob];
+      setState(room, EventTypes.RoomName, {'name': ''});
+    }
+    setState(addressed, EventTypes.RoomCanonicalAlias, {'alias': '#lunch:t'});
+
+    final chats = await watch().first;
+
+    expect(
+      {for (final chat in chats) chat.name: chat.isNamed},
+      {'Name of !named:t': true, 'Group with Bob': false, 'lunch': true},
+    );
+  });
+
   test('marks a shared room without a message', () async {
     final room = addRoom('!quiet:t');
     room.lastEvent = null;
