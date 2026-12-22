@@ -153,8 +153,6 @@ class _MessageBackground extends StatelessWidget {
   }
 }
 
-/// One checkable node per message in select mode, so a screen reader hears who
-/// wrote what and whether it is part of the bulk selection.
 class _SelectableSemantics extends StatelessWidget {
   final Event event;
   final bool selected;
@@ -170,6 +168,27 @@ class _SelectableSemantics extends StatelessWidget {
     required this.child,
   });
 
+  String? _sentenceNaming(MatrixLocalizations i18n, String sender) {
+    if (event.redacted) return null;
+    return switch (event.type) {
+      EventTypes.Sticker => i18n.sentASticker(sender),
+      PollEventContent.startType => i18n.startedAPoll(sender),
+      RtcNotificationContent.eventType => i18n.incomingCallFrom(sender),
+      EventTypes.Message => switch (event.messageType) {
+        MessageTypes.Image => i18n.sentAPicture(sender),
+        MessageTypes.File => i18n.sentAFile(sender),
+        MessageTypes.Video => i18n.sentAVideo(sender),
+        MessageTypes.Location => i18n.sharedTheLocation(sender),
+        MessageTypes.Sticker => i18n.sentASticker(sender),
+        MessageTypes.Audio
+            when event.content.tryGetMap('org.matrix.msc3245.voice') == null =>
+          i18n.sentAnAudio(sender),
+        _ => null,
+      },
+      _ => null,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!isEnabled) return child;
@@ -177,24 +196,20 @@ class _SelectableSemantics extends StatelessWidget {
     final i18n = l10n == null
         ? const MatrixDefaultLocalizations()
         : MatrixLocals(l10n);
-    // Not senderFromMemoryOrFallback: it fires a network request per unknown sender.
     final sender =
-        event.room
-            .getState(EventTypes.RoomMember, event.senderId)
-            ?.asUser(event.room)
-            .displayName ??
-        event.senderId;
-    final body = event.calcLocalizedBodyFallback(
-      i18n,
-      hideReply: true,
-      hideEdit: true,
-      plaintextBody: true,
-    );
+        (event.room
+                    .getState(EventTypes.RoomMember, event.senderId)
+                    ?.asUser(event.room) ??
+                User(event.senderId, room: event.room))
+            .calcDisplayname(i18n: i18n);
+    final label =
+        _sentenceNaming(i18n, sender) ??
+        '$sender: ${event.calcLocalizedBodyFallback(i18n, hideReply: true, hideEdit: true, plaintextBody: true)}';
     return Semantics(
       container: true,
       excludeSemantics: true,
       checked: selected,
-      label: '$sender: $body',
+      label: label,
       onTap: onSelect,
       child: child,
     );

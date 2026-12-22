@@ -70,7 +70,7 @@ class SeenByRow extends StatelessWidget {
       MessageStatus.hasBeenSeen => (
         Icons.done_all,
         MessageTimeStyle.seenByRowIconPrimaryColor(timelineOverlayMessage),
-        l10n.read,
+        l10n.messageRead,
       ),
       MessageStatus.error => (
         Icons.error,
