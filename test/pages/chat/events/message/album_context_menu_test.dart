@@ -64,18 +64,19 @@ void main() {
 
   test('an album without caption acts as one message, with no Copy', () {
     _setOwnPowerLevel(100);
+    // The gallery exists on mobile only, and the host running tests is not one.
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
 
     expect(_menuOf([_image('a'), _image('b')]), [
       MessageContextMenuAction.reply,
       MessageContextMenuAction.forward,
+      MessageContextMenuAction.saveToGallery,
       MessageContextMenuAction.report,
       MessageContextMenuAction.select,
       MessageContextMenuAction.selectAll,
       MessageContextMenuAction.pin,
       MessageContextMenuAction.seenBy,
-      // Platform.isXxx cannot be faked, so the expected menu follows the host:
-      // the gallery exists on mobile only.
-      if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
       MessageContextMenuAction.delete,
     ]);
   });
