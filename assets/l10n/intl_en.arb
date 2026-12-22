@@ -2553,6 +2553,11 @@
   "permissionErrorChangeRole": "You don’t have permission to change roles. Contact your admin for help.",
   "demoteAdminsModerators": "Demote Admins/Moderators",
   "deleteMessageConfirmationTitle": "Delete this message?",
+  "deleteMessageConfirmationBody": "This applies to everyone in the conversation.",
+  "@deleteMessageConfirmationBody": {
+    "type": "text",
+    "placeholders": {}
+  },
   "permissionErrorBanUser": "You don’t have permission to ban users. Contact your admin for help.",
   "removeMember": "Remove member",
   "removeMemberSelectionError": "You can only remove members with a lower role than yours.",

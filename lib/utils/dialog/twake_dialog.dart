@@ -271,6 +271,7 @@ Future<ConfirmResult> showConfirmAlertDialog({
         confirmBackgroundButtonColor: okLabelButtonColor,
         cancelBackgroundButtonColor: cancelLabelButtonColor,
         isArrangeActionButtonsVertical: isArrangeActionButtonsVertical,
+        isScrollContentEnabled: true,
         onConfirmButtonAction: () {
           Navigator.of(context).pop(ConfirmResult.ok);
           onClose?.call();
