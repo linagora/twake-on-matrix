@@ -47,10 +47,28 @@ end
 # CocoaPods does not extract for static pods; flutter_vodozemac is dlopen-ed by path from Dart
 # (flutter_rust_bridge) and irondash_engine_context is the Rust FFI companion of super_native_extensions.
 # Flutter too: a dynamic pod cannot depend on a static one.
+# `def pod.build_type` below patches CocoaPods internals: tested with 1.17.0,
+# the version of the CI runner.
+unless Gem::Requirement.new('~> 1.17').satisfied_by?(Gem::Version.new(Pod::VERSION))
+  raise "This Podfile needs CocoaPods ~> 1.17 (tested with 1.17.0), found #{Pod::VERSION}"
+end
+
 pre_install do |installer|
+  dynamic = %w[super_native_extensions flutter_vodozemac irondash_engine_context flutter_avif_ios Flutter]
   installer.pod_targets.each do |pod|
-    if %w[super_native_extensions flutter_vodozemac irondash_engine_context flutter_avif_ios Flutter].include?(pod.name)
+    if dynamic.include?(pod.name)
       def pod.build_type; Pod::BuildType.dynamic_framework; end
+      next
+    end
+
+    # A Rust archive or a static-library xcframework only breaks in the built app.
+    rust = pod.specs.any? { |spec| spec.attributes_hash.to_s.match?(/cargokit|-force_load/) }
+    static_xcframework = pod.file_accessors.any? do |accessor|
+      accessor.vendored_frameworks.any? { |framework| !Dir.glob("#{framework}/*/*.a").empty? }
+    end
+    if rust || static_xcframework
+      raise "Pod '#{pod.name}' ships #{rust ? 'a Rust or force_load archive' : 'a static-library xcframework'} " \
+            "and cannot be linked statically: add it to the `dynamic` list in ios/Podfile"
     end
   end
 end
@@ -64,6 +82,13 @@ post_install do |installer|
       # point the linker at the slices themselves.
       if target.name == 'flutter_avif_ios'
         avif = '${PODS_ROOT}/../.symlinks/plugins/flutter_avif_ios/ios/Frameworks/FlutterAvif.xcframework'
+        %w[ios-arm64 ios-arm64_x86_64-simulator].each do |slice|
+          dir = avif.sub('${PODS_ROOT}/..', File.dirname(File.realpath(__FILE__)))
+          if Dir.glob("#{dir}/#{slice}/*.a").empty?
+            raise "flutter_avif_ios no longer ships the '#{slice}' slice of FlutterAvif.xcframework: " \
+                  "update the slice names in ios/Podfile"
+          end
+        end
         config.build_settings['LIBRARY_SEARCH_PATHS[sdk=iphoneos*]'] = ['$(inherited)', "#{avif}/ios-arm64"]
         config.build_settings['LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]'] = ['$(inherited)', "#{avif}/ios-arm64_x86_64-simulator"]
       end
