@@ -22,6 +22,7 @@ import 'package:twake_chat/pages/activity/activity_view_controller.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_appbar_style.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
@@ -189,10 +190,8 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       ),
       body: Column(
         children: [
-          Container(
-            height: ChatListHeaderStyle.searchBarContainerHeight,
-            padding: ChatListHeaderStyle.searchInputPadding,
-            alignment: Alignment.center,
+          _searchRegion(
+            isMobile: isMobile,
             child: LinagoraSearchBar(
               controller: _search,
               hintText: l10n.search,
@@ -218,6 +217,16 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
       ),
     );
   }
+
+  Widget _searchRegion({required bool isMobile, required Widget child}) =>
+      isMobile
+      ? HeaderSearchBarSlot(child: child)
+      : Container(
+          height: ChatListHeaderStyle.searchBarContainerHeight,
+          padding: ChatListHeaderStyle.searchInputPadding,
+          alignment: Alignment.center,
+          child: child,
+        );
 
   Widget _filtered(
     BuildContext context,

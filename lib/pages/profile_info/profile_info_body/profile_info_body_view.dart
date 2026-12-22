@@ -4,6 +4,7 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_bod
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_header.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/profile_status_message.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,7 @@ class ProfileInfoBodyView extends StatelessWidget {
             _buildMobileHeader(context)
           else
             _buildWebHeader(context),
+          ProfileStatusMessage(userId: controller.user!.id),
           const SizedBox(height: 16),
           ProfileInfoContactRows(
             user: controller.user!,
