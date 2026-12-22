@@ -274,167 +274,11 @@ class _ChatInputRowState extends State<ChatInputRow> {
                               isKeyboardVisible: isKeyboardVisible,
                             ),
                             child: _accessibleMic(
-                              SocialMediaRecorder(
-                                radius: BorderRadius.circular(24),
+                              _holdRecorder(
+                                context,
                                 pauseBottomPositioned:
                                     102 +
                                     (isKeyboardVisible ? bottomInset : 16),
-                                pauseRightPositioned: 16,
-                                resumeDecoration: BoxDecoration(
-                                  color: LinagoraSysColors.material().surface,
-                                ),
-                                soundRecorderWhenLockedDecoration:
-                                    BoxDecoration(
-                                      borderRadius: ChatInputRowStyle
-                                          .chatInputRowBorderRadius,
-                                      color: LinagoraSysColors.material()
-                                          .onPrimary,
-                                      border: Border.all(
-                                        color: LinagoraRefColors.material()
-                                            .tertiary,
-                                        width: 1,
-                                      ),
-                                    ),
-                                decoration: BoxDecoration(
-                                  borderRadius: ChatInputRowStyle
-                                      .chatInputRowBorderRadius,
-                                  color: LinagoraSysColors.material().onPrimary,
-                                  border: Border.all(
-                                    color:
-                                        LinagoraRefColors.material().tertiary,
-                                    width: 1,
-                                  ),
-                                ),
-                                microphoneRequestPermission:
-                                    controller.onLongPressAudioRecordInMobile,
-                                startRecording: () {
-                                  Logs().d(
-                                    'ChatInputRowMobile:: startRecording',
-                                  );
-                                  _holding.value = true;
-                                  controller.startRecording.call();
-                                },
-                                stopRecording: (_) {
-                                  Logs().d(
-                                    'ChatInputRowMobile:: stopRecording',
-                                  );
-                                  if (controller
-                                          .audioRecordStateNotifier
-                                          .value !=
-                                      AudioRecordState.recording) {
-                                    return;
-                                  }
-                                  if (controller
-                                      .sendController
-                                      .text
-                                      .isNotEmpty) {
-                                    controller.sendController.clear();
-                                  }
-                                  _holding.value = false;
-                                  controller.stopRecording.call();
-                                },
-                                deleteRecording: () {
-                                  Logs().d(
-                                    'ChatInputRowMobile:: deleteRecording',
-                                  );
-                                  if (controller
-                                      .sendController
-                                      .text
-                                      .isNotEmpty) {
-                                    controller.sendController.clear();
-                                  }
-                                  _holding.value = false;
-                                  controller.stopRecording.call();
-                                },
-                                pauseRecording: () {
-                                  Logs().d(
-                                    'ChatInputRowMobile:: pauseRecording',
-                                  );
-                                  controller.pauseRecording.call();
-                                },
-                                sendRequestFunction: (soundFile, time, waveFrom) async {
-                                  Logs().d(
-                                    'ChatInputRowMobile:: sendRequestFunction $soundFile',
-                                  );
-                                  _holding.value = false;
-                                  controller.stopRecording.call();
-
-                                  try {
-                                    final file = TwakeAudioFile(
-                                      name: soundFile.path,
-                                      duration: time.inMilliseconds,
-                                      bytes: await soundFile.readAsBytes(),
-                                    );
-                                    controller.sendVoiceMessageAction(
-                                      audioFile: file,
-                                      path: soundFile.path,
-                                      time: time,
-                                      waveform: waveFrom,
-                                    );
-                                  } catch (error, stackTrace) {
-                                    Logs().e(
-                                      'ChatInputRowMobile:: sendRequestFunction:',
-                                      error,
-                                      stackTrace,
-                                    );
-                                  }
-                                },
-                                encode: AudioEncoderType.AAC,
-                                fullRecordPackageHeight:
-                                    ChatInputRowStyle.chatInputRowHeight,
-                                initRecordPackageWidth:
-                                    ChatInputRowStyle.recorderWidth,
-                                cancelTextBackGroundColor: Colors.transparent,
-                                cancelText: L10n.of(context)!.cancel,
-                                cancelTextStyle: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color:
-                                          LinagoraSysColors.material().primary,
-                                    ),
-                                slideToCancelText: L10n.of(
-                                  context,
-                                )!.slideToCancel,
-                                slideToCancelTextStyle: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: LinagoraRefColors.material()
-                                          .neutral[30],
-                                    ),
-                                counterTextStyle: Theme.of(context)
-                                    .textTheme
-                                    .bodySmall
-                                    ?.copyWith(
-                                      color: LinagoraRefColors.material()
-                                          .neutral[50],
-                                    ),
-                                slideToCancelPadding: const EdgeInsets.only(
-                                  right: 24,
-                                ),
-                                recordIcon: Icon(
-                                  Icons.keyboard_voice_outlined,
-                                  color: LinagoraSysColors.material().tertiary,
-                                ),
-                                soundRecorderWhenLockedWidth:
-                                    MediaQuery.of(context).size.width - 16,
-                                counterPadding: const EdgeInsets.only(left: 16),
-                                micCounterWidget: Container(
-                                  width: 12,
-                                  height: 12,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: LinagoraSysColors.material().error,
-                                  ),
-                                ),
-                                pauseSplashColor: LinagoraSysColors.material()
-                                    .primary
-                                    .withOpacity(0.5),
-                                pauseHighlightColor:
-                                    LinagoraSysColors.material().primary
-                                        .withOpacity(0.2),
-                                pauseWidget: const AnimatedPauseButton(),
                               ),
                             ),
                           ),
@@ -447,6 +291,126 @@ class _ChatInputRowState extends State<ChatInputRow> {
           ],
         );
       },
+    );
+  }
+
+  Widget _holdRecorder(
+    BuildContext context, {
+    required double pauseBottomPositioned,
+  }) {
+    return SocialMediaRecorder(
+      radius: BorderRadius.circular(24),
+      pauseBottomPositioned: pauseBottomPositioned,
+      pauseRightPositioned: 16,
+      resumeDecoration: BoxDecoration(
+        color: LinagoraSysColors.material().surface,
+      ),
+      soundRecorderWhenLockedDecoration: BoxDecoration(
+        borderRadius: ChatInputRowStyle.chatInputRowBorderRadius,
+        color: LinagoraSysColors.material().onPrimary,
+        border: Border.all(
+          color: LinagoraRefColors.material().tertiary,
+          width: 1,
+        ),
+      ),
+      decoration: BoxDecoration(
+        borderRadius: ChatInputRowStyle.chatInputRowBorderRadius,
+        color: LinagoraSysColors.material().onPrimary,
+        border: Border.all(
+          color: LinagoraRefColors.material().tertiary,
+          width: 1,
+        ),
+      ),
+      microphoneRequestPermission: controller.onLongPressAudioRecordInMobile,
+      startRecording: () {
+        Logs().d('ChatInputRowMobile:: startRecording');
+        _holding.value = true;
+        controller.startRecording.call();
+      },
+      stopRecording: (_) {
+        Logs().d('ChatInputRowMobile:: stopRecording');
+        if (controller.audioRecordStateNotifier.value !=
+            AudioRecordState.recording) {
+          return;
+        }
+        if (controller.sendController.text.isNotEmpty) {
+          controller.sendController.clear();
+        }
+        _holding.value = false;
+        controller.stopRecording.call();
+      },
+      deleteRecording: () {
+        Logs().d('ChatInputRowMobile:: deleteRecording');
+        if (controller.sendController.text.isNotEmpty) {
+          controller.sendController.clear();
+        }
+        _holding.value = false;
+        controller.stopRecording.call();
+      },
+      pauseRecording: () {
+        Logs().d('ChatInputRowMobile:: pauseRecording');
+        controller.pauseRecording.call();
+      },
+      sendRequestFunction: (soundFile, time, waveFrom) async {
+        Logs().d('ChatInputRowMobile:: sendRequestFunction $soundFile');
+        _holding.value = false;
+        controller.stopRecording.call();
+
+        try {
+          final file = TwakeAudioFile(
+            name: soundFile.path,
+            duration: time.inMilliseconds,
+            bytes: await soundFile.readAsBytes(),
+          );
+          controller.sendVoiceMessageAction(
+            audioFile: file,
+            path: soundFile.path,
+            time: time,
+            waveform: waveFrom,
+          );
+        } catch (error, stackTrace) {
+          Logs().e(
+            'ChatInputRowMobile:: sendRequestFunction:',
+            error,
+            stackTrace,
+          );
+        }
+      },
+      encode: AudioEncoderType.AAC,
+      fullRecordPackageHeight: ChatInputRowStyle.chatInputRowHeight,
+      initRecordPackageWidth: ChatInputRowStyle.recorderWidth,
+      cancelTextBackGroundColor: Colors.transparent,
+      cancelText: L10n.of(context)!.cancel,
+      cancelTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: LinagoraSysColors.material().primary,
+      ),
+      slideToCancelText: L10n.of(context)!.slideToCancel,
+      slideToCancelTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: LinagoraRefColors.material().neutral[30],
+      ),
+      counterTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: LinagoraRefColors.material().neutral[50],
+      ),
+      slideToCancelPadding: const EdgeInsets.only(right: 24),
+      recordIcon: Icon(
+        Icons.keyboard_voice_outlined,
+        color: LinagoraSysColors.material().tertiary,
+      ),
+      soundRecorderWhenLockedWidth: MediaQuery.of(context).size.width - 16,
+      counterPadding: const EdgeInsets.only(left: 16),
+      micCounterWidget: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: LinagoraSysColors.material().error,
+        ),
+      ),
+      pauseSplashColor: LinagoraSysColors.material().primary.withOpacity(0.5),
+      pauseHighlightColor: LinagoraSysColors.material().primary.withOpacity(
+        0.2,
+      ),
+      pauseWidget: const AnimatedPauseButton(),
     );
   }
 
