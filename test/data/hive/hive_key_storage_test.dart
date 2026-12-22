@@ -141,6 +141,27 @@ void _openedTogether(HiveDisk disk) {
   });
 }
 
+void _neighbourAccount(HiveDisk disk) {
+  test('the encrypted data of the account a_b neither stops the account a '
+      'from opening nor is touched by it', () async {
+    disk.storage.seedCipherKey();
+    final neighbour = await openLegacyDatabase('a_b');
+    await storeLegacyAccount(neighbour, 'neighbour-token');
+    await neighbour.storeOlmSession('identity', 'session', 'pickle', 0);
+    await Hive.close();
+    disk.expectEncrypted('neighbour-token');
+    final before = disk.bytes();
+    disk.storage.readFailure = lockedKeystore();
+
+    final own = await openLegacyDatabase('a');
+
+    expect(await own.getClient('a'), isNull);
+    await Hive.close();
+    final after = disk.bytes();
+    expect({for (final path in before.keys) path: after[path]}, before);
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final disk = HiveDisk();
@@ -156,6 +177,7 @@ void main() {
 
   _emptiedToMDatabase(disk);
   _openedTogether(disk);
+  _neighbourAccount(disk);
 
   test('a key that cannot be read still opens the legacy database of a '
       'migrated account', () async {

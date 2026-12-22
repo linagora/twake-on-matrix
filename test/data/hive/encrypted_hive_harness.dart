@@ -29,19 +29,25 @@ class FakeSecureStorage {
   Future<Object?> answer(MethodCall call) async {
     final arguments = call.arguments as Map;
     final key = arguments['key'] as String;
-    switch (call.method) {
-      case 'read':
-        reads.add(key);
-        if (readFailure case final failure?) throw failure;
-        if (decryptFailureUntilDeleted case final failure?) throw failure;
-        return values[key];
-      case 'write':
-        values[key] = arguments['value'] as String;
-      case 'delete':
-        deletes.add(key);
-        values.remove(key);
-        decryptFailureUntilDeleted = null;
-    }
+    return switch (call.method) {
+      'read' => _read(key),
+      'write' => values[key] = arguments['value'] as String,
+      'delete' => _delete(key),
+      _ => null,
+    };
+  }
+
+  String? _read(String key) {
+    reads.add(key);
+    final failure = readFailure ?? decryptFailureUntilDeleted;
+    if (failure != null) throw failure;
+    return values[key];
+  }
+
+  String? _delete(String key) {
+    deletes.add(key);
+    values.remove(key);
+    decryptFailureUntilDeleted = null;
     return null;
   }
 }
@@ -75,10 +81,11 @@ class HiveStore<T> {
   }
 }
 
-Future<FlutterHiveCollectionsDatabase> openLegacyDatabase() =>
-    FlutterHiveCollectionsDatabase.databaseBuilder(
-      Client('legacy', database: MockDatabase()),
-    );
+Future<FlutterHiveCollectionsDatabase> openLegacyDatabase([
+  String clientName = 'legacy',
+]) => FlutterHiveCollectionsDatabase.databaseBuilder(
+  Client(clientName, database: MockDatabase()),
+);
 
 Future<void> storeLegacyAccount(
   FlutterHiveCollectionsDatabase db,
@@ -112,7 +119,7 @@ final hiveStores = <HiveStore<Object?>>[
   ),
   HiveStore<FlutterHiveCollectionsDatabase>(
     'legacy account',
-    open: openLegacyDatabase,
+    open: () => openLegacyDatabase(),
     write: storeLegacyAccount,
     read: (db) async => (await db.getClient('legacy'))?['token'],
   ),
@@ -141,6 +148,9 @@ class HiveDisk {
     await Hive.close();
     await _documents.delete(recursive: true);
   }
+
+  Directory folder(String box) =>
+      Directory('${_documents.path}/hive_debug$box');
 
   Map<String, List<int>> bytes() => {
     for (final file

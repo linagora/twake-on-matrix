@@ -88,55 +88,75 @@ Future<HiveCipher?> _createCipher() async {
   }
 }
 
-/// Hive stores a box opened at launch in `<path><box>/<name>_<box>.hive`, and
-/// one opened on demand in `<path><name>/<name>_<box>.hive`.
 Future<bool> _holdsEncryptedData(String name, String path) async {
-  final parent = Directory(path).parent;
-  if (!await parent.exists()) return false;
-  await for (final folder in parent.list()) {
-    if (folder is! Directory || !folder.path.startsWith(path)) continue;
-    final suffix = folder.path.substring(path.length);
-    final prefix = suffix == name ? '${name}_' : '${name}_$suffix.';
-    await for (final file in folder.list()) {
-      if (file is File &&
-          basename(file.path).startsWith(prefix) &&
-          const ['.hive', '.hivec'].contains(extension(file.path)) &&
-          _holdsEncryptedEntries(await file.readAsBytes())) {
-        return true;
-      }
-    }
+  for (final file in await _boxFiles(name, path)) {
+    if (_holdsEncryptedEntries(await file.readAsBytes())) return true;
   }
   return false;
+}
+
+/// Hive stores a box opened at launch in `<path><box>/<name>_<box>.hive`, and
+/// one opened on demand in `<path><name>/<name>_<box>.hive`.
+Future<List<File>> _boxFiles(String name, String path) async {
+  final parent = Directory(path).parent;
+  if (!await parent.exists()) return const [];
+  return parent
+      .list()
+      .where((folder) => folder is Directory && folder.path.startsWith(path))
+      .asyncExpand((folder) => (folder as Directory).list())
+      .where((file) => file is File)
+      .cast<File>()
+      .where((file) {
+        final folder = dirname(file.path).substring(path.length);
+        final prefix = folder == name ? '${name}_' : '${name}_$folder.';
+        return basename(file.path).startsWith(prefix);
+      })
+      .where((file) => extension(file.path).startsWith('.hive'))
+      .toList();
 }
 
 /// The schema version, the only entry left once an account has been migrated.
 const _versionEntry = '\x01\x07version';
 
-/// Walks the frames of a Hive file: length (4 bytes), key in clear, value,
-/// checksum (4 bytes). A frame without a value deletes its key. The checksum
-/// is seeded with the cipher key, so a plain one means a file in clear.
 bool _holdsEncryptedEntries(Uint8List bytes) {
-  final data = ByteData.sublistView(bytes);
+  if (_isInClear(bytes)) return false;
   final entries = <String>{};
+  for (final (:keyStart, :valueStart, :valueEnd) in _frames(bytes)) {
+    final key = String.fromCharCodes(bytes, keyStart, valueStart);
+    // A frame without a value deletes its key.
+    valueStart == valueEnd ? entries.remove(key) : entries.add(key);
+  }
+  return entries.any((key) => key != _versionEntry);
+}
+
+/// The key of the cipher seeds the checksums, so a plain one means no cipher.
+bool _isInClear(Uint8List bytes) {
+  final first = _frames(bytes).firstOrNull;
+  if (first == null) return false;
+  final checksum = ByteData.sublistView(bytes, first.valueEnd);
+  return _crc32(bytes, first.valueEnd) == checksum.getUint32(0, Endian.little);
+}
+
+typedef _Frame = ({int keyStart, int valueStart, int valueEnd});
+
+/// A Hive file is a list of frames: length (4 bytes), key in clear, value,
+/// checksum (4 bytes).
+Iterable<_Frame> _frames(Uint8List bytes) sync* {
+  final data = ByteData.sublistView(bytes);
   var start = 0;
   while (start + 10 <= bytes.length) {
     final end = start + data.getUint32(start, Endian.little);
     final keyStart = start + 4;
-    final valueStart = bytes[keyStart] == 0
-        ? keyStart + 5
-        : keyStart + 2 + bytes[keyStart + 1];
-    final valueEnd = end - 4;
-    if (end > bytes.length || valueStart > valueEnd) break;
-    if (start == 0 &&
-        _crc32(bytes, valueEnd) == data.getUint32(valueEnd, Endian.little)) {
-      return false;
-    }
-    final key = String.fromCharCodes(bytes, keyStart, valueStart);
-    valueStart == valueEnd ? entries.remove(key) : entries.add(key);
+    final valueStart = keyStart + _keyLength(bytes, keyStart);
+    if (end > bytes.length || valueStart > end - 4) return;
+    yield (keyStart: keyStart, valueStart: valueStart, valueEnd: end - 4);
     start = end;
   }
-  return entries.any((key) => key != _versionEntry);
 }
+
+/// A key is a type byte, then 4 bytes for a number, or a length and a text.
+int _keyLength(Uint8List bytes, int start) =>
+    bytes[start] == 0 ? 5 : 2 + bytes[start + 1];
 
 int _crc32(Uint8List bytes, int length) {
   var crc = 0xffffffff;

@@ -21,7 +21,7 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
 
   static const String cipherStorageKey = hiveCipherStorageKey;
 
-  static final _keyUnavailable = Expando<HiveKeyUnavailableException>();
+  static final _keyUnavailable = Expando<Object>();
 
   /// The SDK opens this database to migrate an account that is not logged in,
   /// and to clear it: at a logout, but also after a failed migration. That last
@@ -37,7 +37,7 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
     if (_keyUnavailable[client] case final failure?) throw failure;
     try {
       return await openHiveCipher(name: name, path: path, erasing: loggingOut);
-    } on HiveKeyUnavailableException catch (e) {
+    } catch (e) {
       _keyUnavailable[client] = e;
       rethrow;
     }
