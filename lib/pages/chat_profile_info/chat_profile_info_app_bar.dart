@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:dartz/dartz.dart' hide State;
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
@@ -159,11 +161,28 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
             user: widget.user,
             contact: widget.presentationContact,
             builder: (context, height) {
-              final totalHeight = isExpanded
-                  ? height
-                  : height -
-                        (ChatProfileInfoStyle.maxAvatarHeight -
-                            ChatProfileInfoStyle.toolbarHeightSliverAppBar);
+              final textGrowth = ChatDetailViewStyle.textGrowth(
+                context,
+                ChatProfileInfoStyle.headerTextHeight,
+              );
+              final groupInfoHeight =
+                  ChatProfileInfoStyle.toolbarHeightSliverAppBar +
+                  ChatDetailViewStyle.textGrowth(
+                    context,
+                    ChatDetailViewStyle.groupInfoTextHeight,
+                  );
+              final maxGroupInfoHeight = max(
+                groupInfoHeight,
+                ChatProfileInfoStyle.maxAvatarHeight,
+              );
+              final totalHeight =
+                  textGrowth +
+                  (isExpanded
+                      ? height
+                      : height -
+                            (ChatProfileInfoStyle.maxAvatarHeight -
+                                ChatProfileInfoStyle
+                                    .toolbarHeightSliverAppBar));
               return CollapsingTabsSliverAppBar(
                 backgroundColor: LinagoraSysColors.material().surfaceVariant,
                 headerHeight: totalHeight,
@@ -183,10 +202,8 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                           final contact = widget.presentationContact;
                           if (contact?.matrixId != null) {
                             return ChatProfileInfoAppBarView(
-                              groupInfoHeight: ChatProfileInfoStyle
-                                  .toolbarHeightSliverAppBar,
-                              maxGroupInfoHeight:
-                                  ChatProfileInfoStyle.maxAvatarHeight,
+                              groupInfoHeight: groupInfoHeight,
+                              maxGroupInfoHeight: maxGroupInfoHeight,
                               avatarUri: profile?.avatarUrl,
                               displayName:
                                   profile?.displayName ?? contact!.displayName,
@@ -213,10 +230,8 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                           }
                           if (contact != null) {
                             return ChatProfileInfoAppBarView(
-                              groupInfoHeight: ChatProfileInfoStyle
-                                  .toolbarHeightSliverAppBar,
-                              maxGroupInfoHeight:
-                                  ChatProfileInfoStyle.maxAvatarHeight,
+                              groupInfoHeight: groupInfoHeight,
+                              maxGroupInfoHeight: maxGroupInfoHeight,
                               displayName: contact.displayName,
                               matrixId: contact.matrixId,
                               userInfoNotifier: widget.userInfoNotifier,
@@ -241,10 +256,8 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                             );
                           }
                           return ChatProfileInfoAppBarView(
-                            groupInfoHeight:
-                                ChatProfileInfoStyle.toolbarHeightSliverAppBar,
-                            maxGroupInfoHeight:
-                                ChatProfileInfoStyle.maxAvatarHeight,
+                            groupInfoHeight: groupInfoHeight,
+                            maxGroupInfoHeight: maxGroupInfoHeight,
                             avatarUri: widget.user?.avatarUrl,
                             displayName: widget.user?.calcDisplayname(),
                             matrixId: widget.user?.id,

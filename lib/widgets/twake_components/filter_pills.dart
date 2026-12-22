@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills_style.dart';
@@ -126,9 +128,14 @@ class FilterPill extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(
         minHeight: FilterPillsStyle.pillHeight,
-        maxWidth: MediaQuery.textScalerOf(
-          context,
-        ).scale(FilterPillsStyle.pillMaxWidth),
+        maxWidth: min(
+          MediaQuery.textScalerOf(context).scale(FilterPillsStyle.pillMaxWidth),
+          max(
+            FilterPillsStyle.pillMaxWidth,
+            MediaQuery.sizeOf(context).width -
+                FilterPillsStyle.padding.horizontal,
+          ),
+        ),
       ),
       padding: FilterPillsStyle.pillContentPadding,
       child: Row(
@@ -144,6 +151,8 @@ class FilterPill extends StatelessWidget {
           Flexible(
             child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: LinagoraTextStyle.material().labelLarge.copyWith(
                 color: isSelected ? colors.onPrimary : colors.onSurface,
               ),

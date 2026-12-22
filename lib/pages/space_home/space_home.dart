@@ -45,7 +45,13 @@ class _SpaceHomeState extends ConsumerState<SpaceHome> {
     );
     if (space == null) return const SizedBox.shrink();
     return Scaffold(
-      appBar: _SpaceHomeBar(space: space, onShowInfo: widget.onShowInfo),
+      appBar: _SpaceHomeBar(
+        space: space,
+        onShowInfo: widget.onShowInfo,
+        height: MediaQuery.textScalerOf(
+          context,
+        ).scale(SpaceHomeStyle.barHeight),
+      ),
       body: SingleChildScrollView(
         padding: SpaceHomeStyle.pagePadding,
         child: Center(
@@ -76,17 +82,18 @@ class _SpaceHomeState extends ConsumerState<SpaceHome> {
 }
 
 class _SpaceHomeBar extends StatelessWidget implements PreferredSizeWidget {
-  const _SpaceHomeBar({required this.space, required this.onShowInfo});
+  const _SpaceHomeBar({
+    required this.space,
+    required this.onShowInfo,
+    required this.height,
+  });
 
   final SpaceSummary space;
   final VoidCallback onShowInfo;
+  final double height;
 
   @override
-  Size get preferredSize => Size.fromHeight(
-    TextScaler.linear(
-      WidgetsBinding.instance.platformDispatcher.textScaleFactor,
-    ).scale(SpaceHomeStyle.barHeight),
-  );
+  Size get preferredSize => Size.fromHeight(height);
 
   @override
   Widget build(BuildContext context) {
@@ -127,9 +134,13 @@ class _SpaceHomeBar extends StatelessWidget implements PreferredSizeWidget {
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
-                        Text(
-                          L10n.of(context)!.spaceMemberCount(space.memberCount),
-                          style: Theme.of(context).textTheme.bodySmall,
+                        Flexible(
+                          child: Text(
+                            L10n.of(
+                              context,
+                            )!.spaceMemberCount(space.memberCount),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         ),
                       ],
                     ),

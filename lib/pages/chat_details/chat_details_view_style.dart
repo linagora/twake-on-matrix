@@ -27,6 +27,10 @@ class ChatDetailViewStyle {
   static double chatDetailsPageViewWebBorderRadius = 16.0;
   static double chatDetailsPageViewWebWidth = 640.0;
   static const double chatInfoActionHeight = 83;
+  static const double groupInfoTextHeight = 76;
+
+  static double textGrowth(BuildContext context, double height) =>
+      MediaQuery.textScalerOf(context).scale(height) - height;
   static const double chatInfoAddContactHeight = 50;
   static const double chatInfoReportRowHeight = 53;
   static EdgeInsetsDirectional paddingTabBarView =

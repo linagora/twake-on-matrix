@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
@@ -46,8 +47,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
   static const int _animationDuration = 100;
   static const double _groupInfoHeight = 224;
-  // Height of the one-line name and the one-line member count at scale 1.
-  static const double _groupInfoTextHeight = 48;
   static const double _actionsHeight = 69;
   static const double _actionsExpandedBottomPadding = 16;
 
@@ -79,11 +78,12 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
   @override
   Widget build(BuildContext context) {
-    final textScaler = MediaQuery.textScalerOf(context);
     final groupInfoHeight =
         _groupInfoHeight +
-        textScaler.scale(_groupInfoTextHeight) -
-        _groupInfoTextHeight;
+        ChatDetailViewStyle.textGrowth(
+          context,
+          ChatDetailViewStyle.groupInfoTextHeight,
+        );
     return SliverOverlapAbsorber(
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
       sliver: SliverLayoutBuilder(
@@ -94,7 +94,10 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
               final screenWidth = constraints.crossAxisExtent;
               double maxGroupInfoHeight =
                   screenWidth - _actionsHeight - _actionsExpandedBottomPadding;
-              maxGroupInfoHeight = min(maxGroupInfoHeight, 300);
+              maxGroupInfoHeight = max(
+                groupInfoHeight,
+                min(maxGroupInfoHeight, 300),
+              );
 
               final animatedGroupInfoHeight = Tween<double>(
                 begin: groupInfoHeight,

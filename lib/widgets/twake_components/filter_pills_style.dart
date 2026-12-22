@@ -6,7 +6,6 @@ class FilterPillsStyle {
   static const double touchTargetHeight = 48;
   static const double height = touchTargetHeight;
 
-  /// The row grows with the text so that a pill keeps its label in full.
   static double heightOf(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(height);
   static const double spacing = 8;

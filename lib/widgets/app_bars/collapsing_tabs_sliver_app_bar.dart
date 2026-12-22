@@ -47,7 +47,6 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
   TabBar _buildTabBar(BuildContext context) {
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
-    // The tabs grow with the text so that a long title wraps instead of being cut.
     final tabHeight = MediaQuery.textScalerOf(context).scale(_tabHeight);
     return TabBar(
       physics: const NeverScrollableScrollPhysics(),

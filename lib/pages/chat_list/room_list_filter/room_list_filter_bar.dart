@@ -91,7 +91,6 @@ class _RoomListFilterBarState extends ConsumerState<RoomListFilterBar> {
               onPressed: () => _scrollBy(-RoomListFilterStyle.scrollStep),
             ),
           Expanded(
-            // The arrows come and go: the list must not be rebuilt with them.
             key: const ValueKey('room_list_filter_chips'),
             child: Semantics(
               label: l10n.roomListFilters,
