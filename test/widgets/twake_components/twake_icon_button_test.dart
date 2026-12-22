@@ -1,32 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
-
-// Expected API after the fix (A01): `onTapDown` keeps its signature but is
-// fired on activation (tap up, semantic tap, Enter, Space), never on pointer
-// down. Its TapDownDetails.globalPosition is the pointer position for a
-// pointer tap and the centre of the button's render box otherwise.
 
 const _more = 'More';
 const _svg = 'assets/images/audio_speed_1x.svg';
 
 class _ButtonCase {
-  const _ButtonCase({
-    this.svg = false,
-    this.enabled = true,
-    this.size = 20,
-    this.imageSize = 16,
-    this.tapTargetSize = TwakeTapTargetSize.padded,
-  });
+  const _ButtonCase({this.svg = false, this.enabled = true, this.size = 20});
 
   final bool svg;
   final bool enabled;
   final double size;
-  final double imageSize;
-  final TwakeTapTargetSize tapTargetSize;
 }
 
 Future<List<TapDownDetails>> _pumpMenuButton(
@@ -44,10 +30,10 @@ Future<List<TapDownDetails>> _pumpMenuButton(
             child: TwakeIconButton(
               icon: c.svg ? null : Icons.more_vert,
               imagePath: c.svg ? _svg : null,
-              imageSize: c.svg ? c.imageSize : null,
+              imageSize: c.svg ? 16 : null,
               size: c.size,
               paddingAll: 0,
-              tapTargetSize: c.tapTargetSize,
+              tapTargetSize: TwakeTapTargetSize.padded,
               tooltip: _more,
               onTapDown: c.enabled ? calls.add : null,
             ),
@@ -60,9 +46,6 @@ Future<List<TapDownDetails>> _pumpMenuButton(
   return calls;
 }
 
-const _box = 48.0;
-
-/// Unit direction of each edge of the 48 dp box, from its centre.
 const _edges = <String, Offset>{
   'left': Offset(-1, 0),
   'right': Offset(1, 0),
@@ -70,11 +53,14 @@ const _edges = <String, Offset>{
   'bottom': Offset(0, 1),
 };
 
-/// The middle of an edge of the centred 48 dp box, moved [outward] px away
-/// from the centre (negative = inside).
-Offset _boxPoint(WidgetTester tester, Offset direction, double outward) =>
-    tester.getCenter(find.byType(TwakeIconButton)) +
-    direction * (_box / 2 + outward);
+Offset _edgePoint(WidgetTester tester, Offset direction, double outward) {
+  final rect = tester.getRect(find.byType(TwakeIconButton));
+  return rect.center +
+      Offset(
+        direction.dx * (rect.width / 2 + outward),
+        direction.dy * (rect.height / 2 + outward),
+      );
+}
 
 SemanticsNode _theButton(WidgetTester tester) {
   final buttons = _buttons(tester);
@@ -82,10 +68,16 @@ SemanticsNode _theButton(WidgetTester tester) {
   return buttons.single;
 }
 
-List<SemanticsNode> _buttons(WidgetTester tester) {
+List<SemanticsNode> _buttons(WidgetTester tester) =>
+    _nodes(tester, (node) => node.hasFlag(SemanticsFlag.isButton));
+
+List<SemanticsNode> _nodes(
+  WidgetTester tester,
+  bool Function(SemanticsNode) matches,
+) {
   final found = <SemanticsNode>[];
   void walk(SemanticsNode node) {
-    if (node.hasFlag(SemanticsFlag.isButton)) found.add(node);
+    if (matches(node)) found.add(node);
     node.visitChildren((c) {
       walk(c);
       return true;
@@ -113,12 +105,13 @@ Future<TestGesture> _pressButtonCentre(WidgetTester tester) =>
     tester.startGesture(tester.getCenter(find.byType(TwakeIconButton)));
 
 void main() {
-  group('menu button activation (A01)', _activationTests);
-  group('button semantics and target (A08)', () {
+  group('menu button activation', _activationTests);
+  group('button semantics and target', () {
     for (final svg in [false, true]) {
       _variantTests(svg);
     }
   });
+  group('default layout', _defaultLayoutTests);
 }
 
 void _activationTests() {
@@ -225,21 +218,24 @@ void _semanticsTests(bool svg, String variant) {
     handle.dispose();
   });
 
-  testWidgets('$variant variant without a callback is a disabled button', (
-    tester,
-  ) async {
+  testWidgets('$variant variant without a callback is a plain label, not a '
+      'button', (tester) async {
     final handle = tester.ensureSemantics();
     await _pumpMenuButton(tester, _ButtonCase(svg: svg, enabled: false));
 
-    final node = _theButton(tester);
-    expect(node.hasFlag(SemanticsFlag.hasEnabledState), isTrue);
-    expect(node.hasFlag(SemanticsFlag.isEnabled), isFalse);
+    expect(_buttons(tester), isEmpty);
+    final labelled = _nodes(tester, (n) => n.label == _more);
+    expect(labelled, hasLength(1));
+    expect(labelled.single.hasFlag(SemanticsFlag.hasEnabledState), isFalse);
+    expect(
+      labelled.single.getSemanticsData().hasAction(SemanticsAction.tap),
+      isFalse,
+    );
     handle.dispose();
   });
 
-  testWidgets('$variant variant meets the tap target guidelines', (
-    tester,
-  ) async {
+  testWidgets('$variant variant opted into the large target meets the tap '
+      'target guidelines', (tester) async {
     final handle = tester.ensureSemantics();
     await _pumpMenuButton(tester, _ButtonCase(svg: svg));
 
@@ -250,38 +246,16 @@ void _semanticsTests(bool svg, String variant) {
 }
 
 void _sizeTests(bool svg, String variant) {
-  testWidgets('$variant variant takes at least 48x48 of layout with a '
-      '24 dp icon and no padding', (tester) async {
+  testWidgets('$variant variant opted into the large target takes at '
+      'least 48x48 of layout', (tester) async {
     await _pumpMenuButton(tester, _ButtonCase(svg: svg, size: 24));
 
     final size = tester.getSize(find.byType(TwakeIconButton));
     expect(size.width, greaterThanOrEqualTo(48));
     expect(size.height, greaterThanOrEqualTo(48));
   });
-
-  testWidgets('$variant variant with shrinkWrap keeps the size of its '
-      '14 dp icon', (tester) async {
-    await _pumpMenuButton(
-      tester,
-      _ButtonCase(
-        svg: svg,
-        size: 14,
-        imageSize: 14,
-        tapTargetSize: TwakeTapTargetSize.shrinkWrap,
-      ),
-    );
-
-    final icon = find.descendant(
-      of: find.byType(TwakeIconButton),
-      matching: find.byType(svg ? SvgPicture : Icon),
-    );
-    final size = tester.getSize(find.byType(TwakeIconButton));
-    expect(size, tester.getSize(icon));
-    expect(size.height, 14);
-  });
 }
 
-/// (side of the edge, what the tap does, px outward, expected calls)
 const _edgeTaps = [
   ('inside', 'taps once', -2.0, 1),
   ('outside', 'does nothing', 2.0, 0),
@@ -291,13 +265,62 @@ void _edgeTests(bool svg, String variant) {
   for (final edge in _edges.entries) {
     for (final (side, outcome, outward, expected) in _edgeTaps) {
       testWidgets('$variant variant: a tap 2 px $side the ${edge.key} '
-          'edge of its 48 dp box $outcome', (tester) async {
+          'edge of its large target $outcome', (tester) async {
         final calls = await _pumpMenuButton(tester, _ButtonCase(svg: svg));
 
-        await tester.tapAt(_boxPoint(tester, edge.value, outward));
+        await tester.tapAt(_edgePoint(tester, edge.value, outward));
         await tester.pump();
 
         expect(calls, hasLength(expected));
+      });
+    }
+  }
+}
+
+void _defaultLayoutTests() {
+  const cases = <(double, double?, EdgeInsets?, EdgeInsets, Size)>[
+    (14, 0, null, EdgeInsets.zero, Size(14, 14)),
+    (16, 1, null, EdgeInsets.zero, Size(18, 18)),
+    (20, null, null, EdgeInsets.zero, Size(36, 36)),
+    (24, null, null, EdgeInsets.zero, Size(40, 40)),
+    (40, 8, null, EdgeInsets.zero, Size(56, 56)),
+    (20, 0, null, EdgeInsets.all(3), Size(26, 26)),
+    (
+      20,
+      null,
+      EdgeInsets.symmetric(horizontal: 4),
+      EdgeInsets.zero,
+      Size(28, 20),
+    ),
+  ];
+  for (final svg in [false, true]) {
+    for (final (size, paddingAll, padding, margin, expected) in cases) {
+      testWidgets('${svg ? 'SVG' : 'icon'} $size dp, paddingAll $paddingAll, '
+          'padding $padding, margin $margin lays out at $expected', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: TwakeIconButton(
+                  icon: svg ? null : Icons.close,
+                  imagePath: svg ? _svg : null,
+                  imageSize: svg ? size : null,
+                  size: size,
+                  paddingAll: paddingAll,
+                  padding: padding,
+                  margin: margin,
+                  tooltip: _more,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(find.byType(TwakeIconButton)), expected);
       });
     }
   }
