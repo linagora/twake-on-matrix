@@ -20,8 +20,6 @@ class _Client extends Fake implements Client {
   String? get userID => '@me:example.com';
 }
 
-// A group the user may not edit, so that the screen shows its read-only
-// header with the back control and the "more" menu.
 class _Room extends Fake implements Room {
   @override
   final id = '!group:example.com';

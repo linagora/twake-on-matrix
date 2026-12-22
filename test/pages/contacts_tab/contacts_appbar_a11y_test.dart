@@ -24,9 +24,6 @@ class _FakeClient extends Fake implements Client {
 
 const _me = '@alice:example.org';
 
-/// The header of Contacts: the header of every page on a phone (D42), with
-/// adding a contact in a capsule; on a wide screen the header of main,
-/// unchanged.
 Future<void> _pump(
   WidgetTester tester, {
   required double width,

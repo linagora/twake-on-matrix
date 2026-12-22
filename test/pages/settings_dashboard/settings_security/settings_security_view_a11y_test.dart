@@ -13,6 +13,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_security/settings_security.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_security/settings_security_view.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 import '../../../providers/fake_active_account.dart';
 import '../../../utils/accessible_name.dart';
@@ -120,16 +121,45 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('no label of the screen carries key material', (tester) async {
+  testWidgets('the recovery key is neither read nor spelled as bullets', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);
 
     final names = _allNames();
     expect(names, isNot(contains('alpha')));
-    expect(names, isNot(contains('ZQXJ')));
     expect(names, isNot(contains('•')));
     handle.dispose();
   });
+
+  testWidgets('the public key fingerprint is read in groups of four', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+
+    expect(_allNames(), contains('ZQXJ KWVB NMLP RTYU'));
+    handle.dispose();
+  });
+
+  for (final label in ['Copy recovery key', 'Copy public key']) {
+    testWidgets('$label is a 24 dp button, as before it was named', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+
+      final rect = byAccessibleName(label).evaluate().single.rect;
+      expect(rect.size, const Size(24, 24));
+      final button = find.ancestor(
+        of: find.byIcon(Icons.content_copy),
+        matching: find.byType(TwakeIconButton),
+      );
+      expect(button, findsExactly(2));
+      handle.dispose();
+    });
+  }
 
   testWidgets('the private receipts setting is one switch carrying its name', (
     tester,

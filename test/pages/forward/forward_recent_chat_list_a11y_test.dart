@@ -6,6 +6,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward_recent_chat_list.dart';
+import 'package:twake_chat/pages/forward/recent_chat_list.dart';
 
 import '../../utils/accessible_name.dart';
 
@@ -95,7 +96,65 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pump();
 }
 
+Future<void> _pumpShareList(WidgetTester tester) async {
+  final selected = ValueNotifier('!bob');
+  addTearDown(selected.dispose);
+  _taps = [];
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+      locale: const Locale('en'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(
+        body: RecentChatList(
+          rooms: [
+            _FakeRoom('!alice', 'Alice Martin'),
+            _FakeRoom('!bob', 'Bob'),
+          ],
+          recentChatScrollController: scroll,
+          selectedChatNotifier: selected,
+          onSelectedChat: _taps.add,
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('sharing: each chat is one radio node carrying its name and '
+      'selected state', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpShareList(tester);
+
+    final nodes = _checkables.evaluate().toList();
+    expect(nodes, hasLength(2));
+    expect(accessibleName(nodes[0]), contains('Alice Martin'));
+    expect(accessibleName(nodes[1]), contains('Bob'));
+    expect(nodes.map((n) => n.getSemanticsData().flagsCollection.isChecked), [
+      CheckedState.isFalse,
+      CheckedState.isTrue,
+    ]);
+    expect(byAccessibleName(RegExp('Alice Martin')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('sharing: activating a chat node selects it once', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpShareList(tester);
+
+    tester.semantics.tap(byAccessibleName(RegExp('Alice Martin')));
+    await tester.pump();
+
+    expect(_taps, ['!alice']);
+    handle.dispose();
+  });
+
   testWidgets('each recipient is one checkable node', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);

@@ -7,8 +7,6 @@ import 'package:twake_chat/pages/chat/send_media_native_dialog/send_media_native
 
 import '../../../utils/accessible_name.dart';
 
-// No file path: the preview shows a placeholder, so no disk or Matrix client
-// is needed to look at the controls.
 List<FileInfo> _files(int count) => [
   for (var i = 1; i <= count; i++) FileInfo('photo$i.jpg'),
 ];

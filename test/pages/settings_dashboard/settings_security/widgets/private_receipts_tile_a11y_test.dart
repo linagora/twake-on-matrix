@@ -110,4 +110,22 @@ void main() {
     expect(_source.saves, [true]);
     handle.dispose();
   });
+
+  testWidgets('before the setting is known the switch is announced disabled '
+      'and offers no action', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+
+    expect(_toggles, findsOneWidget);
+    final node = _toggles.evaluate().single;
+    expect(accessibleName(node), contains('Private read receipts'));
+    expect(node.getSemanticsData().flagsCollection.isEnabled, Tristate.isFalse);
+    expect(
+      focusableNodes(
+        (n) => n.getSemanticsData().hasAction(SemanticsAction.tap),
+      ),
+      findsNothing,
+    );
+    handle.dispose();
+  });
 }

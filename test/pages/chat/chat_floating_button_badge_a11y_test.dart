@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_floating_button_badge.dart';
 
 import '../../utils/accessible_name.dart';
 
-// The jump-to-latest button of the chat: a mini FAB named by its tooltip, the
-// way the screen builds it, with the unread count badge floating above it.
 Future<void> _pump(WidgetTester tester, {required int count}) async {
   await tester.pumpWidget(
     MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
       home: Scaffold(
         body: Center(
           child: ChatFloatingButtonBadge(
@@ -48,8 +50,25 @@ void main() {
     final jump = byAccessibleName(RegExp('Jump to latest messages'));
     expect(jump, findsOneWidget);
     final node = jump.evaluate().single;
-    expect(accessibleName(node), contains('3'));
+    expect(accessibleName(node), contains('3 unread messages'));
+    expect(
+      accessibleName(node).replaceFirst('3 unread messages', ''),
+      isNot(matches(RegExp(r'\d'))),
+    );
     expect(isActivatableButton(node), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('a single unread message is announced in the singular', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester, count: 1);
+
+    final jump = byAccessibleName(RegExp('Jump to latest messages'));
+    final name = accessibleName(jump.evaluate().single);
+    expect(name, contains('1 unread message'));
+    expect(name, isNot(contains('1 unread messages')));
     handle.dispose();
   });
 
