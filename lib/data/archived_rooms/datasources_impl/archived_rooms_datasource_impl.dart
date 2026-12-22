@@ -220,25 +220,48 @@ class ArchivedRoomsDatasourceImpl
 
   @override
   Future<void> removeLocalRoom(String roomId, {bool Function()? onlyIf}) async {
-    bool isLeft(Room room) =>
-        room.id == roomId && room.membership == Membership.leave;
-    await _client.database.transaction(() async {
-      if (!_client.rooms.any(isLeft) || onlyIf?.call() == false) return;
-      await _client.database.forgetRoom(roomId);
-      _client.rooms.removeWhere(isLeft);
-    });
+    await _dropLeftRoom(roomId, onlyIf: onlyIf);
     if (_client.rooms.any((room) => room.id == roomId)) return;
     final session = _sessions.of(_client);
     await session.markForgotten(roomId);
     session.announceForget();
   }
 
+  Future<bool> _dropLeftRoom(String roomId, {bool Function()? onlyIf}) async {
+    bool isLeft(Room room) =>
+        room.id == roomId && room.membership == Membership.leave;
+    var isDropped = false;
+    await _client.database.transaction(() async {
+      if (!_client.rooms.any(isLeft) || onlyIf?.call() == false) return;
+      await _client.database.forgetRoom(roomId);
+      _client.rooms.removeWhere(isLeft);
+      isDropped = true;
+    });
+    return isDropped;
+  }
+
+  Future<bool> _dropLeftRoomIfForgotten(String roomId) async {
+    final session = _sessions.of(_client);
+    if (!await session.serialize(() async => isForgotten(roomId))) return false;
+    try {
+      return await _dropLeftRoom(roomId);
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('ArchivedRooms: forgotten room kept', exception, stackTrace);
+      return false;
+    }
+  }
+
   @override
-  Future<void> addRecord(ArchiveEntry entry) => _write(
-    'addRecord',
-    (content) => ArchivedRoomsContent.upsert(content, entry),
-    skipIf: (session) => session.isForgotten(entry.roomId),
-  );
+  Future<void> addRecord(ArchiveEntry entry) async {
+    await _write(
+      'addRecord',
+      (content) => ArchivedRoomsContent.upsert(content, entry),
+      skipIf: (session) => session.isForgotten(entry.roomId),
+    );
+    if (await _dropLeftRoomIfForgotten(entry.roomId)) {
+      _sessions.of(_client).announceForget();
+    }
+  }
 
   @override
   Future<void> dropForgotten(String roomId) async {
@@ -246,6 +269,7 @@ class ArchivedRoomsDatasourceImpl
     try {
       await Future.wait([session.markForgotten(roomId), removeRecord(roomId)]);
     } finally {
+      await _dropLeftRoomIfForgotten(roomId);
       session.announceForget();
     }
   }

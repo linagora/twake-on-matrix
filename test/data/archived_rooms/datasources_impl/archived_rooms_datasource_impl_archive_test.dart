@@ -601,6 +601,89 @@ class _Harness {
     expect(changes(), isForgotten ? 1 : 0);
   }
 
+  Future<void> aDepartureSyncedAfterItsForget({
+    required Membership now,
+    required bool isListed,
+  }) async {
+    final room = FakeArchiveRoom('!a', client);
+    client.rooms.add(room);
+    await datasource.dropForgotten('!a');
+    room.membership = now;
+    final changes = countChanges(datasource.watchChanges());
+
+    await datasource.addRecord(const ArchiveEntry(roomId: '!a'));
+    await pumpEventQueue();
+
+    expect(changes(), isListed ? 0 : 1);
+    final left = await datasource.readLeftRooms();
+    expect(left, isEmpty);
+    expect(client.rooms, hasLength(isListed ? 1 : 0));
+    expect(client.serverContent, isNull);
+  }
+
+  Future<void> aForgetAfterItsDepartureSynced({
+    required Membership now,
+    required bool recordFails,
+  }) async {
+    client.rooms.add(FakeArchiveRoom('!a', client, membership: now));
+    client.writeError = recordFails ? matrixError('M_UNKNOWN') : null;
+    await datasource
+        .addRecord(const ArchiveEntry(roomId: '!a'))
+        .catchError((_) {}, test: (error) => error is ArchivedRoomsException);
+
+    await datasource.dropForgotten('!a');
+
+    expect(client.rooms, hasLength(now == Membership.join ? 1 : 0));
+  }
+
+  Future<void> aForgetWhoseLocalDropFails() async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    client.database.forgetError = Exception('database closed');
+    final changes = countChanges(datasource.watchChanges());
+
+    await datasource.dropForgotten('!a');
+    await pumpEventQueue();
+
+    expect(client.rooms, hasLength(1));
+    expect(datasource.isForgotten('!a'), isTrue);
+    expect(changes(), 1);
+  }
+
+  Future<void> aRoomLeftAgainBehindASlowWrite() async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    await datasource.dropForgotten('!a');
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    final write = Completer<void>();
+    client.writeGate = write.future;
+
+    final steps = [
+      datasource.addRecord(const ArchiveEntry(roomId: '!b')),
+      datasource.addRecord(const ArchiveEntry(roomId: '!a')),
+      datasource.markRejoined(['!a']),
+      datasource.addRecord(const ArchiveEntry(roomId: '!a')),
+    ];
+    write.complete();
+    await Future.wait(steps);
+
+    expect(client.rooms, hasLength(1));
+  }
+
+  Future<void> aDepartureNotForgottenKeepsItsRoom() async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+
+    await datasource.addRecord(const ArchiveEntry(roomId: '!a'));
+
+    expect(client.rooms, hasLength(1));
+  }
+
   Future<void> aDropBehindAPendingWriteWaitsForItsMark() async {
     final write = Completer<void>();
     client.writeGate = write.future;
@@ -736,6 +819,45 @@ class _Harness {
     test('a forget that fails to remove its record is a change', () async {
       await aForgetIsAChange(hasRecord: true, removalFails: true);
     });
+    test('a departure synced after its forget drops the left room', () async {
+      await aDepartureSyncedAfterItsForget(
+        now: Membership.leave,
+        isListed: false,
+      );
+    });
+    test('a room joined again after its forget is kept', () async {
+      await aDepartureSyncedAfterItsForget(
+        now: Membership.join,
+        isListed: true,
+      );
+    });
+    for (final recordFails in [false, true]) {
+      final record = recordFails ? 'without its record' : 'with its record';
+      test('a forget after its departure drops the left room $record', () {
+        return aForgetAfterItsDepartureSynced(
+          now: Membership.leave,
+          recordFails: recordFails,
+        );
+      });
+    }
+    test(
+      'a forget whose local drop fails is still announced',
+      aForgetWhoseLocalDropFails,
+    );
+    test('a forget of a room joined again keeps the room', () async {
+      await aForgetAfterItsDepartureSynced(
+        now: Membership.join,
+        recordFails: false,
+      );
+    });
+    test(
+      'a room joined and left again behind a slow write keeps its history',
+      aRoomLeftAgainBehindASlowWrite,
+    );
+    test(
+      'a departure that was not forgotten keeps its room',
+      aDepartureNotForgottenKeepsItsRoom,
+    );
     test('a left room dropped by another client is a change', () async {
       await aRoomDroppedByAnotherClient(
         here: [Membership.leave],

@@ -13,6 +13,7 @@ MatrixException matrixError(String code) =>
 class FakeDatabase extends Fake implements DatabaseApi {
   final List<String> forgotten = [];
   Future<void>? gate;
+  Object? forgetError;
   Future<void> _transactions = Future.value();
 
   @override
@@ -24,6 +25,7 @@ class FakeDatabase extends Fake implements DatabaseApi {
 
   @override
   Future<void> forgetRoom(String roomId) async {
+    if (forgetError != null) throw forgetError!;
     forgotten.add(roomId);
     await gate;
   }
