@@ -26,22 +26,6 @@ Future<T> openDroppingUndecodableBox<T>(
   }
 }
 
-Future<void> deleteHiveCollectionFiles(
-  String name,
-  Iterable<String> boxNames,
-  String path,
-) async {
-  final root = path.endsWith(Platform.pathSeparator)
-      ? path.substring(0, path.length - 1)
-      : path;
-  await _deleteBox('${name}_bad_keys', path: root);
-  for (final box in boxNames) {
-    for (final collection in {name, box}) {
-      await _deleteBox('${name}_$box', path: '$root$collection');
-    }
-  }
-}
-
 Future<void> _deleteBox(String name, {String? path}) async {
   try {
     await Hive.deleteBoxFromDisk(name, path: path);

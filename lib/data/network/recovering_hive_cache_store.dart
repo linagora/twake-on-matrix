@@ -13,6 +13,14 @@ class RecoveringHiveCacheStore extends HiveCacheStore {
   }
 
   @override
+  Future<void> set(CacheResponse response) =>
+      _nullIfUnreadable(() => super.set(response));
+
+  @override
+  Future<void> delete(String key, {bool staleOnly = false}) =>
+      _nullIfUnreadable(() => super.delete(key, staleOnly: staleOnly));
+
+  @override
   Future<void> clean({
     CachePriority priorityOrBelow = CachePriority.high,
     bool staleOnly = false,

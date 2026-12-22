@@ -91,18 +91,7 @@ class HiveCollectionToMDatabase {
       await _findDatabasePath(),
       key: hiverCipher,
     );
-    try {
-      await db.open();
-    } catch (e, s) {
-      if (!isUndecodableHiveContent(e)) rethrow;
-      Logs().w(
-        'Unable to decode ToM Hive. Delete its files and reopen it.',
-        e,
-        s,
-      );
-      await db.deleteFiles();
-      await db.open();
-    }
+    await db.open();
     Logs().d('Hive for ToM is ready');
     return db;
   }
@@ -130,27 +119,26 @@ class HiveCollectionToMDatabase {
     return directory.path;
   }
 
-  Set<String> get _boxNames => {
-    _tomConfigurationsBoxName,
-    _federationConfigurationsBoxName,
-    _thirdPartyContactsBox,
-    _invitationStatusBox,
-    _unifiedContactsBoxName,
-  };
-
-  Future<void> deleteFiles() =>
-      deleteHiveCollectionFiles(name, _boxNames, path);
-
   Future<void> open() async {
-    _collection = await BoxCollection.open(
-      name,
-      _boxNames,
-      path: path,
-      key: key,
+    _collection = await openDroppingUndecodableBox(
+      '${name}_bad_keys',
+      () => BoxCollection.open(
+        name,
+        {
+          _tomConfigurationsBoxName,
+          _federationConfigurationsBoxName,
+          _thirdPartyContactsBox,
+          _invitationStatusBox,
+          _unifiedContactsBoxName,
+        },
+        path: path,
+        key: key,
+      ),
     );
-    tomConfigurationsBox = await _collection.openBox(
-      _tomConfigurationsBoxName,
-      preload: true,
+    tomConfigurationsBox = await openDroppingUndecodableBox(
+      '${name}_$_tomConfigurationsBoxName',
+      () => _collection.openBox(_tomConfigurationsBoxName, preload: true),
+      path: '$path$_tomConfigurationsBoxName',
     );
     federationConfigurationsBox = await _collection.openBox(
       _federationConfigurationsBoxName,

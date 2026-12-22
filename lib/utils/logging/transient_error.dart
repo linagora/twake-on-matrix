@@ -27,7 +27,9 @@ bool isTransientNetworkError(Object error) => switch (error) {
   HttpExceptionWithStatus(:final statusCode) => _isRetryableStatus(statusCode),
   HttpException() => true,
   OSError(:final errorCode) => _networkErrnos.contains(errorCode),
-  MatrixException(:final response) => _isRetryableStatus(response?.statusCode),
+  MatrixException(:final response, :final error) =>
+    error == MatrixError.M_LIMIT_EXCEEDED ||
+        _isRetryableStatus(response?.statusCode),
   DioException(:final type, :final response, :final error) =>
     const {
           DioExceptionType.connectionError,
