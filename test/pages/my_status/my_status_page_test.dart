@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:twake_chat/data/presence/repositories/own_status_repository_impl.provider.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -246,7 +245,7 @@ void _failureTests() {
   }
   testWidgets('a page opened during a save stays on top', _keepsRouteOnTop);
   testWidgets('a failed request puts the status back', _restoresAfterFailure);
-  testWidgets('an unexpected failure is logged without text', _logsFailure);
+  testWidgets('an unexpected failure is shown', _unexpectedFailure);
   testWidgets('a failed load offers Retry, which reads again', _retriesLoad);
   testWidgets('a failed reload keeps the shown status', _keepsShownStatus);
 }
@@ -582,8 +581,7 @@ Future<void> _restoresAfterFailure(WidgetTester tester) async {
   expect(editor.repository.preset, StatusPreset.away);
 }
 
-Future<void> _logsFailure(WidgetTester tester) async {
-  Logs().outputEvents.clear();
+Future<void> _unexpectedFailure(WidgetTester tester) async {
   final editor = StatusEditor(tester);
   editor.repository.unexpectedPublishFailure = const FormatException('Beach');
   final publishing = editor.repository.publishGate = Completer<void>();
@@ -597,9 +595,6 @@ Future<void> _logsFailure(WidgetTester tester) async {
 
   expect(find.text('Could not save your status.'), findsOneWidget);
   expect(find.text('Away · Lunch'), findsOneWidget);
-  final warnings = Logs().outputEvents.where((e) => e.level == Level.warning);
-  expect(warnings.map((e) => e.title), ['Failed to save the own status']);
-  expect(warnings.single.toFormattedString(), isNot(contains('Beach')));
 }
 
 Future<void> _retriesLoad(WidgetTester tester) async {

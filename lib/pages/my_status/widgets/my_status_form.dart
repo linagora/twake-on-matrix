@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
@@ -61,10 +60,7 @@ class _MyStatusFormState extends ConsumerState<MyStatusForm> {
     } on DoNotDisturbRuleException {
       if (mounted) setState(() => _picked = null);
       _showFailure(navigator, l10n.statusDoNotDisturbFailed);
-    } on OwnStatusException {
-      _showFailure(navigator, l10n.statusSaveFailed);
-    } on Exception catch (_, s) {
-      Logs().w('Failed to save the own status', null, s);
+    } on Exception {
       _showFailure(navigator, l10n.statusSaveFailed);
     } finally {
       if (mounted) setState(() => _isSaving = false);

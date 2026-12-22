@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:twake_chat/data/presence/repositories/own_status_repository_impl.provider.dart';
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
@@ -80,7 +79,7 @@ void main() {
   test('an error from the change stream keeps later reads', _streamException);
   test('an Error from the change stream is not swallowed', _streamError);
   test('a save never touches the other account', _otherAccount);
-  test('a failed read again keeps the status and logs no text', _failedRead);
+  test('a failed read again keeps the status', _failedRead);
   test('reading again after the account left ends quietly', _readAfterLeft);
   test('a retried first read still follows changes', _retriedFollowsChanges);
   test('a failed read during the first load keeps it', _failedReadWhileLoading);
@@ -188,18 +187,12 @@ Future<void> _otherAccount() async {
 
 Future<void> _failedRead() async {
   final harness = await OwnStatusHarness.loaded();
-  Logs().outputEvents.clear();
   harness.alice.isReadFailing = true;
 
   await harness.changeOnServer('From the web');
 
   expect(harness.container.read(harness.provider).hasError, isFalse);
   expect(harness.shown.message, 'Old');
-  final warnings = Logs().outputEvents.where((e) => e.level == Level.warning);
-  expect(warnings.map((e) => e.title), ['Failed to read the own status again']);
-  final logged = warnings.single.toFormattedString();
-  expect(logged, isNot(contains('From the web')));
-  expect(logged, isNot(contains('@alice')));
 }
 
 Future<void> _readAfterLeft() async {

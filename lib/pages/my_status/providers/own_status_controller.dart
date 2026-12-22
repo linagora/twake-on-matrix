@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/pages/my_status/providers/own_status_providers.dart';
@@ -52,8 +51,8 @@ class OwnStatusController extends _$OwnStatusController {
         _confirm(status);
         _show(AsyncData(status));
       }
-    } on Exception catch (_, s) {
-      Logs().w('Failed to read the own status again', null, s);
+    } on Exception {
+      return;
     }
   }
 
@@ -110,6 +109,5 @@ class OwnStatusController extends _$OwnStatusController {
 
   void _onChangesFailed(Object error, StackTrace stackTrace) {
     if (error is! Exception) Error.throwWithStackTrace(error, stackTrace);
-    Logs().w('Failed to watch the own status changes', error, stackTrace);
   }
 }
