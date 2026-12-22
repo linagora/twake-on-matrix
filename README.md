@@ -89,7 +89,7 @@ Then, from the repository root in PowerShell:
 .\scripts\run-windows.ps1
 ```
 
-The script puts the pinned Flutter (from fvm) and NASM on the `PATH`, copies `config.sample.json` to `config.json` if needed, generates the sources and starts the app in debug mode. `-Release` builds and launches a release build (`build\windows\x64\runner\Release\twake_chat.exe`). The SSO login opens the system browser and comes back to a local port (`127.0.0.1:29173`); `SENTRY_DSN` and `SENTRY_ENVIRONMENT`, when set, are passed to the build.
+The script puts the pinned Flutter (from fvm) and NASM on the `PATH`, copies `config.sample.json` to `config.json` if needed, generates the sources and starts the app in debug mode. `-Release` builds and launches a release build (`build\windows\x64\runner\Release\Twake Chat.exe`). The SSO login opens the system browser and comes back to a local port (`127.0.0.1:29173`); `SENTRY_DSN` and `SENTRY_ENVIRONMENT`, when set, are passed to the build.
 
 #### Linux
 
