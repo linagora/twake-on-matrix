@@ -1,14 +1,31 @@
 import 'dart:io';
 
 import 'package:hive/hive.dart';
+import 'package:matrix/matrix.dart';
 
-/// Deletes the files of the [BoxCollection] [name] stored in [path].
-///
-/// hive 2.2.3's `BoxCollection.deleteFromDisk` passes the bare box names and
-/// deletes nothing. A box is the file `<name>_<box>` in `path + collection`,
-/// joined without a separator, where the collection is [name] for a lazy box
-/// and the box name itself for a preloaded one; the collection also keeps a
-/// `<name>_bad_keys` box in [path].
+bool isUndecodableHiveContent(Object error) => switch (error) {
+  HiveError(:final message) =>
+    message.startsWith('Cannot read, unknown typeId') ||
+        message.startsWith('Unsupported key type'),
+  ArgumentError() || FormatException() => true,
+  _ => false,
+};
+
+Future<T> openDroppingUndecodableBox<T>(
+  String name,
+  Future<T> Function() open, {
+  String? path,
+}) async {
+  try {
+    return await open();
+  } catch (e, s) {
+    if (!isUndecodableHiveContent(e) || Hive.isBoxOpen(name)) rethrow;
+    Logs().w('Undecodable Hive box $name, starting it empty', e, s);
+    await _deleteBox(name, path: path);
+    return open();
+  }
+}
+
 Future<void> deleteHiveCollectionFiles(
   String name,
   Iterable<String> boxNames,
@@ -17,10 +34,18 @@ Future<void> deleteHiveCollectionFiles(
   final root = path.endsWith(Platform.pathSeparator)
       ? path.substring(0, path.length - 1)
       : path;
-  await Hive.deleteBoxFromDisk('${name}_bad_keys', path: root);
+  await _deleteBox('${name}_bad_keys', path: root);
   for (final box in boxNames) {
     for (final collection in {name, box}) {
-      await Hive.deleteBoxFromDisk('${name}_$box', path: '$root$collection');
+      await _deleteBox('${name}_$box', path: '$root$collection');
     }
+  }
+}
+
+Future<void> _deleteBox(String name, {String? path}) async {
+  try {
+    await Hive.deleteBoxFromDisk(name, path: path);
+  } on PathNotFoundException catch (e) {
+    Logs().d('Hive already removed a file of $name', e);
   }
 }

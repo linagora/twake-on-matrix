@@ -13,7 +13,6 @@ class ReplyDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final replyEvent = controller.replyEventNotifier.value;
-    // The timeline is null while the room reloads or after a logout.
     final timeline = controller.timeline;
     return Padding(
       padding: controller.replyEventNotifier.value != null

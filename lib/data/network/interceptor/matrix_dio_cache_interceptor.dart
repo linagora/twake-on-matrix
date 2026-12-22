@@ -26,7 +26,6 @@ class MatrixDioCacheInterceptor extends DioCacheInterceptor {
     );
   }
 
-  // dio_cache_interceptor cannot serialize a stream body.
   bool _cacheSupported(RequestOptions options) {
     return options.responseType != ResponseType.stream &&
         _uriSupportsCache.contains(options.path);

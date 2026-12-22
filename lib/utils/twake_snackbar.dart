@@ -54,8 +54,6 @@ class TwakeSnackBar {
     });
   }
 
-  /// Null when the screen is gone: a toast can end an async task that outlives
-  /// its page.
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? show(
     BuildContext context,
     String message, {

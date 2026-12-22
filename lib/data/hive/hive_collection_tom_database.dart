@@ -94,10 +94,9 @@ class HiveCollectionToMDatabase {
     try {
       await db.open();
     } catch (e, s) {
-      // A cache of the ToM server: start an empty one rather than fail on the
-      // same unreadable file at every launch.
+      if (!isUndecodableHiveContent(e)) rethrow;
       Logs().w(
-        'Unable to open ToM Hive. Delete its files and reopen it.',
+        'Unable to decode ToM Hive. Delete its files and reopen it.',
         e,
         s,
       );
@@ -139,7 +138,6 @@ class HiveCollectionToMDatabase {
     _unifiedContactsBoxName,
   };
 
-  /// Deletes the files of this database, also when it cannot be opened.
   Future<void> deleteFiles() =>
       deleteHiveCollectionFiles(name, _boxNames, path);
 

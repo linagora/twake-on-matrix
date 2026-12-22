@@ -161,55 +161,50 @@ class HiveCollectionsDatabase extends DatabaseApi {
   @override
   int get maxFileSize => 0;
 
-  Set<String> get _boxNames => {
-    _clientBoxName,
-    _accountDataBoxName,
-    _roomsBoxName,
-    _toDeviceQueueBoxName,
-    _roomStateBoxName,
-    _roomMembersBoxName,
-    _roomAccountDataBoxName,
-    _inboundGroupSessionsBoxName,
-    _outboundGroupSessionsBoxName,
-    _olmSessionsBoxName,
-    _userDeviceKeysBoxName,
-    _userDeviceKeysOutdatedBoxName,
-    _userCrossSigningKeysBoxName,
-    _ssssCacheBoxName,
-    _presencesBoxName,
-    _timelineFragmentsBoxName,
-    _eventsBoxName,
-    _seenDeviceIdsBoxName,
-    _seenDeviceKeysBoxName,
-  };
-
-  /// Deletes the files of this database, also when it cannot be opened.
-  Future<void> deleteFiles() =>
-      deleteHiveCollectionFiles(name, _boxNames, path);
+  Future<CollectionBox<V>> _openPreloadedBox<V>(String boxName) =>
+      openDroppingUndecodableBox(
+        '${name}_$boxName',
+        () => _collection.openBox<V>(boxName, preload: true),
+        path: '$path$boxName',
+      );
 
   Future<void> open() async {
-    _collection = await collectionFactory(
-      name,
-      _boxNames,
-      key: key,
-      path: path,
+    _collection = await openDroppingUndecodableBox(
+      '${name}_bad_keys',
+      () => collectionFactory(
+        name,
+        {
+          _clientBoxName,
+          _accountDataBoxName,
+          _roomsBoxName,
+          _toDeviceQueueBoxName,
+          _roomStateBoxName,
+          _roomMembersBoxName,
+          _roomAccountDataBoxName,
+          _inboundGroupSessionsBoxName,
+          _outboundGroupSessionsBoxName,
+          _olmSessionsBoxName,
+          _userDeviceKeysBoxName,
+          _userDeviceKeysOutdatedBoxName,
+          _userCrossSigningKeysBoxName,
+          _ssssCacheBoxName,
+          _presencesBoxName,
+          _timelineFragmentsBoxName,
+          _eventsBoxName,
+          _seenDeviceIdsBoxName,
+          _seenDeviceKeysBoxName,
+        },
+        key: key,
+        path: path,
+      ),
     );
-    _clientBox = await _collection.openBox(_clientBoxName, preload: true);
-    _accountDataBox = await _collection.openBox(
-      _accountDataBoxName,
-      preload: true,
-    );
-    _roomsBox = await _collection.openBox(_roomsBoxName, preload: true);
+    _clientBox = await _openPreloadedBox(_clientBoxName);
+    _accountDataBox = await _openPreloadedBox(_accountDataBoxName);
+    _roomsBox = await _openPreloadedBox(_roomsBoxName);
     _roomStateBox = await _collection.openBox(_roomStateBoxName);
     _roomMembersBox = await _collection.openBox(_roomMembersBoxName);
-    _toDeviceQueueBox = await _collection.openBox(
-      _toDeviceQueueBoxName,
-      preload: true,
-    );
-    _roomAccountDataBox = await _collection.openBox(
-      _roomAccountDataBoxName,
-      preload: true,
-    );
+    _toDeviceQueueBox = await _openPreloadedBox(_toDeviceQueueBoxName);
+    _roomAccountDataBox = await _openPreloadedBox(_roomAccountDataBoxName);
     _inboundGroupSessionsBox = await _collection.openBox(
       _inboundGroupSessionsBoxName,
     );

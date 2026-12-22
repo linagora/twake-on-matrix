@@ -826,7 +826,6 @@ class BackgroundPush {
   }) async {
     TwakeLocalNotificationPayload payload;
     try {
-      // A notification shown without a room has an empty payload, not null.
       final text = response?.payload;
       final raw =
           jsonDecode(text == null || text.isEmpty ? '{}' : text)

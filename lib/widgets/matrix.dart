@@ -4,11 +4,9 @@ import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/utils/desktop_lifecycle.dart';
 import 'package:twake_chat/utils/dock_badge.dart';
 import 'package:twake_chat/utils/secure_storage.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-
 import 'package:twake_chat/presentation/extensions/go_router_extensions.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
@@ -122,7 +120,6 @@ import '../pages/key_verification/key_verification_dialog.dart';
 import '../utils/background_push.dart';
 import '../utils/famedlysdk_store.dart';
 import 'local_notifications_extension.dart';
-
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:twake_chat/data/model/push/twake_local_notification_payload.dart';
 import 'package:twake_chat/utils/flutter_local_notifications_port.dart';

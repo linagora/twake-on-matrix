@@ -787,8 +787,6 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
-  /// A logged-out client has no homeserver, so every API call from a page that
-  /// outlives the session throws a null check.
   bool get _isSessionActive => room?.client.isLogged() == true;
 
   /// False when the request failed; the user was told.

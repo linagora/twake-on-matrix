@@ -2,29 +2,30 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 
-// Linux/macOS/Android errnos of a dead or unreachable connection, for an
-// OSError that reaches us without its SocketException.
-const _networkErrnos = {7, 8, 9, 32, 54, 60, 61, 101, 103, 104, 110, 111, 113};
+const _networkErrnos = {32, 54, 60, 61, 101, 103, 104, 110, 111, 113};
 
-// The SDK throws this bare Exception when a server answers with a non-JSON
-// error page (proxy, wrong homeserver URL).
 const _sdkHttpErrorMessage = 'Exception: http error response';
 
 bool _isRetryableStatus(int? status) =>
     status != null && (status >= 500 || status == 429);
 
-/// A failure caused by the network or by a server that is down or throttling,
-/// not by a bug in the app. Judged on the object, never on its class name,
-/// because release builds obfuscate names.
+bool _isFcmUnavailable(String text) =>
+    text.contains('java.io.IOException') &&
+    text.contains('SERVICE_NOT_AVAILABLE');
+
 bool isTransientNetworkError(Object error) => switch (error) {
   SyncConnectionException(:final originalException) => isTransientNetworkError(
     originalException,
   ),
   _ when isOfflineFailure(error) => true,
-  TlsException() || HttpException() => true,
+  CertificateException() => false,
+  TlsException() => !error.toString().contains('CERTIFICATE_VERIFY_FAILED'),
+  HttpExceptionWithStatus(:final statusCode) => _isRetryableStatus(statusCode),
+  HttpException() => true,
   OSError(:final errorCode) => _networkErrnos.contains(errorCode),
   MatrixException(:final response) => _isRetryableStatus(response?.statusCode),
   DioException(:final type, :final response, :final error) =>
@@ -36,7 +37,8 @@ bool isTransientNetworkError(Object error) => switch (error) {
         }.contains(type) ||
         _isRetryableStatus(response?.statusCode) ||
         (error != null && isTransientNetworkError(error)),
-  PlatformException(:final message, :final details) =>
-    '$message $details'.contains('java.io.IOException'),
+  PlatformException(:final message, :final details) => _isFcmUnavailable(
+    '$message $details',
+  ),
   _ => error.toString() == _sdkHttpErrorMessage,
 };

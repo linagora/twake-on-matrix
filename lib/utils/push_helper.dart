@@ -1,5 +1,4 @@
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
-
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -31,8 +30,6 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart'
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// The SDK throws a bare Exception with this text when the event is redacted
-// or not visible to the user.
 bool _isExpectedPushFailure(Object e) =>
     isTransientNetworkError(e) ||
     e.toString() ==
@@ -68,15 +65,14 @@ Future<void> pushHelper(
   }
 }
 
-// iOS refuses to post once the user turned the notifications off.
-const _iosNotificationsDenied = 'Error 2003';
+const _iosShowRefusedCode = 'Error 2003';
 
-Future<void> _showUnlessDenied(Future<void> shown) async {
+Future<void> _showUnlessRefused(Future<void> shown) async {
   try {
     await shown;
   } on PlatformException catch (e) {
-    if (e.code != _iosNotificationsDenied) rethrow;
-    Logs().i('[Push] Notifications are not allowed: not shown');
+    if (e.code != _iosShowRefusedCode) rethrow;
+    Logs().w('[Push] iOS refused to show the notification', e);
   }
 }
 
@@ -111,7 +107,7 @@ Future<void> _showFallbackNotification(
       Logs().w('[Push] Unable to read the room of the push', e, s);
     }
   }
-  await _showUnlessDenied(
+  await _showUnlessRefused(
     flutterLocalNotificationsPlugin.show(
       hasRoom ? await mapRoomIdToInt(roomId) : 0,
       room?.getLocalizedDisplayname(MatrixLocals(l10n)) ?? l10n.newMessage,
@@ -597,7 +593,7 @@ Future<void> _showNotificationNow(
 
   final receiverId = event.room.client.userID;
 
-  await _showUnlessDenied(
+  await _showUnlessRefused(
     flutterLocalNotificationsPlugin.show(
       id,
       event.room.getLocalizedDisplayname(MatrixLocals(l10n)),

@@ -9,6 +9,14 @@ import 'package:matrix/matrix.dart';
 /// cross-signing keys — using a previously generated recovery key, then
 /// self-signs the current device via cross-signing.
 class UnlockSsssWithRecoveryKeyInteractor {
+  static const _wrongInputCauses = {
+    'Incorrect parity',
+    'Incorrect prefix',
+    'Incorrect length',
+    'Inalid key',
+    'Tried to unlock with passphrase while key does not have a passphrase',
+  };
+
   Future<UnlockSsssState> execute({
     required Bootstrap bootstrap,
     required String recoveryKey,
@@ -29,8 +37,6 @@ class UnlockSsssWithRecoveryKeyInteractor {
       await ssssKey.unlock(keyOrPassphrase: recoveryKey);
       Logs().d('SSSS unlocked');
       final client = bootstrap.client;
-      // Right after login the keys of this device may not be downloaded yet,
-      // and selfSign throws "Master or user keys not found" without them.
       if (client.userDeviceKeys[client.userID]?.deviceKeys[client.deviceID] ==
           null) {
         await client.updateUserDeviceKeys();
@@ -43,12 +49,13 @@ class UnlockSsssWithRecoveryKeyInteractor {
         recoveryKey: recoveryKey,
       );
       return const UnlockSsssState.success();
-    } on InvalidPassphraseException catch (e) {
-      // A wrong recovery key is the user's input, not a defect to report.
-      Logs().i('Wrong recovery key: ${e.cause}');
-      return UnlockSsssState.failure(exception: e);
     } catch (e, s) {
-      Logs().w(SentryTrackedEvents.unableToUnlockSsss.message, e, s);
+      if (e is InvalidPassphraseException &&
+          _wrongInputCauses.contains(e.cause)) {
+        Logs().i('Wrong recovery key: ${e.cause}');
+      } else {
+        Logs().w(SentryTrackedEvents.unableToUnlockSsss.message, e, s);
+      }
       return UnlockSsssState.failure(exception: e);
     }
   }

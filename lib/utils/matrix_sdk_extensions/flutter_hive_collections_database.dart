@@ -67,16 +67,8 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
       key: hiverCipher,
       onStartMigrating: _onStartMigrating,
     );
-    try {
-      Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
-      await db.open();
-    } catch (e, s) {
-      // An unreadable legacy database has nothing left to migrate: start an
-      // empty one, or every init and logout fails on the same file.
-      Logs().w('Unable to open Hive. Delete its files and reopen it...', e, s);
-      await db.deleteFiles();
-      await db.open();
-    }
+    Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
+    await db.open();
     Logs().d('Hive is ready');
     return db;
   }

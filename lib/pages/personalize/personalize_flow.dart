@@ -39,7 +39,6 @@ class _PersonalizeFlowState extends ConsumerState<PersonalizeFlow> {
   void _close() => Navigator.of(context).maybePop();
 
   void _moreOptions() {
-    // The page can sit on a navigator above the router's inherited widget.
     final router = GoRouter.maybeOf(context) ?? TwakeApp.router;
     _markSeen();
     Navigator.of(context).pop();

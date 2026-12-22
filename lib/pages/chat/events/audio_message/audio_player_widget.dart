@@ -71,9 +71,7 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
-  // The SDK keeps no copy of an unsent file: asking for it throws and cancels
-  // the message.
-  if (!event.status.isSent) return;
+  if (await _isUnsentFileMissing(event)) return;
   matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
@@ -118,22 +116,33 @@ Future<void> playVoiceMessage(
   await startVoicePlayer(context, matrix, file, onEnded: onEnded);
 }
 
-/// Plays [file] on a new shared player of [matrix]. A file the platform
-/// player cannot open (corrupt, unsupported, aborted) ends in the
-/// not-downloaded state with a message, as a failed download does.
+Future<bool> _isUnsentFileMissing(Event event) async {
+  final transactionId = event.transactionId;
+  if (event.status.isSent || transactionId == null) return false;
+  final cached = await event.room.client.database.getFile(
+    Uri(scheme: 'cache', host: 'file', path: transactionId),
+  );
+  return cached == null;
+}
+
 Future<void> startVoicePlayer(
   BuildContext context,
   MatrixState matrix,
   File file, {
   VoidCallback? onEnded,
 }) async {
+  final event = matrix.voiceMessageEvent.value;
   final player = matrix.audioPlayer = AudioPlayer();
+  bool isSuperseded() =>
+      matrix.voiceMessageEvent.value != event || matrix.audioPlayer != player;
   try {
     await player.setFilePath(file.path);
   } catch (e, s) {
     Logs().w('Could not load audio file', e, s);
-    // Another message started meanwhile and owns the shared state.
-    if (matrix.audioPlayer != player) return;
+    if (isSuperseded()) {
+      await player.dispose();
+      return;
+    }
     matrix.voiceMessageEvent.value = null;
     matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
     await player.dispose();
@@ -143,7 +152,10 @@ Future<void> startVoicePlayer(
     );
     return;
   }
-  if (matrix.audioPlayer != player) return;
+  if (isSuperseded()) {
+    await player.dispose();
+    return;
+  }
 
   // Set up auto-dispose listener managed globally in MatrixState
   matrix.setupAudioPlayerAutoDispose(onCompleted: onEnded);
