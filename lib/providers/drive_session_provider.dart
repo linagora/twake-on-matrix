@@ -53,9 +53,11 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
 
   Future<DriveSession?> obtainSilently() async {
     if (!ref.read(driveConfigProvider).isEnabled) return null;
-    return _renewFlight ??
-        _obtainFlight ??
-        (_silentFlight ??= _obtainSilently(_turn));
+    final session =
+        await (_renewFlight ??
+            _obtainFlight ??
+            (_silentFlight ??= _obtainSilently(_turn)));
+    return session != null && _isOfCurrentSso(session.idToken) ? session : null;
   }
 
   Future<DriveSession?> _obtainSilently(_Turn turn) async {
@@ -72,11 +74,15 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
   }
 
   DriveIdToken? _held() {
-    final held = state?.idToken;
-    if (held != null) return held;
     final userId = ref.read(activeUserIdProvider);
-    return userId == null ? null : ref.read(ssoTokenVaultProvider).of(userId);
+    final held =
+        state?.idToken ??
+        (userId == null ? null : ref.read(ssoTokenVaultProvider).of(userId));
+    return held != null && _isOfCurrentSso(held) ? held : null;
   }
+
+  bool _isOfCurrentSso(DriveIdToken token) =>
+      token.issuer == ref.read(driveConfigProvider).ssoUrl;
 
   /// A store that fails is read as nothing kept: the user signs in again.
   Future<DriveIdToken?> _stored(_Turn turn) async {

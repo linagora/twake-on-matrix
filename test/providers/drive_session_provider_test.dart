@@ -34,6 +34,7 @@ class _GatedSsoSource implements TwakeSsoSource {
 
   final refreshed = <String>[];
   DriveException? refreshFails;
+  final issuer = _enabled.ssoUrl;
 
   @override
   Future<DriveIdToken> refresh(String refreshToken) async {
@@ -45,6 +46,7 @@ class _GatedSsoSource implements TwakeSsoSource {
       expiresAt: _now.add(const Duration(hours: 1)),
       workplaceFqdn: 'alice.twake.example',
       refreshToken: refreshToken,
+      issuer: issuer,
     );
   }
 
@@ -72,6 +74,7 @@ class _GatedSsoSource implements TwakeSsoSource {
           expiresAt: _now.add(const Duration(hours: 1)),
           workplaceFqdn: 'alice.twake.example',
           refreshToken: refreshToken,
+          issuer: issuer,
         ),
       );
 
@@ -126,6 +129,7 @@ void main() {
 
   ProviderContainer container({
     DriveConfig config = _enabled,
+    DriveConfig Function()? readConfig,
     List<Client> accounts = const [],
     bool watched = true,
     List<ProviderObserver> observers = const [],
@@ -140,7 +144,7 @@ void main() {
         accountClientsProvider.overrideWith(() => _Accounts(accounts)),
         followFakeActiveUserId(),
         useSsoRefreshTokenStore(store),
-        driveConfigProvider.overrideWithValue(config),
+        driveConfigProvider.overrideWith((_) => readConfig?.call() ?? config),
         resolveDriveSessionUseCaseProvider.overrideWith(
           (ref) => ResolveDriveSessionUseCase(
             ssoSource: source,
@@ -384,6 +388,7 @@ void main() {
               expiresAt: _now.add(const Duration(hours: 1)),
               workplaceFqdn: 'alice.twake.example',
               refreshToken: 'fresh',
+              issuer: _enabled.ssoUrl,
             ),
           );
 
@@ -413,6 +418,65 @@ void main() {
     });
   });
 
+  group('DriveSessionNotifier when the server changes its SSO', () {
+    const moved = DriveConfig(
+      ssoUrl: 'https://new-sso.example',
+      ssoClientId: 'chat-mobile',
+    );
+
+    Future<(ProviderContainer, void Function())> signedIn() async {
+      var config = _enabled;
+      final c = container(readConfig: () => config);
+      final obtained = c.read(driveSessionProvider.notifier).obtain();
+      await pumpEventQueue();
+      source.complete(0, 'old', refreshToken: 'of-old-sso');
+      await obtained;
+      return (
+        c,
+        () {
+          config = moved;
+          c.invalidate(driveConfigProvider);
+        },
+      );
+    }
+
+    test('does not hand over a session of the old one', () async {
+      final (c, move) = await signedIn();
+      move();
+
+      final session = await c
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+    });
+
+    test('does not send it a refresh token of the old one', () async {
+      final (c, move) = await signedIn();
+      move();
+      now = now.add(const Duration(hours: 2));
+
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+
+      expect(source.refreshed, isEmpty);
+    });
+
+    test('does not hand over a sign-in that began on the old one', () async {
+      var config = _enabled;
+      final c = container(readConfig: () => config);
+      final notifier = c.read(driveSessionProvider.notifier);
+      final obtained = notifier.obtain();
+      await pumpEventQueue();
+      final silent = notifier.obtainSilently();
+      config = moved;
+      c.invalidate(driveConfigProvider);
+      source.complete(0, 'old', refreshToken: 'of-old-sso');
+      await obtained;
+
+      expect(await silent, isNull);
+    });
+  });
+
   group('DriveSessionNotifier with the tokens of the login', () {
     DriveIdToken loginToken({
       String value = 'from-login',
@@ -423,6 +487,7 @@ void main() {
       expiresAt: _now.add(left),
       workplaceFqdn: 'alice.twake.example',
       refreshToken: refreshToken,
+      issuer: _enabled.ssoUrl,
     );
 
     test('uses the token the login stored and opens no browser', () async {

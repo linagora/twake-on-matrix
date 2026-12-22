@@ -283,6 +283,7 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
       subject: claims.subject,
       email: claims.email,
       refreshToken: answer.refreshToken ?? fallbackRefreshToken,
+      issuer: _config.ssoUrl,
     );
   }
 

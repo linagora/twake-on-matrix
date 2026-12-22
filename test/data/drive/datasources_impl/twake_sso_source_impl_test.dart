@@ -171,6 +171,7 @@ void main() {
         expect(token.value, isNotEmpty);
         expect(token.workplaceFqdn, 'alice.twake.example');
         expect(token.refreshToken, 'the-refresh-token');
+        expect(token.issuer, _sso);
       });
 
       test('keeps a rotated refresh token when the SSO sends one', () async {
