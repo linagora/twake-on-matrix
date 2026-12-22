@@ -18,15 +18,44 @@ const groupName = 'Group';
 const itemCount = 100;
 const itemHeight = 60.0;
 
-MockRoom _group({
-  required String name,
-  required int joinedMembers,
-  String topic = '',
-  bool isSpace = false,
-  bool isNotesRoom = false,
-}) {
+enum GroupKind { group, space, notes }
+
+class FakeGroup {
+  const FakeGroup({
+    this.name = groupName,
+    this.joinedMembers = 0,
+    this.topic = '',
+    this.kind = GroupKind.group,
+  });
+
+  final String name;
+  final int joinedMembers;
+  final String topic;
+  final GroupKind kind;
+}
+
+class DetailsScreen {
+  const DetailsScreen({
+    this.tabs = const [ChatDetailsPage.members],
+    this.memberCount = itemCount,
+    this.onAction,
+    this.theme,
+  });
+
+  final List<ChatDetailsPage> tabs;
+  final int memberCount;
+  final VoidCallback? onAction;
+  final ThemeData? theme;
+}
+
+typedef DetailsStores = ({
+  String? savedMessagesRoomId,
+  FakeMobileNotificationsRepository? mobileNotifications,
+});
+
+MockRoom _group(FakeGroup group) {
   final room = MockRoom();
-  if (isNotesRoom) {
+  if (group.kind == GroupKind.notes) {
     when(room.getState(EventTypes.RoomCreate)).thenReturn(
       Event(
         content: {'type': NotesRoomExtension.type},
@@ -39,14 +68,14 @@ MockRoom _group({
       ),
     );
   }
-  when(room.isSpace).thenReturn(isSpace);
+  when(room.isSpace).thenReturn(group.kind == GroupKind.space);
   when(room.id).thenReturn('!group:example.org');
   when(room.client).thenReturn(MockClient());
-  when(
-    room.summary,
-  ).thenReturn(RoomSummary.fromJson({'m.joined_member_count': joinedMembers}));
-  when(room.getLocalizedDisplayname(any)).thenReturn(name);
-  when(room.topic).thenReturn(topic);
+  when(room.summary).thenReturn(
+    RoomSummary.fromJson({'m.joined_member_count': group.joinedMembers}),
+  );
+  when(room.getLocalizedDisplayname(any)).thenReturn(group.name);
+  when(room.topic).thenReturn(group.topic);
   return room;
 }
 
@@ -67,17 +96,9 @@ Widget _members(int count) {
 
 Future<void> pumpDetails(
   WidgetTester tester, {
-  String name = groupName,
-  int joinedMembers = 0,
-  List<ChatDetailsPage> tabs = const [ChatDetailsPage.members],
-  VoidCallback? onAction,
-  ThemeData? theme,
-  int memberCount = itemCount,
-  String topic = '',
-  bool isSpace = false,
-  bool isNotesRoom = false,
-  String? savedMessagesRoomId,
-  FakeMobileNotificationsRepository? mobileNotifications,
+  FakeGroup group = const FakeGroup(),
+  DetailsScreen screen = const DetailsScreen(),
+  DetailsStores? stores,
 }) async {
   final muteNotifier = ValueNotifier(PushRuleState.notify);
   addTearDown(muteNotifier.dispose);
@@ -85,41 +106,35 @@ Future<void> pumpDetails(
     ProviderScope(
       overrides: [
         mobileNotificationsRepositoryProvider.overrideWithValue(
-          mobileNotifications ?? FakeMobileNotificationsRepository(),
+          stores?.mobileNotifications ?? FakeMobileNotificationsRepository(),
         ),
         savedMessagesRoomIdProvider.overrideWith(
-          (ref) => Stream.value(savedMessagesRoomId),
+          (ref) => Stream.value(stores?.savedMessagesRoomId),
         ),
       ],
       child: MaterialApp(
-        theme: theme,
+        theme: screen.theme,
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         home: Scaffold(
           body: DefaultTabController(
-            length: tabs.length,
+            length: screen.tabs.length,
             child: NestedScrollView(
               physics: const ClampingScrollPhysics(),
               headerSliverBuilder: (_, innerBoxIsScrolled) => [
                 ChatDetailsAppBar(
-                  room: _group(
-                    name: name,
-                    joinedMembers: joinedMembers,
-                    topic: topic,
-                    isSpace: isSpace,
-                    isNotesRoom: isNotesRoom,
-                  ),
+                  room: _group(group),
                   onToggleNotification: () {},
                   muteNotifier: muteNotifier,
-                  tabList: tabs,
-                  onMessage: onAction,
-                  onSearch: onAction,
-                  onShare: onAction,
+                  tabList: screen.tabs,
+                  onMessage: screen.onAction,
+                  onSearch: screen.onAction,
+                  onShare: screen.onAction,
                   tabController: null,
                   innerBoxIsScrolled: innerBoxIsScrolled,
                 ),
               ],
-              body: _members(memberCount),
+              body: _members(screen.memberCount),
             ),
           ),
         ),

@@ -18,7 +18,7 @@ Future<void> _scrollMembers(WidgetTester tester, double dy) async {
 void main() {
   group('ChatDetailsAppBar', () {
     _layoutTests();
-    _narrowPhoneTests();
+    _largeTextTests();
     _mobileNotificationsTests();
     _collapseTests();
     _scrollTests();
@@ -33,7 +33,18 @@ void _useNarrowPhoneAtScaleThree(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 }
 
-void _narrowPhoneTests() {
+void _largeTextTests() {
+  testWidgets('a very large text size does not overflow the group header', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    await pumpDetails(tester);
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a text scale of 3 does not overflow the group header on a '
       '360 dp phone', (tester) async {
     _useNarrowPhoneAtScaleThree(tester);
@@ -80,22 +91,14 @@ void _layoutTests() {
     );
   });
 
-  testWidgets('a very large text size does not overflow the group header', (
-    tester,
-  ) async {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-    await pumpDetails(tester);
-
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets('a long description pushes the tabs below it', (tester) async {
     await pumpDetails(tester);
     final shortTabs = tester.getRect(find.byType(TabBar));
 
-    await pumpDetails(tester, topic: List.filled(40, 'word').join(' '));
+    await pumpDetails(
+      tester,
+      group: FakeGroup(topic: List.filled(40, 'word').join(' ')),
+    );
 
     final longTabs = tester.getRect(find.byType(TabBar));
     expect(longTabs.top, greaterThan(shortTabs.top));
@@ -134,7 +137,7 @@ void _mobileNotificationsTests() {
   testWidgets('the mobile notifications switch sits above the tabs', (
     tester,
   ) async {
-    await pumpDetails(tester, topic: 'topic');
+    await pumpDetails(tester, group: const FakeGroup(topic: 'topic'));
 
     final switchRect = tester.getRect(
       find.byType(RoomMobileNotificationsSwitch),
@@ -151,7 +154,10 @@ void _mobileNotificationsTests() {
 
   testWidgets('the switch can be tapped inside the header', (tester) async {
     final repository = FakeMobileNotificationsRepository();
-    await pumpDetails(tester, mobileNotifications: repository);
+    await pumpDetails(
+      tester,
+      stores: (savedMessagesRoomId: null, mobileNotifications: repository),
+    );
 
     await tester.tap(find.byType(RoomMobileNotificationsSwitch));
     await tester.pumpAndSettle();
@@ -162,7 +168,7 @@ void _mobileNotificationsTests() {
   });
 
   testWidgets('a space has no mobile notifications switch', (tester) async {
-    await pumpDetails(tester, isSpace: true);
+    await pumpDetails(tester, group: const FakeGroup(kind: GroupKind.space));
 
     expect(find.byType(RoomMobileNotificationsSwitch), findsNothing);
   });
@@ -200,7 +206,7 @@ void _collapseTests() {
   testWidgets('a short members list stays below the collapsed tabs', (
     tester,
   ) async {
-    await pumpDetails(tester, memberCount: 3);
+    await pumpDetails(tester, screen: const DetailsScreen(memberCount: 3));
 
     await _scrollMembers(tester, -2000);
 
@@ -276,8 +282,11 @@ void _scrollTests() {
   ) async {
     await pumpDetails(
       tester,
-      isNotesRoom: true,
-      savedMessagesRoomId: '!group:example.org',
+      group: const FakeGroup(kind: GroupKind.notes),
+      stores: (
+        savedMessagesRoomId: '!group:example.org',
+        mobileNotifications: null,
+      ),
     );
 
     expect(find.text('Saved messages'), findsOneWidget);
@@ -285,7 +294,13 @@ void _scrollTests() {
   });
 
   testWidgets('a stored room of another type keeps its name', (tester) async {
-    await pumpDetails(tester, savedMessagesRoomId: '!group:example.org');
+    await pumpDetails(
+      tester,
+      stores: (
+        savedMessagesRoomId: '!group:example.org',
+        mobileNotifications: null,
+      ),
+    );
 
     expect(find.text(groupName), findsOneWidget);
     expect(find.text('Saved messages'), findsNothing);

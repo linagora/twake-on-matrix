@@ -223,7 +223,7 @@ void _mobileNotificationsTests() {
       await screen.pump();
       tester.takeException();
 
-      tester.expectInitialsInsideAvatar('BT');
+      tester.expectInitialsInsideAvatar(find.text('BT'));
     });
   }
 

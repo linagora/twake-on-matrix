@@ -15,14 +15,22 @@ const _tabs = [
 ];
 const _tabTitles = ['Members', 'Media', 'Links', 'Files'];
 const _actions = ['Message', 'Mute', 'Search', 'Share'];
-const _name = 'Capture room';
-const _longName = 'Quarterly planning and budget review';
+
+enum _Name {
+  short('Capture room'),
+  long('Quarterly planning and budget review');
+
+  const _Name(this.text);
+
+  final String text;
+}
+
 const _members = '3 members';
 
 Future<void> _pump(
   WidgetTester tester,
   (double, double) screen, {
-  String name = _name,
+  _Name name = _Name.short,
 }) async {
   tester.view.physicalSize = Size(screen.$1, 874);
   tester.view.devicePixelRatio = 1;
@@ -31,29 +39,32 @@ Future<void> _pump(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await pumpDetails(
     tester,
-    name: name,
-    joinedMembers: 3,
-    tabs: _tabs,
-    onAction: () {},
-    theme: appTextTheme(),
+    group: FakeGroup(name: name.text, joinedMembers: 3),
+    screen: DetailsScreen(tabs: _tabs, onAction: () {}, theme: appTextTheme()),
   );
 }
 
-Rect _button(WidgetTester tester, String label) => tester.getRect(
-  find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first,
+Rect _button(WidgetTester tester, Finder label) => tester.getRect(
+  find.ancestor(of: label, matching: find.byType(InkWell)).first,
 );
 
-void _initialsAndTabsTests((double, double) screen, String at) {
-  testWidgets('the group initials stay inside their circle $at', (
+extension on (double, double) {
+  String get at => 'at ${$1} dp, text scale ${$2}';
+}
+
+void _initialsAndTabsTests((double, double) screen) {
+  testWidgets('the group initials stay inside their circle ${screen.at}', (
     tester,
   ) async {
     await _pump(tester, screen);
     tester.takeException();
 
-    tester.expectInitialsInsideAvatar('CR');
+    tester.expectInitialsInsideAvatar(find.text('CR'));
   });
 
-  testWidgets('each tab is one line, readable in full $at', (tester) async {
+  testWidgets('each tab is one line, readable in full ${screen.at}', (
+    tester,
+  ) async {
     await _pump(tester, screen);
     tester.takeException();
 
@@ -73,15 +84,17 @@ void _initialsAndTabsTests((double, double) screen, String at) {
   });
 }
 
-void _actionTests((double, double) screen, String at) {
-  testWidgets('no action label is broken or clipped $at', (tester) async {
+void _actionTests((double, double) screen) {
+  testWidgets('no action label is broken or clipped ${screen.at}', (
+    tester,
+  ) async {
     await _pump(tester, screen);
     tester.takeException();
 
     for (final action in _actions) {
       final label = find.text(action);
       final text = tester.getRect(label);
-      final button = _button(tester, action);
+      final button = _button(tester, label);
 
       expect(tester.keepsWordsWhole(label), isTrue, reason: action);
       expect(tester.isFullyShown(label), isTrue, reason: action);
@@ -91,20 +104,20 @@ void _actionTests((double, double) screen, String at) {
     }
   });
 
-  testWidgets('the four action buttons have the same height $at', (
+  testWidgets('the four action buttons have the same height ${screen.at}', (
     tester,
   ) async {
     await _pump(tester, screen);
     tester.takeException();
 
     expect({
-      for (final a in _actions) _button(tester, a).height.round(),
+      for (final a in _actions) _button(tester, find.text(a)).height.round(),
     }, hasLength(1));
   });
 }
 
-void _scrollTest((double, double) screen, String at) {
-  testWidgets('at no scroll offset do the tabs cover the header $at', (
+void _scrollTest((double, double) screen) {
+  testWidgets('at no scroll offset do the tabs cover the header ${screen.at}', (
     tester,
   ) async {
     await _pump(tester, screen);
@@ -132,24 +145,29 @@ void _scrollTest((double, double) screen, String at) {
   });
 }
 
-void _nameTests((double, double) screen, String at) {
-  for (final name in [_name, _longName]) {
-    testWidgets('the name "$name" wraps between words and is centred like the '
-        'member count $at', (tester) async {
-      await _pump(tester, screen, name: name);
-      tester.takeException();
+void _nameTests((double, double) screen) {
+  for (final name in _Name.values) {
+    testWidgets(
+      'the name "${name.text}" wraps between words and is centred like the '
+      'member count ${screen.at}',
+      (tester) async {
+        await _pump(tester, screen, name: name);
+        tester.takeException();
 
-      expect(tester.keepsWordsWhole(find.text(name)), isTrue);
-      for (final line in [
-        ...tester.textLines(find.text(name)),
-        ...tester.textLines(find.text(_members)),
-      ]) {
-        expect(line.center.dx, moreOrLessEquals(screen.$1 / 2, epsilon: 2));
-      }
-    });
+        expect(tester.keepsWordsWhole(find.text(name.text)), isTrue);
+        for (final line in [
+          ...tester.textLines(find.text(name.text)),
+          ...tester.textLines(find.text(_members)),
+        ]) {
+          expect(line.center.dx, moreOrLessEquals(screen.$1 / 2, epsilon: 2));
+        }
+      },
+    );
   }
 
-  testWidgets('the header height fits its content $at', (tester) async {
+  testWidgets('the header height fits its content ${screen.at}', (
+    tester,
+  ) async {
     await _pump(tester, screen);
 
     expect(tester.takeException(), isNull);
@@ -164,11 +182,10 @@ void main() {
   setUpAll(loadAppFont);
 
   for (final screen in largeTextScreens) {
-    final at = 'at ${screen.$1} dp, text scale ${screen.$2}';
-    _initialsAndTabsTests(screen, at);
-    _actionTests(screen, at);
-    _scrollTest(screen, at);
-    _nameTests(screen, at);
+    _initialsAndTabsTests(screen);
+    _actionTests(screen);
+    _scrollTest(screen);
+    _nameTests(screen);
   }
 
   for (final width in [402.0, 360.0]) {

@@ -10,14 +10,14 @@ const largeTextScreens = [
 ];
 
 extension AvatarInitials on WidgetTester {
-  void expectInitialsInsideAvatar(String initials) {
+  void expectInitialsInsideAvatar(Finder initials) {
     final circle = getRect(
       find.descendant(
         of: find.byType(SecondaryAvatar),
         matching: find.byType(ClipRRect),
       ),
     );
-    final text = getRect(find.text(initials));
+    final text = getRect(initials);
     for (final corner in [
       text.topLeft,
       text.topRight,
@@ -27,7 +27,7 @@ extension AvatarInitials on WidgetTester {
       expect(
         (corner - circle.center).distance,
         lessThanOrEqualTo(circle.width / 2),
-        reason: '$initials $text does not fit the circle $circle',
+        reason: '$text does not fit the circle $circle',
       );
     }
   }
