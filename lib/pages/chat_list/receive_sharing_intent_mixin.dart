@@ -46,6 +46,8 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   bool _setupWaitElapsed = false;
 
+  bool _liveShareOpened = false;
+
   bool _intentOpenApp(String text) {
     return text.contains('twake.chat://openApp');
   }
@@ -219,6 +221,9 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
           Logs().d(
             'ReceiveSharingIntentMixin::setupSharingIntentStreams: Already synced, processing files immediately',
           );
+          _liveShareOpened = true;
+          _cachedSharedMediaFiles = null;
+          _cachedShareTargetId = null;
           try {
             await _processIncomingSharedFiles(files, rawId);
           } catch (e, stackTrace) {
@@ -286,7 +291,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       Logs().d(
         'ReceiveSharingIntentMixin::setupSharingIntentStreams: Initial media received ${files.length} files, caching',
       );
-      if (files.isNotEmpty) {
+      if (files.isNotEmpty && !_liveShareOpened) {
         _cachedSharedMediaFiles = files;
         _cachedShareTargetId = await ShareTargetsChannel.takeShareTargetId();
       }
@@ -316,7 +321,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: Setup complete, completer signaled',
         );
       }
-      if (_setupWaitElapsed) await processCachedSharingIntents();
+      if (_setupWaitElapsed) await _processCache();
     }
   }
 
@@ -347,6 +352,10 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       );
     }
 
+    await _processCache();
+  }
+
+  Future<void> _processCache() async {
     Logs().d(
       'ReceiveSharingIntentMixin::processCachedSharingIntents: Processing cached intents',
     );

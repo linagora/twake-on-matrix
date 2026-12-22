@@ -36,7 +36,8 @@ Future<SharedFilesBatch> readSharedFiles(List<SharedMediaFile> entries) async {
 Future<MatrixFile?> _readOrNull(SharedMediaFile entry) async {
   try {
     return await _readAndDeleteCopy(entry);
-  } on Exception catch (e, stackTrace) {
+  } catch (e, stackTrace) {
+    if (e is! Exception && e is! OutOfMemoryError) rethrow;
     Logs().w('readSharedFiles: ${e.runtimeType}', null, stackTrace);
     return null;
   }
