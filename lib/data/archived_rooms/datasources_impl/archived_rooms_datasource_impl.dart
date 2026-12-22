@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/archived_rooms/datasources/archived_rooms_datasource.dart';
 import 'package:twake_chat/data/archived_rooms/models/archived_rooms_content.dart';
@@ -12,9 +15,41 @@ class ArchivedRoomsDatasourceImpl implements ArchivedRoomsDatasource {
   final ArchivedRoomsSessions _sessions;
 
   static const _type = ArchivedRoomsContent.accountDataType;
+  static const _roomsPerRequest = 50;
 
   String get _userId =>
       _client.userID ?? (throw const ArchivedRoomsNoAccountException());
+
+  @override
+  Future<Set<String>> forgottenAmong(Set<String> roomIds) => _guard(
+    'forgottenAmong',
+    () async => {
+      for (final asked in roomIds.slices(_roomsPerRequest))
+        ...asked.toSet().difference(await _knownToTheServer(asked)),
+    },
+  );
+
+  Future<Set<String>> _knownToTheServer(List<String> roomIds) async {
+    final filter = Filter(
+      room: RoomFilter(
+        rooms: roomIds,
+        includeLeave: true,
+        state: StateFilter(lazyLoadMembers: true),
+        timeline: StateFilter(limit: 1),
+      ),
+    );
+    final update = await _client.sync(
+      filter: jsonEncode(filter.toJson()),
+      setPresence: _client.syncPresence,
+    );
+    final rooms = update.rooms;
+    return {
+      ...?rooms?.leave?.keys,
+      ...?rooms?.join?.keys,
+      ...?rooms?.invite?.keys,
+      ...?rooms?.knock?.keys,
+    };
+  }
 
   @override
   Future<void> removeLocalRoom(String roomId) async {

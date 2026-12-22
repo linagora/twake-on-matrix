@@ -17,7 +17,8 @@ ArchivedRoomsKeeper archivedRoomsKeeper(Ref ref) {
   ref.onDispose(() => unawaited(keeper.dispose()));
   ref.listen(
     accountClientsProvider,
-    (_, clients) => unawaited(keeper.watch(clients)),
+    (previous, clients) =>
+        unawaited(keeper.watch(clients, catchUp: previous == null)),
     fireImmediately: true,
   );
   return keeper;

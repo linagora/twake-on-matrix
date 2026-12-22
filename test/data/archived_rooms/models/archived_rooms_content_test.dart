@@ -13,6 +13,9 @@ List<Object?> _ids(Map<String, Object?> content) => [
   for (final room in content['rooms'] as List) (room as Map)['roomId'],
 ];
 
+DateTime _at(int milliseconds) =>
+    DateTime.fromMillisecondsSinceEpoch(milliseconds);
+
 class _Harness {
   void readsTheShapeReactWritesBan() {
     final rooms = ArchivedRoomsContent.parse({
@@ -122,11 +125,34 @@ class _Harness {
   void keepsTheLatest200Records() {
     final content = ArchivedRoomsContent.upsert({
       'rooms': [for (var i = 0; i < 200; i++) _entry('!$i')],
-    }, const ArchiveEntry(roomId: '!new'));
+    }, ArchiveEntry(roomId: '!new', leftAt: _at(2)));
 
     expect(_ids(content), hasLength(200));
     expect(_ids(content).first, '!new');
     expect(_ids(content), isNot(contains('!199')));
+  }
+
+  void recordsAreKeptByDepartureTime() {
+    final content = ArchivedRoomsContent.upsert({
+      'rooms': [
+        {'roomId': '!unknown', 'note': 'keep'},
+        _entry('!old', leftAt: 1000),
+        _entry('!new', leftAt: 3000),
+      ],
+    }, ArchiveEntry(roomId: '!middle', leftAt: _at(2000)));
+
+    expect(_ids(content), ['!new', '!middle', '!old', '!unknown']);
+    expect((content['rooms'] as List).last, containsPair('note', 'keep'));
+  }
+
+  void theCapDropsTheOldestDeparture() {
+    final content = ArchivedRoomsContent.upsert({
+      'rooms': [for (var i = 0; i < 200; i++) _entry('!$i', leftAt: 1000 + i)],
+    }, ArchiveEntry(roomId: '!older', leftAt: _at(1)));
+
+    expect(_ids(content), hasLength(200));
+    expect(_ids(content).first, '!199');
+    expect(_ids(content), isNot(contains('!older')));
   }
 
   void removingOneRecordLeavesTheOthers() {
@@ -165,6 +191,14 @@ void main() {
     harness.aLaterPlainDepartureDropsAnOld,
   );
   test('keeps the latest 200 records', harness.keepsTheLatest200Records);
+  test(
+    'records are kept by departure time, an unknown one last',
+    harness.recordsAreKeptByDepartureTime,
+  );
+  test(
+    'the 200 cap drops the oldest departure, not the last one processed',
+    harness.theCapDropsTheOldestDeparture,
+  );
   test(
     'removing one record leaves the others',
     harness.removingOneRecordLeavesTheOthers,

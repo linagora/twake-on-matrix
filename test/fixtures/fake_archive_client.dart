@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
@@ -52,6 +54,36 @@ class FakeArchiveClient extends Fake implements Client {
   Future<void>? writeGate;
   Future<void>? loading = Future.value();
   final List<String> calls = [];
+
+  @override
+  String? prevBatch = 'since';
+
+  @override
+  PresenceType? syncPresence = PresenceType.unavailable;
+
+  RoomsUpdate serverRooms = RoomsUpdate();
+  Object? syncError;
+  Future<void>? syncGate;
+  final List<RoomFilter?> syncFilters = [];
+  final List<PresenceType?> syncPresences = [];
+
+  @override
+  Future<SyncUpdate> sync({
+    String? filter,
+    String? since,
+    bool? fullState,
+    PresenceType? setPresence,
+    int? timeout,
+    bool? useStateAfter,
+  }) async {
+    syncFilters.add(
+      Filter.fromJson(jsonDecode(filter!) as Map<String, Object?>).room,
+    );
+    syncPresences.add(setPresence);
+    await syncGate;
+    if (syncError != null) throw syncError!;
+    return SyncUpdate(nextBatch: 'n', rooms: serverRooms);
+  }
 
   @override
   final CachedStreamController<SyncUpdate> onSync = CachedStreamController();
@@ -154,6 +186,7 @@ MatrixEvent memberEvent(
   String sender = myUserId,
   String? reason,
   int at = 1000,
+  String? previous,
 }) => MatrixEvent(
   type: EventTypes.RoomMember,
   eventId: '\$$membership$at',
@@ -161,4 +194,9 @@ MatrixEvent memberEvent(
   stateKey: myUserId,
   originServerTs: DateTime.fromMillisecondsSinceEpoch(at),
   content: {'membership': membership, 'reason': ?reason},
+  unsigned: previous == null
+      ? null
+      : {
+          'prev_content': {'membership': previous},
+        },
 );

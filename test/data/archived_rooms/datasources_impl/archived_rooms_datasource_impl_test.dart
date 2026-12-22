@@ -276,6 +276,65 @@ class _Harness {
     );
   }
 
+  void askingTheServerWhatIsForgotten() {
+    test('only the rooms the server no longer has are forgotten', () async {
+      client.serverRooms = RoomsUpdate(
+        leave: {'!left': LeftRoomUpdate()},
+        join: {'!joined': JoinedRoomUpdate()},
+        invite: {'!invited': InvitedRoomUpdate()},
+        knock: {'!knocked': KnockRoomUpdate()},
+      );
+
+      expect(
+        await datasource.forgottenAmong({
+          '!left',
+          '!joined',
+          '!invited',
+          '!knocked',
+          '!gone',
+        }),
+        {'!gone'},
+      );
+    });
+
+    test('the request covers the left rooms and names only these', () async {
+      await datasource.forgottenAmong({'!a', '!b'});
+
+      final filter = client.syncFilters.single;
+      expect(filter?.includeLeave, isTrue);
+      expect(filter?.rooms, ['!a', '!b']);
+      expect(filter?.timeline?.limit, 1);
+    });
+
+    test('many rooms are asked for in requests of 50', () async {
+      final forgotten = await datasource.forgottenAmong({
+        for (var i = 0; i < 120; i++) '!$i',
+      });
+
+      expect(forgotten, hasLength(120));
+      expect(client.syncFilters.map((filter) => filter?.rooms?.length), [
+        50,
+        50,
+        20,
+      ]);
+    });
+
+    test('the request leaves the presence of the user alone', () async {
+      await datasource.forgottenAmong({'!a'});
+
+      expect(client.syncPresences, [PresenceType.unavailable]);
+    });
+
+    test('a server that cannot answer fails the check', () async {
+      client.syncError = matrixError('M_UNKNOWN');
+
+      await expectLater(
+        datasource.forgottenAmong({'!a'}),
+        throwsA(isA<ArchivedRoomActionFailedException>()),
+      );
+    });
+  }
+
   void aDepartureAForget() {
     Future<void> departure() =>
         datasource.addRecord(const ArchiveEntry(roomId: '!a'));

@@ -7,5 +7,7 @@ abstract interface class ArchivedRoomsDatasource {
 
   Future<void> markRejoined(Iterable<String> roomIds);
 
+  Future<Set<String>> forgottenAmong(Set<String> roomIds);
+
   Future<void> removeLocalRoom(String roomId);
 }

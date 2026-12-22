@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 
 class ArchivedRoomsContent {
@@ -19,13 +20,12 @@ class ArchivedRoomsContent {
   ) {
     final records = _records(content);
     final previous = records.where((record) => _isOf(record, entry.roomId));
-    return {
-      ...?content,
-      _rooms: [
-        _record(entry, previous.firstOrNull),
-        ...records.where((record) => !_isOf(record, entry.roomId)),
-      ].take(maxRecords).toList(),
-    };
+    final kept = [
+      _record(entry, previous.firstOrNull),
+      ...records.where((record) => !_isOf(record, entry.roomId)),
+    ];
+    mergeSort(kept, compare: _newestDepartureFirst);
+    return {...?content, _rooms: kept.take(maxRecords).toList()};
   }
 
   static Map<String, Object?> remove(
@@ -47,18 +47,29 @@ class ArchivedRoomsContent {
   static bool _isOf(Object? record, String roomId) =>
       record is Map && record['roomId'] == roomId;
 
+  static int _newestDepartureFirst(Object? a, Object? b) =>
+      (_leftAt(b) ?? -_latestMilliseconds - 1).compareTo(
+        _leftAt(a) ?? -_latestMilliseconds - 1,
+      );
+
+  static int? _leftAt(Object? record) => switch (record) {
+    {'leftAt': final num leftAt} when leftAt.abs() <= _latestMilliseconds =>
+      leftAt.toInt(),
+    _ => null,
+  };
+
   static ArchiveEntry _entry(String roomId, Map<Object?, Object?> record) {
     final name = record['name'];
-    final leftAt = record['leftAt'];
+    final leftAt = _leftAt(record);
     final avatarUrl = record['avatarUrl'];
     final ban = record['ban'];
     return ArchiveEntry(
       roomId: roomId,
       name: name is String ? name : '',
       isDirect: record['isDirect'] == true,
-      leftAt: leftAt is num && leftAt.abs() <= _latestMilliseconds
-          ? DateTime.fromMillisecondsSinceEpoch(leftAt.toInt())
-          : null,
+      leftAt: leftAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(leftAt),
       avatarUrl: avatarUrl is String ? avatarUrl : null,
       ban: ban is Map
           ? ArchiveBan(by: _string(ban['by']), reason: _string(ban['reason']))

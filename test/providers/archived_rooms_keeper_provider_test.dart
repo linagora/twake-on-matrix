@@ -24,12 +24,14 @@ class _Accounts extends AccountClients {
   List<Client> build() => clients;
 }
 
-SyncUpdate _left(String roomId) => SyncUpdate(
+SyncUpdate _left(String roomId, {String? previous}) => SyncUpdate(
   nextBatch: 'n',
   rooms: RoomsUpdate(
     leave: {
       roomId: LeftRoomUpdate(
-        timeline: TimelineUpdate(events: [memberEvent('leave')]),
+        timeline: TimelineUpdate(
+          events: [memberEvent('leave', previous: previous)],
+        ),
       ),
     },
   ),
@@ -61,6 +63,35 @@ void main() {
 
     expect(client.serverContent?['rooms'], [containsPair('roomId', '!a')]);
   });
+
+  test('a departure synced before the keeper starts is recorded', () async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    client.onSync.add(_left('!a', previous: 'join'));
+
+    container.read(archivedRoomsKeeperProvider);
+    await pumpEventQueue();
+
+    expect(client.serverContent?['rooms'], [containsPair('roomId', '!a')]);
+  });
+
+  test(
+    'the old departures of an account added later are not recorded',
+    () async {
+      final added = FakeArchiveClient();
+      added.rooms.add(
+        FakeArchiveRoom('!a', added, membership: Membership.leave),
+      );
+      added.onSync.add(_left('!a', previous: 'join'));
+      container.read(archivedRoomsKeeperProvider);
+
+      container.read(accountClientsProvider.notifier).state = [client, added];
+      await pumpEventQueue();
+
+      expect(added.serverContent, isNull);
+    },
+  );
 
   test('a disposed keeper stops watching the accounts', () async {
     final room = FakeArchiveRoom('!a', client);

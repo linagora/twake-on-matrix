@@ -16,7 +16,7 @@ class ArchivedRoomsKeeper {
   final DateTime Function() _now;
   final Map<Client, _AccountWatch> _watches = {};
 
-  Future<void> watch(List<Client> clients) {
+  Future<void> watch(List<Client> clients, {required bool catchUp}) {
     final cancels = <Future<void>>[];
     _watches.removeWhere((client, watch) {
       if (clients.contains(client)) return false;
@@ -24,12 +24,15 @@ class ArchivedRoomsKeeper {
       return true;
     });
     for (final client in clients) {
-      _watches.putIfAbsent(client, () => _AccountWatch(this, client)..start());
+      _watches.putIfAbsent(
+        client,
+        () => _AccountWatch(this, client)..start(catchUp: catchUp),
+      );
     }
     return Future.wait(cancels);
   }
 
-  Future<void> dispose() => watch(const []);
+  Future<void> dispose() => watch(const [], catchUp: false);
 
   Future<void> forgetAndDrop(Room room) async {
     await room.forget();
@@ -81,9 +84,10 @@ class _AccountWatch {
   StreamSubscription<SyncUpdate>? _syncs;
   Map<String, Room> _joined = {};
   Set<String> _recorded = {};
+  bool _catchesUp = false;
   bool _isCancelled = false;
 
-  Future<void> start() async {
+  Future<void> start({required bool catchUp}) async {
     try {
       await _client.accountDataLoading;
       await _client.roomsLoading;
@@ -94,6 +98,11 @@ class _AccountWatch {
     _joined = _joinedRooms();
     _recorded = _recordedIds();
     _syncs = _client.onSync.stream.listen(_onSync);
+    _catchesUp = catchUp && _client.prevBatch != null;
+    final missed = _client.onSync.value;
+    if (_catchesUp && missed != null) {
+      _recordDepartures(missed, _leftBeforeStart);
+    }
   }
 
   Future<void> cancel() async {
@@ -102,7 +111,14 @@ class _AccountWatch {
   }
 
   void _onSync(SyncUpdate update) {
-    _recordDepartures(update);
+    final catchesUp = _catchesUp;
+    _catchesUp = false;
+    _recordDepartures(
+      update,
+      (roomId, left) =>
+          _joined[roomId] ??
+          (catchesUp ? _leftBeforeStart(roomId, left) : null),
+    );
     final joined = _joinedRooms();
     final rejoined = [
       for (final roomId in joined.keys)
@@ -122,11 +138,25 @@ class _AccountWatch {
     if (touched ?? false) unawaited(_dropForgottenElsewhere());
   }
 
-  void _recordDepartures(SyncUpdate update) {
+  Room? _leftBeforeStart(String roomId, LeftRoomUpdate left) {
+    final previous = _departureOf(left)?.unsigned?['prev_content'];
+    if (previous is! Map || previous['membership'] != 'join') return null;
+    return _localLeftRoom(roomId);
+  }
+
+  Room? _localLeftRoom(String roomId) {
+    final room = _client.getRoomById(roomId);
+    return room?.membership == Membership.leave ? room : null;
+  }
+
+  void _recordDepartures(
+    SyncUpdate update,
+    Room? Function(String roomId, LeftRoomUpdate left) roomOf,
+  ) {
     for (final MapEntry(key: roomId, value: left)
         in update.rooms?.leave?.entries ??
             const <MapEntry<String, LeftRoomUpdate>>[]) {
-      final room = _joined[roomId];
+      final room = roomOf(roomId, left);
       if (room == null) continue;
       try {
         _recordDeparture(room, left);
@@ -140,15 +170,17 @@ class _AccountWatch {
     }
   }
 
+  MatrixEvent? _departureOf(LeftRoomUpdate left) =>
+      [...?left.state, ...?left.timeline?.events]
+          .where(
+            (event) =>
+                event.type == EventTypes.RoomMember &&
+                event.stateKey == _client.userID,
+          )
+          .lastOrNull;
+
   void _recordDeparture(Room room, LeftRoomUpdate left) {
-    final departure = [...?left.state, ...?left.timeline?.events]
-        .where(
-          (event) =>
-              event.type == EventTypes.RoomMember &&
-              event.stateKey == _client.userID,
-        )
-        .lastOrNull;
-    final entry = _keeper._describe(room, departure: departure);
+    final entry = _keeper._describe(room, departure: _departureOf(left));
     unawaited(
       _keeper._settle(() => _keeper._datasourceOf(_client).addRecord(entry)),
     );
@@ -170,13 +202,31 @@ class _AccountWatch {
     final previous = _recorded;
     _recorded = _recordedIds();
     if (_recorded.length >= ArchivedRoomsContent.maxRecords) return;
-    for (final roomId in previous.difference(_recorded)) {
-      if (_isCancelled) return;
-      try {
-        await _keeper._datasourceOf(_client).removeLocalRoom(roomId);
-      } on Exception catch (exception, stackTrace) {
-        Logs().w('ArchivedRooms: local room kept', exception, stackTrace);
+    final unrecorded = {
+      for (final roomId in previous.difference(_recorded))
+        if (_localLeftRoom(roomId) != null) roomId,
+    };
+    if (unrecorded.isEmpty) return;
+    final datasource = _keeper._datasourceOf(_client);
+    try {
+      for (final roomId in await datasource.forgottenAmong(unrecorded)) {
+        if (_isCancelled) return;
+        if (_recordedIds().contains(roomId)) continue;
+        await _dropLocalRoom(datasource, roomId);
       }
+    } on ArchivedRoomsException {
+      _recorded = {..._recorded, ...unrecorded};
+    }
+  }
+
+  Future<void> _dropLocalRoom(
+    ArchivedRoomsDatasource datasource,
+    String roomId,
+  ) async {
+    try {
+      await datasource.removeLocalRoom(roomId);
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('ArchivedRooms: local room kept', exception, stackTrace);
     }
   }
 }

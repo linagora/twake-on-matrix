@@ -36,6 +36,10 @@ class _RejoinRefused implements ArchivedRoomsDatasource {
   Future<void> removeLocalRoom(String roomId) => _inner.removeLocalRoom(roomId);
 
   @override
+  Future<Set<String>> forgottenAmong(Set<String> roomIds) =>
+      _inner.forgottenAmong(roomIds);
+
+  @override
   Future<void> markRejoined(Iterable<String> roomIds) async {
     refusals++;
     throw ArchivedRoomActionFailedException(cause: Exception('refused'));
@@ -69,7 +73,7 @@ class _Harness {
   }) async {
     final room = FakeArchiveRoom(id, client, membership: membership);
     client.rooms.add(room);
-    keeper.watch([client]);
+    keeper.watch([client], catchUp: false);
     await pumpEventQueue();
     return room;
   }
@@ -111,9 +115,91 @@ class _Harness {
     expect(client.serverContent, isNull);
   }
 
+  Future<void> startedAfterTheSync(
+    MatrixEvent event, {
+    bool catchUp = true,
+  }) async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    client.onSync.add(_left('!a', event));
+    unawaited(keeper.watch([client], catchUp: catchUp));
+    await pumpEventQueue();
+  }
+
+  Future<void> startedWhileTheSyncIsApplied(List<SyncUpdate> updates) async {
+    client.rooms.add(
+      FakeArchiveRoom('!a', client, membership: Membership.leave),
+    );
+    unawaited(keeper.watch([client], catchUp: true));
+    await pumpEventQueue();
+    updates.forEach(client.onSync.add);
+    await pumpEventQueue();
+  }
+
+  Future<void> aDepartureBeingAppliedAtTheStart() async {
+    await startedWhileTheSyncIsApplied([
+      _left('!a', memberEvent('leave', at: 55, previous: 'join')),
+    ]);
+
+    expect(records().single['roomId'], '!a');
+    expect(records().single['leftAt'], 55);
+  }
+
+  Future<void> aDepartureRepeatedByALaterSync() async {
+    await startedWhileTheSyncIsApplied([
+      SyncUpdate(nextBatch: 'n'),
+      _left('!a', memberEvent('leave', previous: 'join')),
+    ]);
+
+    expect(client.serverContent, isNull);
+  }
+
+  Future<void> theFirstSyncOfAnAccountNeverSynced() async {
+    client.prevBatch = null;
+
+    await startedWhileTheSyncIsApplied([
+      _left('!a', memberEvent('leave', previous: 'join')),
+    ]);
+
+    expect(client.serverContent, isNull);
+  }
+
+  Future<void> aRoomJoinedAgainBeforeTheStart() async {
+    client.rooms.add(FakeArchiveRoom('!a', client));
+    client.onSync.add(_left('!a', memberEvent('leave', previous: 'join')));
+    unawaited(keeper.watch([client], catchUp: true));
+    await pumpEventQueue();
+
+    expect(client.serverContent, isNull);
+  }
+
+  Future<void> aDepartureSyncedBeforeTheStart() async {
+    await startedAfterTheSync(memberEvent('leave', at: 55, previous: 'join'));
+
+    expect(records().single['roomId'], '!a');
+    expect(records().single['name'], 'Team');
+    expect(records().single['leftAt'], 55);
+  }
+
+  Future<void> anInvitationRejectedBeforeTheStart() async {
+    await startedAfterTheSync(memberEvent('leave', previous: 'invite'));
+
+    expect(client.serverContent, isNull);
+  }
+
+  Future<void> theFirstSyncOfANewSignIn() async {
+    await startedAfterTheSync(
+      memberEvent('leave', previous: 'join'),
+      catchUp: false,
+    );
+
+    expect(client.serverContent, isNull);
+  }
+
   Future<void> anAccountThatIsGoneIsNo() async {
     final room = await watched('!a');
-    await keeper.watch(const []);
+    await keeper.watch(const [], catchUp: false);
     room.membership = Membership.leave;
 
     client.onSync.add(_left('!a', memberEvent('leave')));
@@ -273,7 +359,7 @@ class _Harness {
     final otherRoom = FakeArchiveRoom('!b', other);
     client.rooms.add(room);
     other.rooms.add(otherRoom);
-    keeper.watch([other, client]);
+    keeper.watch([other, client], catchUp: false);
     await pumpEventQueue();
 
     room.membership = Membership.leave;
@@ -308,8 +394,8 @@ class _Harness {
     final room = FakeArchiveRoom('!a', client);
     client.rooms.add(room);
 
-    unawaited(keeper.watch([client]));
-    await keeper.watch(const []);
+    unawaited(keeper.watch([client], catchUp: false));
+    await keeper.watch(const [], catchUp: false);
     loading.complete();
     await pumpEventQueue();
     room.membership = Membership.leave;
@@ -352,14 +438,6 @@ class _Harness {
   }
 
   Future<void> aRecordDroppedByThe200Cap() async {
-    BasicEvent content(Iterable<String> ids) => BasicEvent(
-      type: 'app.twake.chat.archived_rooms',
-      content: {
-        'rooms': [
-          for (final id in ids) {'roomId': id},
-        ],
-      },
-    );
     client.accountData = {
       'app.twake.chat.archived_rooms': content(['!a']),
     };
@@ -370,19 +448,114 @@ class _Harness {
     client.onSync.add(SyncUpdate(nextBatch: 'n', accountData: [full]));
     await pumpEventQueue();
 
+    expect(client.syncFilters, isEmpty);
     expect(client.database.forgotten, isEmpty);
     expect(client.rooms, hasLength(1));
   }
 
-  Future<void> anAccountRemovedWhileLocalRooms() async {
-    BasicEvent content(Iterable<String> ids) => BasicEvent(
-      type: 'app.twake.chat.archived_rooms',
-      content: {
-        'rooms': [
-          for (final id in ids) {'roomId': id},
-        ],
-      },
+  BasicEvent content(Iterable<String> ids) => BasicEvent(
+    type: 'app.twake.chat.archived_rooms',
+    content: {
+      'rooms': [
+        for (final id in ids) {'roomId': id},
+      ],
+    },
+  );
+
+  Future<void> recordsRemovedElsewhere({
+    required RoomsUpdate serverRooms,
+  }) async {
+    client.accountData = {
+      'app.twake.chat.archived_rooms': content(['!a', '!b']),
+    };
+    client.rooms.add(
+      FakeArchiveRoom('!b', client, membership: Membership.leave),
     );
+    await watched('!a', membership: Membership.leave);
+    client.serverRooms = serverRooms;
+
+    final empty = content(const []);
+    client.accountData = {'app.twake.chat.archived_rooms': empty};
+    client.onSync.add(SyncUpdate(nextBatch: 'n', accountData: [empty]));
+    await pumpEventQueue();
+  }
+
+  Future<void> aRecordOverwrittenByAnotherDevice() async {
+    await recordsRemovedElsewhere(
+      serverRooms: RoomsUpdate(leave: {'!b': LeftRoomUpdate()}),
+    );
+
+    expect(client.database.forgotten, ['!a']);
+    expect(client.rooms.single.id, '!b');
+  }
+
+  Future<void> aRecordRemovedWhileTheServerIsOut() async {
+    client.syncError = matrixError('M_UNKNOWN');
+
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+
+    expect(client.database.forgotten, isEmpty);
+    expect(client.rooms, hasLength(2));
+  }
+
+  Future<void> theArchiveSyncs(List<String> ids) async {
+    final archive = content(ids);
+    client.accountData = {'app.twake.chat.archived_rooms': archive};
+    client.onSync.add(SyncUpdate(nextBatch: 'n', accountData: [archive]));
+    await pumpEventQueue();
+  }
+
+  Future<void> aFailedCheckIsMadeAgain() async {
+    client.syncError = matrixError('M_UNKNOWN');
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+    client.syncError = null;
+
+    await theArchiveSyncs(['!other']);
+
+    expect(client.database.forgotten, unorderedEquals(['!a', '!b']));
+    expect(client.rooms, isEmpty);
+  }
+
+  Future<void> aRecordBackDuringTheCheck() async {
+    final asking = Completer<void>();
+    client.syncGate = asking.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+
+    await theArchiveSyncs(['!b']);
+    asking.complete();
+    await pumpEventQueue();
+
+    expect(client.database.forgotten, ['!a']);
+    expect(client.rooms.single.id, '!b');
+  }
+
+  Future<void> anAccountRemovedDuringTheCheck() async {
+    final asking = Completer<void>();
+    client.syncGate = asking.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+
+    await keeper.watch(const [], catchUp: false);
+    asking.complete();
+    await pumpEventQueue();
+
+    expect(client.database.forgotten, isEmpty);
+  }
+
+  Future<void> aRecordOfARoomNoLongerHere() async {
+    client.accountData = {
+      'app.twake.chat.archived_rooms': content(['!gone']),
+    };
+    await watched('!a', membership: Membership.leave);
+
+    final empty = content(const []);
+    client.accountData = {'app.twake.chat.archived_rooms': empty};
+    client.onSync.add(SyncUpdate(nextBatch: 'n', accountData: [empty]));
+    await pumpEventQueue();
+
+    expect(client.syncFilters, isEmpty);
+  }
+
+  Future<void> anAccountRemovedWhileLocalRooms() async {
     client.accountData = {
       'app.twake.chat.archived_rooms': content(['!a', '!b']),
     };
@@ -397,7 +570,7 @@ class _Harness {
     client.accountData = {'app.twake.chat.archived_rooms': empty};
     client.onSync.add(SyncUpdate(nextBatch: 'n', accountData: [empty]));
     await pumpEventQueue();
-    await keeper.watch(const []);
+    await keeper.watch(const [], catchUp: false);
     dropping.complete();
     await pumpEventQueue();
 
@@ -420,6 +593,34 @@ class _Harness {
     test(
       'a rejected invitation is not recorded',
       aRejectedInvitationIsNotRecorded,
+    );
+    test(
+      'a departure synced before the start is recorded',
+      aDepartureSyncedBeforeTheStart,
+    );
+    test(
+      'a departure still being applied at the start is recorded',
+      aDepartureBeingAppliedAtTheStart,
+    );
+    test(
+      'only the first sync after the start is caught up',
+      aDepartureRepeatedByALaterSync,
+    );
+    test(
+      'the first sync of an account that never synced is not recorded',
+      theFirstSyncOfAnAccountNeverSynced,
+    );
+    test(
+      'a room joined again before the start is not recorded',
+      aRoomJoinedAgainBeforeTheStart,
+    );
+    test(
+      'an invitation rejected before the start is not recorded',
+      anInvitationRejectedBeforeTheStart,
+    );
+    test(
+      'the old departures of a new sign-in are not recorded',
+      theFirstSyncOfANewSignIn,
     );
     test(
       'an account that is gone is no longer watched',
@@ -501,6 +702,30 @@ class _Harness {
     test(
       'a record dropped by the 200 cap keeps the local history',
       aRecordDroppedByThe200Cap,
+    );
+    test(
+      'a record overwritten by another device keeps the room the server has',
+      aRecordOverwrittenByAnotherDevice,
+    );
+    test(
+      'a record removed while the server cannot answer keeps the room',
+      aRecordRemovedWhileTheServerIsOut,
+    );
+    test(
+      'a check the server could not answer is made again',
+      aFailedCheckIsMadeAgain,
+    );
+    test(
+      'a room recorded again during the check is kept',
+      aRecordBackDuringTheCheck,
+    );
+    test(
+      'an account removed during the check keeps its rooms',
+      anAccountRemovedDuringTheCheck,
+    );
+    test(
+      'a removed record without a local room asks the server nothing',
+      aRecordOfARoomNoLongerHere,
     );
     test(
       'an account removed while local rooms are dropped stops dropping',
