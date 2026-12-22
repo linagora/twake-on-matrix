@@ -93,6 +93,12 @@ void main() {
   );
   tearDownAll(GetIt.instance.reset);
 
+  _copyActionTests();
+  _keyMaterialTests();
+  _screenTests();
+}
+
+void _copyActionTests() {
   testWidgets('copying the recovery key is one named action', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);
@@ -120,7 +126,9 @@ void main() {
     expect(_controller.copies, ['public']);
     handle.dispose();
   });
+}
 
+void _keyMaterialTests() {
   testWidgets('the recovery key is neither read nor spelled as bullets', (
     tester,
   ) async {
@@ -160,7 +168,9 @@ void main() {
       handle.dispose();
     });
   }
+}
 
+void _screenTests() {
   testWidgets('the private receipts setting is one switch carrying its name', (
     tester,
   ) async {

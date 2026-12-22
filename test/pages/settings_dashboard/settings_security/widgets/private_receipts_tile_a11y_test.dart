@@ -54,6 +54,11 @@ void main() {
   );
   tearDownAll(GetIt.instance.reset);
 
+  _knownStateTests();
+  _interactionTests();
+}
+
+void _knownStateTests() {
   testWidgets('the receipts setting is one switch carrying the label and the '
       'state', (tester) async {
     final handle = tester.ensureSemantics();
@@ -83,7 +88,9 @@ void main() {
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     handle.dispose();
   });
+}
 
+void _interactionTests() {
   testWidgets('no tap target of the row is left without a name', (
     tester,
   ) async {

@@ -25,6 +25,11 @@ Future<void> _pump(WidgetTester tester, int count) async {
 }
 
 void main() {
+  _namingTests();
+  _activationTests();
+}
+
+void _namingTests() {
   testWidgets('the close control is named "Close preview" and is a button', (
     tester,
   ) async {
@@ -62,7 +67,9 @@ void main() {
     expect(byAccessibleName('Remove attachment 2 of 2'), findsOneWidget);
     handle.dispose();
   });
+}
 
+void _activationTests() {
   testWidgets('closing and removing never share a name', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester, 2);

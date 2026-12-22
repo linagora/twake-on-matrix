@@ -30,6 +30,11 @@ Future<void> _pump(WidgetTester tester, {required int count}) async {
 }
 
 void main() {
+  _spokenNameTests();
+  _singleNodeTests();
+}
+
+void _spokenNameTests() {
   testWidgets('without unread messages, the button is just named', (
     tester,
   ) async {
@@ -71,7 +76,9 @@ void main() {
     expect(name, isNot(contains('1 unread messages')));
     handle.dispose();
   });
+}
 
+void _singleNodeTests() {
   testWidgets('the unread count is not a second node to swipe through', (
     tester,
   ) async {

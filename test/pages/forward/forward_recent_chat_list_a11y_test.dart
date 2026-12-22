@@ -125,6 +125,12 @@ Future<void> _pumpShareList(WidgetTester tester) async {
 }
 
 void main() {
+  _sharingListTests();
+  _forwardNodeTests();
+  _forwardActionTests();
+}
+
+void _sharingListTests() {
   testWidgets('sharing: each chat is one radio node carrying its name and '
       'selected state', (tester) async {
     final handle = tester.ensureSemantics();
@@ -154,7 +160,9 @@ void main() {
     expect(_taps, ['!alice']);
     handle.dispose();
   });
+}
 
+void _forwardNodeTests() {
   testWidgets('each recipient is one checkable node', (tester) async {
     final handle = tester.ensureSemantics();
     await _pump(tester);
@@ -199,7 +207,9 @@ void main() {
     );
     handle.dispose();
   });
+}
 
+void _forwardActionTests() {
   testWidgets('the name belongs to the checkable node, not to a second node', (
     tester,
   ) async {
