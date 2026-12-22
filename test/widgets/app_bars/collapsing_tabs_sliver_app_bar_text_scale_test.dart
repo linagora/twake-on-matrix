@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 
+import '../../utils/app_font.dart';
 import '../../utils/rendered_text.dart';
 
 Future<void> _pump(WidgetTester tester) async {
@@ -10,6 +11,7 @@ Future<void> _pump(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: appTextTheme(),
       home: MediaQuery(
         data: const MediaQueryData(textScaler: TextScaler.linear(2)),
         child: Scaffold(
@@ -42,6 +44,8 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 void main() {
+  setUpAll(loadAppFont);
+
   group('CollapsingTabsSliverAppBar at a large text size', () {
     testWidgets('whenTextScaleIsTwo_theHeaderTextIsRenderedTwenty', (
       tester,
