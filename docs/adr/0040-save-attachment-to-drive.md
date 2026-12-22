@@ -4,7 +4,7 @@ Date: 2026-12-16
 
 ## Status
 
-Accepted
+Proposed
 
 ## Context
 
@@ -39,25 +39,28 @@ another folder.
   `File` and dispatches the UPLOAD data with it. Same way on both platforms.
 - Android and iOS only.
 - Intent creation, handshake, origin check and both WebView hosts live in the
-  `twake_drive_picker` SDK, which only supports PICK today. The app holds the
-  use cases (`lib/domain/drive`), the controller and the UI, in Riverpod.
+  `twake_drive_picker` SDK, which supports UPLOAD and MOVE next to PICK. The app
+  holds the use cases (`lib/domain/drive`), the controller and the UI, in Riverpod.
 - Chat sends no `references` with UPLOAD. They only serve "See in Drive", which
   is out of scope.
 
 ### Flow
 
-1. "Save to Drive" on a message with an attachment. A second press for the same
-   event while its save runs does nothing.
+1. "Save to Drive" on a message with an attachment. Files are saved one at a
+   time, and an album adds all its images. A second press while a file waits or
+   is being saved does nothing.
 2. Download and decrypt the attachment to a local file.
 3. Get the Drive session, create the UPLOAD intent, load it in the headless
    WebView.
 4. On `intent-<id>:ready`, check the page is still on the intent origin, then
    send the data.
-5. On `done`, keep the returned file id and stored name, and show "Saved to
-   Drive" with "Organize" and a close button. It goes away by itself after a few
-   seconds; the file stays.
-6. "Organize" creates a MOVE intent for that id. `done` gives the new name and
-   path, shown in a toast. `cancel` leaves the file where it is.
+5. On `done`, keep the returned file id and stored name. When the queue is
+   empty, one toast tells the result of every file: saved, not saved or
+   unconfirmed. If at least one file was saved, it has "Organize" and goes away
+   after 8 seconds; the files stay.
+6. "Organize" creates one MOVE intent for all the saved files of the toast. On
+   `done`, a toast names the file and its new folder, or the number of files and
+   the folder. `cancel` shows nothing.
 
 The WebView is closed on every terminal outcome.
 
@@ -67,7 +70,9 @@ The WebView is closed on every terminal outcome.
 - A main-frame navigation off the intent origin is cancelled and fails the run.
   Messages are read from the main frame only, on that origin.
 - File bytes are never sent to another origin.
-- Intent URLs, `session_code`, tokens and file names are never logged.
+- The Drive code never logs intent URLs, `session_code`, tokens or file names.
+  The shared attachment download, older than this feature, can still log a file
+  name when it fails.
 - Logout and account switch cancel every run and close its WebView. A result
   that arrives for a previous account is dropped.
 
@@ -75,17 +80,17 @@ The WebView is closed on every terminal outcome.
 
 | Wait | Limit |
 | --- | --- |
-| `ready`, every intent | 120 s |
-| UPLOAD result | 60 s without news: from the moment the data is sent, restarted by each progress message |
+| `ready`, UPLOAD and MOVE | 120 s |
+| UPLOAD after `ready` | 60 s without news, restarted by each chunk, by the send and by each progress message |
 | MOVE result | none: the user is choosing a folder |
 
-UPLOAD asks for progress (`progress: true`). These limits replace the 20 s of
-the picker and the fixed 120 s of web, which the runs against staging Drive
-(below) broke: 200 MB got `done` 150 s after send on iOS and 215 s on Android,
-and a first load sent `ready` up to 100 s later on the Android emulator. On
-Android the longest silence was 11 s between two progress messages and 16 s from
-the last one to `done`. The time from send to the first progress message was not
-measured.
+UPLOAD asks for progress (`progress: true`). For UPLOAD and MOVE these limits
+replace the 20 s that PICK keeps and the fixed 120 s of web, which the runs
+against staging Drive (below) broke: 200 MB got `done` 150 s after send on iOS
+and 215 s on Android, and a first load sent `ready` up to 100 s later on the
+Android emulator. On Android the longest silence was 11 s between two progress
+messages and 16 s from the last one to `done`. The time from send to the first
+progress message was not measured.
 
 ### Failures
 
@@ -93,17 +98,21 @@ measured.
 
 | Cause | Outcome | The user sees |
 | --- | --- | --- |
-| Download or decryption fails | Not saved | Could not get the file |
-| Sign-in cancelled | Not saved | Nothing |
-| Token exchange or intent creation fails | Not saved | Could not reach Drive |
-| No Drive service for the intent | Not saved | Save to Drive is not available |
-| Page load failure, `ready` timeout, renderer lost, before the data is sent | Not saved | Could not reach Drive |
-| UPLOAD `error` with status 413 | Not saved | Your Drive is full |
-| Any other UPLOAD `error` or `cancel` | Not saved | Could not save to Drive |
-| `done` without a file id | Unknown | Could not confirm the save, check Drive |
-| Result timeout, page load failure or renderer lost after the data is sent | Unknown | Could not confirm the save, check Drive |
-| MOVE cannot be opened or ends in `error` | File stays | Could not organize |
-| MOVE `cancel` | File stays | Nothing |
+| Download or decryption fails | Not saved | Couldn't get the file |
+| File over 100 MiB | Not saved | The file is too large for Twake Drive |
+| Sign-in cancelled | Not saved, and the waiting files are dropped | Nothing |
+| Token exchange or intent creation fails | Not saved | Couldn't reach Twake Drive |
+| No Drive service for the intent | Not saved | Save to Drive isn't available |
+| Page load failure, `ready` timeout, renderer lost or 60 s without news, before the data is sent | Not saved | Couldn't reach Twake Drive |
+| UPLOAD `error` with status 413 | Not saved | Your Twake Drive is full |
+| Any other UPLOAD `error`, or `cancel` before the data is sent | Not saved | Couldn't save to Twake Drive |
+| UPLOAD `cancel` after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
+| `done` without a file id | Unknown | Couldn't confirm the save. Check Twake Drive. |
+| Result timeout, page load failure or renderer lost after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
+| MOVE cannot be opened or ends in `error` | File stays | Couldn't organize the file in Twake Drive, with Retry |
+| MOVE page lost after the ids are sent | Unknown | Couldn't confirm the move. Check Twake Drive. |
+| MOVE `done` with fewer files than asked | Some files moved | N of M files moved. Open Twake Drive to finish. |
+| MOVE `cancel` | One file stays; with several, those Drive had already moved stay moved | Nothing |
 
 The app never sends an UPLOAD again by itself: after an unknown outcome a retry
 could store a second copy. A retry is the user's action.
@@ -163,6 +172,8 @@ emulator with 2 GB of RAM and a debug build (Drive 1.114.0).
 
 ## Limitations
 
+- The app refuses a file over 100 MiB. The 200 MB runs were made before this
+  limit.
 - Nothing ran on a real device. A phone may kill the WebView process well before
   these sizes; the largest file that saves is **not proven**.
 - The Android times come from an emulator with software graphics on a busy Mac.
