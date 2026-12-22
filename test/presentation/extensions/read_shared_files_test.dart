@@ -1,9 +1,16 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/presentation/extensions/shared_media_file_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+
+class _TooBigFile extends Fake implements File {
+  @override
+  Future<Uint8List> readAsBytes() async => throw const OutOfMemoryError();
+}
 
 void main() {
   late Directory dir;
@@ -107,6 +114,21 @@ void main() {
       missing('gone.pdf'),
       readable('c.pdf'),
     ]);
+
+    expect(batch.files.map((f) => f.name), ['a.pdf', 'c.pdf']);
+    expect(batch.unreadableCount, 1);
+  });
+
+  test('a file too big to be read in memory is counted as not opened and '
+      'the other files are still shared', () async {
+    final entries = [readable('a.pdf'), readable('big.mp4'), readable('c.pdf')];
+
+    final batch = await IOOverrides.runZoned(
+      () => readSharedFiles(entries),
+      createFile: (path) => path.endsWith('big.mp4')
+          ? _TooBigFile()
+          : Zone.root.run(() => File(path)),
+    );
 
     expect(batch.files.map((f) => f.name), ['a.pdf', 'c.pdf']);
     expect(batch.unreadableCount, 1);

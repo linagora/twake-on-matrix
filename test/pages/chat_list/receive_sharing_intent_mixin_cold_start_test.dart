@@ -245,6 +245,65 @@ void main() {
         'body': 'look at this',
       });
     });
+
+    const newer = {'msgtype': 'm.text', 'body': 'shared just now'};
+
+    Future<void> liveShareBeforeTheSetupEnds(
+      WidgetTester tester,
+      List<SharedMediaFile> initial,
+    ) async {
+      final live = StreamController<List<SharedMediaFile>>();
+      addTearDown(live.close);
+      final release = (await tester.runAsync(() async => Completer<void>()))!;
+      await open(tester, initial, live: live.stream, gate: release.future);
+
+      late Future<void> setup;
+      await tester.runAsync(() async {
+        setup = host.setupSharingIntentStreams();
+      });
+      unawaited(host.processCachedSharingIntents());
+      await tester.pump(const Duration(seconds: 11));
+      await tester.runAsync(() async {
+        live.add([
+          SharedMediaFile(
+            path: 'shared just now',
+            type: SharedMediaType.text,
+            mimeType: 'text/plain',
+          ),
+        ]);
+        await pumpEventQueue();
+      });
+      expect(matrix.shareContent, newer);
+      await tester.runAsync(() async {
+        release.complete();
+        await setup.timeout(_timeout);
+        await pumpEventQueue();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+    }
+
+    testWidgets('a live share received after the wait is still pending when '
+        'the setup ends with no initial share', (tester) async {
+      await liveShareBeforeTheSetupEnds(tester, const []);
+
+      expect(matrix.shareContent, newer);
+    });
+
+    testWidgets('a live share received after the wait is not replaced by an '
+        'older initial text', (tester) async {
+      await liveShareBeforeTheSetupEnds(tester, [sharedText]);
+
+      expect(matrix.shareContent, newer);
+    });
+
+    testWidgets('a live share received after the wait is not joined by an '
+        'older initial file', (tester) async {
+      await liveShareBeforeTheSetupEnds(tester, [await sharedFile(tester)]);
+
+      expect(matrix.shareContent, newer);
+      expect(matrix.shareContentList, isEmpty);
+    });
   });
 
   group('setup finished before the processing', () {
