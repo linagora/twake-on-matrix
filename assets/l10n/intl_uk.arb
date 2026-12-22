@@ -2523,8 +2523,12 @@
     "type": "text",
     "placeholders": {
       "total": {},
-      "bannedCount": {},
-      "otherCount": {}
+      "bannedCount": {
+        "type": "num"
+      },
+      "otherCount": {
+        "type": "num"
+      }
     }
   },
   "contactsVisibility": "Видимість контактів",
