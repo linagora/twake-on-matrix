@@ -189,7 +189,7 @@ void main() {
       await tester.pump();
 
       // Assert
-      expect(find.byTooltip('Start Call'), findsNothing);
+      expect(find.byTooltip('Start call'), findsNothing);
     });
 
     testWidgets('build_inAStoredRoomOfAnotherType_offersTheCall', (
@@ -204,7 +204,7 @@ void main() {
       await tester.pump();
 
       // Assert
-      expect(find.byTooltip('Start Call'), findsOneWidget);
+      expect(find.byTooltip('Start call'), findsOneWidget);
     });
 
     testWidgets('build_whenHomeserverHasNoVideoCall_isHidden', (tester) async {
@@ -239,7 +239,7 @@ void main() {
       await pumpButton(tester, withTokenService: true);
 
       // Act
-      await tester.tap(find.byTooltip('Start Call'));
+      await tester.tap(find.byTooltip('Start call'));
       await tester.pumpAndSettle();
 
       // Assert
@@ -257,7 +257,7 @@ void main() {
       when(mockRoom.getLocalizedDisplayname()).thenReturn('Team');
       await pumpButton(tester, withTokenService: true);
 
-      await tester.tap(find.byTooltip('Start Call'));
+      await tester.tap(find.byTooltip('Start call'));
       await tester.pumpAndSettle();
       await startTheCall(tester);
 
@@ -273,7 +273,7 @@ void main() {
 
       await tester.longPress(find.byType(TwakeIconButton));
       await tester.pumpAndSettle();
-      expect(find.text('Start Call'), findsOneWidget);
+      expect(find.text('Start call'), findsOneWidget);
       await tester.tap(find.text('Start without ringing'));
       await tester.pumpAndSettle();
       await startTheCall(tester);
@@ -292,7 +292,7 @@ void main() {
       await pumpButton(tester, withTokenService: true);
 
       // Assert
-      expect(find.byTooltip('Start Call'), findsOneWidget);
+      expect(find.byTooltip('Start call'), findsOneWidget);
     });
 
     testWidgets(

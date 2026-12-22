@@ -18,7 +18,7 @@ import '../base/core_robot.dart';
 
 const _serverTimeout = Duration(seconds: 30);
 
-/// The members tab of Group info, its long-press menu, and the Removed Users,
+/// The members tab of Group info, its long-press menu, and the Removed users,
 /// Assign roles and Exceptions pages reached from Edit.
 class RoomMembersRobot extends CoreRobot {
   RoomMembersRobot(super.$);

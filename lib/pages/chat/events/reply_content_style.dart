@@ -72,7 +72,6 @@ class ReplyContentStyle {
   );
 
   static BoxDecoration get quoteBubbleDecoration => BoxDecoration(
-    // Like the web: the colour of a received bubble with a thin outline
     color: LinagoraSysColors.material().onPrimary,
     border: Border.all(
       color: LinagoraSysColors.material().onSurface.withValues(alpha: 0.09),

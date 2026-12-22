@@ -98,7 +98,7 @@ void _menuContent() {
 }
 
 void _menuChoices() {
-  testWidgets('« New Group Chat » adds a room, not a sub-space', (
+  testWidgets('« New group chat » adds a room, not a sub-space', (
     tester,
   ) async {
     var rooms = 0;

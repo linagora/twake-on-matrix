@@ -16,21 +16,21 @@ class PollController extends _$PollController {
   Future<void> _lastVote = Future.value();
 
   Future<void> choose(String optionId) {
-    final vote = _lastVote.then((_) => _vote(optionId));
-    _lastVote = vote.then((_) {}, onError: (Object _) {});
-    return vote;
+    final shown = _lastVote.then((_) => _vote(optionId));
+    _lastVote = shown.then((_) {}, onError: (Object _) {});
+    return shown.then((vote) => vote.sent);
   }
 
-  Future<void> _vote(String optionId) async {
-    if (!ref.mounted) return;
-    final poll = state.value;
-    if (poll == null) return;
-    await ref.read(votePollUseCaseProvider).execute(pollRef, poll, optionId);
+  Future<({Future<void> sent})> _vote(String optionId) async {
+    final poll = ref.mounted ? state.value : null;
+    if (poll == null) return (sent: Future<void>.value());
+    return ref.read(votePollUseCaseProvider).execute(pollRef, poll, optionId);
   }
 
   Future<void> end() async {
     final poll = state.value;
     if (poll == null) return;
-    await ref.read(endPollUseCaseProvider).execute(pollRef, poll);
+    final end = await ref.read(endPollUseCaseProvider).execute(pollRef, poll);
+    await end.sent;
   }
 }

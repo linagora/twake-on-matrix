@@ -189,7 +189,7 @@ void _blankListWhileAccountData() {
 
     expect(find.byType(ChatListSkeleton), findsOneWidget);
     expect(find.byType(ChatListItem), findsNothing);
-    expect(find.textContaining("Let's start a chat"), findsNothing);
+    expect(find.textContaining('Start a chat, create a group'), findsNothing);
   });
 }
 
@@ -245,7 +245,7 @@ void _roomsStillLoading() {
     await _settle(tester);
 
     expect(find.byType(ChatListSkeleton), findsOneWidget);
-    expect(find.textContaining("Let's start a chat"), findsNothing);
+    expect(find.textContaining('Start a chat, create a group'), findsNothing);
   });
 }
 
@@ -261,7 +261,7 @@ void _failedReadNoWelcome() {
     );
     await _settle(tester);
 
-    expect(find.textContaining("Let's start a chat"), findsNothing);
+    expect(find.textContaining('Start a chat, create a group'), findsNothing);
     expect(find.textContaining('Welcome to Twake'), findsNothing);
     // The loading state stays, or an error shows: never a list that looks
     // like one with no chat.
@@ -287,6 +287,6 @@ void _noChatWelcome() {
     await _settle(tester);
 
     expect(find.byType(ChatListSkeleton), findsNothing);
-    expect(find.textContaining("Let's start a chat"), findsOneWidget);
+    expect(find.textContaining('Start a chat, create a group'), findsOneWidget);
   });
 }

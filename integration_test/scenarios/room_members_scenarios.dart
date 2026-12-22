@@ -52,7 +52,7 @@ class RemoveSelectedMembersScenario extends BaseTestScenario {
   );
 }
 
-/// Lift a ban from the Removed Users page reached from Edit.
+/// Lift a ban from the Removed users page reached from Edit.
 class UnbanFromRemovedUsersScenario extends BaseTestScenario {
   UnbanFromRemovedUsersScenario(super.$, super.robots);
 

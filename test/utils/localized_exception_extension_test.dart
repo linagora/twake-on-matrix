@@ -112,12 +112,12 @@ void _matrixErrors() {
     _expectLocalized(
       'a file over the server limit keeps its own text',
       FileTooBigMatrixException(200, 100),
-      'The server reports that the file is too large to be sent.',
+      'This file is too large to be sent.',
     );
     _expectLocalized(
       'a server-side size refusal says the file is too big',
       _serverError(413, 'M_TOO_LARGE', 'Upload request body is too large'),
-      'The server reports that the file is too large to be sent.',
+      'This file is too large to be sent.',
     );
     _expectLocalized(
       'a deactivated account says so',

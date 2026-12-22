@@ -26,6 +26,7 @@ let sharesToSkipKey = "twakeSharesToSkip"
     
     func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
         GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+        KeyboardImagePaste.install()
         twakeApnChannel = createApnChannel(engineBridge.applicationRegistrar.messenger())
         createShareTargetsChannel(engineBridge.applicationRegistrar.messenger())
         deleteLegacyShareSuggestionsOnce()
@@ -152,5 +153,55 @@ let sharesToSkipKey = "twakeSharesToSkip"
         let userInfo = response.notification.request.content.userInfo
         twakeApnChannel?.invokeMethod("didReceive", arguments: userInfo)
         completionHandler()
+    }
+}
+
+// FlutterTextInputView offers Paste for strings only (flutter/flutter#132577); super_clipboard already handles images.
+enum KeyboardImagePaste {
+    private static let imageTypes = [
+        "public.png", "public.jpeg", "public.heic", "public.heif", "com.compuserve.gif", "org.webmproject.webp",
+    ]
+    private static var acceptsImagesKey: UInt8 = 0
+    private static var installed = false
+
+    static func install() {
+        guard !installed else { return }
+        let configure = NSSelectorFromString("configureWithDictionary:")
+        let canPerform = #selector(UIResponder.canPerformAction(_:withSender:))
+        let paste = #selector(UIResponderStandardEditActions.paste(_:))
+        guard let view = NSClassFromString("FlutterTextInputView"),
+              let configureMethod = ownMethod(of: view, configure),
+              let canPerformMethod = ownMethod(of: view, canPerform) else {
+            NSLog("KeyboardImagePaste skipped: FlutterTextInputView has changed")
+            return
+        }
+        installed = true
+
+        typealias Configure = @convention(c) (AnyObject, Selector, NSDictionary) -> Void
+        let originalConfigure = unsafeBitCast(method_getImplementation(configureMethod), to: Configure.self)
+        let newConfigure: @convention(block) (AnyObject, NSDictionary) -> Void = { input, configuration in
+            originalConfigure(input, configure, configuration)
+            let types = configuration["contentCommitMimeTypes"] as? [String] ?? []
+            objc_setAssociatedObject(input, &acceptsImagesKey, !types.isEmpty, .OBJC_ASSOCIATION_COPY_NONATOMIC)
+        }
+        method_setImplementation(configureMethod, imp_implementationWithBlock(newConfigure))
+
+        typealias CanPerform = @convention(c) (AnyObject, Selector, Selector, Any?) -> Bool
+        let originalCanPerform = unsafeBitCast(method_getImplementation(canPerformMethod), to: CanPerform.self)
+        let newCanPerform: @convention(block) (AnyObject, Selector, Any?) -> Bool = { input, action, sender in
+            if originalCanPerform(input, canPerform, action, sender) { return true }
+            return action == paste
+                && objc_getAssociatedObject(input, &acceptsImagesKey) as? Bool == true
+                && UIPasteboard.general.contains(pasteboardTypes: imageTypes)
+        }
+        method_setImplementation(canPerformMethod, imp_implementationWithBlock(newCanPerform))
+    }
+
+    // class_getInstanceMethod also finds inherited methods: patching one would change every responder.
+    private static func ownMethod(of view: AnyClass, _ selector: Selector) -> Method? {
+        var count: UInt32 = 0
+        guard let methods = class_copyMethodList(view, &count) else { return nil }
+        defer { free(methods) }
+        return (0..<Int(count)).map { methods[$0] }.first { method_getName($0) == selector }
     }
 }

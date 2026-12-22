@@ -10,6 +10,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 import 'package:provider/provider.dart' show Provider;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -67,6 +68,9 @@ class _Room extends Room {
   int window = _window;
 
   @override
+  Future<void> setTyping(bool isTyping, {int? timeout}) async {}
+
+  @override
   Future<void> setReadMarker(
     String? eventId, {
     String? mRead,
@@ -99,7 +103,7 @@ class _Room extends Room {
       onInsert: onInsert,
       onNewEvent: onNewEvent,
       onUpdate: onUpdate,
-    );
+    )..allowNewEvent = eventContextId == null;
   }
 }
 
@@ -386,5 +390,110 @@ void main() {
       tester.getTopLeft(row(target)).dy,
       inInclusiveRange(viewport.top, viewport.top + 40),
     );
+  });
+
+  group('sending from a scrolled-up position', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    Future<({double before, double after, double bottom})> sendFromHistory(
+      WidgetTester tester, {
+      Event? editing,
+    }) async {
+      final controller = await openChat(tester);
+      final scroll = controller.scrollController;
+      scroll.jumpTo(scroll.position.minScrollExtent / 2);
+      await tester.pumpAndSettle();
+      final before = scroll.offset;
+      controller.editEventNotifier.value = editing;
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+
+      final sent = controller.send();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await sent;
+      final result = (
+        before: before,
+        after: scroll.offset,
+        bottom: scroll.position.maxScrollExtent,
+      );
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
+      return result;
+    }
+
+    testWidgets('an edit keeps the position', (tester) async {
+      final scroll = await sendFromHistory(
+        tester,
+        editing: client.room.all[_messageCount - 20],
+      );
+
+      expect(scroll.before, isNot(scroll.bottom));
+      expect(scroll.after, scroll.before);
+    });
+
+    testWidgets('an edit at the bottom that makes the last message taller '
+        'keeps it fully visible', (tester) async {
+      final controller = await openChat(tester);
+      final scroll = controller.scrollController;
+      final sentAfterOpening = Event(
+        content: {'body': 'Sent after opening', 'msgtype': MessageTypes.Text},
+        type: EventTypes.Message,
+        eventId: r'$new',
+        senderId: _me,
+        originServerTs: DateTime(2026, 11, 24),
+        room: client.room,
+      );
+      controller.timeline!.events.insert(0, sentAfterOpening);
+      controller.updateView();
+      await tester.pumpAndSettle();
+      controller.editEventNotifier.value = sentAfterOpening;
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+      final bottomBefore = scroll.position.maxScrollExtent;
+      expect(scroll.offset, bottomBefore);
+
+      final sent = controller.send();
+      await tester.pump();
+      sentAfterOpening.content['body'] = 'Changed\ninto\nfour\nlines';
+      controller.updateView();
+      for (var i = 0; i < 50; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await sent;
+
+      expect(scroll.position.maxScrollExtent, greaterThan(bottomBefore));
+      expect(scroll.offset, scroll.position.maxScrollExtent);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
+    });
+
+    testWidgets('an edit in a timeline opened around a message goes back to '
+        'the live timeline, which shows the edit', (tester) async {
+      final controller = await openChat(tester);
+      const target = _messageCount - 100;
+      await jump(tester, () => controller.scrollToEventId(_id(target)));
+      expect(controller.timeline!.allowNewEvent, isFalse);
+      controller.editEventNotifier.value = client.room.all[target];
+      await tester.enterText(find.byType(TextField), 'Changed');
+      await tester.pump();
+
+      final sent = controller.send();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await sent;
+
+      expect(controller.timeline!.allowNewEvent, isTrue);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 31));
+    });
+
+    testWidgets('a new message goes to the bottom', (tester) async {
+      final scroll = await sendFromHistory(tester);
+
+      expect(scroll.after, scroll.bottom);
+    });
   });
 }

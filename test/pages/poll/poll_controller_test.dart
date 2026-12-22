@@ -43,6 +43,12 @@ void main() {
   test('ends an open poll of mine', _ends);
   test('does not end a poll I may not end', _cannotEnd);
   test('lets a failed vote reach the caller', _voteFails);
+  test(
+    'lets a vote refused after it shows reach the caller, while the next '
+    'ballot, built on it, goes out whole',
+    _voteRefusedAfterShown,
+  );
+  test('lets an end refused after it shows reach the caller', _endRefused);
   test('builds a quick second choice on the first one', _quickChoices);
   test('drops a queued choice once the poll is left', _leftWhileVoting);
 }
@@ -106,6 +112,45 @@ Future<void> _voteFails() async {
     h.controller.choose('pizza'),
     throwsA(isA<PollVoteFailed>()),
   );
+}
+
+Future<void> _voteRefusedAfterShown() async {
+  final h = _Harness();
+  await h.publish(_f.snapshot(start: _f.start(maxSelections: 2)));
+  final firstAnswer = Completer<void>();
+  final secondAnswer = Completer<void>();
+  h.source.answers.addAll([firstAnswer, secondAnswer]);
+  final first = h.controller.choose('pizza');
+  await pumpEventQueue();
+  await h.publish(
+    _f.snapshot(
+      start: _f.start(maxSelections: 2),
+      responses: [
+        _f.response(PollFixtures.alice, ['pizza'], 1),
+      ],
+    ),
+  );
+  final second = h.controller.choose('sushi');
+  await pumpEventQueue();
+  expect(h.source.votes, [
+    ['pizza'],
+    ['pizza', 'sushi'],
+  ]);
+  firstAnswer.completeError(const PollVoteFailed(_ref));
+  secondAnswer.complete();
+  await expectLater(first, throwsA(isA<PollVoteFailed>()));
+  await second;
+}
+
+Future<void> _endRefused() async {
+  final h = _Harness();
+  await h.publish(_f.snapshot());
+  final answer = Completer<void>();
+  h.source.answers.add(answer);
+  final end = h.controller.end();
+  await pumpEventQueue();
+  answer.completeError(const PollEndFailed(_ref));
+  await expectLater(end, throwsA(isA<PollEndFailed>()));
 }
 
 Future<void> _quickChoices() async {

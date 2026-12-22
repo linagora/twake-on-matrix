@@ -22,7 +22,6 @@ mixin DeleteEventMixin {
   }) {
     final l10n = L10n.of(context)!;
     final colors = LinagoraSysColors.material();
-    // An event that failed to send is only removed from this device.
     final appliesToEveryone = !events.every((event) => event.status.isError);
     return showConfirmAlertDialog(
       context: context,

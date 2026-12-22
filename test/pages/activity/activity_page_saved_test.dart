@@ -112,7 +112,7 @@ void main() {
     expect(find.text('numbers are in'), findsNothing);
     expect(
       top(tester, 'the deck is ready'),
-      lessThan(top(tester, 'Message not in the history loaded here.')),
+      lessThan(top(tester, 'This message hasn’t loaded yet.')),
     );
   });
 
@@ -122,10 +122,7 @@ void main() {
     await pump(tester);
     await selectFilter(tester, 'Saved');
 
-    expect(
-      find.text('Message not in the history loaded here.'),
-      findsOneWidget,
-    );
+    expect(find.text('This message hasn’t loaded yet.'), findsOneWidget);
     expect(find.text('Sales'), findsOneWidget);
     expect(find.text(' saved', findRichText: true), findsNothing);
   });
@@ -195,7 +192,7 @@ void main() {
 
     expect(find.text('numbers are in'), findsOneWidget);
     expect(find.text('the deck is ready'), findsNothing);
-    expect(find.text('Message not in the history loaded here.'), findsNothing);
+    expect(find.text('This message hasn’t loaded yet.'), findsNothing);
   });
 
   testWidgets('touching a saved message opens the room on the message', (
@@ -220,7 +217,7 @@ void main() {
     await pump(tester);
     await selectFilter(tester, 'Saved');
 
-    await tester.tap(find.text('Message not in the history loaded here.'));
+    await tester.tap(find.text('This message hasn’t loaded yet.'));
     await tester.pumpAndSettle();
 
     expect(
