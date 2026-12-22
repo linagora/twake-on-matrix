@@ -40,6 +40,9 @@ Map<String, Object> _transientFailures() => {
   'OSError connection refused': const OSError('x', 111),
   'MatrixException 503': _matrix(503),
   'MatrixException 429': _matrix(429),
+  'MatrixException rate limited, without response': _sdkMatrix(
+    'M_LIMIT_EXCEEDED',
+  ),
   'Dio connectionError': _dio(DioExceptionType.connectionError),
   'Dio connectionTimeout': _dio(DioExceptionType.connectionTimeout),
   'Dio receiveTimeout': _dio(DioExceptionType.receiveTimeout),
@@ -60,6 +63,9 @@ Map<String, Object> _transientFailures() => {
   'HttpExceptionWithStatus 503': const HttpExceptionWithStatus(503, 'x'),
   'SDK non-JSON error page': Exception('http error response'),
 };
+
+MatrixException _sdkMatrix(String errcode) =>
+    MatrixException.fromJson({'errcode': errcode});
 
 const _unverified =
     'CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate';
@@ -88,6 +94,8 @@ Map<String, Object> _bugsAndDefinitiveAnswers() => {
   'MatrixException 400': _matrix(400),
   'MatrixException 401': _matrix(401),
   'MatrixException 404': _matrix(404),
+  'MatrixException forbidden, without response': _sdkMatrix('M_FORBIDDEN'),
+  'MatrixException unknown, without response': _sdkMatrix('M_UNKNOWN'),
   'Dio badResponse 404': _dio(DioExceptionType.badResponse, status: 404),
   'OSError unknown errno': const OSError('x', 2),
   'PlatformException Error 2003': PlatformException(code: 'Error 2003'),

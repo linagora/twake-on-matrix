@@ -31,6 +31,56 @@ Future<HiveCollectionToMDatabase> _build() {
   return built.future;
 }
 
+const _undecodable = {
+  'the configurations box': (
+    name: 'hive_collections_tom_tom_configurations_box',
+    collection: 'tom_configurations_box',
+  ),
+  'the long keys box': (
+    name: 'hive_collections_tom_bad_keys',
+    collection: null,
+  ),
+};
+
+List<CollectionBox<Map>> _otherBoxes(HiveCollectionToMDatabase db) => [
+  db.federationConfigurationsBox,
+  db.thirdPartyContactsBox,
+  db.invitationStatus,
+  db.unifiedContactsBox,
+];
+
+Future<void> _poison(({String name, String? collection}) box) async {
+  Hive.registerAdapter(_UnknownAdapter());
+  final poisoned = await Hive.openBox<Object>(
+    box.name,
+    collection: box.collection,
+  );
+  await poisoned.put('k', _Unknown());
+  await Hive.close();
+  Hive.resetAdapters();
+}
+
+void _undecodableBoxes(String Function() path) {
+  _undecodable.forEach((label, box) {
+    test('only $label is dropped when it is undecodable', () async {
+      Hive.init(path());
+      final first = await _build();
+      for (final other in _otherBoxes(first)) {
+        await other.put('contact', {'id': 'kept'});
+      }
+      await Hive.close();
+      await _poison(box);
+
+      final again = await _build();
+
+      expect(await again.tomConfigurationsBox.getAllKeys(), isEmpty);
+      for (final other in _otherBoxes(again)) {
+        expect(await other.get('contact'), {'id': 'kept'});
+      }
+    });
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory documents;
@@ -50,23 +100,7 @@ void main() {
     await documents.delete(recursive: true);
   });
 
-  test('a database with an undecodable frame is replaced by an empty '
-      'one', () async {
-    final path = '${documents.path}/hive_debug';
-    Hive.init(path);
-    Hive.registerAdapter(_UnknownAdapter());
-    final poisoned = await Hive.openBox<Object>(
-      'hive_collections_tom_tom_configurations_box',
-      collection: 'tom_configurations_box',
-    );
-    await poisoned.put('k', _Unknown());
-    await Hive.close();
-    Hive.resetAdapters();
-
-    final db = await _build();
-
-    expect(await db.tomConfigurationsBox.getAllKeys(), isEmpty);
-  });
+  _undecodableBoxes(() => '${documents.path}/hive_debug');
 
   test('stored data survives a restart', () async {
     Hive.init('${documents.path}/hive_debug');
