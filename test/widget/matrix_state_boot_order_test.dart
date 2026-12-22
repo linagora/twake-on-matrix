@@ -355,7 +355,7 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   final Map<String, String> languages;
 
   @override
-  Future<UserInfo> getUserInfo(String userId) async =>
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async =>
       UserInfo(language: languages[Uri.decodeComponent(userId)]);
 }
 

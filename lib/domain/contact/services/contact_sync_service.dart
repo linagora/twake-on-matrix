@@ -200,7 +200,12 @@ class ContactSyncService {
             values: [
               for (final value in existing.sources)
                 _isNamedByAddressBook(value.kind)
-                    ? value.copyWith(displayName: name)
+                    ? value.copyWith(
+                        displayName: name,
+                        updatedAt: value.kind == ContactSourceKind.tomUserInfo
+                            ? null
+                            : value.updatedAt,
+                      )
                     : value,
             ],
           ),

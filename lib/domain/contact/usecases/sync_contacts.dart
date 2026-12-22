@@ -137,20 +137,27 @@ class SyncContactsUseCase {
       }
     }
     values.addAll(fetched ?? const <ContactSourceValue>[]);
-    if (_wasRenamed(stored, fetched)) {
-      retainedEnrichment.removeWhere(
-        (value) => value.kind == ContactSourceKind.tomUserInfo,
+    if (values.isNotEmpty) {
+      values.addAll(
+        _wasRenamed(stored, fetched)
+            ? retainedEnrichment.map(_withoutOldName)
+            : retainedEnrichment,
       );
     }
-    if (values.isNotEmpty) values.addAll(retainedEnrichment);
     return values;
   }
+
+  ContactSourceValue _withoutOldName(ContactSourceValue value) =>
+      value.kind == ContactSourceKind.tomUserInfo
+      ? value.copyWith(displayName: null, updatedAt: null)
+      : value;
 
   bool _wasRenamed(UnifiedContact? stored, List<ContactSourceValue>? fetched) {
     String? addressBookName(List<ContactSourceValue>? values) => values
         ?.where((value) => value.kind == ContactSourceKind.tomAddressBook)
-        .firstOrNull
-        ?.displayName;
+        .map((value) => value.displayName?.trim() ?? '')
+        .where((name) => name.isNotEmpty)
+        .firstOrNull;
 
     final before = addressBookName(stored?.sources);
     final after = addressBookName(fetched);

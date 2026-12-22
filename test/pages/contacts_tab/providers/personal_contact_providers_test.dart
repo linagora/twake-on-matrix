@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/data/contact/repositories/personal_contact_repository_impl.provider.dart';
 import 'package:twake_chat/data/network/dio_client.dart';
 import 'package:twake_chat/data/network/dio_client.provider.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';

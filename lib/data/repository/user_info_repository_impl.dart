@@ -10,8 +10,8 @@ class UserInfoRepositoryImpl implements UserInfoRepository {
   final UserInfoDatasource _datasource;
 
   @override
-  Future<UserInfo> getUserInfo(String userId) =>
-      _datasource.getUserInfo(userId);
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) =>
+      _datasource.getUserInfo(userId, refresh: refresh);
 
   @override
   Future<UserInfoVisibility> getUserVisibility(String userId) =>

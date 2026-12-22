@@ -69,18 +69,21 @@ void main() {
     expect(repository.store[bob]?.resolvedDisplayName, 'Robert');
   });
 
-  test('a rename made on another device drops the cached user info', () async {
-    final service = buildContactSyncService(
-      userId: userId,
-      repository: repository,
-      sources: [addressBook],
-    );
-    addressBook.name = 'Robert';
+  test(
+    'a rename made on another device shows over the stored user info',
+    () async {
+      final service = buildContactSyncService(
+        userId: userId,
+        repository: repository,
+        sources: [addressBook],
+      );
+      addressBook.name = 'Robert';
 
-    await service.refresh();
+      await service.refresh();
 
-    expect(repository.store[bob]?.resolvedDisplayName, 'Robert');
-  });
+      expect(repository.store[bob]?.resolvedDisplayName, 'Robert');
+    },
+  );
 
   test('an unchanged address book keeps the cached user info', () async {
     final service = buildContactSyncService(

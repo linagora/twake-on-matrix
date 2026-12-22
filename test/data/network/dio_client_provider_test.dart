@@ -14,12 +14,16 @@ import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.prov
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.provider.dart';
 import 'package:twake_chat/data/network/tom_endpoint.dart';
+import 'package:twake_chat/data/network/user_info/user_info_api.provider.dart';
+import 'package:twake_chat/di/global/get_it_initializer.dart';
 
 void main() {
   late HttpServer server;
   late List<HttpRequest> requests;
   late MatrixDioCacheInterceptor cache;
   late DioClient client;
+  late AuthorizationInterceptor authorization;
+  late ProviderContainer container;
 
   final userInfoPath = TomEndpoint.userInfoServicePath
       .generateTomUserInfoEndpoint('@alice:example.com');
@@ -43,16 +47,15 @@ void main() {
         policy: CachePolicy.forceCache,
       ),
     );
-    final container = ProviderContainer.test(
+    authorization = AuthorizationInterceptor()..accessToken = 'token';
+    container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         tomServerUrlInterceptorProvider.overrideWithValue(
           DynamicUrlInterceptors()
             ..changeBaseUrl('http://${server.address.host}:${server.port}'),
         ),
-        authorizationInterceptorProvider.overrideWithValue(
-          AuthorizationInterceptor()..accessToken = 'token',
-        ),
+        authorizationInterceptorProvider.overrideWithValue(authorization),
         memCacheDioInterceptorProvider.overrideWithValue(cache),
       ],
     );
@@ -73,6 +76,24 @@ void main() {
       'Bearer token',
     );
     expect(second, first);
+  });
+
+  test('caches a user info answer for the token that asked', () async {
+    getIt.registerSingleton<MemCacheStore>(MemCacheStore());
+    addTearDown(() => getIt.unregister<MemCacheStore>());
+    final api = container.read(userInfoApiProvider);
+
+    await api.getUserInfo('@alice:example.com', refresh: true);
+    await api.getUserInfo('@alice:example.com');
+    expect(requests, hasLength(1));
+
+    authorization.accessToken = 'other';
+    await api.getUserInfo('@alice:example.com');
+    expect(requests, hasLength(2));
+
+    authorization.accessToken = 'token';
+    await api.getUserInfo('@alice:example.com');
+    expect(requests, hasLength(2));
   });
 
   test('sends every video call room creation to the server', () async {

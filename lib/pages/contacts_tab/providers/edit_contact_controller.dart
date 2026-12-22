@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/contact/entities/personal_contact.dart';
 import 'package:twake_chat/domain/contact/exceptions/personal_contact_exception.dart';
+import 'package:twake_chat/domain/contact/usecases/rename_contact_usecase.provider.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/personal_contact_providers.dart';
 import 'package:twake_chat/pages/contacts_tab/states/edit_contact_state.dart';
 
