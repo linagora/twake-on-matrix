@@ -15,6 +15,7 @@ class FakeRecordPlatform extends RecordPlatform {
   int permissionRequests = 0;
   Completer<void>? permissionGate;
   Completer<void>? encoderGate;
+  Completer<void>? startGate;
   Object? startError;
   bool encoderSupported = true;
   bool recording = false;
@@ -38,6 +39,7 @@ class FakeRecordPlatform extends RecordPlatform {
   }) async {
     final error = startError;
     if (error != null) throw error;
+    await startGate?.future;
     starts++;
     File(path).writeAsBytesSync(wavBytes);
     this.path = path;

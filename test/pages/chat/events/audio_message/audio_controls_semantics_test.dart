@@ -92,25 +92,203 @@ class _FakeMatrix extends Fake implements MatrixState {
       '_FakeMatrix';
 }
 
-void main() {
-  late Room room;
-  late Timeline timeline;
-  late _FakeMatrix matrix;
-  late _Player player;
-  late Event voice;
+late Room _room;
+late Timeline _timeline;
+late _FakeMatrix _matrix;
+late _Player _player;
+late Event _voice;
 
+Widget _app(Widget Function(BuildContext) body) => ProviderScope(
+  child: Provider<MatrixState>.value(
+    value: _matrix,
+    child: Builder(
+      builder: (context) => MaterialApp(
+        theme: TwakeThemes.buildTheme(context, Brightness.light),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            _matrix.context = context;
+            return Scaffold(body: Center(child: body(context)));
+          },
+        ),
+      ),
+    ),
+  ),
+);
+
+Future<void> _pumpInline(WidgetTester tester) async {
+  await tester.pumpWidget(
+    _app(
+      (_) => GestureDetector(
+        onLongPress: () {},
+        child: AudioPlayerWidget(_voice, timeline: _timeline),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> _pumpMini(WidgetTester tester) async {
+  await tester.pumpWidget(_app((_) => ChatAudioPlayerWidget(matrix: _matrix)));
+  await tester.pump();
+}
+
+void _timelineTests() {
+  testWidgets('has a play button of its own, named for its action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpInline(tester);
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(_play)),
+      containsSemantics(
+        label: _play,
+        isButton: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the button reads Pause once it is activated', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpInline(tester);
+
+    tester.semantics.tap(find.semantics.byLabel(_play));
+    await tester.pump();
+
+    expect(_player.playing, isTrue);
+    expect(find.bySemanticsLabel(_play), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(_pause)),
+      containsSemantics(label: _pause, isButton: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the button reads Play again once it is paused', (tester) async {
+    final handle = tester.ensureSemantics();
+    _player.playing = true;
+    await _pumpInline(tester);
+
+    tester.semantics.tap(find.semantics.byLabel(_pause));
+    await tester.pump();
+
+    expect(_player.playing, isFalse);
+    expect(find.bySemanticsLabel(_play), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('its name and tap target pass the guidelines', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpInline(tester);
+
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+}
+
+void _miniPlayTests() {
+  testWidgets('has a play button of its own, named for its action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpMini(tester);
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(_play)),
+      containsSemantics(label: _play, isButton: true, hasTapAction: true),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the button reads Pause once it is activated', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpMini(tester);
+
+    tester.semantics.tap(find.semantics.byLabel(_play));
+    await tester.pump();
+
+    expect(_player.playing, isTrue);
+    expect(find.bySemanticsLabel(_pause), findsOneWidget);
+    handle.dispose();
+  });
+}
+
+void _miniControlTests() {
+  testWidgets('has a named Close _player button that closes it', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpMini(tester);
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Close player')),
+      containsSemantics(
+        label: 'Close player',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+    tester.semantics.tap(find.semantics.byLabel('Close player'));
+    await tester.pump();
+
+    expect(_matrix.voiceMessageEvent.value, isNull);
+    handle.dispose();
+  });
+
+  testWidgets('the speed button announces the current rate as its value', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpMini(tester);
+
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Playback speed')),
+      containsSemantics(
+        label: 'Playback speed',
+        value: '1x',
+        isButton: true,
+        hasTapAction: true,
+      ),
+    );
+
+    tester.semantics.tap(find.semantics.byLabel('Playback speed'));
+    await tester.pump();
+
+    expect(_player.speed, 1.5);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Playback speed')),
+      containsSemantics(label: 'Playback speed', value: '1.5x'),
+    );
+    handle.dispose();
+  });
+
+  testWidgets('every control has a name and a tap target', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpMini(tester);
+
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+}
+
+void main() {
   setUp(() {
     PlatformInfos.isTestingForIOS = true;
     getIt.registerSingleton(ResponsiveUtils());
-    room = Room(
+    _room = Room(
       id: '!r:example.org',
       client: Client('audio-semantics-test', database: MockDatabase()),
     );
-    timeline = Timeline(
-      room: room,
+    _timeline = Timeline(
+      room: _room,
       chunk: TimelineChunk(events: []),
     );
-    voice = Event(
+    _voice = Event(
       content: {
         'msgtype': MessageTypes.Audio,
         'url': 'mxc://x/voice',
@@ -126,11 +304,11 @@ void main() {
       eventId: r'$voice',
       senderId: '@bob:example.org',
       originServerTs: DateTime(2026, 12, 9),
-      room: room,
+      room: _room,
     );
-    matrix = _FakeMatrix();
-    player = matrix.audioPlayer as _Player;
-    matrix.voiceMessageEvent.value = voice;
+    _matrix = _FakeMatrix();
+    _player = _matrix.audioPlayer as _Player;
+    _matrix.voiceMessageEvent.value = _voice;
   });
 
   tearDown(() async {
@@ -138,181 +316,9 @@ void main() {
     await getIt.reset();
   });
 
-  Widget app(Widget Function(BuildContext) body) => ProviderScope(
-    child: Provider<MatrixState>.value(
-      value: matrix,
-      child: Builder(
-        builder: (context) => MaterialApp(
-          theme: TwakeThemes.buildTheme(context, Brightness.light),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: Builder(
-            builder: (context) {
-              matrix.context = context;
-              return Scaffold(body: Center(child: body(context)));
-            },
-          ),
-        ),
-      ),
-    ),
-  );
-
-  Future<void> pumpInline(WidgetTester tester) async {
-    await tester.pumpWidget(
-      app(
-        (_) => GestureDetector(
-          onLongPress: () {},
-          child: AudioPlayerWidget(voice, timeline: timeline),
-        ),
-      ),
-    );
-    await tester.pump();
-  }
-
-  Future<void> pumpMini(WidgetTester tester) async {
-    await tester.pumpWidget(app((_) => ChatAudioPlayerWidget(matrix: matrix)));
-    await tester.pump();
-  }
-
-  group('the voice message in the timeline', () {
-    testWidgets('has a play button of its own, named for its action', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pumpInline(tester);
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(_play)),
-        containsSemantics(
-          label: _play,
-          isButton: true,
-          hasTapAction: true,
-          hasFocusAction: true,
-        ),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the button reads Pause once it is activated', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpInline(tester);
-
-      tester.semantics.tap(find.semantics.byLabel(_play));
-      await tester.pump();
-
-      expect(player.playing, isTrue);
-      expect(find.bySemanticsLabel(_play), findsNothing);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(_pause)),
-        containsSemantics(label: _pause, isButton: true),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the button reads Play again once it is paused', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      player.playing = true;
-      await pumpInline(tester);
-
-      tester.semantics.tap(find.semantics.byLabel(_pause));
-      await tester.pump();
-
-      expect(player.playing, isFalse);
-      expect(find.bySemanticsLabel(_play), findsOneWidget);
-      handle.dispose();
-    });
-
-    testWidgets('its name and tap target pass the guidelines', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpInline(tester);
-
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      handle.dispose();
-    });
-  });
-
+  group('the voice message in the timeline', _timelineTests);
   group('the persistent mini player', () {
-    testWidgets('has a play button of its own, named for its action', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pumpMini(tester);
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(_play)),
-        containsSemantics(label: _play, isButton: true, hasTapAction: true),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('the button reads Pause once it is activated', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpMini(tester);
-
-      tester.semantics.tap(find.semantics.byLabel(_play));
-      await tester.pump();
-
-      expect(player.playing, isTrue);
-      expect(find.bySemanticsLabel(_pause), findsOneWidget);
-      handle.dispose();
-    });
-
-    testWidgets('has a named Close player button that closes it', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pumpMini(tester);
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Close player')),
-        containsSemantics(
-          label: 'Close player',
-          isButton: true,
-          hasTapAction: true,
-        ),
-      );
-      tester.semantics.tap(find.semantics.byLabel('Close player'));
-      await tester.pump();
-
-      expect(matrix.voiceMessageEvent.value, isNull);
-      handle.dispose();
-    });
-
-    testWidgets('the speed button announces the current rate as its value', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await pumpMini(tester);
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Playback speed')),
-        containsSemantics(
-          label: 'Playback speed',
-          value: '1x',
-          isButton: true,
-          hasTapAction: true,
-        ),
-      );
-
-      tester.semantics.tap(find.semantics.byLabel('Playback speed'));
-      await tester.pump();
-
-      expect(player.speed, 1.5);
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Playback speed')),
-        containsSemantics(label: 'Playback speed', value: '1.5x'),
-      );
-      handle.dispose();
-    });
-
-    testWidgets('every control has a name and a tap target', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpMini(tester);
-
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      handle.dispose();
-    });
+    _miniPlayTests();
+    _miniControlTests();
   });
 }

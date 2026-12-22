@@ -66,6 +66,9 @@ class _Chat extends Fake implements ChatController {
   final recordDurationWebNotifier = ValueNotifier(0);
 
   @override
+  final holdRecordingNotifier = ValueNotifier(false);
+
+  @override
   final sendController = TextEditingController();
 
   @override
@@ -121,12 +124,16 @@ class _Chat extends Fake implements ChatController {
   }
 
   @override
-  void startRecording() =>
-      audioRecordStateNotifier.value = AudioRecordState.recording;
+  void startRecording() {
+    holdRecordingNotifier.value = true;
+    audioRecordStateNotifier.value = AudioRecordState.recording;
+  }
 
   @override
-  void stopRecording() =>
-      audioRecordStateNotifier.value = AudioRecordState.initial;
+  void stopRecording() {
+    holdRecordingNotifier.value = false;
+    audioRecordStateNotifier.value = AudioRecordState.initial;
+  }
 
   @override
   void onLongPressAudioRecordInMobile() {}
@@ -196,122 +203,96 @@ Future<_Chat> _pumpPhone(WidgetTester tester) async {
   return chat;
 }
 
-void main() {
-  setUp(() {
-    PlatformInfos.isTestingForAndroid = true;
-    getIt
-      ..registerSingleton(ResponsiveUtils())
-      ..registerSingleton(const SearchEngine());
-  });
-  tearDown(() async {
-    PlatformInfos.isTestingForAndroid = false;
-    await getIt.reset();
-  });
+void _nothingTypedTests() {
+  testWidgets('a focusable Record voice message button starts a recording '
+      'with one tap', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chat = await _pumpPhone(tester);
 
-  group('with nothing typed', () {
-    testWidgets('a focusable Record voice message button starts a recording '
-        'with one tap', (tester) async {
-      final handle = tester.ensureSemantics();
-      final chat = await _pumpPhone(tester);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel(_record)),
+      containsSemantics(
+        label: _record,
+        isButton: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    tester.semantics.tap(find.semantics.byLabel(_record));
+    await tester.pump();
 
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(_record)),
-        containsSemantics(
-          label: _record,
-          isButton: true,
-          hasTapAction: true,
-          hasFocusAction: true,
-        ),
-      );
-      tester.semantics.tap(find.semantics.byLabel(_record));
-      await tester.pump();
-
-      expect(chat.calls, ['start']);
-      handle.dispose();
-    });
-
-    testWidgets('the record button has a name and a tap target', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-      await _pumpPhone(tester);
-
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      handle.dispose();
-    });
+    expect(chat.calls, ['start']);
+    handle.dispose();
   });
 
-  group('while recording', () {
-    testWidgets('the elapsed time is in the recording label', (tester) async {
-      final handle = tester.ensureSemantics();
-      final chat = await _pumpPhone(tester);
-      chat.audioRecordStateNotifier.value = AudioRecordState.recording;
-      chat.recordDurationWebNotifier.value = 75;
-      await tester.pump();
+  testWidgets('the record button has a name and a tap target', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpPhone(tester);
 
-      expect(find.bySemanticsLabel('Recording 01:15'), findsOneWidget);
-      handle.dispose();
-    });
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+}
 
-    testWidgets('Send voice message stops and sends the recording', (
-      tester,
-    ) async {
+void _recordingTests() {
+  testWidgets('the elapsed time is in the recording label', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chat = await _pumpPhone(tester);
+    chat.audioRecordStateNotifier.value = AudioRecordState.recording;
+    chat.recordDurationWebNotifier.value = 75;
+    await tester.pump();
+
+    expect(find.bySemanticsLabel('Recording 01:15'), findsOneWidget);
+    handle.dispose();
+  });
+
+  const buttons = {
+    'Send voice message stops and sends the recording': (
+      _sendRecording,
+      'send',
+    ),
+    'Cancel recording discards it without sending': (
+      _cancelRecording,
+      'discard',
+    ),
+  };
+  for (final MapEntry(key: name, value: (label, call)) in buttons.entries) {
+    testWidgets(name, (tester) async {
       final handle = tester.ensureSemantics();
       final chat = await _pumpPhone(tester);
       chat.audioRecordStateNotifier.value = AudioRecordState.recording;
       await tester.pump();
 
       expect(
-        tester.getSemantics(find.bySemanticsLabel(_sendRecording)),
+        tester.getSemantics(find.bySemanticsLabel(label)),
         containsSemantics(
-          label: _sendRecording,
+          label: label,
           isButton: true,
           hasTapAction: true,
           hasFocusAction: true,
         ),
       );
-      tester.semantics.tap(find.semantics.byLabel(_sendRecording));
+      tester.semantics.tap(find.semantics.byLabel(label));
       await tester.pump();
 
-      expect(chat.calls, ['send']);
+      expect(chat.calls, [call]);
       expect(find.bySemanticsLabel(_record), findsOneWidget);
       handle.dispose();
     });
+  }
 
-    testWidgets('Cancel recording discards it without sending', (tester) async {
-      final handle = tester.ensureSemantics();
-      final chat = await _pumpPhone(tester);
-      chat.audioRecordStateNotifier.value = AudioRecordState.recording;
-      await tester.pump();
+  testWidgets('Stop and Cancel have a name and a tap target', (tester) async {
+    final handle = tester.ensureSemantics();
+    final chat = await _pumpPhone(tester);
+    chat.audioRecordStateNotifier.value = AudioRecordState.recording;
+    await tester.pump();
 
-      expect(
-        tester.getSemantics(find.bySemanticsLabel(_cancelRecording)),
-        containsSemantics(
-          label: _cancelRecording,
-          isButton: true,
-          hasTapAction: true,
-          hasFocusAction: true,
-        ),
-      );
-      tester.semantics.tap(find.semantics.byLabel(_cancelRecording));
-      await tester.pump();
-
-      expect(chat.calls, ['discard']);
-      expect(find.bySemanticsLabel(_record), findsOneWidget);
-      handle.dispose();
-    });
-
-    testWidgets('Stop and Cancel have a name and a tap target', (tester) async {
-      final handle = tester.ensureSemantics();
-      final chat = await _pumpPhone(tester);
-      chat.audioRecordStateNotifier.value = AudioRecordState.recording;
-      await tester.pump();
-
-      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
-      handle.dispose();
-    });
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
   });
+}
 
+void _holdAndDraftTests() {
   testWidgets('a hold recording shows neither Cancel nor Send of the tap '
       'path', (tester) async {
     final handle = tester.ensureSemantics();
@@ -327,16 +308,33 @@ void main() {
     handle.dispose();
   });
 
-  group('with a draft', () {
-    testWidgets('the record button gives way to Send', (tester) async {
-      final handle = tester.ensureSemantics();
-      final chat = await _pumpPhone(tester);
-      chat.inputText.value = 'hello';
-      await tester.pump();
+  testWidgets('with a draft, the record button gives way to Send', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final chat = await _pumpPhone(tester);
+    chat.inputText.value = 'hello';
+    await tester.pump();
 
-      expect(find.bySemanticsLabel(_record), findsNothing);
-      expect(find.byTooltip('Send'), findsOneWidget);
-      handle.dispose();
-    });
+    expect(find.bySemanticsLabel(_record), findsNothing);
+    expect(find.byTooltip('Send'), findsOneWidget);
+    handle.dispose();
   });
+}
+
+void main() {
+  setUp(() {
+    PlatformInfos.isTestingForAndroid = true;
+    getIt
+      ..registerSingleton(ResponsiveUtils())
+      ..registerSingleton(const SearchEngine());
+  });
+  tearDown(() async {
+    PlatformInfos.isTestingForAndroid = false;
+    await getIt.reset();
+  });
+
+  group('with nothing typed', _nothingTypedTests);
+  group('while recording', _recordingTests);
+  _holdAndDraftTests();
 }

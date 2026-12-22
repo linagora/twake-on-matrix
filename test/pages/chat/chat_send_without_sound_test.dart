@@ -5,7 +5,8 @@ import 'dart:typed_data' show Uint8List;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show MethodChannel, PlatformException;
+import 'package:flutter/services.dart'
+    show EventChannel, MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -1867,6 +1868,18 @@ void main() {
       temp.deleteSync(recursive: true);
     });
 
+    void connectivity(WidgetTester tester) {
+      const status = EventChannel(
+        'dev.fluttercommunity.plus/connectivity_status',
+      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockStreamHandler(
+        status,
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      addTearDown(() => messenger.setMockStreamHandler(status, null));
+    }
+
     void microphone(WidgetTester tester, {required bool granted}) {
       final messenger = tester.binding.defaultBinaryMessenger;
       final status = granted ? 1 : 0;
@@ -1913,11 +1926,13 @@ void main() {
 
     testWidgets('under one second is cancelled, not sent', (tester) async {
       microphone(tester, granted: true);
+      connectivity(tester);
       final handle = tester.ensureSemantics();
       await openChat(tester);
       tester.semantics.tap(find.semantics.byLabel('Record voice message'));
       await tester.pumpAndSettle();
       expect(recorder.starts, 1);
+      expect(temp.listSync(), hasLength(1));
 
       await tester.tap(iconButton(Assets.images.icSend.path));
       for (var i = 0; i < 20; i++) {
@@ -1928,6 +1943,7 @@ void main() {
       }
 
       expect(room.sendingFilePlaceholders, isEmpty, reason: 'nothing is sent');
+      expect(client.sentContents, isEmpty, reason: 'nothing is sent');
       expect(temp.listSync(), isEmpty, reason: 'the file is dropped');
       expect(recorder.recording, isFalse);
       expect(find.byType(SnackBar), findsNothing, reason: 'not a failure');
