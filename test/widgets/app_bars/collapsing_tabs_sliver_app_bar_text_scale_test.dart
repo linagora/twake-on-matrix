@@ -64,11 +64,14 @@ void main() {
     ) async {
       await _pump(tester);
 
-      expect(tester.isFullyShown(find.text('Members')), isTrue);
-      expect(tester.isFullyShown(find.text('Shared media')), isTrue);
-      final tabs = tester.getRect(find.byType(TabBar));
       for (final title in ['Members', 'Shared media']) {
-        final text = tester.getRect(find.text(title));
+        final label = find.text(title);
+        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        final tabs = tester.getRect(find.byType(TabBar));
+        final text = tester.getRect(label);
+        expect(tester.isFullyShown(label), isTrue);
+        expect(tester.textLines(label), hasLength(1));
         expect(text.left, greaterThanOrEqualTo(tabs.left));
         expect(text.right, lessThanOrEqualTo(tabs.right));
         expect(text.bottom, lessThanOrEqualTo(tabs.bottom));

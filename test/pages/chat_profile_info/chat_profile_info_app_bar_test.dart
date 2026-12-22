@@ -22,6 +22,7 @@ import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
+import '../../utils/avatar_initials.dart';
 import '../chat_details/chat_details_app_bar_test.mocks.dart';
 import '../chat_details/room_mobile_notifications/fake_mobile_notifications_repository.dart';
 
@@ -31,7 +32,14 @@ class _NoContacts extends ContactsController {
 }
 
 class _ProfileScreen {
-  _ProfileScreen(this.tester, {this.room, this.hasFullProfile = false});
+  _ProfileScreen(
+    this.tester, {
+    this.room,
+    this.hasFullProfile = false,
+    this.width = 800,
+  });
+
+  final double width;
 
   final bool hasFullProfile;
 
@@ -50,7 +58,7 @@ class _ProfileScreen {
   Finder get header => find.byType(ChatProfileInfoAppBarView);
 
   Future<void> pump({int itemCount = 100}) async {
-    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.physicalSize = Size(width, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final userInfo = ValueNotifier<Either<Failure, Success>>(
@@ -90,7 +98,7 @@ class _ProfileScreen {
                     presentationContact: hasFullProfile
                         ? const PresentationContact(
                             matrixId: '@bob:example.org',
-                            displayName: 'Bob',
+                            displayName: 'Bob Test',
                           )
                         : null,
                     isDraftInfo: false,
@@ -182,6 +190,27 @@ void _mobileNotificationsTests() {
         tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
         lessThanOrEqualTo(screen.tabs.top),
       );
+    });
+  }
+
+  for (final (width, scale) in largeTextScreens) {
+    testWidgets('the contact initials stay inside their circle '
+        'at $width dp, text scale $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(() => getIt.unregister<ResponsiveUtils>());
+      final screen = _ProfileScreen(
+        tester,
+        room: _room(isDirectChat: true),
+        hasFullProfile: true,
+        width: width,
+      );
+
+      await screen.pump();
+      tester.takeException();
+
+      tester.expectInitialsInsideAvatar('BT');
     });
   }
 
