@@ -24,6 +24,18 @@ class CollapsingTabsSliverAppBar extends StatefulWidget {
   final bool innerBoxIsScrolled;
   final Color backgroundColor;
 
+  static const double _tabHeight = 46;
+  static const double _tabVerticalPadding = 24;
+
+  static double _tabHeightFor(Size title) =>
+      max(_tabHeight, title.height + _tabVerticalPadding);
+
+  static Size _largestTitle(BuildContext context, List<String> titles) =>
+      largestTextSize(context, titles, Theme.of(context).textTheme.titleSmall);
+
+  static double tabBarGrowth(BuildContext context, List<String> titles) =>
+      _tabHeightFor(_largestTitle(context, titles)) - _tabHeight;
+
   @override
   State<CollapsingTabsSliverAppBar> createState() =>
       _CollapsingTabsSliverAppBarState();
@@ -31,8 +43,6 @@ class CollapsingTabsSliverAppBar extends StatefulWidget {
 
 class _CollapsingTabsSliverAppBarState
     extends State<CollapsingTabsSliverAppBar> {
-  static const double _tabHeight = 46;
-  static const double _tabVerticalPadding = 24;
   static const double _indicatorWeight = 3;
   static const double _fittedLabelPadding = 4;
 
@@ -67,12 +77,11 @@ class _CollapsingTabsSliverAppBarState
   }
 
   PreferredSizeWidget _buildTabBar(BuildContext context) {
-    final titles = largestTextSize(
+    final titles = CollapsingTabsSliverAppBar._largestTitle(
       context,
       widget.tabTitles,
-      Theme.of(context).textTheme.titleSmall,
     );
-    final tabHeight = max(_tabHeight, titles.height + _tabVerticalPadding);
+    final tabHeight = CollapsingTabsSliverAppBar._tabHeightFor(titles);
     final fittedWidth = titles.width + 2 * _fittedLabelPadding;
     return PreferredSize(
       preferredSize: Size.fromHeight(tabHeight + _indicatorWeight),
