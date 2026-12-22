@@ -85,7 +85,7 @@ void _selectionModeTests(Room room) {
     for (final body in _bodies) {
       expect(_rowOf(body), findsOneWidget);
       expect(_checked(tester, body), isFalse);
-      expect(_data(tester, body).label, contains('bob'));
+      expect(_count(_data(tester, body).label, 'bob'), 1);
     }
     handle.dispose();
   });
@@ -106,36 +106,66 @@ void _selectionModeTests(Room room) {
   });
 }
 
-Event _event(Room room, String senderId, String msgtype) => Event(
+typedef _Kind = ({String type, Map<String, Object?> content});
+
+_Kind _kind(
+  String msgtype, {
+  String type = EventTypes.Message,
+  Map<String, Object?> extra = const {},
+}) => (
+  type: type,
   content: {
-    'body': msgtype == MessageTypes.Text ? 'Hello body' : 'holiday.jpg',
-    'msgtype': msgtype,
+    'body': msgtype == MessageTypes.Text ? 'Hello body' : 'holiday.bin',
+    if (type == EventTypes.Message) 'msgtype': msgtype,
     if (msgtype != MessageTypes.Text) 'url': 'mxc://example.org/abc',
+    ...extra,
   },
-  type: EventTypes.Message,
-  eventId: '\$$msgtype',
+);
+
+Event _event(Room room, String senderId, _Kind kind) => Event(
+  content: kind.content,
+  type: kind.type,
+  eventId: r'$event',
   senderId: senderId,
   originServerTs: DateTime(2026, 12, 15),
   room: room,
 );
 
+final _text = _kind(MessageTypes.Text);
+
 Future<String> _labelOf(WidgetTester tester, Event event) async {
   await _pumpEvents(tester, [event]);
-  final said = event.messageType == MessageTypes.Text
-      ? 'Hello body'
-      : _media[event.messageType]!;
-  return tester
-      .getSemantics(find.bySemanticsLabel(RegExp(said)))
+  final label = tester
+      .getSemantics(
+        find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.checked != null,
+        ),
+      )
       .getSemanticsData()
       .label;
+  await tester.pump(const Duration(minutes: 2));
+  return label;
 }
 
 int _count(String label, String name) =>
     RegExp(RegExp.escape(name), caseSensitive: false).allMatches(label).length;
 
-const _media = {
-  MessageTypes.Image: 'sent a picture',
-  MessageTypes.File: 'sent a file',
+final _media = <String, ({_Kind kind, String? said})>{
+  'image': (kind: _kind(MessageTypes.Image), said: 'sent a picture'),
+  'file': (kind: _kind(MessageTypes.File), said: 'sent a file'),
+  'video': (kind: _kind(MessageTypes.Video), said: 'sent a video'),
+  'audio file': (kind: _kind(MessageTypes.Audio), said: 'sent an audio'),
+  'voice message': (
+    kind: _kind(
+      MessageTypes.Audio,
+      extra: {'org.matrix.msc3245.voice': <String, Object?>{}},
+    ),
+    said: null,
+  ),
+  'sticker': (
+    kind: _kind(MessageTypes.Sticker, type: EventTypes.Sticker),
+    said: 'sent a sticker',
+  ),
 };
 
 void _senderNameTests(Client client) {
@@ -146,7 +176,7 @@ void _senderNameTests(Client client) {
 
     final label = await _labelOf(
       tester,
-      _event(room, '@bob:example.org', MessageTypes.Text),
+      _event(room, '@bob:example.org', _text),
     );
 
     expect(_count(label, 'bob'), 1);
@@ -169,7 +199,7 @@ void _senderNameTests(Client client) {
 
     final label = await _labelOf(
       tester,
-      _event(room, '@bob:example.org', MessageTypes.Text),
+      _event(room, '@bob:example.org', _text),
     );
 
     expect(_count(label, 'Robert Smith'), 1);
@@ -184,7 +214,7 @@ void _senderNameTests(Client client) {
     final room = Room(id: '!own:example.org', client: client);
     final me = client.userID!;
 
-    final label = await _labelOf(tester, _event(room, me, MessageTypes.Text));
+    final label = await _labelOf(tester, _event(room, me, _text));
 
     expect(label, contains('Hello body'));
     expect(label, isNot(contains(me)));
@@ -196,30 +226,30 @@ void _senderNameTests(Client client) {
     handle.dispose();
   });
 
-  for (final MapEntry(key: msgtype, value: sentence) in _media.entries) {
-    testWidgets('a received $msgtype names its sender once', (tester) async {
+  for (final MapEntry(key: name, value: media) in _media.entries) {
+    testWidgets('a received $name names its sender once', (tester) async {
       final handle = tester.ensureSemantics();
       final room = Room(id: '!media:example.org', client: client);
 
       final label = await _labelOf(
         tester,
-        _event(room, '@bob:example.org', msgtype),
+        _event(room, '@bob:example.org', media.kind),
       );
 
-      expect(label, contains(sentence));
+      if (media.said case final said?) expect(label, contains(said));
       expect(_count(label, 'bob'), 1);
       expect(label, isNot(contains('@')));
       handle.dispose();
     });
 
-    testWidgets('an own $msgtype names its sender once', (tester) async {
+    testWidgets('an own $name names its sender once', (tester) async {
       final handle = tester.ensureSemantics();
       final room = Room(id: '!ownmedia:example.org', client: client);
       final me = client.userID!;
 
-      final label = await _labelOf(tester, _event(room, me, msgtype));
+      final label = await _labelOf(tester, _event(room, me, media.kind));
 
-      expect(label, contains(sentence));
+      if (media.said case final said?) expect(label, contains(said));
       expect(_count(label, 'you') + _count(label, me.localpart!), 1);
       expect(label, isNot(contains('@')));
       handle.dispose();

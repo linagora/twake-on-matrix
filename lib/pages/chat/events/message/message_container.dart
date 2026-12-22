@@ -173,7 +173,6 @@ class _SelectableSemantics extends StatelessWidget {
     return switch (event.type) {
       EventTypes.Sticker => i18n.sentASticker(sender),
       PollEventContent.startType => i18n.startedAPoll(sender),
-      RtcNotificationContent.eventType => i18n.incomingCallFrom(sender),
       EventTypes.Message => switch (event.messageType) {
         MessageTypes.Image => i18n.sentAPicture(sender),
         MessageTypes.File => i18n.sentAFile(sender),
