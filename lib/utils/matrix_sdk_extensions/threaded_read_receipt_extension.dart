@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
@@ -43,8 +44,13 @@ extension ThreadedReadReceiptExtension on Room {
   /// room is also unread when its newest main message (seen live) is newer
   /// than the main or unthreaded receipt.
   bool get hasNewMessagesWithThreads {
-    if (!AppConfig.threadsEnabled) return hasNewMessages;
     final last = lastEvent;
+    if (last != null && CallEventTypes.isRing(last.type, last.content)) {
+      return AppConfig.threadsEnabled &&
+          last.senderId != client.userID &&
+          _hasUnreadMainMessage;
+    }
+    if (!AppConfig.threadsEnabled) return hasNewMessages;
     if (last == null || !client.roomPreviewLastEvents.contains(last.type)) {
       return false;
     }

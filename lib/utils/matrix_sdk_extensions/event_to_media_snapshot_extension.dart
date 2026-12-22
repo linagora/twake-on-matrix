@@ -39,7 +39,7 @@ extension EventToMediaSnapshotExtension on Event {
             isThreadRoot ||
             ThreadSummary.fromRoot(this) != null,
         isReply: isReplyEvent(),
-        hasCaption: text.isNotEmpty && isBodyDiffersFromFilename(),
+        hasCaption: isBodyDiffersFromFilename(),
         isForwarded: isForwarded,
         batchId: mediaBatchId,
       );

@@ -56,6 +56,34 @@ Map<String, Object?> threadReplyEvent(Said said, ThreadRef thread) => {
   },
 };
 
+Map<String, Object?> callNotificationEvent({
+  required String id,
+  required String sender,
+  required DateTime at,
+  bool ring = false,
+  List<String> mentioned = const [],
+}) => {
+  'type': RtcNotificationContent.eventType,
+  'event_id': id,
+  'sender': sender,
+  'origin_server_ts': at.millisecondsSinceEpoch,
+  'content': {
+    'notification_type': ring ? 'ring' : 'notification',
+    'sender_ts': at.millisecondsSinceEpoch,
+    'lifetime': 30000,
+    'm.mentions': {'user_ids': mentioned},
+  },
+};
+
+Map<String, Object?> videoEvent(Said said) => {
+  ...messageEvent(said),
+  'content': {
+    'msgtype': MessageTypes.Video,
+    'url': 'mxc://example.org/clip',
+    'info': {'mimetype': 'video/mp4'},
+  },
+};
+
 Map<String, Object?> reactionEvent(Reacted reacted) => {
   'type': EventTypes.Reaction,
   'event_id': reacted.id,

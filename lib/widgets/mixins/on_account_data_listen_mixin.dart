@@ -8,7 +8,6 @@ mixin OnProfileChangeMixin {
 
   void listenOnProfileChangeStream({
     required Client client,
-    Profile? currentProfile,
     void Function(Profile newProfile)? onProfileChanged,
   }) {
     onAccountDataSubscription = client.onAccountData.stream.listen((event) {
@@ -17,10 +16,7 @@ mixin OnProfileChangeMixin {
         Logs().d(
           'TwakeHeader::_handleOnAccountDataSubscription() - newProfileAvatar: ${newProfile.avatarUrl}, newProfileDisplayName: ${newProfile.displayName}',
         );
-        if (newProfile.avatarUrl != currentProfile?.avatarUrl ||
-            newProfile.displayName != currentProfile?.displayName) {
-          onProfileChanged?.call(newProfile);
-        }
+        onProfileChanged?.call(newProfile);
       }
     });
   }

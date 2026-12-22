@@ -26,7 +26,7 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
   ChatListRobot(super.$);
 
   PatrolFinder showLessLabel() {
-    return $("Show Less");
+    return $("Show less");
   }
 
   PatrolFinder noResultLabel() {
@@ -50,9 +50,9 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
     await getPenIcon().tap();
     await cancelSynchronizeContact();
     // The new-chat screen's AppBar title ("New chat") is mobile-only — on web's
-    // wide layout it is not rendered. Wait instead for the "New Group Chat"
+    // wide layout it is not rendered. Wait instead for the "New group chat"
     // entry, which is present on both platforms.
-    await $.waitUntilVisible($("New Group Chat"));
+    await $.waitUntilVisible($("New group chat"));
   }
 
   @override

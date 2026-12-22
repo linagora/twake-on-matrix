@@ -5,7 +5,7 @@ class SendAssistantAnswerUseCase {
 
   final AssistantAnswerSource _source;
 
-  Future<void> execute({
+  Future<({Future<void> sent})> execute({
     required String roomId,
     required String questionEventId,
     required String text,

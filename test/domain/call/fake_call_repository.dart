@@ -27,6 +27,7 @@ class FakeCallRepository implements CallRepository {
       isEncrypted: false,
       isDirect: false,
       canJoin: true,
+      isVoiceRoom: false,
     ),
     this.fetchError,
     this.connectError,
@@ -81,6 +82,11 @@ class FakeCallRepository implements CallRepository {
   @override
   Stream<void> watchRoomEncrypted(CallRoom room) => encryptions.stream;
 
+  Completer<void>? roomsGate;
+
+  @override
+  Future<void> waitForRooms() async => await roomsGate?.future;
+
   @override
   CallRoomInfo getRoomInfo(CallRoom room) => roomInfo;
 
@@ -124,6 +130,19 @@ class FakeCallRepository implements CallRepository {
   }) async {
     calls.add(
       'ring ${join.room.id} video=${join.isVideo} '
+      'membership=$membershipEventId',
+    );
+    await ringGate?.future;
+    if (ringError case final error?) throw error;
+  }
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) async {
+    calls.add(
+      'started ${join.room.id} video=${join.isVideo} '
       'membership=$membershipEventId',
     );
     await ringGate?.future;

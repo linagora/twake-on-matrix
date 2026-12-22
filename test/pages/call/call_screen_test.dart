@@ -49,7 +49,7 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> pumpScreen(WidgetTester tester) async {
+  Future<void> pumpScreen(WidgetTester tester, {bool? ring}) async {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -59,8 +59,12 @@ void main() {
           supportedLocales: L10n.supportedLocales,
           home: Builder(
             builder: (context) => TextButton(
-              onPressed: () =>
-                  CallScreen.open(context, roomId: _roomId, title: 'Team'),
+              onPressed: () => CallScreen.open(
+                context,
+                roomId: _roomId,
+                title: 'Team',
+                ring: ring,
+              ),
               child: const Text('open'),
             ),
           ),
@@ -152,6 +156,124 @@ void main() {
 
     // Assert
     expect(repository.calls, contains('join $_roomId video=false'));
+  });
+
+  testWidgets('startCall_always_ringsTheOthers', (tester) async {
+    await pumpScreen(tester);
+
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
+  });
+
+  testWidgets('startCall_withoutRinging_saysSoAndRingsNobody', (tester) async {
+    await pumpScreen(tester, ring: false);
+
+    expect(find.text('Start without ringing'), findsOneWidget);
+    await join(tester);
+    await settle(tester);
+
+    expect(repository.calls, contains(startsWith('started $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('retry_afterReopeningACallWithoutRinging_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(
+      repository.calls.where((call) => call.startsWith('started $_roomId')),
+      hasLength(2),
+    );
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('retry_afterClosingTheLobbyOfAnotherRoom_stillRingsNobody', (
+    tester,
+  ) async {
+    // Arrange
+    await pumpScreen(tester, ring: false);
+    await join(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: '!other:hs.test',
+        title: 'Other',
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+    repository.participants.addError(const CallConnectionFailedException());
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, isNot(contains(startsWith('ring'))));
+  });
+
+  testWidgets('tap_afterClosingAFailedCallWithoutRinging_ringsAgain', (
+    tester,
+  ) async {
+    // Arrange
+    repository.fetchError = const CallTokenFailedException();
+    await pumpScreen(tester, ring: false);
+    await tester.tap(find.byKey(const Key('call-start')));
+    await settle(tester);
+    await tester.tap(find.byType(CloseButton));
+    await settle(tester);
+    repository.fetchError = null;
+    unawaited(
+      CallScreen.open(
+        tester.element(find.text('open')),
+        roomId: _roomId,
+        title: 'Team',
+      ),
+    );
+    await settle(tester);
+
+    // Act
+    await tester.tap(find.byKey(const Key('call-retry')));
+    await settle(tester);
+
+    // Assert
+    expect(repository.calls, contains(startsWith('ring $_roomId')));
+    expect(repository.calls, isNot(contains(startsWith('started'))));
   });
 
   testWidgets('answer_whileACancelledJoinOfTheRoomEnds_staysOpenAndJoins', (
@@ -408,7 +530,7 @@ void main() {
 
     // Assert
     expect(
-      find.text('The microphone could not be changed. Try again.'),
+      find.text('Couldn’t switch microphones. Try again.'),
       findsOneWidget,
     );
   });
@@ -477,9 +599,6 @@ void main() {
     await tester.pump();
 
     // Assert
-    expect(
-      find.text('The camera could not be changed. Try again.'),
-      findsOneWidget,
-    );
+    expect(find.text('Couldn’t switch cameras. Try again.'), findsOneWidget);
   });
 }

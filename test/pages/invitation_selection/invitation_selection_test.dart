@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
@@ -80,8 +81,11 @@ void main() {
   Future<void> openInvitation(
     WidgetTester tester, {
     void Function(Room room)? setUpRoom,
+    void Function(MockClient client)? setUpClient,
   }) async {
     final client = MockClient();
+    when(client.onRoomState).thenReturn(CachedStreamController());
+    setUpClient?.call(client);
     final room = Room(id: _roomId, client: client);
     setUpRoom?.call(room);
     when(client.getRoomById(_roomId)).thenReturn(room);
@@ -157,7 +161,7 @@ void main() {
       interactor.result.add(const Right(InviteUserSuccess(roomId: _roomId)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Contact has been invited to the chat'), findsOneWidget);
+      expect(find.text('Invitation sent'), findsOneWidget);
     });
 
     testWidgets('whenItFails_showsTheFailureDialog', (tester) async {
@@ -178,7 +182,37 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.textContaining("couldn't be added to the chat"),
+        find.text('Couldn’t add 1 person to the chat. Try again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('whenBannedAndOtherInvitesFail_showsBothCounts', (
+      tester,
+    ) async {
+      await openInvitationAndSubmit(tester);
+
+      interactor.result.add(
+        Left(
+          InviteUserSomeFailed(
+            inviteUserPartialFailureException:
+                InviteUserPartialFailureException(
+                  failedUsers: const {
+                    '@banned:server': UserBannedException(
+                      userId: '@banned:server',
+                    ),
+                    _remoteUser: GenericInviteException(userId: _remoteUser),
+                  },
+                ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Couldn’t add 2 people. 1 banned, 1 failed for other reasons.',
+        ),
         findsOneWidget,
       );
     });
@@ -280,7 +314,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -297,7 +331,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('removed by an administrator'),
+        find.textContaining('An admin removed this person.'),
         findsOneWidget,
       );
       expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
@@ -344,6 +378,130 @@ void main() {
         ),
         ['@plain:server'],
       );
+    });
+
+    Future<InvitationSelectionController> searchFor(
+      WidgetTester tester,
+      String matrixId,
+    ) async {
+      final controller = await showPhoneContact(tester, '@other:server');
+      controller.textEditingController.text = matrixId;
+      await tester.pump();
+      return controller;
+    }
+
+    Finder searchRow(String matrixId) => find.byKey(ValueKey(matrixId));
+
+    testWidgets('whenBannedInSearchResults_isGreyedOut', (tester) async {
+      await searchFor(tester, banned);
+
+      expect(
+        find.ancestor(
+          of: searchRow(banned),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Opacity &&
+                w.opacity == LinagoraStateLayer.disabledContentOpacity,
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('whenBannedInSearchResults_tapExplainsAndStaysUnselected', (
+      tester,
+    ) async {
+      final controller = await searchFor(tester, banned);
+
+      await tester.tap(searchRow(banned));
+      await tester.pump();
+
+      expect(
+        find.textContaining('An admin removed this person.'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
+    });
+
+    testWidgets('whenBannedAfterSearchShown_tapExplainsAndStaysUnselected', (
+      tester,
+    ) async {
+      const bannedLater = '@later:server';
+      final controller = await searchFor(tester, bannedLater);
+      addMember(shownRoom, bannedLater, 'ban');
+
+      await tester.tap(searchRow(bannedLater));
+      await tester.pump();
+
+      expect(
+        find.textContaining('An admin removed this person.'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
+    });
+
+    testWidgets('whenNotBannedInSearchResults_canBeSelected', (tester) async {
+      final controller = await searchFor(tester, '@plain:server');
+
+      expect(
+        find.ancestor(
+          of: searchRow('@plain:server'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is Opacity &&
+                w.opacity == LinagoraStateLayer.disabledContentOpacity,
+          ),
+        ),
+        findsNothing,
+      );
+      await tester.tap(searchRow('@plain:server'));
+      await tester.pump();
+
+      expect(
+        controller.selectedContactsMapNotifier.contactsList.map(
+          (c) => c.matrixId,
+        ),
+        ['@plain:server'],
+      );
+    });
+
+    testWidgets('whenBanIsOnlyOnTheServer_tapExplainsAndStaysUnselected', (
+      tester,
+    ) async {
+      const unloaded = '@unloaded:server';
+      await openInvitation(
+        tester,
+        setUpRoom: (room) => room.membership = Membership.invite,
+        setUpClient: (client) =>
+            when(
+              client.getMembersByRoom(_roomId, membership: Membership.ban),
+            ).thenAnswer(
+              (_) async => [
+                MatrixEvent(
+                  type: EventTypes.RoomMember,
+                  content: {'membership': 'ban'},
+                  stateKey: unloaded,
+                  senderId: '@admin:server',
+                  eventId: r'$ban',
+                  originServerTs: DateTime(2026),
+                ),
+              ],
+            ),
+      );
+      final controller = tester.state<InvitationSelectionController>(
+        find.byType(InvitationSelection),
+      );
+      controller.textEditingController.text = unloaded;
+      await tester.pump();
+
+      await tester.tap(searchRow(unloaded));
+      await tester.pump();
+
+      expect(
+        find.textContaining('An admin removed this person.'),
+        findsOneWidget,
+      );
+      expect(controller.selectedContactsMapNotifier.contactsList, isEmpty);
     });
 
     testWidgets('whenAlreadyInTheRoom_isDisabledAndCannotBeSelected', (

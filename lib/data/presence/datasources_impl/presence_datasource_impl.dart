@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources/presence_datasource.dart';
+import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 
 class PresenceDatasourceImpl implements PresenceDatasource {
-  const PresenceDatasourceImpl(this._client);
+  PresenceDatasourceImpl(this._client, {DoNotDisturbReader? doNotDisturbReader})
+    : _reader = doNotDisturbReader;
 
   final Client? _client;
+  DoNotDisturbReader? _reader;
 
   @override
   Stream<PersonPresence?> watchPresence(
@@ -17,12 +20,18 @@ class PresenceDatasourceImpl implements PresenceDatasource {
     final client = _client;
     if (client == null) return Stream.value(null);
     StreamSubscription<CachedPresence>? changes;
+    _DoNotDisturbAwareEmitter? emitter;
     late final StreamController<PersonPresence?> controller;
     controller = StreamController<PersonPresence?>(
       onListen: () {
         var hasChanged = false;
+        final awareEmitter = emitter = _DoNotDisturbAwareEmitter(
+          _reader ??= DoNotDisturbReader(client),
+          userId,
+          controller,
+        );
         void addRead(CachedPresence presence) {
-          if (!hasChanged) controller.add(toPersonPresence(presence));
+          if (!hasChanged) awareEmitter.add(presence);
         }
 
         // Listen before reading: a change that lands during the reads wins
@@ -30,7 +39,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
             .where((presence) => presence.userid == userId)
             .listen((presence) {
               hasChanged = true;
-              controller.add(toPersonPresence(presence));
+              awareEmitter.add(presence, refresh: true);
             });
         _read(
           client,
@@ -39,7 +48,10 @@ class PresenceDatasourceImpl implements PresenceDatasource {
           readFromServer: readFromServer,
         ).catchError(controller.addError);
       },
-      onCancel: () => changes?.cancel(),
+      onCancel: () {
+        emitter?.dispose();
+        return changes?.cancel();
+      },
     );
     return controller.stream;
   }
@@ -92,5 +104,73 @@ class PresenceDatasourceImpl implements PresenceDatasource {
           ? null
           : statusMessage,
     );
+  }
+}
+
+class _DoNotDisturbAwareEmitter {
+  _DoNotDisturbAwareEmitter(this._reader, this._userId, this._controller);
+
+  final DoNotDisturbReader _reader;
+  final String _userId;
+  final StreamController<PersonPresence?> _controller;
+  int _ticket = 0;
+  PersonPresence? _shown;
+  Timer? _recheck;
+  var _isDisposed = false;
+  var _rechecks = 0;
+  static const _maxRechecks = 10;
+
+  void add(CachedPresence cached, {bool refresh = false}) {
+    if (_isDisposed) return;
+    final ticket = ++_ticket;
+    _rechecks = 0;
+    _recheck?.cancel();
+    final presence = PresenceDatasourceImpl.toPersonPresence(cached);
+    final isAway = presence.status == PresenceStatus.away;
+    if (!isAway || _shown?.status != PresenceStatus.doNotDisturb) {
+      _show(presence);
+    }
+    if (isAway) _resolve(ticket, presence, refresh: refresh);
+  }
+
+  void dispose() {
+    _isDisposed = true;
+    _recheck?.cancel();
+  }
+
+  void _resolve(int ticket, PersonPresence presence, {required bool refresh}) {
+    unawaited(
+      _reader
+          .isOn(_userId, refresh: refresh, isWanted: () => !_isDisposed)
+          .then((isOn) {
+            if (ticket != _ticket || _isDisposed) return;
+            final next = isOn
+                ? presence.copyWith(status: PresenceStatus.doNotDisturb)
+                : presence;
+            if (next != _shown) _show(next);
+            if (_rechecks < _maxRechecks) {
+              final attempt = _rechecks++;
+              _recheck = Timer(
+                _reader.recheckDelay(attempt),
+                () => _recheckPastHold(ticket, presence, attempt),
+              );
+            }
+          })
+          .catchError(_controller.addError),
+    );
+  }
+
+  void _recheckPastHold(int ticket, PersonPresence presence, int attempt) {
+    final delay = _reader.delayPastHold(attempt);
+    if (delay == null) {
+      _resolve(ticket, presence, refresh: false);
+      return;
+    }
+    _recheck = Timer(delay, () => _recheckPastHold(ticket, presence, attempt));
+  }
+
+  void _show(PersonPresence presence) {
+    _shown = presence;
+    _controller.add(presence);
   }
 }

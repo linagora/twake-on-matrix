@@ -32,7 +32,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:future_loading_dialog/future_loading_dialog.dart';
+import 'package:twake_chat/utils/dialog/loading_dialog_result.dart';
 import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
@@ -210,9 +210,18 @@ extension LocalizedBody on Event {
 
   bool get isTimelineBubble =>
       EventTypeRules.messageContentTypes.contains(type) ||
-      type == CallEventTypes.callLine;
+      type == CallEventTypes.callLine ||
+      isCallStarted;
 
   bool get isOwnMessage => senderId == room.client.userID;
+
+  /// A text waiting for the connection stays pending, so a failed one was
+  /// refused by the server.
+  bool get isRefusedOwnText =>
+      status.isError &&
+      isOwnMessage &&
+      type == EventTypes.Message &&
+      messageType == MessageTypes.Text;
 
   /// An own message drawn on the other side, when [alignOwnRight] (the
   /// preference `alignOwnMessagesRightProvider`).
@@ -513,7 +522,6 @@ extension LocalizedBody on Event {
     return ((messageType == MessageTypes.Image ||
                 messageType == MessageTypes.Video ||
                 messageType == MessageTypes.File) &&
-            text.isNotEmpty &&
             isBodyDiffersFromFilename()) ||
         isReplyEvent();
   }
@@ -530,9 +538,9 @@ extension LocalizedBody on Event {
   /// so it must not be treated as a caption.
   bool isBodyDiffersFromFilename() {
     final rawFilename = content.tryGet<String>('filename');
-    if (rawFilename == null) return false;
+    if (rawFilename == null || text.isEmpty) return false;
 
-    return body != rawFilename;
+    return text != rawFilename;
   }
 
   /// Returns true if this event is a reply to another event.
@@ -687,6 +695,15 @@ extension FutureEventExtension on Event {
   String callThreadRootText(L10n l10n) =>
       l10n.callStartedAt(DateFormat('HH:mm').format(originServerTs));
 
+  bool get isCallStarted =>
+      !redacted && CallEventTypes.isCallStarted(type, content);
+
+  String callStartedText(L10n l10n) => senderId == room.client.userID
+      ? l10n.callStartedByYou
+      : l10n.callStartedBy(
+          senderFromMemoryOrFallback.calcDisplayname(i18n: MatrixLocals(l10n)),
+        );
+
   CallLine? get callLine => type == CallEventTypes.callLine && !redacted
       ? CallLine.fromContent(content, isOwn: senderId == room.client.userID)
       : null;
@@ -736,6 +753,7 @@ extension FutureEventExtension on Event {
   Future<String> calcLocalizedBodyRemoveBreakLine(L10n l10n) async {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (isCallStarted) return callStartedText(l10n);
     if (_stablePollStartText(l10n) case final text?) return text;
     final body = await calcLocalizedBody(
       MatrixLocals(l10n),
@@ -751,6 +769,7 @@ extension FutureEventExtension on Event {
   String calcLocalizedBodyFallbackRemoveBreakLine(L10n l10n) {
     if (isCallThreadRoot) return callThreadRootText(l10n);
     if (callLine case final line?) return line.previewText(l10n);
+    if (isCallStarted) return callStartedText(l10n);
     if (_stablePollStartText(l10n) case final text?) return text;
     final body = calcLocalizedBodyFallback(
       MatrixLocals(l10n),

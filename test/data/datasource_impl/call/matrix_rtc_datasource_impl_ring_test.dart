@@ -278,6 +278,24 @@ class _FakeClient extends Fake implements Client {
     ));
   }
 
+  EventContext context = EventContext(state: []);
+
+  Exception? contextFailure;
+
+  ({String roomId, String eventId, String? filter})? contextRequest;
+
+  @override
+  Future<EventContext> getEventContext(
+    String roomId,
+    String eventId, {
+    int? limit,
+    String? filter,
+  }) async {
+    contextRequest = (roomId: roomId, eventId: eventId, filter: filter);
+    if (contextFailure case final error?) throw error;
+    return context;
+  }
+
   void receive(_Incoming incoming) =>
       onTimelineEvent.add(incoming.toEvent(room));
 
@@ -405,6 +423,40 @@ void main() {
       // `Room.sendEvent` would encrypt it (and the fake room has no such
       // method): the ring is sent as it is.
       expect(client.sent.single.type, 'org.matrix.msc4075.rtc.notification');
+    });
+  });
+
+  group('sendCallStarted', () {
+    test('notifies with the fields of a ring, as Twake Space Chat', () async {
+      final before = DateTime.now().millisecondsSinceEpoch;
+
+      await datasource.sendCallStarted(
+        _videoJoin,
+        membershipEventId: r'$member',
+      );
+
+      final after = DateTime.now().millisecondsSinceEpoch;
+      final sent = client.sent.single;
+      expect(sent.type, 'org.matrix.msc4075.rtc.notification');
+      expect(sent.content['sender_ts'] as int, inInclusiveRange(before, after));
+      expect({...sent.content}..remove('sender_ts'), {
+        'slot_id': 'm.call#ROOM',
+        'notification_type': 'notification',
+        'lifetime': 60000,
+        'm.mentions': <String, Object?>{},
+        'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$member'},
+        'm.call.intent': 'video',
+      });
+    });
+
+    test('leaving the call writes no call line', () async {
+      await datasource.sendCallStarted(_join, membershipEventId: r'$member');
+      client.sent.clear();
+
+      datasource.closeCall(_room, endedAt: DateTime.now());
+      await datasource.sendCallLine(_room);
+
+      expect(client.sent, isEmpty);
     });
   });
 
@@ -1228,6 +1280,214 @@ void main() {
     });
   });
 
+  group('CallRingTracker.stillRings, read from a push', () {
+    final at = DateTime.now();
+
+    Future<bool> stillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..extra = {
+              'm.relates_to': {'rel_type': 'm.reference', 'event_id': r'$call'},
+            })
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
+    Future<bool> legacyStillRings() => CallRingTracker.stillRings(
+      (_Ring()
+            ..at = at
+            ..type = _legacyRingType)
+          .incoming
+          .toEvent(client.room),
+      client,
+    );
+
+    MatrixEvent member(
+      _Who who, {
+      String id = r'$call',
+      bool left = false,
+      String application = 'm.call',
+      DateTime? sentAt,
+    }) => MatrixEvent(
+      type: _memberType,
+      content: left
+          ? {}
+          : {'application': application, 'device_id': who.device},
+      senderId: who.user,
+      stateKey: '_${who.user}_${who.device}_m.call',
+      eventId: id,
+      originServerTs: sentAt ?? at,
+    );
+
+    MatrixEvent decline(String sender, {String ringId = r'$ring'}) =>
+        MatrixEvent(
+          type: _declineType,
+          content: {
+            'm.relates_to': {'rel_type': 'm.reference', 'event_id': ringId},
+          },
+          senderId: sender,
+          eventId: r'$decline',
+          originServerTs: at,
+        );
+
+    test(
+      'asks the server for the call members and declines of the ring',
+      () async {
+        await stillRings();
+
+        expect(client.contextRequest?.roomId, _room.id);
+        expect(client.contextRequest?.eventId, r'$ring');
+        expect(client.contextRequest?.filter, contains(_memberType));
+        expect(client.contextRequest?.filter, contains(_declineType));
+        expect(client.contextRequest?.filter, contains(_stableDeclineType));
+      },
+    );
+
+    test('rings while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('does not ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings a legacy ring while the caller is in the call', () async {
+      client.context = EventContext(state: [member(_alice)]);
+
+      expect(await legacyStillRings(), isTrue);
+    });
+
+    test('does not ring a legacy ring once the caller hung up', () async {
+      client.context = EventContext(
+        state: [member(_alice, id: r'$hangup', left: true)],
+      );
+
+      expect(await legacyStillRings(), isFalse);
+    });
+
+    test(
+      'rings a legacy ring over a membership the caller left before it',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(
+              _alice,
+              id: r'$earlier',
+              left: true,
+              sentAt: at.subtract(const Duration(minutes: 10)),
+            ),
+          ],
+        );
+
+        expect(await legacyStillRings(), isTrue);
+      },
+    );
+
+    test('does not ring once answered on another device', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$answer'),
+        ],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings when another device is in another application', () async {
+      client.context = EventContext(
+        state: [
+          member(_alice),
+          member(_bobPhone, id: r'$other', application: 'm.other'),
+        ],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test(
+      'rings when another device kept a membership without expiry over four hours',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(
+              _bobPhone,
+              id: r'$stale',
+              sentAt: at.subtract(const Duration(hours: 5)),
+            ),
+          ],
+        );
+
+        expect(await stillRings(), isTrue);
+      },
+    );
+
+    test(
+      'does not ring once answered on another device that left since',
+      () async {
+        client.context = EventContext(
+          state: [
+            member(_alice),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+          eventsAfter: [
+            member(_bobPhone, id: r'$answer'),
+            member(_bobPhone, id: r'$leave', left: true),
+          ],
+        );
+
+        expect(await stillRings(), isFalse);
+      },
+    );
+
+    test('does not ring once declined on another device', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user)],
+      );
+
+      expect(await stillRings(), isFalse);
+    });
+
+    test('rings when someone else declined', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline('@carol:hs.test')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the account declined another ring', () async {
+      client.context = EventContext(
+        state: [member(_alice)],
+        eventsAfter: [decline(_bobPhone.user, ringId: r'$other')],
+      );
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the server gives no state', () async {
+      client.context = EventContext();
+
+      expect(await stillRings(), isTrue);
+    });
+
+    test('rings when the request fails', () async {
+      client.contextFailure = Exception('offline');
+
+      expect(await stillRings(), isTrue);
+    });
+  });
+
   group('watchMissedCalls', () {
     late List<MissedCall> missed;
 
@@ -1631,6 +1891,10 @@ void main() {
       'notify',
       {'set_tweak': 'sound', 'value': 'ring'},
     ];
+    const quietActions = [
+      'notify',
+      {'set_tweak': 'sound', 'value': 'default'},
+    ];
 
     const ringRule = (
       id: 'app.twake.chat.call_ring',
@@ -1642,6 +1906,41 @@ void main() {
       actions: ringActions,
       conditions: legacyConditions,
     );
+    const quietRule = (
+      id: 'app.twake.chat.call_quiet',
+      actions: quietActions,
+      conditions: [
+        {
+          'kind': 'event_match',
+          'key': 'type',
+          'pattern': 'org.matrix.msc4075.rtc.notification',
+        },
+        {
+          'kind': 'event_match',
+          'key': 'content.notification_type',
+          'pattern': 'notification',
+        },
+      ],
+    );
+    const quietLegacyRule = (
+      id: 'app.twake.chat.call_quiet_legacy',
+      actions: quietActions,
+      conditions: [
+        {
+          'kind': 'event_match',
+          'key': 'type',
+          'pattern': 'org.matrix.msc4075.call.notify',
+        },
+        {
+          'kind': 'event_match',
+          'key': 'content.notify_type',
+          'pattern': 'notify',
+        },
+      ],
+    );
+    final allIds = [
+      for (final r in [ringRule, legacyRule, quietRule, quietLegacyRule]) r.id,
+    ];
 
     PushRule rule(_RuleSpec spec) => PushRule(
       actions: spec.actions,
@@ -1651,30 +1950,33 @@ void main() {
       ruleId: spec.id,
     );
 
-    test('a session without the rules gets both, as underride rules', () async {
-      client.rules = PushRuleSet(underride: []);
+    test(
+      'a session without the rules gets all four, as underride rules',
+      () async {
+        client.rules = PushRuleSet(underride: []);
 
-      await datasource.ensureCallRingPushRules();
+        await datasource.ensureCallRingPushRules();
 
-      expect(
-        {
-          for (final r in client.pushRules)
-            r.id: {
-              'kind': r.kind,
-              'actions': r.actions,
-              'conditions': r.conditions,
-            },
-        },
-        {
-          for (final r in [ringRule, legacyRule])
-            r.id: {
-              'kind': PushRuleKind.underride,
-              'actions': r.actions,
-              'conditions': r.conditions,
-            },
-        },
-      );
-    });
+        expect(
+          {
+            for (final r in client.pushRules)
+              r.id: {
+                'kind': r.kind,
+                'actions': r.actions,
+                'conditions': r.conditions,
+              },
+          },
+          {
+            for (final r in [ringRule, legacyRule, quietRule, quietLegacyRule])
+              r.id: {
+                'kind': PushRuleKind.underride,
+                'actions': r.actions,
+                'conditions': r.conditions,
+              },
+          },
+        );
+      },
+    );
 
     test('push rules not synced yet: set once a sync brings them', () async {
       client.rules = null;
@@ -1686,10 +1988,7 @@ void main() {
       client.onSync.add(SyncUpdate(nextBatch: 'next'));
       await ensuring;
 
-      expect(client.pushRules.map((r) => r.id), [
-        'app.twake.chat.call_ring',
-        'app.twake.chat.call_ring_legacy',
-      ]);
+      expect(client.pushRules.map((r) => r.id), allIds);
     });
 
     test('push rules synced late: set all the same, however late', () {
@@ -1711,10 +2010,7 @@ void main() {
 
         expect(failure, isNull);
         expect(isDone, isTrue);
-        expect(client.pushRules.map((r) => r.id), [
-          'app.twake.chat.call_ring',
-          'app.twake.chat.call_ring_legacy',
-        ]);
+        expect(client.pushRules.map((r) => r.id), allIds);
       });
     });
 
@@ -1748,20 +2044,24 @@ void main() {
     // A rule already there belongs to whoever set it: it is never rewritten.
     final present = <String, ({List<_RuleSpec> there, List<String> added})>{
       'rules already there, as they should be, cost no request': (
-        there: [ringRule, legacyRule],
+        there: [ringRule, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
       'a rule with other actions is left as it is': (
-        there: [otherActions, legacyRule],
+        there: [otherActions, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
       'a rule with other conditions is left as it is': (
-        there: [otherConditions, legacyRule],
+        there: [otherConditions, legacyRule, quietRule, quietLegacyRule],
         added: [],
       ),
-      'only the missing rule is added, the one that differs left alone': (
+      'only the missing rules are added, the one that differs left alone': (
         there: [otherActions],
-        added: [legacyRule.id],
+        added: [legacyRule.id, quietRule.id, quietLegacyRule.id],
+      ),
+      'the quiet rules are added next to the ring rules already there': (
+        there: [ringRule, legacyRule],
+        added: [quietRule.id, quietLegacyRule.id],
       ),
     };
 

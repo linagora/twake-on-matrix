@@ -293,6 +293,18 @@ void main() {
       await tester.pump();
     }
 
+    for (final kind in NewGroupKind.values) {
+      testWidgets('only an empty ${kind.name} name shows the required helper', (
+        tester,
+      ) async {
+        await pumpScreen(tester, kind: kind);
+        final helper = find.text('This field is required.');
+        expect(helper, findsOneWidget);
+        await typeName(tester);
+        expect(helper, findsNothing);
+      });
+    }
+
     testWidgets('canSubmit_whenParentIsNotAddable_isFalseAndDisablesCreate', (
       WidgetTester tester,
     ) async {

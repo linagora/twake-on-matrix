@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/data/repository/activity/activity_reactions_repository.provider.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/repository/activity/activity_reactions_repository.dart';
@@ -51,6 +53,44 @@ void main() {
     await _subscription?.cancel();
     _subscription = null;
     _seen.clear();
+  });
+
+  test('a reaction kept since before a change of language reads in the new '
+      'language', () async {
+    addTearDown(
+      () => LocalizationService.currentLocale.value =
+          LocalizationService.defaultLocale,
+    );
+    await _syncTeam([
+      {
+        ...messageEvent((
+          id: r'$mine',
+          sender: threadOwner,
+          body: '',
+          at: 9.utc,
+        )),
+        'content': {
+          'msgtype': MessageTypes.Video,
+          'body': '',
+          'url': 'mxc://example.org/clip',
+        },
+      },
+      reactionEvent((
+        id: r'$r1',
+        sender: _frank,
+        target: r'$mine',
+        key: '🎉',
+        at: (9, 5).utc,
+      )),
+    ]);
+    expect((await _shown()).single.quote, contains('sent a video'));
+
+    LocalizationService.currentLocale.value = const Locale('fr');
+
+    expect(
+      (await _repository.watchReactions().first).single.quote,
+      contains('a envoyé une vidéo'),
+    );
   });
 
   test('a reaction of someone else to a message of the user: who, the emoji, '

@@ -13,6 +13,7 @@ import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 import 'package:twake_chat/widgets/twake_app_lock.dart';
+import 'package:twake_chat/widgets/force_update_gate.dart';
 import 'package:twake_chat/widgets/navigation_buttons_safe_area.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:flutter/material.dart';
@@ -49,7 +50,6 @@ class TwakeApp extends StatefulWidget {
       Logs().wtf('GoRouter exception:', state.error);
       return router.go('/error');
     },
-    initialLocation: PlatformInfos.isIOS ? '/splash' : null,
   );
 
   static bool isCurrentPageIsInRooms() =>
@@ -124,7 +124,9 @@ class TwakeAppState extends State<TwakeApp> {
             routerConfig: TwakeApp.router,
             onNavigationNotification: TwakeApp.router.onNavigationNotification,
             builder: (context, child) {
-              final app = NavigationButtonsSafeArea(child: child);
+              final app = ForceUpdateGate(
+                child: NavigationButtonsSafeArea(child: child),
+              );
               return ChosenTextSize(
                 child: Matrix(
                   child: MiniCallHost(

@@ -10,16 +10,21 @@ import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
 import 'package:flutter/material.dart';
-import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
+import 'package:twake_chat/widgets/avatar/avatar_with_kind_badge.dart';
+import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 
 class ChatAppBarTitle extends StatelessWidget {
   final Widget? actions;
@@ -85,14 +90,25 @@ class ChatAppBarTitle extends StatelessWidget {
           final contacts =
               ref.watch(contactsControllerProvider).asData?.value ??
               const <UnifiedContact>[];
-          final resolvedRoomName = _getRoomName(context, contacts);
+          final isSavedMessages = ref.watch(
+            savedMessagesRoomIdProvider.select(
+              (id) => room!.isSavedMessagesRoom(id.value),
+            ),
+          );
+          final resolvedRoomName = isSavedMessages
+              ? L10n.of(context)!.savedMessagesRoom
+              : _getRoomName(context, contacts);
           return Row(
             children: [
               Padding(
                 padding: ChatAppBarTitleStyle.avatarPadding,
                 child: Hero(
                   tag: 'content_banner',
-                  child: _ChatAppBarAvatar(room: room!, name: resolvedRoomName),
+                  child: isSavedMessages
+                      ? SavedMessagesAvatar(
+                          size: ChatAppBarTitleStyle.avatarSize(context),
+                        )
+                      : ChatAppBarAvatar(room: room!, name: resolvedRoomName),
                 ),
               ),
               Expanded(
@@ -155,8 +171,9 @@ class _ChatAppBarStatusContent extends StatelessWidget {
   }
 }
 
-class _ChatAppBarAvatar extends StatelessWidget {
-  const _ChatAppBarAvatar({required this.room, required this.name});
+@visibleForTesting
+class ChatAppBarAvatar extends StatelessWidget {
+  const ChatAppBarAvatar({super.key, required this.room, required this.name});
 
   final Room room;
   final String name;
@@ -165,6 +182,15 @@ class _ChatAppBarAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = ChatAppBarTitleStyle.avatarSize(context);
     if (room.isAbandonedDMRoom) return GhostAvatar(size: size);
+    if (room.isVoiceRoom) {
+      return AvatarWithKindBadge(
+        badge: AvatarKindBadge.voice,
+        mxContent: room.avatar,
+        name: name,
+        size: size,
+        fontSize: ChatAppBarTitleStyle.avatarFontSize,
+      );
+    }
     final avatar = Avatar(
       fontSize: ChatAppBarTitleStyle.avatarFontSize,
       mxContent: room.avatar,

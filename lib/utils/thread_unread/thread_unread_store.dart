@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +9,7 @@ import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/data/thread/models/thread_unread_snapshot_json.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
@@ -100,7 +102,6 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     }
   }
 
-  /// True when the room held counters or follows.
   bool _forgetRoom(RoomId room) {
     final hadCounts = _counts.remove(room.value) != null;
     final hadFollow = _followed.length;
@@ -108,11 +109,11 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _notFollowed.removeWhere(room.owns);
     _activity.removeWhere((thread, _) => room.owns(thread));
     _badges.remove(room.value);
-    _newestMainTs.remove(room.value);
+    final hadNewestMain = _newestMainTs.remove(room.value) != null;
     _threadReplyIds.remove(room.value);
     _threadReplyOrder.removeWhere(room.ownsReply);
     _latestReplies.removeWhere((thread, _) => room.owns(thread));
-    return hadCounts || hadFollow != _followed.length;
+    return hadCounts || hadFollow != _followed.length || hadNewestMain;
   }
 
   /// True when the counters of the room changed.
@@ -246,7 +247,10 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   /// receipt, even if a thread reply came after it.
   void rememberMainTimelineEvent(Event event) {
     if (event.senderId == _client.userID) return;
-    if (!_client.roomPreviewLastEvents.contains(event.type)) return;
+    if (!_client.roomPreviewLastEvents.contains(event.type) ||
+        CallEventTypes.isRing(event.type, event.content)) {
+      return;
+    }
     final room = event.room;
     final known = knownThreadReplyIds(room);
     if (ThreadRules.newestMainTimelineEvent([
@@ -256,7 +260,9 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
       return;
     }
     final ts = event.originServerTs.millisecondsSinceEpoch;
-    if (ts > (_newestMainTs[room.id] ?? 0)) _newestMainTs[room.id] = ts;
+    if (ts <= (_newestMainTs[room.id] ?? 0)) return;
+    _newestMainTs[room.id] = ts;
+    _persist();
   }
 
   int? newestMainMessageTs(Room room) => _newestMainTs[room.id];
@@ -292,6 +298,13 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
       _counts.putIfAbsent(room.key, () => room.value);
     }
     _followed.addAll(saved.followed);
+    for (final room in saved.newestMain.entries) {
+      _newestMainTs.update(
+        room.key,
+        (live) => math.max(live, room.value),
+        ifAbsent: () => room.value,
+      );
+    }
     _restoreReplyIds(saved);
     for (final roomId in _counts.keys.toList()) {
       _refreshBadge(RoomId(roomId));
@@ -373,6 +386,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     counts: _counts,
     followed: _followed,
     replies: _threadReplyIds,
+    newestMain: _newestMainTs,
   );
 
   void _refreshBadge(RoomId room) {

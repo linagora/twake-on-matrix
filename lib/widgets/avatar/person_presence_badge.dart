@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 
@@ -20,9 +20,8 @@ class PersonPresenceBadge extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final presence = ref.watch(syncedPersonPresenceProvider(userId)).value;
     return LinagoraPresenceBadge(
-      presence: presence?.badge,
+      presence: ref.watch(syncedPersonPresenceProvider(userId)).value?.badge,
       size: size,
       child: child,
     );

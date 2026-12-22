@@ -122,11 +122,11 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.text('Matrix Id or username'), findsOneWidget);
+    expect(find.text('Matrix ID or username'), findsOneWidget);
     expectDimmedHint(
       tester,
-      'Matrix Id or username',
-      'Please enter your Matrix Id or username',
+      'Matrix ID or username',
+      'Enter your Matrix ID or username',
     );
   });
 
@@ -139,10 +139,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(
-      find.text('Please enter your Matrix Id or username'),
-      findsOneWidget,
-    );
+    expect(find.text('Enter your Matrix ID or username'), findsOneWidget);
     expect(find.text('Please enter your password'), findsOneWidget);
     for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
       expect(field.decoration?.hintText, isNull);

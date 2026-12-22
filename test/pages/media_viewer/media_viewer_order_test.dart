@@ -242,12 +242,16 @@ void main() {
         ],
       );
       final controller = await _openViewer(tester, opened: 3, client: client);
-      controller.backwardToken = 'older-1';
-      controller.forwardToken = 'newer-1';
 
+      // Opened on page 3 of 7, the gallery preloads both directions itself;
+      // asking again must not load the same pages twice.
       await controller.loadMore(Direction.b);
       await controller.loadMore(Direction.f);
 
+      expect(
+        controller.mediaEvents[controller.currentPage.value].eventId,
+        'photo3',
+      );
       expect(_ids(controller.mediaEvents), [
         'photo8',
         'photo7',

@@ -26,6 +26,9 @@ class CallRepositoryImpl implements CallRepository {
   StreamSubscription<Object?>? _mediaKeys;
 
   @override
+  Future<void> waitForRooms() => _rtc.waitForRooms();
+
+  @override
   CallRoomInfo getRoomInfo(CallRoom room) => _rtc.getRoomInfo(room);
 
   @override
@@ -50,6 +53,12 @@ class CallRepositoryImpl implements CallRepository {
   @override
   Future<void> sendRing(CallJoin join, {required String membershipEventId}) =>
       _rtc.sendRing(join, membershipEventId: membershipEventId);
+
+  @override
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  }) => _rtc.sendCallStarted(join, membershipEventId: membershipEventId);
 
   @override
   Stream<void> watchRingDeclined(CallRoom room) => _rtc.watchRingDeclined(room);
