@@ -11,14 +11,19 @@ import '../../fake_client.dart';
 
 class _FakeUser extends Fake implements User {}
 
-Widget _app(Widget child) => MaterialApp(
-  locale: const Locale('en'),
+Widget _app(Widget child, {Locale locale = const Locale('en')}) => MaterialApp(
+  locale: locale,
   localizationsDelegates: L10n.localizationsDelegates,
   supportedLocales: L10n.supportedLocales,
   home: Scaffold(body: child),
 );
 
-Widget _row({EventStatus? status, bool seen = false}) => _app(
+Widget _row({
+  EventStatus? status,
+  bool seen = false,
+  Locale locale = const Locale('en'),
+}) => _app(
+  locale: locale,
   SeenByRow(
     eventStatus: status,
     getSeenByUsers: seen ? [_FakeUser()] : [],
@@ -91,6 +96,25 @@ void _iconTests() {
   });
 }
 
+const _markAsReadVerbs = {'fr': 'Lire', 'vi': 'Đọc'};
+
+void _localeTests() {
+  for (final MapEntry(key: language, value: verb) in _markAsReadVerbs.entries) {
+    testWidgets('in "$language" a read message is not announced with the '
+        '"mark as read" verb', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _row(status: EventStatus.synced, seen: true, locale: Locale(language)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(find.bySemanticsLabel(verb), findsNothing);
+      handle.dispose();
+    });
+  }
+}
+
 Event _failedEvent(Room room) => Event(
   content: {'body': 'Hi', 'msgtype': MessageTypes.Text},
   type: EventTypes.Message,
@@ -134,6 +158,7 @@ void main() async {
   group('message status indicator', () {
     _announcementTests();
     _iconTests();
+    _localeTests();
   });
   _timelineTests(room);
 }
