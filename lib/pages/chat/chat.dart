@@ -1494,7 +1494,7 @@ class ChatController extends ConsumerState<Chat>
   bool _canCreateTaskFrom(Event event) =>
       event.canBecomeTask && ref.read(canCreateTasksProvider);
 
-  Future<void> _createTaskFrom(Event event) => const CreateTaskFlow().run(
+  Future<void> createTaskAction(Event event) => const CreateTaskFlow().run(
     context,
     draft: const TaskDraftPolicy().fromMessage(
       text: event.taskText(context, timeline!),
@@ -2854,7 +2854,7 @@ class ChatController extends ConsumerState<Chat>
         unawaited(copyMessageLinkAction(event));
         break;
       case ChatContextMenuActions.createTask:
-        unawaited(_createTaskFrom(event));
+        unawaited(createTaskAction(event));
         break;
       case ChatContextMenuActions.pinChat:
         pinEventAction(event);

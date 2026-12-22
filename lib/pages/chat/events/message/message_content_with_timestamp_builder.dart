@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:twake_chat/providers/can_create_tasks_provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/task_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
@@ -113,6 +115,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
   final void Function(Event)? onForward;
   final void Function(Event)? onCopy;
   final void Function(Event)? onCopyLink;
+  final void Function(Event)? onCreateTask;
   final void Function(Event)? onReport;
   final void Function(Event)? onPin;
   final void Function(Event)? saveToDownload;
@@ -171,6 +174,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     this.onForward,
     this.onCopy,
     this.onCopyLink,
+    this.onCreateTask,
     this.onReport,
     this.onLongPressMessage,
     this.onPin,
@@ -257,6 +261,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     required bool canTranslate,
     required bool isSaved,
     required bool canSeeSeenBy,
+    bool canCreateTask = false,
   }) => [
     if (canReply) MessageContextMenuAction.reply,
     if (canStartThread) MessageContextMenuAction.startThread,
@@ -265,6 +270,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     MessageContextMenuAction.copy,
     if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
       MessageContextMenuAction.copyLink,
+    if (canCreateTask) MessageContextMenuAction.createTask,
     if (canTranslate) MessageContextMenuAction.translate,
     if (event.room.canReportContent) MessageContextMenuAction.report,
     if (canEdit) MessageContextMenuAction.edit,
@@ -357,6 +363,10 @@ class _MessageContentWithTimestampBuilderState
           canTranslate: _canTranslate(event),
           isSaved: _isSaved(event),
           canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
+          canCreateTask:
+              widget.onCreateTask != null &&
+              event.canBecomeTask &&
+              ref.read(canCreateTasksProvider),
         );
 
   List<MessageContextMenuAction> _pollContextMenu(Event event) => [
@@ -780,6 +790,9 @@ class _MessageContentWithTimestampBuilderState
         case 'copyLink':
           widget.onCopyLink?.call(event);
           break;
+        case 'createTask':
+          widget.onCreateTask?.call(event);
+          break;
         case 'translate':
           unawaited(_translate(context, event));
           break;
@@ -901,6 +914,7 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.seenBy:
         unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.createTask ||
           MessageContextMenuAction.moveToThread ||
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||
