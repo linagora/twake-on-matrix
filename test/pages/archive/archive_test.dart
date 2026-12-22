@@ -10,7 +10,9 @@ import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_excep
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/archive/archive.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 
 import '../../fixtures/archived_rooms_overrides.dart';
 import '../../fixtures/fake_archived_rooms_source.dart';
@@ -33,9 +35,11 @@ class _Page {
   final source = FakeArchivedRoomsSource();
   late final GoRouter router;
 
-  Future<void> open() async {
+  Future<void> open({Locale? locale, double textScale = 1}) async {
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     addTearDown(tester.view.reset);
     router = GoRouter(
       initialLocation: '/rooms/archive',
@@ -65,6 +69,7 @@ class _Page {
         overrides: archivedRoomsOverrides(source),
         child: MaterialApp.router(
           routerConfig: router,
+          locale: locale,
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
         ),
@@ -122,11 +127,51 @@ void _pageTest(String name, Future<void> Function(_Page page) body) =>
     testWidgets(name, (tester) => body(_Page(tester)));
 
 void _listTests() {
+  for (final textScale in [1.0, 2.0]) {
+    _pageTest(
+      'French header and rows do not overlap at text scale $textScale',
+      (page) async {
+        await page.open(locale: const Locale('fr'), textScale: textScale);
+        await page.tester.pumpAndSettle();
+
+        final back = page.tester.getRect(find.byIcon(Icons.arrow_back_ios));
+        final title = page.tester.getRect(find.text('Archiver'));
+        final clear = page.tester.getRect(find.text('Effacer les archives'));
+        expect(title.width, greaterThan(40));
+        expect(title.left, greaterThanOrEqualTo(back.right));
+        expect(clear.left, greaterThanOrEqualTo(title.right));
+        expect(
+          page.tester.getSize(find.text(_longName)).width,
+          greaterThan(40),
+        );
+        expect(page.tester.takeException(), isNull);
+      },
+    );
+  }
+
+  _pageTest('has the header of every page, with a back button that leaves', (
+    page,
+  ) async {
+    await page.openSettled();
+    page.router.go('/elsewhere');
+    await page.tester.pumpAndSettle();
+    unawaited(page.router.push('/rooms/archive'));
+    await page.tester.pumpAndSettle();
+
+    final header = page.tester.widget<TwakeAppBar>(find.byType(TwakeAppBar));
+    expect(header.title, 'Archive');
+    expect(find.text('Clear archive'), findsOneWidget);
+
+    await page.tap(find.byIcon(Icons.arrow_back_ios));
+
+    expect(find.text('elsewhere'), findsOneWidget);
+  });
+
   _pageTest('shows a spinner, the helper and a long name without overflow', (
     page,
   ) async {
     await page.open();
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CenterLoadingIndicator), findsOneWidget);
     await page.tester.pumpAndSettle();
 
     expect(find.text("Here are the chats you've left."), findsOneWidget);
@@ -206,7 +251,7 @@ void _serverArchiveTests() {
     await page.tester.pump();
 
     expect(find.text('Nothing here.'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(CenterLoadingIndicator), findsOneWidget);
 
     page.source.serverGate!.complete();
     await page.tester.pumpAndSettle();

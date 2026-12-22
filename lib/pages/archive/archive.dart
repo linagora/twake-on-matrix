@@ -6,6 +6,7 @@ import 'package:twake_chat/pages/archive/providers/archive_controller.dart';
 import 'package:twake_chat/pages/archive/providers/archive_snapshot_provider.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_actions.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_body.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 class Archive extends ConsumerWidget {
@@ -18,26 +19,36 @@ class Archive extends ConsumerWidget {
     final state = ref.watch(archiveControllerProvider);
     final rooms = state.visibleRooms(snapshot.value?.rooms ?? const []);
     return Scaffold(
-      appBar: AppBar(
+      appBar: TwakeAppBar(
+        title: l10n.archive,
+        context: context,
+        withDivider: true,
+        enableLeftTitle: true,
         leading: TwakeIconButton(
-          icon: Icons.chevron_left_outlined,
+          paddingAll: 8,
+          icon: Icons.arrow_back_ios,
           tooltip: l10n.back,
           onTap: () => context.pop(),
         ),
-        title: Text(l10n.archive),
         actions: [
           if (rooms.isNotEmpty)
             Padding(
               padding: const EdgeInsets.all(8.0),
-              child: TextButton.icon(
+              child: TextButton(
                 onPressed: state.isBusy
                     ? null
                     : () => ArchiveActions(
                         context,
                         ref,
                       ).clear(snapshot.value?.accountId),
-                label: Text(l10n.clearArchive),
-                icon: const Icon(Icons.cleaning_services_outlined),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 144),
+                  child: Text(
+                    l10n.clearArchive,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ),
             ),
         ],

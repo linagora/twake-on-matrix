@@ -36,7 +36,15 @@ class ArchivedRoomRow extends StatelessWidget {
         children: [
           TextButton(
             onPressed: onRejoin,
-            child: Text(L10n.of(context)!.rejoin),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
+              child: Text(
+                L10n.of(context)!.rejoin,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
           IconButton(
             onPressed: onForget,

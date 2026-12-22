@@ -9,6 +9,8 @@ import 'package:twake_chat/pages/archive/states/archive_state.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_actions.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_body.dart';
 import 'package:twake_chat/pages/archive/widgets/archived_room_row.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class ArchiveList extends ConsumerWidget {
   const ArchiveList({
@@ -28,7 +30,9 @@ class ArchiveList extends ConsumerWidget {
     void retry() => ref.read(archiveControllerProvider.notifier).retry();
     if (rooms.isEmpty) {
       return switch (snapshot.serverArchive) {
-        ServerArchiveStatus.loading => const ArchiveSpinner(),
+        ServerArchiveStatus.loading => const CenterLoadingIndicator(
+          size: TwakeProgressIndicatorSize.large,
+        ),
         ServerArchiveStatus.failed => ArchiveRetry(onRetry: retry),
         ServerArchiveStatus.loaded => Center(
           child: Text(L10n.of(context)!.archiveEmpty),

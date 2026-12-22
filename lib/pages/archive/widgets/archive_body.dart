@@ -6,6 +6,8 @@ import 'package:twake_chat/pages/archive/providers/archive_controller.dart';
 import 'package:twake_chat/pages/archive/states/archive_state.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_actions.dart';
 import 'package:twake_chat/pages/archive/widgets/archive_list.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class ArchiveBody extends ConsumerWidget {
   const ArchiveBody({required this.snapshot, required this.state, super.key});
@@ -29,7 +31,9 @@ class ArchiveBody extends ConsumerWidget {
         Expanded(
           child: snapshot.when(
             skipLoadingOnRefresh: false,
-            loading: () => const ArchiveSpinner(),
+            loading: () => const CenterLoadingIndicator(
+              size: TwakeProgressIndicatorSize.large,
+            ),
             error: (_, _) => ArchiveRetry(onRetry: retry),
             data: (data) =>
                 ArchiveList(snapshot: data, state: state, actions: actions),
@@ -38,14 +42,6 @@ class ArchiveBody extends ConsumerWidget {
       ],
     );
   }
-}
-
-class ArchiveSpinner extends StatelessWidget {
-  const ArchiveSpinner({super.key});
-
-  @override
-  Widget build(BuildContext context) =>
-      const Center(child: CircularProgressIndicator.adaptive(strokeWidth: 2));
 }
 
 class ArchiveRetry extends StatelessWidget {
