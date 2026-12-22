@@ -94,7 +94,8 @@ progress message was not measured.
 
 ### Failures
 
-"Not saved" means Drive cannot hold the file. "Unknown" means it may.
+"Not saved" means Drive cannot hold the file. "Unknown" means it may. For
+MOVE, "Unknown" means the files may have moved.
 
 | Cause | Outcome | The user sees |
 | --- | --- | --- |
@@ -111,7 +112,7 @@ progress message was not measured.
 | Result timeout, page load failure or renderer lost after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
 | MOVE cannot be opened or ends in `error` | File stays | Couldn't organize the file in Twake Drive, with Retry |
 | MOVE page lost after the ids are sent | Unknown | Couldn't confirm the move. Check Twake Drive. |
-| MOVE `done` with fewer files than asked | Some files moved | N of M files moved. Open Twake Drive to finish. |
+| MOVE `done` with fewer files than asked | All moves done; one file replaced another of the same name | N of M files moved to the folder. Open Twake Drive to finish. |
 | MOVE `cancel` | One file stays; with several, those Drive had already moved stay moved | Nothing |
 
 The app never sends an UPLOAD again by itself: after an unknown outcome a retry
