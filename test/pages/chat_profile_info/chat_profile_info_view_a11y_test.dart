@@ -141,27 +141,19 @@ void main() {
   );
   tearDownAll(GetIt.instance.reset);
 
-  testWidgets('inside a stack, the leading control is a button named "Back"', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester, isInStack: true);
+  for (final (place, control, name, isInStack) in [
+    ('inside', 'control', 'Back', true),
+    ('outside', 'cross', 'Close', false),
+  ]) {
+    testWidgets('$place a stack, the leading $control is a button named '
+        '"$name"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, isInStack: isInStack);
 
-    final back = byAccessibleName('Back');
-    expect(back, findsOneWidget);
-    expect(isActivatableButton(back.evaluate().single), isTrue);
-    handle.dispose();
-  });
-
-  testWidgets('outside a stack, the leading cross is a button named "Close"', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester, isInStack: false);
-
-    final close = byAccessibleName('Close');
-    expect(close, findsOneWidget);
-    expect(isActivatableButton(close.evaluate().single), isTrue);
-    handle.dispose();
-  });
+      final leading = byAccessibleName(name);
+      expect(leading, findsOneWidget);
+      expect(isActivatableButton(leading.evaluate().single), isTrue);
+      handle.dispose();
+    });
+  }
 }

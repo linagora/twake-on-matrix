@@ -99,33 +99,21 @@ void main() {
 }
 
 void _copyActionTests() {
-  testWidgets('copying the recovery key is one named action', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
+  for (final field in ['recovery', 'public']) {
+    testWidgets('copying the $field key is one named action', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
 
-    final copy = byAccessibleName('Copy recovery key');
-    expect(copy, findsOneWidget);
-    expect(isActivatableButton(copy.evaluate().single), isTrue);
+      final copy = byAccessibleName('Copy $field key');
+      expect(copy, findsOneWidget);
+      expect(isActivatableButton(copy.evaluate().single), isTrue);
 
-    tester.semantics.tap(copy);
-    await tester.pump();
-    expect(_controller.copies, ['recovery']);
-    handle.dispose();
-  });
-
-  testWidgets('copying the public key is one named action', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-
-    final copy = byAccessibleName('Copy public key');
-    expect(copy, findsOneWidget);
-    expect(isActivatableButton(copy.evaluate().single), isTrue);
-
-    tester.semantics.tap(copy);
-    await tester.pump();
-    expect(_controller.copies, ['public']);
-    handle.dispose();
-  });
+      tester.semantics.tap(copy);
+      await tester.pump();
+      expect(_controller.copies, [field]);
+      handle.dispose();
+    });
+  }
 }
 
 void _keyMaterialTests() {

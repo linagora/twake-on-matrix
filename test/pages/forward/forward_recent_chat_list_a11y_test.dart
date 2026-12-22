@@ -60,7 +60,6 @@ class _FakeRoom extends Fake implements Room {
   List<User> get typingUsers => [];
 }
 
-late ValueNotifier<List<String>> _selected;
 late List<String> _taps;
 
 SemanticsFinder get _checkables => focusableNodes(
@@ -68,153 +67,116 @@ SemanticsFinder get _checkables => focusableNodes(
       node.getSemanticsData().flagsCollection.isChecked != CheckedState.none,
 );
 
-Future<void> _pump(WidgetTester tester) async {
-  _selected = ValueNotifier(['!bob']);
-  addTearDown(_selected.dispose);
-  _taps = [];
-  final scroll = ScrollController();
-  addTearDown(scroll.dispose);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-      locale: const Locale('en'),
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: ForwardRecentChatList(
-          rooms: [
-            _FakeRoom('!alice', 'Alice Martin'),
-            _FakeRoom('!bob', 'Bob'),
-          ],
-          recentChatScrollController: scroll,
-          selectedChatNotifier: _selected,
-          onSelectedChat: _taps.add,
-        ),
-      ),
-    ),
-  );
-  await tester.pump();
-}
+List<CheckedState> _checkedStates() => [
+  for (final node in _checkables.evaluate())
+    node.getSemanticsData().flagsCollection.isChecked,
+];
 
-Future<void> _pumpShareList(WidgetTester tester) async {
-  final selected = ValueNotifier('!bob');
-  addTearDown(selected.dispose);
-  _taps = [];
-  final scroll = ScrollController();
-  addTearDown(scroll.dispose);
-  await tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-      locale: const Locale('en'),
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: RecentChatList(
-          rooms: [
-            _FakeRoom('!alice', 'Alice Martin'),
-            _FakeRoom('!bob', 'Bob'),
-          ],
+typedef _List = ({
+  String kind,
+  (Widget, VoidCallback) Function(List<Room>, ScrollController) build,
+  List<CheckedState> afterSelectingAlice,
+});
+
+final List<_List> _lists = [
+  (
+    kind: 'forwarding',
+    build: (rooms, scroll) {
+      final selected = ValueNotifier(['!bob']);
+      addTearDown(selected.dispose);
+      return (
+        ForwardRecentChatList(
+          rooms: rooms,
           recentChatScrollController: scroll,
           selectedChatNotifier: selected,
           onSelectedChat: _taps.add,
         ),
-      ),
+        () => selected.value = ['!alice', '!bob'],
+      );
+    },
+    afterSelectingAlice: [CheckedState.isTrue, CheckedState.isTrue],
+  ),
+  (
+    kind: 'sharing',
+    build: (rooms, scroll) {
+      final selected = ValueNotifier('!bob');
+      addTearDown(selected.dispose);
+      return (
+        RecentChatList(
+          rooms: rooms,
+          recentChatScrollController: scroll,
+          selectedChatNotifier: selected,
+          onSelectedChat: _taps.add,
+        ),
+        () => selected.value = '!alice',
+      );
+    },
+    afterSelectingAlice: [CheckedState.isTrue, CheckedState.isFalse],
+  ),
+];
+
+Future<VoidCallback> _pump(WidgetTester tester, _List list) async {
+  _taps = [];
+  final scroll = ScrollController();
+  addTearDown(scroll.dispose);
+  final (widget, selectAlice) = list.build([
+    _FakeRoom('!alice', 'Alice Martin'),
+    _FakeRoom('!bob', 'Bob'),
+  ], scroll);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+      locale: const Locale('en'),
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(body: widget),
     ),
   );
   await tester.pump();
+  return selectAlice;
 }
 
 void main() {
-  _sharingListTests();
-  _forwardNodeTests();
-  _forwardActionTests();
+  for (final list in _lists) {
+    _nodeTests(list);
+    _actionTests(list);
+  }
 }
 
-void _sharingListTests() {
-  testWidgets('sharing: each chat is one radio node carrying its name and '
-      'selected state', (tester) async {
+void _nodeTests(_List list) {
+  testWidgets('${list.kind}: each chat is one checkable node carrying its '
+      'name', (tester) async {
     final handle = tester.ensureSemantics();
-    await _pumpShareList(tester);
-
-    final nodes = _checkables.evaluate().toList();
-    expect(nodes, hasLength(2));
-    expect(accessibleName(nodes[0]), contains('Alice Martin'));
-    expect(accessibleName(nodes[1]), contains('Bob'));
-    expect(nodes.map((n) => n.getSemanticsData().flagsCollection.isChecked), [
-      CheckedState.isFalse,
-      CheckedState.isTrue,
-    ]);
-    expect(byAccessibleName(RegExp('Alice Martin')), findsOneWidget);
-    handle.dispose();
-  });
-
-  testWidgets('sharing: activating a chat node selects it once', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pumpShareList(tester);
-
-    tester.semantics.tap(byAccessibleName(RegExp('Alice Martin')));
-    await tester.pump();
-
-    expect(_taps, ['!alice']);
-    handle.dispose();
-  });
-}
-
-void _forwardNodeTests() {
-  testWidgets('each recipient is one checkable node', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
+    await _pump(tester, list);
 
     expect(_checkables, findsExactly(2));
+    final names = _checkables.evaluate().map(accessibleName).toList();
+    expect(names[0], contains('Alice Martin'));
+    expect(names[1], contains('Bob'));
     handle.dispose();
   });
 
-  testWidgets('the checkable node carries the room name', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-
-    final labels = _checkables.evaluate().map(accessibleName).toList();
-    expect(labels[0], contains('Alice Martin'));
-    expect(labels[1], contains('Bob'));
-    handle.dispose();
-  });
-
-  testWidgets('the node says whether the recipient is selected', (
+  testWidgets('${list.kind}: the node says whether the chat is selected', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await _pump(tester);
+    final selectAlice = await _pump(tester, list);
 
-    final nodes = _checkables.evaluate().toList();
-    expect(
-      nodes[0].getSemanticsData().flagsCollection.isChecked,
-      CheckedState.isFalse,
-    );
-    expect(
-      nodes[1].getSemanticsData().flagsCollection.isChecked,
-      CheckedState.isTrue,
-    );
+    expect(_checkedStates(), [CheckedState.isFalse, CheckedState.isTrue]);
 
-    _selected.value = ['!alice', '!bob'];
+    selectAlice();
     await tester.pump();
 
-    final after = _checkables.evaluate().toList();
-    expect(
-      after[0].getSemanticsData().flagsCollection.isChecked,
-      CheckedState.isTrue,
-    );
+    expect(_checkedStates(), list.afterSelectingAlice);
     handle.dispose();
   });
 }
 
-void _forwardActionTests() {
-  testWidgets('the name belongs to the checkable node, not to a second node', (
-    tester,
-  ) async {
+void _actionTests(_List list) {
+  testWidgets('${list.kind}: the name belongs to the checkable node, not to a '
+      'second node', (tester) async {
     final handle = tester.ensureSemantics();
-    await _pump(tester);
+    await _pump(tester, list);
 
     final named = byAccessibleName(RegExp('Alice Martin'));
     expect(named, findsOneWidget);
@@ -225,9 +187,11 @@ void _forwardActionTests() {
     handle.dispose();
   });
 
-  testWidgets('activating the recipient node toggles it once', (tester) async {
+  testWidgets('${list.kind}: activating a chat node selects it once', (
+    tester,
+  ) async {
     final handle = tester.ensureSemantics();
-    await _pump(tester);
+    await _pump(tester, list);
 
     tester.semantics.tap(byAccessibleName(RegExp('Alice Martin')));
     await tester.pump();
@@ -236,11 +200,10 @@ void _forwardActionTests() {
     handle.dispose();
   });
 
-  testWidgets('no tap target of the list is left without a name', (
-    tester,
-  ) async {
+  testWidgets('${list.kind}: no tap target of the list is left without a '
+      'name', (tester) async {
     final handle = tester.ensureSemantics();
-    await _pump(tester);
+    await _pump(tester, list);
 
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     handle.dispose();

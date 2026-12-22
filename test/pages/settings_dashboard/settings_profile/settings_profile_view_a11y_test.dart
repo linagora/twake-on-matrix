@@ -117,25 +117,18 @@ void main() {
     GetIt.instance.reset();
   });
 
-  testWidgets('the way back is a button named "Back"', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
+  for (final (control, name) in [
+    ('the way back', 'Back'),
+    ('the QR action', 'Show profile QR code'),
+  ]) {
+    testWidgets('$control is a button named "$name"', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
 
-    final back = byAccessibleName('Back');
-    expect(back, findsOneWidget);
-    expect(isActivatableButton(back.evaluate().single), isTrue);
-    handle.dispose();
-  });
-
-  testWidgets('the QR action is a button named "Show profile QR code"', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-
-    final qr = byAccessibleName('Show profile QR code');
-    expect(qr, findsOneWidget);
-    expect(isActivatableButton(qr.evaluate().single), isTrue);
-    handle.dispose();
-  });
+      final button = byAccessibleName(name);
+      expect(button, findsOneWidget);
+      expect(isActivatableButton(button.evaluate().single), isTrue);
+      handle.dispose();
+    });
+  }
 }

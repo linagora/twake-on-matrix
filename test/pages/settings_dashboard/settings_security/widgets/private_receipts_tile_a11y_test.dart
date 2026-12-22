@@ -59,35 +59,32 @@ void main() {
 }
 
 void _knownStateTests() {
-  testWidgets('the receipts setting is one switch carrying the label and the '
-      'state', (tester) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-    _source.values.add(true);
-    await tester.pump();
+  for (final (title, enabled, toggled) in [
+    (
+      'the receipts setting is one switch carrying the label and the state',
+      true,
+      Tristate.isTrue,
+    ),
+    (
+      'the switch says it is off when receipts are not private',
+      false,
+      Tristate.isFalse,
+    ),
+  ]) {
+    testWidgets(title, (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester);
+      _source.values.add(enabled);
+      await tester.pump();
 
-    expect(_toggles, findsOneWidget);
-    final node = _toggles.evaluate().single;
-    expect(accessibleName(node), contains('Private read receipts'));
-    expect(node.getSemanticsData().flagsCollection.isToggled, Tristate.isTrue);
-    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    handle.dispose();
-  });
-
-  testWidgets('the switch says it is off when receipts are not private', (
-    tester,
-  ) async {
-    final handle = tester.ensureSemantics();
-    await _pump(tester);
-    _source.values.add(false);
-    await tester.pump();
-
-    final node = _toggles.evaluate().single;
-    expect(accessibleName(node), contains('Private read receipts'));
-    expect(node.getSemanticsData().flagsCollection.isToggled, Tristate.isFalse);
-    expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    handle.dispose();
-  });
+      expect(_toggles, findsOneWidget);
+      final node = _toggles.evaluate().single;
+      expect(accessibleName(node), contains('Private read receipts'));
+      expect(node.getSemanticsData().flagsCollection.isToggled, toggled);
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      handle.dispose();
+    });
+  }
 }
 
 void _interactionTests() {
