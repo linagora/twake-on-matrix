@@ -153,15 +153,24 @@ mixin ConnectPageMixin {
       id: id,
       redirectUrl: redirect.redirectUrl,
     );
-    final result = await FlutterWebAuth2.authenticate(
-      url: url,
-      callbackUrlScheme: redirect.callbackUrlScheme,
-      options: FlutterWebAuth2Options(
-        intentFlags: ephemeralIntentFlags,
-        windowName: windowNameValue,
-        useWebview: !loopback,
-      ),
+    final options = FlutterWebAuth2Options(
+      intentFlags: ephemeralIntentFlags,
+      windowName: windowNameValue,
+      useWebview: !loopback,
     );
+    // FlutterWebAuth2 ends the login when the app is resumed. With the
+    // loopback, the user may come back to the app before the browser is done.
+    final result = loopback
+        ? await FlutterWebAuth2Platform.instance.authenticate(
+            url: url,
+            callbackUrlScheme: redirect.callbackUrlScheme,
+            options: options.toJson(),
+          )
+        : await FlutterWebAuth2.authenticate(
+            url: url,
+            callbackUrlScheme: redirect.callbackUrlScheme,
+            options: options,
+          );
     if (loopback && !callbackHasState(result, state)) {
       throw const FormatException(
         'SSO callback without the state of this login',

@@ -66,7 +66,8 @@ foreach ($name in 'SENTRY_DSN', 'SENTRY_ENVIRONMENT') {
 if ($Release) {
   flutter build windows --release @defines
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-  & '.\build\windows\x64\runner\Release\Twake Chat.exe'
+  $arch = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') { 'arm64' } else { 'x64' }
+  & ".\build\windows\$arch\runner\Release\Twake Chat.exe"
 } else {
   flutter run -d windows @defines
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
