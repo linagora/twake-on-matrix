@@ -168,7 +168,7 @@ final _media = <String, ({_Kind kind, String? said})>{
   ),
 };
 
-void _senderNameTests(Client client) {
+void _textSenderTests(Client client) {
   testWidgets('a sender without a display name is named by the localpart, '
       'never by the full Matrix id', (tester) async {
     final handle = tester.ensureSemantics();
@@ -225,7 +225,9 @@ void _senderNameTests(Client client) {
     );
     handle.dispose();
   });
+}
 
+void _mediaSenderTests(Client client) {
   for (final MapEntry(key: name, value: media) in _media.entries) {
     testWidgets('a received $name names its sender once', (tester) async {
       final handle = tester.ensureSemantics();
@@ -266,5 +268,6 @@ void main() async {
   tearDown(() => getIt.reset());
 
   _selectionModeTests(room);
-  _senderNameTests(client);
+  _textSenderTests(client);
+  _mediaSenderTests(client);
 }
