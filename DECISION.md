@@ -1423,3 +1423,10 @@ the Mac was asleep or offline.
 It posts as a Matrix account made for this room alone, never a person's: its
 token and the Anthropic key are secrets of the `prod` environment, which only
 tags reach. The rest of D50 stands.
+
+## D67. Sent is one tick, read is two (proposed by Clément, 2026-12-22; follows Twake Space Chat)
+
+On a message of the user, in the chat and in the chat list, sent shows one
+tick and read shows two, so the two differ by shape and not by colour alone.
+Sent showed two ticks before. Source: Twake Space Chat,
+`src/ds/ReadTicks/ReadTicks.tsx`.
