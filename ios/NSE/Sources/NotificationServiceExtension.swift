@@ -111,6 +111,11 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
                     return true
                 }
             }
+            if let startEvent = itemProxy.callStartEvent, !CallRing.isCallStart(startEvent, for: credentials.userID) {
+                MXLog.info("\(tag) call start for other people only")
+                hide()
+                return true
+            }
 
             // After the first processing, update the modified content
             modifiedContent = try await notificationContentBuilder.content(for: itemProxy, mediaProvider: nil)
@@ -158,7 +163,7 @@ class NotificationServiceExtension: UNNotificationServiceExtension {
         case .item(let found):
             item = found
         case .hidden:
-            MXLog.info("\(tag) ring no longer rings")
+            MXLog.info("\(tag) call hidden: ring over or call start for others")
             hide()
             return true
         case nil:

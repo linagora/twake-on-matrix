@@ -23,7 +23,7 @@ class ContactsTabView extends StatelessWidget {
       extendBody: true,
       resizeToAvoidBottomInset: false,
       appBar: PreferredSize(
-        preferredSize: ContactsTabViewStyle.preferredSizeAppBar,
+        preferredSize: ContactsTabViewStyle.preferredSizeAppBar(context),
         child: ContactsAppBar(
           isSearchModeNotifier: contactsController.isSearchModeNotifier,
           searchFocusNode: contactsController.searchFocusNode,

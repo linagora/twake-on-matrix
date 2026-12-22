@@ -48,7 +48,7 @@ class SettingRobot extends HomeRobot implements AbstractSettingRobot {
   }
 
   PatrolFinder logout() {
-    return $("Logout");
+    return $("Sign out");
   }
 
   @override

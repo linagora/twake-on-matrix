@@ -1,7 +1,9 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 
 import '../../../domain/model/room/room_extension_test.mocks.dart';
@@ -23,6 +25,10 @@ void main() {
     AppConfig.threadsEnabled = true;
     room = MockRoom();
     when(room.id).thenReturn('!room:example.com');
+    final client = MockClient();
+    when(client.formatLocalpart).thenReturn(true);
+    when(client.mxidLocalPartFallback).thenReturn(true);
+    when(room.client).thenReturn(client);
     // The members the room knows: a name, and a picture for Bob alone.
     when(room.unsafeGetUserFromMemoryOrFallback(any)).thenAnswer((call) {
       final id = call.positionalArguments.first as String;
@@ -329,6 +335,76 @@ void main() {
       expect(summary.replyCount, 2);
       expect(summary.lastReply?.eventId, r'$r2');
       expect(summary.lastReplyText, 'See you on Monday');
+    });
+
+    test('an edit of an image caption that names the file in its new content '
+        'only shows the new caption', () {
+      final image = Event.fromJson({
+        'event_id': r'$r2',
+        'type': EventTypes.Message,
+        'sender': bob,
+        'origin_server_ts': at(2).millisecondsSinceEpoch,
+        'content': {
+          'msgtype': MessageTypes.Image,
+          'body': 'Old caption',
+          'filename': 'chart.png',
+          'url': 'mxc://example.com/chart',
+          'm.relates_to': threadRelation(rootId),
+        },
+      }, room);
+      final captionEdit = Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': MessageTypes.Image,
+          'body': '* New caption',
+          'url': 'mxc://example.com/chart',
+          'm.new_content': {
+            'msgtype': MessageTypes.Image,
+            'body': 'New caption',
+            'filename': 'chart.png',
+            'url': 'mxc://example.com/chart',
+          },
+          'm.relates_to': {
+            'rel_type': RelationshipTypes.edit,
+            'event_id': r'$r2',
+          },
+        },
+        eventId: r'$e1',
+        senderId: bob,
+        originServerTs: at(7),
+        room: room,
+      );
+
+      final summary = ThreadSummary.fromRoot(
+        root(count: 2, latest: image.toJson()),
+        liveEvents: [captionEdit],
+      )!;
+
+      expect(summary.lastReplyText, 'New caption');
+    });
+
+    test('a video reply reads in English when the app language has no '
+        'translation', () {
+      final localeBefore = LocalizationService.currentLocale.value;
+      addTearDown(() => LocalizationService.currentLocale.value = localeBefore);
+      LocalizationService.currentLocale.value = const Locale('xx');
+      final video = {
+        'event_id': r'$r2',
+        'type': EventTypes.Message,
+        'sender': bob,
+        'origin_server_ts': at(2).millisecondsSinceEpoch,
+        'content': {
+          'msgtype': MessageTypes.Video,
+          'body': '',
+          'url': 'mxc://example.com/clip',
+          'm.relates_to': threadRelation(rootId),
+        },
+      };
+
+      final summary = ThreadSummary.fromRoot(root(count: 2, latest: video))!;
+
+      expect(summary.lastReply?.eventId, r'$r2');
+      expect(summary.lastReplyText, contains('sent a video'));
     });
 
     test('the most recent edit of the last reply wins', () {

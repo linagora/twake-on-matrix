@@ -16,6 +16,7 @@ abstract class CallRoomInfo with _$CallRoomInfo {
     required bool isEncrypted,
     required bool isDirect,
     required bool canJoin,
+    required bool isVoiceRoom,
   }) = _CallRoomInfo;
 }
 

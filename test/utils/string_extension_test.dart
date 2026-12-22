@@ -662,6 +662,51 @@ void main() {
     );
   });
 
+  group('buildHighlightTextSpans diacritic-insensitive tests', () {
+    List<String> highlighted(String text, String keyword) {
+      const highlight = TextStyle(color: Colors.red);
+      return text
+          .buildHighlightTextSpans(keyword, highlightStyle: highlight)
+          .where((span) => span.style == highlight)
+          .map((span) => span.text!)
+          .toList();
+    }
+
+    test('plain keyword highlights accented text', () {
+      expect(highlighted('Hélène Martin', 'helene'), ['Hélène']);
+    });
+
+    test('accented keyword highlights plain text', () {
+      expect(highlighted('Helene Martin', 'Hélène'), ['Helene']);
+    });
+
+    test('a different accent on the same letter still matches', () {
+      expect(highlighted('Zoé zoe Zòé', 'zoe'), ['Zoé', 'zoe', 'Zòé']);
+    });
+
+    test('keeps the original text of the match, not the normalized one', () {
+      final spans = 'Hélène Martin'.buildHighlightTextSpans(
+        'lene',
+        highlightStyle: const TextStyle(color: Colors.red),
+      );
+      expect(spans.map((s) => s.text).join(), 'Hélène Martin');
+      expect(spans[1].text, 'lène');
+    });
+
+    test('decomposed text (letter + combining mark) is highlighted whole', () {
+      const decomposed = 'He\u0301le\u0300ne';
+      expect(highlighted(decomposed, 'helene'), [decomposed]);
+    });
+
+    test('Vietnamese đ matches d', () {
+      expect(highlighted('Đỗ Văn', 'do van'), ['Đỗ Văn']);
+    });
+
+    test('text without a match is returned unhighlighted', () {
+      expect(highlighted('Hélène', 'zoe'), isEmpty);
+    });
+  });
+
   group('[normalizePhoneNumberToInvite]', () {
     test('should keep digits and plus sign, remove others', () {
       const phoneNumber = '+1 (234)-567.89 0';

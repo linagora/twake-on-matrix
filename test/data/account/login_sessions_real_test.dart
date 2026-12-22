@@ -443,6 +443,7 @@ void main() {
         await sessions.loginClient();
         await pumpEventQueue();
         await sessions.loginClient();
+        await pumpEventQueue();
 
         expect(sessions.sessionOf(id)!.state, LoginSessionState.disposed);
         expect(container.read(accountClientRegistryProvider)[id], isNull);

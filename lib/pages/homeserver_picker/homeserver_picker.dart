@@ -56,7 +56,6 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   List<HomeserverBenchmarkResult>? benchmarkResults;
   bool displayServerList = false;
 
-  /// The login waits for the system browser: the user may give up.
   bool waitingForBrowser = false;
 
   void _setWaitingForBrowser(bool waiting) {
@@ -127,6 +126,7 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   /// well-known information and forwards to the login page depending on the
   /// login type.
   Future<void> checkHomeserverAction() async {
+    if (state == HomeserverState.loading) return;
     setState(() {
       homeserverFocusNode.unfocus();
       error = null;

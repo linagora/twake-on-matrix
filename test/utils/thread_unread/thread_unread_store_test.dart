@@ -746,6 +746,33 @@ void main() {
       expect(restarted.threadsOf(_roomOf(otherRoomId)), hasLength(1));
     });
 
+    test(
+      'its newest main message does not come back after a restart',
+      () async {
+        final client = clientNamed('account-a');
+        when(client.roomPreviewLastEvents).thenReturn({EventTypes.Message});
+        final store = ThreadUnreadStore(client: client);
+        store.rememberMainTimelineEvent(
+          Event(
+            type: EventTypes.Message,
+            content: {'msgtype': 'm.text', 'body': 'main'},
+            eventId: r'$main',
+            senderId: alice,
+            originServerTs: DateTime.utc(2026, 11, 6),
+            room: room,
+          ),
+        );
+        await pumpEventQueue();
+        store.apply(sync(const {}, left: const [roomId]));
+        await pumpEventQueue();
+
+        final restarted = ThreadUnreadStore(client: clientNamed('account-a'));
+        await restarted.restore();
+
+        expect(restarted.newestMainMessageTs(room), isNull);
+      },
+    );
+
     test('rejoined later, its threads are no longer followed', () async {
       final store = storeWithTwoRooms();
       await pumpEventQueue();

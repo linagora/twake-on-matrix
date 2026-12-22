@@ -51,9 +51,11 @@ class ThreadUnreadSnapshot {
     required this.counts,
     required this.followed,
     required this.replies,
+    this.newestMain = const {},
   });
 
   final Map<String, Map<String, ThreadCounts>> counts;
   final Set<ThreadRef> followed;
   final Map<String, Set<String>> replies;
+  final Map<String, int> newestMain;
 }

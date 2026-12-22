@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
@@ -24,8 +26,6 @@ class _FakeClient extends Fake implements Client {
   String? userID = '@a:example.com';
 }
 
-/// The system browser: what the app asks for is kept, and the test plays the
-/// homeserver (or whoever else reaches the loopback server first).
 class _FakeWebAuth extends FlutterWebAuth2Platform {
   _FakeWebAuth(this.onAuthenticate);
 
@@ -33,7 +33,6 @@ class _FakeWebAuth extends FlutterWebAuth2Platform {
   final urls = <Uri>[];
   final callbackSchemes = <String>[];
 
-  /// The redirect URL of the SSO URL of attempt [i].
   Uri redirectOf(int i) =>
       Uri.parse(urls[i].queryParameters['redirectUrl'] as String);
 
@@ -65,10 +64,155 @@ class _Host with ConnectPageMixin {
   }
 }
 
-/// The wait on the loopback address only exists on Windows and Linux hosts.
 final bool _needsLoopbackHost = !ConnectPageMixin.usesLoopbackRedirect;
 
+Future<BuildContext> _pumpApp(
+  WidgetTester tester, {
+  Future<Client> Function()? loginClient,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        loginSessionsProvider.overrideWithValue(
+          FakeLoginSessions(
+            loginClient: loginClient ?? () async => _FakeClient(),
+          ),
+        ),
+      ],
+      child: MaterialApp(
+        navigatorKey: TwakeApp.routerKey,
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const Scaffold(body: SizedBox()),
+      ),
+    ),
+  );
+  return tester.element(find.byType(Scaffold));
+}
+
+void _browserWaitTests() {
+  group('the Cancel of the browser wait', () {
+    late _Host host;
+    late FlutterWebAuth2Platform previous;
+    late Completer<Client> clientRequest;
+    late Completer<String> browser;
+    late List<bool> heard;
+    late _FakeWebAuth platform;
+    late bool browserFails;
+    SsoLoginState? finished;
+
+    setUp(() {
+      getIt.registerSingleton(ResponsiveUtils());
+      host = _Host();
+      heard = [];
+      finished = null;
+      browserFails = false;
+      previous = FlutterWebAuth2Platform.instance;
+      ConnectPageMixin.debugUsesLoopbackRedirect = true;
+      TwakeApp.routerKey = GlobalKey<NavigatorState>();
+    });
+
+    tearDown(() async {
+      ConnectPageMixin.debugUsesLoopbackRedirect = null;
+      FlutterWebAuth2Platform.instance = previous;
+      await GetIt.I.reset();
+    });
+
+    Future<void> startLogin(WidgetTester tester) async {
+      clientRequest = Completer<Client>();
+      browser = Completer<String>();
+      platform = _FakeWebAuth(
+        (_) => browserFails
+            ? Future.error(Exception('no browser'))
+            : browser.future,
+      );
+      FlutterWebAuth2Platform.instance = platform;
+      final context = await _pumpApp(
+        tester,
+        loginClient: () => clientRequest.future,
+      );
+      host
+          .ssoLoginActionMobile(
+            context: context,
+            id: 'sso',
+            onBrowserWait: heard.add,
+          )
+          .then((state) => finished = state, onError: (_) {});
+      await tester.pump();
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+    }
+
+    testWidgets(
+      'Cancel is not offered while the client is still being prepared, only '
+      'once the browser authentication starts',
+      skip: _needsLoopbackHost,
+      (tester) async {
+        await startLogin(tester);
+        await settle(tester);
+
+        expect(heard, isEmpty, reason: 'no browser authentication yet');
+        expect(platform.urls, isEmpty);
+
+        clientRequest.complete(_FakeClient());
+        await settle(tester);
+
+        expect(platform.urls, hasLength(1));
+        expect(heard, [true]);
+
+        browser.complete('${platform.redirectOf(0)}&loginToken=good');
+        await settle(tester);
+
+        expect(finished, SsoLoginState.success);
+        expect(heard, [true, false]);
+      },
+    );
+
+    testWidgets(
+      'Cancel is withdrawn when the browser authentication fails',
+      skip: _needsLoopbackHost,
+      (tester) async {
+        browserFails = true;
+        await startLogin(tester);
+        clientRequest.complete(_FakeClient());
+        await settle(tester);
+
+        expect(heard, [true, false]);
+      },
+    );
+
+    testWidgets('Cancel is never offered when the client cannot be prepared', (
+      tester,
+    ) async {
+      await startLogin(tester);
+      clientRequest.completeError(Exception('cleanup failed'));
+      await settle(tester);
+
+      expect(heard, isEmpty);
+      expect(platform.urls, isEmpty);
+    });
+
+    testWidgets('Cancel is never offered where the login has no loopback '
+        'wait', (tester) async {
+      ConnectPageMixin.debugUsesLoopbackRedirect = false;
+      await startLogin(tester);
+      clientRequest.complete(_FakeClient());
+      await settle(tester);
+      browser.complete('${platform.redirectOf(0)}?loginToken=good');
+      await settle(tester);
+
+      expect(finished, SsoLoginState.success);
+      expect(heard, isEmpty);
+    });
+  });
+}
+
 void main() {
+  _browserWaitTests();
   group('ConnectPageMixin.loginRedirect', () {
     test('comes back to the app scheme on mobile and macOS', () {
       final redirect = ConnectPageMixin.loginRedirect(loopback: false);
@@ -82,8 +226,6 @@ void main() {
       const port = ConnectPageMixin.loopbackRedirectPort;
 
       expect(redirect.redirectUrl, 'http://127.0.0.1:$port/login');
-      // flutter_web_auth_2 binds its server to the port of this origin and
-      // only takes an http URL on localhost or 127.0.0.1.
       final callback = Uri.parse(redirect.callbackUrlScheme);
       expect(callback.scheme, 'http');
       expect(callback.host, '127.0.0.1');
@@ -111,26 +253,6 @@ void main() {
       await GetIt.I.reset();
     });
 
-    Future<BuildContext> pumpApp(WidgetTester tester) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            loginSessionsProvider.overrideWithValue(
-              FakeLoginSessions(loginClient: () async => _FakeClient()),
-            ),
-          ],
-          child: MaterialApp(
-            navigatorKey: TwakeApp.routerKey,
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: const Scaffold(body: SizedBox()),
-          ),
-        ),
-      );
-      return tester.element(find.byType(Scaffold));
-    }
-
-    /// The homeserver keeps the query of the redirect URL and adds the token.
     String homeserverAnswer(Uri redirect) => redirect
         .replace(
           queryParameters: {...redirect.queryParameters, 'loginToken': 'good'},
@@ -144,7 +266,7 @@ void main() {
         FlutterWebAuth2Platform.instance = _FakeWebAuth(
           (redirect) async => homeserverAnswer(redirect),
         );
-        final context = await pumpApp(tester);
+        final context = await _pumpApp(tester);
 
         final result = await host.ssoLoginActionMobile(
           context: context,
@@ -180,7 +302,7 @@ void main() {
           FlutterWebAuth2Platform.instance = _FakeWebAuth(
             (_) async => callback,
           );
-          final context = await pumpApp(tester);
+          final context = await _pumpApp(tester);
 
           final result = await host.ssoLoginActionMobile(
             context: context,
@@ -203,7 +325,7 @@ void main() {
           (redirect) async => homeserverAnswer(redirect),
         );
         FlutterWebAuth2Platform.instance = platform;
-        final context = await pumpApp(tester);
+        final context = await _pumpApp(tester);
 
         await host.ssoLoginActionMobile(context: context, id: 'sso');
         await host.ssoLoginActionMobile(context: context, id: 'sso');
@@ -219,13 +341,14 @@ void main() {
 
     testWidgets(
       'on mobile and macOS the redirect is exactly twake.chat://login',
-      skip: ConnectPageMixin.usesLoopbackRedirect,
       (tester) async {
+        ConnectPageMixin.debugUsesLoopbackRedirect = false;
+        addTearDown(() => ConnectPageMixin.debugUsesLoopbackRedirect = null);
         final platform = _FakeWebAuth(
           (redirect) async => '$redirect?loginToken=good',
         );
         FlutterWebAuth2Platform.instance = platform;
-        final context = await pumpApp(tester);
+        final context = await _pumpApp(tester);
 
         final result = await host.ssoLoginActionMobile(
           context: context,

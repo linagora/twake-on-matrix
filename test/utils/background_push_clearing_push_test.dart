@@ -305,4 +305,71 @@ void main() {
       expect(cancelledIds, [2]);
     },
   );
+
+  // A client with no sync loop: the SDK sync also awaits `roomsLoading`, so a
+  // loop running on a client whose rooms fail would raise its own error.
+  Future<Client> idleClient(String name, String userId) async {
+    final idle = Client(
+      name,
+      httpClient: api,
+      database: await MatrixSdkDatabase.init(
+        name,
+        database: await databaseFactoryFfi.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+        sqfliteFactory: databaseFactoryFfi,
+      ),
+    )..backgroundSync = false;
+    await idle.checkHomeserver(
+      Uri.parse('https://fakeServer.notExisting'),
+      checkWellKnown: false,
+    );
+    await idle.init(
+      newToken: 'token-$name',
+      newUserID: userId,
+      newHomeserver: idle.homeserver,
+      newDeviceName: name,
+      newDeviceID: 'DEV$name',
+      waitForFirstSync: false,
+    );
+    idle.backgroundSync = false;
+    // `init` still runs a first sync in the background.
+    await waitUntil(() => !idle.syncPending);
+    return idle;
+  }
+
+  test(
+    'a clearing sweep whose rooms fail to load still serves the queued account',
+    () async {
+      final failing = await idleClient('failing', '@failing:fakeServer');
+      final other = await idleClient('other', '@other:fakeServer');
+      // The room was read on another device, as for the first account.
+      other.rooms.add(Room(id: _readRoomId, client: other));
+      final errors = <Object>[];
+
+      await runZonedGuarded(() async {
+        final failingRooms = Completer<void>();
+        failing.roomsLoading = failingRooms.future;
+        BackgroundPush.resetForTesting();
+        push = BackgroundPush(_FakeMatrixState([failing, other]), failing);
+        clearingPush();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // The first account is still loading its rooms: this one is queued.
+        push.onReceiveNotification({
+          'receiver_id': '@other:fakeServer',
+          'unread': '1',
+          'prio': 'high',
+        });
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+
+        failingRooms.completeError(StateError('database closed'));
+        await settle();
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }, (error, _) => errors.add(error));
+
+      expect(cancelledIds, [2]);
+      expect(errors, isEmpty);
+    },
+  );
 }

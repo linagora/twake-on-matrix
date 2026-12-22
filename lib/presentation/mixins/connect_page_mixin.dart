@@ -61,28 +61,20 @@ mixin ConnectPageMixin {
       AppConfig.homeserver != AppConfig.sampleValue ||
       AppConfig.homeserver.isNotEmpty;
 
-  /// The port the SSO login comes back to on Windows and Linux.
   @visibleForTesting
   static const loopbackRedirectPort = 29173;
 
-  /// On Windows and Linux the login runs in the system browser and comes back
-  /// to a server of the app on the loopback address (RFC 8252). The webview of
-  /// `flutter_web_auth_2` waits for the `twake.chat://` redirect, which
-  /// WebView2 does not hand back: the window stayed open on the homeserver
-  /// callback, and loading that page again failed with `missing_session`.
   static bool get usesLoopbackRedirect =>
-      PlatformInfos.isWindows || PlatformInfos.isLinux;
+      debugUsesLoopbackRedirect ??
+      (PlatformInfos.isWindows || PlatformInfos.isLinux);
+
+  @visibleForTesting
+  static bool? debugUsesLoopbackRedirect;
 
   static String _getRedirectUrlScheme(String redirectUrl) {
     return Uri.parse(redirectUrl).scheme;
   }
 
-  /// The URL the homeserver sends the `loginToken` to, and what
-  /// `flutter_web_auth_2` waits for: its scheme, or the loopback origin.
-  ///
-  /// The loopback server answers the first request it gets, whoever sends it:
-  /// [state] ties the callback to this attempt (RFC 8252, section 8.9). The
-  /// homeserver keeps the query of the redirect URL and adds `loginToken`.
   @visibleForTesting
   static ({String redirectUrl, String callbackUrlScheme}) loginRedirect({
     required bool loopback,
@@ -104,13 +96,10 @@ mixin ConnectPageMixin {
     );
   }
 
-  /// Whether [callbackUrl] carries the [state] of this attempt.
   @visibleForTesting
   static bool callbackHasState(String callbackUrl, String state) =>
       Uri.parse(callbackUrl).queryParameters['state'] == state;
 
-  /// Stops the wait for the system browser: `webAuthenticate` then fails with
-  /// a `CANCELED` [PlatformException], which is not an error.
   static Future<void> cancelWebAuthenticate() =>
       FlutterWebAuth2Platform.instance.clearAllDanglingCalls();
 
@@ -129,6 +118,7 @@ mixin ConnectPageMixin {
   Future<String> authenticateWithWebAuth({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
     // Read before the await: `loginClient` waits for the cleanup retries and
     // the screen may be gone by then.
@@ -138,7 +128,15 @@ mixin ConnectPageMixin {
     if (homeserver.isEmpty) {
       throw StateError('Homeserver is not configured for SSO');
     }
-    return webAuthenticate(homeserver: homeserver, id: id);
+    if (!usesLoopbackRedirect) {
+      return webAuthenticate(homeserver: homeserver, id: id);
+    }
+    onBrowserWait?.call(true);
+    try {
+      return await webAuthenticate(homeserver: homeserver, id: id);
+    } finally {
+      onBrowserWait?.call(false);
+    }
   }
 
   /// Runs the SSO flow of [homeserver] with the identity provider [id] and
@@ -165,7 +163,6 @@ mixin ConnectPageMixin {
       ),
     );
     if (loopback && !callbackHasState(result, state)) {
-      // Not logged with its text: the callback of the browser is in it.
       throw const FormatException(
         'SSO callback without the state of this login',
       );
@@ -185,8 +182,6 @@ mixin ConnectPageMixin {
     );
   }
 
-  /// [onBrowserWait] hears true while the system browser is awaited, the only
-  /// time [cancelWebAuthenticate] can stop the login.
   Future<SsoLoginState> ssoLoginActionMobile({
     required BuildContext context,
     required String id,
@@ -206,13 +201,11 @@ mixin ConnectPageMixin {
         token = tokens.value;
       } else {
         tokens = null;
-        final String result;
-        if (usesLoopbackRedirect) onBrowserWait?.call(true);
-        try {
-          result = await authenticateWithWebAuth(context: context, id: id);
-        } finally {
-          if (usesLoopbackRedirect) onBrowserWait?.call(false);
-        }
+        final result = await authenticateWithWebAuth(
+          context: context,
+          id: id,
+          onBrowserWait: onBrowserWait,
+        );
         if (!context.mounted) return SsoLoginState.error;
         final loginToken = Uri.parse(result).queryParameters['loginToken'];
         if (loginToken == null || loginToken.isEmpty) {

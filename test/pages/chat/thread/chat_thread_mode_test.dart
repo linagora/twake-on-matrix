@@ -17,6 +17,7 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/data/connection/datasources_impl/connection_datasource_impl.provider.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
@@ -34,6 +35,7 @@ import 'package:twake_chat/domain/usecase/room/delete_event_interactor.dart';
 import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
+import 'package:twake_chat/pages/chat/schedule/providers/schedule_message_controller.dart';
 import 'package:twake_chat/pages/chat/chat_pinned_events/pinned_events_controller.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
@@ -49,6 +51,7 @@ import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
+import '../../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../../fake_client.dart';
 import '../../../providers/fake_active_account.dart';
 
@@ -157,22 +160,18 @@ class _Room extends Room {
   Future<void> setTyping(bool isTyping, {int? timeout}) async {}
 
   @override
-  Future<String?> sendTextEvent(
-    String message, {
+  Future<String?> sendEvent(
+    Map<String, dynamic> content, {
+    String type = EventTypes.Message,
     String? txid,
     Event? inReplyTo,
     String? editEventId,
-    bool parseMarkdown = true,
-    bool parseCommands = true,
-    String msgtype = MessageTypes.Text,
     String? threadRootEventId,
     String? threadLastEventId,
-    StringBuffer? commandStdout,
-    bool addMentions = true,
     bool displayPendingEvent = true,
   }) async {
     sent.add((
-      text: message,
+      text: content['body'] as String,
       rootId: threadRootEventId,
       lastEventId: threadLastEventId,
       quotedId: inReplyTo?.eventId,
@@ -295,6 +294,7 @@ void main() {
   late _Client client;
   late _Room room;
   late _ThreadRepository threads;
+  late FakeScheduledMessageSource scheduled;
   late GoRouter router;
 
   setUp(() async {
@@ -306,6 +306,7 @@ void main() {
     room = _Room(client);
     client.rooms.add(room);
     threads = _ThreadRepository();
+    scheduled = FakeScheduledMessageSource();
     getIt
       ..registerSingleton(ResponsiveUtils())
       ..registerSingleton(ChatGetPinnedEventsInteractor())
@@ -357,6 +358,7 @@ void main() {
             GetRecentReactionsUseCase(_NoRecentReactions()),
           ),
           threadUnreadStoreProvider.overrideWith((ref, _) => store),
+          scheduledMessageSourceProvider.overrideWithValue(scheduled),
         ],
         child: provider.Provider<MatrixState>.value(
           value: _FakeMatrixState(client),
@@ -432,6 +434,52 @@ void main() {
       tester.state<ChatController>(find.byType(Chat)).sendMenuActions(),
       isEmpty,
     );
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a thread does not ask the server about scheduling', (
+    tester,
+  ) async {
+    PlatformInfos.isTestingForIOS = true;
+    addTearDown(() => PlatformInfos.isTestingForIOS = false);
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.enterText(find.byType(TextField), 'hello');
+    await tester.pump();
+
+    tester.state<ChatController>(find.byType(Chat)).sendMenuActions();
+    await tester.pump();
+
+    expect(scheduled.supportChecks, 0);
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('a message of the room being scheduled does not hold the '
+      'Send button of a thread', (tester) async {
+    room.rootLoad.complete(_event(room, _rootId, 0, inThread: false));
+    threads.page = () async => [_event(room, _r1, 1)];
+    scheduled.scheduleGate = Completer<void>();
+    await openThread(tester);
+    await tester.pump(const Duration(seconds: 1));
+    final scheduling =
+        ProviderScope.containerOf(tester.element(find.byType(Chat))).read(
+          scheduleMessageControllerProvider(
+            accountId: client.clientName,
+            roomId: _roomId,
+          ).notifier,
+        );
+
+    final answer = scheduling.schedule(text: 'hello', sendAt: DateTime(2030));
+    await tester.pump();
+
+    expect(
+      tester.state<ChatController>(find.byType(Chat)).schedulingNotifier.value,
+      isFalse,
+    );
+    scheduled.scheduleGate!.complete();
+    await answer;
     await leaveTheApp(tester);
   });
 

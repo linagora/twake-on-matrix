@@ -29,7 +29,6 @@ import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../providers/fake_login_sessions.dart';
 
-/// A homeserver that offers one identity provider and no registration.
 class _FakeClient extends Fake implements Client {
   @override
   Uri? homeserver = Uri.parse('https://matrix.example.com');
@@ -70,8 +69,6 @@ final _loginTypes = <String, dynamic>{
   ],
 };
 
-/// The summary the check of the homeserver finds. [withDrive] adds what lets
-/// the login sign in once, with the Drive of the homeserver.
 HomeserverSummary _summary({required bool withDrive}) => HomeserverSummary(
   discoveryInformation: DiscoveryInformation.fromJson({
     'm.homeserver': {'base_url': 'https://matrix.example.com/'},
@@ -93,16 +90,19 @@ class _Sessions extends FakeLoginSessions {
 
   final HomeserverSummary summary;
 
-  /// The login with the token runs until the test lets it end.
   final loginRuns = Completer<void>();
   var loginStarted = false;
+  var checks = 0;
 
   @override
   Future<HomeserverSummary> checkHomeserver(
     Client client,
     Uri homeserver, {
     Duration? timeout,
-  }) async => homeserverSummary = summary;
+  }) async {
+    checks++;
+    return homeserverSummary = summary;
+  }
 
   @override
   Future<T> trackLogin<T>(
@@ -116,7 +116,6 @@ class _Sessions extends FakeLoginSessions {
   }
 }
 
-/// What the progress dialog of the token login listens to.
 class _FakeMatrixState extends Fake implements MatrixState {
   @override
   final onClientLoginStateChanged =
@@ -127,7 +126,6 @@ class _FakeMatrixState extends Fake implements MatrixState {
       '_FakeMatrixState';
 }
 
-/// The sign-in with the Drive SSO: it does not use the system browser.
 class _DriveSso implements TwakeSsoSource {
   final signInResult = Completer<DriveIdToken>();
   var asked = false;
@@ -143,8 +141,6 @@ class _DriveSso implements TwakeSsoSource {
       throw StateError('no refresh in a login');
 }
 
-/// The system browser: the login waits until the test answers or the user
-/// cancels.
 class _FakeBrowser extends FlutterWebAuth2Platform {
   final waits = <Completer<String>>[];
   final urls = <String>[];
@@ -166,8 +162,6 @@ class _FakeBrowser extends FlutterWebAuth2Platform {
     return wait.future;
   }
 
-  /// The browser comes back to the app with a login token, as the
-  /// homeserver sends it to the redirect URL of the login.
   void comeBack({int wait = 0}) {
     final redirect = Uri.parse(
       Uri.parse(urls[wait]).queryParameters['redirectUrl']!,
@@ -181,7 +175,6 @@ class _FakeBrowser extends FlutterWebAuth2Platform {
     );
   }
 
-  /// What the plugin does: every waiting call fails with `CANCELED`.
   @override
   Future<void> clearAllDanglingCalls() async {
     cancels++;
@@ -191,7 +184,6 @@ class _FakeBrowser extends FlutterWebAuth2Platform {
   }
 }
 
-/// Cancelling the wait for the browser only exists on Windows and Linux.
 final bool _noBrowserWait = !ConnectPageMixin.usesLoopbackRedirect;
 
 late _FakeBrowser _browser;
@@ -239,7 +231,6 @@ Finder loginButton() => find.byType(ElevatedButton);
 Finder buttonSaying(String text) =>
     find.descendant(of: loginButton(), matching: find.text(text));
 
-/// Pumps until [done], letting real time pass for the real storage.
 Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
   for (var i = 0; i < 200 && !done(); i++) {
     await tester.pump();
@@ -250,8 +241,6 @@ Future<void> pumpUntil(WidgetTester tester, bool Function() done) async {
   await tester.pump();
 }
 
-/// Taps the login button, then lets the check of the homeserver (real
-/// storage) run until the login reaches the system browser.
 Future<void> startLogin(WidgetTester tester) async {
   final waitsBefore = _browser.waits.length;
   final attemptsBefore = _browser.attempts;
@@ -381,7 +370,6 @@ void _cancelTests() {
       expect(buttonSaying(l10n.cancel), findsNothing);
       expect(buttonSaying(l10n.continueProcess), findsOneWidget);
 
-      // The button logs in again instead of cancelling a wait that is over.
       _browser.throwOnOpen = null;
       await startLogin(tester);
 
@@ -389,6 +377,50 @@ void _cancelTests() {
       expect(_browser.waits, hasLength(1));
     },
   );
+}
+
+void _submittedAgainTests() {
+  Future<void> submitTwiceThenLetTheClientCome(WidgetTester tester) async {
+    await tester.tap(loginButton());
+    await tester.pump();
+    await tester.tap(loginButton());
+    await tester.pump();
+    await tester.tap(find.byType(TextField));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    clientRequest.complete(_FakeClient());
+    await pumpUntil(tester, () => _browser.attempts > 0);
+    await tester.pump();
+  }
+
+  testWidgets('a second submission while the first one loads does nothing: '
+      'one check of the homeserver, one browser authentication', (
+    tester,
+  ) async {
+    clientRequest = Completer<Client>();
+    await pumpPicker(tester);
+
+    await submitTwiceThenLetTheClientCome(tester);
+
+    expect(_sessions.checks, 1);
+    expect(_browser.attempts, 1);
+  });
+
+  testWidgets('the end of the first run does not clear the Cancel of a '
+      'second one: the user can submit again once the first failed', (
+    tester,
+  ) async {
+    _browser.throwOnOpen = StateError('no way to open the browser');
+    await pumpPicker(tester);
+    await startLogin(tester);
+    expect(_sessions.checks, 1);
+
+    _browser.throwOnOpen = null;
+    await startLogin(tester);
+
+    expect(_sessions.checks, 2);
+    expect(_browser.waits, hasLength(1));
+  });
 }
 
 void main() {
@@ -410,4 +442,5 @@ void main() {
   _waitForTheBrowserTests();
   _afterTheBrowserTests();
   _cancelTests();
+  _submittedAgainTests();
 }

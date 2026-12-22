@@ -13,8 +13,13 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
+import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
+import 'package:twake_chat/pages/call/call_controller.dart';
+import 'package:twake_chat/pages/call/call_state.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/data/repository/tom_configurations_repository_impl.provider.dart';
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
+import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/tom_configurations.dart';
 import 'package:twake_chat/domain/model/tom_server_information.dart';
@@ -27,6 +32,9 @@ import 'package:twake_chat/providers/report_failure_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
+
+import '../../../domain/call/fake_call_repository.dart';
+import '../../call/call_controller_test.dart' show summaryWithFoci;
 
 /// A client with no user: the profile lookup is skipped, only the backup check
 /// runs. Without [accountDataLoading] encryption is off and the check ends
@@ -217,10 +225,8 @@ class _LogoutFlow {
   /// The failures the logout reported.
   final failures = <Object>[];
 
-  /// What the logout threw outside the flow. The router removes the loading
-  /// dialog with Settings, and `future_loading_dialog` then reads its own
-  /// unmounted context: a separate defect of the same race, kept here so it
-  /// does not decide the specs of the SSO sign-out.
+  /// What the logout threw outside the flow: the router removes the loading
+  /// dialog with Settings before the logout settles.
   final uncaught = <Object>[];
 
   Future<void> logOut({
@@ -229,6 +235,8 @@ class _LogoutFlow {
     bool readFails = false,
     bool leaveWhileReading = false,
     bool dropActiveClientBeforeDialog = false,
+    FakeCallRepository? callRepository,
+    Duration logoutFor = const Duration(seconds: 2),
   }) async {
     final configurations = ToMConfigurations(
       tomServerInformation: ToMServerInformation(),
@@ -288,7 +296,10 @@ class _LogoutFlow {
       ],
     );
     addTearDown(router.dispose);
-    final client = _LastAccountClient(() => router.go('/home/twakeWelcome'));
+    final client = _LastAccountClient(() {
+      callRepository?.calls.add('client logout');
+      router.go('/home/twakeWelcome');
+    });
     active = client;
     final readGate = leaveWhileReading ? Completer<void>() : null;
 
@@ -304,6 +315,8 @@ class _LogoutFlow {
           reportFailureProvider.overrideWithValue(
             (error, _, _) => failures.add(error),
           ),
+          if (callRepository != null)
+            callRepositoryProvider.overrideWithValue(callRepository),
           tomConfigurationsRepositoryProvider.overrideWithValue(
             _FakeToMConfigurationsRepository(
               {'@a:x': configurations},
@@ -332,6 +345,23 @@ class _LogoutFlow {
       tester.element(find.byType(Settings)),
     );
     final l10n = L10n.of(tester.element(find.byType(Settings)))!;
+    if (callRepository != null) {
+      container
+          .read(loginHomeserverSummaryProvider.notifier)
+          .set(
+            summaryWithFoci([
+              {
+                'type': 'livekit',
+                'livekit_service_url': 'https://rtc.test/',
+                'livekit_base_url': 'https://meet.test',
+              },
+            ]),
+          );
+      await container
+          .read(callControllerProvider.notifier)
+          .join('!room', isVideo: false);
+      expect(container.read(callControllerProvider), isA<CallConnected>());
+    }
     // The logout is an `async void` started by the tap, and the loading
     // dialog starts its own work while a frame builds: their errors reach
     // the zone of the taps and pumps below.
@@ -352,7 +382,7 @@ class _LogoutFlow {
         expect(find.byType(Settings), findsNothing);
         readGate.complete();
       }
-      for (var i = 0; i < 10; i++) {
+      for (var i = 0; i < logoutFor.inMilliseconds ~/ 200; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
     }, (error, _) => uncaught.add(error));
@@ -476,6 +506,7 @@ void main() {
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, ['$authUrl?logout=1']);
       expect(flow.failures, isEmpty);
+      expect(flow.uncaught, isEmpty);
     });
 
     testWidgets('a login without SSO opens no browser', (tester) async {
@@ -528,6 +559,52 @@ void main() {
 
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, isEmpty);
+    });
+  });
+
+  group('logout from Settings during a call', () {
+    testWidgets('leaves the call before the session is closed', (tester) async {
+      final repository = FakeCallRepository();
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(callRepository: repository);
+
+      expect(
+        repository.calls,
+        containsAllInOrder(['disconnect', 'leave !room', 'client logout']),
+      );
+    });
+
+    testWidgets('waits for a leave that is slow, not for one that never '
+        'answers', (tester) async {
+      final repository = FakeCallRepository();
+      final flow = _LogoutFlow(tester);
+      repository.leaveGate = Completer<void>();
+
+      await flow.logOut(
+        callRepository: repository,
+        logoutFor: const Duration(seconds: 5),
+      );
+      expect(repository.calls, isNot(contains('client logout')));
+
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pump(const Duration(seconds: 1));
+      expect(repository.calls, contains('client logout'));
+      expect(find.text('welcome'), findsOneWidget);
+    });
+
+    testWidgets('logs out when the leave fails', (tester) async {
+      final repository = FakeCallRepository()
+        ..leaveError = const CallConnectionFailedException();
+      final flow = _LogoutFlow(tester);
+
+      await flow.logOut(callRepository: repository);
+
+      expect(
+        repository.calls,
+        containsAllInOrder(['leave !room', 'client logout']),
+      );
+      expect(find.text('welcome'), findsOneWidget);
     });
   });
 }

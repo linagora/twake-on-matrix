@@ -35,14 +35,7 @@ void main() {
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    _client = _ThreadClient();
-    when(_client.clientName).thenReturn('account-a');
-    when(_client.userID).thenReturn(_me);
-    // Event.receipts of the SDK looks the user up in the database.
-    when(_client.database).thenReturn(MockDatabase());
-    when(
-      _client.roomPreviewLastEvents,
-    ).thenReturn({EventTypes.Message, EventTypes.Encrypted});
+    _client = _newClient();
   });
 
   group(
@@ -86,6 +79,17 @@ const _bob = '@bob:example.com';
 const _rootId = r'$root';
 
 late _ThreadClient _client;
+
+_ThreadClient _newClient() {
+  final client = _ThreadClient();
+  when(client.clientName).thenReturn('account-a');
+  when(client.userID).thenReturn(_me);
+  when(client.database).thenReturn(MockDatabase());
+  when(
+    client.roomPreviewLastEvents,
+  ).thenReturn({EventTypes.Message, EventTypes.Encrypted});
+  return client;
+}
 
 DateTime _at(int minute) => DateTime.utc(2026, 11, 6, 10, minute);
 
@@ -172,6 +176,15 @@ Event _message(
   type: type,
   content: {'msgtype': 'm.text', 'body': 'hello', 'm.relates_to': ?relatesTo},
   eventId: eventId,
+  senderId: sender,
+  originServerTs: _at(5),
+  room: room,
+);
+
+Event _notification(Room room, String kind, {String sender = _bob}) => Event(
+  type: RtcNotificationContent.eventType,
+  content: {'notification_type': kind, 'm.mentions': {}},
+  eventId: r'$last',
   senderId: sender,
   originServerTs: _at(5),
   room: room,
@@ -379,6 +392,80 @@ void _sdkRulesTests() {
       lastEvent: (room) => _message(room, type: EventTypes.RoomMember),
     );
 
+    expect(room.hasNewMessagesWithThreads, isFalse);
+  });
+
+  void previewCalls() => when(
+    _client.roomPreviewLastEvents,
+  ).thenReturn({EventTypes.Message, RtcNotificationContent.eventType});
+
+  test('a ring as last event is not a new message, a call started is', () {
+    previewCalls();
+    final ringing = _roomWith(
+      receipts: stale(),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+    final started = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'notification'),
+    );
+
+    expect(ringing.hasNewMessagesWithThreads, isFalse);
+    expect(started.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an unread message before a ring keeps the room unread', () {
+    previewCalls();
+    final room = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+    _mainMessageAt(room, 3);
+
+    expect(room.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an unread message before a ring keeps the room unread after a '
+      'restart', () async {
+    previewCalls();
+    final before = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+    _mainMessageAt(before, 3);
+    await pumpEventQueue();
+
+    _client = _newClient();
+    previewCalls();
+    await _client.threadUnread.restore();
+    final after = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+
+    expect(after.hasNewMessagesWithThreads, isTrue);
+  });
+
+  test('an own ring after an unread message is not a new message', () {
+    previewCalls();
+    final room = _roomWith(
+      receipts: _staleAnd(_readBefore),
+      lastEvent: (room) => _notification(room, 'ring', sender: _me),
+    );
+    _mainMessageAt(room, 3);
+
+    expect(room.hasNewMessagesWithThreads, isFalse);
+  });
+
+  test('with threads off, a ring of a read room is no new message', () {
+    previewCalls();
+    AppConfig.threadsEnabled = false;
+    final room = _roomWith(
+      receipts: stale(),
+      lastEvent: (room) => _notification(room, 'ring'),
+    );
+
+    expect(room.hasNewMessages, isTrue);
     expect(room.hasNewMessagesWithThreads, isFalse);
   });
 

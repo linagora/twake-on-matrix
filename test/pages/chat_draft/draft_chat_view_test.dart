@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_impl.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
@@ -65,16 +67,28 @@ class _FakeRoom extends Fake implements Room {
   @override
   String get name => 'room';
 
+  @override
+  final Client client = _EchoClient();
+
   final sentTexts = <String>[];
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
-    if (invocation.memberName != #sendTextEvent) {
+    if (invocation.memberName != #sendEvent) {
       return super.noSuchMethod(invocation);
     }
-    sentTexts.add(invocation.positionalArguments.first as String);
+    final content = invocation.positionalArguments.first as Map;
+    sentTexts.add(content['body'] as String);
     return Future<String?>.value('event');
   }
+}
+
+class _EchoClient extends Fake implements Client {
+  @override
+  final onTimelineEvent = CachedStreamController<Event>();
+
+  @override
+  String? get userID => '@me:example.org';
 }
 
 class _FakeClient extends Fake implements Client {

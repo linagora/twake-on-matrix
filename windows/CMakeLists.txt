@@ -4,7 +4,12 @@ project(twake_chat LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "twake_chat")
+set(BINARY_NAME "Twake Chat")
+# The Flutter tool reads the first quoted BINARY_NAME above to find the
+# executable. CMake target names cannot hold a space: the target gets a plain
+# name and its output file the name above.
+set(BINARY_OUTPUT_NAME "${BINARY_NAME}")
+set(BINARY_NAME twake_chat)
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -109,7 +114,8 @@ if(PLUGIN_BUNDLED_LIBRARIES)
     COMPONENT Runtime)
 endif()
 
-# Copy the native assets provided by the build.dart from all packages.
+# Copy the native assets of the packages' build hooks (sqlcipher.dll from
+# sqlite3, webcrypto.dll): without them the app cannot open its database.
 set(NATIVE_ASSETS_DIR "${PROJECT_BUILD_DIR}native_assets/windows/")
 install(DIRECTORY "${NATIVE_ASSETS_DIR}"
    DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"

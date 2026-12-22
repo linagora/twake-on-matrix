@@ -49,7 +49,7 @@ One row per `--write`, so the trend stays visible.
 |---|---|---|
 | contacts_invitation | Controller, still on legacy interactors | #3233 |
 | bootstrap, verify_device | Controllers; `twakeSupported` read from Riverpod, `showToMBootstrap` still on `MatrixState` | #3292 |
-| device_settings | Fetching the devices on a use case + native providers + controller, GetIt and `app_state` removed; rename, delete and device keys still call the `Client` from the controller and the screen | #3389 |
+| device_settings | Fetching, renaming and removing devices on `Future` use cases + native providers + controller (the interactive auth of a removal runs in the datasource), GetIt and `app_state` removed. Device keys and verification still read the `Client` from the controller and the screen: no Patrol scenario covers them | #3389, #4139 |
 | contacts | In review | #3459 |
 | reactions | Use cases + native providers, GetIt removed | #3527 |
 | recovery | Fetching ToM recovery words on a use case (login path covered by unit tests and a manual iOS check, no Patrol scenario with ToM); save/delete wait for their Patrol scenarios; key cache, SSSS unlock and self-verification still on interactors | #3530 |

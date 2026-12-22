@@ -11,7 +11,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../providers/fake_login_sessions.dart';
 
-/// The tests run on a desktop host: what they check is the desktop layout.
 void main() {
   final sessions = FakeLoginSessions();
 

@@ -11,10 +11,12 @@ extension PersonPresenceExtension on PersonPresence {
     PresenceStatus.online => LinagoraPresence.online,
     PresenceStatus.away => LinagoraPresence.away,
     PresenceStatus.offline => LinagoraPresence.offline,
+    PresenceStatus.doNotDisturb => LinagoraPresence.doNotDisturb,
   };
 
   String localizedPresence(L10n l10n) {
     if (status == PresenceStatus.online) return l10n.online;
+    if (status == PresenceStatus.doNotDisturb) return l10n.doNotDisturb;
     final lastActiveAt = this.lastActiveAt;
     if (lastActiveAt == null) return l10n.offline;
     final elapsed = DateTime.now().difference(lastActiveAt);

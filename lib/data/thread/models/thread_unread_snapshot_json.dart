@@ -26,6 +26,10 @@ ThreadUnreadSnapshot threadUnreadSnapshotFromJson(Map<String, Object?> json) =>
         for (final room in (json['replies'] as Map? ?? const {}).entries)
           room.key as String: (room.value as List).cast<String>().toSet(),
       },
+      newestMain: {
+        for (final room in (json['newestMain'] as Map? ?? const {}).entries)
+          room.key as String: room.value as int,
+      },
     );
 
 extension ThreadUnreadSnapshotJson on ThreadUnreadSnapshot {
@@ -45,5 +49,6 @@ extension ThreadUnreadSnapshotJson on ThreadUnreadSnapshot {
       for (final room in replies.entries)
         if (room.value.isNotEmpty) room.key: room.value.toList(),
     },
+    if (newestMain.isNotEmpty) 'newestMain': newestMain,
   };
 }

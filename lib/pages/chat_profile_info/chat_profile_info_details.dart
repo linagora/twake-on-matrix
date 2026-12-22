@@ -13,6 +13,7 @@ import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mob
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/profile_status_message.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -62,6 +63,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
       padding: ChatProfileInfoStyle.mainPadding,
       child: Column(
         children: [
+          if (matrixId case final userId?) ProfileStatusMessage(userId: userId),
           Container(
             padding: ChatProfileInfoStyle.copiableContainerPadding,
             margin: ChatProfileInfoStyle.copiableContainerMargin,
