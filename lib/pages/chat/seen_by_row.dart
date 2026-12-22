@@ -45,7 +45,6 @@ class SeenByRow extends StatelessWidget {
     List<User> seenByUsers, {
     EventStatus? eventStatus,
   }) {
-    // Over media the ticks stay white in both modes.
     final Color secondaryColor = timelineOverlayMessage
         ? Colors.white
         : colorScheme.onSurfaceVariant;

@@ -33,10 +33,12 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
   final AbsAppAdaptiveScaffoldBodyArgs? adaptiveScaffoldBodyArgs;
   final ValueNotifier<Profile?> currentProfile;
   final ValueNotifier<String?> activeRoomIdNotifier;
+  final ScrollController chatListScrollController;
 
   const AppAdaptiveScaffoldBodyView({
     super.key,
     required this.activeRoomIdNotifier,
+    required this.chatListScrollController,
     required this.pageController,
     required this.activeNavigationBarNotifier,
     required this.onDestinationSelected,
@@ -122,6 +124,8 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
                               builder: (context) {
                                 return _ColumnPageView(
                                   activeRoomIdNotifier: activeRoomIdNotifier,
+                                  chatListScrollController:
+                                      chatListScrollController,
                                   activeNavigationBarNotifier:
                                       activeNavigationBarNotifier,
                                   pageController: pageController,
@@ -151,6 +155,7 @@ class AppAdaptiveScaffoldBodyView extends StatelessWidget {
                   Expanded(
                     child: _ColumnPageView(
                       activeRoomIdNotifier: activeRoomIdNotifier,
+                      chatListScrollController: chatListScrollController,
                       activeNavigationBarNotifier: activeNavigationBarNotifier,
                       pageController: pageController,
                       onDestinationSelected: onDestinationSelected,
@@ -187,6 +192,7 @@ class _ColumnPageView extends ConsumerWidget {
   final OnDestinationSelected onDestinationSelected;
   final OnClientSelectedSetting onClientSelected;
   final ValueNotifier<String?> activeRoomIdNotifier;
+  final ScrollController chatListScrollController;
   final VoidCallback onOpenSettings;
   final ValueNotifier<bool>? searchOpen;
   final TextEditingController? searchQuery;
@@ -195,6 +201,7 @@ class _ColumnPageView extends ConsumerWidget {
   const _ColumnPageView({
     required this.activeNavigationBarNotifier,
     required this.activeRoomIdNotifier,
+    required this.chatListScrollController,
     required this.pageController,
     required this.onDestinationSelected,
     required this.onClientSelected,
@@ -228,6 +235,7 @@ class _ColumnPageView extends ConsumerWidget {
             ),
           ),
           activeRoomIdNotifier: activeRoomIdNotifier,
+          scrollController: chatListScrollController,
           onOpenSettings: onOpenSettings,
           adaptiveScaffoldBodyArgs: adaptiveScaffoldBodyArgs,
           searchOpen: searchOpen,

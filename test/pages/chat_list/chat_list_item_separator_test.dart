@@ -277,7 +277,7 @@ void _spaceRowSeparator() {
 }
 
 void _addRowSeparator() {
-  testWidgets('starts at the left edge of « Add a room » and stops where '
+  testWidgets('starts at the left edge of « Create in space » and stops where '
       'the line of the room above stops', (tester) async {
     await _pumpRows(tester, [
       ChatListItem(_chat('General'), depth: 1),
@@ -289,7 +289,7 @@ void _addRowSeparator() {
     expect(lines, hasLength(2));
     final room = lines.first;
     final add = lines.last;
-    expect(add.left, _titleLeft(tester, 'Add a room'));
+    expect(add.left, _titleLeft(tester, 'Create in space'));
     expect(add.right, room.right);
     expect(add.bottom, tester.getRect(find.byType(AddToSpaceRow)).bottom);
   });

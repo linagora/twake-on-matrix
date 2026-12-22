@@ -9,7 +9,6 @@ class MentionedUser extends StatelessWidget {
   final TextStyle? textStyle;
   final int? maxLines;
 
-  /// A mention of the reader or `@room`: orange instead of blue.
   final bool own;
 
   const MentionedUser({

@@ -100,17 +100,17 @@ void main() {
 
   tearDown(() => draft.dispose());
 
-  Future<void> pumpView(WidgetTester tester) async {
+  Future<void> pumpView(WidgetTester tester, {bool encrypted = false}) async {
     when(
       repository.watchRoomAccess(roomId),
     ).thenAnswer((_) => Stream.value(invite));
+    final groupInfoRepository = MockGroupInfoRepository();
+    when(groupInfoRepository.isEncrypted(roomId)).thenReturn(encrypted);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
         roomAccessRepositoryProvider.overrideWithValue(repository),
-        groupInfoRepositoryProvider.overrideWithValue(
-          MockGroupInfoRepository(),
-        ),
+        groupInfoRepositoryProvider.overrideWithValue(groupInfoRepository),
         driveConfigProvider.overrideWithValue(
           const DriveConfig(ssoUrl: '', ssoClientId: ''),
         ),
@@ -168,6 +168,38 @@ void main() {
     expect(encryptionSwitch(tester).onChanged, isNull);
     expect(find.text("A public room can't be encrypted."), findsOneWidget);
     expect(find.byIcon(Icons.done), findsOneWidget);
+  });
+
+  testWidgets('build_privateUnencryptedRoom_saysEncryptionIsOff', (
+    tester,
+  ) async {
+    await pumpView(tester);
+    expect(find.text('Encryption is not enabled'), findsOneWidget);
+    expect(find.text('Your data is encrypted for security'), findsNothing);
+  });
+
+  testWidgets('build_encryptedRoom_saysDataIsEncrypted', (tester) async {
+    when(room.encrypted).thenReturn(true);
+    await pumpView(tester, encrypted: true);
+    expect(find.text('Your data is encrypted for security'), findsOneWidget);
+    expect(find.text('Encryption is not enabled'), findsNothing);
+  });
+
+  testWidgets('build_encryptedPublicRoom_saysDataIsEncrypted', (tester) async {
+    when(room.encrypted).thenReturn(true);
+    when(room.joinRules).thenReturn(JoinRules.public);
+    await pumpView(tester, encrypted: true);
+    expect(find.text('Your data is encrypted for security'), findsOneWidget);
+    expect(find.text("A public room can't be encrypted."), findsNothing);
+  });
+
+  testWidgets('build_publicUnencryptedRoom_saysPublicRoomCantBeEncrypted', (
+    tester,
+  ) async {
+    when(room.joinRules).thenReturn(JoinRules.public);
+    await pumpView(tester);
+    expect(find.text("A public room can't be encrypted."), findsOneWidget);
+    expect(find.text('Encryption is not enabled'), findsNothing);
   });
 
   testWidgets('build_worldReadableRoom_greysEncryption', (tester) async {

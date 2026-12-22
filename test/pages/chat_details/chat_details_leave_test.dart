@@ -131,10 +131,7 @@ void main() {
     await tapLeaveInMoreMenu(tester);
 
     // Assert
-    expect(
-      find.text('Are you sure you want to leave this chat?'),
-      findsOneWidget,
-    );
+    expect(find.text('Leave this chat?'), findsOneWidget);
     verifyNever(room.leave());
   });
 

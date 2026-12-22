@@ -11,8 +11,6 @@ class PollStyle {
 
   static const _idleBorderAlpha = 0.4;
 
-  /// The roles of the theme, as PollCard.tsx: the option I chose is tinted with
-  /// the primary colour, the others stay on paper.
   PollStyle._of(ColorScheme colors)
     : this._(
         rows: (

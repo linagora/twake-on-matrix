@@ -9,8 +9,6 @@ class ThemeBuilder extends StatefulWidget {
 
   final String themeModeSettingsKey;
 
-  /// The stored mode, read before `runApp`: the first frame uses it instead of
-  /// the system mode.
   final ThemeMode? initialThemeMode;
 
   static const defaultThemeModeSettingsKey = 'theme_mode';
@@ -22,7 +20,6 @@ class ThemeBuilder extends StatefulWidget {
     super.key,
   });
 
-  /// The mode stored in [preferences], or null when none is stored.
   static ThemeMode? storedThemeMode(
     SharedPreferences preferences, [
     String key = defaultThemeModeSettingsKey,
@@ -44,7 +41,6 @@ class ThemeController extends State<ThemeBuilder> {
   static ThemeController of(BuildContext context) =>
       Provider.of<ThemeController>(context, listen: false);
 
-  /// The mode of the app, rebuilding [context] when it changes.
   static ThemeMode watchMode(BuildContext context) =>
       context
           .dependOnInheritedWidgetOfExactType<_ThemeModeScope>()
@@ -60,7 +56,6 @@ class ThemeController extends State<ThemeBuilder> {
       widget.themeModeSettingsKey,
     );
 
-    // Nothing stored: keep the initial mode instead of falling back to system.
     setState(() => _themeMode = stored ?? _themeMode);
   }
 

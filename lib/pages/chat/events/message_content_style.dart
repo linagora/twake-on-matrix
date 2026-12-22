@@ -74,7 +74,6 @@ class MessageContentStyle {
     Radius.circular(12.0),
   );
 
-  /// Icons and spinners over a photo or a video: white in both modes.
   static const onMediaColor = Colors.white;
 
   static const EdgeInsets endOfBubbleWidgetPadding = EdgeInsets.symmetric(

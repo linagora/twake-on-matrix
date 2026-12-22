@@ -26,25 +26,20 @@ abstract class TwakeThemes {
   static const Duration animationDuration = Duration(milliseconds: 250);
   static const Curve animationCurve = Curves.easeInOut;
 
-  /// Page background of the app: `background.default` of Twake UI.
   static Color backgroundColor(BuildContext context) =>
       TwakeUiColors.of(context).background.defaultColor;
 
-  /// Title of a list row: semibold body, text colour of the theme.
   static TextStyle listItemTitleStyle(BuildContext context) =>
       (Theme.of(context).extension<LinagoraTextThemeExtension>() ??
               LinagoraTextThemeExtension.material())
           .bodyMedium2
           .copyWith(color: Theme.of(context).colorScheme.onSurface);
 
-  /// Subtitle of a list row: body, secondary text colour of the theme.
   static TextStyle listItemSubtitleStyle(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium!.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
 
-  /// Name and block colours of a mention pill (`mentionPill.ts` in Twake Space
-  /// Chat): blue, or orange for a mention of the reader and `@room`.
   static ({Color name, Color block}) mentionPillColors(
     BuildContext context, {
     required bool own,
@@ -63,7 +58,6 @@ abstract class TwakeThemes {
     return (name: name, block: main.withValues(alpha: 0.12));
   }
 
-  /// The two themes handed to the `MaterialApp`.
   static ({ThemeData light, ThemeData dark}) buildThemes(
     BuildContext context,
   ) => (
@@ -71,18 +65,11 @@ abstract class TwakeThemes {
     dark: buildTheme(context, Brightness.dark),
   );
 
-  /// Text of inline code: `warning.main` is 1.7 to 2.1:1 on a bubble in light
-  /// mode, so light mode uses a darker orange (6.2:1 on a received bubble, 5.0:1
-  /// on an own one). Twake Space Chat (`MessageBubble.tsx`) keeps `warning.main`.
   static Color inlineCodeTextColor(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
       ? const Color(0xFF8A4B00)
       : TwakeUiColors.of(context).warning.main;
 
-  /// Syntax colours of code blocks. Token colours must stay at 4.5:1 or more on
-  /// both bubbles (checked by html_message_code_theme_test); monokai and github
-  /// failed. The dark block is darker than the bubble because no bundled theme
-  /// reads on the grey dark bubble.
   static Map<String, TextStyle> codeBlockTheme(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
       ? brownPaperTheme
@@ -93,9 +80,6 @@ abstract class TwakeThemes {
       ? TwakeUiColors.of(context).text.primary.withValues(alpha: 0.06)
       : TwakeUiColors.dark.background.defaultColor;
 
-  // Opaque mixes of a token over paper, as `color-mix(in srgb, X n%, paper)`
-  // in Twake Space Chat. `n` is the share of the token; the highest surface is
-  // the hover state layer over paper.
   static Color _mix(Color token, double percent, Color paper) =>
       Color.alphaBlend(token.withValues(alpha: percent / 100), paper);
 

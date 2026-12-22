@@ -307,8 +307,6 @@ class _MiniText extends StatelessWidget {
   }
 }
 
-/// A swatch of the app in [mode]: the light and the dark halves for the
-/// system. Drawn with the fixed tokens of each mode, whatever the theme.
 class _MiniTheme extends StatelessWidget {
   const _MiniTheme({required this.mode});
 

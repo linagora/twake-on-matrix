@@ -255,16 +255,18 @@ class ChatDetailsEditView extends ConsumerWidget {
                           ),
                         ),
                         title: Text(
-                          L10n.of(context)!.encryption,
+                          l10n.encryption,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 color: Theme.of(context).colorScheme.onSurface,
                               ),
                         ),
                         subtitle: Text(
-                          isPublic && !isRoomEnabledEncryption
+                          isRoomEnabledEncryption
+                              ? l10n.yourDataIsEncryptedForSecurity
+                              : isPublic
                               ? l10n.encryptionUnavailableInPublicRoom
-                              : l10n.yourDataIsEncryptedForSecurity,
+                              : l10n.encryptionNotEnabled,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
                                 color: Theme.of(

@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 class TwakeLoadingIndicator extends StatefulWidget {
   final bool showIndicator;
 
-  /// Null takes the theme primary.
   final Color? flashingCircleDarkColor;
 
-  /// Null takes the theme primary container.
   final Color? flashingCircleBrightColor;
 
   const TwakeLoadingIndicator({

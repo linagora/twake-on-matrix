@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_bar
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 import 'package:twake_chat/pages/search/search.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
@@ -110,6 +111,7 @@ class ChatListHeader extends StatelessWidget {
 
 class _OpeningSearchBar extends StatelessWidget {
   const _OpeningSearchBar({
+    super.key,
     required this.onTap,
     this.browsePublicGroups = true,
   });
@@ -149,14 +151,12 @@ class _CollapsingSearchField extends StatelessWidget {
     return ClipRect(
       child: OverflowBox(
         alignment: Alignment.bottomCenter,
-        minHeight: ChatListHeaderStyle.collapsingSearchExtent,
-        maxHeight: ChatListHeaderStyle.collapsingSearchExtent,
-        child: Padding(
-          padding: ChatListHeaderStyle.searchInputPadding,
-          child: SizedBox(
+        minHeight: HeaderSearchBarSlot.extent,
+        maxHeight: HeaderSearchBarSlot.extent,
+        child: HeaderSearchBarSlot(
+          child: _OpeningSearchBar(
             key: NavigationKeys.collapsingSearchField.key,
-            height: ChatListHeaderStyle.collapsingSearchFieldHeight,
-            child: _OpeningSearchBar(onTap: onTap),
+            onTap: onTap,
           ),
         ),
       ),

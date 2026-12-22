@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 /// A question of the personalization flow, in the order it is asked. [id] is
-/// what the device stores once the step is seen: never change it.
 enum PersonalizeStep {
   theme('theme'),
   density('density'),

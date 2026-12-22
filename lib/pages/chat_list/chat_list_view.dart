@@ -4,7 +4,7 @@ import 'package:twake_chat/pages/chat_list/chat_list_body_view.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_bottom_navigator.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_bottom_navigator_style.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_header.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
+import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_bar.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
@@ -66,8 +66,7 @@ class _ChatListViewState extends State<ChatListView> {
       _ => null,
     };
     if (metrics != null && metrics.axis == Axis.vertical) {
-      _scrolled.value =
-          metrics.pixels >= ChatListHeaderStyle.collapsingSearchExtent;
+      _scrolled.value = metrics.pixels >= HeaderSearchBarSlot.extent;
     }
     return false;
   }
@@ -134,7 +133,7 @@ class _ChatListViewState extends State<ChatListView> {
                       headerHeight:
                           headerSize.height + MediaQuery.paddingOf(context).top,
                       searchFieldExtent: searchField
-                          ? ChatListHeaderStyle.collapsingSearchExtent
+                          ? HeaderSearchBarSlot.extent
                           : 0,
                     );
                     if (!searchField) return body;

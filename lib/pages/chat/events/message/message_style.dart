@@ -24,7 +24,6 @@ class MessageStyle {
 
   static const double buttonHeight = 66;
 
-  // 0 1px 1px black at 10 % in both modes, as MessageBubble.tsx.
   static List<BoxShadow> boxShadow(BuildContext context) => [
     BoxShadow(
       color: Theme.of(context).colorScheme.shadow.withValues(alpha: 0.1),
@@ -33,7 +32,6 @@ class MessageStyle {
     ),
   ];
 
-  /// Own bubble, then paper (MessageBubble.tsx).
   static Color bubbleColor(BuildContext context, bool isOwnMessage) {
     final colorScheme = Theme.of(context).colorScheme;
     return isOwnMessage

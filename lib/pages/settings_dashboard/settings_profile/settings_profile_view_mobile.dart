@@ -266,7 +266,6 @@ class _SettingsProfileViewMobileState extends State<SettingsProfileViewMobile> {
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     color: ColorTween(
                       begin: colorScheme.onSurface,
-                      // Over the avatar, under the scrim: white in both modes.
                       end: Colors.white,
                     ).transform(widget.animationController.value),
                     fontWeight: FontWeight.bold,

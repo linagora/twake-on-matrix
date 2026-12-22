@@ -371,7 +371,7 @@ class ReportMessageScenario extends BaseTestScenario {
       ).$(TextField).enterText('Patrol report');
       await $('Send Report').tap();
       await $.waitUntilVisible(
-        $('The content has been reported to the server admins'),
+        $('Report sent to the server admins'),
         timeout: const Duration(seconds: 30),
       );
     },

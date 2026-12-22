@@ -6,7 +6,6 @@ final class MessageTimeStyle {
   static double get paddingTimeAndIcon => 8;
   static const double seenByRowIconSize = 16;
 
-  // Read ticks: primary when read, text.secondary otherwise (ReadTicks.tsx).
   static Color seenByRowIconPrimaryColorThemed(
     bool timelineOverlayMessage,
     ColorScheme colorScheme,

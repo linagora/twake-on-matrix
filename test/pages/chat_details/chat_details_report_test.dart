@@ -165,10 +165,7 @@ void main() {
     await tapText(tester, 'Send Report');
 
     expect(repository.roomReports, [(roomId: _roomId, reason: 'Spam')]);
-    expect(
-      find.text('The content has been reported to the server admins'),
-      findsOneWidget,
-    );
+    expect(find.text('Report sent to the server admins'), findsOneWidget);
   });
 
   testWidgets('report_whenTheConfirmIsCancelled_sendsNothing', (tester) async {
@@ -206,10 +203,7 @@ void main() {
 
     expect(find.text('Oops, something went wrong…'), findsOneWidget);
     expect(find.text('Reason: Spam'), findsOneWidget);
-    expect(
-      find.text('The content has been reported to the server admins'),
-      findsNothing,
-    );
+    expect(find.text('Report sent to the server admins'), findsNothing);
 
     repository.reportRoomError = null;
     await tapText(tester, 'Send Report');

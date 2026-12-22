@@ -12,8 +12,6 @@ class TwakeToastStyle {
   static Color actionColor(BuildContext context) =>
       Theme.of(context).colorScheme.inversePrimary;
 
-  // The toast is dark in a light theme and light in a dark one, so its status
-  // icons come from the opposite palette.
   static TwakeUiColors _oppositeColors(BuildContext context) =>
       Theme.of(context).brightness == Brightness.light
       ? TwakeUiColors.dark

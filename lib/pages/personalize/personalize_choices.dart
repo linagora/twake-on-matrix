@@ -29,7 +29,6 @@ class PersonalizeChoices {
   final DisplayPreferencesState preferences;
   final DisplayPreferencesController controller;
 
-  /// The mode of the app, kept by the ThemeBuilder, not the preferences.
   final ThemeMode themeMode;
   final ValueChanged<ThemeMode> onThemeMode;
 

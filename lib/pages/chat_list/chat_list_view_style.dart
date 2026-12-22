@@ -45,8 +45,6 @@ class ChatListViewStyle {
 
   static const double slidableIconSize = 24.0;
 
-  /// The action that undoes a state is neutral, the one that sets it is
-  /// coloured; the text takes the contrast colour of its background.
   static ({Color background, Color foreground}) pinSlidableColors(
     BuildContext context,
     bool isFavourite,

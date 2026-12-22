@@ -22,7 +22,6 @@ class ChatViewBodyStyle {
 
   static const double dragOverlayOpacity = 0.9;
 
-  /// Under the wallpaper while it loads (React `wallpaper.ts`).
   static Color backgroundColorOf(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
       ? const Color(0xFF2C3448)

@@ -195,8 +195,6 @@ mixin ChatListItemMixin {
       hasWaitingAssistantRequest(waitingAssistantRequests) ||
       (room.highlightCount > 0 && room.isUnreadOrInvitedWithThreads);
 
-  /// Whether the unread badge shows at all, as on main: a notify room with
-  /// no count shows nothing unless its mobile notifications are off.
   bool showsUnreadBadge(Room room, {int waitingAssistantRequests = 0}) =>
       room.membership == Membership.invite ||
       room.highlightCountWithThreads > 0 ||

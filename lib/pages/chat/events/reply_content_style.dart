@@ -71,7 +71,6 @@ class ReplyContentStyle {
     vertical: 8,
   );
 
-  // Paper at 70 % with a divider border (ReplyQuote.tsx).
   static BoxDecoration quoteBubbleDecoration(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return BoxDecoration(
