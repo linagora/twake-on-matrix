@@ -930,11 +930,14 @@ class MatrixState extends ConsumerState<Matrix>
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
     if (state != LoginState.loggedIn) publishShareTargets(loggedOut: client);
     if (state != LoginState.loggedIn && PlatformInfos.isLinux) {
-      try {
-        await (await NotificationAvatarCache.open()).clear();
-      } catch (e, s) {
-        _report(e, s, 'notification avatars of ${client.clientName}');
-      }
+      unawaited(
+        NotificationAvatarCache.open()
+            .then((cache) => cache.clear())
+            .catchError(
+              (Object e, StackTrace s) =>
+                  _report(e, s, 'notification avatars of ${client.clientName}'),
+            ),
+      );
     }
     final loggedInWithMultipleClients = accountClients.length > 1;
     if (loggedInWithMultipleClients && state != LoginState.loggedIn) {

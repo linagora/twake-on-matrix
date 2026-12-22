@@ -3201,7 +3201,8 @@ void main() {
 
     await harness.run(() async {
       await _recordedSwitch(harness);
-      messenger.setMockMethodCallHandler(channel, (_) async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'getTemporaryDirectory') return tempDir.path;
         if (!deletionStarted.isCompleted) deletionStarted.complete();
         await release.future;
         return tempDir.path;
