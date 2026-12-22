@@ -55,7 +55,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
       KeyVerificationState.error,
       KeyVerificationState.done,
     ].contains(request.state)) {
-      request.cancel(KeyVerificationCodeEnum.user.code);
+      request.cancelEvenOffline(KeyVerificationCodeEnum.user);
     }
   }
 

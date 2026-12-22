@@ -88,7 +88,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       KeyVerificationState.error,
       KeyVerificationState.done,
     ].contains(widget.request.state)) {
-      widget.request.cancel(KeyVerificationCodeEnum.user.code);
+      widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user);
     }
     super.dispose();
   }

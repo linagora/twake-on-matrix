@@ -505,6 +505,19 @@ void main() {
         await tester.pump(_secondSecretRetry);
       });
 
+      testWidgets('closing the flow offline cancels the request', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        request.isOffline = true;
+
+        await closeFlowAndStopTimeout(tester);
+
+        expect(request.canceledCode, 'm.user');
+      });
+
       testWidgets('closing the flow cancels the request', (tester) async {
         final request = newRequest();
         await pumpEntryPoint(tester, entryPoint, request);
