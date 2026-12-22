@@ -1,5 +1,3 @@
-// A03: the play/pause control of a voice message is a button of its own,
-// named after what it will do, not a tap area merged into the bubble.
 import 'dart:async';
 
 import 'package:flutter/material.dart';

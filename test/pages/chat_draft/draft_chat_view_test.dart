@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -10,6 +11,13 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:record/record.dart';
+import 'package:social_media_recorder/screen/social_media_recorder.dart';
+import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_impl.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
@@ -30,6 +38,8 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
+
+import '../../fake_record_platform.dart';
 
 const _bob = '@bob:s';
 
@@ -294,7 +304,67 @@ Future<void> _leavingAfterTheEmojiPickerRaisesNothing(
   expect(tester.takeException(), isNull);
 }
 
+Finder _iconButton(String imagePath) => find.byWidgetPredicate(
+  (widget) => widget is TwakeIconButton && widget.imagePath == imagePath,
+);
+
+Future<void> _aHoldShowsNoTapControls(WidgetTester tester) async {
+  PlatformInfos.isTestingForAndroid = true;
+  addTearDown(() => PlatformInfos.isTestingForAndroid = false);
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await _open(tester);
+
+  tester
+      .widget<SocialMediaRecorder>(find.byType(SocialMediaRecorder))
+      .startRecording!();
+  await tester.pump();
+
+  expect(_iconButton(Assets.images.icDeleteRecorderWeb.path), findsNothing);
+  expect(_iconButton(Assets.images.icSend.path), findsNothing);
+}
+
+Future<void> _aRecordingUnderOneSecondCreatesNoRoom(WidgetTester tester) async {
+  final temp = Directory.systemTemp.createTempSync('draft_voice_test_');
+  final recorder = FakeRecordPlatform();
+  final originalRecorder = RecordPlatform.instance;
+  final originalPaths = PathProviderPlatform.instance;
+  RecordPlatform.instance = recorder;
+  PathProviderPlatform.instance = FakePathProvider(temp.path);
+  addTearDown(() {
+    RecordPlatform.instance = originalRecorder;
+    PathProviderPlatform.instance = originalPaths;
+    temp.deleteSync(recursive: true);
+  });
+  final screen = await _open(tester);
+  await tester.tap(_iconButton(Assets.images.icRecorder.path));
+  await tester.pump();
+  expect(recorder.starts, 1);
+
+  await tester.tap(_iconButton(Assets.images.icSend.path));
+  for (var i = 0; i < 20; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+  }
+
+  expect(screen.repository.calls, isEmpty, reason: 'nothing is sent');
+  expect(temp.listSync(), isEmpty, reason: 'the file is dropped');
+  expect(recorder.recording, isFalse);
+  expect(_iconButton(Assets.images.icRecorder.path), findsOneWidget);
+}
+
 void main() {
+  testWidgets(
+    'a hold recording shows neither Cancel nor Send of the tap path',
+    _aHoldShowsNoTapControls,
+  );
+  testWidgets(
+    'a recording under one second is cancelled, not sent',
+    _aRecordingUnderOneSecondCreatesNoRoom,
+  );
   testWidgets(
     'the draft screen renders with the composer',
     _rendersTheComposer,

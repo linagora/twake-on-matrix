@@ -1,6 +1,3 @@
-// A27: a voice message can be recorded without holding the microphone button,
-// by a user of a screen reader or a switch. The recorder is faked: the three
-// calls below are the ones the desktop recorder already uses.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +5,7 @@ import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:social_media_recorder/screen/social_media_recorder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/domain/account/entities/account_boot_snapshot.dart';
 import 'package:twake_chat/providers/account_boot_snapshot_provider.dart';
@@ -47,7 +45,6 @@ class _Chat extends Fake implements ChatController {
   @override
   final Room room;
 
-  /// What the recorder was asked to do, in order.
   final calls = <String>[];
 
   @override
@@ -245,7 +242,7 @@ void main() {
   });
 
   group('while recording', () {
-    testWidgets('the elapsed time is spoken', (tester) async {
+    testWidgets('the elapsed time is in the recording label', (tester) async {
       final handle = tester.ensureSemantics();
       final chat = await _pumpPhone(tester);
       chat.audioRecordStateNotifier.value = AudioRecordState.recording;
@@ -313,6 +310,21 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       handle.dispose();
     });
+  });
+
+  testWidgets('a hold recording shows neither Cancel nor Send of the tap '
+      'path', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpPhone(tester);
+
+    tester
+        .widget<SocialMediaRecorder>(find.byType(SocialMediaRecorder))
+        .startRecording!();
+    await tester.pump();
+
+    expect(find.bySemanticsLabel(_cancelRecording), findsNothing);
+    expect(find.bySemanticsLabel(_sendRecording), findsNothing);
+    handle.dispose();
   });
 
   group('with a draft', () {
