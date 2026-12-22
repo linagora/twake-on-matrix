@@ -227,6 +227,10 @@ class ArchivedRoomsDatasourceImpl
       await _client.database.forgetRoom(roomId);
       _client.rooms.removeWhere(isLeft);
     });
+    if (_client.rooms.any((room) => room.id == roomId)) return;
+    final session = _sessions.of(_client);
+    await session.markForgotten(roomId);
+    session.announceForget();
   }
 
   @override

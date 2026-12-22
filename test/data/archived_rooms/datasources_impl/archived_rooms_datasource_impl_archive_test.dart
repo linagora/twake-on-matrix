@@ -585,6 +585,41 @@ class _Harness {
     expect(seenAtAnnounce, [(true, hasRecord && removalFails)]);
   }
 
+  Future<void> aRoomDroppedByAnotherClient({
+    required List<Membership> here,
+    required bool isForgotten,
+  }) async {
+    for (final membership in here) {
+      client.rooms.add(FakeArchiveRoom('!a', client, membership: membership));
+    }
+    final changes = countChanges(datasource.watchChanges());
+
+    await datasource.removeLocalRoom('!a');
+    await pumpEventQueue();
+
+    expect(datasource.isForgotten('!a'), isForgotten);
+    expect(changes(), isForgotten ? 1 : 0);
+  }
+
+  Future<void> aDropBehindAPendingWriteWaitsForItsMark() async {
+    final write = Completer<void>();
+    client.writeGate = write.future;
+    final added = datasource.addRecord(const ArchiveEntry(roomId: '!b'));
+    final seenAtAnnounce = <bool>[];
+    datasource.watchChanges().listen(
+      (_) => seenAtAnnounce.add(datasource.isForgotten('!a')),
+    );
+
+    final drop = datasource.removeLocalRoom('!a');
+    await pumpEventQueue();
+    expect(seenAtAnnounce, isEmpty);
+
+    write.complete();
+    await Future.wait([added, drop]);
+    await pumpEventQueue();
+    expect(seenAtAnnounce, [true]);
+  }
+
   Future<void> theForgetsStopWhenTheListenerStops({
     required bool syncEnds,
   }) async {
@@ -701,6 +736,26 @@ class _Harness {
     test('a forget that fails to remove its record is a change', () async {
       await aForgetIsAChange(hasRecord: true, removalFails: true);
     });
+    test('a left room dropped by another client is a change', () async {
+      await aRoomDroppedByAnotherClient(
+        here: [Membership.leave],
+        isForgotten: true,
+      );
+    });
+    test('a server-only room dropped by another client is a change', () async {
+      await aRoomDroppedByAnotherClient(here: [], isForgotten: true);
+    });
+    for (final membership in [Membership.join, Membership.invite]) {
+      test(
+        'a room now in ${membership.name} whose record is dropped is kept',
+        () =>
+            aRoomDroppedByAnotherClient(here: [membership], isForgotten: false),
+      );
+    }
+    test(
+      'a room dropped behind a pending write is announced once marked',
+      aDropBehindAPendingWriteWaitsForItsMark,
+    );
     test('a listener that stops stops watching the forgets', () async {
       await theForgetsStopWhenTheListenerStops(syncEnds: false);
     });
