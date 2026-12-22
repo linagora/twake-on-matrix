@@ -286,6 +286,20 @@ void _sharedChatsTests() {
     expect(growth, tester.getSize(find.byType(SharedChatsSection)).height);
   });
 
+  testWidgets('large text leaves no blank space below the shared chats', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 3.1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final growth = await _headerGrowthWithThreeSharedChats(
+      tester,
+      user: _Bob(),
+    );
+
+    expect(growth, tester.getSize(find.byType(SharedChatsSection)).height);
+  });
+
   testWidgets('a member without a contact shows the chats shared with them', (
     tester,
   ) async {

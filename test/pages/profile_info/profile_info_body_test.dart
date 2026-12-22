@@ -16,6 +16,7 @@ import 'package:twake_chat/domain/room_members/exceptions/room_members_exception
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
 import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
 import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
@@ -472,6 +473,21 @@ void _chatsInCommonTests() {
 
       expect(find.text('Chats in common'), findsOneWidget);
       expect(find.text('Team'), findsOneWidget);
+    });
+
+    testWidgets('line up with the Matrix ID card', (tester) async {
+      await _pumpProfileBody(tester, _FakeUser(Membership.join));
+
+      Rect cardIn(Type section, Type card) => tester.getRect(
+        find
+            .descendant(of: find.byType(section), matching: find.byType(card))
+            .first,
+      );
+      final matrixIdCard = cardIn(ProfileInfoContactRows, DecoratedBox);
+      final sharedChatsCard = cardIn(SharedChatsSection, Material);
+
+      expect(sharedChatsCard.left, matrixIdCard.left);
+      expect(sharedChatsCard.right, matrixIdCard.right);
     });
 
     testWidgets('are not shown on the own profile', (tester) async {
