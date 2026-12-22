@@ -1855,11 +1855,12 @@ class MatrixState extends ConsumerState<Matrix>
   }
 
   Future<void> _deleteAllTomConfigurations() async {
-    final hiveCollectionToMDatabase = getIt.get<HiveCollectionToMDatabase>();
-    await hiveCollectionToMDatabase.clear();
-    Logs().d(
-      'MatrixState::_deleteAllTomConfigurations: Delete ToM database success',
-    );
+    try {
+      final database = await getIt.getAsync<HiveCollectionToMDatabase>();
+      await database.clear();
+    } catch (e, s) {
+      _report(e, s, 'deletion of the ToM database at the last logout');
+    }
   }
 
   /// The replaced screens read the client that the last logout drops.

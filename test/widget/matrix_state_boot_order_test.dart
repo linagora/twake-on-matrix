@@ -2845,7 +2845,9 @@ void main() {
     testWidgets('the last logout deletes the downloaded files', (tester) async {
       final files = _downloadedFiles();
       final tom = _CountingToMDatabase();
-      getIt.registerSingleton<HiveCollectionToMDatabase>(tom);
+      getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(
+        () async => tom,
+      );
       final last = _BootClient('a', userID: '@a:s');
       final harness = _handoverHarness(tester, [last]);
 
@@ -2860,6 +2862,37 @@ void main() {
 
       expect(files.downloads.where((f) => f.existsSync()), isEmpty);
       expect(files.other.existsSync(), isTrue);
+    });
+
+    testWidgets('the last logout ends without an error when the ToM database '
+        'cannot be opened', (tester) async {
+      Logs().outputEvents.clear();
+      var openings = 0;
+      final files = _downloadedFiles();
+      getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(() async {
+        openings++;
+        throw Exception('the key of the ToM database is unavailable');
+      });
+      final last = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [last]);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        await _logoutAndWait(
+          harness,
+          last,
+          () => files.downloads.every((f) => !f.existsSync()),
+        );
+        await _pumpUntil(harness, () => openings > 0);
+      });
+
+      expect(harness.container.read(accountsProvider), isA<LastLoggedOut>());
+      expect(
+        Logs().outputEvents
+            .where((e) => e.title == 'LoginStateWatcher: a handler failed')
+            .map((e) => '${e.exception}'),
+        isEmpty,
+      );
     });
 
     testWidgets('logging out one of two accounts keeps the downloaded files', (
@@ -2886,7 +2919,9 @@ void main() {
         'before the accounts drop it', (tester) async {
       final last = _BootClient('a', userID: '@a:s');
       final tom = _CountingToMDatabase();
-      getIt.registerSingleton<HiveCollectionToMDatabase>(tom);
+      getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(
+        () async => tom,
+      );
       final harness = _handoverHarness(tester, [last]);
       final events = <String>[];
       final locationsWhenDropped = <String>[];
@@ -3015,7 +3050,9 @@ void main() {
       'that logged out and keeps the ToM data', (tester) async {
     final last = _BootClient('a', userID: '@a:s');
     final tom = _CountingToMDatabase();
-    getIt.registerSingleton<HiveCollectionToMDatabase>(tom);
+    getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(
+      () async => tom,
+    );
     final harness = _handoverHarness(tester, [last]);
     final endless = PageRouteBuilder<void>(
       transitionDuration: const Duration(hours: 1),
@@ -3059,7 +3096,9 @@ void main() {
     final last = _BootClient('a', userID: '@a:s');
     final kept = _BootClient('b', userID: '@b:s');
     final ended = _BootClient('c', userID: '@c:s');
-    getIt.registerSingleton<HiveCollectionToMDatabase>(_CountingToMDatabase());
+    getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(
+      () async => _CountingToMDatabase(),
+    );
     final harness = _handoverHarness(tester, [last]);
     final endless = PageRouteBuilder<void>(
       transitionDuration: const Duration(hours: 1),
@@ -3109,7 +3148,9 @@ void main() {
       'keeps the ToM data', (tester) async {
     final last = _BootClient('a', userID: '@a:s');
     final tom = _CountingToMDatabase();
-    getIt.registerSingleton<HiveCollectionToMDatabase>(tom);
+    getIt.registerLazySingletonAsync<HiveCollectionToMDatabase>(
+      () async => tom,
+    );
     final harness = _handoverHarness(tester, [last]);
     const channel = MethodChannel('plugins.flutter.io/path_provider');
     final messenger =

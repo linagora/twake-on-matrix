@@ -59,8 +59,8 @@ class HiveFederationConfigurationsDatasourceImpl
 
   @override
   Future<void> deleteFederationConfigurations(String userId) async {
-    final hiveCollectionFederationDatabase = getIt
-        .get<HiveCollectionToMDatabase>();
+    final hiveCollectionFederationDatabase = await getIt
+        .getAsync<HiveCollectionToMDatabase>();
     return hiveCollectionFederationDatabase.federationConfigurationsBox.delete(
       userId,
     );

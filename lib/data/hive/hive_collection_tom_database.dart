@@ -1,12 +1,9 @@
-import 'package:twake_chat/utils/secure_storage.dart';
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:twake_chat/utils/matrix_sdk_extensions/flutter_hive_collections_database.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
+import 'package:twake_chat/data/hive/hive_cipher.dart';
 import 'package:twake_chat/data/hive/hive_collection_files.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
@@ -45,51 +42,12 @@ class HiveCollectionToMDatabase {
 
   static Future<HiveCollectionToMDatabase> databaseBuilder() async {
     Logs().d('Open Hive for ToM...');
-    HiveAesCipher? hiverCipher;
-    try {
-      if (PlatformInfos.isIOS) {
-        // ignore: unawaited_futures
-        throw MissingPluginException();
-      }
-
-      final containsEncryptionKey =
-          await secureStorage.read(
-            key: FlutterHiveCollectionsDatabase.cipherStorageKey,
-          ) !=
-          null;
-      if (!containsEncryptionKey) {
-        // do not try to create a buggy secure storage for new Linux users
-        if (Platform.isLinux) throw MissingPluginException();
-        final key = Hive.generateSecureKey();
-        await secureStorage.write(
-          key: FlutterHiveCollectionsDatabase.cipherStorageKey,
-          value: base64UrlEncode(key),
-        );
-      }
-
-      // workaround for if we just wrote to the key and it still doesn't exist
-      final rawEncryptionKey = await secureStorage.read(
-        key: FlutterHiveCollectionsDatabase.cipherStorageKey,
-      );
-      if (rawEncryptionKey == null) throw MissingPluginException();
-
-      hiverCipher = HiveAesCipher(base64Url.decode(rawEncryptionKey));
-    } on MissingPluginException catch (_) {
-      secureStorage
-          .delete(key: FlutterHiveCollectionsDatabase.cipherStorageKey)
-          .catchError((_) {});
-      Logs().i('Hive encryption is not supported on this platform');
-    } catch (e, s) {
-      secureStorage
-          .delete(key: FlutterHiveCollectionsDatabase.cipherStorageKey)
-          .catchError((_) {});
-      Logs().w('Unable to init Hive encryption', e, s);
-    }
-
+    const name = 'hive_collections_tom';
+    final path = await _findDatabasePath();
     final db = HiveCollectionToMDatabase(
-      'hive_collections_tom',
-      await _findDatabasePath(),
-      key: hiverCipher,
+      name,
+      path,
+      key: await openHiveCipher(name: name, path: path),
     );
     await db.open();
     Logs().d('Hive for ToM is ready');

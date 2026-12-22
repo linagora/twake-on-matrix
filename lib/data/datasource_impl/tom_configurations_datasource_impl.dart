@@ -52,8 +52,9 @@ class HiveToMConfigurationDatasource implements ToMConfigurationsDatasource {
   }
 
   @override
-  Future<void> deleteTomConfigurations(String userId) {
-    final hiveCollectionToMDatabase = getIt.get<HiveCollectionToMDatabase>();
+  Future<void> deleteTomConfigurations(String userId) async {
+    final hiveCollectionToMDatabase = await getIt
+        .getAsync<HiveCollectionToMDatabase>();
     return hiveCollectionToMDatabase.tomConfigurationsBox.delete(userId);
   }
 }
