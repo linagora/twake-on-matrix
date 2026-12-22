@@ -18,7 +18,6 @@ class ChatProfileInfoStyle {
   static const double toolbarHeightSliverAppBar = 224.0;
 
   static const double maxAvatarHeight = 304.0;
-  static const double headerTextHeight = 76 + 3 * 40 + 4 * 24;
 
   static BorderRadius copiableContainerBorderRadius = BorderRadius.circular(16);
 

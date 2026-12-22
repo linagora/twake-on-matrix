@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
-import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
@@ -50,8 +49,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
   static const double _actionsHeight = 69;
   static const double _actionsExpandedBottomPadding = 16;
 
-  double descriptionHeight = 0;
-
   @override
   void initState() {
     super.initState();
@@ -78,12 +75,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
 
   @override
   Widget build(BuildContext context) {
-    final groupInfoHeight =
-        _groupInfoHeight +
-        ChatDetailViewStyle.textGrowth(
-          context,
-          ChatDetailViewStyle.groupInfoTextHeight,
-        );
     return SliverOverlapAbsorber(
       handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
       sliver: SliverLayoutBuilder(
@@ -94,13 +85,10 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
               final screenWidth = constraints.crossAxisExtent;
               double maxGroupInfoHeight =
                   screenWidth - _actionsHeight - _actionsExpandedBottomPadding;
-              maxGroupInfoHeight = max(
-                groupInfoHeight,
-                min(maxGroupInfoHeight, 300),
-              );
+              maxGroupInfoHeight = min(maxGroupInfoHeight, 300);
 
               final animatedGroupInfoHeight = Tween<double>(
-                begin: groupInfoHeight,
+                begin: _groupInfoHeight,
                 end: maxGroupInfoHeight,
               ).transform(animationController.value);
 
@@ -110,9 +98,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
               ).transform(animationController.value);
 
               final headerHeight =
-                  animatedGroupInfoHeight +
-                  animatedActionHeight +
-                  descriptionHeight;
+                  animatedGroupInfoHeight + animatedActionHeight;
 
               return CollapsingTabsSliverAppBar(
                 backgroundColor: sysColor.onPrimary,
@@ -130,7 +116,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                       ChatDetailsHeaderStack(
                         room: widget.room,
                         animationController: animationController,
-                        groupInfoHeight: groupInfoHeight,
+                        groupInfoHeight: _groupInfoHeight,
                         maxGroupInfoHeight: maxGroupInfoHeight,
                         onMessage: widget.onMessage,
                         onSearch: widget.onSearch,
@@ -158,11 +144,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                                   ),
                                 ),
                               ),
-                        onHeightCalculated: (height) {
-                          setState(() {
-                            descriptionHeight = height;
-                          });
-                        },
                       ),
                     ],
                   ),
