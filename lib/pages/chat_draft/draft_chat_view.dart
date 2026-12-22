@@ -232,6 +232,7 @@ class DraftChatView extends StatelessWidget {
                             controller.onLongPressAudioRecordInMobile,
                         audioRecordStateNotifier:
                             controller.audioRecordStateNotifier,
+                        holdRecordingNotifier: controller.holdRecordingNotifier,
                         startRecording: controller.startRecording,
                         stopRecording: () {
                           if (controller.sendController.text.isNotEmpty) {

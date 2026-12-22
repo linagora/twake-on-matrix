@@ -4913,8 +4913,8 @@
     "type": "text",
     "placeholders": {}
   },
-  "seek": "Seek",
-  "@seek": {
+  "voiceMessagePlaybackPosition": "Seek",
+  "@voiceMessagePlaybackPosition": {
     "type": "text",
     "placeholders": {}
   },
@@ -4930,6 +4930,11 @@
   },
   "cancelRecording": "Cancel recording",
   "@cancelRecording": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordingCouldNotStart": "Couldn’t start recording. Check that no other app is using the microphone, then try again.",
+  "@recordingCouldNotStart": {
     "type": "text",
     "placeholders": {}
   },

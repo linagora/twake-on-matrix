@@ -48,22 +48,17 @@ class ChatInputRow extends StatefulWidget {
 class _ChatInputRowState extends State<ChatInputRow> {
   ChatController get controller => widget.controller;
 
-  /// A recording started by holding the microphone has the recorder's own
-  /// interface. Any other recording was started by a tap and has the timer,
-  /// Cancel and Send of this row.
-  final _holding = ValueNotifier(false);
-
   final _micFocus = FocusNode();
 
   @override
   void dispose() {
-    _holding.dispose();
     _micFocus.dispose();
     super.dispose();
   }
 
   bool _tapRecording(AudioRecordState state) =>
-      state != AudioRecordState.initial && !_holding.value;
+      state != AudioRecordState.initial &&
+      !controller.holdRecordingNotifier.value;
 
   void _recordByTap() => controller.onTapRecorderWeb(context: context);
 
@@ -324,7 +319,6 @@ class _ChatInputRowState extends State<ChatInputRow> {
       microphoneRequestPermission: controller.onLongPressAudioRecordInMobile,
       startRecording: () {
         Logs().d('ChatInputRowMobile:: startRecording');
-        _holding.value = true;
         controller.startRecording.call();
       },
       stopRecording: (_) {
@@ -336,7 +330,6 @@ class _ChatInputRowState extends State<ChatInputRow> {
         if (controller.sendController.text.isNotEmpty) {
           controller.sendController.clear();
         }
-        _holding.value = false;
         controller.stopRecording.call();
       },
       deleteRecording: () {
@@ -344,7 +337,6 @@ class _ChatInputRowState extends State<ChatInputRow> {
         if (controller.sendController.text.isNotEmpty) {
           controller.sendController.clear();
         }
-        _holding.value = false;
         controller.stopRecording.call();
       },
       pauseRecording: () {
@@ -353,7 +345,6 @@ class _ChatInputRowState extends State<ChatInputRow> {
       },
       sendRequestFunction: (soundFile, time, waveFrom) async {
         Logs().d('ChatInputRowMobile:: sendRequestFunction $soundFile');
-        _holding.value = false;
         controller.stopRecording.call();
 
         try {
@@ -548,7 +539,7 @@ class _ChatInputRowState extends State<ChatInputRow> {
       audioRecordStateNotifier: controller.audioRecordStateNotifier,
       onDeleteRecorderWeb: controller.discardRecordWeb,
       onFinishRecorderWeb: controller.sendVoiceMessageWeb,
-      holdingRecording: _holding,
+      holdRecordingNotifier: controller.holdRecordingNotifier,
     ),
   );
 

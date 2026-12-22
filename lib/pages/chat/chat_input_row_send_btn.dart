@@ -22,9 +22,7 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
   final void Function()? onDeleteRecorderWeb;
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier;
 
-  /// True while the microphone is held: the recorder then has its own
-  /// interface.
-  final ValueListenable<bool>? holdingRecording;
+  final ValueListenable<bool>? holdRecordingNotifier;
 
   const ChatInputRowSendBtn({
     super.key,
@@ -37,7 +35,7 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
     required this.audioRecordStateNotifier,
     this.onFinishRecorderWeb,
     this.onDeleteRecorderWeb,
-    this.holdingRecording,
+    this.holdRecordingNotifier,
   });
 
   @override
@@ -49,11 +47,11 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
           return ListenableBuilder(
             listenable: Listenable.merge([
               audioRecordStateNotifier,
-              ?holdingRecording,
+              ?holdRecordingNotifier,
             ]),
             builder: (context, _) {
               final audioState = audioRecordStateNotifier.value;
-              if (holdingRecording?.value == true ||
+              if (holdRecordingNotifier?.value == true ||
                   (PlatformInfos.isMobile &&
                       audioState != AudioRecordState.recording)) {
                 return const SizedBox.shrink();

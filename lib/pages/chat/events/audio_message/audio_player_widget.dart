@@ -643,7 +643,7 @@ class _SeekAreaState extends State<_SeekArea> {
     final progress = widget.progress;
     return Semantics(
       container: true,
-      label: L10n.of(context)!.seek,
+      label: L10n.of(context)!.voiceMessagePlaybackPosition,
       value: _percent(progress),
       increasedValue: _percent(progress + _keyboardStep),
       decreasedValue: _percent(progress - _keyboardStep),

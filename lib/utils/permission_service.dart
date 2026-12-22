@@ -80,7 +80,8 @@ class PermissionHandlerService {
     BuildContext context,
     PermissionStatus currentStatus,
   ) async {
-    if (currentStatus == PermissionStatus.permanentlyDenied) {
+    if (currentStatus == PermissionStatus.permanentlyDenied ||
+        !context.mounted) {
       return currentStatus;
     }
     final result = await showDialog<bool>(
