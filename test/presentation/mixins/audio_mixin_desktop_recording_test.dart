@@ -83,7 +83,7 @@ void main() {
     originalRecorder = RecordPlatform.instance;
     RecordPlatform.instance = recorder;
     originalPathProvider = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = FakePathProvider(temp.path);
+    PathProviderPlatform.instance = FakePathProvider(temp);
     composer = _Composer();
   });
 

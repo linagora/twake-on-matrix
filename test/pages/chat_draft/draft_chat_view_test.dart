@@ -331,7 +331,7 @@ Future<void> _aRecordingUnderOneSecondCreatesNoRoom(WidgetTester tester) async {
   final originalRecorder = RecordPlatform.instance;
   final originalPaths = PathProviderPlatform.instance;
   RecordPlatform.instance = recorder;
-  PathProviderPlatform.instance = FakePathProvider(temp.path);
+  PathProviderPlatform.instance = FakePathProvider(temp);
   addTearDown(() {
     RecordPlatform.instance = originalRecorder;
     PathProviderPlatform.instance = originalPaths;

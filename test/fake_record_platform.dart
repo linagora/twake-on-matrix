@@ -28,27 +28,39 @@ class FakeRecordPlatform extends RecordPlatform {
     await Zone.root.run(() => Future<void>.delayed(ioDelay));
   }
 
-  @override
-  Future<void> create(String recorderId) async {}
+  late final Map<Symbol, Object? Function(Invocation)> _answers = {
+    #create: (_) => Future<void>.value(),
+    #start: _start,
+    #stop: (_) => _stop(),
+    #cancel: (_) => _cancel(),
+    #dispose: (_) => _dispose(),
+    #isRecording: (_) => _isRecording(),
+    #hasPermission: (_) => _hasPermission(),
+    #isEncoderSupported: (_) => _isEncoderSupported(),
+    #getAmplitude: (_) =>
+        Future<Amplitude>.value(Amplitude(current: -20, max: 0)),
+    #onStateChanged: (_) => _states.stream,
+  };
 
   @override
-  Future<void> start(
-    String recorderId,
-    RecordConfig config, {
-    required String path,
-  }) async {
+  dynamic noSuchMethod(Invocation invocation) =>
+      (_answers[invocation.memberName] ?? super.noSuchMethod)(invocation);
+
+  void interrupt() => _states.add(RecordState.pause);
+
+  Future<void> _start(Invocation invocation) async {
     final error = startError;
     if (error != null) throw error;
     await startGate?.future;
     starts++;
-    File(path).writeAsBytesSync(wavBytes);
-    this.path = path;
+    final file = invocation.namedArguments[#path] as String;
+    File(file).writeAsBytesSync(wavBytes);
+    path = file;
     recording = true;
     _states.add(RecordState.record);
   }
 
-  @override
-  Future<String?> stop(String recorderId) async {
+  Future<String?> _stop() async {
     await _slow();
     if (!recording) return null;
     recording = false;
@@ -56,8 +68,7 @@ class FakeRecordPlatform extends RecordPlatform {
     return path;
   }
 
-  @override
-  Future<void> cancel(String recorderId) async {
+  Future<void> _cancel() async {
     recording = false;
     final current = path;
     if (current != null && File(current).existsSync()) {
@@ -65,68 +76,34 @@ class FakeRecordPlatform extends RecordPlatform {
     }
   }
 
-  @override
-  Future<void> dispose(String recorderId) async {
+  Future<void> _dispose() async {
     await _slow();
     recording = false;
     disposed = true;
   }
 
-  @override
-  Future<bool> isRecording(String recorderId) async {
+  Future<bool> _isRecording() async {
     await _slow();
     return recording;
   }
 
-  @override
-  Future<bool> isPaused(String recorderId) async => false;
-
-  @override
-  Future<bool> hasPermission(String recorderId, {bool request = true}) async {
+  Future<bool> _hasPermission() async {
     permissionRequests++;
     await permissionGate?.future;
     return true;
   }
 
-  @override
-  Future<bool> isEncoderSupported(
-    String recorderId,
-    AudioEncoder encoder,
-  ) async {
+  Future<bool> _isEncoderSupported() async {
     await encoderGate?.future;
     return encoderSupported;
   }
-
-  @override
-  Future<Amplitude> getAmplitude(String recorderId) async =>
-      Amplitude(current: -20, max: 0);
-
-  @override
-  Future<List<InputDevice>> listInputDevices(String recorderId) async => [];
-
-  @override
-  Future<void> pause(String recorderId) async {}
-
-  void interrupt() => _states.add(RecordState.pause);
-
-  @override
-  Future<void> resume(String recorderId) async {}
-
-  @override
-  Future<Stream<Uint8List>> startStream(
-    String recorderId,
-    RecordConfig config,
-  ) => throw UnimplementedError();
-
-  @override
-  Stream<RecordState> onStateChanged(String recorderId) => _states.stream;
 }
 
 class FakePathProvider extends PathProviderPlatform {
-  FakePathProvider(this.path);
+  FakePathProvider(this.directory);
 
-  final String path;
+  final Directory directory;
 
   @override
-  Future<String?> getTemporaryPath() async => path;
+  Future<String?> getTemporaryPath() async => directory.path;
 }

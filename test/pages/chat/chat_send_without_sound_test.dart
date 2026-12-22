@@ -1859,7 +1859,7 @@ void main() {
       originalRecorder = RecordPlatform.instance;
       originalPaths = PathProviderPlatform.instance;
       RecordPlatform.instance = recorder;
-      PathProviderPlatform.instance = FakePathProvider(temp.path);
+      PathProviderPlatform.instance = FakePathProvider(temp);
     });
 
     tearDown(() {

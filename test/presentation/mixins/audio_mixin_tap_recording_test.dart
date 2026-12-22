@@ -235,7 +235,7 @@ void main() {
     originalRecorder = RecordPlatform.instance;
     originalPaths = PathProviderPlatform.instance;
     RecordPlatform.instance = _recorder;
-    PathProviderPlatform.instance = FakePathProvider(_temp.path);
+    PathProviderPlatform.instance = FakePathProvider(_temp);
     _composer = _Composer();
     Logs().outputEvents.clear();
   });
