@@ -11,8 +11,12 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/my_status/my_status_page.dart';
 import 'package:twake_chat/pages/my_status/providers/own_status_controller.dart';
 import 'package:twake_chat/pages/my_status/widgets/own_status_entry.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/settings_item_builder.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 import '../../domain/presence/fake_own_status_repository.dart';
 
@@ -68,8 +72,12 @@ class StatusEditor {
   );
   late final ProviderContainer container;
 
-  Future<void> showEntry({String? userId = '@alice:s'}) async {
-    tester.view.physicalSize = const Size(400, 900);
+  Future<void> showEntry({
+    String? userId = '@alice:s',
+    double width = 400,
+    TextScaler? textScaler,
+  }) async {
+    tester.view.physicalSize = Size(width, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     container = ProviderContainer.test(
@@ -87,6 +95,10 @@ class StatusEditor {
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
           home: const Scaffold(body: OwnStatusEntry()),
         ),
       ),
@@ -156,6 +168,21 @@ void _entryTests() {
   testWidgets('opens with the saved text, preset and the five choices', _opens);
   testWidgets('shows a spinner until the status is read', _showsSpinner);
   testWidgets('shows no entry without an active account', _hidesEntry);
+  testWidgets('the header is the one of every page', _sharesHeader);
+  testWidgets('the entry is a settings row', _isSettingsRow);
+  testWidgets('Do not disturb has the moon of the badge', _showsBadgeMoon);
+  for (final scale in [1.3, 2.0]) {
+    testWidgets(
+      'the entry grows with a non-linear text scale of $scale',
+      (t) => _growsWithText(t, scale),
+    );
+  }
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'every action works at 360 px and text scale $scale',
+      (t) => _worksOnNarrowPhone(t, scale),
+    );
+  }
   testWidgets('shows no summary when available without a text', _noSummary);
   testWidgets('typing and pasting stop at 60 with a counter', _limitsText);
   testWidgets('closing without saving changes nothing', _closesUnchanged);
@@ -385,7 +412,10 @@ Future<void> _showsSpinner(WidgetTester tester) async {
   await tester.tap(find.text('Set my status'));
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
-  expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  final spinner = tester.widget<CenterLoadingIndicator>(
+    find.byType(CenterLoadingIndicator),
+  );
+  expect(spinner.size, TwakeProgressIndicatorSize.large);
 
   reading.complete();
   await tester.pumpAndSettle();
@@ -404,6 +434,99 @@ Future<void> _entryWithoutStatus(
   expect(find.byIcon(Icons.emoji_emotions), findsOneWidget);
   expect(find.textContaining('Away'), findsNothing);
   editor.repository.readGate?.complete();
+}
+
+Future<void> _sharesHeader(WidgetTester tester) async {
+  final editor = StatusEditor(tester);
+  await editor.open();
+
+  final header = find.byType(TwakeAppBar);
+  expect(
+    find.descendant(of: header, matching: find.text('My status')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(of: header, matching: find.byType(CloseButton)),
+    findsOneWidget,
+  );
+}
+
+Future<void> _isSettingsRow(WidgetTester tester) async {
+  final editor = StatusEditor(tester);
+  await editor.showEntry();
+  final row = find.byType(SettingsItemBuilder);
+  final textStart = tester.getTopLeft(find.text('Set my status')).dx;
+
+  expect(
+    find.descendant(of: row, matching: find.text('Away · Lunch')),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: row,
+      matching: find.byIcon(Icons.chevron_right_outlined),
+    ),
+    findsOneWidget,
+  );
+
+  editor.repository.preset = StatusPreset.doNotDisturb;
+  editor.repository.isDoNotDisturbOn = true;
+  await editor.changeOnServer('Lunch');
+
+  expect(find.text('Do not disturb · Lunch'), findsOneWidget);
+  expect(tester.getTopLeft(find.text('Set my status')).dx, textStart);
+}
+
+Future<void> _showsBadgeMoon(WidgetTester tester) async {
+  await StatusEditor(tester).open();
+
+  final moon = tester.widget<Icon>(find.byIcon(Icons.bedtime));
+  expect(moon.color, LinagoraPresenceBadgeStyle.material().doNotDisturbColor);
+}
+
+class LargeSizesBarelyScale extends TextScaler {
+  const LargeSizesBarelyScale(this.textScaleFactor);
+
+  @override
+  final double textScaleFactor;
+
+  @override
+  double scale(double fontSize) =>
+      fontSize < 30 ? fontSize * textScaleFactor : fontSize;
+}
+
+Future<void> _growsWithText(WidgetTester tester, double scale) async {
+  final editor = StatusEditor(tester);
+  await editor.showEntry(textScaler: LargeSizesBarelyScale(scale));
+
+  final row = tester.getRect(find.byType(SettingsItemBuilder));
+  final title = tester.getRect(find.text('Set my status'));
+  final summary = tester.getRect(find.text('Away · Lunch'));
+  expect(title.top, greaterThanOrEqualTo(row.top));
+  expect(summary.bottom, lessThanOrEqualTo(row.bottom));
+}
+
+Future<void> _worksOnNarrowPhone(WidgetTester tester, double scale) async {
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  final editor = StatusEditor(tester);
+  await editor.showEntry(width: 360);
+
+  await editor.tapAndSettle('Set my status');
+  await editor.close();
+  expect(editor.isOpen, isFalse);
+
+  await editor.tapAndSettle('Set my status');
+  await editor.tapAndSettle('Away');
+  await tester.scrollUntilVisible(
+    find.text('Save'),
+    100,
+    scrollable: find.byType(Scrollable).first,
+  );
+  await editor.tapAndSettle('Save');
+
+  expect(editor.isOpen, isFalse);
+  expect(editor.publishCount, 1);
 }
 
 Future<void> _hidesEntry(WidgetTester tester) async {

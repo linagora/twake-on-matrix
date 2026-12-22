@@ -41,12 +41,14 @@ class SettingsItemBuilder extends StatelessWidget {
     return TwakeInkWell(
       isSelected: isSelected,
       onTap: onTap,
-      child: SizedBox(
-        height:
-            height ??
-            (compact
-                ? SettingsViewStyle.settingsItemHeightCompact
-                : SettingsViewStyle.settingsItemHeight),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight:
+              height ??
+              (compact
+                  ? SettingsViewStyle.settingsItemHeightCompact
+                  : SettingsViewStyle.settingsItemHeight),
+        ),
         child: Padding(
           padding: compact
               ? SettingsViewStyle.itemBuilderPaddingCompact

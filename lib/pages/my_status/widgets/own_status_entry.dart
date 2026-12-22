@@ -8,6 +8,8 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/my_status/my_status_page.dart';
 import 'package:twake_chat/pages/my_status/providers/own_status_controller.dart';
 import 'package:twake_chat/pages/my_status/widgets/status_preset_view.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/settings_item_builder.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/settings_view_style.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 
 class OwnStatusEntry extends ConsumerWidget {
@@ -19,21 +21,19 @@ class OwnStatusEntry extends ConsumerWidget {
     if (userId == null) return const SizedBox.shrink();
     final l10n = L10n.of(context)!;
     final status = ref.watch(ownStatusControllerProvider(userId)).value;
-    final summary = _summaryOf(status, l10n);
-    return Material(
-      type: MaterialType.transparency,
-      child: ListTile(
-        leading: status?.preset.indicator() ?? const Icon(Icons.emoji_emotions),
-        title: Text(l10n.setMyStatus),
-        subtitle: summary == null
-            ? null
-            : Text(summary, maxLines: 2, overflow: TextOverflow.ellipsis),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () {
-          ref.read(ownStatusControllerProvider(userId).notifier).refresh();
-          unawaited(MyStatusPage.open(context, userId));
-        },
+    return SettingsItemBuilder(
+      title: l10n.setMyStatus,
+      subtitle: _summaryOf(status, l10n),
+      leadingWidget: SizedBox.square(
+        dimension: SettingsViewStyle.iconSize,
+        child: Center(
+          child: status?.preset.indicator() ?? const Icon(Icons.emoji_emotions),
+        ),
       ),
+      onTap: () {
+        ref.read(ownStatusControllerProvider(userId).notifier).refresh();
+        unawaited(MyStatusPage.open(context, userId));
+      },
     );
   }
 

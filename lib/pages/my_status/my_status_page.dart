@@ -4,6 +4,9 @@ import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/my_status/providers/own_status_controller.dart';
 import 'package:twake_chat/pages/my_status/widgets/my_status_form.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 class MyStatusPage extends ConsumerWidget {
   const MyStatusPage({super.key, required this.userId});
@@ -23,7 +26,12 @@ class MyStatusPage extends ConsumerWidget {
     final l10n = L10n.of(context)!;
     final status = ref.watch(ownStatusControllerProvider(userId));
     return Scaffold(
-      appBar: AppBar(leading: const CloseButton(), title: Text(l10n.myStatus)),
+      appBar: TwakeAppBar(
+        title: l10n.myStatus,
+        context: context,
+        enableLeftTitle: true,
+        leading: const CloseButton(),
+      ),
       body: _bodyFor(status, l10n, ref),
     );
   }
@@ -33,7 +41,11 @@ class MyStatusPage extends ConsumerWidget {
       return MyStatusForm(userId: userId, saved: saved);
     }
     final hasFailed = status.hasError && !status.isLoading;
-    if (!hasFailed) return const Center(child: CircularProgressIndicator());
+    if (!hasFailed) {
+      return const CenterLoadingIndicator(
+        size: TwakeProgressIndicatorSize.large,
+      );
+    }
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,

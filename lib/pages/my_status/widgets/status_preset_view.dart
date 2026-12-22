@@ -13,19 +13,19 @@ extension StatusPresetView on StatusPreset {
   };
 
   Widget indicator() {
-    final colors = LinagoraSysColors.material();
+    final badge = LinagoraPresenceBadgeStyle.material();
     return switch (this) {
-      StatusPreset.available => _dot(colors.success),
-      StatusPreset.away => _dot(colors.warning),
+      StatusPreset.available => _dot(badge.onlineColor),
+      StatusPreset.away => _dot(badge.awayColor),
       StatusPreset.doNotDisturb => Icon(
-        Icons.dark_mode,
+        Icons.bedtime,
         size: 20,
-        color: colors.error,
+        color: badge.doNotDisturbColor,
       ),
       StatusPreset.onHoliday => const ExcludeSemantics(
         child: Text('🏖️', style: TextStyle(fontSize: 16)),
       ),
-      StatusPreset.offline => _dot(colors.outline),
+      StatusPreset.offline => _dot(LinagoraSysColors.material().outline),
     };
   }
 
