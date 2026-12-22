@@ -78,7 +78,7 @@ import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/account/quiet_logouts.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
-import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
+import 'package:twake_chat/providers/room_send_queue_service_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_homeserver_summary_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stored_homeserver_extension.dart';

@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 
 /// Someone who replied in a thread, as the room knows them.
@@ -140,9 +141,6 @@ class ThreadSummary {
         : edits.reduce(
             (a, b) => b.originServerTs.isAfter(a.originServerTs) ? b : a,
           );
-    return (latestEdit ?? last).calcUnlocalizedBody(
-      hideReply: true,
-      hideEdit: true,
-    );
+    return (latestEdit ?? last).activityText;
   }
 }

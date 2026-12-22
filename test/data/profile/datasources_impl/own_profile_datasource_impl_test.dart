@@ -11,9 +11,20 @@ import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
 import 'package:twake_chat/event/twake_inapp_event_types.dart';
 
+class _FakeDatabase extends Fake implements DatabaseApi {
+  final List<String> outdatedProfiles = [];
+
+  @override
+  Future<void> markUserProfileAsOutdated(String userId) async =>
+      outdatedProfiles.add(userId);
+}
+
 class _FakeClient extends Fake implements Client {
   final List<(String, String, Map<String, Object?>)> profileWrites = [];
   final List<(int, String?, String?)> uploads = [];
+
+  @override
+  final _FakeDatabase database = _FakeDatabase();
 
   @override
   String? get userID => '@alice:server';
@@ -59,6 +70,7 @@ void main() {
     final (userId, key, body) = client.profileWrites.single;
     expect((userId, key), ('@alice:server', 'avatar_url'));
     expect(body, {'avatar_url': ''});
+    expect(client.database.outdatedProfiles, ['@alice:server']);
   });
 
   test('setDisplayName_sendsTheName', () async {
@@ -72,6 +84,7 @@ void main() {
     final (userId, key, body) = client.profileWrites.single;
     expect((userId, key), ('@alice:server', 'displayname'));
     expect(body, {'displayname': 'Alice'});
+    expect(client.database.outdatedProfiles, ['@alice:server']);
   });
 
   test('uploadAvatar_withBytes_uploadsThemWithNameAndType', () async {
