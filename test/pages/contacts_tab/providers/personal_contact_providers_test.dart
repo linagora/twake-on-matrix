@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/network/dio_client.dart';
 import 'package:twake_chat/data/network/dio_client.provider.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/contacts_providers.dart';
@@ -54,17 +54,35 @@ void main() {
     expect(contact, bobContact);
   });
 
-  test('reads a failed lookup as no saved entry and warns once', () async {
+  test('reads a failed lookup as no saved entry', () async {
     repository.lookupFails = true;
-    Logs().outputEvents.clear();
     final container = containerWith();
 
     final contact = await container.read(personalContactProvider(bob).future);
 
     expect(contact, isNull);
-    final levels = Logs().outputEvents.map((event) => event.level);
-    expect(levels, [Level.warning]);
   });
+
+  test(
+    'a lookup that cannot be set up is an error, not a missing entry',
+    () async {
+      final container = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          currentUserIdProvider.overrideWithValue('@me:server'),
+          unifiedContactProvider(bob).overrideWithValue(null),
+          personalContactRepositoryProvider.overrideWith(
+            (_) => throw StateError('not wired'),
+          ),
+        ],
+      );
+
+      await expectLater(
+        container.read(personalContactProvider(bob).future),
+        throwsA(isA<ProviderException>()),
+      );
+    },
+  );
 
   test('has no saved entry without an account', () async {
     final container = containerWith(currentUserId: null);

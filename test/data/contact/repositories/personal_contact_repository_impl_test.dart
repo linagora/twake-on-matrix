@@ -228,13 +228,15 @@ void main() {
     });
   });
 
-  test('a lookup timeout fails as an Exception', () async {
+  test('a lookup timeout fails as an Exception and warns once', () async {
+    Logs().outputEvents.clear();
     await expectLater(
       repositoryFailingWith(
         TimeoutException('no answer'),
       ).findByMatrixId('@bob:server'),
       throwsA(isA<TimeoutException>()),
     );
+    expect(logsAt(Level.warning), hasLength(1));
   });
 
   for (final body in [

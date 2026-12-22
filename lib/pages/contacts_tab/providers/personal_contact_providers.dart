@@ -1,7 +1,7 @@
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/contact/datasources/personal_contact_datasource.dart';
 import 'package:twake_chat/data/contact/datasources_impl/personal_contact_datasource_impl.dart';
+import 'package:twake_chat/data/contact/phonebook/renamed_contact_publisher.dart';
 import 'package:twake_chat/data/contact/repositories/personal_contact_repository_impl.dart';
 import 'package:twake_chat/domain/contact/entities/personal_contact.dart';
 import 'package:twake_chat/domain/contact/repositories/personal_contact_repository.dart';
@@ -25,16 +25,23 @@ RenameContactUseCase renameContactUseCase(Ref ref) =>
     RenameContactUseCase(ref.watch(personalContactRepositoryProvider));
 
 @riverpod
+RenamedContactPublisher renamedContactPublisher(Ref ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  return RenamedContactPublisher(
+    userId == null ? null : ref.watch(contactSyncServiceProvider(userId)),
+    ref.watch(addressBookBroadcasterProvider).pinnedToActiveAccount(),
+  );
+}
+
+@riverpod
 Future<PersonalContact?> personalContact(Ref ref, String matrixId) async {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null || userId == matrixId) return null;
+  ref.watch(unifiedContactProvider(matrixId));
+  final repository = ref.watch(personalContactRepositoryProvider);
   try {
-    final userId = ref.watch(currentUserIdProvider);
-    if (userId == null || userId == matrixId) return null;
-    ref.watch(unifiedContactProvider(matrixId));
-    return await ref
-        .watch(personalContactRepositoryProvider)
-        .findByMatrixId(matrixId);
-  } on Exception catch (exception, stackTrace) {
-    Logs().w('personalContact: lookup failed', exception, stackTrace);
+    return await repository.findByMatrixId(matrixId);
+  } on Exception {
     return null;
   }
 }

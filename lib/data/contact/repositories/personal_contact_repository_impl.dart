@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:dio/dio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/contact/datasources/personal_contact_datasource.dart';
+import 'package:twake_chat/data/model/addressbook/address_book.dart';
 import 'package:twake_chat/domain/contact/entities/personal_contact.dart';
 import 'package:twake_chat/domain/contact/exceptions/personal_contact_exception.dart';
 import 'package:twake_chat/domain/contact/repositories/personal_contact_repository.dart';
@@ -15,8 +16,7 @@ class PersonalContactRepositoryImpl implements PersonalContactRepository {
 
   @override
   Future<PersonalContact?> findByMatrixId(String matrixId) async {
-    final contacts = await _datasource.fetchPersonalContacts();
-    final entry = contacts.firstWhereOrNull(
+    final entry = (await _fetchPersonalContacts()).firstWhereOrNull(
       (contact) =>
           contact.mxid == matrixId &&
           contact.id != null &&
@@ -28,6 +28,15 @@ class PersonalContactRepositoryImpl implements PersonalContactRepository {
       matrixId: matrixId,
       displayName: entry.displayName ?? '',
     );
+  }
+
+  Future<List<AddressBook>> _fetchPersonalContacts() async {
+    try {
+      return await _datasource.fetchPersonalContacts();
+    } on Exception catch (exception, stackTrace) {
+      Logs().w('PersonalContactRepository::find', exception, stackTrace);
+      rethrow;
+    }
   }
 
   @override

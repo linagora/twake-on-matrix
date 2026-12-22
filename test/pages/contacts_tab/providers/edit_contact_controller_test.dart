@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/contact/phonebook/address_book_broadcaster.dart';
@@ -116,27 +117,42 @@ void main() {
     store.dispose();
   });
 
+  Override syncServiceOf(
+    String accountId,
+    FakeUnifiedContactRepository contactStore, {
+    List<ContactSource> sources = const [],
+  }) => contactSyncServiceProvider(accountId).overrideWithValue(
+    buildContactSyncService(
+      userId: accountId,
+      repository: contactStore,
+      sources: sources,
+    ),
+  );
+
+  ProviderContainer containerOf(List<Override> overrides) =>
+      ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          unifiedContactProvider(bob).overrideWithValue(null),
+          personalContactRepositoryProvider.overrideWithValue(repository),
+          ...overrides,
+        ],
+      );
+
   ProviderContainer containerWith({
     String? currentUserId = userId,
     FakeUnifiedContactRepository? contactStore,
     bool listened = true,
   }) {
-    final container = ProviderContainer.test(
-      retry: (_, _) => null,
-      overrides: [
-        currentUserIdProvider.overrideWithValue(currentUserId),
-        unifiedContactProvider(bob).overrideWithValue(null),
-        personalContactRepositoryProvider.overrideWithValue(repository),
-        addressBookBroadcasterProvider.overrideWithValue(broadcaster),
-        contactSyncServiceProvider(userId).overrideWithValue(
-          buildContactSyncService(
-            userId: userId,
-            repository: contactStore ?? store,
-            sources: [_ServerAddressBook(repository)],
-          ),
-        ),
-      ],
-    );
+    final container = containerOf([
+      currentUserIdProvider.overrideWithValue(currentUserId),
+      addressBookBroadcasterProvider.overrideWithValue(broadcaster),
+      syncServiceOf(
+        userId,
+        contactStore ?? store,
+        sources: [_ServerAddressBook(repository)],
+      ),
+    ]);
     if (listened) {
       container.listen(editContactControllerProvider(bob), (_, _) {});
     }
@@ -216,32 +232,21 @@ void main() {
     },
   );
 
-  test('a second save while saving is refused', () async {
-    repository.gate = Completer<void>();
-    final container = containerWith();
+  for (final listened in [true, false]) {
+    test('a second save is refused, watched: $listened', () async {
+      repository.gate = Completer<void>();
+      final container = containerWith(listened: listened);
 
-    final first = controllerOf(container).save(bobContact, 'Robert');
-    final second = await controllerOf(container).save(bobContact, 'Rob');
-    repository.gate!.complete();
+      final first = controllerOf(container).save(bobContact, 'Robert');
+      await settle();
+      final second = controllerOf(container).save(bobContact, 'Rob');
+      repository.gate!.complete();
 
-    expect(second, isFalse);
-    expect(await first, isTrue);
-    expect(repository.renames, ['Robert']);
-  });
-
-  test('an unwatched save keeps its controller until it ends', () async {
-    repository.gate = Completer<void>();
-    final container = containerWith(listened: false);
-
-    final first = controllerOf(container).save(bobContact, 'Robert');
-    await settle();
-    final second = controllerOf(container).save(bobContact, 'Rob');
-    repository.gate!.complete();
-
-    expect(await second, isFalse);
-    expect(await first, isTrue);
-    expect(repository.renames, ['Robert']);
-  });
+      expect(await second, isFalse);
+      expect(await first, isTrue);
+      expect(repository.renames, ['Robert']);
+    });
+  }
 
   test('without an account the name is saved and devices notified', () async {
     final container = containerWith(currentUserId: null);
@@ -294,26 +299,22 @@ void main() {
   };
 
   for (final outcome in _Outcome.values) {
-    test('from editing, a ${outcome.name} save ends in its state', () async {
-      final container = containerWith();
-      arrange(outcome);
+    for (final startsFailed in [false, true]) {
+      final start = startsFailed ? 'failed' : 'editing';
+      test('from $start, a ${outcome.name} save ends in its state', () async {
+        final container = containerWith();
+        if (startsFailed) {
+          arrange(_Outcome.refused);
+          await saveExpecting(container, _Outcome.refused);
+          expect(stateOf(container), failedWithRenameError);
+        }
+        arrange(outcome);
 
-      await saveExpecting(container, outcome);
+        await saveExpecting(container, outcome);
 
-      expect(stateOf(container), endStateAfter(outcome));
-    });
-
-    test('from failed, a ${outcome.name} save ends in its state', () async {
-      final container = containerWith();
-      arrange(_Outcome.refused);
-      await saveExpecting(container, _Outcome.refused);
-      expect(stateOf(container), failedWithRenameError);
-      arrange(outcome);
-
-      await saveExpecting(container, outcome);
-
-      expect(stateOf(container), endStateAfter(outcome));
-    });
+        expect(stateOf(container), endStateAfter(outcome));
+      });
+    }
 
     test(
       'from saving, a ${outcome.name} save is refused, the held one ends',
@@ -372,30 +373,14 @@ void main() {
       final otherStore = FakeUnifiedContactRepository();
       addTearDown(otherStore.dispose);
       repository.gate = Completer<void>();
-      final container = ProviderContainer.test(
-        retry: (_, _) => null,
-        overrides: [
-          currentUserIdProvider.overrideWith((ref) => activeUserId),
-          unifiedContactProvider(bob).overrideWithValue(null),
-          personalContactRepositoryProvider.overrideWithValue(repository),
-          addressBookBroadcasterProvider.overrideWithValue(
-            AddressBookBroadcaster(() => activeClient),
-          ),
-          contactSyncServiceProvider(userId).overrideWithValue(
-            buildContactSyncService(
-              userId: userId,
-              repository: store,
-              sources: [_ServerAddressBook(repository)],
-            ),
-          ),
-          contactSyncServiceProvider(otherUserId).overrideWithValue(
-            buildContactSyncService(
-              userId: otherUserId,
-              repository: otherStore,
-            ),
-          ),
-        ],
-      );
+      final container = containerOf([
+        currentUserIdProvider.overrideWith((ref) => activeUserId),
+        addressBookBroadcasterProvider.overrideWithValue(
+          AddressBookBroadcaster(() => activeClient),
+        ),
+        syncServiceOf(userId, store, sources: [_ServerAddressBook(repository)]),
+        syncServiceOf(otherUserId, otherStore),
+      ]);
       container.listen(editContactControllerProvider(bob), (_, _) {});
 
       final save = controllerOf(container).save(bobContact, 'Robert');
