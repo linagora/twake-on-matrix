@@ -60,6 +60,22 @@ void main() {
     expect(tester.testTextInput.isVisible, isFalse);
   });
 
+  testWidgets('a row grows with large text', (tester) async {
+    await pumpExceptions(tester, textScale: 1.8);
+
+    await tapRole(tester);
+    await tester.pumpAndSettle();
+
+    final row = find.ancestor(
+      of: find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text('Admin'),
+      ),
+      matching: find.byType(Row),
+    );
+    expect(tester.getSize(row).height, greaterThan(36));
+  });
+
   for (final (name, size, textScale) in [
     ('on a phone', const Size(402, 874), 1.0),
     ('on a short screen', const Size(320, 568), 1.0),

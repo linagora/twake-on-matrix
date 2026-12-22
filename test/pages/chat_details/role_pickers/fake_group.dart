@@ -23,7 +23,6 @@ class _FakeClient extends Fake implements Client {
   bool get mxidLocalPartFallback => true;
 }
 
-/// A group owned by the current user, with one read-only member.
 class FakeGroup extends Fake implements Room {
   @override
   String get id => '!group:example.com';
