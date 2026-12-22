@@ -53,7 +53,8 @@ class ArchivedRoomsContent {
       );
 
   static int? _leftAt(Object? record) => switch (record) {
-    {'leftAt': final num leftAt} when leftAt.abs() <= _latestMilliseconds =>
+    {'leftAt': final num leftAt}
+        when leftAt >= -_latestMilliseconds && leftAt <= _latestMilliseconds =>
       leftAt.toInt(),
     _ => null,
   };

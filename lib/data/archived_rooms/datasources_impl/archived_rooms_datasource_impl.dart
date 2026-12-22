@@ -31,6 +31,8 @@ class ArchivedRoomsDatasourceImpl implements ArchivedRoomsDatasource {
 
   Future<Set<String>> _knownToTheServer(List<String> roomIds) async {
     final filter = Filter(
+      accountData: EventFilter(types: const []),
+      presence: EventFilter(types: const []),
       room: RoomFilter(
         rooms: roomIds,
         includeLeave: true,

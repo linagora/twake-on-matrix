@@ -64,22 +64,21 @@ class FakeArchiveClient extends Fake implements Client {
   RoomsUpdate serverRooms = RoomsUpdate();
   Object? syncError;
   Future<void>? syncGate;
-  final List<RoomFilter?> syncFilters = [];
+  final List<Filter> syncFilters = [];
   final List<PresenceType?> syncPresences = [];
 
   @override
-  Future<SyncUpdate> sync({
-    String? filter,
-    String? since,
-    bool? fullState,
-    PresenceType? setPresence,
-    int? timeout,
-    bool? useStateAfter,
-  }) async {
+  dynamic noSuchMethod(Invocation invocation) => invocation.memberName == #sync
+      ? _answerSync(invocation.namedArguments)
+      : super.noSuchMethod(invocation);
+
+  Future<SyncUpdate> _answerSync(Map<Symbol, Object?> request) async {
     syncFilters.add(
-      Filter.fromJson(jsonDecode(filter!) as Map<String, Object?>).room,
+      Filter.fromJson(
+        jsonDecode(request[#filter]! as String) as Map<String, Object?>,
+      ),
     );
-    syncPresences.add(setPresence);
+    syncPresences.add(request[#setPresence] as PresenceType?);
     await syncGate;
     if (syncError != null) throw syncError!;
     return SyncUpdate(nextBatch: 'n', rooms: serverRooms);
@@ -186,7 +185,6 @@ MatrixEvent memberEvent(
   String sender = myUserId,
   String? reason,
   int at = 1000,
-  String? previous,
 }) => MatrixEvent(
   type: EventTypes.RoomMember,
   eventId: '\$$membership$at',
@@ -194,9 +192,4 @@ MatrixEvent memberEvent(
   stateKey: myUserId,
   originServerTs: DateTime.fromMillisecondsSinceEpoch(at),
   content: {'membership': membership, 'reason': ?reason},
-  unsigned: previous == null
-      ? null
-      : {
-          'prev_content': {'membership': previous},
-        },
 );

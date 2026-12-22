@@ -20,6 +20,12 @@ SyncUpdate _left(String roomId, MatrixEvent event) => SyncUpdate(
   ),
 );
 
+MatrixEvent _leaveAfter(String previous, {int at = 1000}) =>
+    memberEvent('leave', at: at)
+      ..unsigned = {
+        'prev_content': {'membership': previous},
+      };
+
 class _RejoinRefused implements ArchivedRoomsDatasource {
   _RejoinRefused(this._inner);
 
@@ -139,7 +145,7 @@ class _Harness {
 
   Future<void> aDepartureBeingAppliedAtTheStart() async {
     await startedWhileTheSyncIsApplied([
-      _left('!a', memberEvent('leave', at: 55, previous: 'join')),
+      _left('!a', _leaveAfter('join', at: 55)),
     ]);
 
     expect(records().single['roomId'], '!a');
@@ -149,7 +155,7 @@ class _Harness {
   Future<void> aDepartureRepeatedByALaterSync() async {
     await startedWhileTheSyncIsApplied([
       SyncUpdate(nextBatch: 'n'),
-      _left('!a', memberEvent('leave', previous: 'join')),
+      _left('!a', _leaveAfter('join')),
     ]);
 
     expect(client.serverContent, isNull);
@@ -158,16 +164,14 @@ class _Harness {
   Future<void> theFirstSyncOfAnAccountNeverSynced() async {
     client.prevBatch = null;
 
-    await startedWhileTheSyncIsApplied([
-      _left('!a', memberEvent('leave', previous: 'join')),
-    ]);
+    await startedWhileTheSyncIsApplied([_left('!a', _leaveAfter('join'))]);
 
     expect(client.serverContent, isNull);
   }
 
   Future<void> aRoomJoinedAgainBeforeTheStart() async {
     client.rooms.add(FakeArchiveRoom('!a', client));
-    client.onSync.add(_left('!a', memberEvent('leave', previous: 'join')));
+    client.onSync.add(_left('!a', _leaveAfter('join')));
     unawaited(keeper.watch([client], catchUp: true));
     await pumpEventQueue();
 
@@ -175,7 +179,7 @@ class _Harness {
   }
 
   Future<void> aDepartureSyncedBeforeTheStart() async {
-    await startedAfterTheSync(memberEvent('leave', at: 55, previous: 'join'));
+    await startedAfterTheSync(_leaveAfter('join', at: 55));
 
     expect(records().single['roomId'], '!a');
     expect(records().single['name'], 'Team');
@@ -183,16 +187,13 @@ class _Harness {
   }
 
   Future<void> anInvitationRejectedBeforeTheStart() async {
-    await startedAfterTheSync(memberEvent('leave', previous: 'invite'));
+    await startedAfterTheSync(_leaveAfter('invite'));
 
     expect(client.serverContent, isNull);
   }
 
   Future<void> theFirstSyncOfANewSignIn() async {
-    await startedAfterTheSync(
-      memberEvent('leave', previous: 'join'),
-      catchUp: false,
-    );
+    await startedAfterTheSync(_leaveAfter('join'), catchUp: false);
 
     expect(client.serverContent, isNull);
   }

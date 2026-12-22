@@ -30,7 +30,12 @@ SyncUpdate _left(String roomId, {String? previous}) => SyncUpdate(
     leave: {
       roomId: LeftRoomUpdate(
         timeline: TimelineUpdate(
-          events: [memberEvent('leave', previous: previous)],
+          events: [
+            memberEvent('leave')
+              ..unsigned = {
+                'prev_content': {'membership': previous},
+              },
+          ],
         ),
       ),
     },

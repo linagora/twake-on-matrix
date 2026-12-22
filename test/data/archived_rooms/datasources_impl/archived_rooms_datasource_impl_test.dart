@@ -301,9 +301,11 @@ class _Harness {
       await datasource.forgottenAmong({'!a', '!b'});
 
       final filter = client.syncFilters.single;
-      expect(filter?.includeLeave, isTrue);
-      expect(filter?.rooms, ['!a', '!b']);
-      expect(filter?.timeline?.limit, 1);
+      expect(filter.room?.includeLeave, isTrue);
+      expect(filter.room?.rooms, ['!a', '!b']);
+      expect(filter.room?.timeline?.limit, 1);
+      expect(filter.accountData?.types, isEmpty);
+      expect(filter.presence?.types, isEmpty);
     });
 
     test('many rooms are asked for in requests of 50', () async {
@@ -312,7 +314,7 @@ class _Harness {
       });
 
       expect(forgotten, hasLength(120));
-      expect(client.syncFilters.map((filter) => filter?.rooms?.length), [
+      expect(client.syncFilters.map((filter) => filter.room?.rooms?.length), [
         50,
         50,
         20,
@@ -417,6 +419,10 @@ void main() {
     harness.anUnreadableArchiveStopsTheWrite,
   );
   group('dropping the local copy of a room', harness.droppingTheLocalCopy);
+  group(
+    'asking the server what is forgotten',
+    harness.askingTheServerWhatIsForgotten,
+  );
   group(
     'a departure, a forget and a join of the same room',
     harness.aDepartureAForget,

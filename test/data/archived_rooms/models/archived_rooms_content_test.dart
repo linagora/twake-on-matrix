@@ -64,12 +64,14 @@ class _Harness {
         {'roomId': '!a', 'leftAt': latest + 1},
         {'roomId': '!b', 'leftAt': -latest - 1},
         {'roomId': '!c', 'leftAt': 1e300},
+        {'roomId': '!e', 'leftAt': -9223372036854775808},
         {'roomId': '!d', 'leftAt': latest},
       ],
     });
 
-    expect(rooms.map((room) => room.roomId), ['!a', '!b', '!c', '!d']);
+    expect(rooms.map((room) => room.roomId), ['!a', '!b', '!c', '!e', '!d']);
     expect(rooms.map((room) => room.leftAt), [
+      null,
       null,
       null,
       null,

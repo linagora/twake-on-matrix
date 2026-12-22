@@ -199,13 +199,7 @@ class _AccountWatch {
   };
 
   Future<void> _dropForgottenElsewhere() async {
-    final previous = _recorded;
-    _recorded = _recordedIds();
-    if (_recorded.length >= ArchivedRoomsContent.maxRecords) return;
-    final unrecorded = {
-      for (final roomId in previous.difference(_recorded))
-        if (_localLeftRoom(roomId) != null) roomId,
-    };
+    final unrecorded = _takeUnrecordedLeftRooms();
     if (unrecorded.isEmpty) return;
     final datasource = _keeper._datasourceOf(_client);
     try {
@@ -217,6 +211,16 @@ class _AccountWatch {
     } on ArchivedRoomsException {
       _recorded = {..._recorded, ...unrecorded};
     }
+  }
+
+  Set<String> _takeUnrecordedLeftRooms() {
+    final previous = _recorded;
+    _recorded = _recordedIds();
+    if (_recorded.length >= ArchivedRoomsContent.maxRecords) return const {};
+    return {
+      for (final roomId in previous.difference(_recorded))
+        if (_localLeftRoom(roomId) != null) roomId,
+    };
   }
 
   Future<void> _dropLocalRoom(
