@@ -175,7 +175,7 @@ Future<void> _pump(WidgetTester tester, _Info info, double scale) async {
   for (var i = 0; i < 6; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
-  tester.takeException();
+  expect(tester.takeException(), isNull);
 }
 
 Future<void> _collapseHeader(WidgetTester tester) async {
@@ -186,7 +186,7 @@ Future<void> _collapseHeader(WidgetTester tester) async {
     scroll.outerController.position.maxScrollExtent,
   );
   await tester.pump();
-  tester.takeException();
+  expect(tester.takeException(), isNull);
 }
 
 double _rowBelowTabs(WidgetTester tester, _Info info) =>

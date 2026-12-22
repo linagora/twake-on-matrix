@@ -35,5 +35,12 @@ extension RenderedText on WidgetTester {
 
   double renderedTenUnits(Finder text) => paragraph(text).textScaler.scale(10);
 
-  bool isFullyShown(Finder text) => !paragraph(text).didExceedMaxLines;
+  bool isFullyShown(Finder text) {
+    final render = paragraph(text);
+    final singleLine = !render.softWrap || render.maxLines == 1;
+    return !render.didExceedMaxLines &&
+        (!singleLine ||
+            render.getMaxIntrinsicWidth(double.infinity) <=
+                render.size.width + 0.5);
+  }
 }
