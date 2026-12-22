@@ -13,7 +13,6 @@ import '../../../domain/contact/fakes/fake_unified_contact_repository.dart';
 
 const _userId = '@me:server';
 
-/// A source still answering when the account's contacts are torn down.
 class _SlowSource implements ContactSource {
   final answer = Completer<List<SourcedContact>>();
 

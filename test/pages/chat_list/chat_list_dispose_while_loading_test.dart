@@ -25,9 +25,6 @@ import '../../fake_client.dart';
 import '../../providers/fake_active_account.dart';
 import 'chat_list_header_test_harness.dart';
 
-// Cold start: the list is opened while the rooms are still being read from
-// the database, and the user can leave before they arrive.
-
 class _LoadingClient extends Client {
   _LoadingClient()
     : super('testclient', database: EventIdListDatabase(const []));
@@ -107,6 +104,8 @@ void main() {
         ),
       ],
     );
+    final scrollController = ScrollController();
+    addTearDown(scrollController.dispose);
     await tester.pumpWidget(
       provider.Provider<MatrixState>.value(
         value: matrix,
@@ -119,7 +118,10 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            home: ChatList(activeRoomIdNotifier: ValueNotifier(null)),
+            home: ChatList(
+              activeRoomIdNotifier: ValueNotifier(null),
+              scrollController: scrollController,
+            ),
           ),
         ),
       ),

@@ -1,7 +1,3 @@
-// Sentry V2 SE Y7 XB WY T6: hive 2.2.3's BoxCollection.deleteFromDisk
-// deletes nothing, so a database that cannot be read stays unreadable. The
-// replacement must leave no file of the collection, for lazy and preloaded
-// boxes alike.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

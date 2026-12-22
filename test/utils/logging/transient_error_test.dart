@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -34,7 +35,7 @@ void main() {
     'SyncConnectionException': SyncConnectionException(
       const HandshakeException('tls'),
     ),
-    'OSError bad file descriptor': const OSError('x', 9),
+    'OSError connection refused': const OSError('x', 111),
     'MatrixException 503': _matrix(503),
     'MatrixException 429': _matrix(429),
     'Dio connectionError': _dio(DioExceptionType.connectionError),
@@ -48,8 +49,13 @@ void main() {
     'Dio badResponse 502': _dio(DioExceptionType.badResponse, status: 502),
     'FCM token IOException': PlatformException(
       code: 'fcm_get_token_failed',
-      details: {'exceptionType': 'java.io.IOException'},
+      message: 'SERVICE_NOT_AVAILABLE',
+      details: {
+        'exceptionType': 'java.io.IOException',
+        'message': 'SERVICE_NOT_AVAILABLE',
+      },
     ),
+    'HttpExceptionWithStatus 503': const HttpExceptionWithStatus(503, 'x'),
     'SDK non-JSON error page': Exception('http error response'),
   };
   final bugs = <String, Object>{
@@ -62,6 +68,21 @@ void main() {
     'OSError unknown errno': const OSError('x', 2),
     'PlatformException Error 2003': PlatformException(code: 'Error 2003'),
     'plain Exception': Exception('other'),
+    'HttpExceptionWithStatus 404': const HttpExceptionWithStatus(404, 'x'),
+    'CertificateException': const CertificateException('invalid'),
+    'OSError errno 7': const OSError('x', 7),
+    'OSError errno 8': const OSError('x', 8),
+    'OSError errno 9': const OSError('x', 9),
+    'java IOException, no space left': PlatformException(
+      code: 'error',
+      message: 'java.io.IOException: No space left on device',
+    ),
+    'java IOException, local file': PlatformException(
+      code: 'error',
+      message:
+          'java.io.IOException: open failed: ENOENT (No such file or '
+          'directory)',
+    ),
   };
 
   group('a network or server-down failure is transient', () {

@@ -1,5 +1,3 @@
-// A voice message the platform player cannot open ends back at "not
-// downloaded" with an error message and no crash.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -44,7 +42,6 @@ void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
     matrix = _FakeMatrix();
-    // The platform side of just_audio: alive, but unable to load any file.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('com.ryanheise.just_audio.methods'),

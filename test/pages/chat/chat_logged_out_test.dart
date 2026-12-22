@@ -57,7 +57,6 @@ class _Client extends Client {
   Room? getRoomById(String id) => id == _roomId ? room : null;
 }
 
-/// A joined room whose timeline loads as each test tells it to.
 class _Room extends Room {
   _Room(Client client) : super(id: _roomId, client: client);
 
@@ -93,7 +92,6 @@ class _Room extends Room {
   }) => load(this, onUpdate);
 }
 
-/// A timeline whose server history request always fails, and counts them.
 class _Timeline extends Timeline {
   _Timeline(Room room, void Function()? onUpdate, {List<Event>? events})
     : super(
@@ -317,13 +315,11 @@ void main() {
     final gate = _Timeline.futureGate = Completer<void>();
     final escaped = <Object>[];
     runZonedGuarded(controller.requestFuture, (e, _) => escaped.add(e));
-    // Closing the chat while the request is in flight.
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));
     gate.complete();
     await tester.pump(const Duration(seconds: 1));
 
     expect(find.byType(SnackBar), findsNothing);
-    // Only the request's own failure may escape, not a dead-context error.
     expect(escaped.whereType<FlutterError>(), isEmpty);
     expect(tester.takeException(), isNull);
   });

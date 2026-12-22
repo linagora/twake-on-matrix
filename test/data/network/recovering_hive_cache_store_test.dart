@@ -48,8 +48,6 @@ class _OkAdapter implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
-/// Hive drops a frame whose checksum is wrong when it opens a box, so the
-/// checksum is rewritten: the box opens, and only reading the value fails.
 Future<void> _corruptBoxFile(Directory dir) async {
   final file = File('${dir.path}/$_boxName.hive');
   final bytes = await file.readAsBytes();

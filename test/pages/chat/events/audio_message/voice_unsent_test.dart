@@ -1,109 +1,65 @@
-// Sentry TM: the SDK keeps no copy of an unsent voice message, asking for its
-// file throws and cancels the message. Playing it must not fetch anything.
+import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/pages/chat/events/audio_message/audio_player_widget.dart';
-import 'package:twake_chat/widgets/matrix.dart';
 
-import '../../../../fake_client.dart';
-
-class _IdlePlayer extends Fake implements AudioPlayer {
-  @override
-  Future<void> stop() async {}
-
-  @override
-  Future<void> dispose() async {}
-}
-
-class _FakeMatrix extends Fake implements MatrixState {
-  @override
-  AudioPlayer audioPlayer = _IdlePlayer();
-
-  @override
-  final voiceMessageEvent = ValueNotifier<Event?>(null);
-
-  @override
-  final currentAudioStatus = ValueNotifier(AudioPlayerStatus.notDownloaded);
-
-  @override
-  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
-      '_FakeMatrix';
-}
-
-class _CountingEvent extends Event {
-  _CountingEvent({required super.room, required super.status})
-    : super(
-        content: {
-          'msgtype': MessageTypes.Audio,
-          'body': 'voice.ogg',
-          'url': 'mxc://x/voice',
-        },
-        type: EventTypes.Message,
-        eventId: 'voice',
-        senderId: '@me:example.org',
-        originServerTs: DateTime(2026, 12, 18),
-      );
-
-  int downloads = 0;
-
-  @override
-  Future<MatrixFile> downloadAndDecryptAttachment({
-    bool getThumbnail = false,
-    Future<Uint8List> Function(Uri)? downloadCallback,
-    bool fromLocalStoreOnly = false,
-    bool skipScanner = false,
-    void Function(int)? onDownloadProgress,
-  }) async {
-    downloads++;
-    throw Exception('download');
-  }
-}
+import 'voice_player_harness.dart';
 
 void main() {
-  late Room room;
-  late BuildContext context;
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory temp;
+  late FakeAudioPlatform platform;
+  late FakeMatrix matrix;
+  late CacheDatabase database;
 
   setUp(() {
-    room = Room(
-      id: '!r:example.org',
-      client: Client('voice-unsent-test', database: MockDatabase()),
-    );
+    temp = Directory.systemTemp.createTempSync('voice_unsent');
+    platform = FakeAudioPlatform()..install(temp);
+    matrix = FakeMatrix();
+    database = CacheDatabase();
   });
 
-  Future<void> pump(WidgetTester tester) => tester.pumpWidget(
-    MaterialApp(
-      home: Builder(
-        builder: (c) {
-          context = c;
-          return const SizedBox();
-        },
-      ),
-    ),
-  );
+  tearDown(() => temp.deleteSync(recursive: true));
 
-  testWidgets('an unsent voice message is not fetched', (tester) async {
-    await pump(tester);
-    final event = _CountingEvent(room: room, status: EventStatus.error);
+  Future<Object?> play(WidgetTester tester, EventStatus status) async {
+    final context = await pumpHost(tester);
+    final event = voiceEvent(voiceRoom(database), 'voice', status: status);
+    Object? thrown;
+    late Future<void> playing;
+    await tester.runAsync(() async {
+      playing = playVoiceMessage(context, matrix, event).catchError((Object e) {
+        thrown = e;
+      });
+    });
+    await settleAudio(tester);
+    await tester.runAsync(() => playing);
+    return thrown;
+  }
 
-    await tester.runAsync(
-      () => playVoiceMessage(context, _FakeMatrix(), event),
-    );
+  for (final status in [EventStatus.sending, EventStatus.error]) {
+    testWidgets('a ${status.name} voice message with a cached file plays', (
+      tester,
+    ) async {
+      database.cached = Uint8List.fromList([1, 2, 3]);
 
-    expect(event.downloads, 0);
-  });
+      expect(await play(tester, status), isNull);
 
-  testWidgets('a sent voice message is fetched (control)', (tester) async {
-    await pump(tester);
-    final event = _CountingEvent(room: room, status: EventStatus.synced);
+      expect(platform.loads, [endsWith('.ogg')]);
+      expect(matrix.voiceMessageEvent.value?.eventId, 'voice');
+      expect(database.removed, isEmpty);
+      await tester.runAsync(() => matrix.audioPlayer.dispose());
+    });
 
-    await tester.runAsync(
-      () => playVoiceMessage(context, _FakeMatrix(), event).catchError((_) {}),
-    );
+    testWidgets('a ${status.name} voice message missing from the cache is '
+        'left alone', (tester) async {
+      expect(await play(tester, status), isNull);
 
-    expect(event.downloads, 1);
-  });
+      expect(platform.loads, isEmpty);
+      expect(database.removed, isEmpty, reason: 'the message is not cancelled');
+      expect(matrix.voiceMessageEvent.value, isNull);
+      expect(matrix.currentAudioStatus.value, AudioPlayerStatus.notDownloaded);
+    });
+  }
 }

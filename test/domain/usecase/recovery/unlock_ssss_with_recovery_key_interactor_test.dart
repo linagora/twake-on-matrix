@@ -1,5 +1,3 @@
-// Sentry YD / RZ: a wrong recovery key is the user's input, not a tracked
-// defect; and the device keys must be known before this device self-signs.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/encryption/cross_signing.dart';
@@ -104,17 +102,44 @@ void main() {
     );
   }
 
-  test('a wrong recovery key returns a failure and is not tracked', () async {
+  Future<List<String>> loggedFor(String cause) async {
     Logs().outputEvents.clear();
 
-    final state = await run(unlockError: InvalidPassphraseException('wrong'));
+    final state = await run(unlockError: InvalidPassphraseException(cause));
 
     expect(state, isA<UnlockSsssFailureState>());
-    expect(
-      Logs().outputEvents.map((e) => e.title),
-      isNot(contains(SentryTrackedEvents.unableToUnlockSsss.message)),
-    );
-  });
+    return Logs().outputEvents.map((e) => e.title).toList();
+  }
+
+  for (final cause in [
+    'Incorrect parity',
+    'Incorrect prefix',
+    'Incorrect length',
+    'Inalid key',
+    'Tried to unlock with passphrase while key does not have a passphrase',
+  ]) {
+    test('wrong user input ($cause) is not tracked', () async {
+      expect(
+        await loggedFor(cause),
+        isNot(contains(SentryTrackedEvents.unableToUnlockSsss.message)),
+      );
+    });
+  }
+
+  for (final cause in [
+    'Key has no content!',
+    'Unknown Algorithm',
+    'Unknown algorithm',
+    'Passphrase info without salt',
+    'Passphrase info without iterations',
+  ]) {
+    test('broken server state ($cause) is tracked', () async {
+      expect(
+        await loggedFor(cause),
+        contains(SentryTrackedEvents.unableToUnlockSsss.message),
+      );
+    });
+  }
 
   test('another unlock error returns a failure and is tracked', () async {
     Logs().outputEvents.clear();

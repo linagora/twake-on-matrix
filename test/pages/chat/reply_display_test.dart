@@ -7,7 +7,6 @@ import 'package:twake_chat/pages/chat/reply_display.dart';
 
 import '../../fake_client.dart';
 
-/// A chat whose timeline is gone: the room reloads, or the user logged out.
 class _ChatWithoutTimeline extends Fake implements ChatController {
   @override
   final replyEventNotifier = ValueNotifier<Event?>(null);

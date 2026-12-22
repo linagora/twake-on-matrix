@@ -1,5 +1,3 @@
-// Sentry R0: a row removed from the list while its swipe confirmation is
-// pending must not throw when the confirmation ends.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -42,12 +40,13 @@ Future<void> _removeRowThenConfirm(
   WidgetTester tester,
   ValueNotifier<List<int>> rows,
   Completer<bool> confirmation,
+  bool confirmed,
 ) async {
   rows.value = [2];
   await tester.pump();
   expect(find.text('row 1'), findsNothing);
 
-  confirmation.complete(true);
+  confirmation.complete(confirmed);
   await tester.pumpAndSettle();
 
   expect(tester.takeException(), isNull);
@@ -68,30 +67,33 @@ Future<void> _dragPastOffsetAndRelease(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('removing the row while the confirmation is pending throws '
-      'nothing', (tester) async {
-    final confirmation = Completer<bool>();
-    var asked = 0;
-    final rows = await _pumpRows(tester, confirmation, () => asked++);
+  for (final confirmed in [true, false]) {
+    testWidgets('removing the row while the confirmation is pending throws '
+        'nothing when it then answers $confirmed', (tester) async {
+      final confirmation = Completer<bool>();
+      var asked = 0;
+      final rows = await _pumpRows(tester, confirmation, () => asked++);
 
-    await tester.fling(find.text('row 1'), const Offset(200, 0), 3000);
-    for (var i = 0; i < 20 && asked == 0; i++) {
-      await tester.pump(const Duration(milliseconds: 50));
-    }
+      await tester.fling(find.text('row 1'), const Offset(200, 0), 3000);
+      for (var i = 0; i < 20 && asked == 0; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
 
-    expect(asked, 1, reason: 'the swipe asks for a confirmation');
-    await _removeRowThenConfirm(tester, rows, confirmation);
-  });
+      expect(asked, 1, reason: 'the swipe asks for a confirmation');
+      await _removeRowThenConfirm(tester, rows, confirmation, confirmed);
+    });
 
-  testWidgets('releasing a drag past the offset, then removing the row while '
-      'the confirmation is pending, throws nothing', (tester) async {
-    final confirmation = Completer<bool>();
-    var asked = 0;
-    final rows = await _pumpRows(tester, confirmation, () => asked++);
+    testWidgets('releasing a drag past the offset, then removing the row while '
+        'the confirmation is pending, throws nothing when it answers '
+        '$confirmed', (tester) async {
+      final confirmation = Completer<bool>();
+      var asked = 0;
+      final rows = await _pumpRows(tester, confirmation, () => asked++);
 
-    await _dragPastOffsetAndRelease(tester);
+      await _dragPastOffsetAndRelease(tester);
 
-    expect(asked, 1, reason: 'the release asks for a confirmation');
-    await _removeRowThenConfirm(tester, rows, confirmation);
-  });
+      expect(asked, 1, reason: 'the release asks for a confirmation');
+      await _removeRowThenConfirm(tester, rows, confirmation, confirmed);
+    });
+  }
 }

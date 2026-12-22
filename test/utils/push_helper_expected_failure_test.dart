@@ -16,8 +16,6 @@ import '../fake_client.dart';
 
 const _roomId = '!team:example.com';
 
-/// The event of the push is not on the server (404, nothing in
-/// /notifications) or the server never answers.
 class _EventApi extends http.BaseClient {
   final inner = FakeMatrixApi();
   bool hang = false;

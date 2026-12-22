@@ -1,6 +1,3 @@
-// Sentry V2 SE Y7 XB WY T6 ("Cannot read, unknown typeId"): a ToM database
-// holding a frame Hive cannot decode must not fail at every launch. The
-// builder starts an empty one instead.
 import 'dart:async';
 import 'dart:io';
 
@@ -20,6 +17,18 @@ class _UnknownAdapter extends TypeAdapter<_Unknown> {
 
   @override
   void write(BinaryWriter writer, _Unknown obj) {}
+}
+
+Future<HiveCollectionToMDatabase> _build() {
+  final built = Completer<HiveCollectionToMDatabase>();
+  runZonedGuarded(
+    () => HiveCollectionToMDatabase.databaseBuilder().then(
+      built.complete,
+      onError: built.completeError,
+    ),
+    (_, _) {},
+  );
+  return built.future;
 }
 
 void main() {
@@ -43,7 +52,6 @@ void main() {
 
   test('a database with an undecodable frame is replaced by an empty '
       'one', () async {
-    // The preloaded box of the collection, at <path><box>/<name>_<box>.hive.
     final path = '${documents.path}/hive_debug';
     Hive.init(path);
     Hive.registerAdapter(_UnknownAdapter());
@@ -55,18 +63,42 @@ void main() {
     await Hive.close();
     Hive.resetAdapters();
 
-    // Hive completes the failed open's completer with its error, which
-    // nobody listens to: it surfaces as an uncaught zone error.
-    final built = Completer<HiveCollectionToMDatabase>();
-    runZonedGuarded(
-      () => HiveCollectionToMDatabase.databaseBuilder().then(
-        built.complete,
-        onError: built.completeError,
-      ),
-      (_, _) {},
-    );
-    final db = await built.future;
+    final db = await _build();
 
     expect(await db.tomConfigurationsBox.getAllKeys(), isEmpty);
+  });
+
+  test('stored data survives a restart', () async {
+    Hive.init('${documents.path}/hive_debug');
+    final first = await _build();
+    await first.invitationStatus.put('contact', {'invitationId': 'i1'});
+    await Hive.close();
+
+    final again = await _build();
+
+    expect(await again.invitationStatus.get('contact'), {'invitationId': 'i1'});
+  });
+
+  test('a file system error is rethrown and keeps the stored data', () async {
+    final path = '${documents.path}/hive_debug';
+    Hive.init(path);
+    final first = await _build();
+    await first.invitationStatus.put('contact', {'invitationId': 'i1'});
+    await Hive.close();
+
+    final file = File(
+      '${path}tom_configurations_box/'
+      'hive_collections_tom_tom_configurations_box.hive',
+    );
+    final aside = await file.rename('${file.path}.aside');
+    final blocker = await Directory(file.path).create();
+
+    await expectLater(_build(), throwsA(isA<FileSystemException>()));
+
+    await Hive.close();
+    await blocker.delete();
+    await aside.rename(file.path);
+    final again = await _build();
+    expect(await again.invitationStatus.get('contact'), {'invitationId': 'i1'});
   });
 }
