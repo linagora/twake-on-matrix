@@ -74,12 +74,8 @@ class ReplyContentStyle {
   static BoxDecoration quoteBubbleDecoration(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     return BoxDecoration(
-      // Opaque, or the wallpaper shows through behind the quoted text
-      color: Color.alphaBlend(
-        colorScheme.surfaceContainerLowest.withValues(alpha: 0.7),
-        colorScheme.surface,
-      ),
-      border: Border.all(color: colorScheme.outlineVariant),
+      color: colorScheme.surfaceContainerLowest,
+      border: Border.all(color: colorScheme.onSurface.withValues(alpha: 0.09)),
       borderRadius: BorderRadius.circular(16),
     );
   }

@@ -22,6 +22,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/events/message/message_container.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_with_timestamp_builder.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/pages/chat/events/reply_content.dart';
 import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
@@ -288,6 +289,57 @@ void main() {
     expect(color.a, 1.0, reason: 'the wallpaper shows through');
     expect(color.computeLuminance(), greaterThan(0.7), reason: 'not pale');
     expect(color, isNot(primary));
+  });
+
+  BoxDecoration quoteDecoration(WidgetTester tester) =>
+      tester.widget<DecoratedBox>(quotedBubble()).decoration as BoxDecoration;
+
+  ColorScheme expectQuoteDrawnLikeAReceivedBubble(WidgetTester tester) {
+    final context = tester.element(text(_quotedBody).first);
+    final colors = Theme.of(context).colorScheme;
+    final decoration = quoteDecoration(tester);
+    expect(decoration.color, colors.surfaceContainerLowest);
+    expect(decoration.color, MessageStyle.bubbleColor(context, false));
+    expect(
+      decoration.border,
+      Border.all(color: colors.onSurface.withValues(alpha: 0.09), width: 1),
+      reason: 'no 1 px outline',
+    );
+    expect(decoration.borderRadius, BorderRadius.circular(16));
+    return colors;
+  }
+
+  testWidgets('the quoted bubble is white like a received bubble, with a '
+      'thin outline, like the web', (tester) async {
+    await pumpRow(tester, reply(), quotedEvent: quoted());
+
+    expectQuoteDrawnLikeAReceivedBubble(tester);
+    expect(quoteDecoration(tester).color, Colors.white);
+  });
+
+  testWidgets('in the dark theme the quoted bubble is opaque and takes the '
+      'colour of a dark received bubble', (tester) async {
+    late ThemeData light;
+    await pumpRow(
+      tester,
+      reply(),
+      quotedEvent: quoted(),
+      wrap: (row) => Builder(
+        builder: (context) {
+          light = Theme.of(context);
+          return Theme(
+            data: TwakeThemes.buildTheme(context, Brightness.dark),
+            child: row,
+          );
+        },
+      ),
+    );
+
+    final colors = expectQuoteDrawnLikeAReceivedBubble(tester);
+    expect(colors.brightness, Brightness.dark);
+    final fill = quoteDecoration(tester).color!;
+    expect(fill.a, 1.0, reason: 'the wallpaper shows through');
+    expect(fill, isNot(light.colorScheme.surfaceContainerLowest));
   });
 
   testWidgets('the quoted name appears in the caption only, never in blue', (

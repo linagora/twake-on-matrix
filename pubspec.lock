@@ -1841,11 +1841,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: cf94af62c1d97bb27312c09b48f54b4785f02284
-      resolved-ref: cf94af62c1d97bb27312c09b48f54b4785f02284
+      ref: "98ac5e7303f9b8efa396d7033d7954abd5e40786"
+      resolved-ref: "98ac5e7303f9b8efa396d7033d7954abd5e40786"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
-    version: "0.4.4"
+    version: "0.4.5"
   linkfy_text:
     dependency: "direct main"
     description:
