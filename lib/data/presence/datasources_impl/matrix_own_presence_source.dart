@@ -6,6 +6,7 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources/own_status_datasource.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
 import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
+import 'package:twake_chat/data/presence/extensions/loggable_exception_extension.dart';
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
@@ -82,7 +83,7 @@ class MatrixOwnPresenceSource
       Logs().w('Failed to read the own status', e);
       throw OwnStatusReadException(e);
     } on Exception catch (e) {
-      Logs().w('Failed to read the own status', e);
+      Logs().w('Failed to read the own status', e.withoutReplyText);
       throw OwnStatusReadException(e);
     }
   }
@@ -137,7 +138,7 @@ class MatrixOwnPresenceSource
   }
 
   OwnStatusPublishException _publishFailure(Exception e) {
-    Logs().w('Failed to publish the own status', e);
+    Logs().w('Failed to publish the own status', e.withoutReplyText);
     return OwnStatusPublishException(e);
   }
 
@@ -277,9 +278,9 @@ class MatrixOwnPresenceSource
   void _logPresenceFailure(int attempt, Exception e) {
     const title = 'Failed to publish the presence of Do not disturb';
     if (attempt == 1 && !_isExpectedFailure(e)) {
-      Logs().e(title, e);
+      Logs().e(title, e.withoutReplyText);
     } else {
-      Logs().w(title, e);
+      Logs().w(title, e.withoutReplyText);
     }
   }
 

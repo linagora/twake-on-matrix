@@ -33,7 +33,7 @@ class _FakeClient extends Fake implements Client {
   GetPresenceResponse? server;
   final serverReads = <String>[];
   Completer<void>? serverGate;
-  Error? serverError;
+  Object? serverError;
   Object? doNotDisturbField;
   Exception? profileError;
   Completer<void>? profileGate;
@@ -177,6 +177,18 @@ void main() {
   test('says nothing when the server fails and nothing is cached', () async {
     await watch();
 
+    expect(values, [null]);
+  });
+
+  test('an unreadable reply never logs its text', () async {
+    client.serverError = const FormatException('Unexpected end', 'Secret plan');
+    Logs().outputEvents.clear();
+
+    await watch();
+
+    final logged = Logs().outputEvents.map((e) => '${e.exception}');
+    expect(logged, contains('FormatException: Unexpected end'));
+    expect(logged.join(), isNot(contains('Secret plan')));
     expect(values, [null]);
   });
 

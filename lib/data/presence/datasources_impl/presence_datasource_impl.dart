@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources/presence_datasource.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
+import 'package:twake_chat/data/presence/extensions/loggable_exception_extension.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 
 class PresenceDatasourceImpl implements PresenceDatasource {
@@ -82,7 +83,7 @@ class PresenceDatasourceImpl implements PresenceDatasource {
       final response = await client.getPresence(userId);
       add(CachedPresence.fromPresenceResponse(response, userId));
     } on Exception catch (e) {
-      Logs().w('Failed to read the presence of $userId', e);
+      Logs().w('Failed to read the presence of $userId', e.withoutReplyText);
       if (!isKnown) add(null);
     }
   }

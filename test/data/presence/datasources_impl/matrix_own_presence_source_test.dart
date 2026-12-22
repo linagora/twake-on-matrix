@@ -1345,6 +1345,39 @@ void main() {
       });
     });
 
+    final failingRequests = <String, void Function(MatrixOwnPresenceSource)>{
+      'reading the status': (datasource) =>
+          datasource.readStatusMessage().ignore(),
+      'publishing the status': (datasource) => datasource
+          .publishStatus(_status(StatusPreset.away, 'Focus'))
+          .ignore(),
+      'publishing Do not disturb': (datasource) =>
+          datasource.publishDoNotDisturb().ignore(),
+    };
+    for (final MapEntry(key: request, value: send) in failingRequests.entries) {
+      test('an unreadable reply when $request never logs its text', () {
+        fakeAsync((async) {
+          const unreadable = FormatException('Unexpected end', 'Secret plan');
+          client.allPushNotificationsMuted = true;
+          client.presenceReadError = unreadable;
+          client.presenceWriteErrors.add(unreadable);
+          Logs().outputEvents.clear();
+          send(
+            MatrixOwnPresenceSource(
+              client,
+              _NoJitter(),
+              const StatusPresetStore(),
+            ),
+          );
+          async.elapse(const Duration(minutes: 1));
+
+          final logged = Logs().outputEvents.map((e) => '${e.exception}');
+          expect(logged, contains('FormatException: Unexpected end'));
+          expect(logged.join(), isNot(contains('Secret plan')));
+        });
+      });
+    }
+
     final expected = <String, Exception>{
       ...causes,
       'no connection': const SocketException('no route'),
