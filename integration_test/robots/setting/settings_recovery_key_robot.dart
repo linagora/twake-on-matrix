@@ -83,7 +83,7 @@ class SettingsRecoveryKeyRobot extends HomeRobot {
     return data?.text;
   }
 
-  /// Verifies the snackbar "Recovery key copied to clipboard" is shown.
+  /// Verifies the snackbar "Recovery key copied to the clipboard" is shown.
   Future<void> verifySnackBarIsShown() async {
     final context = $.tester.element(find.byType(Scaffold).first);
     final l10n = L10n.of(context)!;

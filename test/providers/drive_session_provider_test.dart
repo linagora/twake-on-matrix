@@ -92,6 +92,19 @@ class _Accounts extends AccountClients {
   List<Client> build() => clients;
 }
 
+base class _SessionWrites extends ProviderObserver {
+  final written = <DriveSession>[];
+
+  @override
+  void didUpdateProvider(
+    ProviderObserverContext context,
+    Object? previousValue,
+    Object? newValue,
+  ) {
+    if (newValue is DriveSession) written.add(newValue);
+  }
+}
+
 final _server = Uri.parse('https://matrix.example.org');
 
 const _enabled = DriveConfig(
@@ -102,13 +115,17 @@ const _enabled = DriveConfig(
 void main() {
   late _GatedSsoSource source;
   late FakeSsoRefreshTokenStore store;
+  late DateTime now;
 
   ProviderContainer container({
     DriveConfig config = _enabled,
     List<Client> accounts = const [],
+    bool watched = true,
+    List<ProviderObserver> observers = const [],
   }) {
     final c = ProviderContainer.test(
       retry: (_, _) => null,
+      observers: observers,
       overrides: [
         activeMatrixClientProvider.overrideWithValue(
           _Account('@alice:example.org', _server),
@@ -124,13 +141,12 @@ void main() {
             expiryPolicy: const IdTokenExpiryPolicy(
               skew: Duration(seconds: 60),
             ),
-            now: () => _now,
+            now: () => now,
           ),
         ),
       ],
     );
-    // keepAlive notifier: hold it so the test controls its lifetime.
-    c.listen(driveSessionProvider, (_, _) {});
+    if (watched) c.listen(driveSessionProvider, (_, _) {});
     return c;
   }
 
@@ -140,6 +156,7 @@ void main() {
   setUp(() {
     source = _GatedSsoSource();
     store = FakeSsoRefreshTokenStore();
+    now = _now;
   });
 
   group('DriveSessionNotifier with the refresh token of the secure store', () {
@@ -506,6 +523,196 @@ void main() {
 
       await expectLater(inFlight, throwsA(isA<DriveSessionSuperseded>()));
       expect(c.read(driveSessionProvider), isNull);
+    });
+
+    for (final operation in ['obtain', 'renew']) {
+      test('$operation with no listener drops a sign-in that finishes after a '
+          'switch and keeps nothing', () async {
+        final writes = _SessionWrites();
+        final c = container(watched: false, observers: [writes]);
+        final drive = c.read(driveSessionProvider.notifier);
+        final inFlight = operation == 'obtain' ? drive.obtain() : drive.renew();
+        await pumpEventQueue();
+
+        switchAccount(c, '@bob:example.org');
+        source.complete(0, 'alice-token', refreshToken: 'alice-refresh');
+
+        await expectLater(inFlight, throwsA(isA<DriveSessionSuperseded>()));
+        expect(writes.written, isEmpty);
+        expect(store.tokens, isEmpty);
+        final vault = c.read(ssoTokenVaultProvider);
+        expect(vault.of('@alice:example.org'), isNull);
+        expect(vault.of('@bob:example.org'), isNull);
+      });
+    }
+
+    test('a switch while the store is read, with no listener, drops the '
+        'stale answer', () async {
+      store.tokens['@alice:example.org'] = 'kept';
+      store.readGate = Completer<void>();
+      final writes = _SessionWrites();
+      final c = container(watched: false, observers: [writes]);
+      final pending = c.read(driveSessionProvider.notifier).obtain();
+      final dropped = expectLater(
+        pending,
+        throwsA(isA<DriveSessionSuperseded>()),
+      );
+      await pumpEventQueue();
+
+      switchAccount(c, '@bob:example.org');
+      store.readGate!.complete();
+
+      await dropped;
+      expect(source.refreshed, isEmpty);
+      expect(writes.written, isEmpty);
+    });
+
+    test('a queued renewal, with no listener, stops when the account '
+        'changes', () async {
+      final writes = _SessionWrites();
+      final c = container(watched: false, observers: [writes]);
+      final drive = c.read(driveSessionProvider.notifier);
+      final obtaining = drive.obtain();
+      await pumpEventQueue();
+      final renewal = drive.renew();
+      final staleObtain = expectLater(
+        obtaining,
+        throwsA(isA<DriveSessionSuperseded>()),
+      );
+      final staleRenew = expectLater(
+        renewal,
+        throwsA(isA<DriveSessionSuperseded>()),
+      );
+
+      switchAccount(c, '@bob:example.org');
+      source.complete(0, 'alice-token', refreshToken: 'alice-refresh');
+
+      await staleObtain;
+      await staleRenew;
+      expect(source.signIns, 1);
+      expect(writes.written, isEmpty);
+      expect(store.tokens, isEmpty);
+      expect(store.reads, ['@alice:example.org']);
+    });
+
+    for (final watched in [true, false]) {
+      final listener = watched ? 'a listener' : 'no listener';
+
+      test('a switch while the new token is stored, with $listener, drops the '
+          'session and keeps the token of its own account', () async {
+        store.writeGate = Completer<void>();
+        final writes = _SessionWrites();
+        final c = container(watched: watched, observers: [writes]);
+        final pending = c.read(driveSessionProvider.notifier).obtain();
+        final dropped = expectLater(
+          pending,
+          throwsA(isA<DriveSessionSuperseded>()),
+        );
+        await pumpEventQueue();
+        source.complete(0, 'alice-token', refreshToken: 'alice-refresh');
+        await pumpEventQueue();
+
+        switchAccount(c, '@bob:example.org');
+        store.writeGate!.complete();
+
+        await dropped;
+        expect(writes.written, isEmpty);
+        expect(c.read(driveSessionProvider), isNull);
+        expect(store.tokens, {'@alice:example.org': 'alice-refresh'});
+      });
+    }
+
+    test('a switch while the store fails to keep the new token drops the '
+        'session', () async {
+      store.writeGate = Completer<void>();
+      final c = container();
+      final dropped = expectLater(
+        c.read(driveSessionProvider.notifier).obtain(),
+        throwsA(isA<DriveSessionSuperseded>()),
+      );
+      await pumpEventQueue();
+      source.complete(0, 'alice-token', refreshToken: 'alice-refresh');
+      await pumpEventQueue();
+
+      switchAccount(c, '@bob:example.org');
+      store.failing = true;
+      store.writeGate!.complete();
+
+      await dropped;
+      expect(c.read(driveSessionProvider), isNull);
+    });
+
+    test('a sign-in left behind by a switch away and back does not replace the '
+        'newer session', () async {
+      final c = container();
+      final staleDropped = expectLater(
+        c.read(driveSessionProvider.notifier).obtain(),
+        throwsA(isA<DriveSessionSuperseded>()),
+      );
+      await pumpEventQueue();
+      switchAccount(c, '@bob:example.org');
+      await pumpEventQueue();
+      switchAccount(c, '@alice:example.org');
+      await pumpEventQueue();
+      final fresh = c.read(driveSessionProvider.notifier).obtain();
+      await pumpEventQueue();
+
+      source.complete(1, 'newer');
+      expect((await fresh).idToken.value, 'newer');
+      source.complete(0, 'older');
+
+      await staleDropped;
+      expect(c.read(driveSessionProvider)?.idToken.value, 'newer');
+    });
+
+    for (final operation in ['obtain', 'renew']) {
+      test('$operation of the next account, with no listener, starts its own '
+          'sign-in while the previous one runs', () async {
+        final c = container(watched: false);
+        Future<DriveSession> start() {
+          final drive = c.read(driveSessionProvider.notifier);
+          return operation == 'obtain' ? drive.obtain() : drive.renew();
+        }
+
+        final staleDropped = expectLater(
+          start(),
+          throwsA(isA<DriveSessionSuperseded>()),
+        );
+        await pumpEventQueue();
+
+        switchAccount(c, '@bob:example.org');
+        final fresh = start();
+        await pumpEventQueue();
+        expect(source.signIns, 2);
+        source.complete(1, 'bob-token');
+        source.complete(0, 'alice-token');
+
+        expect((await fresh).idToken.value, 'bob-token');
+        await staleDropped;
+        expect(c.read(driveSessionProvider)?.idToken.value, 'bob-token');
+      });
+    }
+
+    test('obtain of the next account, with no listener, never refreshes the '
+        'expired token of the previous one', () async {
+      final c = container(watched: false);
+      final signedIn = c.read(driveSessionProvider.notifier).obtain();
+      await pumpEventQueue();
+      source.complete(0, 'alice-token', refreshToken: 'alice-refresh');
+      await signedIn;
+      now = _now.add(const Duration(hours: 2));
+
+      switchAccount(c, '@bob:example.org');
+      final failed = expectLater(
+        c.read(driveSessionProvider.notifier).obtain(),
+        throwsA(isA<DriveSignInFailed>()),
+      );
+      await pumpEventQueue();
+
+      expect(source.refreshed, isEmpty);
+      expect(source.signIns, 2);
+      source.fail(1, const DriveSignInFailed(DriveSignInFailure.tokenEndpoint));
+      await failed;
     });
 
     test('after a switch the next caller signs in, not reuses', () async {

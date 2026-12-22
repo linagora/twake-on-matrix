@@ -158,7 +158,7 @@ void main() {
       'they have no chat yet', (tester) async {
     await _pump(tester);
 
-    expect(find.textContaining("Let's start a chat"), findsNothing);
+    expect(find.textContaining('Start a chat, create a group'), findsNothing);
   });
 
   testWidgets('once the rooms are loaded, they appear and the loading state '
