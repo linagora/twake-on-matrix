@@ -21,6 +21,25 @@ extension KeyVerificationExtension on KeyVerification {
     }
   }
 
+  Future<bool> confirmQrScan() async {
+    final otherKeys = client.userDeviceKeys[userId];
+    final verifiedBefore = {
+      for (final key in [
+        otherKeys?.masterKey,
+        otherKeys?.deviceKeys[deviceId],
+      ].nonNulls)
+        key: key.directVerified,
+    };
+    try {
+      await acceptQRScanConfirmation();
+      return true;
+    } catch (error, stackTrace) {
+      Logs().w('Verification confirmation not sent', error, stackTrace);
+      verifiedBefore.forEach((key, value) => key.setDirectVerified(value));
+      return false;
+    }
+  }
+
   bool get hasMadeQrCode => qrCode != null;
 
   void refuseScanWithoutQrCode() {

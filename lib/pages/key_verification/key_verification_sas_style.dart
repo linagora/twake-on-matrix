@@ -45,6 +45,10 @@ class KeyVerificationSasStyle {
       .bodyMedium
       ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
+  static TextStyle? errorStyle(BuildContext context) => supportingStyle(
+    context,
+  )?.copyWith(color: Theme.of(context).colorScheme.error);
+
   static TextStyle? textButtonStyle(BuildContext context) => Theme.of(
     context,
   ).textTheme.labelLarge?.copyWith(color: primaryColor(context));

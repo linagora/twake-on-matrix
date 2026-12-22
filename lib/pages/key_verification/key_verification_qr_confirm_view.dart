@@ -8,7 +8,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class KeyVerificationQrConfirmView extends StatefulWidget {
   final bool isSelfVerification;
-  final Future<void> Function() onConfirm;
+  final Future<bool> Function() onConfirm;
   final Future<void> Function() onReject;
 
   const KeyVerificationQrConfirmView({
@@ -26,6 +26,14 @@ class KeyVerificationQrConfirmView extends StatefulWidget {
 class _KeyVerificationQrConfirmViewState
     extends State<KeyVerificationQrConfirmView>
     with SingleActionMixin {
+  bool _hasFailedToConfirm = false;
+
+  Future<void> _confirm() async {
+    setState(() => _hasFailedToConfirm = false);
+    final isConfirmed = await widget.onConfirm();
+    if (mounted) setState(() => _hasFailedToConfirm = !isConfirmed);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
@@ -49,6 +57,17 @@ class _KeyVerificationQrConfirmViewState
             style: KeyVerificationSasStyle.titleStyle(context),
           ),
         ),
+        if (_hasFailedToConfirm) ...[
+          const SizedBox(height: LinagoraSpacing.base),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.confirmQrScanFailed,
+              textAlign: TextAlign.center,
+              style: KeyVerificationSasStyle.errorStyle(context),
+            ),
+          ),
+        ],
         const SizedBox(height: LinagoraSpacing.base * 2),
         Row(
           children: [
@@ -63,7 +82,7 @@ class _KeyVerificationQrConfirmViewState
             Expanded(
               child: LinagoraButton(
                 label: l10n.yes,
-                onPressed: guard(widget.onConfirm),
+                onPressed: guard(_confirm),
               ),
             ),
           ],

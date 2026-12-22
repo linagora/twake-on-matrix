@@ -141,7 +141,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       case KeyVerificationState.confirmQRScan when widget.request.hasMadeQrCode:
         body = KeyVerificationQrConfirmView(
           isSelfVerification: widget.request.isSelfVerification,
-          onConfirm: widget.request.acceptQRScanConfirmation,
+          onConfirm: widget.request.confirmQrScan,
           onReject: () =>
               widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user),
         );

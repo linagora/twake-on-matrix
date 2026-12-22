@@ -470,6 +470,41 @@ void main() {
         });
       }
 
+      flowTest('Yes offline says so and can be tried again', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        await receiveScan(tester, request);
+        request.isOffline = true;
+
+        final ownKeys = client.userDeviceKeys[client.userID]!;
+        final comparedKeys = [
+          ownKeys.masterKey!,
+          ownKeys.deviceKeys[request.deviceId]!,
+        ];
+        final verifiedBefore = [
+          for (final key in comparedKeys) key.directVerified,
+        ];
+
+        await tapAndSettle(tester, 'Yes');
+
+        expect([
+          for (final key in comparedKeys) key.directVerified,
+        ], verifiedBefore);
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+        expect(find.text('Device verified'), findsNothing);
+
+        request.isOffline = false;
+        await tapAndSettle(tester, 'Yes');
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationDone]);
+        expect(find.text('Device verified'), findsOneWidget);
+
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
       testWidgets('closing the flow cancels the request', (tester) async {
         final request = newRequest();
         await pumpEntryPoint(tester, entryPoint, request);
