@@ -11,11 +11,21 @@ extension RoomListExtension on List<Room> {
   List<RecentChatSearchModel> searchRecentChat({
     required MatrixLocalizations matrixLocalizations,
     required String keyword,
+    String? savedMessagesName,
     int? limit,
   }) {
-    final models = where(
-      (room) => room.isNotSpaceAndStoryRoom() && room.isShowInChatList(),
-    ).map((room) => room.toRecentChatSearchModel(matrixLocalizations)).toList();
+    final models =
+        where(
+              (room) =>
+                  room.isNotSpaceAndStoryRoom() && room.isShowInChatList(),
+            )
+            .map(
+              (room) => room.toRecentChatSearchModel(
+                matrixLocalizations,
+                savedMessagesName: savedMessagesName,
+              ),
+            )
+            .toList();
 
     final matched = getIt.get<SearchEngine>().match(
       keyword,

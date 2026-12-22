@@ -328,6 +328,30 @@ void _folderEditScreenSaveTests() {
       await tester.pump(const Duration(seconds: 1));
     });
 
+    testWidgets('whenKeyboardIsOpen_keepsTheEmojiPickerAboveIt', (
+      tester,
+    ) async {
+      await _pump(tester, const FolderEditScreen());
+      await tester.pump();
+      await _loadFolders(tester, const []);
+
+      await tester.tap(find.byKey(const ValueKey('folder_emoji')));
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 700);
+      await tester.pumpAndSettle();
+
+      final keyboardTop =
+          tester.view.physicalSize.height - tester.view.viewInsets.bottom;
+      expect(
+        tester.getRect(find.byType(EmojiPicker)).bottom,
+        lessThanOrEqualTo(keyboardTop),
+      );
+      tester.view.resetViewInsets();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+    });
+
     testWidgets('whenNew_tagsWhatIsTickedAndListsNoSpace', (tester) async {
       await _pump(tester, const FolderEditScreen());
       await tester.pump();

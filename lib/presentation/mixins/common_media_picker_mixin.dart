@@ -14,22 +14,23 @@ typedef OnSendPhotosTap = void Function()?;
 mixin CommonMediaPickerMixin {
   static const _audioAccessDeniedCode = 'AudioAccessDeniedWithoutPrompt';
 
-  final PermissionHandlerService _permissionHandlerService =
+  @visibleForTesting
+  PermissionHandlerService permissionHandlerService =
       PermissionHandlerService();
 
   Future<PermissionStatus?>? getCurrentMediaPermission(BuildContext context) {
-    return _permissionHandlerService.requestPermissionForMediaActions(context);
+    return permissionHandlerService.requestPermissionForMediaActions(context);
   }
 
   Future<PermissionStatus>? getCurrentCameraPermission() {
-    return _permissionHandlerService.requestPermissionForCameraActions();
+    return permissionHandlerService.requestPermissionForCameraActions();
   }
 
   Future<PermissionStatus>? getCurrentMicroPermission({
     required BuildContext context,
     required AudioTypeEnum audioTypeEnum,
   }) {
-    return _permissionHandlerService.requestPermissionForMicroActions(
+    return permissionHandlerService.requestPermissionForMicroActions(
       audioTypeEnum: audioTypeEnum,
       context: context,
     );

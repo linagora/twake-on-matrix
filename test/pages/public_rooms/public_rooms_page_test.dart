@@ -188,7 +188,7 @@ void main() {
     await pumpPage(tester);
 
     // Assert
-    expect(find.text('No public group to join.'), findsOneWidget);
+    expect(find.text('No public groups to join'), findsOneWidget);
   });
 
   testWidgets('build_whenTheDirectoryFails_offersARetry', (tester) async {
@@ -254,7 +254,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     await pages.close();
     await tester.pumpAndSettle();
-    expect(find.text('No public group to join.'), findsOneWidget);
+    expect(find.text('No public groups to join'), findsOneWidget);
   });
 
   testWidgets('tap_onAnOpenRoom_closesThePageAndOpensTheRoom', (tester) async {

@@ -99,8 +99,6 @@ void main() {
           EventTypes.CallNegotiate,
           EventTypes.GroupCallMember,
           CallEventTypes.callMember,
-          RtcNotificationContent.eventType,
-          CallEventTypes.callNotify,
           'm.call.sdp_stream_metadata_changed',
           'org.matrix.call.sdp_stream_metadata_changed',
           'com.famedly.call.member',
@@ -112,6 +110,22 @@ void main() {
           );
         }
       });
+
+      test(
+        'a call notification is typed visible, its ring hidden by content',
+        () {
+          for (final type in [
+            RtcNotificationContent.eventType,
+            CallEventTypes.callNotify,
+          ]) {
+            expect(
+              EventTypeRules.getGroup(type),
+              EventVisibilityGroup.alwaysVisible,
+              reason: type,
+            );
+          }
+        },
+      );
 
       test('policy rules are unknown', () {
         for (final type in [
@@ -162,7 +176,7 @@ void main() {
         );
       });
 
-      test('showInChatListTypes = message + encrypted + call line + poll', () {
+      test('showInChatListTypes = message + encrypted + calls + poll', () {
         expect(
           EventTypeRules.showInChatListTypes,
           equals({
@@ -170,6 +184,8 @@ void main() {
             EventTypes.Encrypted,
             ...PollEventTypes.starts,
             CallEventTypes.callLine,
+            RtcNotificationContent.eventType,
+            CallEventTypes.callNotify,
           }),
         );
       });

@@ -30,20 +30,19 @@ final class OwnProfileDatasourceImpl implements OwnProfileDatasource {
   }
 
   @override
-  Future<void> setAvatar(Uri? avatarUrl) async {
-    final client = _activeClient;
-    await client.setProfileField(client.userID!, 'avatar_url', {
+  Future<void> setAvatar(Uri? avatarUrl) =>
       // Servers reject null; an empty string clears the avatar.
-      'avatar_url': avatarUrl?.toString() ?? '',
-    });
-  }
+      _setField('avatar_url', avatarUrl?.toString() ?? '');
 
   @override
-  Future<void> setDisplayName(String displayName) async {
+  Future<void> setDisplayName(String displayName) =>
+      _setField('displayname', displayName);
+
+  Future<void> _setField(String key, String value) async {
     final client = _activeClient;
-    await client.setProfileField(client.userID!, 'displayname', {
-      'displayname': displayName,
-    });
+    final userId = client.userID!;
+    await client.setProfileField(userId, key, {key: value});
+    await client.database.markUserProfileAsOutdated(userId);
   }
 
   @override

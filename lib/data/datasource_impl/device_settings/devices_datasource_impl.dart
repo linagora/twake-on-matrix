@@ -9,4 +9,14 @@ class DevicesDatasourceImpl implements DevicesDatasource {
   @override
   Future<List<Device>> fetchDevices() async =>
       await _client.getDevices() ?? <Device>[];
+
+  @override
+  Future<void> renameDevice(String deviceId, String displayName) =>
+      _client.updateDevice(deviceId, displayName: displayName);
+
+  @override
+  Future<void> deleteDevices(List<String> deviceIds) =>
+      _client.uiaRequestBackground(
+        (auth) => _client.deleteDevices(deviceIds, auth: auth),
+      );
 }

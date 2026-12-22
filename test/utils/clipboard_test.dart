@@ -41,7 +41,30 @@ class _FakeItem extends Fake implements ClipboardDataReader {
   }
 }
 
+class _FormatItem extends Fake implements ClipboardDataReader {
+  _FormatItem(this.format);
+
+  final DataFormat format;
+
+  @override
+  bool canProvide(DataFormat format) => format == this.format;
+}
+
 void main() {
+  for (final (name, format, readable) in <(String, DataFormat, bool)>[
+    ('GIF', Formats.gif, true),
+    ('WebP', Formats.webp, true),
+    ('plain text', Formats.plainText, false),
+  ]) {
+    test('$name is ${readable ? '' : 'not '}a readable image', () async {
+      final result = await TwakeClipboard.instance.isReadableImageFormat(
+        clipboardReader: ClipboardReader([_FormatItem(format)]),
+      );
+
+      expect(result, readable);
+    });
+  }
+
   testWidgets('skips a pasted item that is not an image', (tester) async {
     final images = await tester.runAsync(
       () async => TwakeClipboard.instance.pasteImagesUsingBytes(

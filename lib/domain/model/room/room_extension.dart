@@ -9,6 +9,7 @@ import 'package:twake_chat/domain/model/room/room_preview_result.dart';
 import 'package:twake_chat/domain/model/search/recent_chat_model.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stories_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/markdown_fix.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:html_unescape/html_unescape.dart';
 import 'package:matrix/matrix.dart';
@@ -22,20 +23,29 @@ final Map<String, MatrixFile> _globalSendingFilePlaceholders = {};
 
 extension RoomExtension on Room {
   static const _kRefreshingLastEventType = 'com.famedly.refreshing_last_event';
+  static const _kVoiceRoomType = 'app.twake.chat.voice_room';
 
-  bool get isFeed => FeedConfig.roomTypes.contains(
-    getState(EventTypes.RoomCreate)?.content.tryGet<String>('type'),
-  );
+  bool get isFeed => FeedConfig.roomTypes.contains(_createType);
+
+  bool get isVoiceRoom => _createType == _kVoiceRoomType;
+
+  String? get _createType =>
+      getState(EventTypes.RoomCreate)?.content.tryGet<String>('type');
 
   // ignore: library_private_types_in_public_api
   Map<String, MatrixFile> get sendingFilePlaceholders =>
       _globalSendingFilePlaceholders;
   RecentChatSearchModel toRecentChatSearchModel(
-    MatrixLocalizations matrixLocalizations,
-  ) {
+    MatrixLocalizations matrixLocalizations, {
+    String? savedMessagesName,
+  }) {
     return RecentChatSearchModel(
       id,
-      displayName: getLocalizedDisplayname(matrixLocalizations),
+      displayName:
+          savedMessagesName != null &&
+              isSavedMessagesRoom(client.savedMessagesRoomId)
+          ? savedMessagesName
+          : getLocalizedDisplayname(matrixLocalizations),
       roomSummary: summary,
       directChatMatrixID: directChatMatrixID,
     );
@@ -83,15 +93,9 @@ extension RoomExtension on Room {
   }
 
   bool _isLastEventInRoomIsMessage() {
-    return EventTypeRules.messageContentTypes.contains(lastEvent?.type);
-  }
-
-  Future<void> mute() async {
-    await setPushRuleState(PushRuleState.mentionsOnly);
-  }
-
-  Future<void> unmute() async {
-    await setPushRuleState(PushRuleState.notify);
+    final type = lastEvent?.type;
+    return EventTypeRules.messageContentTypes.contains(type) ||
+        EventTypeRules.showInChatListTypes.contains(type);
   }
 
   bool get isMuted {

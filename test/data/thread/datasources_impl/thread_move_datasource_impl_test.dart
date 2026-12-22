@@ -3,9 +3,11 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/data/thread/datasources_impl/thread_move_datasource_impl.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 
 import 'thread_move_datasource_impl_test.mocks.dart';
 
@@ -18,7 +20,9 @@ void main() {
   const roomId = '!room:example.com';
   const quotedId = r'$quoted';
   const rootId = r'$root';
-  const txid = 'txid-copy';
+  const generatedTxid = 'txid-copy';
+  const txid =
+      '${ClientPendingSendsExtension.notResentTxidPrefix}$generatedTxid';
   const reply = MovableMessage(
     roomId: roomId,
     eventId: r'$reply',
@@ -26,7 +30,7 @@ void main() {
     traits: {},
   );
 
-  late MockClient client;
+  late _Client client;
   late MockRoom room;
   late MockDatabaseApi database;
   late ThreadMoveDatasourceImpl datasource;
@@ -58,13 +62,13 @@ void main() {
   ).thenAnswer((_) async => eventId);
 
   setUp(() {
-    client = MockClient();
+    client = _Client();
     room = MockRoom();
     database = MockDatabaseApi();
     when(room.id).thenReturn(roomId);
     when(room.client).thenReturn(client);
     when(client.database).thenReturn(database);
-    when(client.generateUniqueTransactionId()).thenReturn(txid);
+    when(client.generateUniqueTransactionId()).thenReturn(generatedTxid);
     when(client.onCancelSendEvent).thenReturn(CachedStreamController());
     when(client.getRoomById(roomId)).thenReturn(room);
     datasource = ThreadMoveDatasourceImpl(client);
@@ -167,6 +171,28 @@ void main() {
   group('sendCopyToThread', () {
     Future<void> send(Map<String, Object?> content) => datasource
         .sendCopyToThread(reply, threadRootId: rootId, content: content);
+
+    test(
+      'sendCopyToThread_whenTheServerCannotBeReached_failsWithoutSending',
+      () async {
+        client.lastSyncFailedOffline = true;
+        givenEvent(eventOf(rootId));
+        givenSendReturns(r'$copy');
+
+        await expectLater(
+          send({'msgtype': 'm.text', 'body': 'hi'}),
+          throwsA(isA<ThreadMessageNotSentException>()),
+        );
+        verifyNever(
+          room.sendEvent(
+            any,
+            txid: anyNamed('txid'),
+            threadRootEventId: anyNamed('threadRootEventId'),
+            threadLastEventId: anyNamed('threadLastEventId'),
+          ),
+        );
+      },
+    );
 
     test('sendCopyToThread_sendsTheMessageAsItReadsIntoTheThread', () async {
       givenEvent(eventOf(rootId));
@@ -345,4 +371,9 @@ void main() {
       ),
     ).called(1);
   });
+}
+
+class _Client extends MockClient implements LastSyncOutcome {
+  @override
+  bool lastSyncFailedOffline = false;
 }

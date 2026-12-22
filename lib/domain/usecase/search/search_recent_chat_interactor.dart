@@ -12,12 +12,14 @@ class SearchRecentChatInteractor {
     required List<Room> rooms,
     required MatrixLocalizations matrixLocalizations,
     required String keyword,
+    String? savedMessagesName,
     int? limit,
   }) async* {
     try {
       final recentChat = rooms.searchRecentChat(
         matrixLocalizations: matrixLocalizations,
         keyword: keyword,
+        savedMessagesName: savedMessagesName,
         limit: limit,
       );
       yield Right(SearchRecentChatSuccess(data: recentChat, keyword: keyword));

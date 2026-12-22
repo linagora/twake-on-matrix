@@ -135,7 +135,7 @@ void main() {
     // Assert
     expect(find.byType(LinagoraRadioItem), findsNothing);
     expect(
-      find.text("Members of a space can join. This isn't changed here."),
+      find.text("Space members can join. You can’t change that here."),
       findsOneWidget,
     );
     expect(find.text('In directory'), findsOneWidget);

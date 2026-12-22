@@ -44,6 +44,18 @@ void _savedCounters() {
     expect(restored.replies, {
       _roomId: {r'$reply1', r'$reply2'},
     });
+    expect(restored.newestMain, isEmpty);
+  });
+
+  test('the newest main message of each room is found again', () {
+    const snapshot = ThreadUnreadSnapshot(
+      counts: {},
+      followed: {},
+      replies: {},
+      newestMain: {_roomId: 1700000000000},
+    );
+
+    expect(_saveAndReload(snapshot).newestMain, {_roomId: 1700000000000});
   });
 
   test('are written in the format saved before the typed store', () {

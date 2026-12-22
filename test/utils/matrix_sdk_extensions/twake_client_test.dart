@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -411,6 +413,71 @@ void main() {
     expect(client.roomPreviewLastEvents, containsAll(PollEventTypes.starts));
   });
 
+  test('knows the transaction ids it generated since the app started', () {
+    final TwakeClient client = _OwnClient();
+
+    final String txid = client.generateUniqueTransactionId();
+
+    expect(client.isOfThisRun(txid), isTrue);
+    expect(client.isOfThisRun('from-a-previous-run'), isFalse);
+  });
+
+  test('stops keeping the transaction ids of this run once told to', () {
+    final TwakeClient client = _OwnClient();
+    final String before = client.generateUniqueTransactionId();
+
+    client.forgetTransactionIdsOfThisRun();
+    final String after = client.generateUniqueTransactionId();
+
+    expect(client.isOfThisRun(before), isFalse);
+    expect(client.isOfThisRun(after), isFalse);
+  });
+
+  test('a sync that could not reach the server stays the last outcome while '
+      'the SDK retries', () async {
+    final client = TwakeClient('testclient', database: MockDatabase());
+    Future<void> report(SyncStatusUpdate update) async {
+      client.onSyncStatus.add(update);
+      await pumpEventQueue();
+    }
+
+    await report(
+      SyncStatusUpdate(
+        SyncStatus.error,
+        error: SdkError(
+          exception: SyncConnectionException(
+            const SocketException('Network is unreachable'),
+          ),
+        ),
+      ),
+    );
+    await report(const SyncStatusUpdate(SyncStatus.waitingForResponse));
+    await report(const SyncStatusUpdate(SyncStatus.processing));
+    expect(client.lastSyncFailedOffline, isTrue);
+
+    await report(const SyncStatusUpdate(SyncStatus.finished));
+    expect(client.lastSyncFailedOffline, isFalse);
+  });
+
+  test('a sync refused by the server is not an offline outcome', () async {
+    final client = TwakeClient('testclient', database: MockDatabase());
+
+    client.onSyncStatus.add(
+      SyncStatusUpdate(
+        SyncStatus.error,
+        error: SdkError(
+          exception: MatrixException.fromJson({
+            'errcode': 'M_UNKNOWN',
+            'error': 'boom',
+          }),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+
+    expect(client.lastSyncFailedOffline, isFalse);
+  });
+
   group('logout and the HTTP session in the keychain', () {
     late Map<String, String> store;
     late TwakeClient client;
@@ -467,6 +534,80 @@ void main() {
         expect(store.containsKey(_httpKey), isFalse);
       },
     );
+
+    test('a send still retrying at logout never reaches the next session, '
+        'a new send does', () async {
+      // Arrange
+      const String sendRoomId = '!1234:example.com';
+      await logIn(_ClearableDatabase());
+      final Room room = Room(id: sendRoomId, client: client);
+      client.rooms.add(room);
+      room.sendingQueueEventsByTxId.add('newresend');
+      await client.clear();
+      await client.init(
+        newToken: 'abcd',
+        newUserID: _userId,
+        newHomeserver: Uri.parse('https://fakeServer.notExisting'),
+        newDeviceName: 'Text Matrix Client',
+        newDeviceID: 'GHTYAJCE',
+      );
+
+      // Act
+      final Future<String> pending = client.sendMessage(
+        sendRoomId,
+        EventTypes.Message,
+        'newresend',
+        {'body': 'pending'},
+      );
+      final String sent = await client.sendMessage(
+        sendRoomId,
+        EventTypes.Message,
+        '1234',
+        {'body': 'new'},
+      );
+
+      // Assert
+      expect(sent, isNotEmpty);
+      await expectLater(
+        pending.timeout(const Duration(milliseconds: 100)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('a send admitted while the session clears never goes out', () async {
+      // Arrange
+      late Future<String> admittedWhileClearing;
+      await logIn(
+        _ClearableDatabase(
+          whileClearing: () async {
+            admittedWhileClearing = client.sendMessage(
+              '!1234:example.com',
+              EventTypes.Message,
+              'upload',
+              {'body': 'uploaded at logout'},
+            );
+          },
+        ),
+      );
+
+      // Act
+      await client.clear();
+      final Future<String> admittedAfterClear = client.sendMessage(
+        '!1234:example.com',
+        EventTypes.Message,
+        'late',
+        {'body': 'late'},
+      );
+
+      // Assert
+      await expectLater(
+        Future.any([
+          admittedWhileClearing,
+          admittedAfterClear,
+        ]).timeout(const Duration(milliseconds: 100)),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
 
     test('the entry is removed even when the SDK cleanup fails', () async {
       await logIn(_FailingDatabase(whileClearing: lateSyncCallback));

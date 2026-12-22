@@ -6,11 +6,14 @@ class _Source implements AssistantAnswerSource {
   final sent = <(String, String, String)>[];
 
   @override
-  Future<void> send({
+  Future<({Future<void> sent})> send({
     required String roomId,
     required String text,
     required String transactionId,
-  }) async => sent.add((roomId, text, transactionId));
+  }) async {
+    sent.add((roomId, text, transactionId));
+    return (sent: Future<void>.value());
+  }
 }
 
 void main() {

@@ -159,14 +159,14 @@ abstract final class CallRingNotification {
   );
 
   /// Not once the ring lapsed: Android cancels only after a positive timeout.
-  static Future<void> show(
+  static Future<bool> show(
     FlutterLocalNotificationsPlugin plugin,
     CallRing ring, {
     required String receiverId,
     required L10n l10n,
   }) async {
     final now = DateTime.now();
-    if (!ring.expiresAt.isAfter(now)) return;
+    if (!ring.expiresAt.isAfter(now)) return false;
     await plugin.show(
       idOf(ring.eventId),
       ring.callerLabel,
@@ -174,6 +174,7 @@ abstract final class CallRingNotification {
       detailsOf(ring, l10n, now: now),
       payload: payloadOf(ring, receiverId: receiverId),
     );
+    return true;
   }
 
   static Future<void> cancel(String ringId) =>

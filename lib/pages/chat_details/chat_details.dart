@@ -1,4 +1,4 @@
-import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/domain/room_notifications/usecases/clear_mute_end_usecase.provider.dart';
 import 'package:twake_chat/pages/report/report_room_mixin.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -14,6 +14,7 @@ import 'package:twake_chat/presentation/mixins/leave_chat_mixin.dart';
 import 'package:twake_chat/presentation/mixins/play_video_action_mixin.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/extension/share_position_origin_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -86,14 +87,18 @@ class ChatDetailsController extends ConsumerState<ChatDetails>
   }
 
   void onToggleNotification() async {
+    final room = this.room;
+    if (room == null) return;
+    final clearMuteEnd = ref.read(clearMuteEndUseCaseProvider(room.client));
     try {
       final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
         future: () async {
+          await clearMuteEnd.execute(room.id);
           if (muteNotifier.value == PushRuleState.notify) {
-            await room?.mute();
+            await room.changePushRuleState(PushRuleState.mentionsOnly);
             muteNotifier.value = PushRuleState.mentionsOnly;
           } else {
-            await room?.unmute();
+            await room.changePushRuleState(PushRuleState.notify);
             muteNotifier.value = PushRuleState.notify;
           }
         },

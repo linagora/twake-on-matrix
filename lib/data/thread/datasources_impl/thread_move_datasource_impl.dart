@@ -2,7 +2,9 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/thread/datasources/thread_move_datasource.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 
 class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
@@ -34,11 +36,15 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
   }) async {
     try {
       final room = _roomOf(message);
+      if (_isOffline(room.client)) throw ThreadMessageNotSentException(room.id);
       final root = await _eventOrNull(room, threadRootId);
       final lastReplyId = root == null
           ? null
           : ThreadSummary.fromRoot(root)?.lastReply?.eventId;
-      final txid = room.client.generateUniqueTransactionId();
+      // Resent after a restart, the copy would leave the original in place.
+      final txid =
+          '${ClientPendingSendsExtension.notResentTxidPrefix}'
+          '${room.client.generateUniqueTransactionId()}';
       final sentId = await _nullWhenRefused(
         () => room.sendEvent(
           _copyOf(content),
@@ -69,6 +75,11 @@ class ThreadMoveDatasourceImpl implements ThreadMoveDatasource {
       rethrow;
     }
   }
+
+  bool _isOffline(Client client) => switch (client) {
+    LastSyncOutcome(:final lastSyncFailedOffline) => lastSyncFailedOffline,
+    _ => false,
+  };
 
   Room _roomOf(MovableMessage message) {
     final room = _client?.getRoomById(message.roomId);

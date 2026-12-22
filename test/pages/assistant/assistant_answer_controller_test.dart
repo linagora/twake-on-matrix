@@ -7,7 +7,7 @@ import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart'
 import 'package:twake_chat/domain/assistant/sources/assistant_answer_source.dart';
 import 'package:twake_chat/pages/assistant/providers/assistant_answer_controller.dart';
 import 'package:twake_chat/pages/assistant/states/assistant_answer_state.dart';
-import 'package:twake_chat/pages/chat/providers/chat_providers.dart';
+import 'package:twake_chat/providers/room_send_queue_service_provider.dart';
 
 const _me = '@me:example.com';
 const _other = '@other:example.com';
@@ -38,15 +38,15 @@ class _Source implements AssistantAnswerSource {
   final gates = <Completer<void>>[];
 
   @override
-  Future<void> send({
+  Future<({Future<void> sent})> send({
     required String roomId,
     required String text,
     required String transactionId,
-  }) {
+  }) async {
     sent.add(text);
     final gate = Completer<void>();
     gates.add(gate);
-    return gate.future;
+    return (sent: gate.future);
   }
 }
 

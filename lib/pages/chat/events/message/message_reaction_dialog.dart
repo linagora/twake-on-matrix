@@ -1,11 +1,12 @@
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
+import 'package:twake_chat/pages/chat/events/message/message_menu_backdrop.dart';
+import 'package:twake_chat/pages/chat/events/message/message_pull_down_menu.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/providers/emoji_data_provider.dart';
 import 'package:flutter/material.dart';
@@ -82,12 +83,7 @@ class MessageReactionDialog extends ConsumerWidget {
       onTap: () => Navigator.of(context).pop(),
       child: Stack(
         children: [
-          Positioned.fill(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 80, sigmaY: 80),
-              child: Container(color: const Color(0xFF636363).withOpacity(0.2)),
-            ),
-          ),
+          const MessageMenuBackdrop(),
           SafeArea(
             key: dialogSafeAreaKey,
             child: LayoutBuilder(
@@ -192,11 +188,7 @@ class _PagedContextMenuState extends State<_PagedContextMenu> {
     final pages = MessageContextMenuAction.pagesOf(widget.actions);
     final hasMorePage = pages.length > 1;
     final page = _showsMorePage && hasMorePage ? pages.last : pages.first;
-    return PullDownMenu(
-      routeTheme: PullDownMenuRouteTheme(
-        backgroundColor: LinagoraRefColors.material().primary[100],
-        borderRadius: .circular(20),
-      ),
+    return MessagePullDownMenu(
       items: [
         ...page.map(_buildActionItem),
         if (hasMorePage) ...[

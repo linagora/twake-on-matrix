@@ -1,9 +1,21 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:matrix/matrix.dart';
 
 const String _markedUnreadType = 'm.marked_unread';
 const String _tagType = 'm.tag';
+
+String suppressRoomMentionRuleId(String roomId) =>
+    'app.twake.chat.suppress_room_mention.$roomId';
+
+List<Object?> suppressRoomMentionActions(PushRuleState state) =>
+    state == PushRuleState.notify
+    ? const [
+        'notify',
+        {'set_tweak': 'sound', 'value': 'default'},
+      ]
+    : const [];
 
 /// Shows a change before the server sends it back, as `Room.markUnread` does.
 extension RoomLocalEcho on Room {
@@ -101,7 +113,7 @@ extension RoomLocalEcho on Room {
     PushRuleState state, {
     required PushRuleState from,
   }) async {
-    if (state == from) return;
+    if (state == from) return sendSuppressRoomMentionActions(state);
     switch (state) {
       case PushRuleState.notify:
         break;
@@ -122,6 +134,27 @@ extension RoomLocalEcho on Room {
     if (from == PushRuleState.mentionsOnly) {
       await _deletePushRule(PushRuleKind.room);
     }
+    await sendSuppressRoomMentionActions(state);
+  }
+
+  Future<void> changePushRuleState(PushRuleState state) async {
+    await setPushRuleState(state);
+    await sendSuppressRoomMentionActions(state);
+  }
+
+  Future<void> sendSuppressRoomMentionActions(PushRuleState state) async {
+    final ruleId = suppressRoomMentionRuleId(id);
+    final exists =
+        client.globalPushRules?.override?.any(
+          (rule) => rule.ruleId == ruleId,
+        ) ??
+        false;
+    if (!exists) return;
+    await client.setPushRuleActions(
+      PushRuleKind.override,
+      ruleId,
+      suppressRoomMentionActions(state),
+    );
   }
 
   // A retry after a half-done change finds the rule already deleted.
@@ -138,6 +171,34 @@ extension RoomLocalEcho on Room {
     key: 'room_id',
     pattern: id,
   );
+
+  /// Starts [send] and completes once the SDK shows its message in the
+  /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
+  /// it waits for the server, and the next message must not wait with it.
+  Future<({Future<T> done})> startSend<T>(
+    Future<T> Function() send, {
+    String? txid,
+  }) async {
+    final Completer<void> shown = Completer<void>();
+    final StreamSubscription<Event> echoes = client.onTimelineEvent.stream
+        .where(
+          (event) =>
+              event.roomId == id &&
+              event.senderId == client.userID &&
+              event.status.isSending &&
+              (txid == null || event.transactionId == txid),
+        )
+        .listen((_) {
+          if (!shown.isCompleted) shown.complete();
+        });
+    try {
+      final Future<T> done = send();
+      await Future.any([shown.future, done.then((_) {}, onError: (_) {})]);
+      return (done: done);
+    } finally {
+      await echoes.cancel();
+    }
+  }
 
   // A joined-room update would turn an invite into a joined room.
   Future<void> _echo(JoinedRoomUpdate update) async {

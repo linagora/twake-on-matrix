@@ -28,6 +28,18 @@ void main() {
     expect(repository.calls, isEmpty);
   }
 
+  test('a join cancelled while the rooms load touches nothing', () async {
+    repository.roomsGate = Completer<void>();
+    final cancellation = CallCancellation();
+    final joining = join(cancellation: cancellation);
+    await pumpEventQueue();
+
+    cancellation.cancel();
+
+    expect(await joining, isNull);
+    expect(repository.calls, isEmpty);
+  });
+
   test('execute_inAVideoCall_prefersTheSpeaker', () async {
     // Act
     await join();
@@ -80,6 +92,90 @@ void main() {
     expect(room, repository.roomInfo);
     expect(repository.calls, contains('join !room video=true'));
     expect(repository.calls.where((call) => call.startsWith('ring')), isEmpty);
+  });
+
+  group('without ringing', () {
+    Future<void> joinWithoutRinging() => JoinCallUseCase(repository).execute(
+      roomId: '!room',
+      serviceUrl: 'https://rtc.test',
+      isVideo: false,
+      ring: false,
+    );
+
+    test('the others are told the call started, not rung', () async {
+      await joinWithoutRinging();
+
+      expect(repository.calls, [
+        'endStale !room',
+        'fetchServer !room https://rtc.test',
+        'connect mic=true camera=false encrypted=false',
+        'join !room video=false',
+        'started !room video=false membership=$testMembershipEventId',
+      ]);
+    });
+
+    test('joining a call someone is already in tells nobody', () async {
+      repository.othersInCall = true;
+
+      await joinWithoutRinging();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where(
+          (call) => call.startsWith('ring') || call.startsWith('started'),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a notification that cannot be sent does not fail the call', () async {
+      repository.ringError = Exception('offline');
+
+      await expectLater(joinWithoutRinging(), completes);
+    });
+  });
+
+  group('in a voice room', () {
+    setUp(
+      () => repository.roomInfo = const CallRoomInfo(
+        isEncrypted: false,
+        isDirect: false,
+        canJoin: true,
+        isVoiceRoom: true,
+      ),
+    );
+
+    test('joining its empty call rings nobody', () async {
+      await join();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where((call) => call.startsWith('ring')),
+        isEmpty,
+      );
+    });
+
+    test('joining its call someone is already in rings nobody', () async {
+      repository.othersInCall = true;
+
+      await join();
+
+      expect(repository.calls, contains('join !room video=false'));
+      expect(
+        repository.calls.where((call) => call.startsWith('ring')),
+        isEmpty,
+      );
+    });
+
+    test(
+      'its call starts with the camera off, even when asked for video',
+      () async {
+        await join();
+
+        expect(repository.connectedMedia?.isCameraOn, isFalse);
+        expect(repository.connectedMedia?.isMicrophoneOn, isTrue);
+      },
+    );
   });
 
   test('a room lost after the media connected disconnects the media', () async {
@@ -135,6 +231,7 @@ void main() {
         isEncrypted: true,
         isDirect: false,
         canJoin: true,
+        isVoiceRoom: false,
       );
 
       // Act
@@ -193,6 +290,7 @@ void main() {
           isEncrypted: true,
           isDirect: false,
           canJoin: true,
+          isVoiceRoom: false,
         )
         ..joinError = const CallNoPermissionException();
 
@@ -214,10 +312,7 @@ void main() {
 
     // Assert
     expect(room, isNull);
-    expect(repository.calls, [
-      'endStale !room',
-      'fetchServer !room https://rtc.test',
-    ]);
+    expect(repository.calls, isEmpty);
   });
 
   test('execute_whenCancelledWhileTheMediaConnects_disconnectsIt', () async {
@@ -266,6 +361,7 @@ void main() {
       isEncrypted: false,
       isDirect: false,
       canJoin: false,
+      isVoiceRoom: false,
     );
 
     // Act & Assert

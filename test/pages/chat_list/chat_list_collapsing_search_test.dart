@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
-import 'package:twake_chat/pages/chat_list/chat_list_header_style.dart';
+import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_view.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 import 'package:twake_chat/pages/chat_list/slidable_chat_list_item.dart';
@@ -386,7 +386,7 @@ Future<void> _scrollTo(
 // The round button takes over from the top field, never beside it: it shows
 // once the list has scrolled the whole field away.
 void _partlyScrolled() {
-  final extent = ChatListHeaderStyle.collapsingSearchExtent;
+  const extent = HeaderSearchBarSlot.extent;
   group('[ChatList] collapsing search, the top field partly scrolled', () {
     for (final (name, offset) in [
       ('by one pixel', 1.0),

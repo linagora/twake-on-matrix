@@ -5,6 +5,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/room_notifications/repositories/mobile_notifications_repository_impl.provider.dart';
+import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_app_bar.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_group_description_view.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/pages/chat_details/chat_details_header_stack.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/notes_room_extension.dart';
 
 import 'chat_details_app_bar_test.mocks.dart';
 import 'room_mobile_notifications/fake_mobile_notifications_repository.dart';
@@ -20,8 +22,25 @@ const _groupName = 'Group';
 const _itemCount = 100;
 const _itemHeight = 60.0;
 
-MockRoom _group({String topic = '', bool isSpace = false}) {
+MockRoom _group({
+  String topic = '',
+  bool isSpace = false,
+  bool isNotesRoom = false,
+}) {
   final room = MockRoom();
+  if (isNotesRoom) {
+    when(room.getState(EventTypes.RoomCreate)).thenReturn(
+      Event(
+        content: {'type': NotesRoomExtension.type},
+        type: EventTypes.RoomCreate,
+        eventId: '\$create',
+        senderId: '@me:example.org',
+        originServerTs: DateTime(2026),
+        stateKey: '',
+        room: room,
+      ),
+    );
+  }
   when(room.isSpace).thenReturn(isSpace);
   when(room.id).thenReturn('!group:example.org');
   when(room.client).thenReturn(MockClient());
@@ -51,6 +70,8 @@ Future<void> _pumpDetails(
   int memberCount = _itemCount,
   String topic = '',
   bool isSpace = false,
+  bool isNotesRoom = false,
+  String? savedMessagesRoomId,
   FakeMobileNotificationsRepository? mobileNotifications,
 }) async {
   final muteNotifier = ValueNotifier(PushRuleState.notify);
@@ -60,6 +81,9 @@ Future<void> _pumpDetails(
       overrides: [
         mobileNotificationsRepositoryProvider.overrideWithValue(
           mobileNotifications ?? FakeMobileNotificationsRepository(),
+        ),
+        savedMessagesRoomIdProvider.overrideWith(
+          (ref) => Stream.value(savedMessagesRoomId),
         ),
       ],
       child: MaterialApp(
@@ -72,7 +96,11 @@ Future<void> _pumpDetails(
               physics: const ClampingScrollPhysics(),
               headerSliverBuilder: (_, innerBoxIsScrolled) => [
                 ChatDetailsAppBar(
-                  room: _group(topic: topic, isSpace: isSpace),
+                  room: _group(
+                    topic: topic,
+                    isSpace: isSpace,
+                    isNotesRoom: isNotesRoom,
+                  ),
                   onToggleNotification: () {},
                   muteNotifier: muteNotifier,
                   tabList: const [ChatDetailsPage.members],
@@ -313,5 +341,25 @@ void _scrollTests() {
 
     expect(tester.getRect(find.text(_groupName)), nameBefore);
     expect(find.text('member 0'), findsOneWidget);
+  });
+
+  testWidgets('the Saved messages room is titled Saved messages', (
+    tester,
+  ) async {
+    await _pumpDetails(
+      tester,
+      isNotesRoom: true,
+      savedMessagesRoomId: '!group:example.org',
+    );
+
+    expect(find.text('Saved messages'), findsOneWidget);
+    expect(find.text(_groupName), findsNothing);
+  });
+
+  testWidgets('a stored room of another type keeps its name', (tester) async {
+    await _pumpDetails(tester, savedMessagesRoomId: '!group:example.org');
+
+    expect(find.text(_groupName), findsOneWidget);
+    expect(find.text('Saved messages'), findsNothing);
   });
 }

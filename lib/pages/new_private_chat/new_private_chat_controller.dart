@@ -16,7 +16,7 @@ class NewPrivateChatController extends _$NewPrivateChatController {
     required String matrixId,
     String? displayName,
   }) async {
-    if (state is NewPrivateChatOpening) return;
+    if (_isBusy) return;
     state = const NewPrivateChatState.opening();
     try {
       final roomId = await ref
@@ -38,4 +38,6 @@ class NewPrivateChatController extends _$NewPrivateChatController {
       }
     }
   }
+
+  bool get _isBusy => state is NewPrivateChatOpening;
 }

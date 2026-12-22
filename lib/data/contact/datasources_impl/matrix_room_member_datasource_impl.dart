@@ -23,6 +23,8 @@ class MatrixRoomMemberDatasourceImpl implements MatrixRoomMemberDatasource {
         'cannot fetch members for $userId',
       );
     }
+    // The rooms are read from the database after the first frame.
+    await client.roomsLoading;
     return _collectMembers(client, userId);
   }
 

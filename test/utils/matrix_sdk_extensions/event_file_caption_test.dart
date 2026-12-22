@@ -111,4 +111,48 @@ void main() {
       expect(captionEdit('', outerFilename: false).chatListFileText, pdf);
     });
   });
+
+  group('Event.isBodyDiffersFromFilename', () {
+    const voice = 'voice-message.ogg';
+
+    test('is false for a voice message sent with an empty body', () {
+      final event = file({'body': '', 'filename': voice}, msgtype: 'm.audio');
+
+      expect(event.isBodyDiffersFromFilename(), isFalse);
+    });
+
+    test('is true for an audio sent with a caption', () {
+      final event = file({
+        'body': 'Listen to this',
+        'filename': voice,
+      }, msgtype: 'm.audio');
+
+      expect(event.isBodyDiffersFromFilename(), isTrue);
+    });
+
+    test('is false for an audio whose body is only the file name', () {
+      final event = file({'body': voice}, msgtype: 'm.audio');
+
+      expect(event.isBodyDiffersFromFilename(), isFalse);
+    });
+
+    test('is false for a file or an image sent with an empty body', () {
+      for (final msgtype in ['m.file', 'm.image']) {
+        final event = file({'body': '', 'filename': pdf}, msgtype: msgtype);
+
+        expect(event.isBodyDiffersFromFilename(), isFalse, reason: msgtype);
+      }
+    });
+
+    test('is true for a file or an image sent with a caption', () {
+      for (final msgtype in ['m.file', 'm.image']) {
+        final event = file({
+          'body': 'Would this do?',
+          'filename': pdf,
+        }, msgtype: msgtype);
+
+        expect(event.isBodyDiffersFromFilename(), isTrue, reason: msgtype);
+      }
+    });
+  });
 }

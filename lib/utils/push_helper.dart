@@ -165,6 +165,7 @@ Future<void> _tryPushHelper(
   ({String roomId, String threadRootId})? activeThread,
   void Function(NotificationResponse?)? onSelectNotification,
 }) async {
+  final sincePush = Stopwatch()..start();
   final isBackgroundMessage = client == null;
   if (client != null && !client.isLogged()) {
     // A client kept for its pending removal cannot fetch the event.
@@ -279,53 +280,85 @@ Future<void> _tryPushHelper(
     client.backgroundSync = false;
   }
 
+  if (CallEventTypes.isCallStarted(event.type, event.content)) {
+    if (CallEventTypes.mentionsOnlyOthers(event.content, client.userID!)) {
+      Logs().v('Call started for other people only. Do not display.');
+      return;
+    }
+    l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
+    await _showNotification(
+      flutterLocalNotificationsPlugin,
+      event,
+      notification,
+      l10n,
+      body: _callStartedText(event, l10n),
+    );
+    return;
+  }
+
   if (CallEventTypes.isCallEvent(event.type)) {
-    final rings = CallRingNotification.ringsFromPush(
+    bool ringsHere() => CallRingNotification.ringsFromPush(
       isBackgroundMessage: isBackgroundMessage,
       lifecycle: WidgetsBinding.instance.lifecycleState,
     );
-    final ring = rings ? CallRingTracker.ringFor(event, client) : null;
+    final ring = ringsHere() ? CallRingTracker.ringFor(event, client) : null;
     if (!PlatformInfos.isAndroid || ring == null) {
       Logs().v('Push message is a call event. Do not display.');
       return;
     }
+    if (!await CallRingTracker.stillRings(event, client) || !ringsHere()) {
+      Logs().v('The call of the push rings no more here. Do not display.');
+      return;
+    }
     l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
-    await CallRingNotification.show(
+    final shown = await CallRingNotification.show(
       flutterLocalNotificationsPlugin,
       ring,
       receiverId: client.userID!,
       l10n: l10n,
     );
-    await CallRingNotification.markNotified(
-      await SharedPreferences.getInstance(),
-    );
+    if (shown) {
+      await CallRingNotification.markNotified(
+        await SharedPreferences.getInstance(),
+      );
+    }
     return;
   }
 
   l10n ??= await L10n.delegate.load(PlatformDispatcher.instance.locale);
 
+  final sessionId = event.content.tryGet<String>('session_id');
+  final encryption = client.encryption;
+  // getEventByPushNotification already tried to decrypt: the key is missing.
+  final waitsForKey =
+      event.type == EventTypes.Encrypted &&
+      sessionId != null &&
+      encryption != null;
+
+  // The silent flag is in the encrypted content: alert once it is known.
   await _showNotification(
     flutterLocalNotificationsPlugin,
     event,
     notification,
     l10n,
+    holdAlert: waitsForKey,
   );
 
-  final sessionId = event.content.tryGet<String>('session_id');
-  final encryption = client.encryption;
-  // getEventByPushNotification already tried to decrypt: the key is missing.
-  if (event.type == EventTypes.Encrypted &&
-      sessionId != null &&
-      encryption != null) {
+  if (waitsForKey) {
     // The generic notification is shown: a failure below must not show
     // another one from pushHelper's catch.
+    var waiting = true;
     try {
-      // A paused app does not sync: fetch the to-device room key once. This
-      // reuses the running sync when there is one.
+      // A paused app does not sync: keep syncing while the room key is
+      // awaited. This reuses the running sync when there is one.
       if (!isBackgroundMessage) {
         unawaited(
-          client.oneShotSync().catchError(
-            (e) => Logs().w('[Push] One-shot sync for the room key failed', e),
+          Future(() async {
+            while (waiting) {
+              await event.room.client.oneShotSync(timeout: _roomKeySyncTimeout);
+            }
+          }).catchError(
+            (e) => Logs().w('[Push] Sync for the room key failed', e),
           ),
         );
       }
@@ -337,6 +370,7 @@ Future<void> _tryPushHelper(
           return e.type == EventTypes.Encrypted ? null : e;
         },
         client.onSync.stream,
+        timeout: _remaining(pushRoomKeyTimeout, sincePush.elapsed),
         kick: Future(
           () => encryption.keyManager.maybeAutoRequest(
             event.room.id,
@@ -346,20 +380,54 @@ Future<void> _tryPushHelper(
           ),
         ),
       );
-      if (decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)) {
-        await _showNotification(
-          flutterLocalNotificationsPlugin,
-          decrypted,
-          notification,
-          l10n,
-          replace: true,
-        );
-      }
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        decrypted != null && !CallEventTypes.isCallEvent(decrypted.type)
+            ? decrypted
+            : event,
+        notification,
+        l10n,
+        replace: true,
+      );
     } catch (e, s) {
       Logs().w('[Push] Unable to show the decrypted notification', e, s);
+      // The generic notification is still silent.
+      await _showNotification(
+        flutterLocalNotificationsPlugin,
+        event,
+        notification,
+        l10n,
+        replace: true,
+      ).catchError(
+        (e, s) => Logs().w('[Push] Unable to alert the notification', e, s),
+      );
+    } finally {
+      waiting = false;
     }
   }
   Logs().v('Push helper has been completed!');
+}
+
+/// Counted from the arrival of the push: the process may not outlive the
+/// time FCM gives it.
+@visibleForTesting
+Duration pushRoomKeyTimeout = const Duration(seconds: 8);
+
+Duration _remaining(Duration timeout, Duration elapsed) =>
+    elapsed >= timeout ? Duration.zero : timeout - elapsed;
+
+const _roomKeySyncTimeout = Duration(seconds: 2);
+
+/// « Alice started a call », or « Alice started a call in General » in a group.
+String _callStartedText(Event event, L10n l10n) {
+  final sender = event.senderFromMemoryOrFallback.calcDisplayname();
+  final room = event.room;
+  return room.isDirectChat
+      ? l10n.startedACall(sender)
+      : l10n.startedACallIn(
+          sender,
+          room.getLocalizedDisplayname(MatrixLocals(l10n)),
+        );
 }
 
 /// Chains the shows: each one reads the active messaging style and writes it
@@ -372,6 +440,8 @@ Future<void> _showNotification(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
+  String? body,
 }) {
   final shown = _showQueue.then(
     (_) => _showNotificationNow(
@@ -380,6 +450,8 @@ Future<void> _showNotification(
       notification,
       l10n,
       replace: replace,
+      holdAlert: holdAlert,
+      body: body,
     ),
   );
   _showQueue = shown.catchError((_) {});
@@ -392,12 +464,14 @@ Future<void> _showNotificationNow(
   PushNotification notification,
   L10n l10n, {
   bool replace = false,
+  bool holdAlert = false,
+  String? body,
 }) async {
   final client = event.room.client;
+  final silent = holdAlert || event.isSilent;
   final matrixLocals = MatrixLocals(l10n);
 
-  // Calculate the body
-  final body = event.type == EventTypes.Encrypted
+  body ??= event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
       : await event.calcLocalizedBody(
           matrixLocals,
@@ -422,6 +496,13 @@ Future<void> _showNotificationNow(
   }
 
   final id = await mapRoomIdToInt(event.room.id);
+
+  // Dismissed meanwhile, or cleared by opening the room: do not show it again.
+  if (replace && PlatformInfos.isIOS) {
+    final active = await flutterLocalNotificationsPlugin
+        .getActiveNotifications();
+    if (!active.any((n) => n.id == id)) return;
+  }
 
   // Show notification
   final newMessage = Message(
@@ -475,12 +556,11 @@ Future<void> _showNotificationNow(
     ticker: l10n.unreadChats(notification.counts?.unread ?? 1),
     importance: Importance.max,
     priority: Priority.high,
-    onlyAlertOnce: replace,
-    silent: event.isSilent,
+    silent: silent,
     groupKey: event.room.id,
   );
   final iOSPlatformChannelSpecifics = DarwinNotificationDetails(
-    presentSound: !replace && !event.isSilent,
+    presentSound: !silent,
   );
   final platformChannelSpecifics = NotificationDetails(
     android: androidPlatformChannelSpecifics,

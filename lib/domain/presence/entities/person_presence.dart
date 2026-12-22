@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'person_presence.freezed.dart';
 
-enum PresenceStatus { online, away, offline }
+enum PresenceStatus { online, away, offline, doNotDisturb }
 
 @freezed
 abstract class PersonPresence with _$PersonPresence {

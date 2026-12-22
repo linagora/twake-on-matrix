@@ -299,12 +299,10 @@ with the camera off:
 - the button opens the screen before the call; « Start Call » joins it;
 - in the call: one tile per device, with its avatar, its name, « Microphone
   off » and a ring while it speaks; a microphone button and « Leave the call »;
-- leaving the screen leaves the call: no call keeps running without a screen
-  that shows it.
+- leaving the screen minimizes the call (D47).
 
-Not yet: the camera and the videos, the speaker and device choice, a call
-that goes on in a small window, the number of people already in a call on
-the button.
+Not yet: the camera and the videos, the speaker and device choice, the number
+of people already in a call on the button.
 
 Joining a call writes the state event `org.matrix.msc3401.call.member`
 (decided by Johann, 2026-11-10):
@@ -417,10 +415,23 @@ counts as someone: only the first to join rings.
 - The ring is sent in the clear, also in an encrypted room: the push gateway
   and the other devices read it without the keys of the room. It holds no
   message content.
-- The ring sound of the push comes from two underride push rules of the
-  account, one for the ring and one for the legacy `call.notify`, added only
-  when absent, once the account has synced its push rules, at each start of
-  the app. An override would sound over the mute of a room.
+- The sound of a call push comes from four underride push rules of the
+  account, added only when absent, once the account has synced its push
+  rules, at each start of the app. An override would sound over the mute of a
+  room:
+  - `app.twake.chat.call_ring` (`notification_type: ring`) and
+    `app.twake.chat.call_ring_legacy` (legacy `call.notify`,
+    `notify_type: ring`) play the ring sound;
+  - `app.twake.chat.call_quiet` (`notification_type: notification`) and
+    `app.twake.chat.call_quiet_legacy` (`notify_type: notify`) play the
+    default sound (#4051).
+- A call started without ringing (`notification_type: notification`, sent by
+  Twake Space Chat, its D921) notifies like a message: « Pierre started a
+  call » for a direct chat, « Clément started a call in General » for a
+  group, with the message sound, never the ring screen. A tap opens the room.
+  It never counts as a missed call. Like a ring, one that names other people
+  only does not notify; iOS still shows a silent generic notification for its
+  push in the background (#4051).
 - With the app open, a ring shows over the app: « Pierre is calling you » for
   a direct chat, « Clément · is calling you in General » for a group, with
   « Decline » and « Answer » (the words of Twake Space Chat, its D134). It
@@ -496,7 +507,8 @@ Lists show the same dot, without the text: the direct chats of the chat list
 (not the groups), the members of a group, and the contacts on Twake (the
 contacts tab, the search and the pickers of a new chat or group, which share
 its row). A list shows the presence the `/sync` keeps, without asking the
-server for each row.
+server for the presence of each row (an away person costs reads of the Do
+not disturb field, see D63).
 
 In a group, the avatar beside a message carries the dot of its author, from
 the same `/sync` presence (Twake Space Chat D468). Never in a direct chat,
@@ -1139,3 +1151,275 @@ now reads the Markdown of a message as the web client does:
 - headings are only the lines that start with `#`;
 - code and maths blocks are kept as written, and the other marks (bold,
   italic, strike, lists, code, links, mentions) are unchanged.
+
+## D47. A call goes on in a band while the user leaves its screen (decided by Johann, 2026-12-03; replaces « leaving the screen leaves the call » of D15)
+
+Testers could not reduce a call: leaving its screen left it. Johann decided on
+2026-12-03 that a running call can be minimized, as the band of Twake Space
+Chat on a phone (its D571).
+
+- **Minimize**: the arrow at the top left of a connected call, system Back,
+  or the screen closed by a navigation. The call goes on: its audio, its
+  camera and its connection.
+- **Band**: above the app, which it pushes down, on every screen: the name of
+  the chat, the number of people in the call (people, not devices, you
+  included) and « Hang up ». A press brings the call screen back. Opening the
+  call of that chat from its header does too. The band stays above the app
+  lock and reopens the call there, as « Answer » does (D51).
+- **A minimized call that fails** (connection or media lost, declined) leaves
+  the band and says why in a toast, with the text of the call screen.
+- **Before the call is connected**, leaving the screen still leaves it: a
+  joining call has nothing to show in the band.
+- **Another call**: « Start Call » in another chat leaves the minimized call
+  first, as « Answer » does (D21).
+- **Not done**: picture-in-picture outside the app, and a call that goes on
+  when the app is in the background on Android (a foreground service), as
+  before this change. The band shows no duration, and keeps the name the
+  chat had when the call was minimized.
+
+## D60. Usage measurement, asked once (proposed by Clément, 2026-12-10)
+
+The app measures how it is used, to improve it, and only after a yes. It is the measurement of Twake Chat on the web, with the same consent.
+
+What is sent, and nothing else:
+
+- `settings_snapshot`: once per ISO week and per device (`2026-W50`, the year
+  of the Thursday; the week is kept on the device and claimed before the event
+  is queued), the display choices of D39 (density,
+  room order, search style, seen style, composer style, bubble side, text
+  size), the system (`os`: ios, android, macos, windows, linux or web) and the
+  language of the app.
+- `display_setting_changed`: the setting (snake_case) and its new value, when
+  the user changes a choice of Settings › Personalization.
+- `analytics_consent_given`: once, when the user says yes.
+
+What is never sent: message text, names, Matrix ids, room ids, contacts. The
+events carry choices only. The side service knows the user by the token, and
+publishes the events without them, with the name of the server: the app does
+not call the measurement anonymous, and says what is left out, as on the web.
+
+The consent is the account data `app.twake.chat.analytics_consent`
+(`{"granted": bool, "at": ISO date}`), the one the web client writes: the
+answer follows the user across devices, and a change made on another device
+applies at once (a no drops what waits).
+
+Once per run, after the first sync, a bottom sheet asks when the user has not
+answered: two buttons of the same weight, « Allow » and « No thanks », one tap
+each. Settings › Personalization has a switch « Usage measurement » on the same
+consent. Closing the sheet without a button stores nothing: it asks again at
+the next launch.
+
+A no that cannot be saved still applies on this device: the measurement stops
+and what waits is dropped, the user is offered Retry, and an older yes read
+back from the sync does not resume it. Until a Retry succeeds the server keeps
+the yes, so the other devices and the next launch still measure. A yes that
+cannot be saved changes nothing: the stored consent stays.
+
+An answer given for an account that is no longer the active one (a Retry
+tapped after a switch) is dropped without a message, and that account is not
+asked again during this run: it is asked at the next launch.
+
+The chain: the app posts batches (every 5 s, and when it goes to the
+background) to `POST /analytics/events` of the side service, with a Matrix
+OpenID token, then the side service publishes to twake-user-activity, which
+records in PostHog. The side service is the `app.twake.chat.side_service` of
+the well-known (or the former `assistants`), over https only: a plain http
+address is refused, as the token would travel in the clear. Without one,
+nothing is asked and nothing is sent. The body is `app` (`twake-chat`),
+`version`, `visit`, `platform` and `events`. The visit is a random UUID v4 kept
+on the device, renewed after 30 minutes without an event and forgotten by a
+no; it ties the events of one sitting together and nothing else. After a no
+(here, or on another device once this one has synced it) nothing new is
+queued or posted, and a batch not yet posting is dropped; a request already in
+flight cannot be recalled. The body names the platform `mobile` (ios, android), `desktop`
+(macos, windows, linux) or `web`, the only values the bridge accepts. A failed
+batch is dropped, never sent again, and the app never waits on it.
+
+## D61. A new minor or major version in the store blocks the app (decided by Clément, 2026-12-11; numbering 2026-12-14)
+
+On iOS and Android, when the public store (App Store, Play Store) has a version
+whose `major.minor` is higher than the installed one, the app is replaced by a
+full screen « Update required » whose one button opens the store
+(`ForceUpdateGate`, `isUpdateForced`). It is checked at start and each time the
+app comes back to the foreground, and the store is asked at most once an hour.
+A patch (`3.1.0` → `3.1.1`) never blocks; neither does a store that cannot be
+reached, nor web and desktop. Nor is the app blocked when the OS of the device
+is too old for the store build (iOS only, from the `minimumOsVersion` of the
+App Store lookup: the Play page gives no minimum, so an Android device below a
+raised minSdk stays blocked until its server turns the switch off), or
+when the app did not come from the store (the APK of a GitHub release, a
+TestFlight build). Nothing rings over that screen, but a call already open stays
+on it until it ends, so that the user can hang up, and the band of a minimized
+call (D47) still opens it. A call answered from its
+notification while the app is blocked is not joined.
+
+The homeserver turns the block off for its users with
+`"app.twake.chat": { "enable_forced_update": false }` in its
+`/.well-known/matrix/client`, read again before each block (cached 5 minutes):
+for a store version that must not be installed, or for an organisation whose
+MDM decides when the app is updated. Absent, or a server that never answered,
+means on.
+
+A patch release holds fixes only: a `feat` bumps the middle number, and
+`scripts/ci/check-semver-bump.sh` refuses a smaller bump. So each release with a
+feature blocks the older installs until they are updated. That is the aim: all
+the devices of the users must handle what a feature sends. With threads, a
+device still on the older version would have had problems. Publish such a version
+at 100 %: a staged or phased rollout announces it to users the store does not
+offer it to yet.
+
+## D62. A call started without ringing reads « <name> started a call » (proposed by Johann, 2026-12-14; follows Twake Space Chat D921, completes D12 and D31)
+
+Twake Space Chat can start a call without ringing: it sends the MatrixRTC
+notification with `notification_type: "notification"` (the legacy
+`org.matrix.msc4075.call.notify` with `notify_type: "notify"`) instead of a
+ring. Twake Chat reads it as the web does:
+
+- **In the chat**: a call bubble « Bob started a call » (« You started a
+  call » for its caller). While someone is in the call it reads « Ongoing »
+  in green with a green « Join », which opens the call screen before the call
+  (D48); once nobody is in it, « Call ended » in grey. Only the newest call
+  notification of the chat can still go on.
+- **In the chat list**: the same words are the preview, and the room is
+  unread as after a message. It never counts as a missed call.
+- **A ring** still never shows (D12): it is told apart by its content, so it
+  is neither the preview nor makes the room unread; an unread message before
+  it keeps the room unread. With threads off, the app keeps no newest
+  message of its own: a ring as last event reads as no new message.
+
+Deviations from Twake Space Chat: in a channel the web keeps the root of the
+call thread (« Meeting started at 14:32 ») as the only card of the call;
+Twake Chat shows both. A ring now moves its chat to the top of the list, as
+the SDK picks the last event of a room by its type.
+
+## D56. « Saved messages »: a conversation with yourself (decided by Johann, 2026-12-04)
+
+- **What**: a private, end-to-end encrypted room where the user is the only
+  member, to write notes and forward messages to, as Telegram's Saved Messages
+  (ORG-14 « Note à soi-même »). The same room as « My notes » of the web
+  client (#4046).
+- **Created on first use**: opening it from « New chat › Saved messages », or
+  forwarding to it, creates it the first time, named « Saved messages » in the
+  language of that device, with the user's picture as its avatar. Nothing is
+  created at login.
+- **Found again**: the room type `app.twake.chat.notes` in its `m.room.create`,
+  and the account data `app.twake.chat.notes_room`, `{ "room_id": "!…" }`, both
+  shared with the web client. A stored room is used only if it has that type
+  and the user is joined. Without one, the oldest joined room of that type is
+  reused and stored. Not the `m.bookmarks` room type of MSC4482: that room
+  holds pointers to other messages, this one holds real messages, and a room
+  type cannot change once the room exists.
+- **No duplicate**: the stored id is read from the server before creating and
+  again before and after storing; a room another device stored meanwhile wins.
+  The one just created is left and forgotten only when another stored room is
+  read; after a failed read or sync it is kept, as another device may already
+  use it. Account data has no
+  compare-and-swap, so two devices creating it within the same second can still
+  end with two rooms; at the next opening, the other ones are left while the
+  server shows no message back to their creation, and kept once they hold
+  one. A room created less than 10 minutes ago is never left: another device
+  may not have stored it yet.
+- **Left or deleted**: a stored room the user is no longer joined to is
+  replaced by a new one on the next opening.
+- **In the chat list**: its own title « Saved messages » and a bookmark avatar,
+  sorted by its last message like any chat, not pinned. In the forward picker
+  it is always the first row.
+- No call button in Saved messages (decided by Johann, 2026-12-14).
+- **« Save » on a message (D59 of the web, #3878)**: it stays a bookmark.
+  « Save » keeps the message in Activity › Saved, synced with the web;
+  forwarding to Saved messages copies it into the room. The two stay apart.
+- **Name**: « Saved messages » for now. It is close to Activity's « Saved »
+  filter, which means something else; a better name is still open.
+
+## D63. Do not disturb is a moon in the presence badge (proposed 2026-12-14, following Twake Space Chat D650 and D792; completes D25)
+
+A person who muted all their notifications is shown with a moon instead of
+the amber away dot, on every avatar that carries the presence dot. The state
+is the profile field `app.twake.chat.do_not_disturb` (MSC4133, read with
+[`GET /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3profileuseridkeyname)),
+read only for a person whose presence is `unavailable`. An absent field
+(`M_NOT_FOUND`) or a server without profile fields (`M_UNRECOGNIZED`) shows
+plain away.
+
+- The moon is red, like the web client (`palette.error.main`), so the same
+  person has the same colour on both clients. It has the size and the ring of
+  the dot.
+- An away person costs one read when a presence arrives, then up to ten
+  rechecks while the person stays away (also when the field is set, so a
+  cleared field shows away again), because a profile field change is not
+  pushed by `/sync` and the web client writes the field after the presence.
+  The rechecks start 30 seconds apart and double up to 5 minutes, with jitter.
+  Each presence change from `/sync` forces a new read past the cache and
+  restarts the rechecks. A row that is gone stops reading.
+- A read that fails (rate limit, unknown token, timeout, network) keeps the
+  last known answer, so a shown moon stays. A rate limit
+  ([`M_LIMIT_EXCEEDED`](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting))
+  holds back every read of the field for its `retry_after_ms`, or 30 seconds
+  without it. The `Retry-After` header is not read: Matrix Dart SDK 13.0.0
+  builds the error from the response body only.
+- A read is shared by every row of the same person and its answer kept for
+  10 seconds, so rows that show up together cost one request per away person;
+  the rechecks and the forced reads come on top of it.
+- Muting all notifications on the phone publishes the state for each
+  account, not only from the settings switch: once the stored account data is
+  loaded and at each change of the push rules, the app reads its own field
+  and, when it differs from the rule, writes it
+  ([`PUT /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3profileuseridkeyname))
+  or deletes it
+  ([`DELETE /profile/{userId}/{keyName}`](https://spec.matrix.org/v1.16/client-server-api/#delete_matrixclientv3profileuseridkeyname)),
+  then sets the presence to `unavailable` or `online` with the status message
+  kept
+  ([`PUT /presence/{userId}/status`](https://spec.matrix.org/v1.16/client-server-api/#put_matrixclientv3presenceuseridstatus)),
+  so readers find the field. An account muted before this update, or from
+  another client, so gets its moon.
+- While muted, each `/sync` asks for `unavailable`
+  ([`set_presence`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3sync)), unless the app asks for
+  `offline`.
+- When the own field cannot be read (rate limit, unknown token, timeout,
+  network), nothing is written. A server without profile fields
+  (`M_UNRECOGNIZED`) only gets the `unavailable` presence, and only when muted.
+  A failed field write is repaired at the next publish; a failed presence
+  write is tried up to three times with backoff (or after its
+  `retry_after_ms`), then again at the next publish while the app keeps
+  running (an owed write is lost at a restart). The writes of one
+  account, with the status message the app sends at launch, run one after the
+  other, so a publish cannot put an older status back.
+- A presence write refused with `M_UNKNOWN_TOKEN`, with or without
+  `soft_logout`, is not retried
+  ([soft logout](https://spec.matrix.org/v1.16/client-server-api/#soft-logout)).
+  One refused with `M_LIMIT_EXCEEDED` waits the server delay
+  ([rate limiting](https://spec.matrix.org/v1.16/client-server-api/#rate-limiting)).
+  The Matrix SDK 13.0.0 drops the `Retry-After` header on its generated
+  calls and gives only the deprecated `retry_after_ms` body field
+  (`MatrixException.retryAfterMs`), so the app reads that field and the
+  header is waived. As a client policy, the app waits at most 30 seconds,
+  whatever the server asks, so one rate limit does not hold the other writes
+  of the account. These expected failures, and a lost connection, are logged
+  as warnings; any other first failure is logged as an error.
+
+## D64. A long press on the call button starts a call without ringing (proposed by Johann, 2026-12-16; follows Twake Space Chat D921, completes D21 and D62)
+
+- A tap on the call button of a chat opens the call screen and rings, as
+  before (D21).
+- A long press offers « Start Call » (rings) and « Start without ringing ».
+  The second opens the call screen with « Start without ringing » as its
+  button.
+- Without ringing, joining a call that nobody else is in sends the MatrixRTC
+  notification with `notification_type: "notification"` and the other fields
+  of a ring (slot, lifetime, no mention, intent, reference to the
+  membership), in the clear like the ring, as Twake Space Chat sends it. The
+  others read « <name> started a call » (D62) with the message sound.
+- No ring was sent, so the caller writes no call line (D31): no missed call,
+  no « Call declined ».
+- Joining a call someone is already in sends nothing, rung or not.
+
+## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
+
+The `release_note` job of `release.yaml` posts the note of a nightly as soon as
+its store jobs end, without a review of each note, in place of `@cguyon-bot`
+on Clément's Mac. From the Mac, a note could come twelve hours after its build:
+the Mac was asleep or offline.
+
+It posts as a Matrix account made for this room alone, never a person's: its
+token and the Anthropic key are secrets of the `prod` environment, which only
+tags reach. The rest of D50 stands.

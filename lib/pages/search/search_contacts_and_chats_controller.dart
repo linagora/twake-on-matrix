@@ -77,6 +77,7 @@ class SearchContactsAndChatsController
         .execute(
           keyword: '',
           matrixLocalizations: _matrixLocalizations,
+          savedMessagesName: L10n.of(context)!.savedMessagesRoom,
           rooms: _rooms,
           limit: _limitPrefetchedRecentChats,
         )
@@ -157,6 +158,7 @@ class SearchContactsAndChatsController
         .execute(
           keyword: keyword,
           matrixLocalizations: _matrixLocalizations,
+          savedMessagesName: L10n.of(context)!.savedMessagesRoom,
           rooms: _rooms,
         )
         .listen((event) {

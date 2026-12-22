@@ -238,13 +238,14 @@ jobs:
               integration_test/tests/chat/room_settings_mobile_test.dart
               integration_test/tests/chat/room_media_mobile_test.dart
               integration_test/tests/chat/room_members_mobile_test.dart
-          # 10 test cases (chat_list_test 4, chat_list_actions_mobile_test 3, chat_invitation_mobile_test 2, device_settings_test 1)
+          # 15 test cases (chat_list_test 4, chat_list_actions_mobile_test 3, chat_invitation_mobile_test 2, device_settings_test 1, room_roles_mobile_test 5)
           - shard: shard_2_chat_list
             targets: >-
               integration_test/tests/chat/chat_list_test.dart
               integration_test/tests/chat/chat_list_actions_mobile_test.dart
               integration_test/tests/chat/chat_invitation_mobile_test.dart
               integration_test/tests/setting/device_settings_test.dart
+              integration_test/tests/chat/room_roles_mobile_test.dart
           # 21 repeatable message test cases. transfer_ownership_test is
           # intentionally excluded: it transfers the persistent fixture to a
           # different owner.
