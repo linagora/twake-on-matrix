@@ -4915,6 +4915,15 @@
     "type": "text",
     "placeholders": {}
   },
+  "unreadMessagesCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "jumpToLatestMessages": "Jump to latest messages",
   "@jumpToLatestMessages": {
     "type": "text",

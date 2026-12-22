@@ -25,7 +25,7 @@ class PrivateReceiptsTile extends ConsumerWidget {
         subtitle: l10n.privateReadReceiptsHelp,
         leading: Icons.done_all,
         leadingIconColor: LinagoraRefColors.material().tertiary[30],
-        onTap: () => onChanged?.call(!enabled),
+        onTap: onChanged == null ? null : () => onChanged(!enabled),
         trailingWidget: Switch.adaptive(
           key: const ValueKey('private_receipts_switch'),
           value: enabled,

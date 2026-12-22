@@ -8,11 +8,11 @@ class SettingsItemBuilder extends StatelessWidget {
   final Color? leadingIconColor;
   final IconData? leading;
   final Widget? leadingWidget;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isHideTrailingIcon;
   final bool isSelected;
   final String? subtitle;
-  final bool excludeSubtitleFromSemantics;
+  final String? subtitleSemanticsLabel;
   final TextStyle? subtitleStyle;
   final Color? subtitleColor;
   final Widget? trailingWidget;
@@ -31,7 +31,7 @@ class SettingsItemBuilder extends StatelessWidget {
     this.subtitleStyle,
     this.leadingWidget,
     this.subtitle,
-    this.excludeSubtitleFromSemantics = false,
+    this.subtitleSemanticsLabel,
     this.subtitleColor,
     this.trailingWidget,
     this.height,
@@ -87,22 +87,20 @@ class SettingsItemBuilder extends StatelessWidget {
                           if (subtitle != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 4),
-                              child: ExcludeSemantics(
-                                excluding: excludeSubtitleFromSemantics,
-                                child: Text(
-                                  subtitle!,
-                                  style:
-                                      subtitleStyle ??
-                                      Theme.of(
-                                        context,
-                                      ).textTheme.bodyMedium?.copyWith(
-                                        color:
-                                            subtitleColor ??
-                                            LinagoraRefColors.material()
-                                                .tertiary[30],
-                                      ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                              child: Text(
+                                subtitle!,
+                                semanticsLabel: subtitleSemanticsLabel,
+                                style:
+                                    subtitleStyle ??
+                                    Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium?.copyWith(
+                                      color:
+                                          subtitleColor ??
+                                          LinagoraRefColors.material()
+                                              .tertiary[30],
+                                    ),
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                         ],
