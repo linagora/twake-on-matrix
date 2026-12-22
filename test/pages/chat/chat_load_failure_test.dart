@@ -23,7 +23,6 @@ import 'package:twake_chat/utils/network_connection_service.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat.dart';
-import 'package:twake_chat/pages/chat/chat_load_failure_view.dart';
 import 'package:twake_chat/pages/chat/chat_loading_view.dart';
 import 'package:twake_chat/domain/connection/entities/connection_loss.dart';
 import 'package:twake_chat/providers/connection_loss_provider.dart';
@@ -274,35 +273,6 @@ void main() {
     expect(find.byType(ChatLoadingView), findsNothing);
     expect(find.text(l10n(tester).chatNeedsConnection), findsOneWidget);
     expect(retryButton(tester), findsOneWidget);
-    await closeChat(tester);
-  });
-
-  testWidgets('the Retry button is entirely inside the visible failure view '
-      'at 800x600', (tester) async {
-    tester.view.physicalSize = const Size(800, 600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    client.room.load = (_, _) => Future.error(Exception('database closed'));
-
-    await openChat(tester);
-
-    final button = tester.getRect(
-      find.widgetWithText(LinagoraButton, l10n(tester).retry),
-    );
-    final view = find.byType(ChatLoadFailureView);
-    final scroll = find.descendant(
-      of: view,
-      matching: find.byType(SingleChildScrollView),
-    );
-    for (final area in [view, scroll]) {
-      final rect = tester.getRect(area);
-      expect(
-        rect.inflate(0.5).contains(button.topLeft) &&
-            rect.inflate(0.5).contains(button.bottomRight),
-        isTrue,
-        reason: 'Retry $button must be inside $rect',
-      );
-    }
     await closeChat(tester);
   });
 

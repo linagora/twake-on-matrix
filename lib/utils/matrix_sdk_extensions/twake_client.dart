@@ -12,6 +12,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/data/private_receipts/models/private_receipts_content.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_unread.dart';
@@ -52,7 +53,8 @@ class TwakeClient extends Client
     implements
         ThreadUnreadStoreOwner,
         ActivityReactionsStoreOwner,
-        TransactionIdsOfThisRun {
+        TransactionIdsOfThisRun,
+        LastSyncOutcome {
   // TODO: [transitional] #3599
   @override
   late final ThreadUnreadStore threadUnread = ThreadUnreadStore(
@@ -78,6 +80,9 @@ class TwakeClient extends Client
 
   final Set<String> _txidsOfThisRun = {};
   bool _recordsTxidsOfThisRun = true;
+
+  @override
+  bool lastSyncFailedOffline = false;
 
   /// Thread counters parsed with a sync, held until the SDK has handled it.
   final _pendingThreadCounts =
@@ -113,6 +118,10 @@ class TwakeClient extends Client
     // Kept for a partial room: a thread resolved elsewhere shows at startup.
     importantStateEvents.add(threadResolvedStateType);
     unawaited(threadUnread.restore());
+    onSyncStatus.stream.listen((update) {
+      lastSyncFailedOffline =
+          syncFailedOffline(update) ?? lastSyncFailedOffline;
+    });
     // The SDK emits onSync once it has handled the sync: the thread counters
     // then land with the room counters and receipts, and a failed sync never
     // applies them.

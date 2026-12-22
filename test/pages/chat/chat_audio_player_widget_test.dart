@@ -21,8 +21,10 @@ class _Player extends Fake implements AudioPlayer {
   @override
   Duration get position => const Duration(seconds: 3);
 
+  _Player({this.playing = true});
+
   @override
-  bool get playing => true;
+  final bool playing;
 
   @override
   double get speed => 1;
@@ -79,8 +81,14 @@ void main() {
     room: room,
   );
 
-  Future<void> pump(WidgetTester tester, Event event) async {
-    final matrix = _FakeMatrix()..voiceMessageEvent.value = event;
+  Future<void> pump(
+    WidgetTester tester,
+    Event event, {
+    bool playing = true,
+  }) async {
+    final matrix = _FakeMatrix()
+      ..audioPlayer = _Player(playing: playing)
+      ..voiceMessageEvent.value = event;
     await tester.pumpWidget(
       Builder(
         builder: (context) => MaterialApp(
@@ -110,5 +118,35 @@ void main() {
 
     expect(find.text('Recording.ogg'), findsNothing);
     expect(find.text('Bob  00:03'), findsOneWidget);
+  });
+
+  String nameOfButton(WidgetTester tester, IconData icon) {
+    final node = tester.getSemantics(find.byIcon(icon));
+    expect(node, containsSemantics(isButton: true, hasTapAction: true));
+    return node.label;
+  }
+
+  testWidgets('the close button has a name', (tester) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, audio({}));
+
+    expect(nameOfButton(tester, Icons.close), isNotEmpty);
+    handle.dispose();
+  });
+
+  testWidgets('the play and pause button is named after what it does', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, audio({}));
+    final pause = nameOfButton(tester, Icons.pause_outlined);
+    await tester.pumpWidget(const SizedBox());
+    await pump(tester, audio({}), playing: false);
+    final play = nameOfButton(tester, Icons.play_arrow);
+
+    expect(pause, isNotEmpty);
+    expect(play, isNotEmpty);
+    expect(play, isNot(pause));
+    handle.dispose();
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/models/timeline_chunk.dart';
@@ -109,6 +110,38 @@ Future<void> main() async {
     );
   }
 
+  testWidgets('GIVEN a pinned message\n'
+      'THEN the pin is read as a label, not as a button\n', (tester) async {
+    final handle = tester.ensureSemantics();
+    final pinnedRoom = Room(id: '!pinned:example.abc', client: client)
+      ..setState(
+        StrippedStateEvent(
+          type: EventTypes.RoomPinnedEvents,
+          content: {
+            'pinned': ['\$original'],
+          },
+          senderId: '@alice:example.abc',
+          stateKey: '',
+        ),
+      );
+    final event = Event.fromJson(original().toJson(), pinnedRoom);
+
+    await pumpMessageTime(
+      tester,
+      event: event,
+      timeline: Timeline(
+        room: pinnedRoom,
+        chunk: TimelineChunk(events: []),
+      ),
+    );
+
+    final pin = tester.getSemantics(find.byIcon(Icons.push_pin_outlined));
+    expect(pin.label, contains('Pin'));
+    expect(pin, isNot(containsSemantics(isButton: true)));
+    expect(pin, isNot(containsSemantics(hasEnabledState: true)));
+    handle.dispose();
+  });
+
   testWidgets('GIVEN an edited message\n'
       'THEN the edited tag is shown\n', (tester) async {
     await pumpMessageTime(
@@ -118,6 +151,19 @@ Future<void> main() async {
     );
 
     expect(find.text('edited '), findsOneWidget);
+  });
+
+  testWidgets('GIVEN an edited message\n'
+      'THEN the original send time is shown\n', (tester) async {
+    final event = original();
+    final editTime = DateFormat('HH:mm').format(edit().originServerTs);
+    final sendTime = DateFormat('HH:mm').format(event.originServerTs);
+
+    await pumpMessageTime(tester, event: event, timeline: timelineWithEdit());
+
+    expect(sendTime, isNot(editTime));
+    expect(find.text(sendTime), findsOneWidget);
+    expect(find.text(editTime), findsNothing);
   });
 
   testWidgets('GIVEN an edited message that was deleted\n'

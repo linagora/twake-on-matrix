@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -430,6 +431,51 @@ void main() {
 
     expect(client.isOfThisRun(before), isFalse);
     expect(client.isOfThisRun(after), isFalse);
+  });
+
+  test('a sync that could not reach the server stays the last outcome while '
+      'the SDK retries', () async {
+    final client = TwakeClient('testclient', database: MockDatabase());
+    Future<void> report(SyncStatusUpdate update) async {
+      client.onSyncStatus.add(update);
+      await pumpEventQueue();
+    }
+
+    await report(
+      SyncStatusUpdate(
+        SyncStatus.error,
+        error: SdkError(
+          exception: SyncConnectionException(
+            const SocketException('Network is unreachable'),
+          ),
+        ),
+      ),
+    );
+    await report(const SyncStatusUpdate(SyncStatus.waitingForResponse));
+    await report(const SyncStatusUpdate(SyncStatus.processing));
+    expect(client.lastSyncFailedOffline, isTrue);
+
+    await report(const SyncStatusUpdate(SyncStatus.finished));
+    expect(client.lastSyncFailedOffline, isFalse);
+  });
+
+  test('a sync refused by the server is not an offline outcome', () async {
+    final client = TwakeClient('testclient', database: MockDatabase());
+
+    client.onSyncStatus.add(
+      SyncStatusUpdate(
+        SyncStatus.error,
+        error: SdkError(
+          exception: MatrixException.fromJson({
+            'errcode': 'M_UNKNOWN',
+            'error': 'boom',
+          }),
+        ),
+      ),
+    );
+    await pumpEventQueue();
+
+    expect(client.lastSyncFailedOffline, isFalse);
   });
 
   group('logout and the HTTP session in the keychain', () {
