@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 const _more = 'More';
-const _svg = 'assets/images/audio_speed_1x.svg';
+const _svg = 'assets/images/ic_send.svg';
 
 class _ButtonCase {
   const _ButtonCase({this.svg = false, this.enabled = true, this.size = 20});
