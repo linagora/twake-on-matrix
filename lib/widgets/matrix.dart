@@ -451,7 +451,7 @@ class MatrixState extends ConsumerState<Matrix>
   ({String roomId, String threadRootId})? get activeThread =>
       TwakeApp.router.activeThread;
 
-  final linuxNotifications = PlatformInfos.isLinux
+  NotificationsClient? linuxNotifications = PlatformInfos.isLinux
       ? NotificationsClient()
       : null;
   final Map<String, int> linuxNotificationIds = {};

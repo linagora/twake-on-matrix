@@ -142,9 +142,10 @@ extension LocalNotificationsExtension on MatrixState {
       hideEdit: true,
       removeMarkdown: true,
     );
-    if (Platform.isLinux) {
+    final notifications = linuxNotifications;
+    if (notifications != null) {
       final appIconFile = await _notificationAvatar(room);
-      final notification = await linuxNotifications!.notify(
+      final notification = await notifications.notify(
         title,
         body: body,
         replacesId: linuxNotificationIds[roomId] ?? 0,

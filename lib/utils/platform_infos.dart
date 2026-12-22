@@ -11,7 +11,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../config/app_config.dart';
 
 abstract class PlatformInfos {
-  static bool get isLinux => Platform.isLinux;
+  @visibleForTesting
+  static bool isTestingForLinux = false;
+
+  static bool get isLinux => isTestingForLinux || Platform.isLinux;
 
   static bool get isWindows => Platform.isWindows;
 
