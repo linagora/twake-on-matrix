@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 class FilterPillsStyle {
@@ -7,7 +9,7 @@ class FilterPillsStyle {
   static const double height = touchTargetHeight;
 
   static double heightOf(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(height);
+      max(height, MediaQuery.textScalerOf(context).scale(height));
   static const double spacing = 8;
   static const double dotRadius = 4;
   static const double dotGap = 6;

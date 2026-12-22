@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -96,20 +98,28 @@ class _RoomListFilterBarState extends ConsumerState<RoomListFilterBar> {
               label: l10n.roomListFilters,
               child: NotificationListener<Notification>(
                 onNotification: _onScroll,
-                child: ListView(
-                  controller: _scrollController,
-                  padding: RoomListFilterStyle.listPadding,
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final item in items)
-                      _FolderPill(
-                        label: item.label,
-                        color: item.color,
-                        isSelected: item.isSelected,
-                        onSelected: item.onSelected,
-                        onMenu: item.onMenu,
-                      ),
-                  ],
+                child: LayoutBuilder(
+                  builder: (context, constraints) => ListView(
+                    controller: _scrollController,
+                    padding: RoomListFilterStyle.listPadding,
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      for (final item in items)
+                        _FolderPill(
+                          label: item.label,
+                          color: item.color,
+                          isSelected: item.isSelected,
+                          onSelected: item.onSelected,
+                          onMenu: item.onMenu,
+                          maxWidth: max(
+                            0,
+                            constraints.maxWidth -
+                                RoomListFilterStyle.listPadding.horizontal -
+                                RoomListFilterStyle.chipMargin.horizontal,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -164,6 +174,7 @@ class _FolderPill extends StatefulWidget {
     required this.label,
     required this.isSelected,
     required this.onSelected,
+    required this.maxWidth,
     this.color,
     this.onMenu,
   });
@@ -173,6 +184,7 @@ class _FolderPill extends StatefulWidget {
 
   /// Null disables the chip.
   final VoidCallback? onSelected;
+  final double maxWidth;
   final FolderColor? color;
   final void Function(BuildContext context, Offset position)? onMenu;
 
@@ -218,34 +230,39 @@ class _FolderPillState extends State<_FolderPill> {
     return Padding(
       padding: RoomListFilterStyle.chipMargin,
       child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilterPill(
-              label: widget.label,
-              dotColor: color == null ? null : Color(color.argb),
-              isSelected: widget.isSelected,
-              onTap: widget.onSelected,
-              onMenu: onMenu,
-            ),
-            if (widget.isSelected && onMenu != null)
-              Builder(
-                builder: (context) => LinagoraIconButton(
-                  key: const ValueKey('room_list_filter_menu'),
-                  icon: Icons.more_vert,
-                  iconSize: RoomListFilterStyle.menuIconSize,
-                  padding: EdgeInsets.zero,
-                  tooltip: L10n.of(context)!.more,
-                  onPressed: () {
-                    final box = context.findRenderObject()! as RenderBox;
-                    onMenu(
-                      context,
-                      box.localToGlobal(box.size.center(Offset.zero)),
-                    );
-                  },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: widget.maxWidth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: FilterPill(
+                  label: widget.label,
+                  dotColor: color == null ? null : Color(color.argb),
+                  isSelected: widget.isSelected,
+                  onTap: widget.onSelected,
+                  onMenu: onMenu,
                 ),
               ),
-          ],
+              if (widget.isSelected && onMenu != null)
+                Builder(
+                  builder: (context) => LinagoraIconButton(
+                    key: const ValueKey('room_list_filter_menu'),
+                    icon: Icons.more_vert,
+                    iconSize: RoomListFilterStyle.menuIconSize,
+                    padding: EdgeInsets.zero,
+                    tooltip: L10n.of(context)!.more,
+                    onPressed: () {
+                      final box = context.findRenderObject()! as RenderBox;
+                      onMenu(
+                        context,
+                        box.localToGlobal(box.size.center(Offset.zero)),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

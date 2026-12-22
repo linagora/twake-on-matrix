@@ -22,10 +22,27 @@ class FilterPills extends StatelessWidget {
       child: Semantics(
         label: semanticsLabel,
         child: _EndFade(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: FilterPillsStyle.padding,
-            child: Row(spacing: FilterPillsStyle.spacing, children: pills),
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: FilterPillsStyle.padding,
+              child: Row(
+                spacing: FilterPillsStyle.spacing,
+                children: [
+                  for (final pill in pills)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: max(
+                          0,
+                          constraints.maxWidth -
+                              FilterPillsStyle.padding.horizontal,
+                        ),
+                      ),
+                      child: pill,
+                    ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -128,14 +145,9 @@ class FilterPill extends StatelessWidget {
     return Container(
       constraints: BoxConstraints(
         minHeight: FilterPillsStyle.pillHeight,
-        maxWidth: min(
-          MediaQuery.textScalerOf(context).scale(FilterPillsStyle.pillMaxWidth),
-          max(
-            FilterPillsStyle.pillMaxWidth,
-            MediaQuery.sizeOf(context).width -
-                FilterPillsStyle.padding.horizontal,
-          ),
-        ),
+        maxWidth: MediaQuery.textScalerOf(
+          context,
+        ).scale(FilterPillsStyle.pillMaxWidth),
       ),
       padding: FilterPillsStyle.pillContentPadding,
       child: Row(
