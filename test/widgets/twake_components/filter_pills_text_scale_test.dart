@@ -49,13 +49,10 @@ void main() {
       expect(tester.renderedTenUnits(find.text('Unread')), 20);
     });
 
-    testWidgets('whenTextScaleIsTwo_theFullLabelIsShown', (tester) async {
-      await _pump(tester, labels: const ['Unread', _longLabel]);
-      await tester.ensureVisible(find.text(_longLabel));
-      await tester.pump();
+    testWidgets('whenTextScaleIsTwo_aShortLabelIsShownInFull', (tester) async {
+      await _pump(tester, labels: const ['Unread']);
 
       expect(tester.isFullyShown(find.text('Unread')), isTrue);
-      expect(tester.isFullyShown(find.text(_longLabel)), isTrue);
     });
 
     testWidgets('whenTextScaleIsTwo_theLabelStaysInsideItsPill', (

@@ -133,6 +133,14 @@ void main() {
   });
 }
 
+void _useNarrowPhoneAtScaleThree(WidgetTester tester) {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = 3;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
 void _layoutTests() {
   testWidgets('the first member starts right below the tabs', (tester) async {
     await _pumpDetails(tester);
@@ -161,6 +169,32 @@ void _layoutTests() {
     await _pumpDetails(tester);
 
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a text scale of 3 does not overflow the group header on a '
+      '360 dp phone', (tester) async {
+    _useNarrowPhoneAtScaleThree(tester);
+
+    await _pumpDetails(tester);
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a 360 dp phone at text scale 3, expanding the group header '
+      'never makes it smaller', (tester) async {
+    _useNarrowPhoneAtScaleThree(tester);
+    await _pumpDetails(tester);
+    tester.takeException();
+    final collapsedTabs = tester.getRect(find.byType(TabBar)).top;
+
+    await tester.tapAt(const Offset(100, 100));
+    await tester.pumpAndSettle();
+    tester.takeException();
+
+    expect(
+      tester.getRect(find.byType(TabBar)).top,
+      greaterThanOrEqualTo(collapsedTabs),
+    );
   });
 
   testWidgets('a long description pushes the tabs below it', (tester) async {

@@ -162,25 +162,28 @@ void _mobileNotificationsTests() {
     );
   });
 
-  testWidgets('the longest direct chat profile still fits above the tabs', (
-    tester,
-  ) async {
-    getIt.registerSingleton(ResponsiveUtils());
-    addTearDown(() => getIt.unregister<ResponsiveUtils>());
-    final screen = _ProfileScreen(
-      tester,
-      room: _room(isDirectChat: true),
-      hasFullProfile: true,
-    );
+  for (final scale in [1.0, 2.0, 3.0]) {
+    testWidgets('the longest direct chat profile still fits above the tabs '
+        'at text scale $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(() => getIt.unregister<ResponsiveUtils>());
+      final screen = _ProfileScreen(
+        tester,
+        room: _room(isDirectChat: true),
+        hasFullProfile: true,
+      );
 
-    await screen.pump();
+      await screen.pump();
 
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
-      lessThanOrEqualTo(screen.tabs.top),
-    );
-  });
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
+        lessThanOrEqualTo(screen.tabs.top),
+      );
+    });
+  }
 
   testWidgets('a contact opened from a group has no switch', (tester) async {
     final screen = _ProfileScreen(tester, room: _room(isDirectChat: false));

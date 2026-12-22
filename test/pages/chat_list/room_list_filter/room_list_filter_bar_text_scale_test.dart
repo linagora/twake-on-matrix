@@ -4,12 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/spaces/folders.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_bar.dart';
 import 'package:twake_chat/providers/room_list/folders_controller.dart';
+import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 import '../../../providers/fake_active_account.dart';
 import '../../../utils/pump_localized.dart';
 import '../../../utils/rendered_text.dart';
 
-Future<void> _pump(WidgetTester tester, List<Folder> folders) async {
+const _longName = 'Quarterly planning and budget review for the whole company';
+
+Future<void> _pump(
+  WidgetTester tester,
+  List<Folder> folders, {
+  double textScale = 2,
+}) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -23,9 +30,9 @@ Future<void> _pump(WidgetTester tester, List<Folder> folders) async {
   await pumpLocalized(
     tester,
     container,
-    const MediaQuery(
-      data: MediaQueryData(textScaler: TextScaler.linear(2)),
-      child: Scaffold(body: RoomListFilterBar()),
+    MediaQuery(
+      data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+      child: const Scaffold(body: RoomListFilterBar()),
     ),
   );
   await tester.pump();
@@ -43,18 +50,30 @@ void main() {
       expect(tester.renderedTenUnits(find.text('Work')), 20);
     });
 
-    testWidgets('whenTextScaleIsTwo_aLongFolderNameIsShownInFull', (
-      tester,
-    ) async {
-      await _pump(tester, const [Folder.user('Quarterly planning review')]);
-      await tester.ensureVisible(find.text('Quarterly planning review'));
-      await tester.pump();
+    for (final scale in [1.0, 3.0]) {
+      testWidgets('a long folder name stays on one line, ends with an ellipsis '
+          'and fits the screen at text scale $scale', (tester) async {
+        await _pump(tester, const [Folder.user(_longName)], textScale: scale);
+        final oneLine = tester.paragraph(find.text('All')).size.height;
+        await tester.scrollUntilVisible(
+          find.text(_longName),
+          100,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pump();
 
-      expect(
-        tester.isFullyShown(find.text('Quarterly planning review')),
-        isTrue,
-      );
-    });
+        final name = tester.paragraph(find.text(_longName));
+        expect(name.size.height, oneLine);
+        expect(name.overflow, TextOverflow.ellipsis);
+        expect(tester.isFullyShown(find.text(_longName)), isFalse);
+        final pill = find.ancestor(
+          of: find.text(_longName),
+          matching: find.byType(FilterPill),
+        );
+        expect(tester.getSize(pill).width, lessThanOrEqualTo(360));
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('whenTextScaleIsTwo_everyFolderCanBeReachedAndSelected', (
       tester,
