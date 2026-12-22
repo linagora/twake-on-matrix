@@ -49,132 +49,141 @@ class _EventApi extends http.BaseClient {
       );
 }
 
-void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('dexterous.com/flutter/local_notifications');
-  final api = _EventApi();
-  late Client client;
-  final shown = <Map<Object?, Object?>>[];
-  final l10n = lookupL10n(const Locale('en'));
+const _channel = MethodChannel('dexterous.com/flutter/local_notifications');
+final _api = _EventApi();
+final _shown = <Map<Object?, Object?>>[];
+final _l10n = lookupL10n(const Locale('en'));
+late Client _client;
 
-  setUpAll(() async {
-    sqfliteFfiInit();
-    client = await getClient(
-      httpClient: api,
-      database: await MatrixSdkDatabase.init(
-        'push_helper_expected_failure_test',
-        database: await databaseFactoryFfi.openDatabase(
-          inMemoryDatabasePath,
-          options: OpenDatabaseOptions(singleInstance: false),
-        ),
-        sqfliteFactory: databaseFactoryFfi,
+Future<void> _startClient() async {
+  sqfliteFfiInit();
+  _client = await getClient(
+    httpClient: _api,
+    database: await MatrixSdkDatabase.init(
+      'push_helper_expected_failure_test',
+      database: await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(singleInstance: false),
       ),
-    );
-    FakeMatrixApi.client = client;
-    pushFetchTiming = (
-      budget: const Duration(milliseconds: 600),
-      timeout: const Duration(milliseconds: 200),
-      retryDelay: const Duration(milliseconds: 50),
-    );
-  });
-
-  setUp(() {
-    shown.clear();
-    api.hang = false;
-    api.forbidden = false;
-    Logs().outputEvents.clear();
-    SharedPreferences.setMockInitialValues({});
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
-          if (call.method == 'show') {
-            shown.add(Map<Object?, Object?>.from(call.arguments as Map));
-          }
-          return call.method == 'initialize' ? true : null;
-        });
-  });
-
-  Future<Object?> push({String eventId = r'$e1'}) async {
-    try {
-      await pushHelper(
-        PushNotification.fromJson({
-          'devices': [],
-          'event_id': eventId,
-          'room_id': _roomId,
-          'counts': {'unread': 1},
-        }),
-        client: client,
-        l10n: l10n,
-      );
-    } catch (e) {
-      return e;
-    }
-    return null;
-  }
-
-  Iterable<Level> crashLevels() => Logs().outputEvents
-      .where(
-        (e) =>
-            e.title == 'Push Helper has crashed!' ||
-            e.title == 'Push Helper could not fetch the event',
-      )
-      .map((e) => e.level);
-
-  Iterable<LogEvent> trackedLogs() => Logs().outputEvents.where(
-    (e) => e.title == SentryTrackedEvents.pushEventFetchFailed.message,
+      sqfliteFactory: databaseFactoryFfi,
+    ),
   );
+  FakeMatrixApi.client = _client;
+  pushFetchTiming = (
+    budget: const Duration(milliseconds: 600),
+    timeout: const Duration(milliseconds: 200),
+    retryDelay: const Duration(milliseconds: 50),
+  );
+}
 
+void _resetPush() {
+  _shown.clear();
+  _api.hang = false;
+  _api.forbidden = false;
+  Logs().outputEvents.clear();
+  SharedPreferences.setMockInitialValues({});
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(_channel, (call) async {
+        if (call.method == 'show') {
+          _shown.add(Map<Object?, Object?>.from(call.arguments as Map));
+        }
+        return call.method == 'initialize' ? true : null;
+      });
+}
+
+Future<Object?> _push({String eventId = r'$e1'}) async {
+  try {
+    await pushHelper(
+      PushNotification.fromJson({
+        'devices': [],
+        'event_id': eventId,
+        'room_id': _roomId,
+        'counts': {'unread': 1},
+      }),
+      client: _client,
+      l10n: _l10n,
+    );
+  } catch (e) {
+    return e;
+  }
+  return null;
+}
+
+Iterable<Level> _crashLevels() => Logs().outputEvents
+    .where(
+      (e) =>
+          e.title == 'Push Helper has crashed!' ||
+          e.title == 'Push Helper could not fetch the event',
+    )
+    .map((e) => e.level);
+
+Iterable<LogEvent> _trackedLogs() => Logs().outputEvents.where(
+  (e) => e.title == SentryTrackedEvents.pushEventFetchFailed.message,
+);
+
+void _crashReportTests() {
   test('an event the server does not find shows the fallback and is not '
       'reported as a crash', () async {
-    final thrown = await push();
+    final thrown = await _push();
 
     expect(thrown, isNull);
-    expect(crashLevels(), isEmpty);
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_crashLevels(), isEmpty);
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
 
   test('a server that never answers shows the fallback and is not reported '
       'as a crash', () async {
-    api.hang = true;
+    _api.hang = true;
 
-    final thrown = await push();
+    final thrown = await _push();
 
     expect(thrown, isNull);
-    expect(crashLevels(), isEmpty);
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_crashLevels(), isEmpty);
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
 
   test('any other failure is still logged as wtf, with the fallback and the '
       'rethrow', () async {
-    final thrown = await push(eventId: 'error');
+    final thrown = await _push(eventId: 'error');
 
     expect(thrown, isA<ArgumentError>());
-    expect(crashLevels(), [Level.wtf]);
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_crashLevels(), [Level.wtf]);
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
+}
 
+void _sentryTrackingTests() {
   test('an event the server does not find is not sent to Sentry', () async {
-    await push();
+    await _push();
 
-    expect(trackedLogs(), isEmpty);
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_trackedLogs(), isEmpty);
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
 
   test('a server timeout is not sent to Sentry', () async {
-    api.hang = true;
+    _api.hang = true;
 
-    await push();
+    await _push();
 
-    expect(trackedLogs(), isEmpty);
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_trackedLogs(), isEmpty);
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
 
   test('an unexpected fetch error is still sent to Sentry, with the '
       'fallback', () async {
-    api.forbidden = true;
+    _api.forbidden = true;
 
-    await push();
+    await _push();
 
-    expect(trackedLogs(), hasLength(1));
-    expect(shown.single['body'], l10n.openAppToReadMessages);
+    expect(_trackedLogs(), hasLength(1));
+    expect(_shown.single['body'], _l10n.openAppToReadMessages);
   });
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(_startClient);
+  setUp(_resetPush);
+  _crashReportTests();
+  _sentryTrackingTests();
 }
