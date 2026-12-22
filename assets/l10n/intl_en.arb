@@ -4892,5 +4892,35 @@
   "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
+  },
+  "playVoiceMessage": "Play voice message",
+  "@playVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pauseVoiceMessage": "Pause voice message",
+  "@pauseVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "closePlayer": "Close player",
+  "@closePlayer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordVoiceMessage": "Record voice message",
+  "@recordVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sendVoiceMessage": "Send voice message",
+  "@sendVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "cancelRecording": "Cancel recording",
+  "@cancelRecording": {
+    "type": "text",
+    "placeholders": {}
   }
 }

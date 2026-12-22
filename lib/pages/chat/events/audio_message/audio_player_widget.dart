@@ -462,14 +462,16 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (widget.event.isPinned) ...[
-                  TwakeIconButton(
-                    tooltip: L10n.of(context)!.pin,
-                    icon: Icons.push_pin_outlined,
-                    size: MessageStyle.pushpinIconSize,
-                    paddingAll: MessageStyle.paddingAllPushpin,
-                    margin: EdgeInsets.zero,
-                    tapTargetSize: TwakeTapTargetSize.shrinkWrap,
-                    iconColor: LinagoraRefColors.material().neutral[50],
+                  Semantics(
+                    container: true,
+                    child: TwakeIconButton(
+                      tooltip: L10n.of(context)!.pin,
+                      icon: Icons.push_pin_outlined,
+                      size: MessageStyle.pushpinIconSize,
+                      paddingAll: MessageStyle.paddingAllPushpin,
+                      margin: EdgeInsets.zero,
+                      iconColor: LinagoraRefColors.material().neutral[50],
+                    ),
                   ),
                   const SizedBox(width: 4.0),
                 ],

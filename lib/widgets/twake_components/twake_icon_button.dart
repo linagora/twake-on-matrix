@@ -71,7 +71,7 @@ class TwakeIconButton extends StatefulWidget {
     this.splashColor,
     this.tooltipTriggerMode,
     this.onLongPress,
-    this.tapTargetSize = TwakeTapTargetSize.padded,
+    this.tapTargetSize = TwakeTapTargetSize.shrinkWrap,
   });
 
   @override
@@ -79,7 +79,6 @@ class TwakeIconButton extends StatefulWidget {
 }
 
 class _TwakeIconButtonState extends State<TwakeIconButton> {
-  // InkWell reports the finger on pointer down; the menu must open on activation.
   TapDownDetails? _lastDown;
 
   void _activate() {
@@ -131,7 +130,6 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
             preferBelow: w.preferBelow,
             message: w.tooltip!,
             triggerMode: w.tooltipTriggerMode,
-            // The Semantics label above already names the button.
             excludeFromSemantics: true,
             child: padding,
           )
@@ -145,9 +143,9 @@ class _TwakeIconButtonState extends State<TwakeIconButton> {
         decoration:
             w.buttonDecoration ?? const BoxDecoration(shape: BoxShape.circle),
         child: Semantics(
-          button: true,
+          button: enabled ? true : null,
           label: w.tooltip,
-          enabled: enabled,
+          enabled: enabled ? true : null,
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
             onTap: enabled ? _activate : null,

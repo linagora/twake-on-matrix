@@ -48,16 +48,18 @@ class MessageTime extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (event.isPinned) ...[
-            TwakeIconButton(
-              tooltip: L10n.of(context)!.pin,
-              icon: Icons.push_pin_outlined,
-              size: MessageStyle.pushpinIconSize,
-              paddingAll: MessageStyle.paddingAllPushpin,
-              margin: EdgeInsets.zero,
-              tapTargetSize: TwakeTapTargetSize.shrinkWrap,
-              iconColor: timelineOverlayMessage
-                  ? Colors.white
-                  : LinagoraRefColors.material().neutral[50],
+            Semantics(
+              container: true,
+              child: TwakeIconButton(
+                tooltip: L10n.of(context)!.pin,
+                icon: Icons.push_pin_outlined,
+                size: MessageStyle.pushpinIconSize,
+                paddingAll: MessageStyle.paddingAllPushpin,
+                margin: EdgeInsets.zero,
+                iconColor: timelineOverlayMessage
+                    ? Colors.white
+                    : LinagoraRefColors.material().neutral[50],
+              ),
             ),
             const SizedBox(width: 4.0),
           ],
