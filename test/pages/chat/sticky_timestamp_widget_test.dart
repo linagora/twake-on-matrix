@@ -5,8 +5,6 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/pages/chat/sticky_timestamp_widget.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
-/// Pumps the timestamp under the real light or dark theme of the app and
-/// returns the colour scheme that was pumped.
 Future<ColorScheme> _pumpTimestamp(
   WidgetTester tester, {
   required bool isStickyHeader,
@@ -38,7 +36,7 @@ Future<ColorScheme> _pumpTimestamp(
       ),
     ),
   );
-  await tester.pumpAndSettle(); // the theme change is animated
+  await tester.pumpAndSettle();
   return theme.colorScheme;
 }
 

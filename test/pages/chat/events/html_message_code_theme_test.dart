@@ -1,5 +1,3 @@
-// Code tokens read on the code block in both modes: brown-paper on the light block
-// (text.primary at 6 % over the bubble), a11y-dark on an opaque dark block.
 import 'package:flutter/material.dart';
 import 'package:flutter_highlight/themes/a11y-dark.dart';
 import 'package:flutter_highlight/themes/brown-paper.dart';
@@ -86,7 +84,6 @@ List<String> _lowContrastOnBubble(
       .toList();
 }
 
-/// Tokens under 4.5:1 on either bubble, once the block colour is blended on it.
 List<String> _lowContrastTokens(ThemeData theme, Html html) {
   final scheme = theme.colorScheme;
   final bubbles = {

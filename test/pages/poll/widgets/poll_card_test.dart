@@ -165,9 +165,7 @@ Future<void> _chosenColors(WidgetTester tester) async {
       brightness: brightness,
     );
     await tester.pumpAndSettle();
-    // An option I did not choose stays on the paper of the mode.
     expect(_optionColor(tester, 'pizza'), tokens.background.paper);
-    // The one I chose is tinted: neither paper nor the idle colour.
     final chosen = _optionColor(tester, 'sushi');
     expect(chosen, _rows(tester).rows.chosen.background);
     expect(chosen, isNot(tokens.background.paper));

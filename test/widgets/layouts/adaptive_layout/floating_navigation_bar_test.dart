@@ -162,7 +162,6 @@ void _layoutTests() {
   });
 }
 
-/// The tokens of each mode: what the user sees, not what the widget reads.
 const _modes = [(Brightness.light, 'light'), (Brightness.dark, 'dark')];
 
 TwakeUiColors _tokens(Brightness brightness) =>

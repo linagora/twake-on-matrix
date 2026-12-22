@@ -575,8 +575,6 @@ void _orderPreviewTests() {
 // unseen (review of #3841).
 void _everyStepLayoutTests() {
   group('Settings › Personalization, the layout of each step', () {
-    // The theme is held by the ThemeBuilder, not the display preferences: its
-    // cards are specified in theme_choice_settings_test.
     for (final step in PersonalizeStep.values.where(
       (step) => step != PersonalizeStep.theme,
     )) {

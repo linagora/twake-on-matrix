@@ -246,7 +246,7 @@ class ActivityPageSetup {
     this.account,
     this.locale = const Locale('en'),
     this.appTheme = false,
-    this.brightness = Brightness.light,
+    this.appThemeBrightness = Brightness.light,
     this.onOpenSettings,
   });
 
@@ -262,8 +262,7 @@ class ActivityPageSetup {
   final bool appTheme;
   final VoidCallback? onOpenSettings;
 
-  /// The mode of the app theme; read with [appTheme] only.
-  final Brightness brightness;
+  final Brightness appThemeBrightness;
 
   /// The fakes of the repositories, none without [repository].
   List<Override> get repositoryOverrides => [
@@ -364,7 +363,7 @@ Widget _activityApp(ActivityPageSetup setup, GoRouter router) => ProviderScope(
     locale: setup.locale,
     builder: setup.appTheme
         ? (context, child) => Theme(
-            data: TwakeThemes.buildTheme(context, setup.brightness),
+            data: TwakeThemes.buildTheme(context, setup.appThemeBrightness),
             child: child!,
           )
         : null,

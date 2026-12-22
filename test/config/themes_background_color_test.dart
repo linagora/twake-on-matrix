@@ -12,9 +12,10 @@ void main() {
     }
   });
 
-  /// The page background an app running in [mode] reads, with the themes the
-  /// app builds.
-  Future<Color> pumpAndGetColor(WidgetTester tester, ThemeMode mode) async {
+  Future<Color> settledBackgroundColor(
+    WidgetTester tester,
+    ThemeMode mode,
+  ) async {
     late ({ThemeData light, ThemeData dark}) themes;
     await tester.pumpWidget(
       MaterialApp(
@@ -40,7 +41,6 @@ void main() {
         ),
       ),
     );
-    // The theme animates from the one before: read the last frame.
     await tester.pumpAndSettle();
     return color;
   }
@@ -49,7 +49,7 @@ void main() {
     testWidgets('is background.default of the light Twake UI colours in the '
         'light mode', (tester) async {
       expect(
-        await pumpAndGetColor(tester, ThemeMode.light),
+        await settledBackgroundColor(tester, ThemeMode.light),
         TwakeUiColors.light.background.defaultColor,
       );
     });
@@ -57,7 +57,7 @@ void main() {
     testWidgets('is background.default of the dark Twake UI colours in the '
         'dark mode', (tester) async {
       expect(
-        await pumpAndGetColor(tester, ThemeMode.dark),
+        await settledBackgroundColor(tester, ThemeMode.dark),
         TwakeUiColors.dark.background.defaultColor,
       );
     });

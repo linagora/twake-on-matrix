@@ -653,10 +653,8 @@ void main() {
       testWidgets('build_whenMention_paintsTheAtAndTheCounterRed_$mode', (
         tester,
       ) async {
-        // Arrange
         final room = unreadRoomWithMention();
 
-        // Act
         await tester.pumpWidget(
           wrap(
             ChatListItem(
@@ -668,7 +666,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Assert
         final scheme = Theme.of(tester.element(find.text('@'))).colorScheme;
         expect(badgeColor(tester, find.text('@')), scheme.error);
         expect(badgeColor(tester, find.text('3')), scheme.error);
@@ -678,12 +675,10 @@ void main() {
       testWidgets('build_whenPlainUnreadCount_paintsTheCounterPrimary_$mode', (
         tester,
       ) async {
-        // Arrange
         final room = unreadRoomWithMention();
         when(room.highlightCount).thenReturn(0);
         when(room.notificationCount).thenReturn(3);
 
-        // Act
         await tester.pumpWidget(
           wrap(
             ChatListItem(
@@ -695,7 +690,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Assert
         final scheme = Theme.of(tester.element(find.text('3'))).colorScheme;
         expect(badgeColor(tester, find.text('3')), scheme.primary);
         expect(_paintedStyleOf(tester, '3')?.color, scheme.onPrimary);
@@ -709,12 +703,10 @@ void main() {
       testWidgets('build_whenMutedWithMention_greysTheAtAndTheCounter_$mode', (
         tester,
       ) async {
-        // Arrange
         final room = unreadRoomWithMention(
           pushRuleState: PushRuleState.mentionsOnly,
         );
 
-        // Act
         await tester.pumpWidget(
           wrap(
             ChatListItem(
@@ -726,7 +718,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Assert
         final grey = tokens.action.disabledBackground;
         expect(badgeColor(tester, find.text('@')), grey);
         expect(badgeColor(tester, find.text('3')), grey);

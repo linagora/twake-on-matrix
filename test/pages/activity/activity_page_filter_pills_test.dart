@@ -18,7 +18,6 @@ final _modes = [
   ('dark', Brightness.dark, TwakeUiColors.dark),
 ];
 
-/// The page in the theme of the app, in [brightness].
 Future<void> _pumpPage(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
@@ -27,7 +26,7 @@ Future<void> _pumpPage(
   ActivityPageSetup(
     repository: FakeActivityRepository(),
     appTheme: true,
-    brightness: brightness,
+    appThemeBrightness: brightness,
   ),
 );
 
@@ -116,7 +115,6 @@ void _pageTests() {
     await _pumpPage(tester);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    // No colour of its own: the page takes the paper of the theme.
     expect(scaffold.backgroundColor, isNull);
   });
 

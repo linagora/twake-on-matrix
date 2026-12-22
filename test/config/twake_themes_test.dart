@@ -7,10 +7,6 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// The colours of the app come from Twake Space Chat (React): the light and
-// the dark `TwakeUiColors`. Each ThemeData carries the tokens of its mode.
-
-/// Builds the theme through a real context, as the app does.
 Future<ThemeData> _build(WidgetTester tester, Brightness brightness) async {
   late ThemeData theme;
   await tester.pumpWidget(
@@ -26,7 +22,6 @@ Future<ThemeData> _build(WidgetTester tester, Brightness brightness) async {
   return theme;
 }
 
-/// The two themes the app hands to its MaterialApp.
 Future<({ThemeData light, ThemeData dark})> _buildBoth(
   WidgetTester tester,
 ) async {
@@ -124,7 +119,6 @@ void _modeColourTests(Brightness brightness, TwakeUiColors tokens) {
         ),
       ),
     );
-    // The theme animates from the one built before: read the last frame.
     await tester.pumpAndSettle();
 
     expect(background, tokens.background.defaultColor);
@@ -143,9 +137,6 @@ void _lightVersusDarkTests() {
   });
 }
 
-// Bug: the app handed `Brightness.light` as its darkTheme, so the dark mode
-// never showed. The pair the MaterialApp receives is one function, so that
-// this can be pinned without the whole app.
 void _pairTests() {
   group('the pair of themes handed to the MaterialApp', () {
     testWidgets('theme is light, darkTheme is dark', (tester) async {
@@ -170,8 +161,6 @@ void _pairTests() {
   });
 }
 
-// The container colours are the token blended on the paper; pinned on the
-// values the app shows today (±1 per channel: alphaBlend rounds).
 void _containerMixTests() {
   for (final (name, brightness, mixes) in [
     (
@@ -227,8 +216,6 @@ double _contrast(Color a, Color b) {
   return (hi.computeLuminance() + 0.05) / (lo.computeLuminance() + 0.05);
 }
 
-// Inline code: warning.main text on a 12 % warning.main tint has only 1.7 to
-// 2.1:1 in light mode, so light mode uses a darker orange.
 void _inlineCodeTextColorTests() {
   for (final (name, brightness) in [
     ('light', Brightness.light),
@@ -259,19 +246,22 @@ void _inlineCodeTextColorTests() {
         await tester.pumpAndSettle();
       }
 
-      testWidgets('uses the expected colour', (tester) async {
-        await pump(tester);
+      testWidgets(
+        brightness == Brightness.light
+            ? 'is a darker orange, warning.main being unreadable on its tint'
+            : 'is warning.main, as in Twake Space Chat',
+        (tester) async {
+          await pump(tester);
 
-        expect(
-          text,
-          brightness == Brightness.light
-              ? const Color(0xFF8A4B00)
-              : tw.warning.main,
-        );
-      });
+          expect(
+            text,
+            brightness == Brightness.light
+                ? const Color(0xFF8A4B00)
+                : tw.warning.main,
+          );
+        },
+      );
 
-      // Dark mode keeps warning.main (Twake Space Chat); it reads 4.2:1 on an
-      // own bubble, so the 4.5:1 bar is asserted for light mode only.
       if (brightness == Brightness.light) {
         testWidgets('reads at 4.5:1 on a received and on an own bubble', (
           tester,
@@ -289,7 +279,6 @@ void _inlineCodeTextColorTests() {
   }
 }
 
-// The mode stored by the user is read before runApp.
 void themeBuilderStoredModeTests() {
   Future<ThemeMode?> stored(Map<String, Object> values) async {
     SharedPreferences.setMockInitialValues(values);

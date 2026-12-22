@@ -71,7 +71,6 @@ class _ChatList {
       UncontrolledProviderScope(
         key: UniqueKey(),
         container: container,
-        // The theme step reads and writes the ThemeBuilder of the app.
         child: ThemeBuilder(
           builder: (context, themeMode) => MaterialApp(
             themeMode: themeMode,

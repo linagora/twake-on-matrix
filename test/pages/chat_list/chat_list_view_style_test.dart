@@ -5,9 +5,6 @@ import 'package:twake_chat/pages/chat_list/chat_list_view_style.dart';
 
 import '../../utils/app_theme.dart';
 
-// Swipe actions of a chat row: the action that undoes a state is neutral
-// (secondary), the one that sets it is coloured.
-
 Future<BuildContext> _contextUnder(WidgetTester tester, Brightness b) async {
   final theme = await appThemeOf(tester, b);
   late BuildContext ctx;

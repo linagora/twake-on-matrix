@@ -9,7 +9,6 @@ import 'package:twake_chat/domain/model/contact/contact_status.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
-/// Pumps the widget under the app themes, in the given mode.
 Future<void> _pump(
   WidgetTester tester,
   ContactStatus status,
@@ -36,7 +35,6 @@ Future<void> _pump(
       home: Scaffold(body: ContactStatusWidget(status: status)),
     ),
   );
-  // The theme change of the same MaterialApp is animated.
   await tester.pumpAndSettle();
 }
 

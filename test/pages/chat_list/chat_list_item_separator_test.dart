@@ -21,8 +21,7 @@ import 'chat_list_item_test.mocks.dart';
 
 /// The need (Clément): the line between two rows of the chat list starts
 /// after the avatar, at the left edge of the title, and stops before the
-/// read-status icon at the end of the row. It takes the divider colour of the
-/// theme and is one pixel thick.
+/// read-status icon at the end of the row. It keeps its colour and thickness.
 final _dividerColor = TwakeUiColors.light.divider;
 
 /// The lines of the design-system colour drawn by the rows' dividers.
@@ -160,7 +159,6 @@ void _looksLikeTheThemeDivider() {
       'divider', (tester) async {
     await _pumpRows(tester, [ChatListItem(_chat('Project Apollo'))]);
 
-    // Only lines of the theme divider colour are found.
     final line = _separators(tester).single;
     expect(line.height, 1);
   });

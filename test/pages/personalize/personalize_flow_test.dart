@@ -69,8 +69,6 @@ class _Step {
 }
 
 const _steps = [
-  // The theme is the ThemeMode of the app, kept under `theme_mode`: the
-  // system, today's behaviour, is the default.
   _Step(PersonalizeStep.theme, [
     'system',
     'light',
@@ -254,7 +252,6 @@ class _Flow {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        // The theme step reads and writes the ThemeBuilder of the app.
         child: ThemeBuilder(
           builder: (context, themeMode) => MaterialApp.router(
             routerConfig: router,
@@ -642,8 +639,6 @@ void _searchBarPreviewTests() {
   });
 }
 
-// The theme step: System / Light / Dark, first of the flow like in React. The
-// choice is the ThemeMode of the app, kept under `theme_mode`.
 void _themeStepTests() {
   group('the theme step of the flow', () {
     const steps = [PersonalizeStep.theme, PersonalizeStep.density];
@@ -1202,7 +1197,6 @@ void _rememberingTests() {
     testWidgets('closed on a phone: the phone asks nothing at the next start, '
         'a tablet asks the composer alone', (tester) async {
       final flow = _Flow(tester);
-      // The steps the app hands the flow at start: the theme comes first.
       await flow.open([PersonalizeStep.theme, ..._phoneAll]);
 
       await flow.tap(_close);

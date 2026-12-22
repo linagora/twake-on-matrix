@@ -11,17 +11,11 @@ import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../utils/option_card_semantics.dart';
 
-// Settings › Personalization, « Theme »: System / Light / Dark like the React
-// app (AppearanceSettings). The choice is the ThemeMode of the app and is
-// kept on the device under `theme_mode`.
-
 ValueKey<String> _card(String choice) => ValueKey('option-theme-$choice');
 
 const _choices = ['system', 'light', 'dark'];
 
-/// The page under the same ThemeBuilder as the app. Returns what the app's
-/// MaterialApp holds as themeMode.
-Future<ThemeMode Function()> _pump(
+Future<ThemeMode Function()> _pumpReturningThemeMode(
   WidgetTester tester, {
   Map<String, Object> stored = const {},
   Size size = const Size(390, 6000),
@@ -97,7 +91,7 @@ void _sectionTests(Size size) {
   testWidgets('has a « Theme » section with System, Light and Dark', (
     tester,
   ) async {
-    await _pump(tester, size: size);
+    await _pumpReturningThemeMode(tester, size: size);
 
     expect(find.text('Theme'), findsOneWidget);
     for (final (choice, word) in [
@@ -118,7 +112,7 @@ void _sectionTests(Size size) {
   });
 
   testWidgets('comes first, above the density', (tester) async {
-    await _pump(tester, size: size);
+    await _pumpReturningThemeMode(tester, size: size);
 
     final theme = tester.getRect(find.byKey(_card('system'))).top;
     final density = tester
@@ -132,7 +126,7 @@ void _storedChoiceTests(Size size) {
   testWidgets('a device never asked follows the system, shown as chosen', (
     tester,
   ) async {
-    final themeMode = await _pump(tester, size: size);
+    final themeMode = await _pumpReturningThemeMode(tester, size: size);
 
     expect(themeMode(), ThemeMode.system);
     _expectOnlyChosen(tester, 'system');
@@ -142,7 +136,7 @@ void _storedChoiceTests(Size size) {
     testWidgets('shows the $choice theme the device stored as chosen', (
       tester,
     ) async {
-      final themeMode = await _pump(
+      final themeMode = await _pumpReturningThemeMode(
         tester,
         size: size,
         stored: {'theme_mode': choice},
@@ -154,7 +148,7 @@ void _storedChoiceTests(Size size) {
 
     testWidgets('a tap on « $choice » applies it at once and keeps it on '
         'the device', (tester) async {
-      final themeMode = await _pump(tester, size: size);
+      final themeMode = await _pumpReturningThemeMode(tester, size: size);
 
       await _tap(tester, choice);
 
@@ -168,7 +162,7 @@ void _storedChoiceTests(Size size) {
 
 void _changeTests(Size size) {
   testWidgets('a choice can be taken back to the system', (tester) async {
-    final themeMode = await _pump(
+    final themeMode = await _pumpReturningThemeMode(
       tester,
       size: size,
       stored: {'theme_mode': 'dark'},
@@ -185,7 +179,7 @@ void _changeTests(Size size) {
   testWidgets('an unknown stored value falls back to the system', (
     tester,
   ) async {
-    final themeMode = await _pump(
+    final themeMode = await _pumpReturningThemeMode(
       tester,
       size: size,
       stored: {'theme_mode': 'sepia'},

@@ -10,8 +10,7 @@ import '../../../utils/app_theme.dart';
 
 /// Need (Clément, 2026-11-29): the thread icon of the app is the one of the
 /// web (twake-space-chat `Thread` in src/ds/icons.tsx, Figma « lin_thread »),
-/// in primary, on the « new replies in a thread » banner too. Primary is the
-/// one of the mode in use (Twake UI colours, light and dark).
+/// in primary, on the « new replies in a thread » banner too.
 void main() {
   for (final (name, brightness, tokens) in [
     ('light', Brightness.light, TwakeUiColors.light),

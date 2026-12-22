@@ -97,7 +97,6 @@ void main() {
     ('dark', Brightness.dark, TwakeUiColors.dark),
   ]) {
     group('in $name mode', () {
-      // The soft tint of the warning colour of the mode.
       final softTint = tokens.warning.main.withValues(alpha: 0.12);
       setUp(() => brightness = mode);
 
