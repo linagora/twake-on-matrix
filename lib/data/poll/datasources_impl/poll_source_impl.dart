@@ -13,6 +13,7 @@ import 'package:twake_chat/domain/poll/entities/poll_start.dart';
 import 'package:twake_chat/domain/poll/entities/poll_votes_load.dart';
 import 'package:twake_chat/domain/poll/exceptions/poll_exception.dart';
 import 'package:twake_chat/domain/poll/sources/poll_source.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
 class PollSourceImpl implements PollSource {
   PollSourceImpl(
@@ -132,22 +133,23 @@ class PollSourceImpl implements PollSource {
   }
 
   @override
-  Future<void> vote(PollRef poll, List<String> optionIds) => _send(
-    poll,
-    _writer.response(poll.pollEventId, optionIds),
-    type: PollEventContent.responseType,
-    failure: PollVoteFailed(poll),
-  );
+  Future<({Future<void> sent})> vote(PollRef poll, List<String> optionIds) =>
+      _send(
+        poll,
+        _writer.response(poll.pollEventId, optionIds),
+        type: PollEventContent.responseType,
+        failure: PollVoteFailed(poll),
+      );
 
   @override
-  Future<void> end(PollRef poll) => _send(
+  Future<({Future<void> sent})> end(PollRef poll) => _send(
     poll,
     _writer.end(poll.pollEventId),
     type: PollEventContent.endType,
     failure: PollEndFailed(poll),
   );
 
-  Future<void> _send(
+  Future<({Future<void> sent})> _send(
     PollRef poll,
     Map<String, Object?> content, {
     required String type,
@@ -155,13 +157,26 @@ class PollSourceImpl implements PollSource {
   }) async {
     final room = _client.getRoomById(poll.roomId);
     if (room == null || room.isAbandonedDMRoom) throw failure;
-    String? eventId;
+    final txid = _client.generateUniqueTransactionId();
+    final send = await room.startSend(
+      () => room.sendEvent(content, type: type, txid: txid),
+      txid: txid,
+    );
+    return (sent: _sentOrThrow(send.done, type, failure));
+  }
+
+  Future<void> _sentOrThrow(
+    Future<String?> done,
+    String type,
+    PollException failure,
+  ) async {
     try {
-      eventId = await room.sendEvent(content, type: type);
+      if (await done != null) return;
+      Logs().w('PollSourceImpl::_send() $type: not sent');
     } on Exception catch (e, s) {
       Logs().e('PollSourceImpl::_send() $type failed', e, s);
     }
-    if (eventId == null) throw failure;
+    throw failure;
   }
 
   bool _applyLive(PollRelatedEvents related, PollRef poll, Event event) {
