@@ -310,6 +310,8 @@ class FakeMatrixState extends Mock implements MatrixState {
   @override
   final initSettingsCompleter = Completer<void>()..complete();
   @override
+  Future<void> retrievePersistedActiveClient() async {}
+  @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       'FakeMatrixState';
 }
@@ -335,6 +337,7 @@ class FakeChatListController extends Mock implements ChatListController {
   @override
   late final ChatList widget = ChatList(
     activeRoomIdNotifier: activeRoomIdNotifier,
+    scrollController: scrollController,
   );
   @override
   MatrixState get matrixState => _matrix;

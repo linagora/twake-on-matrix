@@ -46,6 +46,8 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
 
   final activeRoomIdNotifier = ValueNotifier<String?>(null);
 
+  final chatListScrollController = ScrollController();
+
   /// The search of the bottom bar of the Chats tab, on a phone.
   final searchOpenNotifier = ValueNotifier(false);
   final searchQueryController = TextEditingController();
@@ -67,10 +69,25 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
 
   void onDestinationSelected(int index) {
     final destinationType = destinations[index];
+    if (destinationType == activeNavigationBarNotifier.value) {
+      onDestinationReselected(destinationType);
+    }
     _closeSearch();
     activeNavigationBarNotifier.value = destinationType;
     pageController.jumpToPage(index);
     clearNavigatorScreen();
+  }
+
+  void onDestinationReselected(AdaptiveDestinationEnum destination) {
+    if (destination != AdaptiveDestinationEnum.rooms ||
+        !chatListScrollController.hasClients) {
+      return;
+    }
+    chatListScrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOut,
+    );
   }
 
   void clearNavigatorScreen() {
@@ -220,6 +237,7 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
   @override
   void dispose() {
     activeRoomIdNotifier.dispose();
+    chatListScrollController.dispose();
     searchOpenNotifier.dispose();
     searchQueryController.dispose();
     activeNavigationBarNotifier.dispose();
@@ -234,6 +252,7 @@ class AppAdaptiveScaffoldBodyController extends State<AppAdaptiveScaffoldBody>
     destinations: destinations,
     barDestinations: barDestinations,
     activeRoomIdNotifier: activeRoomIdNotifier,
+    chatListScrollController: chatListScrollController,
     activeNavigationBarNotifier: activeNavigationBarNotifier,
     pageController: pageController,
     onDestinationSelected: onDestinationSelected,
