@@ -30,6 +30,9 @@ void main() {
     'SocketException': const SocketException('offline'),
     'HandshakeException': const HandshakeException('tls'),
     'HttpException': const HttpException('Connection closed'),
+    'HandshakeException, connection cut': const HandshakeException(
+      'Connection terminated during handshake',
+    ),
     'http.ClientException': http.ClientException('offline'),
     'TimeoutException': TimeoutException('slow'),
     'SyncConnectionException': SyncConnectionException(
@@ -58,7 +61,23 @@ void main() {
     'HttpExceptionWithStatus 503': const HttpExceptionWithStatus(503, 'x'),
     'SDK non-JSON error page': Exception('http error response'),
   };
+  const unverified =
+      'CERTIFICATE_VERIFY_FAILED: unable to get local issuer '
+      'certificate';
+  const rejected = HandshakeException(
+    'Handshake error in client',
+    OSError(unverified, 1),
+  );
   final bugs = <String, Object>{
+    'HandshakeException, certificate not verified': rejected,
+    'HandshakeException, certificate not verified, message only':
+        const HandshakeException(unverified),
+    'SyncConnectionException wrapping a rejected certificate':
+        SyncConnectionException(rejected),
+    'Dio unknown wrapping a rejected certificate': _dio(
+      DioExceptionType.unknown,
+      error: rejected,
+    ),
     'StateError': StateError('bug'),
     'FormatException': const FormatException('bad'),
     'MatrixException 400': _matrix(400),

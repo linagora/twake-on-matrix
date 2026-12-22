@@ -23,7 +23,7 @@ void main() {
     sqfliteFfiInit();
     client = await getClient(
       database: await MatrixSdkDatabase.init(
-        'push_helper_notifications_denied_test',
+        'push_helper_show_refused_test',
         database: await databaseFactoryFfi.openDatabase(
           inMemoryDatabasePath,
           options: OpenDatabaseOptions(singleInstance: false),
@@ -66,7 +66,7 @@ void main() {
   });
 
   Future<void> push({required bool fetchFails}) {
-    final eventId = '\$denied${counter++}';
+    final eventId = '\$refused${counter++}';
     if (!fetchFails) {
       FakeMatrixApi
               .currentApi!
@@ -98,8 +98,8 @@ void main() {
   for (final fetchFails in [false, true]) {
     final path = fetchFails ? 'fallback' : 'normal';
 
-    test('iOS notifications turned off: the $path notification does not '
-        'make the push crash', () async {
+    test('iOS refusing to show the $path notification with Error 2003 does '
+        'not make the push crash', () async {
       showErrorCode = 'Error 2003';
 
       await push(fetchFails: fetchFails);
@@ -108,7 +108,7 @@ void main() {
     });
 
     test('another failure of the $path notification still surfaces', () async {
-      showErrorCode = 'Error 1';
+      showErrorCode = 'Error 100';
 
       await expectLater(
         push(fetchFails: fetchFails),
