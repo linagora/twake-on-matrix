@@ -90,6 +90,9 @@ class _SendMediaNativeDialogState extends State<SendMediaNativeDialog> {
     super.initState();
     _loadMaxUploadSize();
     _generateVideoThumbnails();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _captionFocusNode.requestFocus();
+    });
   }
 
   @override

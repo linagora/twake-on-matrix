@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/models/timeline_chunk.dart';
@@ -118,6 +119,19 @@ Future<void> main() async {
     );
 
     expect(find.text('edited '), findsOneWidget);
+  });
+
+  testWidgets('GIVEN an edited message\n'
+      'THEN the original send time is shown\n', (tester) async {
+    final event = original();
+    final editTime = DateFormat('HH:mm').format(edit().originServerTs);
+    final sendTime = DateFormat('HH:mm').format(event.originServerTs);
+
+    await pumpMessageTime(tester, event: event, timeline: timelineWithEdit());
+
+    expect(sendTime, isNot(editTime));
+    expect(find.text(sendTime), findsOneWidget);
+    expect(find.text(editTime), findsNothing);
   });
 
   testWidgets('GIVEN an edited message that was deleted\n'

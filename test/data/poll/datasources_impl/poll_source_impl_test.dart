@@ -66,10 +66,12 @@ class _Harness {
     when(client.onHistoryEvent).thenReturn(history);
     when(room.onSessionKeyReceived).thenReturn(keys);
     when(client.onSync).thenReturn(syncs);
+    when(client.generateUniqueTransactionId()).thenReturn(txid);
     answerRelations(const []);
     answerRelations(const [], relType: RelationshipTypes.edit);
   }
 
+  static const txid = 'txn1';
   final room = MockRoom();
   final client = MockClient();
   final timeline = CachedStreamController<Event>();
@@ -103,8 +105,17 @@ class _Harness {
   }
 
   void answerSend(Future<String?> Function() send) => when(
-    room.sendEvent(any, type: anyNamed('type')),
+    room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
   ).thenAnswer((_) => send());
+
+  void showEcho(String txid) => timeline.add(
+    Event.fromMatrixEvent(
+      fixtures.response(txid, PollEventFixtures.bob, ['pizza'], 1)
+        ..unsigned = {'transaction_id': txid},
+      room,
+      status: EventStatus.sending,
+    ),
+  );
 
   void answerPage(
     String? from,
@@ -137,6 +148,12 @@ void main() {
   test('sends an end as a reference end', _sendsEnd);
   test('throws a typed failure when sending fails', _sendFails);
   test('neither votes nor ends once the peer left the chat', _peerGone);
+  test('a vote returns once shown, offline too', _voteShownOffline);
+  test('an end returns once shown, offline too', _endShownOffline);
+  test('a vote still fails when another echo shows', _voteFailsAfterOtherEcho);
+  test('an end still fails when another echo shows', _endFailsAfterOtherEcho);
+  test('a vote refused after its echo fails', _voteRefusedAfterEcho);
+  test('an end refused after its echo fails', _endRefusedAfterEcho);
   test('drops a vote redacted while watched', _liveRedaction);
   test('ignores a vote already redacted', _loadedRedaction);
   test('counts an encrypted vote once its key arrives', _lateKey);
@@ -257,25 +274,25 @@ Future<void> _sendsEnd() => _expectSent(
 );
 
 Future<void> _expectSent(
-  Future<void> Function(PollSourceImpl source) send,
+  Future<({Future<void> sent})> Function(PollSourceImpl source) send,
   Map<String, Object?> content,
   String type,
 ) async {
   final h = _Harness();
   h.answerSend(() async => r'$sent');
-  await send(h.source);
-  verify(h.room.sendEvent(content, type: type)).called(1);
+  await (await send(h.source)).sent;
+  verify(h.room.sendEvent(content, type: type, txid: _Harness.txid)).called(1);
 }
 
 Future<void> _sendFails() async {
   final h = _Harness();
   h.answerSend(() async => null);
   await expectLater(
-    h.source.vote(_poll, ['pizza']),
+    _sent(h.source.vote(_poll, ['pizza'])),
     throwsA(isA<PollVoteFailed>()),
   );
   h.answerSend(() => Future.error(Exception('offline')));
-  await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
+  await expectLater(_sent(h.source.end(_poll)), throwsA(isA<PollEndFailed>()));
 }
 
 Future<void> _peerGone() async {
@@ -290,7 +307,75 @@ Future<void> _peerGone() async {
     throwsA(isA<PollVoteFailed>()),
   );
   await expectLater(h.source.end(_poll), throwsA(isA<PollEndFailed>()));
-  verifyNever(h.room.sendEvent(any, type: anyNamed('type')));
+  verifyNever(
+    h.room.sendEvent(any, type: anyNamed('type'), txid: anyNamed('txid')),
+  );
+}
+
+Future<void> _voteShownOffline() =>
+    _returnsOnceShown((source) => source.vote(_poll, ['pizza']));
+
+Future<void> _endShownOffline() =>
+    _returnsOnceShown((source) => source.end(_poll));
+
+Future<void> _sent(Future<({Future<void> sent})> send) async =>
+    (await send).sent;
+
+Future<void> _returnsOnceShown(
+  Future<({Future<void> sent})> Function(PollSourceImpl source) send,
+) async {
+  final h = _Harness();
+  h.answerSend(() {
+    h.showEcho(_Harness.txid);
+    return Completer<String?>().future;
+  });
+  await send(h.source).timeout(const Duration(seconds: 1));
+}
+
+Future<void> _voteFailsAfterOtherEcho() => _failsAfterOtherEcho(
+  (source) => source.vote(_poll, ['pizza']),
+  isA<PollVoteFailed>(),
+);
+
+Future<void> _endFailsAfterOtherEcho() =>
+    _failsAfterOtherEcho((source) => source.end(_poll), isA<PollEndFailed>());
+
+Future<void> _failsAfterOtherEcho(
+  Future<({Future<void> sent})> Function(PollSourceImpl source) send,
+  Matcher failure,
+) async {
+  final h = _Harness();
+  h.answerSend(() async {
+    h.showEcho('a-text-sent-before');
+    await pumpEventQueue();
+    throw Exception('refused');
+  });
+  await expectLater(_sent(send(h.source)), throwsA(failure));
+}
+
+Future<void> _voteRefusedAfterEcho() => _refusedAfterEcho(
+  (source) => source.vote(_poll, ['pizza']),
+  isA<PollVoteFailed>(),
+);
+
+Future<void> _endRefusedAfterEcho() =>
+    _refusedAfterEcho((source) => source.end(_poll), isA<PollEndFailed>());
+
+Future<void> _refusedAfterEcho(
+  Future<({Future<void> sent})> Function(PollSourceImpl source) send,
+  Matcher failure,
+) async {
+  final h = _Harness();
+  final server = Completer<String?>();
+  h.answerSend(() {
+    h.showEcho(_Harness.txid);
+    return server.future;
+  });
+  final shown = await send(h.source).timeout(const Duration(seconds: 1));
+  server.completeError(
+    MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+  );
+  await expectLater(shown.sent, throwsA(failure));
 }
 
 Future<void> _liveRedaction() async {
