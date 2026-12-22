@@ -70,14 +70,10 @@ class _OnePicture extends Fake implements TimelineSearchEventInteractor {
   final Event picture;
 
   @override
-  Stream<Either<Failure, Success>> execute({
-    required Timeline timeline,
-    required bool Function(Event) searchFunc,
-    required int requestHistoryCount,
-    required int maxHistoryRequests,
-    String? sinceEventId,
-    int? limit,
-  }) => Stream.value(Right(TimelineSearchEventSuccess(events: [picture])));
+  dynamic noSuchMethod(Invocation invocation) =>
+      Stream<Either<Failure, Success>>.value(
+        Right(TimelineSearchEventSuccess(events: [picture])),
+      );
 }
 
 MockRoom _room() {
