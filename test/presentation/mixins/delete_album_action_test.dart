@@ -72,7 +72,6 @@ class _DeleteAlbumHostState extends State<_DeleteAlbumHost>
 
 late Room _room;
 
-/// The events whose index is in [unsent] never reached the server.
 EventStatus _status(int index, Set<int> unsent) =>
     unsent.contains(index) ? EventStatus.error : EventStatus.synced;
 
@@ -317,7 +316,7 @@ void main() {
         button: 'delete-selection',
       );
 
-      expect(find.text(deleteConsequenceEn), findsOneWidget);
+      expect(find.text(sentMessageDeleteNoticeEn), findsOneWidget);
     });
 
     testWidgets('the selection dialog says it is for everyone, for good', (
@@ -327,7 +326,7 @@ void main() {
 
       await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
 
-      expect(find.text(deleteConsequenceEn), findsOneWidget);
+      expect(find.text(sentMessageDeleteNoticeEn), findsOneWidget);
     });
 
     testWidgets('the selection Delete button is red with white text', (
@@ -337,7 +336,7 @@ void main() {
 
       await _pumpAndTapDelete(tester, _messages(3), button: 'delete-selection');
 
-      expectDeleteButtonIsRed(tester);
+      expectDeleteButtonIsRedWithWhiteText(tester);
     });
   });
 
@@ -348,7 +347,7 @@ void main() {
 
     await _pumpAndTapDelete(tester, _album(3));
 
-    expect(find.text(deleteConsequenceEn), findsOneWidget);
+    expect(find.text(sentMessageDeleteNoticeEn), findsOneWidget);
   });
 
   testWidgets('the album Delete button is red with white text', (tester) async {
@@ -356,7 +355,7 @@ void main() {
 
     await _pumpAndTapDelete(tester, _album(3));
 
-    expectDeleteButtonIsRed(tester);
+    expectDeleteButtonIsRedWithWhiteText(tester);
   });
 
   testWidgets('an album with one sent image says it is for everyone', (
@@ -366,10 +365,10 @@ void main() {
 
     await _pumpAndTapDelete(tester, _album(3, unsent: {0, 2}));
 
-    expect(find.text(deleteConsequenceEn), findsOneWidget);
+    expect(find.text(sentMessageDeleteNoticeEn), findsOneWidget);
   });
 
-  testUnsentDeleteConfirmation(
+  testLocalOnlyDeleteConfirmation(
     DeleteConfirmation(
       name: 'album',
       title: 'Delete these 3 images?',
@@ -380,7 +379,7 @@ void main() {
     ),
   );
 
-  testUnsentDeleteConfirmation(
+  testLocalOnlyDeleteConfirmation(
     DeleteConfirmation(
       name: 'selection',
       title: 'Delete these 3 messages?',
@@ -406,7 +405,7 @@ void main() {
         await _pumpAndTapDelete(tester, _album(3));
       },
     ),
-    deletedIds: () => interactor.deletedIds,
+    deletedIdsSinceOpening: () => interactor.deletedIds,
   );
 
   testDeleteConfirmation(
@@ -422,6 +421,6 @@ void main() {
         );
       },
     ),
-    deletedIds: () => interactor.deletedIds,
+    deletedIdsSinceOpening: () => interactor.deletedIds,
   );
 }

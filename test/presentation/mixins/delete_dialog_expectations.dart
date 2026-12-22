@@ -4,20 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 
-/// What a delete confirmation shows when a message reached the server.
-const deleteConsequenceEn = 'This applies to everyone in the conversation.';
+const sentMessageDeleteNoticeEn =
+    'This applies to everyone in the conversation.';
 
 Finder get _dialog => find.byKey(TwakeDialog.showConfirmAlertDialogKey);
 
-Finder get _consequence => find.text(deleteConsequenceEn);
+Finder get _consequence => find.text(sentMessageDeleteNoticeEn);
 
 Finder _button(String label) => find.ancestor(
   of: find.text(label),
   matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
 );
 
-/// The Delete button of the open dialog is painted red with white text.
-void expectDeleteButtonIsRed(WidgetTester tester) {
+void expectDeleteButtonIsRedWithWhiteText(WidgetTester tester) {
   final colors = LinagoraSysColors.material();
   final button = _button('Delete');
   final painted = tester.widget<Material>(
@@ -30,7 +29,6 @@ void expectDeleteButtonIsRed(WidgetTester tester) {
   expect(text.style?.color, colors.onError, reason: 'Delete text not white');
 }
 
-/// Delete above Cancel, both as wide as each other (full width).
 void expectCancelBelowDeleteFullWidth(WidgetTester tester) {
   final deleteRect = tester.getRect(_button('Delete'));
   final cancelRect = tester.getRect(_button('Cancel'));
@@ -56,9 +54,7 @@ void expectCancelBelowDeleteFullWidth(WidgetTester tester) {
   );
 }
 
-/// The painted outline of [button] is a pill, whatever shape class draws it:
-/// each corner follows a circle of half the button height.
-void _expectPill(WidgetTester tester, Finder button) {
+void _expectPaintedOutlineIsPill(WidgetTester tester, Finder button) {
   final surface = find
       .descendant(of: button, matching: find.byType(Material))
       .first;
@@ -85,8 +81,7 @@ void _expectPill(WidgetTester tester, Finder button) {
   }
 }
 
-/// The rectangle of each painted line, spaces left out.
-Iterable<Rect> _paintedLines(RenderParagraph paragraph) {
+Iterable<Rect> _paintedLineRectsIgnoringSpaces(RenderParagraph paragraph) {
   final text = paragraph.text.toPlainText();
   final boxes = [
     for (var i = 0; i < text.length; i++)
@@ -103,13 +98,11 @@ Iterable<Rect> _paintedLines(RenderParagraph paragraph) {
   return lines.values;
 }
 
-/// Every painted line of [text] is centred in the dialog: the box of a
-/// start-aligned text can be centred while its lines are not.
-void _expectLinesCentred(WidgetTester tester, Finder text) {
+void _expectEveryPaintedLineCentred(WidgetTester tester, Finder text) {
   final paragraph = tester.renderObject<RenderParagraph>(
     find.descendant(of: text, matching: find.byType(RichText)),
   );
-  final lines = _paintedLines(paragraph);
+  final lines = _paintedLineRectsIgnoringSpaces(paragraph);
   expect(lines, isNotEmpty);
   final dialogCentre = tester.getCenter(_dialog).dx;
   for (final line in lines) {
@@ -121,7 +114,6 @@ void _expectLinesCentred(WidgetTester tester, Finder text) {
   }
 }
 
-/// [below] starts under [above], at most [max] pixels lower.
 void _expectCloseBelow(
   WidgetTester tester, {
   required Finder above,
@@ -133,7 +125,6 @@ void _expectCloseBelow(
   expect(gap, lessThanOrEqualTo(max));
 }
 
-/// A delete confirmation under test: [open] shows the dialog titled [title].
 class DeleteConfirmation {
   const DeleteConfirmation({
     required this.name,
@@ -148,9 +139,7 @@ class DeleteConfirmation {
   Finder get titleText => find.text(title);
 }
 
-/// A confirmation for events that never reached the server: they only go from
-/// this device, so nothing is said about the other members.
-void testUnsentDeleteConfirmation(DeleteConfirmation confirmation) {
+void testLocalOnlyDeleteConfirmation(DeleteConfirmation confirmation) {
   group('${confirmation.name} confirmation, nothing was sent', () {
     testWidgets('it does not say it applies to everyone', (tester) async {
       await confirmation.open(tester);
@@ -174,11 +163,9 @@ void testUnsentDeleteConfirmation(DeleteConfirmation confirmation) {
   });
 }
 
-/// The layout and ways out shared by every delete confirmation. [deletedIds]
-/// is what was deleted since the dialog opened.
 void testDeleteConfirmation(
   DeleteConfirmation confirmation, {
-  required List<String> Function() deletedIds,
+  required List<String> Function() deletedIdsSinceOpening,
 }) {
   group('${confirmation.name} confirmation', () {
     _testButtons(confirmation);
@@ -189,7 +176,7 @@ void testDeleteConfirmation(
         findsNothing,
         reason: 'the dialog is still open',
       );
-      expect(deletedIds(), isEmpty);
+      expect(deletedIdsSinceOpening(), isEmpty);
     });
   });
 }
@@ -201,13 +188,11 @@ void _testButtons(DeleteConfirmation confirmation) {
     expectCancelBelowDeleteFullWidth(tester);
   });
 
-  // The dialog opens with the app's theme, whose text buttons are small
-  // rounded rectangles by default.
   for (final label in ['Delete', 'Cancel']) {
     testWidgets('$label is a pill with the app theme', (tester) async {
       await confirmation.open(tester);
 
-      _expectPill(tester, _button(label));
+      _expectPaintedOutlineIsPill(tester, _button(label));
     });
   }
 }
@@ -238,7 +223,7 @@ void _testTexts(DeleteConfirmation confirmation) {
     testWidgets(name, (tester) async {
       await confirmation.open(tester);
 
-      _expectLinesCentred(tester, text);
+      _expectEveryPaintedLineCentred(tester, text);
     });
   }
 
@@ -249,10 +234,9 @@ void _testTexts(DeleteConfirmation confirmation) {
   });
 }
 
-/// Each way out closes the dialog and deletes nothing ([expectCancelled]).
 void _testDismissal(
   DeleteConfirmation confirmation,
-  VoidCallback expectCancelled,
+  VoidCallback expectDialogClosedAndNothingDeleted,
 ) {
   testWidgets('tapping outside deletes nothing', (tester) async {
     await confirmation.open(tester);
@@ -260,10 +244,9 @@ void _testDismissal(
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
-    expectCancelled();
+    expectDialogClosedAndNothingDeleted();
   });
 
-  // Tests always run on a desktop host.
   testWidgets('on desktop, the close icon deletes nothing', (tester) async {
     await confirmation.open(tester);
 
@@ -272,7 +255,7 @@ void _testDismissal(
     );
     await tester.pumpAndSettle();
 
-    expectCancelled();
+    expectDialogClosedAndNothingDeleted();
   });
 
   testWidgets('with very large text on a small phone, nothing overflows and '
@@ -291,6 +274,6 @@ void _testDismissal(
     await tester.tap(_button('Cancel'));
     await tester.pumpAndSettle();
 
-    expectCancelled();
+    expectDialogClosedAndNothingDeleted();
   });
 }

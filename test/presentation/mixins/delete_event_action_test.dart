@@ -117,10 +117,10 @@ void main() {
   ) async {
     await _openDialog(tester);
 
-    expect(find.text(deleteConsequenceEn), findsOneWidget);
+    expect(find.text(sentMessageDeleteNoticeEn), findsOneWidget);
   });
 
-  testUnsentDeleteConfirmation(
+  testLocalOnlyDeleteConfirmation(
     DeleteConfirmation(
       name: 'message',
       title: 'Delete this message?',
@@ -131,7 +131,7 @@ void main() {
   testWidgets('the Delete button is red with white text', (tester) async {
     await _openDialog(tester);
 
-    expectDeleteButtonIsRed(tester);
+    expectDeleteButtonIsRedWithWhiteText(tester);
   });
 
   testDeleteConfirmation(
@@ -140,7 +140,7 @@ void main() {
       title: 'Delete this message?',
       open: _openDialog,
     ),
-    deletedIds: () => _interactor.deletedIds,
+    deletedIdsSinceOpening: () => _interactor.deletedIds,
   );
 
   testWidgets('tapping Delete deletes the message', (tester) async {
