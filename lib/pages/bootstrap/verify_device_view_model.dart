@@ -139,9 +139,13 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
 
   void _attachRequest(KeyVerification request) {
     _request = request;
-    request.onUpdate = _refresh;
+    request.onUpdate = () {
+      request.refuseScanWithoutQrCode();
+      _refresh();
+    };
     _requestTimeout?.cancel();
     _requestTimeout = request.startLocalTimeout();
+    request.refuseScanWithoutQrCode();
     _refresh();
   }
 

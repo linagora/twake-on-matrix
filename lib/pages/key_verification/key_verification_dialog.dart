@@ -54,10 +54,12 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     originalOnUpdate = widget.request.onUpdate;
     widget.request.onUpdate = () {
       originalOnUpdate?.call();
+      widget.request.refuseScanWithoutQrCode();
       setState(() {});
     };
     super.initState();
     _requestTimeout = widget.request.startLocalTimeout();
+    widget.request.refuseScanWithoutQrCode();
     unawaited(_loadProfile());
   }
 
@@ -136,7 +138,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     Widget body;
     final buttons = <Widget>[];
     switch (widget.request.state) {
-      case KeyVerificationState.confirmQRScan:
+      case KeyVerificationState.confirmQRScan when widget.request.hasMadeQrCode:
         body = KeyVerificationQrConfirmView(
           isSelfVerification: widget.request.isSelfVerification,
           onConfirm: widget.request.acceptQRScanConfirmation,
@@ -231,6 +233,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
         );
         break;
       case KeyVerificationState.askChoice:
+      case KeyVerificationState.confirmQRScan:
       case KeyVerificationState.showQRSuccess:
       case KeyVerificationState.waitingAccept:
         body = const KeyVerificationWaitingView();

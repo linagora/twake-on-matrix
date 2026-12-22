@@ -21,6 +21,14 @@ extension KeyVerificationExtension on KeyVerification {
     }
   }
 
+  bool get hasMadeQrCode => qrCode != null;
+
+  void refuseScanWithoutQrCode() {
+    if (state == KeyVerificationState.confirmQRScan && !hasMadeQrCode) {
+      cancelEvenOffline(KeyVerificationCodeEnum.unexpectedMessage);
+    }
+  }
+
   bool get isSelfVerification => userId == client.userID;
 
   bool get canShowQrCode => possibleMethods.contains(EventTypes.QRShow);

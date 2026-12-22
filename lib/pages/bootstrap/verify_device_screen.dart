@@ -166,7 +166,7 @@ class VerifyDeviceScreen extends ConsumerWidget {
           comparesEmojis: request.appSupportsEmojis,
           onCompareSas: request.canCompareSas ? notifier.startSas : null,
         );
-      case KeyVerificationState.confirmQRScan:
+      case KeyVerificationState.confirmQRScan when request.hasMadeQrCode:
         return KeyVerificationQrConfirmView(
           isSelfVerification: request.isSelfVerification,
           onConfirm: notifier.acceptQrScan,
@@ -183,6 +183,7 @@ class VerifyDeviceScreen extends ConsumerWidget {
           onClose: notifier.dismissSasRequest,
         );
       case KeyVerificationState.askChoice:
+      case KeyVerificationState.confirmQRScan:
       case KeyVerificationState.waitingAccept:
       case KeyVerificationState.waitingSas:
       case KeyVerificationState.askAccept:

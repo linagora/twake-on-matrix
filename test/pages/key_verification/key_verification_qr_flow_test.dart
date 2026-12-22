@@ -165,6 +165,19 @@ void main() {
     'methods': methods,
   });
 
+  Future<void> receiveRequest(WidgetTester tester, KeyVerification request) =>
+      receive(tester, request, EventTypes.KeyVerificationRequest, {
+        'methods': _scannerMethods,
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      });
+
+  Future<void> receiveScanWithoutSecret(
+    WidgetTester tester,
+    KeyVerification request,
+  ) => receive(tester, request, EventTypes.KeyVerificationStart, {
+    'method': EventTypes.Reciprocate,
+  });
+
   Future<void> receiveScan(WidgetTester tester, KeyVerification request) =>
       receive(tester, request, EventTypes.KeyVerificationStart, {
         'method': EventTypes.Reciprocate,
@@ -429,6 +442,33 @@ void main() {
         expect(request.canceledCode, 'm.user');
         expect(find.text('Verification failed'), findsOneWidget);
       });
+
+      for (final arrivesBeforeOpening in [true, false]) {
+        flowTest('refuses a scan of a code never made, received '
+            '${arrivesBeforeOpening ? 'before' : 'after'} opening', (
+          tester,
+        ) async {
+          final request = newRequest();
+          await receiveRequest(tester, request);
+          if (arrivesBeforeOpening) {
+            await receiveScanWithoutSecret(tester, request);
+            expect(request.state, KeyVerificationState.confirmQRScan);
+            await pumpEntryPoint(tester, entryPoint, request);
+          } else {
+            await pumpEntryPoint(tester, entryPoint, request);
+            await receiveScanWithoutSecret(tester, request);
+          }
+
+          expect(find.text(_confirmTitle), findsNothing);
+          expect(find.text('Yes'), findsNothing);
+
+          await settleRealIo(tester);
+
+          expect(request.canceledCode, 'm.unexpected_message');
+          expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+          expect(find.text('Verification failed'), findsOneWidget);
+        });
+      }
 
       testWidgets('closing the flow cancels the request', (tester) async {
         final request = newRequest();
