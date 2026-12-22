@@ -32,6 +32,7 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:adaptive_dialog/adaptive_dialog.dart';
 import 'package:collection/collection.dart';
 import 'package:desktop_notifications/desktop_notifications.dart';
+import 'package:twake_chat/data/hive/hive_cipher.dart';
 import 'package:twake_chat/data/hive/hive_collection_tom_database.dart';
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.provider.dart';
 import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.provider.dart';
@@ -1854,10 +1855,20 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
-  Future<void> _deleteAllTomConfigurations() async {
+  Future<void> _clearTomDatabase() async {
     try {
       final database = await getIt.getAsync<HiveCollectionToMDatabase>();
       await database.clear();
+    } on HiveKeyUnavailableException {
+      await HiveCollectionToMDatabase.deleteFiles();
+      // get_it keeps the failed opening: the next login needs a new one.
+      await getIt.resetLazySingleton<HiveCollectionToMDatabase>();
+    }
+  }
+
+  Future<void> _deleteAllTomConfigurations() async {
+    try {
+      await _clearTomDatabase();
     } catch (e, s) {
       _report(e, s, 'deletion of the ToM database at the last logout');
     }

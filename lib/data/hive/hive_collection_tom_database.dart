@@ -42,17 +42,22 @@ class HiveCollectionToMDatabase {
 
   static Future<HiveCollectionToMDatabase> databaseBuilder() async {
     Logs().d('Open Hive for ToM...');
-    const name = 'hive_collections_tom';
-    final path = await _findDatabasePath();
+    final files = await _files();
     final db = HiveCollectionToMDatabase(
-      name,
-      path,
-      key: await openHiveCipher(name: name, path: path),
+      files.name,
+      files.path,
+      key: await openHiveCipher(files),
     );
     await db.open();
     Logs().d('Hive for ToM is ready');
     return db;
   }
+
+  static Future<HiveCollectionFiles> _files() async =>
+      HiveCollectionFiles('hive_collections_tom', await _findDatabasePath());
+
+  /// Erases a database that cannot be opened.
+  static Future<void> deleteFiles() async => (await _files()).delete();
 
   static Future<String> _findDatabasePath() async {
     Directory directory;

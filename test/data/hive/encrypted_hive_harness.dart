@@ -125,6 +125,11 @@ final hiveStores = <HiveStore<Object?>>[
   ),
 ];
 
+const _pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+const _secureStorage = MethodChannel(
+  'plugins.it_nomads.com/flutter_secure_storage',
+);
+
 class HiveDisk {
   late Directory _documents;
   late FakeSecureStorage storage;
@@ -133,12 +138,9 @@ class HiveDisk {
     _documents = await Directory.systemTemp.createTemp('hive_key_test');
     storage = FakeSecureStorage();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(_pathProvider, (_) async => _documents.path)
       ..setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/path_provider'),
-        (_) async => _documents.path,
-      )
-      ..setMockMethodCallHandler(
-        const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+        _secureStorage,
         (call) => storage.answer(call),
       );
     Hive.init('${_documents.path}/hive_debug');
@@ -146,8 +148,27 @@ class HiveDisk {
 
   Future<void> tearDown() async {
     await Hive.close();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      ..setMockMethodCallHandler(_pathProvider, null)
+      ..setMockMethodCallHandler(_secureStorage, null);
     await _documents.delete(recursive: true);
   }
+
+  Future<void> storeThenLock() async {
+    storage.seedCipherKey();
+    for (final store in hiveStores) {
+      await store.launch(storing: 'left-secret');
+    }
+    expectEncrypted('left-secret');
+    expect(dataOf('hive_collections_tom'), hasLength(2));
+    expect(dataOf('hive_collections_legacy'), isNotEmpty);
+    storage.readFailure = lockedKeystore();
+  }
+
+  Map<String, List<int>> dataOf(String collection) => {
+    for (final MapEntry(key: path, value: content) in bytes().entries)
+      if (content.isNotEmpty && path.contains('/${collection}_')) path: content,
+  };
 
   Directory folder(String box) =>
       Directory('${_documents.path}/hive_debug$box');

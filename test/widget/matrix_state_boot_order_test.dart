@@ -50,6 +50,7 @@ import 'package:twake_chat/data/network/interceptor/authorization_interceptor.da
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.provider.dart';
 import 'package:twake_chat/providers/login_sessions_provider.dart';
 import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.dart';
+import 'package:twake_chat/di/global/hive_di.dart';
 import 'package:twake_chat/di/global/network_di.dart';
 import 'package:twake_chat/data/hive/hive_collection_tom_database.dart';
 import 'package:twake_chat/domain/account/entities/account_boot_snapshot.dart';
@@ -89,6 +90,7 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/set_active_client_state.dart';
 
 import '../data/account/fakes.dart';
+import '../data/hive/encrypted_hive_harness.dart';
 
 /// The channels `MatrixState` talks to on a macOS host: notifications, window
 /// lifecycle and Dock badge.
@@ -679,6 +681,41 @@ Future<void> _until(bool Function() done) async {
     file.createSync(recursive: true);
   }
   return (downloads: downloads, other: other);
+}
+
+Future<HiveDisk> _lockedToMDatabase(WidgetTester tester) async {
+  final disk = HiveDisk();
+  await tester.runAsync(() async {
+    await disk.setUp();
+    await disk.storeThenLock();
+  });
+  addTearDown(disk.tearDown);
+  HiveDI().setUp(getIt);
+  return disk;
+}
+
+Future<HiveDisk> _lastLogoutWithLockedToM(
+  WidgetTester tester, {
+  void Function(HiveDisk disk)? onLocked,
+}) async {
+  final disk = await _lockedToMDatabase(tester);
+  onLocked?.call(disk);
+  final last = _BootClient('a', userID: '@a:s');
+  final harness = _handoverHarness(tester, [last]);
+  await harness.run(() async {
+    await _recordedSwitch(harness);
+    await _logoutAndWait(
+      harness,
+      last,
+      () => harness.container.read(accountsProvider) is LastLoggedOut,
+    );
+    await _pumpUntil(
+      harness,
+      () => disk.dataOf('hive_collections_tom').isEmpty,
+    );
+    await _pumpUntil(harness, () => false);
+  });
+  return disk;
 }
 
 Future<void> _logoutAndWait(
@@ -2893,6 +2930,56 @@ void main() {
             .map((e) => '${e.exception}'),
         isEmpty,
       );
+    });
+
+    testWidgets('the last logout deletes the encrypted ToM data whose key '
+        'cannot be read, and only that', (tester) async {
+      late Map<String, List<int>> legacy;
+      late String? key;
+      final disk = await _lastLogoutWithLockedToM(
+        tester,
+        onLocked: (disk) {
+          legacy = disk.dataOf('hive_collections_legacy');
+          key = disk.storage.cipherKey;
+        },
+      );
+
+      expect(disk.dataOf('hive_collections_tom'), isEmpty);
+      expect(disk.dataOf('hive_collections_legacy'), legacy);
+      expect(disk.storage.cipherKey, key);
+    });
+
+    testWidgets('after a last logout with an unreadable key, the next login '
+        'can store its ToM data', (tester) async {
+      await _lastLogoutWithLockedToM(tester);
+
+      final stored = await tester.runAsync(() async {
+        final database = await getIt.getAsync<HiveCollectionToMDatabase>();
+        await database.tomConfigurationsBox.put('@next:s', {'value': 'next'});
+        return database.tomConfigurationsBox.get('@next:s');
+      });
+
+      expect(stored, {'value': 'next'});
+    });
+
+    testWidgets('logging out one of two accounts keeps the encrypted ToM data '
+        'whose key cannot be read', (tester) async {
+      final disk = await _lockedToMDatabase(tester);
+      final before = disk.dataOf('hive_collections_tom');
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness);
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () => recorded.coordinator.isAppliedTo(hand.next),
+        );
+        await _pumpUntil(hand.harness, () => false);
+        await hand.harness.unmount();
+      });
+
+      expect(disk.dataOf('hive_collections_tom'), before);
     });
 
     testWidgets('logging out one of two accounts keeps the downloaded files', (

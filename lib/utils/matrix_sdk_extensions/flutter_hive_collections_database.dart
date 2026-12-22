@@ -29,14 +29,13 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
   /// be read again by then.
   static Future<HiveCipher?> _openCipher(
     Client client,
-    String name,
-    String path,
+    HiveCollectionFiles files,
   ) async {
     final loggingOut = client.isLogged();
     if (loggingOut) _keyUnavailable[client] = null;
     if (_keyUnavailable[client] case final failure?) throw failure;
     try {
-      return await openHiveCipher(name: name, path: path, erasing: loggingOut);
+      return await openHiveCipher(files, erasing: loggingOut);
     } catch (e) {
       _keyUnavailable[client] = e;
       rethrow;
@@ -47,13 +46,14 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
     Client client,
   ) async {
     Logs().d('Open Hive...');
-    final name =
-        'hive_collections_${client.clientName.replaceAll(' ', '_').toLowerCase()}';
-    final path = await _findDatabasePath(client);
+    final files = HiveCollectionFiles(
+      'hive_collections_${client.clientName.replaceAll(' ', '_').toLowerCase()}',
+      await _findDatabasePath(client),
+    );
     final db = FlutterHiveCollectionsDatabase(
-      name,
-      path,
-      key: await _openCipher(client, name, path),
+      files.name,
+      files.path,
+      key: await _openCipher(client, files),
       onStartMigrating: _onStartMigrating,
     );
     Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');

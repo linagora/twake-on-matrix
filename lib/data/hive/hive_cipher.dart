@@ -22,14 +22,13 @@ class HiveKeyUnavailableException implements Exception {
   String toString() => 'HiveKeyUnavailableException: $cause';
 }
 
-/// The cipher of the database [name] in [path], or null to open it in clear.
+/// The cipher of the database stored in [files], or null to open it in clear.
 ///
 /// Hive empties an encrypted file that it opens without its key. A failed read
 /// of the key therefore throws [HiveKeyUnavailableException] while the files
 /// hold data, unless [erasing] says that the caller is about to clear them.
-Future<HiveCipher?> openHiveCipher({
-  required String name,
-  required String path,
+Future<HiveCipher?> openHiveCipher(
+  HiveCollectionFiles files, {
   bool erasing = false,
 }) async {
   if (PlatformInfos.isIOS) return null;
@@ -38,7 +37,7 @@ Future<HiveCipher?> openHiveCipher({
       () => _loading = null,
     ));
   } catch (e, s) {
-    if (!erasing && await _holdsEncryptedData(name, path)) {
+    if (!erasing && await files.holdEncryptedData()) {
       Error.throwWithStackTrace(HiveKeyUnavailableException(e), s);
     }
     Logs().w('Unable to init Hive encryption', e, s);
@@ -88,31 +87,46 @@ Future<HiveCipher?> _createCipher() async {
   }
 }
 
-Future<bool> _holdsEncryptedData(String name, String path) async {
-  for (final file in await _boxFiles(name, path)) {
-    if (_holdsEncryptedEntries(await file.readAsBytes())) return true;
-  }
-  return false;
-}
+/// The files of the Hive collection [name] in [path].
+class HiveCollectionFiles {
+  const HiveCollectionFiles(this.name, this.path);
 
-/// Hive stores a box opened at launch in `<path><box>/<name>_<box>.hive`, and
-/// one opened on demand in `<path><name>/<name>_<box>.hive`.
-Future<List<File>> _boxFiles(String name, String path) async {
-  final parent = Directory(path).parent;
-  if (!await parent.exists()) return const [];
-  return parent
-      .list()
-      .where((folder) => folder is Directory && folder.path.startsWith(path))
-      .asyncExpand((folder) => (folder as Directory).list())
-      .where((file) => file is File)
-      .cast<File>()
-      .where((file) {
-        final folder = dirname(file.path).substring(path.length);
-        final prefix = folder == name ? '${name}_' : '${name}_$folder.';
-        return basename(file.path).startsWith(prefix);
-      })
-      .where((file) => extension(file.path).startsWith('.hive'))
-      .toList();
+  final String name;
+  final String path;
+
+  Future<bool> holdEncryptedData() async {
+    for (final file in await _boxes()) {
+      if (_holdsEncryptedEntries(await file.readAsBytes())) return true;
+    }
+    return false;
+  }
+
+  /// Only for a collection that is not open.
+  Future<void> delete() async {
+    for (final file in await _boxes()) {
+      await file.delete();
+    }
+  }
+
+  /// Hive stores a box opened at launch in `<path><box>/<name>_<box>.hive`, and
+  /// one opened on demand in `<path><name>/<name>_<box>.hive`.
+  Future<List<File>> _boxes() async {
+    final parent = Directory(path).parent;
+    if (!await parent.exists()) return const [];
+    return parent
+        .list()
+        .where((folder) => folder is Directory && folder.path.startsWith(path))
+        .asyncExpand((folder) => (folder as Directory).list())
+        .where((file) => file is File)
+        .cast<File>()
+        .where((file) {
+          final folder = dirname(file.path).substring(path.length);
+          final prefix = folder == name ? '${name}_' : '${name}_$folder.';
+          return basename(file.path).startsWith(prefix);
+        })
+        .where((file) => extension(file.path).startsWith('.hive'))
+        .toList();
+  }
 }
 
 /// The schema version, the only entry left once an account has been migrated.
