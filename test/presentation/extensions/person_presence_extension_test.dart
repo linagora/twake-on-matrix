@@ -24,6 +24,7 @@ void main() {
           LinagoraPresence.online,
           LinagoraPresence.away,
           LinagoraPresence.offline,
+          LinagoraPresence.doNotDisturb,
         ],
       );
     });
@@ -64,6 +65,16 @@ void main() {
       expect(
         _seen(const Duration(days: 4)).localizedPresence(l10n),
         'online 4d ago',
+      );
+    });
+
+    test('says Do not disturb instead of the last activity', () {
+      expect(
+        _seen(
+          const Duration(minutes: 5),
+          status: PresenceStatus.doNotDisturb,
+        ).localizedPresence(l10n),
+        'Do not disturb',
       );
     });
 

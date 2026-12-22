@@ -16,7 +16,7 @@ void main() {
 
   TestBase().runPatrolTest(
     tags: ['room_members_mobile_test03'],
-    description: 'Unban a removed member from Removed Users',
+    description: 'Unban a removed member from Removed users',
     scenarioBuilder: ($, robots) => UnbanFromRemovedUsersScenario($, robots),
   );
 }

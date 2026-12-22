@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/utils/room_draft_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,6 +31,32 @@ void main() {
     await storage.save(roomId, 'to be removed');
     await storage.remove(roomId);
     expect(await storage.read(roomId), isNull);
+  });
+
+  test('removeIf deletes a draft that matches', () async {
+    await storage.save(roomId, 'hello ');
+    await storage.removeIf(roomId, (draft) => draft.trim() == 'hello');
+    expect(await storage.read(roomId), isNull);
+  });
+
+  test('removeIf keeps a draft that does not match', () async {
+    await storage.save(roomId, 'next one');
+    await storage.removeIf(roomId, (draft) => draft.trim() == 'hello');
+    expect(await storage.read(roomId), 'next one');
+  });
+
+  test('removeIf keeps a draft saved while it runs', () async {
+    await storage.save(roomId, 'hello');
+    final start = Completer<void>();
+    final removing = start.future.then(
+      (_) => storage.removeIf(roomId, (draft) => draft == 'hello'),
+    );
+    final saving = start.future.then((_) => storage.save(roomId, 'next one'));
+
+    start.complete();
+    await Future.wait([removing, saving]);
+
+    expect(await storage.read(roomId), 'next one');
   });
 
   test('drafts are isolated per room', () async {

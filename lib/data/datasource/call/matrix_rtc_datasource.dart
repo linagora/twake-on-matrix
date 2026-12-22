@@ -6,6 +6,12 @@ import 'package:twake_chat/domain/model/call/call_person.dart';
 import 'package:twake_chat/domain/model/call/call_ring.dart';
 
 abstract class MatrixRtcDatasource {
+  /// Completes once the rooms and the account data are read from the
+  /// database: a room absent before is not necessarily absent. Throws
+  /// `CallAccountDataNotLoadedException` when the account data cannot be
+  /// read.
+  Future<void> waitForRooms();
+
   CallRoomInfo getRoomInfo(CallRoom room);
 
   ({String? displayName, Uri? avatarUrl}) getMemberProfile(
@@ -31,6 +37,11 @@ abstract class MatrixRtcDatasource {
   /// Rings the others of the room (MSC4075), in the clear, for the call
   /// joined with the membership [membershipEventId].
   Future<void> sendRing(CallJoin join, {required String membershipEventId});
+
+  Future<void> sendCallStarted(
+    CallJoin join, {
+    required String membershipEventId,
+  });
 
   /// Emits when someone else declines the last ring this device sent in
   /// [room] (MSC4310).

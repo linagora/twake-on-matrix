@@ -41,4 +41,10 @@ abstract final class CallEventTypes {
       type == callDecline ||
       type == callDeclineStable ||
       _prefixes.any(type.startsWith);
+
+  static bool isCallNotification(String type) =>
+      type == RtcNotificationContent.eventType || type == callNotify;
+
+  static bool isRing(String type, Map<String, Object?> content) =>
+      isCallNotification(type) && !isCallStarted(type, content);
 }

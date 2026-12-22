@@ -22,6 +22,8 @@ class TwakeClipboard {
     Formats.jpeg,
     Formats.heic,
     Formats.heif,
+    Formats.gif,
+    Formats.webp,
     Formats.svg,
   ];
 
@@ -172,11 +174,7 @@ class TwakeClipboard {
 
   Future<bool> isReadableImageFormat({ClipboardReader? clipboardReader}) async {
     _reader = clipboardReader ?? await SystemClipboard.instance?.read();
-    return _reader!.canProvide(Formats.png) ||
-        _reader!.canProvide(Formats.jpeg) ||
-        _reader!.canProvide(Formats.heic) ||
-        _reader!.canProvide(Formats.heif) ||
-        _reader!.canProvide(Formats.svg);
+    return allImageFormatsSupported.any(_reader!.canProvide);
   }
 
   Future<String?> pasteText({ClipboardReader? clipboardReader}) async {

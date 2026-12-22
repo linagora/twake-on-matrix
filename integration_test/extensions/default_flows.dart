@@ -35,7 +35,7 @@ extension DefaultFlowExtensions on WidgetTester {
     // try {
     await Future.delayed(const Duration(milliseconds: 50));
 
-    await tester.tap(find.text('Login'));
+    await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     /*} catch (e) {
       log('Registration is not allowed. Proceeding with login...');
@@ -61,8 +61,8 @@ extension DefaultFlowExtensions on WidgetTester {
       );
     } catch (_) {
       // in case the input action does not work on the desired platform
-      if (find.text('Login').evaluate().isNotEmpty) {
-        await tester.tap(find.text('Login'));
+      if (find.text('Sign in').evaluate().isNotEmpty) {
+        await tester.tap(find.text('Sign in'));
       }
     }
 
@@ -110,7 +110,7 @@ extension DefaultFlowExtensions on WidgetTester {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Logout'));
+      await tester.tap(find.text('Sign out'));
       await tester.pumpAndSettle();
       await tester.tap(find.maybeUppercaseText('Yes'));
       await tester.pumpAndSettle();

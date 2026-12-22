@@ -13,6 +13,7 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 import '../../../utils/option_card_semantics.dart';
+import '../../../providers/fake_active_account.dart';
 
 ValueKey<String> _card(String stepId, String choice) =>
     ValueKey<String>('option-$stepId-$choice');
@@ -132,7 +133,10 @@ Future<ProviderContainer> _pump(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final container = ProviderContainer.test(retry: (_, _) => null);
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: activeAccountOverrides(null),
+  );
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,

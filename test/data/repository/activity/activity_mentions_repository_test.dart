@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/data/repository/activity/activity_mentions_repository.provider.dart';
@@ -118,6 +119,118 @@ void main() {
     expect(mention.eventId, r'$in_thread');
     expect(mention.threadRootId, lunchThread.rootEventId);
     expect(mention.threadTitle, startsWith('Lunch on Friday'));
+  });
+
+  test('a call started that names the user reads as a call, not as its '
+      'event type', () async {
+    _server.notifications = [
+      _notification(
+        callNotificationEvent(
+          id: r'$call',
+          sender: _dan,
+          at: 9.utc,
+          mentioned: [threadOwner],
+        ),
+        _Seen.mention,
+      ),
+    ];
+
+    final mention = (await _repository.getMentions()).single;
+
+    expect(mention.quote, 'Dan Brown started a call');
+  });
+
+  test('a captioned image and a named file keep their caption and file name, '
+      'as the chat list shows them', () async {
+    _server.notifications = [
+      _notification({
+        ...messageEvent((
+          id: r'$picture',
+          sender: _dan,
+          body: '@me can you check?',
+          at: 9.utc,
+        )),
+        'content': {
+          'msgtype': MessageTypes.Image,
+          'body': '@me can you check?',
+          'filename': 'chart.png',
+          'url': 'mxc://example.org/chart',
+        },
+      }, _Seen.mention),
+      _notification({
+        ...messageEvent((
+          id: r'$file',
+          sender: _dan,
+          body: 'report.pdf',
+          at: 10.utc,
+        )),
+        'content': {
+          'msgtype': MessageTypes.File,
+          'body': 'report.pdf',
+          'filename': 'report.pdf',
+          'url': 'mxc://example.org/report',
+        },
+      }, _Seen.mention),
+    ];
+
+    final quotes = {
+      for (final m in await _repository.getMentions()) m.eventId: m.quote,
+    };
+
+    expect(quotes[r'$picture'], '@me can you check?');
+    expect(quotes[r'$file'], 'report.pdf');
+  });
+
+  test(
+    'a ring is not a mention: the chat list never shows it either',
+    () async {
+      _server.notifications = [
+        _notification(
+          callNotificationEvent(
+            id: r'$ring',
+            sender: _dan,
+            at: 9.utc,
+            ring: true,
+            mentioned: [threadOwner],
+          ),
+          _Seen.mention,
+        ),
+        _notification(
+          messageEvent((
+            id: r'$ask',
+            sender: _dan,
+            body: '@me can you check?',
+            at: 10.utc,
+          )),
+          _Seen.mention,
+        ),
+      ];
+
+      final mentions = await _repository.getMentions();
+
+      expect(mentions.map((m) => m.eventId), [r'$ask']);
+    },
+  );
+
+  test('a mention in a thread whose root is a video without a caption names '
+      'the video, not the type of its event', () async {
+    _server.answer(
+      ServerRoute.get('rooms/$teamRoomId/event/${lunchThread.rootEventId}'),
+      {
+        ...videoEvent((
+          id: lunchThread.rootEventId,
+          sender: _dan,
+          body: '',
+          at: 7.utc,
+        )),
+        'room_id': teamRoomId,
+      },
+    );
+    _server.notifications = [_threadMention()];
+
+    final mention = (await _repository.getMentions()).single;
+
+    expect(mention.threadTitle, '🎥 Dan Brown sent a video');
   });
 
   test(

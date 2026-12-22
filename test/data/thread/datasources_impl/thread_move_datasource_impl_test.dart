@@ -7,6 +7,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/client_pending_sends_exte
 import 'package:twake_chat/data/thread/datasources_impl/thread_move_datasource_impl.dart';
 import 'package:twake_chat/domain/thread/entities/movable_message.dart';
 import 'package:twake_chat/domain/thread/exceptions/thread_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/last_sync_outcome.dart';
 
 import 'thread_move_datasource_impl_test.mocks.dart';
 
@@ -29,7 +30,7 @@ void main() {
     traits: {},
   );
 
-  late MockClient client;
+  late _Client client;
   late MockRoom room;
   late MockDatabaseApi database;
   late ThreadMoveDatasourceImpl datasource;
@@ -61,7 +62,7 @@ void main() {
   ).thenAnswer((_) async => eventId);
 
   setUp(() {
-    client = MockClient();
+    client = _Client();
     room = MockRoom();
     database = MockDatabaseApi();
     when(room.id).thenReturn(roomId);
@@ -170,6 +171,28 @@ void main() {
   group('sendCopyToThread', () {
     Future<void> send(Map<String, Object?> content) => datasource
         .sendCopyToThread(reply, threadRootId: rootId, content: content);
+
+    test(
+      'sendCopyToThread_whenTheServerCannotBeReached_failsWithoutSending',
+      () async {
+        client.lastSyncFailedOffline = true;
+        givenEvent(eventOf(rootId));
+        givenSendReturns(r'$copy');
+
+        await expectLater(
+          send({'msgtype': 'm.text', 'body': 'hi'}),
+          throwsA(isA<ThreadMessageNotSentException>()),
+        );
+        verifyNever(
+          room.sendEvent(
+            any,
+            txid: anyNamed('txid'),
+            threadRootEventId: anyNamed('threadRootEventId'),
+            threadLastEventId: anyNamed('threadLastEventId'),
+          ),
+        );
+      },
+    );
 
     test('sendCopyToThread_sendsTheMessageAsItReadsIntoTheThread', () async {
       givenEvent(eventOf(rootId));
@@ -348,4 +371,9 @@ void main() {
       ),
     ).called(1);
   });
+}
+
+class _Client extends MockClient implements LastSyncOutcome {
+  @override
+  bool lastSyncFailedOffline = false;
 }

@@ -5,8 +5,17 @@ import 'package:matrix/matrix.dart';
 
 const String _markedUnreadType = 'm.marked_unread';
 const String _tagType = 'm.tag';
-const String _suppressRoomMentionRulePrefix =
-    'app.twake.chat.suppress_room_mention.';
+
+String suppressRoomMentionRuleId(String roomId) =>
+    'app.twake.chat.suppress_room_mention.$roomId';
+
+List<Object?> suppressRoomMentionActions(PushRuleState state) =>
+    state == PushRuleState.notify
+    ? const [
+        'notify',
+        {'set_tweak': 'sound', 'value': 'default'},
+      ]
+    : const [];
 
 /// Shows a change before the server sends it back, as `Room.markUnread` does.
 extension RoomLocalEcho on Room {
@@ -134,7 +143,7 @@ extension RoomLocalEcho on Room {
   }
 
   Future<void> sendSuppressRoomMentionActions(PushRuleState state) async {
-    final ruleId = '$_suppressRoomMentionRulePrefix$id';
+    final ruleId = suppressRoomMentionRuleId(id);
     final exists =
         client.globalPushRules?.override?.any(
           (rule) => rule.ruleId == ruleId,
@@ -144,12 +153,7 @@ extension RoomLocalEcho on Room {
     await client.setPushRuleActions(
       PushRuleKind.override,
       ruleId,
-      state == PushRuleState.notify
-          ? const [
-              'notify',
-              {'set_tweak': 'sound', 'value': 'default'},
-            ]
-          : const [],
+      suppressRoomMentionActions(state),
     );
   }
 
@@ -171,14 +175,18 @@ extension RoomLocalEcho on Room {
   /// Starts [send] and completes once the SDK shows its message in the
   /// timeline, or once [send] ends. The send itself goes on in [done]: offline,
   /// it waits for the server, and the next message must not wait with it.
-  Future<({Future<T> done})> startSend<T>(Future<T> Function() send) async {
+  Future<({Future<T> done})> startSend<T>(
+    Future<T> Function() send, {
+    String? txid,
+  }) async {
     final Completer<void> shown = Completer<void>();
     final StreamSubscription<Event> echoes = client.onTimelineEvent.stream
         .where(
           (event) =>
               event.roomId == id &&
               event.senderId == client.userID &&
-              event.status.isSending,
+              event.status.isSending &&
+              (txid == null || event.transactionId == txid),
         )
         .listen((_) {
           if (!shown.isCompleted) shown.complete();

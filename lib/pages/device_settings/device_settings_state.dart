@@ -28,20 +28,10 @@ sealed class DevicesSettingsState with _$DevicesSettingsState {
     @Default(0) int keysRevision,
   }) = DevicesSettingsLoaded;
 
-  /// The "remove all other devices" action is in flight.
   const factory DevicesSettingsState.deletingDevices({
     required List<Device> devices,
     @Default(VerificationBannerVisibility.shown)
     VerificationBannerVisibility bannerVisibility,
     @Default(0) int keysRevision,
   }) = DevicesSettingsDeletingDevices;
-
-  /// The "remove all other devices" action failed.
-  const factory DevicesSettingsState.deleteDevicesError({
-    required List<Device> devices,
-    required String message,
-    @Default(VerificationBannerVisibility.shown)
-    VerificationBannerVisibility bannerVisibility,
-    @Default(0) int keysRevision,
-  }) = DevicesSettingsDeleteDevicesError;
 }

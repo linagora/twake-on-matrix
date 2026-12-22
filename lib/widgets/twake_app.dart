@@ -50,7 +50,6 @@ class TwakeApp extends StatefulWidget {
       Logs().wtf('GoRouter exception:', state.error);
       return router.go('/error');
     },
-    initialLocation: PlatformInfos.isIOS ? '/splash' : null,
   );
 
   static bool isCurrentPageIsInRooms() =>

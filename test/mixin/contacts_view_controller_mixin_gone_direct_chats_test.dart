@@ -34,6 +34,7 @@ class _Recents extends SearchRecentChatInteractor {
     required List<Room> rooms,
     required MatrixLocalizations matrixLocalizations,
     required String keyword,
+    String? savedMessagesName,
     int? limit,
   }) => Stream.value(
     Right(

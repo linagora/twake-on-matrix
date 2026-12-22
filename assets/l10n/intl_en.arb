@@ -1,11 +1,11 @@
 {
   "@@locale": "en",
   "@@last_modified": "2021-08-14 12:38:37.885451",
-  "enableNotificationsExplanation": "Turn on notifications to be alerted about new messages, even when Twake is closed.",
+  "enableNotificationsExplanation": "Get notified about new messages even when Twake Chat is closed.",
   "webPushOnThisBrowser": "Notifications on this browser",
-  "webPushPermissionDeniedHint": "Notifications are blocked. Allow them for this site in your browser settings, then toggle this on.",
+  "webPushPermissionDeniedHint": "Allow notifications for this site in your browser settings, then turn them on here.",
   "deviceIdentityRenewTitle": "Please sign in again",
-  "deviceIdentityRenewMessage": "To keep your messages secure, this session must be renewed. Sign in again to continue.",
+  "deviceIdentityRenewMessage": "Sign in again to keep your messages secure.",
   "repeatPassword": "Repeat password",
   "about": "About",
   "@about": {
@@ -70,8 +70,8 @@
   "commandHint_ignore": "Ignore messages from a specified user",
   "commandHint_unignore": "Stop ignoring messages from a specified user",
   "commandHint_roomupgrade": "Upgrade the current room to the latest protocol/features",
-  "commandHint_logout": "Log out of the current account on this device",
-  "commandHint_logoutall": "Log out of this account from all devices",
+  "commandHint_logout": "Sign out of this account on this device",
+  "commandHint_logoutall": "Sign out of this account on all devices",
   "hasKnocked": "{senderName} knocked",
   "@hasKnocked": {
     "type": "text",
@@ -195,12 +195,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "areYouSureYouWantToLogout": "Are you sure you want to log out?",
+  "areYouSureYouWantToLogout": "Sign out?",
   "@areYouSureYouWantToLogout": {
     "type": "text",
     "placeholders": {}
   },
-  "askSSSSSign": "To be able to sign the other person, please enter your secure store passphrase or recovery key.",
+  "askSSSSSign": "To verify this person, enter your backup passphrase or recovery key.",
   "@askSSSSSign": {
     "type": "text",
     "placeholders": {}
@@ -217,7 +217,7 @@
     "type": "text",
     "placeholder": {}
   },
-  "badServerLoginTypesException": "The homeserver supports the login types:\n{serverVersions}\nBut this app supports only:\n{supportedVersions}",
+  "badServerLoginTypesException": "This app and server support different sign-in methods. Server options: {serverVersions}. App options: {supportedVersions}.",
   "@badServerLoginTypesException": {
     "type": "text",
     "placeholders": {
@@ -445,7 +445,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatBackupDescription": "Your old messages are secured with a recovery key. Please make sure you don't lose it.",
+  "chatBackupDescription": "Keep your recovery key safe. You’ll need it to restore your messages.",
   "@chatBackupDescription": {
     "type": "text",
     "placeholders": {}
@@ -595,7 +595,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contactHasBeenInvitedToTheGroup": "Contact has been invited to the chat",
+  "contactHasBeenInvitedToTheGroup": "Invitation sent",
   "@contactHasBeenInvitedToTheGroup": {
     "type": "text",
     "placeholders": {}
@@ -610,7 +610,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contentHasBeenReported": "The content has been reported to the server admins",
+  "contentHasBeenReported": "Report sent to the server admins",
   "@contentHasBeenReported": {
     "type": "text",
     "placeholders": {}
@@ -703,12 +703,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "deleteAccount": "Delete Account",
+  "deleteAccount": "Delete account",
   "@deleteAccount": {
     "type": "text",
     "placeholders": {}
   },
-  "deleteMessage": "Delete message",
+  "deleteMessage": "Delete",
   "@deleteMessage": {
     "type": "text",
     "placeholders": {}
@@ -733,7 +733,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "directChats": "Direct Chats",
+  "directChats": "Direct messages",
   "@directChats": {
     "type": "text",
     "placeholders": {}
@@ -788,7 +788,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "emoteWarnNeedToPick": "You need to pick an emote shortcode and an image!",
+  "emoteWarnNeedToPick": "Choose an emote shortcode and an image.",
   "@emoteWarnNeedToPick": {
     "type": "text",
     "placeholders": {}
@@ -818,7 +818,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "enableEncryptionWarning": "You won't be able to disable the encryption anymore. Are you sure?",
+  "enableEncryptionWarning": "Once you turn on encryption for this chat, you can’t turn it off. Turn on encryption?",
   "@enableEncryptionWarning": {
     "type": "text",
     "placeholders": {}
@@ -1009,7 +1009,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "isTyping": "typing a message",
+  "isTyping": "is typing",
   "@isTyping": {
     "type": "text",
     "placeholders": {}
@@ -1079,27 +1079,27 @@
   "dehydrate": "Export session and wipe device",
   "dehydrateWarning": "This action cannot be undone. Ensure you safely store the backup file.",
   "dehydrateTor": "TOR Users: Export session",
-  "dehydrateTorLong": "For TOR users, it is recommended to export the session before closing the window.",
+  "dehydrateTorLong": "If you use Tor, export your session before closing this window.",
   "hydrateTor": "TOR Users: Import session export",
-  "hydrateTorLong": "Did you export your session last time on TOR? Quickly import it and continue chatting.",
+  "hydrateTorLong": "If you exported your last Tor session, import it to continue chatting.",
   "loadingPleaseWait": "Loading… Please wait.",
   "@loadingPleaseWait": {
     "type": "text",
     "placeholders": {}
   },
   "loadingStatus": "Loading status...",
-  "loadMore": "Load more…",
+  "loadMore": "Load more",
   "@loadMore": {
     "type": "text",
     "placeholders": {}
   },
-  "login": "Login",
+  "login": "Sign in",
   "@login": {
     "type": "text",
     "placeholders": {}
   },
   "loginWithOneClick": "Sign in with one click",
-  "logout": "Logout",
+  "logout": "Sign out",
   "@logout": {
     "type": "text",
     "placeholders": {}
@@ -1119,7 +1119,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "messageWillBeRemovedWarning": "Message will be removed for all participants",
+  "messageWillBeRemovedWarning": "This message will be deleted for everyone.",
   "@messageWillBeRemovedWarning": {
     "type": "text",
     "placeholders": {}
@@ -1139,7 +1139,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "needPantalaimonWarning": "Please be aware that you need Pantalaimon to use end-to-end encryption for now.",
+  "needPantalaimonWarning": "You need Pantalaimon to use end-to-end encryption.",
   "@needPantalaimonWarning": {
     "type": "text",
     "placeholders": {}
@@ -1180,7 +1180,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noEncryptionForPublicRooms": "You can only activate encryption as soon as the chat is no longer publicly accessible.",
+  "noEncryptionForPublicRooms": "Make this chat private before turning on encryption.",
   "@noEncryptionForPublicRooms": {
     "type": "text",
     "placeholders": {}
@@ -1190,7 +1190,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noMatrixServer": "{server1} is no matrix server, use {server2} instead?",
+  "noMatrixServer": "{server1} isn’t a Matrix server. Use {server2} instead?",
   "@noMatrixServer": {
     "type": "text",
     "placeholders": {
@@ -1214,7 +1214,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noRoomsFound": "No chats found…",
+  "noRoomsFound": "No chats found",
   "@noRoomsFound": {
     "type": "text",
     "placeholders": {}
@@ -1236,12 +1236,17 @@
     "type": "text",
     "placeholders": {}
   },
+  "doNotDisturb": "Do not disturb",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
   "aWhileAgo": "a while ago",
   "@aWhileAgo": {
     "type": "text",
     "placeholders": {}
   },
-  "ok": "Ok",
+  "ok": "OK",
   "@ok": {
     "type": "text",
     "placeholders": {}
@@ -1256,12 +1261,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "cannotEnableKeyBackup": "Cannot enable Chat Backup. Please Go to Settings to try it again.",
+  "cannotEnableKeyBackup": "Couldn’t turn on chat backup. Try again in Settings.",
   "@cannotEnableKeyBackup": {
     "type": "text",
     "placeholders": {}
   },
-  "oopsPushError": "Oops! Unfortunately, an error occurred when setting up the push notifications.",
+  "oopsPushError": "Couldn’t set up push notifications.",
   "@oopsPushError": {
     "type": "text",
     "placeholders": {}
@@ -1292,7 +1297,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "oneClientLoggedOut": "One of your clients has been logged out",
+  "oneClientLoggedOut": "Signed out of one of your accounts.",
   "addAccount": "Add account",
   "openInMaps": "Open in maps",
   "@openInMaps": {
@@ -1301,7 +1306,7 @@
   },
   "link": "Link",
   "serverRequiresEmail": "This server needs to validate your email address for registration.",
-  "or": "Or",
+  "or": "or",
   "@or": {
     "type": "text",
     "placeholders": {}
@@ -1353,7 +1358,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "pleaseClickOnLink": "Please click on the link in the email and then proceed.",
+  "pleaseClickOnLink": "Open the link in your email to continue.",
   "@pleaseClickOnLink": {
     "type": "text",
     "placeholders": {}
@@ -1373,12 +1378,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "pleaseEnterYourUsername": "Please enter your Matrix Id or username",
+  "pleaseEnterYourUsername": "Enter your Matrix ID or username",
   "@pleaseEnterYourUsername": {
     "type": "text",
     "placeholders": {}
   },
-  "pleaseFollowInstructionsOnWeb": "Please follow the instructions on the website and tap on next.",
+  "pleaseFollowInstructionsOnWeb": "Follow the instructions on the website, then select Next.",
   "@pleaseFollowInstructionsOnWeb": {
     "type": "text",
     "placeholders": {}
@@ -1530,8 +1535,8 @@
     "placeholders": {}
   },
   "recoveryKey": "Recovery key",
-  "recoveryKeyWarningMessage": "This secret grants access to all your encrypted messages to whomever uses it. Keep it safe and do not share it.",
-  "recoveryKeyCopiedToClipboard": "Recovery key copied to clipboard",
+  "recoveryKeyWarningMessage": "Anyone with this key can read all your encrypted messages. Keep it safe and never share it.",
+  "recoveryKeyCopiedToClipboard": "Recovery key copied to the clipboard",
   "seenByUser": "Seen by {username}",
   "@seenByUser": {
     "type": "text",
@@ -1745,7 +1750,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "theyMatch": "They Match",
+  "theyMatch": "They match",
   "@theyMatch": {
     "type": "text",
     "placeholders": {}
@@ -1761,7 +1766,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "tooManyRequestsWarning": "Too many requests. Please try again later!",
+  "tooManyRequestsWarning": "Too many requests. Try again later.",
   "@tooManyRequestsWarning": {
     "type": "text",
     "placeholders": {}
@@ -1882,7 +1887,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "verifySuccess": "You successfully verified!",
+  "verifySuccess": "Verification complete",
   "@verifySuccess": {
     "type": "text",
     "placeholders": {}
@@ -2081,7 +2086,7 @@
   "stories": "Stories",
   "users": "Users",
   "storeInSecureStorageDescription": "Store the recovery key in the secure storage of this device.",
-  "saveKeyManuallyDescription": "Save this key manually by triggering the system share dialog or clipboard.",
+  "saveKeyManuallyDescription": "Copy your recovery key or use Share to save it somewhere safe.",
   "storeInAndroidKeystore": "Store in Android KeyStore",
   "storeInAppleKeyChain": "Store in Apple KeyChain",
   "storeSecurlyOnThisDevice": "Store securely on this device",
@@ -2102,11 +2107,11 @@
   "doNotShowAgain": "Do not show again",
   "encryptThisChat": "Encrypt this chat",
   "endToEndEncryption": "End to end encryption",
-  "disableEncryptionWarning": "For security reasons you can not disable encryption in a chat, where it has been enabled before.",
+  "disableEncryptionWarning": "Encryption can’t be turned off once it’s enabled for a chat.",
   "sorryThatsNotPossible": "Sorry... that is not possible",
   "deviceKeys": "Device keys:",
   "noOtherDevicesFound": "No other devices found",
-  "fileIsTooBigForServer": "The server reports that the file is too large to be sent.",
+  "fileIsTooBigForServer": "This file is too large to be sent.",
   "onlineStatus": "online",
   "onlineMinAgo": "online {min}m ago",
   "@onlineMinAgo": {
@@ -2126,8 +2131,8 @@
       "day": {}
     }
   },
-  "noMessageHereYet": "No message here yet",
-  "sendMessageGuide": "Send a message or tap on the greeting",
+  "noMessageHereYet": "No messages yet",
+  "sendMessageGuide": "Send a message or tap the greeting",
   "youCreatedGroupChat": "Congratulations on\nyour new chat!",
   "upTo100000Members": "✅ Up to 100,000 members",
   "persistentChatHistory": "✅ Persistent chat history",
@@ -2143,11 +2148,11 @@
       "user": {}
     }
   },
-  "startNewChatMessage": "It's nice having a chat with your friends and collaborating with your teams.\nLet's start a chat, create a group chat, or join an existing one.",
+  "startNewChatMessage": "Start a chat, create a group or join an existing one.",
   "active": "Activated",
   "inactive": "Not-activated",
-  "newGroupChat": "New Group Chat",
-  "newFeed": "New Feed",
+  "newGroupChat": "New group chat",
+  "newFeed": "New feed",
   "enterFeedName": "Enter feed name",
   "feedNotSupportedByHomeserver": "This server doesn’t support feeds yet. Contact your administrator.",
   "expand": "Expand",
@@ -2194,8 +2199,8 @@
   "tapToAllowAccessToYourCamera": "You can enable camera access in the Settings app to make video calls in",
   "twake": "Twake Chat",
   "allow": "Allow",
-  "explainStoragePermission": "Twake need access to your storage to preview file",
-  "explainGoToStorageSetting": "Twake need access to your storage to preview file, go to settings to allow this permission",
+  "explainStoragePermission": "Allow Twake Chat to access your files to preview this file.",
+  "explainGoToStorageSetting": "To preview this file, allow Twake Chat to access your files in Settings.",
   "gallery": "Gallery",
   "documents": "Documents",
   "location": "Location",
@@ -2204,7 +2209,7 @@
   "recent": "Recent",
   "chatsAndContacts": "Chats and Contacts",
   "externalContactTitle": "Invite new users",
-  "externalContactMessage": "Some of the users you want to add are not in your contacts. Do you want to invite them?",
+  "externalContactMessage": "Some people aren’t in your contacts. Invite them anyway?",
   "clear": "Clear",
   "keyboard": "Keyboard",
   "changeChatAvatar": "Change the Chat avatar",
@@ -2246,7 +2251,7 @@
   "errorPageButton": "Back to chat",
   "done": "Done",
   "markThisChatAsRead": "Mark this chat as read",
-  "markThisChatAsUnRead": "Mark this chat as unread",
+  "markThisChatAsUnRead": "Mark as unread",
   "muteThisChat": "Mute this chat",
   "unmuteThisChat": "Unmute this chat",
   "read": "Read",
@@ -2255,7 +2260,7 @@
   "privacyAndSecurity": "Privacy & Security",
   "notificationAndSounds": "Notification & Sounds",
   "appLanguage": "App Language",
-  "chatFolders": "Chat Folders",
+  "chatFolders": "Chat folders",
   "displayName": "Display Name",
   "bio": "Bio (optional)",
   "matrixId": "Matrix ID",
@@ -2277,7 +2282,7 @@
   "copyImageFailed": "Copy image failed",
   "fileFormatNotSupported": "File format not supported",
   "encryptionMessage": "Messages will be encrypted, and their copies won’t be stored on our servers. Once enabled, this feature can’t be turned off.",
-  "encryptionWarning": "You might lose your messages if you access Twake app on the another device.",
+  "encryptionWarning": "You may lose messages if you open Twake Chat on another device.",
   "selectedUsers": "Selected users",
   "clearAllSelected": "Clear all selected",
   "newDirectMessage": "New direct message",
@@ -2299,7 +2304,7 @@
   "youNeedToAcceptTheInvitation": "You need to accept the invitation to start chatting",
   "hasInvitedYouToAChat": "Has invited you to a chat",
   "declineTheInvitation": "Decline the invitation?",
-  "doYouReallyWantToDeclineThisInvitation": "Do you really want to decline this invitation and remove the chat? You won't be able to undo this action.",
+  "doYouReallyWantToDeclineThisInvitation": "Decline this invitation and remove the chat? You can’t undo this.",
   "declineAndRemove": "Decline and remove",
   "notNow": "Not now",
   "contactsCount": "Contacts ({count})",
@@ -2330,8 +2335,8 @@
   },
   "sendImages": "{count, plural, =1{Send 1 image} other{Send {count} images}}",
   "enterCaption": "Add a caption...",
-  "showLess": "Show Less",
-  "showMore": "Show More",
+  "showLess": "Show less",
+  "showMore": "Show more",
   "unreadMessages": "Unread messages",
   "groupInfo": "Group info",
   "noDescription": "No description",
@@ -2344,19 +2349,19 @@
   "jumpToMessage": "Jump to message",
   "failedToUnpin": "Failed to unpin message",
   "welcomeTo": "Welcome to",
-  "descriptionWelcomeTo": "an open source messenger based on\nthe matrix protocol, which allows you to\nencrypt your data",
+  "descriptionWelcomeTo": "a secure open-source messenger powered by Matrix.",
   "startMessaging": "Start messaging",
   "signIn": "Sign in",
   "createTwakeId": "Create Twake ID",
   "useYourCompanyServer": "Use your company server",
-  "descriptionTwakeId": "An open source messenger encrypt\nyour data with matrix protocol",
-  "countFilesSendPerDialog": "The maximum files when sending is {count}.",
+  "descriptionTwakeId": "A secure open-source messenger powered by Matrix.",
+  "countFilesSendPerDialog": "You can send up to {count} files at a time.",
   "sendFiles": "Send {count} files",
   "addAnotherAccount": "Add another account",
   "accountSettings": "Account settings",
   "failedToSendFiles": "Failed to send files",
   "noResults": "No Results",
-  "isSingleAccountOnHomeserver": "We do not yet support multiple accounts on a single homeserver",
+  "isSingleAccountOnHomeserver": "You can only add one account per server.",
   "messageSelected": "{count, plural, =0{No Messages} =1{1 Message} other{{count} Messages}} selected",
   "@messageSelected": {
     "type": "text",
@@ -2373,19 +2378,19 @@
       }
     }
   },
-  "errorSendingFiles": "Some files aren’t sendable due to size, format restrictions, or unexpected errors. They’ll be omitted.",
+  "errorSendingFiles": "Some files won’t be sent. They may be too large, use an unsupported format or have failed to upload.",
   "unselect": "Unselect",
   "searchContacts": "Search contacts",
   "tapToAllowAccessToYourMicrophone": "You can enable microphone access in the Settings app to make voice in",
-  "microphonePermissionDeniedOnWeb": "Microphone access required. Please enable it in your browser settings.",
+  "microphonePermissionDeniedOnWeb": "Allow microphone access in your browser settings.",
   "showInChat": "Show in chat",
   "phone": "Phone",
-  "profileInfo": "Profile informations",
+  "profileInfo": "Profile information",
   "saveToDownloads": "Save to Downloads",
   "saveToGallery": "Save to Gallery",
   "fileSavedToDownloads": "File saved to Downloads",
   "saveFileToDownloadsError": "Failed to save file to Downloads",
-  "explainPermissionToDownloadFiles": "To continue, please allow {appName} to access storage permission. This permission is essential for saving file to Downloads folder.",
+  "explainPermissionToDownloadFiles": "Allow {appName} to access your files to save this file to Downloads.",
   "@explainPermissionToDownloadFiles": {
     "placeholders": {
       "appName": {
@@ -2396,18 +2401,18 @@
       }
     }
   },
-  "explainPermissionToAccessContacts": "Twake Chat only checks encrypted hashes of phone numbers to find which of your friends are already using the service. Your contacts are not sent to or synchronized with the server.",
-  "explainPermissionToAccessMedias": "Twake Chat does not synchronize data between your device and our servers. We only store media that you have sent to the chat room. All media files sent to chat are encrypted and stored securely. Go to Settings > Permissions and activate the Storage: Photos and Videos permission. You can also deny access to your media library at any time.",
-  "explainPermissionToAccessPhotos": "Twake Chat does not synchronize data between your device and our servers. We only store media that you have sent to the chat room. All media files sent to chat are encrypted and stored securely. Go to Settings > Permissions and activate the Storage: Photos permission. You can also deny access to your media library at any time.",
-  "explainPermissionToAccessVideos": "Twake Chat does not synchronize data between your device and our servers. We only store media that you have sent to the chat room. All media files sent to chat are encrypted and stored securely. Go to Settings > Permissions and activate the Storage: Videos permission. You can also deny access to your media library at any time.",
+  "explainPermissionToAccessContacts": "To find people you know on Twake Chat, we compare protected versions of their phone numbers. Your contact list stays on your device.",
+  "explainPermissionToAccessMedias": "Twake Chat does not sync your media library with our servers. We only store media you share in chats. To share photos and videos, go to Settings > Permissions and enable access to your media library. You can revoke this permission at any time.",
+  "explainPermissionToAccessPhotos": "To share photos, go to Settings > Permissions and enable access to your photo library. You can revoke this permission at any time. Twake Chat only stores media you share in chats. Your photo library stays on your device.",
+  "explainPermissionToAccessVideos": "To share videos, go to Settings > Permissions and enable access to your video library. You can revoke this permission at any time. Twake Chat only stores media you share in chats. Your video library stays on your device.",
   "downloading": "Downloading",
-  "settingUpYourTwake": "Setting up your Twake\nIt could take a while",
-  "backingUpYourMessage": "Preparing server environment for backing up your messages",
+  "settingUpYourTwake": "Setting up Twake Chat…\nThis may take a moment",
+  "backingUpYourMessage": "Setting up message backup…",
   "recoveringYourEncryptedChats": "Recovering your encrypted chats",
   "configureDataEncryption": "Configure data encryption",
   "configurationNotFound": "The configuration data not found",
   "fileSavedToGallery": "File saved to Gallery",
-  "explainPermissionToGallery": "To continue, please allow {appName} to access photo permission. This permission is essential for saving file to gallery.",
+  "explainPermissionToGallery": "Allow {appName} to access your photos to save this file to your gallery.",
   "@explainPermissionToGallery": {
     "placeholders": {
       "appName": {
@@ -2419,7 +2424,7 @@
     }
   },
   "dangerZone": "Danger zone",
-  "leaveGroupSubtitle": "This group will still remain after you left",
+  "leaveGroupSubtitle": "The group will still exist after you leave.",
   "leaveChatFailed": "Failed to leave the chat",
   "invalidLoginToken": "Invalid login token",
   "copiedPublicKeyToClipboard": "Copied public key to clipboard.",
@@ -2427,12 +2432,12 @@
   "switchAccounts": "Switch accounts",
   "selectAccount": "Select account",
   "privacyPolicy": "Privacy Policy",
-  "byContinuingYourAgreeingToOur": "By continuing, you're agreeing to our",
+  "byContinuingYourAgreeingToOur": "By continuing, you agree to our",
   "youDontHaveAnyContactsYet": "You dont have any contacts yet.",
   "loading": "Loading...",
   "errorDialogTitle": "Oops, something went wrong",
   "shootingTips": "Tap to take photo.",
-  "shootingWithRecordingTips": "Tap to take photo. Long press to record video.",
+  "shootingWithRecordingTips": "Tap to take a photo. Press and hold to record a video.",
   "shootingOnlyRecordingTips": "Long press to record video.",
   "shootingTapRecordingTips": "Tap to record video.",
   "loadFailed": "Load failed",
@@ -2458,29 +2463,29 @@
       }
     }
   },
-  "logoutDialogWarning": "You will lose access to encrypted messages. We recommend that you enable chat backups before logging out",
+  "logoutDialogWarning": "If you sign out without a chat backup, you could permanently lose access to your encrypted chat history. Turn on chat backup before signing out.",
   "copyNumber": "Copy number",
   "callViaCarrier": "Call via Carrier",
-  "scanQrCodeToJoin": "Installation of the mobile application will allow you to contact people from your phone's address book, your chats will be synchronised between devices",
+  "scanQrCodeToJoin": "Install the mobile app to chat with your phone contacts. Your chats sync across devices.",
   "thisFieldCannotBeBlank": "This field cannot be blank",
   "phoneNumberCopiedToClipboard": "Phone number copied to clipboard",
-  "deleteAccountMessage": "Groups chats that you have created will remain unadministered unless you have given another user administrator rights. Users will still have a history of messages with you. Deleting the account won't help.",
+  "deleteAccountMessage": "Groups you created will have no admin unless you’ve assigned another one. Other people will still have their message history with you after you delete your account.",
   "deleteLater": "Delete later",
-  "areYouSureYouWantToDeleteAccount": "Are you sure you want to delete account?",
+  "areYouSureYouWantToDeleteAccount": "Delete your account?",
   "textCopiedToClipboard": "Text copied to clipboard",
-  "selectAnEmailOrPhoneYouWantSendTheInvitationTo": "Select an email or phone you want send the invitation to",
+  "selectAnEmailOrPhoneYouWantSendTheInvitationTo": "Choose an email address or phone number for the invitation.",
   "phoneNumber": "Phone number",
   "sendInvitation": "Send invitation",
   "contactLookupFailed": "Contact lookup failed.",
-  "invitationHasBeenSuccessfullySent": "Invitation has been successfully sent!",
+  "invitationHasBeenSuccessfullySent": "Invitation sent",
   "failedToSendInvitation": "Failed to send invitation.",
   "invalidPhoneNumber": "Invalid phone number",
   "invalidEmail": "Invalid email",
   "shareInvitationLink": "Share invitation link",
   "failedToGenerateInvitationLink": "Failed to generate invitation link.",
   "youAlreadySentAnInvitationToThisContact": "You already sent an invitation to this contact",
-  "selectedEmailWillReceiveAnInvitationLinkAndInstructions": "Selected email will receive an invitation link and instructions.",
-  "selectedNumberWillGetAnSMSWithAnInvitationLinkAndInstructions": "Selected number will get an SMS with an invitation link and instructions.",
+  "selectedEmailWillReceiveAnInvitationLinkAndInstructions": "We’ll email the link and instructions to the selected address.",
+  "selectedNumberWillGetAnSMSWithAnInvitationLinkAndInstructions": "We’ll text the link and instructions to the selected number.",
   "reaction": "Reaction",
   "noChatPermissionMessage": "You do not have permission to send messages in this chat.",
   "administration": "Administration",
@@ -2488,7 +2493,7 @@
   "failedToDeleteMessage": "Failed to delete message.",
   "noDeletePermissionMessage": "You don't have permission to delete this message.",
   "edited": "edited",
-  "editMessage": "Edit message",
+  "editMessage": "Edit",
   "assignRoles": "Assign roles",
   "permissions": "Permissions",
   "adminsOfTheGroup": "ADMINS OF THE GROUP ({number})",
@@ -2498,7 +2503,7 @@
       "number": {}
     }
   },
-  "addAdminsOrModerators": "Add Admins/moderators",
+  "addAdminsOrModerators": "Add admins or moderators",
   "member": "Member",
   "guest": "Guest",
   "exceptions": "Exceptions",
@@ -2510,7 +2515,7 @@
       "number": {}
     }
   },
-  "removedUsers": "Removed Users",
+  "removedUsers": "Removed users",
   "bannedUsersCount": "BANNED USERS ({number})",
   "@bannedUsersCount": {
     "type": "text",
@@ -2528,8 +2533,8 @@
   },
   "selectRole": "Select role",
   "canReadMessages": "Can read messages",
-  "canWriteMessagesSendReacts": "Can write messages, send reacts...",
-  "canRemoveUsersDeleteMessages": "Can remove users, delete messages...",
+  "canWriteMessagesSendReacts": "Can send messages and reactions",
+  "canRemoveUsersDeleteMessages": "Can manage members and messages",
   "canAccessAllFeaturesAndSettings": "Can access all features and settings",
   "invitePeopleToTheRoom": "Invite people to the room",
   "sendReactions": "Send reactions",
@@ -2539,24 +2544,24 @@
   "removeMembers": "Remove a members",
   "deleteMessagesSentByOthers": "Delete messages sent by others",
   "pinMessageForEveryone": "Pin a message (for everyone)",
-  "startCall": "Start Call",
+  "startCall": "Start call",
   "changeGroupName": "Change group name",
   "changeGroupDescription": "Change group description",
   "changeGroupAvatar": "Change group avatar",
   "changeGroupHistoryVisibility": "Change group history visibility",
   "searchGroupMembers": "Search group members",
-  "permissionErrorChangeRole": "You don’t have the rights to change roles. Please reach out to your admin for help",
+  "permissionErrorChangeRole": "You don’t have permission to change roles. Contact your admin for help.",
   "demoteAdminsModerators": "Demote Admins/Moderators",
-  "deleteMessageConfirmationTitle": "Are you sure you want to delete this message?",
-  "permissionErrorBanUser": "You don’t have the rights to ban users. Please reach out to your admin for help",
+  "deleteMessageConfirmationTitle": "Delete this message?",
+  "permissionErrorBanUser": "You don’t have permission to ban users. Contact your admin for help.",
   "removeMember": "Remove member",
-  "removeMemberSelectionError": "You cannot delete a member with a role equal to or greater than yours.",
+  "removeMemberSelectionError": "You can only remove members with a lower role than yours.",
   "downgrade": "Downgrade",
   "deletedMessage": "Deleted message",
   "unban": "Unban",
-  "permissionErrorUnbanUser": "You don’t have the rights to unban users. Please reach out to your admin for help",
+  "permissionErrorUnbanUser": "You don’t have permission to unban users. Contact your admin for help.",
   "transferOwnership": "Transfer ownership",
-  "confirmTransferOwnership": "Are you sure you want to transfer ownership of this group to {name}?",
+  "confirmTransferOwnership": "Transfer ownership of this group to {name}?",
   "@confirmTransferOwnership": {
     "type": "text",
     "placeholders": {
@@ -2565,10 +2570,10 @@
   },
   "transferOwnershipDescription": "This user will gain full control over the group and you will no longer have total management rights. This action is irreversible.",
   "confirmTransfer": "Confirm Transfer",
-  "unblockUser": "Unblock User",
-  "blockUser": "Block User",
-  "permissionErrorUnblockUser": "You don’t have the rights to unblock user.",
-  "permissionErrorBlockUser": "You don’t have the rights to block user.",
+  "unblockUser": "Unblock user",
+  "blockUser": "Block user",
+  "permissionErrorUnblockUser": "You don’t have permission to unblock this user.",
+  "permissionErrorBlockUser": "You don’t have permission to block this user.",
   "userIsNotAValidMxid": "{mxid} is not a valid Matrix ID",
   "@userIsNotAValidMxid": {
     "type": "text",
@@ -2583,7 +2588,7 @@
       "mxid": {}
     }
   },
-  "blockedUsers": "Blocked Users",
+  "blockedUsers": "Blocked users",
   "unblockUsername": "Unblock {name}",
   "@unblockUsername": {
     "type": "text",
@@ -2624,7 +2629,7 @@
   "couldNotPlayAudioFile": "Could not play audio file",
   "slideToCancel": "Slide to cancel",
   "recordingInProgress": "Recording in progress",
-  "pleaseFinishOrStopTheRecording": "Please finish or stop the recording before performing other actions.",
+  "pleaseFinishOrStopTheRecording": "Finish or cancel the recording first.",
   "audioMessageFailedToSend": "Audio message failed to send.",
   "gotIt": "Got it",
   "save": "Save",
@@ -2634,52 +2639,52 @@
   "createNewContact": "Create new contact",
   "addToContacts": "Add to contacts",
   "invalidUsername": "Invalid username",
-  "audioEncoderNotSupportedMessage": "The audio encoder is not supported on this device. Please try using a different browser or device.",
+  "audioEncoderNotSupportedMessage": "This device can’t record audio in this format. Try another browser or device.",
   "inviteUserErrorMessage": "We couldn’t complete all actions. Please review the group creation and invitations, then try again.",
-  "failedToAddMembers": "{count, plural, =1{1 member couldn't be added to the chat. Please check their settings or try again} other{{count} members couldn't be added to the chat. Please check their settings or try again}}",
+  "failedToAddMembers": "{count, plural, =1{Couldn’t add 1 person to the chat.} other{Couldn’t add {count} people to the chat.}} Try again.",
   "@failedToAddMembers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddBannedUsers": "{count, plural, =1{1 member couldn't be added because they were previously banned} other{{count} members couldn't be added because they were previously banned. Please check their settings or try again}}",
+  "failedToAddBannedUsers": "{count, plural, =1{1 person couldn’t be added because they’re banned.} other{{count} people couldn’t be added because they’re banned.}}",
   "@failedToAddBannedUsers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddMembersMixed": "{total, plural, =1{1 member couldn't be added} other{{total} members couldn't be added}}. {bannedCount, plural, =1{1 was banned} other{{bannedCount} were banned}}, {otherCount, plural, =1{1 failed} other{{otherCount} failed}} due to other reasons. Please check their settings or try again",
+  "failedToAddMembersMixed": "{total, plural, =1{Couldn’t add 1 person.} other{Couldn’t add {total} people.}} {bannedCount} banned, {otherCount} failed for other reasons.",
   "@failedToAddMembersMixed": {
     "type": "text",
     "placeholders": {
       "total": {},
-      "bannedCount": {},
-      "otherCount": {}
+      "bannedCount": {"type": "num"},
+      "otherCount": {"type": "num"}
     }
   },
   "contactsVisibility": "Contacts visibility",
   "whoCanFindMeByMyContacts": "Who can find me by my contacts",
-  "whoCanSeeMyPhoneEmail": "WHO CAN SEE MY PHONE/EMAIL",
+  "whoCanSeeMyPhoneEmail": "Who can see my phone/email",
   "everyOne": "Every one",
   "myContacts": "My contacts",
   "nobody": "Nobody",
-  "chooseWhichDetailsAreVisibleToOtherUsers": "CHOOSE WHICH DETAILS ARE VISIBLE TO OTHER USERS",
+  "chooseWhichDetailsAreVisibleToOtherUsers": "Choose what others can see",
   "youNumberIsVisibleAccordingToTheSettingAbove": "Your number is visible according to the setting above",
   "youEmailIsVisibleAccordingToTheSettingAbove": "Your email is visible according to the setting above",
   "failedToChangeContactsVisibility": "Failed to change contacts visibility",
   "failedToGetContactsVisibility": "Failed to get contacts visibility",
   "unblockUserToSendMessages": "Unblock user to send messages",
   "supportChat": "Support Chat",
-  "supportChatDescription": "I’ve got your back! If you encounter bugs or need any help using Twake Workplace, send a message, I will reply to you swiftly",
-  "inviteFriend": "Invite friend",
+  "supportChatDescription": "Need help with Twake Workplace or found a bug? Send me a message.",
+  "inviteFriend": "Invite a friend",
   "linkCopiedToClipboard": "Link copied to clipboard",
   "cannotCreateChatWithSelf": "You cannot start a conversation with yourself",
   "refreshingLastEvent": "Refreshing last event",
   "cancelledSend": "Send cancelled",
   "yourPersonalQr": "Your personal QR",
-  "personalQrDescription": "Start chatting with your contacts. Send invitation link to Twake",
+  "personalQrDescription": "Send an invitation link to start chatting with your contacts.",
   "shareQrCode": "Share QR code",
   "copyLink": "Copy link",
   "downloadQrCode": "Download QR code",
@@ -2693,10 +2698,10 @@
   },
   "tapToRetry": "Tap to retry",
   "fileNoLongerExists": "File no longer exists",
-  "cannotInviteBannedMember": "This user has been removed by an administrator. Change status in \"Removed users\" to proceed",
+  "cannotInviteBannedMember": "An admin removed this person. Update their status in “Removed users” to continue.",
   "leaveChat": "Leave chat",
-  "leaveChatDescription": "Messaging history will still be available to the other person.",
-  "leaveChatTitle": "Are you sure you want to leave this chat?",
+  "leaveChatDescription": "The other person will still have access to your chat history.",
+  "leaveChatTitle": "Leave this chat?",
   "dataAndStorage": "Data and storage",
   "phoneStorage": "Phone Storage",
   "phoneStorageDescription": "Twake Chat is using {percent} of storage on your phone",
@@ -2707,7 +2712,7 @@
       }
     }
   },
-  "medias": "Medias",
+  "medias": "Media",
   "videos": "Videos",
   "stickersAndEmojis": "Stickers and emojis",
   "clearCacheSize": "Clear cache {size}",
@@ -2720,12 +2725,12 @@
   },
   "available": "Available",
   "clearCacheConfirmTitle": "Clear cache?",
-  "clearCacheConfirmMessage": "This will delete all temporary files stored on your device. This action cannot be undone.",
-  "cacheClearedSuccessfully": "Cache cleared successfully",
+  "clearCacheConfirmMessage": "This will permanently delete all temporary files on this device.",
+  "cacheClearedSuccessfully": "Cache cleared",
   "cacheIsScanning": "Cache is scanning. Please wait...",
   "selectYourServer": "Select your server",
   "welcomeBack": "Welcome back",
-  "matrixIdOrUsername": "Matrix Id or username",
+  "matrixIdOrUsername": "Matrix ID or username",
   "waitingForResponse": "Waiting for response",
   "forwardFailed": "Failed to forward message",
   "forwardedMessage": "Forwarded message",
@@ -2770,7 +2775,7 @@
   },
   "couldNotLaunchUrl": "Could not launch URL",
   "deviceVerificationWaring": "Encrypted messages may be unavailable because some of your devices are out of sync",
-  "deviceVerificationWarningOnSettingsScreen": "Some sessions are unverified. Encrypted messages may not decrypt correctly until all sessions are verified or removed.",
+  "deviceVerificationWarningOnSettingsScreen": "Verify or remove any unverified devices. Until then, you may not be able to read some encrypted messages.",
   "deviceHasNoEncryptionKeys": "This device can't be verified because it has no encryption keys.",
   "verifyThisDevice": "Verify this device",
   "verifyThisDeviceDescription": "Confirm it's you to unlock your encrypted messages.",
@@ -2784,7 +2789,7 @@
   "checkYourOtherDevice": "Check your other device",
   "checkYourOtherDeviceDescription": "Open Twake Chat on one of your other signed-in devices and accept the verification request.",
   "verifyEmojiTitle": "Verify emoji",
-  "verifyEmojiDescription": "Click Match on this device, then confirm the emoji matches on your other device to complete the secure connection.",
+  "verifyEmojiDescription": "Select Match here, then confirm that the same emojis are displayed on your other device.",
   "dontMatch": "Don't match",
   "match": "Match",
   "deviceVerifiedTitle": "Device verified",
@@ -2810,7 +2815,7 @@
   },
   "makeChatPublic": "Make chat public",
   "makeChatPublicDescription": "Users will be able to find this chat in search and join without an invitation",
-  "encryptionUnavailableForPublicChat": "A public chat can't be end-to-end encrypted. Turn off \"Make chat public\" to enable encryption",
+  "encryptionUnavailableForPublicChat": "To turn on encryption, turn off “Make chat public” first.",
   "publicUnavailableForEncryptedChat": "An encrypted chat can't be public. Turn off encryption to make it public",
   "reactionSemanticLabel": "{reaction}, {count, plural, =1{1 reaction} other{{count} reactions}}",
   "@reactionSemanticLabel": {
@@ -2838,10 +2843,10 @@
   "roomAccessInvite": "Invite only",
   "roomAccessKnock": "On request",
   "roomAccessPublic": "Public",
-  "roomAccessHelp": "Public: anyone can join. On request: anyone can ask, and an administrator lets them in with an invitation.",
+  "roomAccessHelp": "Public: groups are open to everyone. On request: people can ask to join, and an admin must approve each request.",
   "roomAccessEncrypted": "An encrypted room can't be public or listed.",
   "roomAccessPublicPage": "The public web page is on: the room stays public and listed.",
-  "roomAccessRestricted": "Members of a space can join. This isn't changed here.",
+  "roomAccessRestricted": "Space members can join. You can’t change that here.",
   "roomAccessListed": "In directory",
   "roomAccessListedHelp": "Anyone can find this room in the public directory.",
   "roomAccessForbidden": "The server refused this change.",
@@ -2861,7 +2866,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noPublicGroupToJoin": "No public group to join.",
+  "noPublicGroupToJoin": "No public groups to join",
   "@noPublicGroupToJoin": {
     "type": "text",
     "placeholders": {}
@@ -3009,7 +3014,7 @@
       }
     }
   },
-  "spaceAddRoom": "Add a room",
+  "spaceAddRoom": "Create in space",
   "@spaceAddRoom": {
     "type": "text",
     "placeholders": {}
@@ -3038,7 +3043,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "folderDeleteText": "The chats in it stay where they are.",
+  "folderDeleteText": "Deleting the folder won’t delete its chats.",
   "@folderDeleteText": {
     "type": "text",
     "placeholders": {}
@@ -3123,7 +3128,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "spaceLeaveSubtitle": "The space and its chats will still remain after you left",
+  "spaceLeaveSubtitle": "The space and its chats will still exist after you leave.",
   "@spaceLeaveSubtitle": {
     "type": "text",
     "placeholders": {}
@@ -3158,7 +3163,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "folderTaken": "A folder has this name already",
+  "folderTaken": "A folder with this name already exists.",
   "@folderTaken": {
     "type": "text",
     "placeholders": {}
@@ -3183,7 +3188,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "folderIncludedHelp": "Chats of these kinds go in by themselves, new ones too.",
+  "folderIncludedHelp": "New and existing chats of these types are added automatically.",
   "@folderIncludedHelp": {
     "type": "text",
     "placeholders": {}
@@ -3509,7 +3514,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "driveShortcutsNotSent": "Shortcuts can't be attached, send a link instead",
+  "driveShortcutsNotSent": "You can’t attach shortcuts. Send a link instead.",
   "@driveShortcutsNotSent": {
     "type": "text",
     "placeholders": {}
@@ -3543,7 +3548,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "callErrorCameraChange": "The camera could not be changed. Try again.",
+  "callErrorCameraChange": "Couldn’t switch cameras. Try again.",
   "@callErrorCameraChange": {
     "type": "text",
     "placeholders": {}
@@ -3597,7 +3602,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "callErrorMembershipFailed": "The call could not be joined. Try again in a moment.",
+  "callErrorMembershipFailed": "Couldn’t join the call. Try again in a moment.",
   "@callErrorMembershipFailed": {
     "type": "text",
     "placeholders": {}
@@ -3607,12 +3612,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "callErrorMediaFailed": "The microphone could not be opened. Check the permissions of the app.",
+  "callErrorMediaFailed": "Allow microphone access in your app settings, then try again.",
   "@callErrorMediaFailed": {
     "type": "text",
     "placeholders": {}
   },
-  "callErrorMicrophoneChange": "The microphone could not be changed. Try again.",
+  "callErrorMicrophoneChange": "Couldn’t switch microphones. Try again.",
   "@callErrorMicrophoneChange": {
     "type": "text",
     "placeholders": {}
@@ -3634,7 +3639,7 @@
       "link": {}
     }
   },
-  "callErrorEncryptionTurnedOn": "Encryption was turned on in this chat. Join again to encrypt the call.",
+  "callErrorEncryptionTurnedOn": "Encryption is now on. Rejoin the call to encrypt it.",
   "@callErrorEncryptionTurnedOn": {
     "type": "text",
     "placeholders": {}
@@ -3653,7 +3658,7 @@
       }
     }
   },
-  "deleteMessagesConfirmationTitle": "{count, plural, other{Are you sure you want to delete these {count} messages?}}",
+  "deleteMessagesConfirmationTitle": "{count, plural, =1{Delete this message?} other{Delete these {count} messages?}}",
   "@deleteMessagesConfirmationTitle": {
     "type": "text",
     "placeholders": {
@@ -3662,7 +3667,7 @@
       }
     }
   },
-  "cannotJoinRoomEveryoneLeft": "This chat can no longer be joined because everyone in it has left. The invitation was removed.",
+  "cannotJoinRoomEveryoneLeft": "Everyone has left this chat, so you can’t join it anymore. The invitation has been removed.",
   "@cannotJoinRoomEveryoneLeft": {
     "type": "text",
     "placeholders": {}
@@ -3790,7 +3795,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "scribeSentOutsideEncryptionTo": "Sent outside the encryption to {host}",
+  "scribeSentOutsideEncryptionTo": "Sent to {host} outside this chat’s end-to-end encryption",
   "@scribeSentOutsideEncryptionTo": {
     "type": "text",
     "placeholders": {
@@ -3839,12 +3844,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "scribeSettingOn": "A draft that a member rewrites with Scribe leaves the end-to-end encryption and goes to the AI of the organisation's workplace, one text at a time.",
+  "scribeSettingOn": "When someone uses Scribe to rewrite a draft, that draft is sent to your organisation’s AI service outside this chat’s end-to-end encryption. Only the selected draft is sent.",
   "@scribeSettingOn": {
     "type": "text",
     "placeholders": {}
   },
-  "scribeSettingOff": "Drafts stay under the end-to-end encryption: Scribe is off here.",
+  "scribeSettingOff": "Scribe is off. Your drafts stay protected by end-to-end encryption.",
   "@scribeSettingOff": {
     "type": "text",
     "placeholders": {}
@@ -3996,7 +4001,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "personalizeSeenStyleQuestion": "What should show under a read message?",
+  "personalizeSeenStyleQuestion": "What should appear below read messages?",
   "@personalizeSeenStyleQuestion": {
     "type": "text",
     "placeholders": {}
@@ -4171,7 +4176,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "activitySavedNotLoaded": "Message not in the history loaded here.",
+  "activitySavedNotLoaded": "This message hasn’t loaded yet.",
   "@activitySavedNotLoaded": {
     "type": "text",
     "placeholders": {}
@@ -4272,7 +4277,7 @@
       }
     }
   },
-  "giveTheGroupAName": "Give the group a name to create it",
+  "giveTheGroupAName": "This field is required.",
   "@giveTheGroupAName": {
     "type": "text",
     "placeholders": {}
@@ -4515,6 +4520,36 @@
     "type": "text",
     "placeholders": {}
   },
+  "analyticsBannerText": "Twake Chat measures how it is used, without the content of your messages nor your name, to improve it. Nothing is sent before you say yes. You can change your mind in Settings > Personalization.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Allow",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "No thanks",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Usage measurement",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Without the content of your messages nor your name.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Your choice could not be saved. Try again.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
   "sessionEndedOnServer": "Your session has ended on the server. Sign in again to continue.",
   "@sessionEndedOnServer": {
     "type": "text",
@@ -4529,6 +4564,112 @@
   },
   "sendWithoutSound": "Send without sound",
   "@sendWithoutSound": {
+  },
+  "scheduleMessage": "Schedule message",
+  "@scheduleMessage": {
+  },
+  "messageScheduled": "Message scheduled",
+  "@messageScheduled": {
+  },
+  "scheduledMessages": "Scheduled messages",
+  "@scheduledMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledEmpty": "No scheduled message",
+  "@scheduledEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledLoadFailed": "Scheduled messages could not be loaded",
+  "@scheduledLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledInEncryptedRoom": "Scheduled before this room was encrypted: these messages would be sent unencrypted. Cancel them.",
+  "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledChangeTime": "Change time",
+  "@scheduledChangeTime": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledSendNow": "Send now",
+  "@scheduledSendNow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledAlreadyGone": "This message was already sent or cancelled.",
+  "@scheduledAlreadyGone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledActionFailed": "The action failed, the message may already be sent.",
+  "@scheduledActionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduleErrorTimeInPast": "Pick a time at least one minute ahead.",
+  "@scheduleErrorTimeInPast": {
+  },
+  "scheduleErrorDateOutOfRange": "Pick a date from today to one year ahead.",
+  "@scheduleErrorDateOutOfRange": {
+  },
+  "scheduleErrorDelayTooLong": "That is too far ahead. Pick an earlier date.",
+  "@scheduleErrorDelayTooLong": {
+  },
+  "scheduleErrorDelayTooLongMax": "That time is too far away: {max} at most",
+  "@scheduleErrorDelayTooLongMax": {
+    "type": "text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursShort": "{count} hr",
+  "@durationHoursShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesShort": "{count} min",
+  "@durationMinutesShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSecondsShort": "{count} sec",
+  "@durationSecondsShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleErrorLimitReached": "You have too many scheduled messages. Cancel one and try again.",
+  "@scheduleErrorLimitReached": {
+  },
+  "scheduleErrorTextTooLong": "This message is too long to schedule.",
+  "@scheduleErrorTextTooLong": {
+  },
+  "scheduleErrorEncrypted": "Messages cannot be scheduled in an encrypted room.",
+  "@scheduleErrorEncrypted": {
+  },
+  "scheduleErrorUnsupported": "Your server does not support scheduled messages.",
+  "@scheduleErrorUnsupported": {
+  },
+  "scheduleErrorGeneric": "The message could not be scheduled. Try again.",
+  "@scheduleErrorGeneric": {
   },
   "deleteGroup": "Delete group",
   "@deleteGroup": {
@@ -4645,6 +4786,40 @@
       "offset": {}
     }
   },
+  "assistantRequestTitle": "{name} asks to bring their assistant into this conversation. Do you agree?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "The assistant would read the messages sent once it is in, to propose actions to {name} alone. It never writes here. If a member refuses, it does not come.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accept",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuse",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Your answer cannot be saved: this conversation does not let members answer yet. Ask an admin of the conversation.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Your answer could not be saved. Try again.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
   "callMinimize": "Minimize the call",
   "@callMinimize": {
     "type": "text",
@@ -4671,6 +4846,50 @@
   },
   "notSentRefusedByServer": "Not sent · refused by the server",
   "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Saved messages",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Couldn't open Saved messages.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} started a call",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "You started a call",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Ongoing",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Call ended",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Join",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Start without ringing",
+  "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
   }

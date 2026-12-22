@@ -10,3 +10,17 @@ class FetchDevicesException extends DeviceSettingsException {
   @override
   String toString() => 'FetchDevicesException: $cause';
 }
+
+class RenameDeviceException extends DeviceSettingsException {
+  const RenameDeviceException(super.cause);
+
+  @override
+  String toString() => 'RenameDeviceException: $cause';
+}
+
+class DeleteDevicesException extends DeviceSettingsException {
+  const DeleteDevicesException(super.cause);
+
+  @override
+  String toString() => 'DeleteDevicesException: $cause';
+}

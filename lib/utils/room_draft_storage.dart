@@ -26,4 +26,14 @@ class RoomDraftStorage {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyOf(roomId, threadRootId));
   }
+
+  Future<void> removeIf(
+    String roomId,
+    bool Function(String draft) matches,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final key = _keyOf(roomId, null);
+    final draft = prefs.getString(key);
+    if (draft != null && matches(draft)) await prefs.remove(key);
+  }
 }

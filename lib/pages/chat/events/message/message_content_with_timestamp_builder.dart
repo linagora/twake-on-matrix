@@ -24,6 +24,7 @@ import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message/album_menu_targets.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
+import 'package:twake_chat/pages/chat/events/message/message_pull_down_menu.dart';
 import 'package:twake_chat/pages/chat/events/message/message_reaction_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/pages/chat/events/message/message_not_sent_reason.dart';
@@ -36,7 +37,6 @@ import 'package:twake_chat/pages/chat/optional_stack.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
-import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:twake_chat/utils/manager/upload_manager/models/retry_upload_result.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -1019,6 +1019,7 @@ class _MessageContentWithTimestampBuilderState
       selectMode: widget.selectMode,
       onRetryTextMessage: widget.onRetryTextMessage,
       inThread: widget.inThread,
+      hasTimeBelow: card != null && timelineText,
     );
     final body = widget.event.isForwarded
         ? Column(
@@ -1336,19 +1337,11 @@ class _MessageContentWithTimestampBuilderState
     );
   }
 
-  Color? _textContextMenuColor(MessageContextMenuAction action) {
-    return action == MessageContextMenuAction.delete
-        ? LinagoraSysColors.material().error
-        : LinagoraRefColors.material().neutral[30];
-  }
-
-  PullDownMenuItemTheme _themeContextMenu(MessageContextMenuAction action) {
-    return PullDownMenuItemTheme(
-      textStyle: context.textTheme.bodyLarge!.copyWith(
-        color: _textContextMenuColor(action),
-      ),
-    );
-  }
+  PullDownMenuItemTheme _themeContextMenu(MessageContextMenuAction action) =>
+      MessagePullDownMenu.itemTheme(
+        context,
+        isDestructive: action == MessageContextMenuAction.delete,
+      );
 
   Widget? _iconContextMenu(Event event, MessageContextMenuAction item) {
     return item.imagePath(event) != null

@@ -1,6 +1,7 @@
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/datasource/activity/activity_mentions_datasource.dart';
 import 'package:twake_chat/utils/activity/activity_event_extension.dart';
+import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
@@ -31,7 +32,11 @@ class ActivityMentionsDatasourceImpl implements ActivityMentionsDatasource {
     );
     final events = <Event>[
       for (final notification in response.notifications)
-        if (client.getRoomById(notification.roomId) case final room?)
+        if (client.getRoomById(notification.roomId) case final room?
+            when !CallEventTypes.isRing(
+              notification.event.type,
+              notification.event.content,
+            ))
           await Event.fromMatrixEvent(
             notification.event,
             room,

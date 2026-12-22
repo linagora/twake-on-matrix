@@ -350,7 +350,9 @@ void main() {
     await openMenu(tester);
 
     expect(
-      find.text('Sent outside the encryption to alice.twake.example'),
+      find.text(
+        'Sent to alice.twake.example outside this chat’s end-to-end encryption',
+      ),
       findsOneWidget,
     );
   });
@@ -377,7 +379,9 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('Sent outside the encryption to alice.twake.example'),
+      find.text(
+        'Sent to alice.twake.example outside this chat’s end-to-end encryption',
+      ),
       findsOneWidget,
     );
   });
@@ -387,5 +391,9 @@ void main() {
     await openMenu(tester);
 
     expect(find.textContaining('Sent outside the encryption'), findsNothing);
+    expect(
+      find.textContaining('outside this chat’s end-to-end encryption'),
+      findsNothing,
+    );
   });
 }

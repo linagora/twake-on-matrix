@@ -4,10 +4,10 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_bod
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body_view_style.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_header.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/profile_status_message.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
@@ -32,6 +32,7 @@ class ProfileInfoBodyView extends StatelessWidget {
             _buildMobileHeader(context)
           else
             _buildWebHeader(context),
+          ProfileStatusMessage(userId: controller.user!.id),
           const SizedBox(height: 16),
           ProfileInfoContactRows(
             user: controller.user!,
@@ -109,7 +110,7 @@ class ProfileInfoBodyView extends StatelessWidget {
             fontSize: ProfileInfoBodyViewStyle.avatarFontSize,
             presence: userId == null
                 ? null
-                : ref.watch(personPresenceProvider(userId)).value?.badge,
+                : ref.watch(personPresenceProvider(userId)).value,
           ),
         );
       },

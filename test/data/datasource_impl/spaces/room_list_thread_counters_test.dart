@@ -7,6 +7,7 @@ import 'package:matrix/src/utils/space_child.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/data/assistant_consent/models/room_assistant_consent_reader.dart';
 import 'package:twake_chat/data/datasource_impl/spaces/room_list_entry_mapper.dart';
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
@@ -151,8 +152,11 @@ Future<void> _notFollowedThread(_Counts thread) async {
   );
 }
 
-RoomListEntry _entryOf(Room room) =>
-    roomListEntriesOf([room], directChats: const {}).single;
+RoomListEntry _entryOf(Room room) => roomListEntriesOf(
+  [room],
+  directChats: const {},
+  assistantConsent: const RoomAssistantConsentReader(),
+).single;
 
 void _entryCountTests() {
   test('a room whose only unread is a followed thread shows its replies', () {
@@ -210,13 +214,21 @@ void _entryCountTests() {
 
 /// Ids the Unread folder shows when the account holds the room only.
 List<String> _unreadFolderIds() => visibleEntries(
-  roomListEntriesOf([_room()], directChats: const {}),
+  roomListEntriesOf(
+    [_room()],
+    directChats: const {},
+    assistantConsent: const RoomAssistantConsentReader(),
+  ),
   view: const RoomListFilter.builtin(BuiltinFolder.unread),
 ).map((entry) => entry.id).toList();
 
 /// The row of the space, folded, holding the room.
 RoomListSpaceRow _foldedSpaceRow() => buildRoomListRows(
-  roomListEntriesOf([_space(), _room()], directChats: const {}),
+  roomListEntriesOf(
+    [_space(), _room()],
+    directChats: const {},
+    assistantConsent: const RoomAssistantConsentReader(),
+  ),
   foldedSpaceIds: {_spaceId},
 ).whereType<RoomListSpaceRow>().single;
 

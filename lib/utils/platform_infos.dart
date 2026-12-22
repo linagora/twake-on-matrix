@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:go_router/go_router.dart';
+import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:matrix/matrix.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../config/app_config.dart';
@@ -22,7 +22,10 @@ abstract class PlatformInfos {
 
   static bool get isIOS => isTestingForIOS || Platform.isIOS;
 
-  static bool get isAndroid => Platform.isAndroid;
+  @visibleForTesting
+  static bool isTestingForAndroid = false;
+
+  static bool get isAndroid => isTestingForAndroid || Platform.isAndroid;
 
   static bool get isCupertinoStyle => isIOS || isMacOS;
 
@@ -76,8 +79,8 @@ abstract class PlatformInfos {
         ),
         OutlinedButton(
           onPressed: () {
-            twakeContext.go('/logs');
             Navigator.of(twakeContext).pop();
+            const LogsRoute().push(twakeContext);
           },
           child: const Text('Logs'),
         ),
