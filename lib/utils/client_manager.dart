@@ -276,6 +276,12 @@ abstract class ClientManager {
     ...AssistantConsentContent.stateTypes,
   };
 
+  static http.Client createHttpClient() => ResponseTimeoutHttpClient(
+    PlatformInfos.isAndroid
+        ? CustomHttpClient.createHTTPClient()
+        : http.Client(),
+  );
+
   static Future<Client> createClient(String clientName) async {
     final database = await MatrixSdkDatabase.init(
       clientName,
@@ -284,11 +290,7 @@ abstract class ClientManager {
     await migrateSyncFilter(database, clientName);
     return TwakeClient(
       clientName,
-      httpClient: ResponseTimeoutHttpClient(
-        PlatformInfos.isAndroid
-            ? CustomHttpClient.createHTTPClient()
-            : http.Client(),
-      ),
+      httpClient: createHttpClient(),
       verificationMethods: {
         KeyVerificationMethod.numbers,
         if (PlatformInfos.isMobile || PlatformInfos.isLinux)
