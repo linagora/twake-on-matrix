@@ -15,6 +15,7 @@ class SaveOwnStatusUseCase {
     required void Function(OwnStatus accepted) onAccepted,
   }) async {
     final next = draft.copyWith(message: _messageOf(previous, draft));
+    final storedPreset = await _repository.readPreset();
     final wasOn = _repository.isDoNotDisturbOn;
     final isRuleChanged = await _applyDoNotDisturb(
       previous.preset,
@@ -36,7 +37,7 @@ class SaveOwnStatusUseCase {
       return await _repository.publish(next);
     } on OwnStatusPublishException {
       await _undo([
-        () => _repository.savePreset(previous.preset),
+        () => _repository.savePreset(storedPreset),
         restoreRule,
       ], OwnStatusPublishException.new);
       rethrow;

@@ -32,7 +32,8 @@ class StatusPresetStore {
     final bool isSaved;
     try {
       final store = await SharedPreferences.getInstance();
-      isSaved = await store.setString(
+      isSaved = await _replace(
+        store,
         '$_keyPrefix${owner.userId}',
         preset.name,
       );
@@ -43,5 +44,31 @@ class StatusPresetStore {
     if (isSaved) return;
     Logs().w('The disk refused the status preset');
     throw const OwnStatusSaveException('refused');
+  }
+
+  Future<bool> _replace(
+    SharedPreferences store,
+    String key,
+    String name,
+  ) async {
+    final kept = store.get(key);
+    var isSaved = false;
+    try {
+      return isSaved = await store.setString(key, name);
+    } finally {
+      if (!isSaved) await _putBack(store, key, kept);
+    }
+  }
+
+  Future<void> _putBack(
+    SharedPreferences store,
+    String key,
+    Object? kept,
+  ) async {
+    try {
+      await (kept is String ? store.setString(key, kept) : store.remove(key));
+    } on Exception catch (e) {
+      Logs().w('Failed to put the status preset back', e);
+    }
   }
 }

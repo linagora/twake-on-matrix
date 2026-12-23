@@ -9,9 +9,7 @@ extension ClientPresenceExtension on Client {
     final preset = userId == null
         ? StatusPreset.available
         : await presets.read(StatusPresetOwner(userId));
-    if (allPushNotificationsMuted) return PresenceType.unavailable;
-    if (preset == StatusPreset.doNotDisturb) return PresenceType.online;
-    return preset.presence.presenceType;
+    return preset.presenceTypeWhen(isMuted: allPushNotificationsMuted);
   }
 
   Future<PresenceType?> syncPresenceFor(
@@ -21,6 +19,14 @@ extension ClientPresenceExtension on Client {
     if (requested == PresenceType.offline) return requested;
     final own = await readOwnPresenceType(presets);
     return own == PresenceType.online ? requested : own;
+  }
+}
+
+extension StatusPresetPresence on StatusPreset {
+  PresenceType presenceTypeWhen({required bool isMuted}) {
+    if (isMuted) return PresenceType.unavailable;
+    if (this == StatusPreset.doNotDisturb) return PresenceType.online;
+    return presence.presenceType;
   }
 }
 

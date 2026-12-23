@@ -17,8 +17,19 @@ List<Object?> suppressRoomMentionActions(PushRuleState state) =>
       ]
     : const [];
 
+extension SyncedPushRules on Client {
+  BasicEvent? get syncedPushRules {
+    final rules = accountData[EventTypes.PushRules];
+    if (rules == null) return null;
+    final echo = RoomLocalEcho._pushRuleEchoes[rules];
+    return echo == null ? rules : echo.copiedFrom;
+  }
+}
+
 /// Shows a change before the server sends it back, as `Room.markUnread` does.
 extension RoomLocalEcho on Room {
+  static final _pushRuleEchoes = Expando<({BasicEvent? copiedFrom})>();
+
   Future<void> echoFavourite(bool favourite) {
     final tags = Map<String, Object?>.from(
       roomAccountData[_tagType]?.content.tryGetMap<String, Object?>('tags') ??
@@ -59,6 +70,7 @@ extension RoomLocalEcho on Room {
   );
 
   Future<void> echoPushRuleState(PushRuleState state) async {
+    final copiedFrom = client.syncedPushRules;
     final rules =
         jsonDecode(
               jsonEncode(
@@ -92,13 +104,10 @@ extension RoomLocalEcho on Room {
     rules['global'] = global
       ..['override'] = override
       ..['room'] = room;
+    final echo = BasicEvent(type: EventTypes.PushRules, content: rules);
+    _pushRuleEchoes[echo] = (copiedFrom: copiedFrom);
     await client.database.transaction(
-      () => client.handleSync(
-        SyncUpdate(
-          nextBatch: '',
-          accountData: [BasicEvent(type: EventTypes.PushRules, content: rules)],
-        ),
-      ),
+      () => client.handleSync(SyncUpdate(nextBatch: '', accountData: [echo])),
     );
   }
 

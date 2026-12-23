@@ -216,6 +216,37 @@ void main() {
     expect(repository.isDoNotDisturbOn, isTrue);
   });
 
+  test('a failed publish puts back the stored preset, not the Do not disturb '
+      'shown over it', () async {
+    repository
+      ..preset = StatusPreset.offline
+      ..isDoNotDisturbOn = true
+      ..isPublishFailing = true;
+
+    await expectSaveFails<OwnStatusPublishException>(
+      doNotDisturb.copyWith(message: 'New'),
+      previous: doNotDisturb,
+    );
+
+    expect(repository.preset, StatusPreset.offline);
+  });
+
+  test('a failed publish turns back on the rule it turned off', () async {
+    repository
+      ..isDoNotDisturbOn = true
+      ..isPublishFailing = true;
+
+    await expectSaveFails<OwnStatusPublishException>(
+      available,
+      previous: doNotDisturb,
+    );
+
+    expect(repository.calls.where((call) => call.startsWith('rule')), [
+      'rule false',
+      'rule true',
+    ]);
+  });
+
   test('a failed publish still puts the rule back when the preset cannot be '
       'put back, and reports what the undo hit', () async {
     repository

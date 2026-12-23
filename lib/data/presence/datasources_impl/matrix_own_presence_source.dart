@@ -12,9 +12,12 @@ import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 
 enum _PublishedField { on, off, unsupported, unknown }
+
+typedef _WrittenRule = ({String? userId, bool isOn, BasicEvent? rulesBefore});
 
 class MatrixOwnPresenceSource
     implements DoNotDisturbPublishSource, OwnStatusDatasource {
@@ -32,6 +35,7 @@ class MatrixOwnPresenceSource
   final Random _random;
   final StatusPresetStore _presets;
   var _owesPresence = false;
+  _WrittenRule? _writtenRule;
 
   @override
   Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
@@ -47,7 +51,16 @@ class MatrixOwnPresenceSource
   Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);
 
   @override
-  bool get isDoNotDisturbOn => _client.allPushNotificationsMuted;
+  bool get isDoNotDisturbOn =>
+      _unsyncedRule?.isOn ?? _client.allPushNotificationsMuted;
+
+  _WrittenRule? get _unsyncedRule {
+    final written = _writtenRule;
+    if (written == null || written.userId != _client.userID) return null;
+    return identical(written.rulesBefore, _client.syncedPushRules)
+        ? written
+        : null;
+  }
 
   @override
   Stream<bool> watchDoNotDisturb() => StreamGroup.merge([
@@ -90,8 +103,14 @@ class MatrixOwnPresenceSource
 
   @override
   Future<void> setDoNotDisturb(bool isOn) => _serialize(() async {
+    final written = (
+      userId: _client.userID,
+      isOn: isOn,
+      rulesBefore: _client.syncedPushRules,
+    );
     try {
       await _client.setMuteAllPushNotifications(isOn).timeout(_requestTimeout);
+      _writtenRule = written;
     } on Exception catch (e) {
       Logs().w('Failed to change the Do not disturb rule', e);
       throw DoNotDisturbRuleException(e);
@@ -116,7 +135,7 @@ class MatrixOwnPresenceSource
         await _client
             .setPresence(
               userId,
-              status.preset.presence.presenceType,
+              status.preset.presenceTypeWhen(isMuted: isDoNotDisturbOn),
               statusMsg: status.message ?? '',
             )
             .timeout(_requestTimeout);

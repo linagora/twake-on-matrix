@@ -7,7 +7,8 @@ import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
 
 class _FailingDisk extends InMemorySharedPreferencesStore {
-  _FailingDisk(this.write) : super.empty();
+  _FailingDisk(this.write, {Map<String, Object> kept = const {}})
+    : super.withData(kept);
 
   final Future<bool> Function() write;
 
@@ -80,6 +81,24 @@ void main() {
           throwsA(isA<OwnStatusSaveException>()),
         );
       });
+
+      for (final kept in [StatusPreset.onHoliday, null]) {
+        test('$name leaves ${kept?.name ?? 'nothing'} saved before', () async {
+          SharedPreferences.resetStatic();
+          SharedPreferencesStorePlatform.instance = _FailingDisk(
+            write,
+            kept: {if (kept != null) 'flutter.$aliceKey': kept.name},
+          );
+          addTearDown(SharedPreferences.resetStatic);
+
+          await expectLater(
+            store.save(alice, StatusPreset.offline),
+            throwsA(isA<OwnStatusSaveException>()),
+          );
+
+          expect(await store.read(alice), kept ?? StatusPreset.available);
+        });
+      }
     }
   });
 }

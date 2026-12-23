@@ -8,12 +8,18 @@ import 'package:matrix/matrix.dart';
 // ignore: implementation_imports
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.dart';
 import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
+import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
+
+class _InstantDatabase extends Fake implements DatabaseApi {
+  @override
+  Future<void> transaction(Future<void> Function() action) => action();
+}
 
 class _FakeClient extends Fake implements Client {
   Object? field;
@@ -38,6 +44,20 @@ class _FakeClient extends Fake implements Client {
   @override
   final CachedStreamController<BasicEvent> onAccountData =
       CachedStreamController();
+
+  @override
+  final Map<String, BasicEvent> accountData = {};
+
+  @override
+  final DatabaseApi database = _InstantDatabase();
+
+  @override
+  Future<void> handleSync(SyncUpdate sync, {Direction? direction}) async {
+    for (final event in sync.accountData ?? <BasicEvent>[]) {
+      accountData[event.type] = event;
+      onAccountData.add(event);
+    }
+  }
 
   bool isMuted = false;
   void Function()? onMuteRead;
@@ -188,9 +208,11 @@ const _justBefore = Duration(milliseconds: 1);
 const _deadline = Duration(seconds: 35);
 const _field = 'app.twake.chat.do_not_disturb';
 
-void _changePushRules(_FakeClient client) => client.onAccountData.add(
-  BasicEvent(type: EventTypes.PushRules, content: {}),
-);
+void _changePushRules(_FakeClient client) {
+  final event = BasicEvent(type: EventTypes.PushRules, content: {});
+  client.accountData[event.type] = event;
+  client.onAccountData.add(event);
+}
 
 OwnStatus _status(StatusPreset preset, String? message) =>
     OwnStatus(preset: preset, message: message);
@@ -913,6 +935,8 @@ void main() {
       (StatusPreset.offline, 'offline'),
     ]) {
       test('writes ${preset.name} as $presence', () async {
+        client.isMuted = preset == StatusPreset.doNotDisturb;
+
         await datasource.publishStatus(_status(preset, 'Focus'));
 
         expect(client.writes, ['presence $_me $presence Focus']);
@@ -1044,6 +1068,52 @@ void main() {
       });
     });
 
+    for (final preset in [StatusPreset.available, StatusPreset.offline]) {
+      test('writes ${preset.name} as unavailable once Do not disturb turns on '
+          'during a rate limit', () {
+        fakeAsync((async) {
+          client.presenceWriteErrors.add(_rateLimit(5000));
+          datasource.publishStatus(_status(preset, 'Focus'));
+          async.flushMicrotasks();
+          client.isMuted = true;
+
+          async.elapse(const Duration(seconds: 6));
+
+          expect(client.writes, ['presence $_me unavailable Focus']);
+        });
+      });
+    }
+
+    test('writes Do not disturb as online once another client turned it '
+        'off', () async {
+      await datasource.publishStatus(
+        _status(StatusPreset.doNotDisturb, 'Focus'),
+      );
+
+      expect(client.writes, ['presence $_me online Focus']);
+    });
+
+    test('writes unavailable once Do not disturb is written on, before the '
+        'rule syncs', () async {
+      await datasource.setDoNotDisturb(true);
+      client.writes.clear();
+
+      await datasource.publishStatus(_status(StatusPreset.offline, 'Focus'));
+
+      expect(client.writes, ['presence $_me unavailable Focus']);
+    });
+
+    test('writes the preset once Do not disturb is written off, before the '
+        'rule syncs', () async {
+      client.isMuted = true;
+      await datasource.setDoNotDisturb(false);
+      client.writes.clear();
+
+      await datasource.publishStatus(_status(StatusPreset.available, 'Focus'));
+
+      expect(client.writes, ['presence $_me online Focus']);
+    });
+
     test('a newer status replaces the one waiting for a rate limit', () {
       fakeAsync((async) {
         final older = publishBehindRateLimit(async);
@@ -1156,6 +1226,66 @@ void main() {
         datasource.setDoNotDisturb(true),
         throwsA(isA<DoNotDisturbRuleException>()),
       );
+    });
+
+    test('the written rule counts until the push rules sync', () async {
+      await datasource.setDoNotDisturb(true);
+      expect(datasource.isDoNotDisturbOn, isTrue);
+
+      _changePushRules(client);
+
+      expect(datasource.isDoNotDisturbOn, isFalse);
+    });
+
+    test('the written rule counts while a room rule shows before its '
+        'sync', () async {
+      _changePushRules(client);
+      await datasource.setDoNotDisturb(true);
+
+      await Room(
+        id: '!room:server',
+        client: client,
+      ).echoPushRuleState(PushRuleState.dontNotify);
+
+      expect(datasource.isDoNotDisturbOn, isTrue);
+    });
+
+    test('the latest written rule counts', () async {
+      await datasource.setDoNotDisturb(true);
+      await datasource.setDoNotDisturb(false);
+
+      expect(datasource.isDoNotDisturbOn, isFalse);
+    });
+
+    test('a rule synced before its write is answered counts', () async {
+      client.ruleGate = Completer<void>();
+      final writing = datasource.setDoNotDisturb(true);
+      await pumpEventQueue();
+      _changePushRules(client);
+      client.ruleGate!.complete();
+      await writing;
+
+      expect(datasource.isDoNotDisturbOn, isFalse);
+    });
+
+    test('a refused rule keeps the one written before', () async {
+      await datasource.setDoNotDisturb(true);
+      client.ruleError = _matrixError('M_FORBIDDEN');
+
+      await expectLater(
+        datasource.setDoNotDisturb(false),
+        throwsA(isA<DoNotDisturbRuleException>()),
+      );
+
+      expect(datasource.isDoNotDisturbOn, isTrue);
+    });
+
+    test('a written rule does not count for the next user', () async {
+      await datasource.setDoNotDisturb(true);
+
+      client.userId = '@next:server';
+
+      expect(datasource.isDoNotDisturbOn, isFalse);
     });
   });
 
