@@ -3,6 +3,7 @@ import 'package:twake_chat/domain/drive/entities/drive_move_request.dart';
 import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_folder_picker_failed.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_drive_picker/core.dart' show WorkplaceIntent;
 import 'package:twake_drive_picker/ui.dart';
 
@@ -45,11 +46,12 @@ class DriveMovePage extends StatelessWidget {
     final l10n = L10n.of(context)!;
     final intent = request.intent;
     return Scaffold(
-      appBar: AppBar(
+      appBar: TwakeAppBar(
+        title: l10n.organizeInDrive,
+        context: context,
         leading: CloseButton(
           onPressed: () => _close(context, const DriveOrganizeCancelled()),
         ),
-        title: Text(l10n.organizeInDrive),
       ),
       body: SafeArea(
         top: false,

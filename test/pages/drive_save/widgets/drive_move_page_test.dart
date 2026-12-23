@@ -16,6 +16,8 @@ import 'package:twake_chat/pages/drive_save/drive_organize_controller.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_organize_state.dart';
 import 'package:twake_chat/pages/drive_save/widgets/drive_move_page.dart';
 import 'package:twake_chat/pages/drive_save/widgets/drive_save_notices.dart';
+import 'package:twake_chat/utils/twake_snackbar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 import 'package:twake_drive_picker/ui.dart'
     show DriveMoveUnknown, DriveMoveView;
@@ -336,6 +338,18 @@ void main() {
     await expectSilentlyClosed(tester);
   });
 
+  testWidgets('the picker has the header of every page, with a close '
+      'button', (tester) async {
+    await openPicker(tester);
+
+    final header = find.byType(TwakeAppBar);
+    expect(tester.widget<TwakeAppBar>(header).title, 'Organize');
+    expect(
+      find.descendant(of: header, matching: find.byType(CloseButton)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the close button closes the picker without a message', (
     tester,
   ) async {
@@ -534,6 +548,26 @@ void main() {
       await tester.tap(find.byKey(TwakeToast.closeKey));
       await settle(tester);
       await expectHeldReportShown(tester);
+    });
+
+    testWidgets('is told after another toast that took the place of the '
+        'failure toast before it was seen', (tester) async {
+      final intent = await organizeWhilePreparing(tester);
+      drive.intents.onCreate = () async =>
+          moveIntent(drive.intents.actions.length);
+      await saveReportWhileOrganizing(tester);
+
+      intent.completeError(const DriveIntentFailed());
+      await tester.pump();
+      expect(find.text(_opening), findsOneWidget);
+      TwakeSnackBar.show(tester.element(chat), 'Link copied');
+      await settle(tester);
+      expect(find.text('Link copied'), findsOneWidget);
+      expect(find.text('Saved to Drive'), findsNothing);
+
+      await tester.pump(_popupLimit);
+      await settle(tester);
+      expect(find.text('Saved to Drive'), findsOneWidget);
     });
 
     testWidgets('stays held through a Retry until that Organize ends', (

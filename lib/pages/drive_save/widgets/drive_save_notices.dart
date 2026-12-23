@@ -162,7 +162,7 @@ class _DriveSaveNoticesState extends ConsumerState<DriveSaveNotices> {
     );
     if (toast == null) return _releaseHeldBatch();
     unawaited(
-      toast.closed.then((_) {
+      TwakeSnackBar.whenNoneLeft().then((_) {
         if (!mounted || !identical(_organizeToast, toast)) return;
         _organizeToast = null;
         _releaseHeldBatch();
