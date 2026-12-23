@@ -5,7 +5,6 @@ import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 
 part 'active_homeserver_summary_provider.g.dart';
 
-// The summary may be another server's while an account is being added.
 @Riverpod(keepAlive: true)
 HomeserverSummary? activeHomeserverSummary(Ref ref) {
   final summary = ref.watch(loginHomeserverSummaryProvider);

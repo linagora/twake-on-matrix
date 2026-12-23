@@ -1445,7 +1445,7 @@ that choice:
   hides it, the header of the direct chat shows no second line. It said
   "Offline" before, which the app did not know.
 
-## D67. A link to a Twake Tasks task shows a card under its message (proposed by Johann, 2026-12-21; follows Twake Space Chat D923 and D932)
+## D69. A link to a Twake Tasks task shows a card under its message (proposed by Johann, 2026-12-21; follows Twake Space Chat D923 and D932)
 
 - A message with a link `<Tasks>/boards/<board>?task=<key>` shows, under it, a
   read-only card: key, title, section, « Completed » when done, assignees, due
