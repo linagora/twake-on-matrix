@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:twake_chat/domain/direct_chat/exceptions/find_direct_chat_exception.dart';
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
@@ -12,6 +14,9 @@ import 'package:twake_chat/domain/model/room/room_extension.dart';
 /// parameters. Keep it aligned with the SDK's `startDirectChat` where possible.
 class DirectChatDatasourceImpl implements DirectChatDatasource {
   const DirectChatDatasourceImpl(this._client, {this.onForgotten});
+
+  static const _creationIdKey = 'app.twake.chat.creation_id';
+  static final _random = Random.secure();
 
   final Client? _client;
   final Future<void> Function(Client client, String roomId)? onForgotten;
@@ -45,6 +50,7 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   /// is rethrown as is: an Exception is wrapped by the caller, an Error (G4)
   /// is not.
   Future<String> _createNewDirectChat(Client client, String contactMxId) async {
+    final creationId = _newCreationId();
     String? roomId;
     try {
       // The invite is part of the createRoom payload so the server sees an
@@ -55,6 +61,7 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
         invite: [contactMxId],
         isDirect: true,
         preset: CreateRoomPreset.trustedPrivateChat,
+        creationContent: {_creationIdKey: creationId},
       );
       await _awaitRoomInSync(client, roomId);
       // Both sides must recognise the room as a DM:
@@ -62,9 +69,32 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
       await Room(id: roomId, client: client).addToDirectChat(contactMxId);
       return roomId;
     } catch (_) {
+      roomId ??= await _findCreatedRoom(client, creationId);
       if (roomId != null) await _cleanUp(client, roomId);
       rethrow;
     }
+  }
+
+  static String _newCreationId() =>
+      List.generate(16, (_) => _random.nextInt(36).toRadixString(36)).join();
+
+  Future<String?> _findCreatedRoom(Client client, String creationId) async {
+    try {
+      for (final roomId in await client.getJoinedRooms()) {
+        final room = client.getRoomById(roomId);
+        final creation = room == null
+            ? await client.getRoomStateWithKey(
+                roomId,
+                EventTypes.RoomCreate,
+                '',
+              )
+            : room.getState(EventTypes.RoomCreate)?.content;
+        if (creation?[_creationIdKey] == creationId) return roomId;
+      }
+    } on Exception catch (e) {
+      Logs().w('DirectChatDatasourceImpl: created room lookup failed', e);
+    }
+    return null;
   }
 
   Future<void> _awaitRoomInSync(Client client, String roomId) async {

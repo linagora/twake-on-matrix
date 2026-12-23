@@ -23,6 +23,7 @@ class _FakeRoom extends Fake implements Room {
     this.abandoned = false,
     this.joinedAfterJoin = true,
     this.joinedCount = 2,
+    this.creation = const {},
   });
 
   @override
@@ -33,7 +34,19 @@ class _FakeRoom extends Fake implements Room {
   final bool abandoned;
   final bool joinedAfterJoin;
   final int joinedCount;
+  final Map<String, Object?> creation;
   bool joinCalled = false;
+
+  @override
+  StrippedStateEvent? getState(String typeKey, [String stateKey = '']) =>
+      typeKey == EventTypes.RoomCreate
+      ? StrippedStateEvent(
+          type: typeKey,
+          content: creation,
+          senderId: '@me:server',
+          stateKey: stateKey,
+        )
+      : null;
 
   @override
   bool get isAbandonedDMRoom => abandoned;
@@ -65,6 +78,25 @@ class _FakeClient extends Fake implements Client {
   final ignored = <String>[];
   final accountDataWrites = <({String type, Map<String, Object?> content})>[];
   Map<String, Object?>? createdWith;
+  void Function(Map<String, Object?> creation)? onCreateRoom;
+  Object? joinedRoomsError;
+  final serverRooms = <String, Map<String, Object?>>{};
+  final leftRooms = <String>[];
+
+  @override
+  Future<List<String>> getJoinedRooms() async {
+    final error = joinedRoomsError;
+    if (error != null) throw error;
+    return [...knownRooms.keys, ...serverRooms.keys];
+  }
+
+  @override
+  Future<Map<String, Object?>> getRoomStateWithKey(
+    String roomId,
+    String eventType,
+    String stateKey, {
+    Format? format,
+  }) async => serverRooms[roomId]!;
 
   @override
   String? get userID => '@me:server';
@@ -129,6 +161,7 @@ class _FakeClient extends Fake implements Client {
       'preset': preset,
       'initialState': initialState,
     };
+    onCreateRoom?.call(creationContent ?? const {});
     final error = createError;
     if (error != null) throw error;
     if (registerCreatedRoom) {
@@ -181,8 +214,10 @@ class _FakeClient extends Fake implements Client {
   }
 
   @override
-  Future<void> leaveRoom(String roomId, {String? reason}) async =>
-      calls.add('leaveRoom');
+  Future<void> leaveRoom(String roomId, {String? reason}) async {
+    calls.add('leaveRoom');
+    leftRooms.add(roomId);
+  }
 
   @override
   Future<void> forgetRoom(String roomId) async => calls.add('forgetRoom');
@@ -268,6 +303,95 @@ void main() {
 
     await expectLater(create(), throwsStateError);
     expect(client.calls, isNot(contains('leaveRoom')));
+  });
+
+  group('when the server creates the room but answers with an error', () {
+    final unreachable = MatrixException.fromJson({
+      'errcode': 'M_UNKNOWN',
+      'error': "Can't connect to server nowhere.test",
+    });
+
+    setUp(() => client.createError = unreachable);
+
+    Future<void> expectFails() => expectLater(
+      create(),
+      throwsA(
+        isA<CreateDirectChatFailedException>().having(
+          (e) => e.cause,
+          'cause',
+          unreachable,
+        ),
+      ),
+    );
+
+    void addSynced(String id, Map<String, Object?> creation) =>
+        client.knownRooms[id] = _FakeRoom(id: id, creation: creation);
+
+    test('leaves the room that was already synced', () async {
+      client.onCreateRoom = (creation) => addSynced('!leftover', creation);
+
+      await expectFails();
+
+      expect(client.leftRooms, ['!leftover']);
+      expect(client.calls.last, 'forgetRoom');
+    });
+
+    test('leaves the room that was not synced yet', () async {
+      client.onCreateRoom = (creation) =>
+          client.serverRooms['!leftover'] = creation;
+
+      await expectFails();
+
+      expect(client.leftRooms, ['!leftover']);
+    });
+
+    test('keeps the rooms that arrive at the same moment', () async {
+      client.onCreateRoom = (creation) {
+        addSynced('!plain', {});
+        addSynced('!synced', {
+          for (final key in creation.keys) key: 'another attempt',
+        });
+        client.serverRooms['!unsynced'] = {
+          for (final key in creation.keys) key: 'another device',
+        };
+        client.serverRooms['!leftover'] = creation;
+      };
+
+      await expectFails();
+
+      expect(client.leftRooms, ['!leftover']);
+    });
+
+    test('leaves nothing when no room was created', () async {
+      addSynced('!plain', {});
+      client.serverRooms['!unsynced'] = {};
+
+      await expectFails();
+
+      expect(client.leftRooms, isEmpty);
+    });
+
+    test('each attempt leaves only its own room', () async {
+      final ids = ['!first', '!second'].iterator;
+      client.onCreateRoom = (creation) {
+        ids.moveNext();
+        addSynced(ids.current, creation);
+      };
+
+      await expectFails();
+      expect(client.leftRooms, ['!first']);
+      await expectFails();
+
+      expect(client.leftRooms, ['!first', '!second']);
+    });
+
+    test('keeps the first error when the rooms cannot be listed', () async {
+      client.joinedRoomsError = const SocketException('offline');
+
+      await expectFails();
+
+      expect(client.leftRooms, isEmpty);
+    });
   });
 
   test(
