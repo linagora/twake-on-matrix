@@ -238,6 +238,8 @@ class _LogoutFlow {
   /// dialog with Settings before the logout settles.
   final uncaught = <Object>[];
 
+  late void Function() switchAccount;
+
   Future<void> logOut({
     String? loginType,
     String? authUrl,
@@ -284,6 +286,10 @@ class _LogoutFlow {
       active = null;
       container.invalidate(activeMatrixClientProvider);
     });
+    switchAccount = () {
+      active = _FakeClient();
+      container.invalidate(activeMatrixClientProvider);
+    };
     final router = GoRouter(
       navigatorKey: TwakeApp.routerKey,
       observers: [if (dropActiveClientBeforeDialog) dropOnLoading],
@@ -655,6 +661,23 @@ void main() {
       await choose(tester, find.text(l10n.signOutAnyway));
 
       expect(find.text('welcome'), findsOneWidget);
+    });
+
+    testWidgets('Sign out anyway leaves another account signed in', (
+      tester,
+    ) async {
+      final flow = _LogoutFlow(tester);
+      await flow.logOut(keyBackup: FakeKeyBackup(waiting: 1, accepts: false));
+
+      flow.switchAccount();
+      await choose(
+        tester,
+        find.text(lookupL10n(const Locale('en')).signOutAnyway),
+      );
+
+      expect(flow.failures, isEmpty);
+      expect(find.byType(Settings), findsOneWidget);
+      expect(find.text('welcome'), findsNothing);
     });
 
     testWidgets('Retry signs out once the keys are saved', (tester) async {

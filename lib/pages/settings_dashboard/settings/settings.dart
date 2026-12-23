@@ -84,6 +84,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
       settingEnum == optionsSelectNotifier.value;
 
   void logoutAction() async {
+    final client = ref.read(activeMatrixClientProvider);
     final twakeContext = TwakeApp.routerKey.currentContext;
     if (twakeContext == null) {
       Logs().e('SettingsController()::logoutAction - Twake context is null');
@@ -101,6 +102,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
 
     if (!await _backUpRoomKeys() || !mounted) return;
+    if (ref.read(activeMatrixClientProvider) != client) return;
 
     if (PlatformInfos.isMobile) {
       await _logoutActionsOnMobile();
@@ -124,6 +126,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
         },
       );
       if (backup.result == true) return true;
+      if (!mounted) return false;
       final context = TwakeApp.routerKey.currentContext;
       if (context == null || !context.mounted) return false;
       switch (await showKeyBackupFailedDialog(context)) {
