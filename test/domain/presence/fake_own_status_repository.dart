@@ -84,15 +84,19 @@ class FakeOwnStatusRepository implements OwnStatusRepository {
     calls.add('publish ${status.preset.name} ${status.message}');
     await publishGate?.future;
     if (isHoldingCalls) await _hold(isRead: false);
-    if (isPublishFailing || refusedMessages.contains(status.message)) {
-      throw const OwnStatusPublishException('offline');
-    }
-    if (unexpectedPublishFailure case final failure?) throw failure;
+    _refusePublish(status);
     if (droppedMessages.contains(status.message)) {
       return const OwnStatusPublishResult.dropped();
     }
     if (publishResult is OwnStatusSent) message = status.message;
     return publishResult;
+  }
+
+  void _refusePublish(OwnStatus status) {
+    if (isPublishFailing || refusedMessages.contains(status.message)) {
+      throw const OwnStatusPublishException('offline');
+    }
+    if (unexpectedPublishFailure case final failure?) throw failure;
   }
 
   Future<void> _hold({required bool isRead}) {
