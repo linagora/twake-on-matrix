@@ -111,6 +111,13 @@ void main() {
 
       expect(find.text('Offline'), findsOneWidget);
     });
+
+    testWidgets('does not say offline for a hidden presence', (tester) async {
+      await pumpStatus(tester, Stream.value(null));
+
+      expect(find.text('Offline'), findsNothing);
+      expect(find.text('Loading status...'), findsNothing);
+    });
   });
 
   group('ChatAppBarPresenceBadge', () {

@@ -377,35 +377,6 @@ class MatrixState extends ConsumerState<Matrix>
 
   File? wallpaper;
 
-  void _initWithStore() async {
-    final client = clientOrNull;
-    if (client == null) return;
-    try {
-      if (client.isLogged()) {
-        // TODO: Figure out how this works in multi account
-        final statusMsg = await store.getItem(SettingKeys.ownStatusMessage);
-        if (statusMsg != null && statusMsg.isNotEmpty && mounted) {
-          Logs().v('Send cached status message: "$statusMsg"');
-          final statusSource = ref.listenManual(
-            statusMessagePublishSourceProvider(client),
-            (_, _) {},
-          );
-          try {
-            await statusSource.read().publishStatusMessage(statusMsg);
-          } finally {
-            statusSource.close();
-          }
-        }
-      }
-    } catch (e, s) {
-      // The login state stream has a handler for errors (`LoginStateWatcher`);
-      // the failure goes to Sentry here instead of escaping as an uncaught
-      // async error from this `async` void method.
-      client.onLoginStateChanged.addError(e, s);
-      await Sentry.captureException(e, stackTrace: s);
-    }
-  }
-
   /// Owned by the keep-alive providers in `account_services_providers.dart`.
   /// Those providers free them; this state only cancels its subscriptions.
   late final ClientSubscriptions _subscriptions;
@@ -1256,8 +1227,6 @@ class MatrixState extends ConsumerState<Matrix>
     }
 
     unawaited(_deleteExpiredCachedFiles());
-
-    _initWithStore();
 
     for (final c in accountClients) {
       Logs().d('MatrixState::initMatrix: ${c.clientName} calling registerSubs');

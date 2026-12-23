@@ -20,14 +20,8 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-// ignore: depend_on_referenced_packages
-import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
-// ignore: depend_on_referenced_packages
-import 'package:shared_preferences_platform_interface/types.dart';
-import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.provider.dart';
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
-import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/data/cached_files/repositories/cached_files_repository.provider.dart';
 import 'package:twake_chat/domain/cached_files/repositories/cached_files_repository.dart';
 import 'package:twake_chat/app_state/failure.dart';
@@ -357,7 +351,7 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   final Map<String, String> languages;
 
   @override
-  Future<UserInfo> getUserInfo(String userId) async =>
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async =>
       UserInfo(language: languages[Uri.decodeComponent(userId)]);
 }
 
@@ -388,36 +382,6 @@ class _ToMOnlyEffects implements AccountSwitchEffects {
   @override
   Future<void> setUpToM(Client client, SwitchToken token) =>
       matrix.setUpToM(client, token);
-
-  @override
-  void createVoipPlugin() {}
-
-  @override
-  Future<void> persistActiveAccount(Client client, SwitchToken token) async {}
-
-  @override
-  Future<void> loadUserInfo(Client client, SwitchToken token) async {}
-
-  @override
-  Future<void> loadHomeserverInfo(Client client, SwitchToken token) async {}
-
-  @override
-  void refreshContacts(Client client) {}
-
-  @override
-  void createSupportChat(Client client) {}
-
-  @override
-  void configureSentryUser(Client client) {}
-}
-
-class _NoEffects implements AccountSwitchEffects {
-  @override
-  Future<void> loadCachedHomeserverInfo(Client client, SwitchToken token) =>
-      SynchronousFuture(null);
-
-  @override
-  Future<void> setUpToM(Client client, SwitchToken token) async {}
 
   @override
   void createVoipPlugin() {}
@@ -854,13 +818,11 @@ class _RecordingCachedFiles implements CachedFilesRepository {
 
 class _RecordingOwnPresence {
   final published = <String>[];
-  final statuses = <String>[];
 
   _OwnPresenceOf of(Client client) => _OwnPresenceOf(this, client);
 }
 
-class _OwnPresenceOf
-    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
+class _OwnPresenceOf implements DoNotDisturbPublishSource {
   _OwnPresenceOf(this._recorder, this._client);
 
   final _RecordingOwnPresence _recorder;
@@ -877,24 +839,6 @@ class _OwnPresenceOf
   @override
   Future<void> publishDoNotDisturb() async =>
       _recorder.published.add(_client.clientName);
-
-  @override
-  Future<void> publishStatusMessage(String statusMessage) async =>
-      _recorder.statuses.add('${_client.clientName} $statusMessage');
-}
-
-class _HeldPreferences extends InMemorySharedPreferencesStore {
-  _HeldPreferences(this.gate, Map<String, Object> data) : super.withData(data);
-
-  final Completer<void> gate;
-
-  @override
-  Future<Map<String, Object>> getAllWithParameters(
-    GetAllParameters parameters,
-  ) async {
-    await gate.future;
-    return super.getAllWithParameters(parameters);
-  }
 }
 
 /// Mounts `Matrix` over a container that `main` would have built: the boot
@@ -945,9 +889,6 @@ class _Harness {
              cachedFiles ?? _RecordingCachedFiles(),
            ),
            doNotDisturbPublishSourceProvider.overrideWith(
-             (ref, client) => ownPresence.of(client),
-           ),
-           statusMessagePublishSourceProvider.overrideWith(
              (ref, client) => ownPresence.of(client),
            ),
            ...overrides,
@@ -1566,71 +1507,6 @@ void main() {
     });
 
     expect(harness.ownPresence.published, unorderedEquals(['a', 'b', 'b']));
-  });
-
-  testWidgets('the cached status at launch goes to the account active when '
-      'the launch read it, not to the one switched to', (tester) async {
-    final gate = Completer<void>();
-    SharedPreferences.resetStatic();
-    SharedPreferencesStorePlatform.instance = _HeldPreferences(gate, {
-      'flutter.${SettingKeys.ownStatusMessage}': 'Focus',
-    });
-    final first = _BootClient('a', userID: '@a:s');
-    final second = _BootClient('b', userID: '@b:s');
-    final harness = _Harness(
-      tester,
-      [first, second],
-      overrides: [
-        phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
-      ],
-    );
-
-    await harness.run(() async {
-      await harness.switchingWith((_) => _NoEffects());
-      expect(harness.container.read(activeMatrixClientProvider), first);
-      await tester.runAsync(
-        () => harness.container
-            .read(accountsProvider.notifier)
-            .switchTo(const AccountId('b')),
-      );
-      expect(harness.container.read(activeMatrixClientProvider), second);
-
-      gate.complete();
-      await harness.settle();
-      await harness.settle();
-    });
-
-    expect(harness.ownPresence.statuses, ['a Focus']);
-  });
-
-  testWidgets('a Matrix disposed while the launch reads the cached status '
-      'sends nothing and reports nothing', (tester) async {
-    final gate = Completer<void>();
-    SharedPreferences.resetStatic();
-    SharedPreferencesStorePlatform.instance = _HeldPreferences(gate, {
-      'flutter.${SettingKeys.ownStatusMessage}': 'Focus',
-    });
-    final client = _BootClient('a', userID: '@a:s');
-    final harness = _Harness(tester, [client]);
-    final loginStateErrors = <Object>[];
-
-    await harness.run(() async {
-      await harness.mount();
-      await harness.settle();
-      final errors = client.onLoginStateChanged.stream.listen(
-        null,
-        onError: (Object error) => loginStateErrors.add(error),
-      );
-      addTearDown(errors.cancel);
-      await harness.unmount();
-
-      gate.complete();
-      await harness.settle();
-      await harness.settle();
-    });
-
-    expect(harness.ownPresence.statuses, isEmpty);
-    expect(loginStateErrors, isEmpty);
   });
 
   testWidgets('the launch starts the cache sweep once', (tester) async {

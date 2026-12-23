@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -115,29 +113,10 @@ class RoomMembersRobot extends CoreRobot {
     required String to,
   }) async {
     await expectRoleOnPage(page, matrixId, from);
-    await _hideKeyboard();
     await _row(page, matrixId).$(from).tap();
     final choice = $(BottomSheet).$(to);
     await $.waitUntilVisible(choice);
     await choice.tap();
-  }
-
-  /// The search field of Exceptions takes the focus on open: the sheet would
-  /// otherwise open while the keyboard closes. The keyboard may not have
-  /// started to show yet, so the inset must stay at 0 for a while.
-  Future<void> _hideKeyboard() async {
-    final end = DateTime.now().add(_serverTimeout);
-    var closedSince = DateTime.now();
-    while (DateTime.now().difference(closedSince) <
-        const Duration(seconds: 1)) {
-      if (DateTime.now().isAfter(end)) {
-        throw TimeoutException('The keyboard is still open');
-      }
-      FocusManager.instance.primaryFocus?.unfocus();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      await $.pump();
-      if ($.tester.view.viewInsets.bottom > 0) closedSince = DateTime.now();
-    }
   }
 
   /// Add admins or moderators, pick the member, then [role] in the role

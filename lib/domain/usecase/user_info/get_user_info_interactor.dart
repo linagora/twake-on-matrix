@@ -16,7 +16,9 @@ class GetUserInfoInteractor {
         return;
       }
 
-      final result = await getIt.get<UserInfoRepository>().getUserInfo(userId);
+      final result = await getIt.get<UserInfoRepository>().getUserInfo(
+        Uri.encodeComponent(userId),
+      );
       yield Right(GetUserInfoSuccess(result));
     } catch (e) {
       yield Left(GetUserInfoFailure(exception: e));

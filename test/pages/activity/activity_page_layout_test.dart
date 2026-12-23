@@ -50,12 +50,12 @@ void main() {
       expect(find.text('0'), findsNothing);
     });
 
-    testWidgets('the filters are All, Unread, Mentions and Replies, in that '
-        'order, without « Saved »', (tester) async {
+    testWidgets('the filters are All, Unread, Mentions, Replies and Saved, in '
+        'that order', (tester) async {
       repository = FakeActivityRepository();
       await pumpActivityPage(tester, ActivityPageSetup(repository: repository));
 
-      final labels = ['All', 'Unread', 'Mentions', 'Replies'];
+      final labels = ['All', 'Unread', 'Mentions', 'Replies', 'Saved'];
       for (final label in labels) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
@@ -63,7 +63,6 @@ void main() {
         for (final label in labels) tester.getTopLeft(find.text(label)).dx,
       ];
       expect(lefts, orderedEquals([...lefts]..sort()));
-      expect(find.text('Saved'), findsNothing);
     });
 
     testWidgets('« All » shows the unread rooms and the followed threads', (

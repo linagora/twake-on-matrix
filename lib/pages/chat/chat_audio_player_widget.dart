@@ -92,6 +92,11 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                               onTap: () async =>
                                   _handlePlayOrPauseAudioPlayer(context),
                               iconColor: LinagoraSysColors.material().primary,
+                              tooltip:
+                                  audioPlayer?.playing == true &&
+                                      audioPlayer?.isAtEndPosition == false
+                                  ? L10n.of(context)!.pauseVoiceMessage
+                                  : L10n.of(context)!.playVoiceMessage,
                               icon:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
@@ -124,6 +129,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                 TwakeIconButton(
                                   onTap: () async => _handleCloseAudioPlayer(),
                                   icon: Icons.close,
+                                  tooltip: L10n.of(context)!.closePlayer,
                                   iconColor:
                                       LinagoraRefColors.material().tertiary[30],
                                 ),
