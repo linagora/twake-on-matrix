@@ -12,7 +12,7 @@ extension StatusPresetView on StatusPreset {
     StatusPreset.offline => l10n.offline,
   };
 
-  Widget indicator() {
+  Widget indicator(BuildContext context) {
     final badge = LinagoraPresenceBadgeStyle.material();
     return switch (this) {
       StatusPreset.available => _dot(badge.onlineColor),
@@ -25,7 +25,7 @@ extension StatusPresetView on StatusPreset {
       StatusPreset.onHoliday => const ExcludeSemantics(
         child: Text('🏖️', style: TextStyle(fontSize: 16)),
       ),
-      StatusPreset.offline => _dot(LinagoraSysColors.material().outline),
+      StatusPreset.offline => _dot(Theme.of(context).colorScheme.outline),
     };
   }
 
