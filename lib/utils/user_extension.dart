@@ -13,7 +13,12 @@ import 'package:matrix/matrix.dart';
 extension UserExtension on User {
   static const double fixedDialogWidth = 448;
 
-  static const EdgeInsets closeButtonPadding = EdgeInsets.all(16);
+  static const EdgeInsets closeButtonPadding = EdgeInsets.fromLTRB(
+    16,
+    16,
+    16,
+    0,
+  );
 
   DefaultPowerLevelMember get getDefaultPowerLevelMember {
     return DefaultPowerLevelMember.getDefaultPowerLevelByUsersDefault(
@@ -63,32 +68,27 @@ extension UserExtension on User {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: closeButtonPadding,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ),
               Flexible(
-                child: Stack(
-                  children: [
-                    ProfileInfoBody(
-                      user: this,
-                      onNewChatOpen: () {
-                        Navigator.of(dialogContext).pop();
-                      },
-                      onTransferOwnershipSuccess: () {
-                        Navigator.of(dialogContext).pop();
-                        onTransferOwnershipSuccess?.call();
-                      },
-                      onUpdatedMembers: onUpdatedMembers,
-                    ),
-                    Positioned(
-                      top: 0,
-                      right: 0,
-                      child: Padding(
-                        padding: closeButtonPadding,
-                        child: IconButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          icon: const Icon(Icons.close),
-                        ),
-                      ),
-                    ),
-                  ],
+                child: ProfileInfoBody(
+                  user: this,
+                  onNewChatOpen: () {
+                    Navigator.of(dialogContext).pop();
+                  },
+                  onTransferOwnershipSuccess: () {
+                    Navigator.of(dialogContext).pop();
+                    onTransferOwnershipSuccess?.call();
+                  },
+                  onUpdatedMembers: onUpdatedMembers,
                 ),
               ),
             ],

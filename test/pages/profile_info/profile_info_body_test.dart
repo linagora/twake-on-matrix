@@ -25,7 +25,7 @@ import 'package:twake_chat/widgets/twake_app.dart';
 import '../../domain/report/fake_report_repository.dart';
 import '../chat_details/fake_room_members_repository.dart';
 
-const _dialogChromeAllowance = 60.0;
+const _dialogChromeAllowance = 72.0;
 
 class _FakeGetUserInfoInteractor extends Fake implements GetUserInfoInteractor {
   @override
@@ -132,7 +132,7 @@ void main() {
       );
       await tester.tap(find.text('open'));
       await tester.pump();
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
     }
 
     testWidgets('is as tall as a short profile, not as the window', (
@@ -140,7 +140,19 @@ void main() {
     ) async {
       await openDialog(tester, const Size(1024, 1366));
 
-      final body = tester.getSize(find.byType(ProfileInfoBody)).height;
+      final content = tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.descendant(
+                    of: find.byType(ProfileInfoBody),
+                    matching: find.byType(SingleChildScrollView),
+                  ),
+                  matching: find.byType(Column),
+                )
+                .first,
+          )
+          .height;
       final dialog = tester
           .getSize(
             find
@@ -153,13 +165,13 @@ void main() {
           .height;
 
       expect(tester.takeException(), isNull);
-      expect(dialog, lessThan(body + _dialogChromeAllowance));
+      expect(dialog, lessThan(content + _dialogChromeAllowance));
     });
 
     testWidgets('scrolls a profile taller than the window without overflow', (
       tester,
     ) async {
-      await openDialog(tester, const Size(1400, 100));
+      await openDialog(tester, const Size(1400, 200));
 
       final scrollable = tester.state<ScrollableState>(
         find.descendant(
@@ -169,7 +181,25 @@ void main() {
       );
 
       expect(tester.takeException(), isNull);
+      expect(scrollable.position.viewportDimension, greaterThan(0));
       expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    });
+
+    testWidgets('keeps the close button off the scrolling content', (
+      tester,
+    ) async {
+      await openDialog(tester, const Size(1400, 300));
+
+      final close = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Icons.close),
+          matching: find.byType(IconButton),
+        ),
+      );
+      final body = tester.getRect(find.byType(ProfileInfoBody));
+
+      expect(tester.takeException(), isNull);
+      expect(close.overlaps(body), isFalse);
     });
 
     testWidgets('closes from its close button', (tester) async {
