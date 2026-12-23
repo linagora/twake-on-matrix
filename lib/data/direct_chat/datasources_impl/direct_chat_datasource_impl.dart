@@ -81,20 +81,27 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   Future<String?> _findCreatedRoom(Client client, String creationId) async {
     try {
       for (final roomId in await client.getJoinedRooms()) {
-        final room = client.getRoomById(roomId);
-        final creation = room == null
-            ? await client.getRoomStateWithKey(
-                roomId,
-                EventTypes.RoomCreate,
-                '',
-              )
-            : room.getState(EventTypes.RoomCreate)?.content;
-        if (creation?[_creationIdKey] == creationId) return roomId;
+        if (await _creationIdOf(client, roomId) == creationId) return roomId;
       }
-    } on Exception catch (e) {
+    } catch (e) {
       Logs().w('DirectChatDatasourceImpl: created room lookup failed', e);
     }
     return null;
+  }
+
+  Future<Object?> _creationIdOf(Client client, String roomId) async {
+    try {
+      final creation =
+          client
+              .getRoomById(roomId)
+              ?.getState(EventTypes.RoomCreate)
+              ?.content ??
+          await client.getRoomStateWithKey(roomId, EventTypes.RoomCreate, '');
+      return creation[_creationIdKey];
+    } catch (e) {
+      Logs().w('DirectChatDatasourceImpl: room creation lookup failed', e);
+      return null;
+    }
   }
 
   Future<void> _awaitRoomInSync(Client client, String roomId) async {
@@ -280,7 +287,7 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
       await client.leaveRoom(roomId);
       await client.forgetRoom(roomId);
       await onForgotten?.call(client, roomId);
-    } on Exception catch (e) {
+    } catch (e) {
       Logs().e('DirectChatDatasourceImpl: failed to clean up room', e);
     }
   }

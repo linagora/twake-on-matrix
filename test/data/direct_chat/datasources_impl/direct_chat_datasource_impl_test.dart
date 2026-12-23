@@ -34,19 +34,20 @@ class _FakeRoom extends Fake implements Room {
   final bool abandoned;
   final bool joinedAfterJoin;
   final int joinedCount;
-  final Map<String, Object?> creation;
+  final Map<String, Object?>? creation;
   bool joinCalled = false;
 
   @override
-  StrippedStateEvent? getState(String typeKey, [String stateKey = '']) =>
-      typeKey == EventTypes.RoomCreate
-      ? StrippedStateEvent(
-          type: typeKey,
-          content: creation,
-          senderId: '@me:server',
-          stateKey: stateKey,
-        )
-      : null;
+  StrippedStateEvent? getState(String typeKey, [String stateKey = '']) {
+    final content = creation;
+    if (typeKey != EventTypes.RoomCreate || content == null) return null;
+    return StrippedStateEvent(
+      type: typeKey,
+      content: content,
+      senderId: '@me:server',
+      stateKey: stateKey,
+    );
+  }
 
   @override
   bool get isAbandonedDMRoom => abandoned;
@@ -80,6 +81,8 @@ class _FakeClient extends Fake implements Client {
   Map<String, Object?>? createdWith;
   void Function(Map<String, Object?> creation)? onCreateRoom;
   Object? joinedRoomsError;
+  Object? leaveError;
+  final roomStateErrors = <String, Object>{};
   final serverRooms = <String, Map<String, Object?>>{};
   final leftRooms = <String>[];
 
@@ -87,7 +90,11 @@ class _FakeClient extends Fake implements Client {
   Future<List<String>> getJoinedRooms() async {
     final error = joinedRoomsError;
     if (error != null) throw error;
-    return [...knownRooms.keys, ...serverRooms.keys];
+    return {
+      ...knownRooms.keys,
+      ...roomStateErrors.keys,
+      ...serverRooms.keys,
+    }.toList();
   }
 
   @override
@@ -96,7 +103,11 @@ class _FakeClient extends Fake implements Client {
     String eventType,
     String stateKey, {
     Format? format,
-  }) async => serverRooms[roomId]!;
+  }) async {
+    final error = roomStateErrors[roomId];
+    if (error != null) throw error;
+    return serverRooms[roomId]!;
+  }
 
   @override
   String? get userID => '@me:server';
@@ -216,6 +227,8 @@ class _FakeClient extends Fake implements Client {
   @override
   Future<void> leaveRoom(String roomId, {String? reason}) async {
     calls.add('leaveRoom');
+    final error = leaveError;
+    if (error != null) throw error;
     leftRooms.add(roomId);
   }
 
@@ -296,6 +309,14 @@ void main() {
 
     await expectLater(create(), throwsStateError);
     expect(client.calls, containsAllInOrder(['leaveRoom', 'forgetRoom']));
+  });
+
+  test('an Error while cleaning up does not replace the first one', () async {
+    client.syncError = StateError('sdk bug');
+    client.leaveError = TypeError();
+
+    await expectLater(create(), throwsStateError);
+    expect(client.calls, contains('leaveRoom'));
   });
 
   test('an Error before the room exists is not wrapped', () async {
@@ -383,6 +404,49 @@ void main() {
       await expectFails();
 
       expect(client.leftRooms, ['!first', '!second']);
+    });
+
+    test('leaves the synced room whose creation is not known yet', () async {
+      client.onCreateRoom = (creation) {
+        client.knownRooms['!leftover'] = _FakeRoom(
+          id: '!leftover',
+          creation: null,
+        );
+        client.serverRooms['!leftover'] = creation;
+      };
+
+      await expectFails();
+
+      expect(client.leftRooms, ['!leftover']);
+    });
+
+    for (final error in [Exception('forbidden'), TypeError()]) {
+      test('keeps looking after a room it cannot read: $error', () async {
+        client.roomStateErrors['!unreadable'] = error;
+        client.onCreateRoom = (creation) =>
+            client.serverRooms['!leftover'] = creation;
+
+        await expectFails();
+
+        expect(client.leftRooms, ['!leftover']);
+      });
+    }
+
+    test('keeps the first error when the room list is malformed', () async {
+      client.joinedRoomsError = TypeError();
+
+      await expectFails();
+
+      expect(client.leftRooms, isEmpty);
+    });
+
+    test('keeps the first error when leaving throws an Error', () async {
+      client.onCreateRoom = (creation) => addSynced('!leftover', creation);
+      client.leaveError = TypeError();
+
+      await expectFails();
+
+      expect(client.calls, contains('leaveRoom'));
     });
 
     test('keeps the first error when the rooms cannot be listed', () async {
