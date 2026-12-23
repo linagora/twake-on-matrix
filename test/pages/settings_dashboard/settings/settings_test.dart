@@ -248,6 +248,7 @@ class _LogoutFlow {
     bool dropActiveClientBeforeDialog = false,
     FakeCallRepository? callRepository,
     FakeKeyBackup? keyBackup,
+    FakeKeyBackup? switchToWhileConfirming,
     Duration logoutFor = const Duration(seconds: 2),
   }) async {
     final configurations = ToMConfigurations(
@@ -385,6 +386,11 @@ class _LogoutFlow {
       await tester.tap(find.text(l10n.logout));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      if (switchToWhileConfirming != null) {
+        active = _LastAccountClient(() {}, switchToWhileConfirming);
+        container.invalidate(activeMatrixClientProvider);
+        await tester.pump();
+      }
       // The confirmation dialog: its button carries the same label.
       await tester.tap(find.text(l10n.logout).last);
       if (readGate != null) {
@@ -678,6 +684,20 @@ void main() {
       expect(flow.failures, isEmpty);
       expect(find.byType(Settings), findsOneWidget);
       expect(find.text('welcome'), findsNothing);
+    });
+
+    testWidgets('an account switched while confirming is not backed up', (
+      tester,
+    ) async {
+      final other = FakeKeyBackup(waiting: 1, accepts: false);
+
+      await _LogoutFlow(tester).logOut(
+        keyBackup: FakeKeyBackup(waiting: 1),
+        switchToWhileConfirming: other,
+      );
+
+      expect(other.uploads, 0);
+      expect(find.byType(Settings), findsOneWidget);
     });
 
     testWidgets('Retry signs out once the keys are saved', (tester) async {

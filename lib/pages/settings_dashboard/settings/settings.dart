@@ -101,6 +101,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
       return;
     }
 
+    if (!mounted || ref.read(activeMatrixClientProvider) != client) return;
     if (!await _backUpRoomKeys() || !mounted) return;
     if (ref.read(activeMatrixClientProvider) != client) return;
 
