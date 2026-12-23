@@ -12,10 +12,10 @@ import 'package:twake_chat/pages/drive_save/states/drive_organize_state.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/drive_session_provider.dart';
 
-part 'drive_organize.provider.g.dart';
+part 'drive_organize_controller.g.dart';
 
 @Riverpod(keepAlive: true)
-class DriveOrganizeNotifier extends _$DriveOrganizeNotifier {
+class DriveOrganizeController extends _$DriveOrganizeController {
   final _folderChoices = <DriveMoveRequest, Completer<DriveOrganizeOutcome>>{};
   DriveRun? _run;
   String? _userId;
@@ -83,7 +83,7 @@ class DriveOrganizeNotifier extends _$DriveOrganizeNotifier {
     List<DriveSavedFile> files,
     Exception cause,
   ) {
-    Logs().w('DriveOrganizeNotifier::organize', cause);
+    Logs().w('DriveOrganizeController::organize', cause);
     return DriveOrganizeState.notOrganized(files);
   }
 

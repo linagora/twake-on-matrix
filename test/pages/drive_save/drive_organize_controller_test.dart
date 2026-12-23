@@ -10,15 +10,15 @@ import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
 import 'package:twake_chat/domain/drive/entities/drive_save_outcome.dart';
 import 'package:twake_chat/domain/drive/sources/drive_file_intent_source.dart';
 import 'package:twake_chat/pages/drive_save/drive_save_controller.dart';
-import 'package:twake_chat/pages/drive_save/providers/drive_organize.provider.dart';
+import 'package:twake_chat/pages/drive_save/drive_organize_controller.dart';
 import 'package:twake_chat/pages/drive_save/providers/drive_save_batch.provider.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_organize_state.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_save_batch.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_save_state.dart';
 
-import '../../../domain/drive/support/fake_drive_save.dart';
-import '../../../providers/fake_active_user_id.dart';
-import '../support/drive_save_harness.dart';
+import '../../domain/drive/support/fake_drive_save.dart';
+import '../../providers/fake_active_user_id.dart';
+import 'support/drive_save_harness.dart';
 
 const _bob = '@bob:example.org';
 const _savedReport = DriveSavedFile(fileId: 'file-2', name: 'report.pdf');
@@ -30,9 +30,10 @@ void main() {
 
   setUp(() => drive = DriveSaveHarness());
 
-  DriveOrganizeNotifier organizer() =>
-      drive.container.read(driveOrganizeProvider.notifier);
-  DriveOrganizeState state() => drive.container.read(driveOrganizeProvider);
+  DriveOrganizeController organizer() =>
+      drive.container.read(driveOrganizeControllerProvider.notifier);
+  DriveOrganizeState state() =>
+      drive.container.read(driveOrganizeControllerProvider);
   DriveMoveRequest request() =>
       (state() as DriveOrganizeChoosingFolder).request;
   void switchTo(String? userId) =>
@@ -164,7 +165,7 @@ void main() {
         'the picker for the next organize', () async {
       final states = <DriveOrganizeState>[];
       drive.container.listen(
-        driveOrganizeProvider,
+        driveOrganizeControllerProvider,
         (_, next) => states.add(next),
       );
       await organizing();
@@ -204,7 +205,7 @@ void main() {
     expect(
       Logs().outputEvents.where(
         (event) =>
-            event.title == 'DriveOrganizeNotifier::organize' &&
+            event.title == 'DriveOrganizeController::organize' &&
             event.level == Level.warning &&
             event.exception is DriveIntentFailed,
       ),
@@ -302,7 +303,7 @@ void main() {
       test('a $change $moment', () async {
         final states = <DriveOrganizeState>[];
         drive.container.listen(
-          driveOrganizeProvider,
+          driveOrganizeControllerProvider,
           (_, next) => states.add(next),
         );
         final intent = Completer<DriveIntent>();
