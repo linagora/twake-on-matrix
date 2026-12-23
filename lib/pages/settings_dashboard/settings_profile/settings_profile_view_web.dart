@@ -11,7 +11,6 @@ import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/mixins/popup_menu_widget_style.dart';
 import 'package:twake_chat/widgets/stream_image_view.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:matrix/matrix.dart';
 
@@ -56,7 +55,7 @@ class SettingsProfileViewWeb extends StatelessWidget {
                 padding: SettingsProfileViewWebStyle.paddingWidgetBasicInfo,
                 clipBehavior: Clip.antiAlias,
                 decoration: ShapeDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       SettingsProfileViewWebStyle.radiusCircular,
@@ -228,7 +227,7 @@ class SettingsProfileViewWeb extends StatelessWidget {
                 child: Text(
                   L10n.of(context)!.editProfileDescriptions,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: LinagoraRefColors.material().tertiary[30],
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
               ),
@@ -237,7 +236,7 @@ class SettingsProfileViewWeb extends StatelessWidget {
                 padding: SettingsProfileViewWebStyle.paddingWidgetBasicInfo,
                 clipBehavior: Clip.antiAlias,
                 decoration: ShapeDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(
                       SettingsProfileViewWebStyle.radiusCircular,

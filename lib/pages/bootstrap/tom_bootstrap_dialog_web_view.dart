@@ -2,7 +2,6 @@ import 'package:twake_chat/pages/bootstrap/tom_bootstrap_dialog_style.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:lottie/lottie.dart';
 
 class TomBootstrapDialogWebView extends StatelessWidget {
@@ -25,7 +24,7 @@ class TomBootstrapDialogWebView extends StatelessWidget {
                 Text(
                   L10n.of(context)!.settingUpYourTwake,
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: LinagoraSysColors.material().onBackground,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -40,7 +39,7 @@ class TomBootstrapDialogWebView extends StatelessWidget {
                 Text(
                   description,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: LinagoraSysColors.material().onBackground,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                   textAlign: TextAlign.center,
                 ),

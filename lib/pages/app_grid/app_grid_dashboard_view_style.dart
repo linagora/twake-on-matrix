@@ -7,8 +7,6 @@ class AppGridDashboardViewStyle {
 
   static const double sizeIcSupportButton = 24.0;
 
-  static const Color hoverColor = Color(0xFFF2F8FB);
-
   static const BorderRadius appGridIconBorderRadius = BorderRadius.all(
     Radius.circular(50.0),
   );

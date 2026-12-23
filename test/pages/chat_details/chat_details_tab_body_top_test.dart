@@ -165,7 +165,7 @@ Future<void> _pump(WidgetTester tester, _Info info, double scale) async {
           builder: (context) => MaterialApp(
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(context, Brightness.light, null),
+            theme: TwakeThemes.buildTheme(context, Brightness.light),
             home: Scaffold(body: info.view),
           ),
         ),

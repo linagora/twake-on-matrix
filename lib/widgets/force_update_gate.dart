@@ -54,7 +54,7 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate>
                   illustration: Icon(
                     Icons.system_update,
                     size: LinagoraEmptyState.compactIllustrationSize / 2,
-                    color: LinagoraSysColors.material().primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   title: l10n.forceUpdateTitle,
                 ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 enum SettingEnum {
   profile,
@@ -85,7 +84,7 @@ enum SettingEnum {
       case SettingEnum.logout:
         return Theme.of(context).colorScheme.error;
       default:
-        return LinagoraRefColors.material().tertiary[30];
+        return Theme.of(context).colorScheme.onSurfaceVariant;
     }
   }
 
@@ -94,7 +93,7 @@ enum SettingEnum {
       case SettingEnum.deleteAccount:
         return Theme.of(context).colorScheme.error;
       default:
-        return LinagoraSysColors.material().onSurface;
+        return Theme.of(context).colorScheme.onSurface;
     }
   }
 

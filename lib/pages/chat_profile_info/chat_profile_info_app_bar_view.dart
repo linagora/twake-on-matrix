@@ -10,6 +10,7 @@ import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dar
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
@@ -17,7 +18,6 @@ import 'package:twake_chat/presentation/extensions/person_presence_extension.dar
 import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/pages/contacts_tab/providers/personal_contact_providers.dart';
 import 'package:twake_chat/utils/string_extension.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart' hide Contact;
 
 class ChatProfileInfoAppBarView extends ConsumerWidget {
@@ -158,7 +158,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
           name: name,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
-          presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+          presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
           animationController: animationController,
         );
       },
@@ -170,7 +170,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
             child: Center(
               child: CupertinoActivityIndicator(
                 animating: true,
-                color: LinagoraSysColors.material().onSurfaceVariant,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           );
@@ -183,7 +183,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
             name: name,
             fontSize: ChatProfileInfoStyle.avatarFontSize,
             presence: presence,
-            presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+            presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
             animationController: animationController,
           );
         }
@@ -192,7 +192,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
           name: name,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
-          presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
+          presenceRingColor: ChatProfileInfoStyle.presenceRingColor(context),
           animationController: animationController,
         );
       },

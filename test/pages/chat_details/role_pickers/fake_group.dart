@@ -78,7 +78,7 @@ Future<void> pumpGroupPage(WidgetTester tester, Widget page) async {
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
-          theme: TwakeThemes.buildTheme(context, Brightness.light, null),
+          theme: TwakeThemes.buildTheme(context, Brightness.light),
           home: page,
         ),
       ),

@@ -96,8 +96,9 @@ class SettingsItemBuilder extends StatelessWidget {
                                     ).textTheme.bodyMedium?.copyWith(
                                       color:
                                           subtitleColor ??
-                                          LinagoraRefColors.material()
-                                              .tertiary[30],
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                     ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -110,7 +111,9 @@ class SettingsItemBuilder extends StatelessWidget {
                           Icon(
                             Icons.chevron_right_outlined,
                             size: SettingsViewStyle.iconSize,
-                            color: LinagoraRefColors.material().tertiary[30],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                   ],
                 ),

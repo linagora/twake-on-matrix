@@ -180,7 +180,7 @@ class PendingImageTileState extends ConsumerState<PendingImageTile> {
               height: 24,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.white,
+                color: MessageContentStyle.onMediaColor,
               ),
             ),
           ),

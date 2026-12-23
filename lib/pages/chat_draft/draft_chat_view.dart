@@ -63,13 +63,7 @@ class DraftChatView extends StatelessWidget {
       },
       child: KeyboardDismissOnTap(
         child: Scaffold(
-          backgroundColor: DraftChatViewStyle.responsive.isMobile(context)
-              ? LinagoraSysColors.material().background
-              : LinagoraSysColors.material().onPrimary,
           appBar: AppBar(
-            backgroundColor: DraftChatViewStyle.responsive.isMobile(context)
-                ? LinagoraSysColors.material().surface
-                : LinagoraSysColors.material().onPrimary,
             automaticallyImplyLeading: false,
             toolbarHeight: ChatViewStyle.appBarHeight(context),
             title: Padding(
@@ -101,9 +95,7 @@ class DraftChatView extends StatelessWidget {
             bottom: PreferredSize(
               preferredSize: const Size(double.infinity, 1),
               child: Container(
-                color: LinagoraStateLayer(
-                  LinagoraSysColors.material().surfaceTint,
-                ).opacityLayer1,
+                color: Theme.of(context).colorScheme.outlineVariant,
                 height: 1,
               ),
             ),
@@ -193,17 +185,15 @@ class DraftChatView extends StatelessWidget {
                 Consumer(
                   builder: (context, ref, _) {
                     if (_isBlocked(ref)) return const BlockedMessageView();
-                    final sysColors = LinagoraSysColors.material();
+                    final colorScheme = Theme.of(context).colorScheme;
                     return Container(
                       decoration:
                           DraftChatViewStyle.responsive.isMobile(context)
                           ? BoxDecoration(
-                              color: sysColors.surface,
+                              color: colorScheme.surface,
                               border: Border(
                                 top: BorderSide(
-                                  color: LinagoraStateLayer(
-                                    sysColors.surfaceTint,
-                                  ).opacityLayer3,
+                                  color: colorScheme.outlineVariant,
                                 ),
                               ),
                             )
@@ -296,22 +286,14 @@ class DraftChatView extends StatelessWidget {
                     width: ChatController.defaultMaxWidthReactionPicker,
                     height: ChatController.defaultMaxHeightReactionPicker,
                     decoration: BoxDecoration(
-                      color: LinagoraRefColors.material().primary[100],
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.surfaceContainerLowest,
                       borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0x0000004D).withOpacity(0.15),
-                          offset: const Offset(0, 4),
-                          blurRadius: 8,
-                          spreadRadius: 3,
-                        ),
-                        BoxShadow(
-                          color: const Color(0x00000026).withOpacity(0.3),
-                          offset: const Offset(0, 1),
-                          blurRadius: 3,
-                          spreadRadius: 0,
-                        ),
-                      ],
+                      boxShadow: TwakeUiShadows.elevation(
+                        8,
+                        brightness: Theme.of(context).brightness,
+                      ),
                     ),
                     child: EmojiPicker(
                       emojiData: controller.emojiData,
@@ -323,7 +305,9 @@ class DraftChatView extends StatelessWidget {
                             .textTheme
                             .labelMedium!
                             .copyWith(
-                              color: LinagoraRefColors.material().tertiary[30],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                         searchEmptyWidget: SvgPicture.asset(
                           Assets.images.searchEmojiEmpty.path,

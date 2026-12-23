@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -53,7 +54,7 @@ class JoinableSubspaceRow extends ConsumerWidget {
                       Text(
                         subspace.name,
                         overflow: TextOverflow.ellipsis,
-                        style: ListItemStyle.titleTextStyle(),
+                        style: TwakeThemes.listItemTitleStyle(context),
                       ),
                       Text(
                         L10n.of(context)!.joinWithMembers(subspace.memberCount),

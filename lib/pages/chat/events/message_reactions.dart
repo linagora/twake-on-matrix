@@ -7,7 +7,6 @@ import 'package:twake_chat/pages/chat/events/message_reactions_bottom_sheet.dart
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
 
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/reaction/linagora_reaction_chip.dart';
 import 'package:linagora_design_flutter/reaction/linagora_reactions.dart';
 import 'package:matrix/matrix.dart';
@@ -154,12 +153,14 @@ class ReactionsList extends StatelessWidget {
                 image: r.customEmojiImage,
                 count: count,
                 semanticLabel: semanticLabel,
+                selected: r.reacted,
                 onTap: onTap,
               )
             : LinagoraReactionChip(
                 emoji: r.key,
                 count: count,
                 semanticLabel: semanticLabel,
+                selected: r.reacted,
                 onTap: onTap,
               );
       }).toList(),
@@ -255,17 +256,23 @@ class ReactionsList extends StatelessWidget {
                       width: AppConfig.defaultMaxWidthReactionsView,
                       height: AppConfig.defaultMaxHeightReactionsView,
                       decoration: BoxDecoration(
-                        color: LinagoraRefColors.material().primary[100],
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.surfaceContainerLowest,
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0x0000004D).withOpacity(0.15),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.shadow.withValues(alpha: 0.15),
                             offset: const Offset(0, 4),
                             blurRadius: 8,
                             spreadRadius: 3,
                           ),
                           BoxShadow(
-                            color: const Color(0x00000026).withOpacity(0.3),
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.shadow.withValues(alpha: 0.3),
                             offset: const Offset(0, 1),
                             blurRadius: 3,
                             spreadRadius: 0,

@@ -47,7 +47,7 @@ Widget _memberRowApp(MockUser member, double bandHeight) {
         locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
-        theme: TwakeThemes.buildTheme(context, Brightness.light, null),
+        theme: TwakeThemes.buildTheme(context, Brightness.light),
         builder: bandHeight == 0
             ? null
             : (context, child) => belowCallBand(bandHeight, context, child),

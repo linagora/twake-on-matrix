@@ -7,7 +7,6 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -21,7 +20,7 @@ mixin DeleteEventMixin {
     required List<Event> events,
   }) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final appliesToEveryone = !events.every((event) => event.status.isError);
     return showConfirmAlertDialog(
       context: context,

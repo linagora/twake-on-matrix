@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
-import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
+
+import '../../utils/app_theme.dart';
+
+TwakeUiColors _tokens(Brightness b) =>
+    b == Brightness.dark ? TwakeUiColors.dark : TwakeUiColors.light;
 
 const _phone = Size(400, 800);
 const _wide = Size(1400, 900);
@@ -32,15 +36,18 @@ Future<void> _pump(
   WidgetTester tester,
   Size size, [
   _Bar bar = const _Bar(),
+  Brightness brightness = Brightness.light,
 ]) async {
+  final theme = await appThemeOf(tester, brightness);
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     MaterialApp(
+      theme: theme,
       home: Builder(
         builder: (context) => Theme(
-          data: TwakeThemes.buildTheme(context, Brightness.light),
+          data: theme,
           child: Builder(
             builder: (context) => Scaffold(
               appBar: TwakeAppBar(
@@ -86,15 +93,29 @@ void main() {
 
 void _phoneBarTests() {
   group('TwakeAppBar on a phone', () {
-    testWidgets('is white and 56 pt high, whatever colour it is given', (
-      tester,
-    ) async {
-      await _pump(tester, _phone, const _Bar(backgroundColor: Colors.red));
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'is the paper colour of the theme and 56 pt high, whatever colour it '
+        'is given (${brightness.name})',
+        (tester) async {
+          await _pump(
+            tester,
+            _phone,
+            const _Bar(backgroundColor: Colors.red),
+            brightness,
+          );
 
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.backgroundColor, LinagoraSysColors.material().onPrimary);
-      expect(tester.getSize(find.byType(AppBar)).height, 56);
-    });
+          final surface = tester.widget<Material>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.byType(Material),
+            ),
+          );
+          expect(surface.color, _tokens(brightness).background.paper);
+          expect(tester.getSize(find.byType(AppBar)).height, 56);
+        },
+      );
+    }
 
     testWidgets('draws no divider, even when asked for one', (tester) async {
       await _pump(tester, _phone, const _Bar(withDivider: true));
@@ -215,14 +236,22 @@ void _wideBarTests() {
 
 void _actionTests() {
   group('TwakeAppBarAction', () {
-    testWidgets('is a floating capsule with a dark 18 pt icon', (tester) async {
-      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
+    for (final brightness in Brightness.values) {
+      testWidgets('is a floating capsule with a primary-text 18 pt icon '
+          '(${brightness.name})', (tester) async {
+        await _pump(
+          tester,
+          _phone,
+          _Bar(capsuleActions: [_action()]),
+          brightness,
+        );
 
-      expect(find.byType(FloatingCapsule), findsOneWidget);
-      final icon = tester.widget<IconButton>(find.byType(IconButton));
-      expect(icon.iconSize, 18);
-      expect(icon.color, LinagoraSysColors.material().onSurface);
-    });
+        expect(find.byType(FloatingCapsule), findsOneWidget);
+        final icon = tester.widget<IconButton>(find.byType(IconButton));
+        expect(icon.iconSize, 18);
+        expect(icon.color, _tokens(brightness).text.primary);
+      });
+    }
 
     testWidgets('names its action for screen readers', (tester) async {
       await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
@@ -243,29 +272,39 @@ void _actionTests() {
       expect(taps, 1);
     });
 
-    testWidgets('without an action is disabled and greyed out', (tester) async {
-      await _pump(tester, _phone, _Bar(capsuleActions: [_action()]));
+    for (final brightness in Brightness.values) {
+      testWidgets('without an action is disabled and greyed out '
+          '(${brightness.name})', (tester) async {
+        await _pump(
+          tester,
+          _phone,
+          _Bar(capsuleActions: [_action()]),
+          brightness,
+        );
 
-      expect(
-        tester.widget<IconButton>(find.byType(IconButton)).onPressed,
-        isNull,
-      );
-      expect(
-        _iconColor(tester),
-        LinagoraSysColors.material().onSurface.withValues(
-          alpha: LinagoraStateLayer.disabledContentOpacity,
-        ),
-      );
-    });
+        expect(
+          tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+          isNull,
+        );
+        expect(
+          _iconColor(tester),
+          _tokens(brightness).text.primary.withValues(
+            alpha: LinagoraStateLayer.disabledContentOpacity,
+          ),
+        );
+      });
 
-    testWidgets('with an action draws its icon dark', (tester) async {
-      await _pump(
-        tester,
-        _phone,
-        _Bar(capsuleActions: [_action(onPressed: () {})]),
-      );
+      testWidgets('with an action draws its icon in the primary text colour '
+          '(${brightness.name})', (tester) async {
+        await _pump(
+          tester,
+          _phone,
+          _Bar(capsuleActions: [_action(onPressed: () {})]),
+          brightness,
+        );
 
-      expect(_iconColor(tester), LinagoraSysColors.material().onSurface);
-    });
+        expect(_iconColor(tester), _tokens(brightness).text.primary);
+      });
+    }
   });
 }

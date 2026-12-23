@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 
 class SavedMessagesAvatar extends StatelessWidget {
@@ -14,20 +13,20 @@ class SavedMessagesAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: colors.primary,
+          color: colorScheme.primary,
           shape: BoxShape.circle,
         ),
         child: Icon(
           Icons.bookmark_outline,
           size: size / 2,
-          color: colors.onPrimary,
+          color: colorScheme.onPrimary,
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 
 class CallBubble extends StatelessWidget {
   const CallBubble({
@@ -31,17 +32,20 @@ class CallBubble extends StatelessWidget {
     final textTheme = Theme.of(
       context,
     ).extension<LinagoraTextThemeExtension>()!;
-    final sysColors = LinagoraSysColors.material();
-    final refColors = LinagoraRefColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     final action = this.action;
     return MessageBubble(
       isOwnMessage: isOwnMessage,
+      color: MessageStyle.bubbleColor(context, isOwnMessage),
       isAlignedToEnd: isAlignedToEnd,
       padding: const EdgeInsets.all(LinagoraSpacing.base * 1.5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isVideo ? Icons.videocam : Icons.call, color: sysColors.primary),
+          Icon(
+            isVideo ? Icons.videocam : Icons.call,
+            color: colorScheme.primary,
+          ),
           const SizedBox(width: LinagoraSpacing.base * 1.5),
           Flexible(
             child: Column(
@@ -51,7 +55,7 @@ class CallBubble extends StatelessWidget {
                 Text(
                   title,
                   style: textTheme.bodyMedium4.copyWith(
-                    color: sysColors.onSurface,
+                    color: colorScheme.onSurface,
                   ),
                 ),
                 Wrap(
@@ -67,7 +71,7 @@ class CallBubble extends StatelessWidget {
                     Text(
                       DateFormat('HH:mm').format(sentAt),
                       style: textTheme.bodyMedium3.copyWith(
-                        color: refColors.tertiary[30],
+                        color: colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],

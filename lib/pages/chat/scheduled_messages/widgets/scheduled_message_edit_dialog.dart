@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 class ScheduledMessageEditDialog extends StatefulWidget {
@@ -50,7 +49,7 @@ class _ScheduledMessageEditDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     return PopScope(
       canPop: !_isSaving,
       child: ValueListenableBuilder(
@@ -64,7 +63,7 @@ class _ScheduledMessageEditDialogState
             isScrollContentEnabled: true,
             confirmBackgroundButtonColor: canSave
                 ? colors.primary
-                : colors.surfaceVariant,
+                : colors.surfaceContainerHighest,
             confirmLabelButtonColor: canSave
                 ? Colors.white
                 : colors.onSurfaceVariant,
@@ -80,7 +79,7 @@ class _ScheduledMessageEditDialogState
     );
   }
 
-  Widget _field(LinagoraSysColors colors) => TextField(
+  Widget _field(ColorScheme colors) => TextField(
     controller: _text,
     autofocus: true,
     readOnly: _isSaving,
