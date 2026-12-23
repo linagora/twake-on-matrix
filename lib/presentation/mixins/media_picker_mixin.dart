@@ -394,16 +394,17 @@ mixin MediaPickerMixin on CommonMediaPickerMixin {
     }
   }
 
-  void handleLongPressAudioRecordInMobile({
+  Future<PermissionStatus?> handleLongPressAudioRecordInMobile({
     required BuildContext context,
   }) async {
     final currentPermissionMicro = await getCurrentMicroPermission(
       context: context,
       audioTypeEnum: AudioTypeEnum.record,
     );
-    if (currentPermissionMicro == PermissionStatus.permanentlyDenied) {
+    if (currentPermissionMicro == PermissionStatus.permanentlyDenied &&
+        context.mounted) {
       goToMicroSettings(context);
-      return;
     }
+    return currentPermissionMicro;
   }
 }

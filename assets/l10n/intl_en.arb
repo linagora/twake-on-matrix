@@ -4952,6 +4952,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "playbackSpeed": "Playback speed",
+  "@playbackSpeed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "voiceMessagePlaybackPosition": "Seek",
+  "@voiceMessagePlaybackPosition": {
+    "type": "text",
+    "placeholders": {}
+  },
   "recordVoiceMessage": "Record voice message",
   "@recordVoiceMessage": {
     "type": "text",
@@ -4966,5 +4976,17 @@
   "@cancelRecording": {
     "type": "text",
     "placeholders": {}
+  },
+  "recordingCouldNotStart": "Couldn’t start recording. Check that no other app is using the microphone, then try again.",
+  "@recordingCouldNotStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordingDuration": "Recording {duration}",
+  "@recordingDuration": {
+    "type": "text",
+    "placeholders": {
+      "duration": {}
+    }
   }
 }

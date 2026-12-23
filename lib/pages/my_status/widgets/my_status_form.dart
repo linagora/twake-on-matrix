@@ -102,7 +102,7 @@ class _MyStatusFormState extends ConsumerState<MyStatusForm> {
                   title: Text(preset.label(l10n)),
                   secondary: SizedBox(
                     width: 24,
-                    child: Center(child: preset.indicator()),
+                    child: Center(child: preset.indicator(context)),
                   ),
                 ),
             ],

@@ -1,3 +1,5 @@
+import 'package:permission_handler/permission_handler.dart';
+import 'package:record/record.dart' show AudioRecorder;
 import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
@@ -1326,6 +1328,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Future<void> sendVoiceMessageWeb() async {
+    if (isRecordingTooShort) return discardRecordWeb();
     final duration = Duration(seconds: recordDurationWebNotifier.value);
     final path = await stopRecordWeb();
 
@@ -3810,6 +3813,22 @@ class ChatController extends ConsumerState<Chat>
 
   void onLongPressAudioRecordInMobile() {
     handleLongPressAudioRecordInMobile(context: context);
+  }
+
+  @override
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) async {
+    if (!PlatformInfos.isMobile) {
+      return super.ensureMicrophonePermission(context, recorder);
+    }
+    final status = await handleLongPressAudioRecordInMobile(context: context);
+    if (status == PermissionStatus.granted) return true;
+    if (status != PermissionStatus.permanentlyDenied && context.mounted) {
+      TwakeSnackBar.show(context, L10n.of(context)!.callErrorMediaFailed);
+    }
+    return false;
   }
 
   /// Chat-scoped voice **recording** (mic) vs Matrix-scoped voice **playback**.

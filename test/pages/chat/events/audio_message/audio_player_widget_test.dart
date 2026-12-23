@@ -382,4 +382,49 @@ void main() {
         );
     expect(played, isEmpty);
   });
+
+  testWidgets('a screen reader moves the seek bar by 10 %', (tester) async {
+    final handle = tester.ensureSemantics();
+    final event = _file(room);
+    final player = _Player(
+      duration: const Duration(seconds: 100),
+      position: const Duration(seconds: 30),
+    );
+    play(event, player);
+    await pump(tester, event);
+    final bar = find.byKey(AudioPlayerWidget.seekBarKey);
+
+    expect(
+      tester.getSemantics(bar),
+      containsSemantics(
+        value: '30%',
+        increasedValue: '40%',
+        decreasedValue: '20%',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    tester.semantics.increase(find.semantics.byValue('30%'));
+    expect(player.seekedTo, const Duration(seconds: 40));
+    tester.semantics.decrease(find.semantics.byValue('30%'));
+    expect(player.seekedTo, const Duration(seconds: 20));
+    handle.dispose();
+  });
+
+  testWidgets('a waveform that cannot seek has no adjust action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, _voice(room));
+
+    expect(
+      tester.getSemantics(find.byKey(AudioPlayerWidget.waveformKey)),
+      isNot(containsSemantics(hasIncreaseAction: true)),
+    );
+    expect(
+      tester.getSemantics(find.byKey(AudioPlayerWidget.waveformKey)),
+      isNot(containsSemantics(hasDecreaseAction: true)),
+    );
+    handle.dispose();
+  });
 }

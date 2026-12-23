@@ -115,12 +115,18 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                             const SizedBox(width: 8),
                             Row(
                               children: [
-                                InkWell(
-                                  onTap: () => _toggleSpeed(audioPlayer),
-                                  child: Center(
-                                    child: SvgPicture.asset(
-                                      _displayAudioSpeed(
-                                        audioPlayer?.speed ?? 1.0,
+                                Semantics(
+                                  container: true,
+                                  button: true,
+                                  label: L10n.of(context)!.playbackSpeed,
+                                  value: _speedLabel(audioPlayer?.speed ?? 1.0),
+                                  child: InkWell(
+                                    onTap: () => _toggleSpeed(audioPlayer),
+                                    child: Center(
+                                      child: SvgPicture.asset(
+                                        _displayAudioSpeed(
+                                          audioPlayer?.speed ?? 1.0,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -238,6 +244,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       audioPlayer.play();
     }
   }
+
+  String _speedLabel(double speed) =>
+      '${speed == speed.roundToDouble() ? speed.round() : speed}x';
 
   String _displayAudioSpeed(double speed) {
     switch (speed) {

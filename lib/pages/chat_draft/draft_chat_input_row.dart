@@ -33,6 +33,7 @@ class DraftChatInputRow extends StatelessWidget {
   final FocusSuggestionController focusSuggestionController;
   final void Function()? onLongPressAudioRecord;
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier;
+  final ValueNotifier<bool>? holdRecordingNotifier;
   final Function()? startRecording;
   final Function()? stopRecording;
   final Function()? pauseRecording;
@@ -59,6 +60,7 @@ class DraftChatInputRow extends StatelessWidget {
     required this.focusSuggestionController,
     this.onLongPressAudioRecord,
     required this.audioRecordStateNotifier,
+    this.holdRecordingNotifier,
     this.startRecording,
     this.stopRecording,
     this.sendVoiceMessageAction,
@@ -155,6 +157,7 @@ class DraftChatInputRow extends StatelessWidget {
                     isSending: isSending,
                     onTapRecorderWeb: onTapRecorderWeb,
                     audioRecordStateNotifier: audioRecordStateNotifier,
+                    holdRecordingNotifier: holdRecordingNotifier,
                     onFinishRecorderWeb: onFinishRecorderWeb,
                     onDeleteRecorderWeb: onDeleteRecorderWeb,
                   ),
@@ -384,6 +387,7 @@ class _DraftChatSendButton extends StatefulWidget {
     required this.onTap,
     required this.isSending,
     required this.audioRecordStateNotifier,
+    required this.holdRecordingNotifier,
     this.onTapRecorderWeb,
     this.onFinishRecorderWeb,
     this.onDeleteRecorderWeb,
@@ -393,6 +397,7 @@ class _DraftChatSendButton extends StatefulWidget {
   final void Function() onTap;
   final bool isSending;
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier;
+  final ValueNotifier<bool>? holdRecordingNotifier;
   final Function()? onTapRecorderWeb;
   final void Function()? onFinishRecorderWeb;
   final void Function()? onDeleteRecorderWeb;
@@ -431,6 +436,7 @@ class _DraftChatSendButtonState extends State<_DraftChatSendButton> {
       sendingNotifier: _isSendingNotifier,
       onTapRecorderWeb: widget.onTapRecorderWeb,
       audioRecordStateNotifier: widget.audioRecordStateNotifier,
+      holdRecordingNotifier: widget.holdRecordingNotifier,
       onFinishRecorderWeb: widget.onFinishRecorderWeb,
       onDeleteRecorderWeb: widget.onDeleteRecorderWeb,
     );

@@ -27,7 +27,9 @@ class OwnStatusEntry extends ConsumerWidget {
       leadingWidget: SizedBox.square(
         dimension: SettingsViewStyle.iconSize,
         child: Center(
-          child: status?.preset.indicator() ?? const Icon(Icons.emoji_emotions),
+          child:
+              status?.preset.indicator(context) ??
+              const Icon(Icons.emoji_emotions),
         ),
       ),
       onTap: () {

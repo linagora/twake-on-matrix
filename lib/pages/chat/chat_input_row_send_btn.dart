@@ -22,6 +22,8 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
   final void Function()? onDeleteRecorderWeb;
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier;
 
+  final ValueListenable<bool>? holdRecordingNotifier;
+
   const ChatInputRowSendBtn({
     super.key,
     required this.inputText,
@@ -33,6 +35,7 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
     required this.audioRecordStateNotifier,
     this.onFinishRecorderWeb,
     this.onDeleteRecorderWeb,
+    this.holdRecordingNotifier,
   });
 
   @override
@@ -40,21 +43,30 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
     return ValueListenableBuilder(
       valueListenable: inputText,
       builder: (context, textInput, child) {
-        if (PlatformInfos.isDesktop && textInput.isEmpty) {
-          return ValueListenableBuilder(
-            valueListenable: audioRecordStateNotifier,
-            builder: (context, audioState, _) {
+        if (textInput.isEmpty) {
+          return ListenableBuilder(
+            listenable: Listenable.merge([
+              audioRecordStateNotifier,
+              ?holdRecordingNotifier,
+            ]),
+            builder: (context, _) {
+              final audioState = audioRecordStateNotifier.value;
+              if (holdRecordingNotifier?.value == true ||
+                  (PlatformInfos.isMobile &&
+                      audioState != AudioRecordState.recording)) {
+                return const SizedBox.shrink();
+              }
               return Row(
                 children: [
                   if (audioState == AudioRecordState.recording) ...[
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
                       child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.cancelRecording,
                         hoverColor: Colors.transparent,
                         splashColor: Colors.transparent,
                         size: ChatInputRowStyle.sendIconBtnSize,
                         imagePath: Assets.images.icDeleteRecorderWeb.path,
-                        tooltip: L10n.of(context)?.cancelRecording,
                         onTap: () => onDeleteRecorderWeb?.call(),
                         paddingAll: 0,
                       ),
@@ -62,11 +74,11 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
                       child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.sendVoiceMessage,
                         hoverColor: Colors.transparent,
                         splashColor: Colors.transparent,
                         size: ChatInputRowStyle.sendIconBtnSize,
                         imagePath: Assets.images.icSend.path,
-                        tooltip: L10n.of(context)?.sendVoiceMessage,
                         onTap: () => onFinishRecorderWeb?.call(),
                         paddingAll: 0,
                       ),
@@ -75,11 +87,11 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
                       child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.recordVoiceMessage,
                         hoverColor: Colors.transparent,
                         splashColor: Colors.transparent,
                         size: ChatInputRowStyle.sendIconBtnSize,
                         imagePath: Assets.images.icRecorder.path,
-                        tooltip: L10n.of(context)?.recordVoiceMessage,
                         onTap: () => onTapRecorderWeb?.call(),
                         paddingAll: 0,
                       ),

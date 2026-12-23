@@ -1,11 +1,12 @@
 import 'dart:async';
-import 'dart:io' show File;
+import 'dart:io';
 import 'dart:typed_data' show Uint8List;
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show MethodChannel, PlatformException;
+import 'package:flutter/services.dart'
+    show EventChannel, MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -20,6 +21,10 @@ import 'package:provider/provider.dart' show Provider;
 import 'package:shared_preferences/shared_preferences.dart';
 // ignore: depend_on_referenced_packages
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+import 'package:record/record.dart';
+import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
+import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
@@ -53,6 +58,7 @@ import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
+import '../../fake_record_platform.dart';
 import '../../lenient_database.dart';
 
 const _roomId = '!room:example.org';
@@ -1836,5 +1842,114 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(picked, isEmpty);
+  });
+
+  group('a tap-to-record voice message', () {
+    const permissions = MethodChannel(
+      'flutter.baseflow.com/permissions/methods',
+    );
+    late Directory temp;
+    late FakeRecordPlatform recorder;
+    late RecordPlatform originalRecorder;
+    late PathProviderPlatform originalPaths;
+
+    setUp(() {
+      temp = Directory.systemTemp.createTempSync('chat_voice_test_');
+      recorder = FakeRecordPlatform();
+      originalRecorder = RecordPlatform.instance;
+      originalPaths = PathProviderPlatform.instance;
+      RecordPlatform.instance = recorder;
+      PathProviderPlatform.instance = FakePathProvider(temp);
+    });
+
+    tearDown(() {
+      RecordPlatform.instance = originalRecorder;
+      PathProviderPlatform.instance = originalPaths;
+      temp.deleteSync(recursive: true);
+    });
+
+    void connectivity(WidgetTester tester) {
+      const status = EventChannel(
+        'dev.fluttercommunity.plus/connectivity_status',
+      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockStreamHandler(
+        status,
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      addTearDown(() => messenger.setMockStreamHandler(status, null));
+    }
+
+    void microphone(WidgetTester tester, {required bool granted}) {
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final status = granted ? 1 : 0;
+      messenger.setMockMethodCallHandler(permissions, (call) async {
+        if (call.method == 'requestPermissions') {
+          return {
+            for (final permission in call.arguments as List)
+              permission as int: status,
+          };
+        }
+        return status;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
+    }
+
+    Finder iconButton(String imagePath) => find.byWidgetPredicate(
+      (widget) => widget is TwakeIconButton && widget.imagePath == imagePath,
+    );
+
+    testWidgets('a refused microphone is said in a snackbar', (tester) async {
+      microphone(tester, granted: false);
+      final handle = tester.ensureSemantics();
+      await openChat(tester);
+
+      tester.semantics.tap(find.semantics.byLabel('Record voice message'));
+      await tester.pumpAndSettle();
+      final overflow = tester.takeException();
+      if (overflow != null) expect('$overflow', contains('overflowed'));
+      await tester.tap(find.text('Later'));
+      await tester.pumpAndSettle();
+
+      expect(recorder.starts, 0);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.textContaining(
+            RegExp('microphone', caseSensitive: false),
+          ),
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('under one second is cancelled, not sent', (tester) async {
+      microphone(tester, granted: true);
+      connectivity(tester);
+      final handle = tester.ensureSemantics();
+      await openChat(tester);
+      tester.semantics.tap(find.semantics.byLabel('Record voice message'));
+      await tester.pumpAndSettle();
+      expect(recorder.starts, 1);
+      expect(temp.listSync(), hasLength(1));
+
+      await tester.tap(iconButton(Assets.images.icSend.path));
+      for (var i = 0; i < 20; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+      }
+
+      expect(room.sendingFilePlaceholders, isEmpty, reason: 'nothing is sent');
+      expect(client.sentContents, isEmpty, reason: 'nothing is sent');
+      expect(temp.listSync(), isEmpty, reason: 'the file is dropped');
+      expect(recorder.recording, isFalse);
+      expect(find.byType(SnackBar), findsNothing, reason: 'not a failure');
+      expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
+      await settleSend(tester);
+      handle.dispose();
+    });
   });
 }
