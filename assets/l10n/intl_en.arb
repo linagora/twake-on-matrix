@@ -1728,6 +1728,17 @@
     "type": "text",
     "placeholders": {}
   },
+  "setMyStatus": "Set my status",
+  "myStatus": "My status",
+  "statusAvailability": "Availability",
+  "statusWhatAreYouUpTo": "What are you up to?",
+  "statusPlaceholder": "In a meeting, on holiday…",
+  "statusAvailable": "Available",
+  "statusAway": "Away",
+  "statusOnHoliday": "On holiday",
+  "statusDoNotDisturbFailed": "Could not change Do not disturb. Your status was not saved.",
+  "statusSaveFailed": "Could not save your status.",
+  "statusLoadFailed": "Could not load your status.",
   "statusExampleMessage": "How are you today?",
   "@statusExampleMessage": {
     "type": "text",
