@@ -4,6 +4,10 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/archived_rooms/datasources_impl/archived_rooms_datasource_impl.dart';
 import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_keeper.dart';
 import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_sessions.dart';
+import 'package:twake_chat/data/datasource_impl/new_group/new_group_datasource.provider.dart';
+import 'package:twake_chat/data/datasource_impl/new_group/new_group_datasource_impl.dart';
+import 'package:twake_chat/data/datasource_impl/spaces/space_datasource.provider.dart';
+import 'package:twake_chat/data/datasource_impl/spaces/space_datasource_impl.dart';
 import 'package:twake_chat/data/delete_group/datasources_impl/delete_group_datasource_impl.dart';
 import 'package:twake_chat/data/delete_group/datasources_impl/delete_group_datasource_impl.provider.dart';
 import 'package:twake_chat/data/direct_chat/datasources_impl/direct_chat_datasource_impl.dart';
@@ -133,6 +137,9 @@ void main() {
       (wired.read(savedMessagesRoomDatasourceProvider)
               as SavedMessagesRoomDatasourceImpl)
           .onForgotten,
+      (wired.read(newGroupDatasourceProvider) as NewGroupDatasourceImpl)
+          .onForgotten,
+      (wired.read(spaceDatasourceProvider) as SpaceDatasourceImpl).onForgotten,
     ], everyElement(keeper.dropForgotten));
   });
 }
