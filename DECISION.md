@@ -1462,3 +1462,20 @@ that choice:
 - The cards of a board share one read. A card shown again after a minute reads
   the board again, and keeps the known one meanwhile.
 - Changing a task from its card (D932 of the web) is out of scope.
+
+## D70. A sign-out stops when message keys could not be backed up (proposed, 2026-12-23)
+
+Signing out from Settings first saves the message keys that still wait for the
+chat backup. When some are still waiting afterwards (refused, server
+unreachable or silent for 35 seconds, backup not unlocked on this device), a
+dialog says so before the device is signed out:
+
+- « Retry » saves them again, and signs out once they are all saved.
+- « Sign out anyway » signs out; these keys can be lost.
+- Closing the dialog, or a tap outside it, keeps the session.
+
+Nothing new shows when no key waits or when all of them are saved.
+
+An account with no chat backup is not warned: it has nowhere to save its keys,
+a retry cannot help, and the sign-out confirmation already says what a missing
+backup costs.

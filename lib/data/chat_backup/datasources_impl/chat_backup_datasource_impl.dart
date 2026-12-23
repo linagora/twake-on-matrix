@@ -27,4 +27,26 @@ final class ChatBackupDatasourceImpl implements ChatBackupDatasource {
     Logs().d("ChatBackupDatasource - isUnknownSession: $isUnknownSession");
     return needsBootstrap || isUnknownSession;
   }
+
+  @override
+  Future<bool> backUpRoomKeys() async {
+    final client = _client;
+    final keyManager = client?.encryption?.keyManager;
+    if (client == null || keyManager == null) return true;
+    await client.accountDataLoading;
+    if (!keyManager.enabled) return true;
+    var waiting = await _waitingSessionIds(client);
+    while (waiting.isNotEmpty) {
+      await keyManager.uploadInboundGroupSessions();
+      final left = await _waitingSessionIds(client);
+      if (left.any(waiting.contains)) return false;
+      waiting = left;
+    }
+    return true;
+  }
+
+  Future<Set<String>> _waitingSessionIds(Client client) async {
+    final sessions = await client.database.getInboundGroupSessionsToUpload();
+    return {for (final session in sessions) session.sessionId};
+  }
 }

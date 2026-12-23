@@ -8,4 +8,7 @@ final class ChatBackupRepositoryImpl implements ChatBackupRepository {
 
   @override
   Future<bool?> needsBackup() => _datasource.needsBackup();
+
+  @override
+  Future<bool> backUpRoomKeys() => _datasource.backUpRoomKeys();
 }

@@ -200,6 +200,21 @@
     "type": "text",
     "placeholders": {}
   },
+  "keyBackupFailedTitle": "Chat backup failed",
+  "@keyBackupFailedTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "keyBackupFailedMessage": "The keys of some encrypted messages aren’t in your chat backup. If you sign out now, you could permanently lose access to these messages.",
+  "@keyBackupFailedMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "signOutAnyway": "Sign out anyway",
+  "@signOutAnyway": {
+    "type": "text",
+    "placeholders": {}
+  },
   "askSSSSSign": "To verify this person, enter your backup passphrase or recovery key.",
   "@askSSSSSign": {
     "type": "text",

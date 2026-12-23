@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:twake_chat/config/app_config.dart';
 
+import 'package:twake_chat/domain/chat_backup/usecases/back_up_room_keys_usecase.provider.dart';
 import 'package:twake_chat/domain/model/extensions/common_settings/common_settings_extensions.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
@@ -19,6 +20,7 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings/key_backup_failed_dialog.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_state_providers.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
@@ -98,7 +100,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
       return;
     }
 
-    await _tryToUploadKeyBackup();
+    if (!await _backUpRoomKeys() || !mounted) return;
 
     if (PlatformInfos.isMobile) {
       await _logoutActionsOnMobile();
@@ -107,14 +109,32 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
   }
 
-  Future<void> _tryToUploadKeyBackup() async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        await client.encryption?.keyManager.uploadInboundGroupSessions();
-      },
-    );
-
-    return;
+  Future<bool> _backUpRoomKeys() async {
+    final backUp = ref.read(backUpRoomKeysUseCaseProvider);
+    final report = ref.read(reportFailureProvider);
+    while (true) {
+      final backup = await TwakeDialog.showFutureLoadingDialogFullScreen(
+        future: () async {
+          try {
+            return await backUp.execute();
+          } catch (e, s) {
+            report(e, s, 'SettingsController()::_backUpRoomKeys - failed');
+            return false;
+          }
+        },
+      );
+      if (backup.result == true) return true;
+      final context = TwakeApp.routerKey.currentContext;
+      if (context == null || !context.mounted) return false;
+      switch (await showKeyBackupFailedDialog(context)) {
+        case KeyBackupFailedChoice.retry:
+          continue;
+        case KeyBackupFailedChoice.signOutAnyway:
+          return true;
+        case KeyBackupFailedChoice.cancel:
+          return false;
+      }
+    }
   }
 
   Future<void> _logoutActionsOnMobile() async {
