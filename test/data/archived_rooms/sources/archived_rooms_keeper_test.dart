@@ -39,7 +39,8 @@ class _RejoinRefused implements ArchivedRoomsDatasource {
   Future<void> dropForgotten(String roomId) => _inner.dropForgotten(roomId);
 
   @override
-  Future<void> removeLocalRoom(String roomId) => _inner.removeLocalRoom(roomId);
+  Future<void> removeLocalRoom(String roomId, {bool Function()? onlyIf}) =>
+      _inner.removeLocalRoom(roomId, onlyIf: onlyIf);
 
   @override
   Future<Set<String>> forgottenAmong(Set<String> roomIds) =>
@@ -485,9 +486,11 @@ class _Harness {
     await recordsRemovedElsewhere(
       serverRooms: RoomsUpdate(leave: {'!b': LeftRoomUpdate()}),
     );
+    await theArchiveSyncs(const []);
 
     expect(client.database.forgotten, ['!a']);
     expect(client.rooms.single.id, '!b');
+    expect(client.syncFilters, hasLength(1));
   }
 
   Future<void> aRecordRemovedWhileTheServerIsOut() async {
@@ -530,6 +533,79 @@ class _Harness {
     expect(client.rooms.single.id, '!b');
   }
 
+  Future<void> aRoomLeftAgainDuringTheCheck() async {
+    final asking = Completer<void>();
+    client.syncGate = asking.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+    final room = client.getRoomById('!a')! as FakeArchiveRoom;
+
+    room.membership = Membership.join;
+    client.onSync.add(SyncUpdate(nextBatch: 'n'));
+    await pumpEventQueue();
+    room.membership = Membership.leave;
+    client.onSync.add(_left('!a', memberEvent('leave')));
+    await pumpEventQueue();
+    asking.complete();
+    await pumpEventQueue();
+
+    expect(client.database.forgotten, ['!b']);
+    expect(client.rooms.single.id, '!a');
+  }
+
+  Future<void> aRoomLeftAgainWhileItsSyncIsApplied() async {
+    final asking = Completer<void>();
+    client.syncGate = asking.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+
+    final applying = Completer<void>();
+    final sync = client.database.transaction(() async {
+      await applying.future;
+      client.onSync.add(_left('!a', memberEvent('leave')));
+      await pumpEventQueue(times: 1);
+    });
+    asking.complete();
+    await pumpEventQueue();
+    applying.complete();
+    await sync;
+    await pumpEventQueue();
+
+    expect(client.database.forgotten, ['!b']);
+    expect(client.rooms.single.id, '!a');
+  }
+
+  Future<void> aRoomCheckedTwiceAtOnce() async {
+    final first = Completer<void>();
+    client.syncGate = first.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+    client.onSync.add(_left('!a', memberEvent('leave')));
+    await theArchiveSyncs(['!a']);
+    final second = Completer<void>();
+    client.syncGate = second.future;
+    await theArchiveSyncs(const []);
+
+    first.complete();
+    await pumpEventQueue();
+    expect(client.database.forgotten, ['!b']);
+
+    second.complete();
+    await pumpEventQueue();
+    expect(client.database.forgotten, ['!b', '!a']);
+  }
+
+  Future<void> aRecordRemovedFromAFullArchive() async {
+    final others = [for (var i = 0; i < 199; i++) '!$i'];
+    client.accountData = {
+      'app.twake.chat.archived_rooms': content(['!a', ...others]),
+    };
+    await watched('!a', membership: Membership.leave);
+    await theArchiveSyncs(['!new', ...others]);
+    expect(client.syncFilters, isEmpty);
+
+    await theArchiveSyncs(others);
+
+    expect(client.database.forgotten, ['!a']);
+  }
+
   Future<void> anAccountRemovedDuringTheCheck() async {
     final asking = Completer<void>();
     client.syncGate = asking.future;
@@ -537,6 +613,23 @@ class _Harness {
 
     await keeper.watch(const [], catchUp: false);
     asking.complete();
+    await pumpEventQueue();
+
+    expect(client.database.forgotten, isEmpty);
+  }
+
+  Future<void> anAccountRemovedBeforeTheDrop() async {
+    final asking = Completer<void>();
+    client.syncGate = asking.future;
+    await recordsRemovedElsewhere(serverRooms: RoomsUpdate());
+    final applying = Completer<void>();
+    final sync = client.database.transaction(() => applying.future);
+    asking.complete();
+    await pumpEventQueue();
+
+    await keeper.watch(const [], catchUp: false);
+    applying.complete();
+    await sync;
     await pumpEventQueue();
 
     expect(client.database.forgotten, isEmpty);
@@ -721,8 +814,28 @@ class _Harness {
       aRecordBackDuringTheCheck,
     );
     test(
+      'a room joined and left again during the check is kept',
+      aRoomLeftAgainDuringTheCheck,
+    );
+    test(
+      'a room left again in the sync applied when the answer comes is kept',
+      aRoomLeftAgainWhileItsSyncIsApplied,
+    );
+    test(
+      'a room asked for twice at once follows its latest check only',
+      aRoomCheckedTwiceAtOnce,
+    );
+    test(
+      'a record removed from a full archive is checked once there is space',
+      aRecordRemovedFromAFullArchive,
+    );
+    test(
       'an account removed during the check keeps its rooms',
       anAccountRemovedDuringTheCheck,
+    );
+    test(
+      'an account removed while a drop waits for a sync keeps its rooms',
+      anAccountRemovedBeforeTheDrop,
     );
     test(
       'a removed record without a local room asks the server nothing',

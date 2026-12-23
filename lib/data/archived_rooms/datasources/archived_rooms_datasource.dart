@@ -9,5 +9,5 @@ abstract interface class ArchivedRoomsDatasource {
 
   Future<Set<String>> forgottenAmong(Set<String> roomIds);
 
-  Future<void> removeLocalRoom(String roomId);
+  Future<void> removeLocalRoom(String roomId, {bool Function()? onlyIf});
 }

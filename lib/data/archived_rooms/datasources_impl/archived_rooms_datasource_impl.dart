@@ -54,11 +54,11 @@ class ArchivedRoomsDatasourceImpl implements ArchivedRoomsDatasource {
   }
 
   @override
-  Future<void> removeLocalRoom(String roomId) async {
+  Future<void> removeLocalRoom(String roomId, {bool Function()? onlyIf}) async {
     bool isLeft(Room room) =>
         room.id == roomId && room.membership == Membership.leave;
     await _client.database.transaction(() async {
-      if (!_client.rooms.any(isLeft)) return;
+      if (!_client.rooms.any(isLeft) || onlyIf?.call() == false) return;
       await _client.database.forgetRoom(roomId);
       _client.rooms.removeWhere(isLeft);
     });

@@ -84,6 +84,8 @@ class _AccountWatch {
   StreamSubscription<SyncUpdate>? _syncs;
   Map<String, Room> _joined = {};
   Set<String> _recorded = {};
+  Set<String> _removed = {};
+  final List<Set<String>> _checks = [];
   bool _catchesUp = false;
   bool _isCancelled = false;
 
@@ -120,6 +122,9 @@ class _AccountWatch {
           (catchesUp ? _leftBeforeStart(roomId, left) : null),
     );
     final joined = _joinedRooms();
+    for (final check in _checks) {
+      check.removeAll(update.rooms?.leave?.keys ?? const []);
+    }
     final rejoined = [
       for (final roomId in joined.keys)
         if (!_joined.containsKey(roomId)) roomId,
@@ -202,33 +207,47 @@ class _AccountWatch {
     final unrecorded = _takeUnrecordedLeftRooms();
     if (unrecorded.isEmpty) return;
     final datasource = _keeper._datasourceOf(_client);
+    final check = {...unrecorded};
+    _checks.add(check);
     try {
       for (final roomId in await datasource.forgottenAmong(unrecorded)) {
         if (_isCancelled) return;
-        if (_recordedIds().contains(roomId)) continue;
-        await _dropLocalRoom(datasource, roomId);
+        await _dropLocalRoom(
+          datasource,
+          roomId,
+          isStillForgotten: () =>
+              !_isCancelled &&
+              check.contains(roomId) &&
+              !_recordedIds().contains(roomId),
+        );
       }
     } on ArchivedRoomsException {
-      _recorded = {..._recorded, ...unrecorded};
+      _removed = {..._removed, ...unrecorded};
+    } finally {
+      _checks.remove(check);
     }
   }
 
   Set<String> _takeUnrecordedLeftRooms() {
-    final previous = _recorded;
-    _recorded = _recordedIds();
-    if (_recorded.length >= ArchivedRoomsContent.maxRecords) return const {};
+    final recorded = _recordedIds();
+    _removed = _removed.union(_recorded).difference(recorded);
+    _recorded = recorded;
+    if (recorded.length >= ArchivedRoomsContent.maxRecords) return const {};
+    final removed = _removed;
+    _removed = {};
     return {
-      for (final roomId in previous.difference(_recorded))
+      for (final roomId in removed)
         if (_localLeftRoom(roomId) != null) roomId,
     };
   }
 
   Future<void> _dropLocalRoom(
     ArchivedRoomsDatasource datasource,
-    String roomId,
-  ) async {
+    String roomId, {
+    required bool Function() isStillForgotten,
+  }) async {
     try {
-      await datasource.removeLocalRoom(roomId);
+      await datasource.removeLocalRoom(roomId, onlyIf: isStillForgotten);
     } on Exception catch (exception, stackTrace) {
       Logs().w('ArchivedRooms: local room kept', exception, stackTrace);
     }
