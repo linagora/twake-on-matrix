@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/domain/shared_chats/entities/shared_chat.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -29,6 +28,7 @@ class SharedChatsSection extends ConsumerWidget {
         : ref.watch(sharedChatsProvider(userId)).value;
     if (chats == null || chats.isEmpty) return const SizedBox.shrink();
     const style = SharedChatsSectionStyle();
+    final colors = Theme.of(context).colorScheme;
     final rowHeight = style.rowHeightOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -47,13 +47,11 @@ class SharedChatsSection extends ConsumerWidget {
           ),
         ),
         Material(
-          color: LinagoraSysColors.material().onPrimary,
+          color: colors.surfaceContainerLowest,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: SharedChatsSectionStyle.cardBorderRadius,
-            side: BorderSide(
-              color: LinagoraRefColors.material().neutral[90] ?? Colors.black,
-            ),
+            side: BorderSide(color: colors.outlineVariant),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(

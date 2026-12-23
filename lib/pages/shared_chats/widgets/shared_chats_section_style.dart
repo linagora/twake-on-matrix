@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SharedChatsSectionStyle {
   const SharedChatsSectionStyle();
@@ -22,12 +21,12 @@ class SharedChatsSectionStyle {
   TextStyle? headingTextStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .titleSmall
-      ?.copyWith(color: LinagoraRefColors.material().neutral[40]);
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
 
   TextStyle? nameTextStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .bodyLarge
-      ?.copyWith(color: LinagoraSysColors.material().onSurface);
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurface);
 
   double headingHeightOf(BuildContext context) =>
       max(headingHeight, _lineHeight(context, headingTextStyle(context)));

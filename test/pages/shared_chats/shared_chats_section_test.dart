@@ -33,6 +33,7 @@ Future<void> _pump(
   WidgetTester tester, {
   Stream<List<SharedChat>> Function()? chats,
   String? userId = _bob,
+  ThemeData? theme,
 }) async {
   final router = GoRouter(
     routes: [
@@ -52,6 +53,7 @@ Future<void> _pump(
         ).overrideWith((ref) => chats?.call() ?? const Stream.empty()),
       ],
       child: MaterialApp.router(
+        theme: theme,
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
         routerConfig: router,
@@ -68,7 +70,46 @@ Future<void> _pump(
   await tester.pumpAndSettle();
 }
 
+void _themeTests() {
+  for (final brightness in Brightness.values) {
+    testWidgets('takes its colours from the ${brightness.name} theme', (
+      tester,
+    ) async {
+      final colors = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF00897B),
+        brightness: brightness,
+      );
+
+      await _pump(
+        tester,
+        chats: () => _chatsNamed(['Lunch']),
+        theme: ThemeData(colorScheme: colors),
+      );
+
+      final card = tester.widget<Material>(
+        find
+            .ancestor(of: find.text('Lunch'), matching: find.byType(Material))
+            .first,
+      );
+      expect(card.color, colors.surfaceContainerLowest);
+      expect(
+        (card.shape! as RoundedRectangleBorder).side.color,
+        colors.outlineVariant,
+      );
+      expect(
+        tester.widget<Text>(find.text('Chats in common')).style?.color,
+        colors.onSurfaceVariant,
+      );
+      expect(
+        tester.widget<Text>(find.text('Lunch')).style?.color,
+        colors.onSurface,
+      );
+    });
+  }
+}
+
 void main() {
+  _themeTests();
   _contentTests();
   _openAndHideTests();
 }
