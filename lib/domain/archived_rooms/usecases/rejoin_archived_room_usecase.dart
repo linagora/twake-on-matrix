@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 import 'package:twake_chat/domain/archived_rooms/sources/archived_room_joiner.dart';
 
@@ -8,7 +10,7 @@ class RejoinArchivedRoomUseCase {
 
   Future<void> execute(String roomId) async {
     await _source.join(roomId);
-    await _removeRecordIfPossible(roomId);
+    unawaited(_removeRecordIfPossible(roomId));
     await _source.waitForJoin(roomId);
   }
 

@@ -511,6 +511,40 @@ void _clearTests() {
   });
 }
 
+void _clearReloadTests() {
+  _pageTest('clear is off while a retry reloads the list', (page) async {
+    page.source.serverError = _failed;
+    await page.openSettled();
+    expect(page.enabled('Clear archive'), isTrue);
+    page.source
+      ..serverError = null
+      ..recordsGate = Completer();
+
+    await page.tester.tap(find.text('Retry'));
+    await page.tester.pump();
+    await page.tester.pump();
+    expect(find.byType(CenterLoadingIndicator), findsOneWidget);
+    expect(page.enabled('Clear archive'), isFalse);
+
+    page.source.recordsGate!.complete();
+    await page.tester.pumpAndSettle();
+    expect(page.enabled('Clear archive'), isTrue);
+  });
+
+  _pageTest('clear stays on while only the server archive loads', (page) async {
+    page.source.serverGate = Completer();
+    await page.open();
+    await page.tester.pump();
+    await page.tester.pump();
+
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(page.enabled('Clear archive'), isTrue);
+
+    page.source.serverGate!.complete();
+    await page.tester.pumpAndSettle();
+  });
+}
+
 void _clearOutcomeTests() {
   _pageTest('a confirmed clear turns the actions off, then empties the list', (
     page,
@@ -562,4 +596,5 @@ void main() {
   _forgetTests();
   _clearTests();
   _clearOutcomeTests();
+  _clearReloadTests();
 }

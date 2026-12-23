@@ -28,6 +28,7 @@ class FakeArchivedRoomsSource
   Object? loadError;
   Object? joinError;
   Object? removeError;
+  Completer<void>? removeGate;
   Object? waitError;
   Object? forgetError;
   final Set<String> failingForgets = {};
@@ -101,6 +102,7 @@ class FakeArchivedRoomsSource
   @override
   Future<void> removeRecord(String roomId) async {
     calls.add('removeRecord $roomId');
+    await removeGate?.future;
     if (removeError != null) throw removeError!;
     records = [...records]..removeWhere((room) => room.roomId == roomId);
   }

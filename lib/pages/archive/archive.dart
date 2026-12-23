@@ -35,7 +35,7 @@ class Archive extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.all(8.0),
               child: TextButton(
-                onPressed: state.isBusy
+                onPressed: state.isBusy || snapshot.isLoading
                     ? null
                     : () => ArchiveActions(
                         context,

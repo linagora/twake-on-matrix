@@ -137,10 +137,14 @@ class ArchiveController extends _$ArchiveController {
     return current != null && current.accountId != accountId;
   }
 
-  void _hide(String roomId) => _move(
-    (current) =>
-        current.copyWith(removedRoomIds: {...current.removedRoomIds, roomId}),
-  );
+  void _hide(String roomId) {
+    final rooms = ref.read(archiveSnapshotProvider).value?.rooms ?? const [];
+    if (!rooms.any((room) => room.roomId == roomId)) return;
+    _move(
+      (current) =>
+          current.copyWith(removedRoomIds: {...current.removedRoomIds, roomId}),
+    );
+  }
 
   void _setPending(String roomId, {required bool pending}) => _move((current) {
     final ids = {...current.pendingRoomIds};

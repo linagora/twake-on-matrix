@@ -475,6 +475,33 @@ void _parallelTests() {
   });
 }
 
+void _returnedRoomTests() {
+  for (final (name, run) in [
+    ('rejoined', _rejoinA),
+    ('forgotten', _forgetA),
+    ('cleared', _clearAll),
+  ]) {
+    test('a room $name after the sync dropped it shows when it is left '
+        'again', () async {
+      final archive = await _loaded();
+      archive.source.gate = Completer();
+      final running = run(archive);
+      await archive.settle();
+      archive.source.records = [];
+      archive.source.changes.add(null);
+      await archive.settle();
+      archive.source.gate!.complete();
+      expect(await running, ArchiveActionResult.done);
+
+      archive.source.records = [const ArchiveEntry(roomId: '!a')];
+      archive.source.changes.add(null);
+      await archive.settle();
+
+      expect(archive.shown, ['!a']);
+    });
+  }
+}
+
 void _reloadTests() {
   test('an action ending while the list reloads is ignored', () async {
     final archive = await _loaded();
@@ -532,6 +559,7 @@ void main() {
     _lifecycleTests();
     _staleActionTests();
     _reloadTests();
+    _returnedRoomTests();
     _pairTests();
     _afterFailureAndSnapshotTests();
     _parallelTests();
