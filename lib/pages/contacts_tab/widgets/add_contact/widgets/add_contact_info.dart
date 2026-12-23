@@ -1,5 +1,6 @@
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class AddContactInfo extends StatefulWidget {
@@ -16,6 +17,8 @@ class AddContactInfo extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.hintText,
+    this.readOnly = false,
+    this.maxLength,
   });
 
   final String title;
@@ -29,6 +32,8 @@ class AddContactInfo extends StatefulWidget {
   final TextInputAction? textInputAction;
   final void Function(String)? onSubmitted;
   final String? hintText;
+  final bool readOnly;
+  final int? maxLength;
 
   @override
   State<AddContactInfo> createState() => _AddContactInfoState();
@@ -103,6 +108,11 @@ class _AddContactInfoState extends State<AddContactInfo> {
 
     final textField = TextField(
       controller: _textController,
+      readOnly: widget.readOnly,
+      inputFormatters: [
+        if (widget.maxLength != null)
+          LengthLimitingTextInputFormatter(widget.maxLength),
+      ],
       onChanged: widget.onChanged,
       autofocus: widget.autoFocus,
       onSubmitted: widget.onSubmitted,

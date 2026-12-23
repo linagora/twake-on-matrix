@@ -92,6 +92,11 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                               onTap: () async =>
                                   _handlePlayOrPauseAudioPlayer(context),
                               iconColor: Theme.of(context).colorScheme.primary,
+                              tooltip:
+                                  audioPlayer?.playing == true &&
+                                      audioPlayer?.isAtEndPosition == false
+                                  ? L10n.of(context)!.pauseVoiceMessage
+                                  : L10n.of(context)!.playVoiceMessage,
                               icon:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
@@ -124,6 +129,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                 TwakeIconButton(
                                   onTap: () async => _handleCloseAudioPlayer(),
                                   icon: Icons.close,
+                                  tooltip: L10n.of(context)!.closePlayer,
                                   iconColor: Theme.of(
                                     context,
                                   ).colorScheme.onSurfaceVariant,
@@ -215,24 +221,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       return;
     }
 
-    matrix!.audioPlayer = AudioPlayer();
-
-    await matrix?.audioPlayer.setFilePath(file.path);
-
-    // Set up auto-dispose listener managed globally in MatrixState
-    matrix?.setupAudioPlayerAutoDispose();
-
-    matrix?.audioPlayer.play().onError((e, s) {
-      Logs().e('Could not play audio file', e, s);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e?.toLocalizedString(context) ??
-                L10n.of(context)!.couldNotPlayAudioFile,
-          ),
-        ),
-      );
-    });
+    await startVoicePlayer(context, matrix!, file);
   }
 
   Future<void> _handlePlayOrPauseAudioPlayer(BuildContext context) async {

@@ -12,7 +12,12 @@ import 'package:matrix/matrix.dart';
 extension UserExtension on User {
   static const double fixedDialogWidth = 448;
 
-  static const EdgeInsets closeButtonPadding = EdgeInsets.all(16);
+  static const EdgeInsets closeButtonPadding = EdgeInsets.fromLTRB(
+    16,
+    16,
+    16,
+    0,
+  );
 
   DefaultPowerLevelMember get getDefaultPowerLevelMember {
     return DefaultPowerLevelMember.getDefaultPowerLevelByUsersDefault(
@@ -61,30 +66,28 @@ extension UserExtension on User {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: closeButtonPadding,
-                      child: IconButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
+              Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: closeButtonPadding,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close),
                   ),
-                  ProfileInfoBody(
-                    user: this,
-                    onNewChatOpen: () {
-                      Navigator.of(dialogContext).pop();
-                    },
-                    onTransferOwnershipSuccess: () {
-                      Navigator.of(dialogContext).pop();
-                      onTransferOwnershipSuccess?.call();
-                    },
-                    onUpdatedMembers: onUpdatedMembers,
-                  ),
-                ],
+                ),
+              ),
+              Flexible(
+                child: ProfileInfoBody(
+                  user: this,
+                  onNewChatOpen: () {
+                    Navigator.of(dialogContext).pop();
+                  },
+                  onTransferOwnershipSuccess: () {
+                    Navigator.of(dialogContext).pop();
+                    onTransferOwnershipSuccess?.call();
+                  },
+                  onUpdatedMembers: onUpdatedMembers,
+                ),
               ),
             ],
           ),

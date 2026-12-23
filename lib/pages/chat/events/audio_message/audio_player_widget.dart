@@ -71,6 +71,7 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  if (await _isUnsentFileMissing(event)) return;
   matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
@@ -111,15 +112,55 @@ Future<void> playVoiceMessage(
     matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
     return;
   }
-  matrix.audioPlayer = AudioPlayer();
   matrix.voiceMessageEvent.value = event;
+  await startVoicePlayer(context, matrix, file, onEnded: onEnded);
+}
 
-  matrix.audioPlayer.setFilePath(file.path);
+Future<bool> _isUnsentFileMissing(Event event) async {
+  final transactionId = event.transactionId;
+  if (event.status.isSent || transactionId == null) return false;
+  final cached = await event.room.client.database.getFile(
+    Uri(scheme: 'cache', host: 'file', path: transactionId),
+  );
+  return cached == null;
+}
+
+Future<void> startVoicePlayer(
+  BuildContext context,
+  MatrixState matrix,
+  File file, {
+  VoidCallback? onEnded,
+}) async {
+  final event = matrix.voiceMessageEvent.value;
+  final player = matrix.audioPlayer = AudioPlayer();
+  bool isSuperseded() =>
+      matrix.voiceMessageEvent.value != event || matrix.audioPlayer != player;
+  try {
+    await player.setFilePath(file.path);
+  } catch (e, s) {
+    Logs().w('Could not load audio file', e, s);
+    if (isSuperseded()) {
+      await player.dispose();
+      return;
+    }
+    matrix.voiceMessageEvent.value = null;
+    matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
+    await player.dispose();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context)!.couldNotPlayAudioFile)),
+    );
+    return;
+  }
+  if (isSuperseded()) {
+    await player.dispose();
+    return;
+  }
 
   // Set up auto-dispose listener managed globally in MatrixState
   matrix.setupAudioPlayerAutoDispose(onCompleted: onEnded);
 
-  matrix.audioPlayer.play().onError((e, s) {
+  player.play().onError((e, s) {
     Logs().e('Could not play audio file', e, s);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -460,13 +501,16 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (widget.event.isPinned) ...[
-                  TwakeIconButton(
-                    tooltip: L10n.of(context)!.pin,
-                    icon: Icons.push_pin_outlined,
-                    size: MessageStyle.pushpinIconSize,
-                    paddingAll: MessageStyle.paddingAllPushpin,
-                    margin: EdgeInsets.zero,
-                    iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Semantics(
+                    container: true,
+                    child: TwakeIconButton(
+                      tooltip: L10n.of(context)!.pin,
+                      icon: Icons.push_pin_outlined,
+                      size: MessageStyle.pushpinIconSize,
+                      paddingAll: MessageStyle.paddingAllPushpin,
+                      margin: EdgeInsets.zero,
+                      iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 4.0),
                 ],

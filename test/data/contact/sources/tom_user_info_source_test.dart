@@ -19,7 +19,7 @@ class _FakeUserInfoRepository implements UserInfoRepository {
   final List<String> requestedUserIds = <String>[];
 
   @override
-  Future<UserInfo> getUserInfo(String userId) async {
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
     final matrixId = Uri.decodeComponent(userId);
     requestedUserIds.add(matrixId);
     onRequest?.call();

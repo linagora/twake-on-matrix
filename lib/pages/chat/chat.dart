@@ -1,3 +1,4 @@
+import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
@@ -787,12 +788,14 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
+  bool get _isSessionActive => room?.client.isLogged() == true;
+
   /// False when the request failed; the user was told.
   Future<bool> requestHistory({int? historyCount, StateFilter? filter}) async {
     try {
       if (isThread) {
         await _loadMoreThreadReplies();
-      } else if (canRequestHistory) {
+      } else if (canRequestHistory && _isSessionActive) {
         Logs().v('Chat::requestHistory(): Requesting history...');
         await timeline!.requestHistory(
           historyCount: historyCount ?? _loadHistoryCount,
@@ -827,7 +830,7 @@ class ChatController extends ConsumerState<Chat>
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    if (isOpeningOnUnread || !_isAtLiveBottom) return;
+    if (isOpeningOnUnread || !_isAtLiveBottom || !_isSessionActive) return;
     // Under a thread screen this timeline stays mounted but is not seen.
     if (mounted &&
         !isThread &&
@@ -1168,7 +1171,7 @@ class ChatController extends ConsumerState<Chat>
       // no need to have the setting typing to false be blocking
       typingCoolDown?.cancel();
       typingCoolDown = null;
-      room!.setTyping(false);
+      if (_isSessionActive) room!.setTyping(false);
       currentlyTyping = false;
     }
     // then set the new sending client
@@ -1646,14 +1649,20 @@ class ChatController extends ConsumerState<Chat>
   void requestFuture() async {
     final timeline = this.timeline;
     if (timeline == null) return;
-    if (!timeline.canRequestFuture || timeline.isRequestingFuture) return;
+    if (!timeline.canRequestFuture ||
+        timeline.isRequestingFuture ||
+        !_isSessionActive) {
+      return;
+    }
     Logs().v('Chat::requestFuture(): Requesting future...');
     try {
       await timeline.requestFuture(historyCount: _loadHistoryCount);
     } catch (err) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text((err).toLocalizedString(context))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text((err).toLocalizedString(context))),
+        );
+      }
       rethrow;
     } finally {
       // The SDK clears isRequestingFuture after its last onUpdate, so nothing
@@ -1791,10 +1800,12 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void forgetRoom() async {
+    final archived = room!;
+    final keeper = ref.read(archivedRoomsKeeperProvider);
     final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: room!.forget,
+      future: () => keeper.forgetAndDrop(archived),
     );
-    if (result.error != null) return;
+    if (result.error != null || !mounted) return;
     const ArchiveRoute().go(context);
   }
 
@@ -2293,13 +2304,13 @@ class ChatController extends ConsumerState<Chat>
     typingCoolDown = Timer(const Duration(seconds: 2), () {
       typingCoolDown = null;
       currentlyTyping = false;
-      room!.setTyping(false);
+      if (_isSessionActive) room!.setTyping(false);
     });
     typingTimeout ??= Timer(const Duration(seconds: 30), () {
       typingTimeout = null;
       currentlyTyping = false;
     });
-    if (!currentlyTyping) {
+    if (!currentlyTyping && _isSessionActive) {
       currentlyTyping = true;
       room!.setTyping(
         true,

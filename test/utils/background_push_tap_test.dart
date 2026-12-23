@@ -8,6 +8,7 @@ import 'package:mockito/mockito.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/utils/background_push.dart';
+import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
@@ -141,6 +142,25 @@ void main() {
         rootid: rootId,
         event: eventId,
       ).location,
+    );
+  });
+
+  test('a tap on a notification with an empty payload is not a tracked '
+      'parse failure and opens no room', () async {
+    Logs().outputEvents.clear();
+
+    await push.onSelectNotification(
+      const NotificationResponse(
+        notificationResponseType: NotificationResponseType.selectedNotification,
+        payload: '',
+      ),
+    );
+
+    expect(
+      Logs().outputEvents.map((e) => e.title),
+      isNot(
+        contains(SentryTrackedEvents.notificationPayloadParseFailed.message),
+      ),
     );
   });
 }

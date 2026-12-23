@@ -1,7 +1,7 @@
 import 'package:twake_chat/domain/app_state/recovery/unlock_ssss_state.dart';
 import 'package:twake_chat/domain/keychain_sharing/keychain_sharing_manager.dart';
 import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
-import 'package:matrix/encryption/utils/bootstrap.dart';
+import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 
 /// Unlocks the user's Secure Secret Storage and Sharing (SSSS) — the
@@ -9,6 +9,14 @@ import 'package:matrix/matrix.dart';
 /// cross-signing keys — using a previously generated recovery key, then
 /// self-signs the current device via cross-signing.
 class UnlockSsssWithRecoveryKeyInteractor {
+  static const _wrongInputCauses = {
+    'Incorrect parity',
+    'Incorrect prefix',
+    'Incorrect length',
+    'Inalid key',
+    'Tried to unlock with passphrase while key does not have a passphrase',
+  };
+
   Future<UnlockSsssState> execute({
     required Bootstrap bootstrap,
     required String recoveryKey,
@@ -28,6 +36,11 @@ class UnlockSsssWithRecoveryKeyInteractor {
       }
       await ssssKey.unlock(keyOrPassphrase: recoveryKey);
       Logs().d('SSSS unlocked');
+      final client = bootstrap.client;
+      if (client.userDeviceKeys[client.userID]?.deviceKeys[client.deviceID] ==
+          null) {
+        await client.updateUserDeviceKeys();
+      }
       await encryption.crossSigning.selfSign(keyOrPassphrase: recoveryKey);
       Logs().d('Successful self-signed');
       await bootstrap.openExistingSsss();
@@ -37,7 +50,12 @@ class UnlockSsssWithRecoveryKeyInteractor {
       );
       return const UnlockSsssState.success();
     } catch (e, s) {
-      Logs().w(SentryTrackedEvents.unableToUnlockSsss.message, e, s);
+      if (e is InvalidPassphraseException &&
+          _wrongInputCauses.contains(e.cause)) {
+        Logs().i('Wrong recovery key: ${e.cause}');
+      } else {
+        Logs().w(SentryTrackedEvents.unableToUnlockSsss.message, e, s);
+      }
       return UnlockSsssState.failure(exception: e);
     }
   }

@@ -246,7 +246,7 @@ class DirectChatAppBarStatusContent extends ConsumerWidget {
     if (presence.isLoading) {
       return ChatAppBarTitleText(text: l10n.loadingStatus);
     }
-    final subtitle = presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
+    final subtitle = presence.value?.localizedSubtitle(l10n) ?? '';
     return TypingTimerWrapper(
       room: room,
       l10n: l10n,

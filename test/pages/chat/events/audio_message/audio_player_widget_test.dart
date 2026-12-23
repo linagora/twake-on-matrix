@@ -204,6 +204,29 @@ void main() {
     expect(player.seekedTo!.inSeconds, closeTo(60, 2));
   });
 
+  testWidgets('the pin of a pinned audio message is a label, not a button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    room.setState(
+      StrippedStateEvent(
+        type: EventTypes.RoomPinnedEvents,
+        content: {
+          'pinned': ['voice'],
+        },
+        senderId: '@bob:example.org',
+        stateKey: '',
+      ),
+    );
+    await pump(tester, _voice(room));
+
+    final pin = tester.getSemantics(find.byIcon(Icons.push_pin_outlined));
+    expect(pin.label, contains('Pin'));
+    expect(pin, isNot(containsSemantics(isButton: true)));
+    expect(pin, isNot(containsSemantics(hasEnabledState: true)));
+    handle.dispose();
+  });
+
   testWidgets('a voice message shows its waveform, not its file name', (
     tester,
   ) async {

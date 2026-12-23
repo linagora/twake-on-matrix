@@ -388,7 +388,10 @@ class _ParticipantListItemState extends State<ParticipantListItem>
       if (renderBox == null) return;
 
       final size = renderBox.size;
-      final screenSize = MediaQuery.sizeOf(context);
+      final navigator = Navigator.of(context);
+      final navigatorBox = navigator.context.findRenderObject()! as RenderBox;
+      final screenSize = navigatorBox.size;
+      final navigatorOrigin = navigatorBox.localToGlobal(Offset.zero);
 
       final menuActions = _buildContextMenuActions(context);
       const menuSpacing = 8.0;
@@ -399,15 +402,14 @@ class _ParticipantListItemState extends State<ParticipantListItem>
         (screenSize.height - size.height) / 2,
       );
 
-      // Position context menu centered horizontally, 8px below the centered item
-      // Subtract half menu width to center it (TwakeContextMenu positions from left edge)
-      final menuPosition = Offset(
-        (screenSize.width - ParticipantListItemStyle.contextMenuWidth) /
-            2, // Center the menu
-        centeredItemPosition.dy + size.height + menuSpacing,
-      );
+      final menuPosition =
+          navigatorOrigin +
+          Offset(
+            (screenSize.width - ParticipantListItemStyle.contextMenuWidth) / 2,
+            centeredItemPosition.dy + size.height + menuSpacing,
+          );
 
-      final selectedIndex = await Navigator.of(context).push<int>(
+      final selectedIndex = await navigator.push<int>(
         PageRouteBuilder(
           opaque: false,
           pageBuilder: (_, animation, __) {

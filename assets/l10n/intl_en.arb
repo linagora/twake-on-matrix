@@ -748,6 +748,14 @@
     "type": "text",
     "placeholders": {}
   },
+  "editContact": "Edit contact",
+  "@editContact": {},
+  "contactName": "Name",
+  "@contactName": {},
+  "contactNameRequired": "Enter a name",
+  "@contactNameRequired": {},
+  "contactNameSaveFailed": "The name could not be saved. Try again.",
+  "@contactNameSaveFailed": {},
   "editBlockedServers": "Edit blocked servers",
   "@editBlockedServers": {
     "type": "text",
@@ -4915,6 +4923,36 @@
   },
   "startCallWithoutRinging": "Start without ringing",
   "@startCallWithoutRinging": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "playVoiceMessage": "Play voice message",
+  "@playVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pauseVoiceMessage": "Pause voice message",
+  "@pauseVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "closePlayer": "Close player",
+  "@closePlayer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordVoiceMessage": "Record voice message",
+  "@recordVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sendVoiceMessage": "Send voice message",
+  "@sendVoiceMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "cancelRecording": "Cancel recording",
+  "@cancelRecording": {
     "type": "text",
     "placeholders": {}
   }

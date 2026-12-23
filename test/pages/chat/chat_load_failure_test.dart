@@ -51,6 +51,9 @@ class _Client extends Client {
   String? get userID => _me;
 
   @override
+  String? get accessToken => 'token';
+
+  @override
   Room? getRoomById(String id) => id == _roomId ? room : null;
 }
 

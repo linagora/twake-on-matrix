@@ -165,15 +165,7 @@ class AssignRolesEditorController extends State<AssignRolesRolePicker> {
   }
 
   void onSelectedRole(DefaultPowerLevelMember role) {
-    if (role == roleSelectedNotifier.value) {
-      roleSelectedNotifier.value = null;
-    } else {
-      if (role != DefaultPowerLevelMember.none) {
-        roleSelectedNotifier.value = role;
-      } else {
-        roleSelectedNotifier.value = null;
-      }
-    }
+    roleSelectedNotifier.value = role;
   }
 
   void onTapToDoneButton() {

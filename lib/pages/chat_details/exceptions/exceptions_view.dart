@@ -45,7 +45,6 @@ class ExceptionsView extends StatelessWidget {
               child: LinagoraSearchBar(
                 controller: controller.textEditingController,
                 focusNode: controller.inputFocus,
-                autofocus: true,
                 hintText: l10n.enterAnEmailAddress,
                 clearTooltip: l10n.clear,
                 contextMenuBuilder: mobileTwakeContextMenuBuilder,

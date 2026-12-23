@@ -11,9 +11,10 @@ import 'package:twake_chat/domain/model/room/room_extension.dart';
 /// each membership state, and to control the encryption and creation
 /// parameters. Keep it aligned with the SDK's `startDirectChat` where possible.
 class DirectChatDatasourceImpl implements DirectChatDatasource {
-  const DirectChatDatasourceImpl(this._client);
+  const DirectChatDatasourceImpl(this._client, {this.onForgotten});
 
   final Client? _client;
+  final Future<void> Function(Client client, String roomId)? onForgotten;
 
   Client get _requireClient =>
       _client ?? (throw StateError('No active Matrix client'));
@@ -248,6 +249,7 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
     try {
       await client.leaveRoom(roomId);
       await client.forgetRoom(roomId);
+      await onForgotten?.call(client, roomId);
     } on Exception catch (e) {
       Logs().e('DirectChatDatasourceImpl: failed to clean up room', e);
     }

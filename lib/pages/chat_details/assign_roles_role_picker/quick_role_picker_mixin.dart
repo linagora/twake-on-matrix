@@ -121,7 +121,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         margin: const EdgeInsets.only(bottom: 8),
-        height: 36,
+        constraints: const BoxConstraints(minHeight: 36),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -199,45 +199,34 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       builder: (dialogContext) => Container(
         width: double.infinity,
         padding: MediaQuery.viewInsetsOf(dialogContext),
-        child: DraggableScrollableSheet(
-          initialChildSize: 0.3,
-          minChildSize: 0.3,
-          maxChildSize: 0.5,
-          expand: false,
-          builder: (BuildContext context, ScrollController scrollController) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Column(
-                children: [
-                  Container(
-                    height: 4,
-                    width: 32,
-                    margin: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.outline,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 16, bottom: 12),
+            child: Column(
+              children: [
+                Container(
+                  height: 4,
+                  width: 32,
+                  margin: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).colorScheme.outline,
+                    borderRadius: BorderRadius.circular(100),
                   ),
-                  Expanded(
-                    child: Column(
-                      children: quickRolePicker
-                          .map(
-                            (role) => _quickRolePickerItem(
-                              dialogContext: dialogContext,
-                              loadingContext: rootContext,
-                              role: role,
-                              room: room,
-                              user: user,
-                              onHandledResult: onHandledResult,
-                            ),
-                          )
-                          .toList(),
-                    ),
+                ),
+                ...quickRolePicker.map(
+                  (role) => _quickRolePickerItem(
+                    dialogContext: dialogContext,
+                    loadingContext: rootContext,
+                    role: role,
+                    room: room,
+                    user: user,
+                    onHandledResult: onHandledResult,
                   ),
-                ],
-              ),
-            );
-          },
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

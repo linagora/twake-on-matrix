@@ -16,7 +16,7 @@ class FakeUserInfoRepository implements UserInfoRepository {
   final List<(String, UserInfoVisibilityRequest)> updateCalls = [];
 
   @override
-  Future<UserInfo> getUserInfo(String userId) async {
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
     if (error != null) throw error!;
     return UserInfo(uid: userId);
   }

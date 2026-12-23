@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_group_action.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_message_action.dart';
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_mute_action.dart';
@@ -5,6 +6,7 @@ import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_sea
 import 'package:twake_chat/presentation/model/chat/chat_details/chat_details_share_action.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/utils/largest_text_size.dart';
 
 class ChatDetailsGroupActionsView extends StatelessWidget {
   const ChatDetailsGroupActionsView({
@@ -24,6 +26,9 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
   final VoidCallback? onToggleNotification;
   final ValueNotifier<PushRuleState>? muteNotifier;
   final AnimationController animationController;
+
+  static const double _gap = 12;
+  static const _buttonPadding = EdgeInsetsDirectional.fromSTEB(9, 3, 9, 6);
 
   @override
   Widget build(BuildContext context) {
@@ -88,55 +93,87 @@ class ChatDetailsGroupActionsView extends StatelessWidget {
         12,
         Tween<double>(begin: 0, end: 16).transform(animationController.value),
       ),
-      child: Row(
-        children: List.generate(actions.length, (index) {
-          final padding = EdgeInsetsDirectional.only(
-            start: index == 0 ? 0 : 12,
-          );
-          return Expanded(
-            child: Padding(
-              padding: padding,
-              child: Material(
-                borderRadius: BorderRadius.circular(8),
-                color: Theme.of(context).colorScheme.surfaceContainerLowest
-                    .withValues(alpha: 1 - animationController.value * 0.8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: actions[index].onTap,
-                  onTapDown: (details) =>
-                      actions[index].onTapDown?.call(context, details),
-                  child: Container(
-                    alignment: Alignment.center,
-                    padding: const EdgeInsetsDirectional.fromSTEB(9, 3, 9, 6),
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 4),
-                        Icon(
-                          actions[index].icon,
-                          size: 24,
-                          color: ColorTween(
-                            begin: Theme.of(context).colorScheme.primary,
-                            end: Colors.white,
-                          ).transform(animationController.value),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          actions[index].getTitle(context),
-                          style: textTheme.labelSmall?.copyWith(
-                            color: ColorTween(
-                              begin: Theme.of(context).colorScheme.onSurface,
-                              end: Colors.white,
-                            ).transform(animationController.value),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          spacing: _gap,
+          children: [
+            for (final row in actions.slices(
+              _columns(context, actions, constraints.maxWidth),
+            ))
+              Row(
+                spacing: _gap,
+                children: [
+                  for (final action in row)
+                    Expanded(child: _buildAction(context, textTheme, action)),
+                ],
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  int _columns(
+    BuildContext context,
+    List<ChatDetailsGroupAction> actions,
+    double width,
+  ) {
+    final label = largestTextSize(
+      context,
+      actions.map((action) => action.getTitle(context)),
+      Theme.of(context).textTheme.labelSmall,
+    );
+    return [actions.length, 2].firstWhere(
+      (columns) =>
+          (width - _gap * (columns - 1)) / columns -
+              _buttonPadding.horizontal >=
+          label.width,
+      orElse: () => 1,
+    );
+  }
+
+  Widget _buildAction(
+    BuildContext context,
+    TextTheme textTheme,
+    ChatDetailsGroupAction action,
+  ) {
+    return Material(
+      borderRadius: BorderRadius.circular(8),
+      color: Theme.of(context).colorScheme.surfaceContainerLowest.withValues(
+        alpha: 1 - animationController.value * 0.8,
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: action.onTap,
+        onTapDown: (details) => action.onTapDown?.call(context, details),
+        child: Container(
+          alignment: Alignment.center,
+          padding: _buttonPadding,
+          child: Column(
+            children: [
+              const SizedBox(height: 4),
+              Icon(
+                action.icon,
+                size: 24,
+                color: ColorTween(
+                  begin: Theme.of(context).colorScheme.primary,
+                  end: Colors.white,
+                ).transform(animationController.value),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                action.getTitle(context),
+                textAlign: TextAlign.center,
+                style: textTheme.labelSmall?.copyWith(
+                  color: ColorTween(
+                    begin: Theme.of(context).colorScheme.onSurface,
+                    end: Colors.white,
+                  ).transform(animationController.value),
                 ),
               ),
-            ),
-          );
-        }),
+            ],
+          ),
+        ),
       ),
     );
   }

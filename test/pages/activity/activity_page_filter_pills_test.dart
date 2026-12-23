@@ -48,11 +48,11 @@ void _filterPillTests() {
   ) async {
     await _pumpPage(tester);
 
-    expect(find.byType(FilterPill), findsNWidgets(4));
+    expect(find.byType(FilterPill), findsNWidgets(5));
     expect(find.byType(ChoiceChip), findsNothing);
     expect(tester.getRect(find.byType(FilterPill).first).left, 16);
     final all = tester.getCenter(find.text('All')).dy;
-    expect(tester.getCenter(find.text('Replies')).dy, moreOrLessEquals(all));
+    expect(tester.getCenter(find.text('Saved')).dy, moreOrLessEquals(all));
   });
 
   for (final (mode, brightness, tokens) in _modes) {

@@ -110,6 +110,38 @@ Future<void> main() async {
     );
   }
 
+  testWidgets('GIVEN a pinned message\n'
+      'THEN the pin is read as a label, not as a button\n', (tester) async {
+    final handle = tester.ensureSemantics();
+    final pinnedRoom = Room(id: '!pinned:example.abc', client: client)
+      ..setState(
+        StrippedStateEvent(
+          type: EventTypes.RoomPinnedEvents,
+          content: {
+            'pinned': ['\$original'],
+          },
+          senderId: '@alice:example.abc',
+          stateKey: '',
+        ),
+      );
+    final event = Event.fromJson(original().toJson(), pinnedRoom);
+
+    await pumpMessageTime(
+      tester,
+      event: event,
+      timeline: Timeline(
+        room: pinnedRoom,
+        chunk: TimelineChunk(events: []),
+      ),
+    );
+
+    final pin = tester.getSemantics(find.byIcon(Icons.push_pin_outlined));
+    expect(pin.label, contains('Pin'));
+    expect(pin, isNot(containsSemantics(isButton: true)));
+    expect(pin, isNot(containsSemantics(hasEnabledState: true)));
+    handle.dispose();
+  });
+
   testWidgets('GIVEN an edited message\n'
       'THEN the edited tag is shown\n', (tester) async {
     await pumpMessageTime(

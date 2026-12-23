@@ -1,3 +1,4 @@
+import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details.dart';
@@ -114,7 +115,14 @@ class ChatDetailsView extends StatelessWidget {
               ),
               child: Container(
                 width: ChatDetailViewStyle.chatDetailsPageViewWebWidth,
-                padding: ChatDetailViewStyle.paddingTabBarView,
+                padding: ChatDetailViewStyle.paddingTabBarView.add(
+                  EdgeInsets.only(
+                    top: CollapsingTabsSliverAppBar.tabBarGrowth(context, [
+                      for (final page in controller.tabList)
+                        page.getTitle(context),
+                    ]),
+                  ),
+                ),
                 child: TabBarView(
                   physics: const NeverScrollableScrollPhysics(),
                   controller: controller.tabController,
