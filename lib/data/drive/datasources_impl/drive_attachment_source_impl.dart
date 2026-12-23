@@ -51,6 +51,9 @@ class DriveAttachmentSourceImpl implements DriveAttachmentSource {
     final downloaded = await _download(event, cancellation, idleLimit);
     if (cancellation.isCancelled) throw const DriveRunCancelled();
     if (downloaded == null) throw _unavailable('not downloaded');
+    if (await File(downloaded).length() > _maxBytes) {
+      throw const DriveAttachmentTooLarge();
+    }
     final name = event.filename.safeFileName;
     final mimeType = event.attachmentMimetype;
     final file = DriveAttachmentFile(

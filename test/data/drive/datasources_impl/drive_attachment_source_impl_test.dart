@@ -358,6 +358,15 @@ void main() {
       });
     }
 
+    test(
+      'when the content of an encrypted file does not match its hash',
+      () async {
+        store.event = eventOf(await encryptedContent());
+        media.served = [...media.served.reversed];
+        await expectUnavailable();
+      },
+    );
+
     test('when the session ends during the decryption', () async {
       store.event = eventOf(await encryptedContent());
       media.onServed = (_) => client.accessToken = null;
@@ -755,6 +764,17 @@ void main() {
 
     await expectLater(fetch(), throwsA(isA<DriveRunCancelled>()));
     expect(media.started.isCompleted, isFalse);
+  });
+
+  test('a file of no known size that is over the limit of Twake Drive is not '
+      'copied, however fast it came', () async {
+    store.event = eventOf(plainContent());
+    media.onServed = (file) => file.openSync(mode: FileMode.append)
+      ..truncateSync(HeadlessWebViewDriveUploader.defaultMaxBytes + 1)
+      ..closeSync();
+
+    await expectLater(fetch(), throwsA(isA<DriveAttachmentTooLarge>()));
+    expect(copiesLeft(), isEmpty);
   });
 
   test('a run cancelled while the file is copied leaves no copy', () async {
