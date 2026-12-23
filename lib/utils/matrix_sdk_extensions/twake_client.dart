@@ -78,6 +78,12 @@ class TwakeClient extends Client
   /// login reuses this client.
   final Set<String> _txidsOfClearedSessions = {};
   bool _isClearing = false;
+  bool _signedOut = false;
+
+  static const _revokedToken = {
+    SessionClearReason.unknownToken,
+    SessionClearReason.softLogoutRefreshFailed,
+  };
 
   final Set<String> _txidsOfThisRun = {};
   bool _recordsTxidsOfThisRun = true;
@@ -146,6 +152,7 @@ class TwakeClient extends Client
     onLoginStateChanged.stream
         .where((state) => state == LoginState.loggedIn)
         .listen((_) {
+          _signedOut = false;
           // Loaded already when the app waited for it; else when it ends.
           threadUnread.refreshPrefs();
           super.accountDataLoading
@@ -193,6 +200,12 @@ class TwakeClient extends Client
       ) ??
       false;
 
+  @override
+  Future<void> logout() {
+    _signedOut = true;
+    return super.logout();
+  }
+
   /// Logs this account's notification device out and removes its recovery
   /// key first: the SDK forgets the user in `clear`, also when the server
   /// invalidated the session.
@@ -200,6 +213,7 @@ class TwakeClient extends Client
   Future<void> clear({
     SessionClearReason reason = SessionClearReason.unspecified,
   }) async {
+    if (_signedOut && _revokedToken.contains(reason)) return;
     final id = userID;
     _isClearing = true;
     _txidsOfClearedSessions.addAll(

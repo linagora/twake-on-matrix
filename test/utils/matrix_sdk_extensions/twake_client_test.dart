@@ -33,6 +33,9 @@ class _ClearableDatabase extends MockDatabase {
   Future<void> delete() async {}
 
   @override
+  Future<void> storeSyncFilterId(String syncFilterId) async {}
+
+  @override
   Future<void> clear() async => whileClearing?.call();
 }
 
@@ -615,6 +618,122 @@ void main() {
       await expectLater(client.clear(), throwsException);
 
       expect(store.containsKey(_httpKey), isFalse);
+    });
+  });
+
+  group('reason of a session clear', () {
+    late Completer<void> revoked;
+    late Completer<void> logoutAnswer;
+    late Completer<void> syncAnswer;
+    late List<SessionClearReason> clears;
+    late List<LoginState> states;
+    late TwakeClient client;
+
+    Future<http.Response> answer(http.Request request) async {
+      final path = request.url.path;
+      if (path.endsWith('/filter')) {
+        return http.Response('{"filter_id":"1"}', 200);
+      }
+      if (path.endsWith('/logout')) {
+        revoked.complete();
+        await logoutAnswer.future;
+        return http.Response('{}', 200);
+      }
+      if (path.endsWith('/sync')) {
+        await revoked.future;
+        await syncAnswer.future;
+        return http.Response(
+          '{"errcode":"M_UNKNOWN_TOKEN","error":"Invalid access token passed."}',
+          401,
+        );
+      }
+      return http.Response('{}', 200);
+    }
+
+    void openServer() {
+      revoked = Completer<void>();
+      logoutAnswer = Completer<void>();
+      syncAnswer = Completer<void>();
+    }
+
+    Future<void> logIn() async {
+      await client.init(
+        newToken: 'abcd',
+        newUserID: _userId,
+        newHomeserver: Uri.parse('https://fakeServer.notExisting'),
+        newDeviceName: 'Text Matrix Client',
+        newDeviceID: 'GHTYAJCE',
+        waitForFirstSync: false,
+      );
+      await pumpEventQueue(times: 50);
+      states.clear();
+    }
+
+    setUp(() async {
+      openServer();
+      clears = [];
+      states = [];
+      client = TwakeClient(
+        'testclient',
+        database: _ClearableDatabase(),
+        httpClient: http_testing.MockClient(answer),
+      )..syncErrorTimeoutSec = 0;
+      client.onSessionCleared.stream.listen(clears.add);
+      client.onLoginStateChanged.stream.listen(states.add);
+      await logIn();
+    });
+
+    test('a sync refused after the sign-out answer keeps the sign-out as the '
+        'only clear', () async {
+      final signOut = client.logout();
+      logoutAnswer.complete();
+      await pumpEventQueue(times: 3);
+      syncAnswer.complete();
+      await signOut;
+      await pumpEventQueue(times: 200);
+
+      expect(clears, [SessionClearReason.logout]);
+      expect(states, [LoginState.loggedOut]);
+    });
+
+    test('a sync refused before the sign-out answer keeps the sign-out as the '
+        'only clear', () async {
+      final signOut = client.logout();
+      syncAnswer.complete();
+      await pumpEventQueue(times: 200);
+      logoutAnswer.complete();
+      await signOut;
+      await pumpEventQueue(times: 50);
+
+      expect(clears, [SessionClearReason.logout]);
+      expect(states, [LoginState.loggedOut]);
+    });
+
+    test('a token the server revoked is reported as such', () async {
+      revoked.complete();
+      syncAnswer.complete();
+      await pumpEventQueue(times: 200);
+
+      expect(clears, [SessionClearReason.unknownToken]);
+      expect(states, [LoginState.loggedOut]);
+    });
+
+    test('a token revoked after a sign-out and a new login is reported as '
+        'such', () async {
+      logoutAnswer.complete();
+      syncAnswer.complete();
+      await client.logout();
+      await pumpEventQueue(times: 200);
+      clears.clear();
+      openServer();
+      await logIn();
+
+      revoked.complete();
+      syncAnswer.complete();
+      await pumpEventQueue(times: 200);
+
+      expect(clears, [SessionClearReason.unknownToken]);
+      expect(states, [LoginState.loggedOut]);
     });
   });
 }
