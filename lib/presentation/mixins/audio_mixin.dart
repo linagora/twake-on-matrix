@@ -40,6 +40,8 @@ mixin AudioMixin {
 
   bool _isStartingByTap = false;
 
+  int _holdRecordings = 0;
+
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier =
       ValueNotifier<AudioRecordState>(AudioRecordState.initial);
 
@@ -95,6 +97,7 @@ mixin AudioMixin {
   }
 
   void startRecording() {
+    _holdRecordings++;
     holdRecordingNotifier.value = true;
     audioRecordStateNotifier.value = AudioRecordState.recording;
   }
@@ -198,10 +201,11 @@ mixin AudioMixin {
     }
     _isStartingByTap = true;
     final recorder = _ensureAudioRecorder();
+    final holdRecordings = _holdRecordings;
     bool cannotStart() =>
         _audioRecorder != recorder ||
         !context.mounted ||
-        holdRecordingNotifier.value;
+        _holdRecordings != holdRecordings;
     try {
       if (!await ensureMicrophonePermission(context, recorder)) return;
       if (cannotStart()) return;
@@ -228,9 +232,10 @@ mixin AudioMixin {
           '${directory.path}/voice_message_${DateTime.now().millisecondsSinceEpoch}.$extension';
       _recordedPath = path;
       _stoppedBeforeSend = false;
+      _amplitudeTimelineWeb.clear();
       await recordFile(recorder, config, path);
       if (_audioRecorder != recorder) return;
-      if (!context.mounted || holdRecordingNotifier.value) {
+      if (cannotStart()) {
         await discardRecordWeb();
         return;
       }

@@ -20,6 +20,7 @@ class FakeRecordPlatform extends RecordPlatform {
   bool encoderSupported = true;
   bool recording = false;
   bool disposed = false;
+  double amplitude = -20;
 
   Duration ioDelay = Duration.zero;
 
@@ -38,7 +39,7 @@ class FakeRecordPlatform extends RecordPlatform {
     #hasPermission: (_) => _hasPermission(),
     #isEncoderSupported: (_) => _isEncoderSupported(),
     #getAmplitude: (_) =>
-        Future<Amplitude>.value(Amplitude(current: -20, max: 0)),
+        Future<Amplitude>.value(Amplitude(current: amplitude, max: 0)),
     #onStateChanged: (_) => _states.stream,
   };
 
@@ -103,7 +104,11 @@ class FakePathProvider extends PathProviderPlatform {
   FakePathProvider(this.directory);
 
   final Directory directory;
+  Completer<void>? gate;
 
   @override
-  Future<String?> getTemporaryPath() async => directory.path;
+  Future<String?> getTemporaryPath() async {
+    await gate?.future;
+    return directory.path;
+  }
 }

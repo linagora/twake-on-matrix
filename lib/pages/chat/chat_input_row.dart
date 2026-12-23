@@ -88,14 +88,18 @@ class _ChatInputRowState extends State<ChatInputRow> {
         ),
         child: child,
       ),
-      child: Semantics(
-        container: true,
-        button: true,
-        focusable: true,
-        label: L10n.of(context)!.recordVoiceMessage,
-        onTap: _recordByTap,
-        onFocus: _micFocus.requestFocus,
-        excludeSemantics: true,
+      child: ValueListenableBuilder(
+        valueListenable: controller.holdRecordingNotifier,
+        builder: (context, holding, child) => Semantics(
+          container: true,
+          button: holding ? null : true,
+          focusable: holding ? null : true,
+          label: holding ? null : L10n.of(context)!.recordVoiceMessage,
+          onTap: holding ? null : _recordByTap,
+          onFocus: holding ? null : _micFocus.requestFocus,
+          excludeSemantics: !holding,
+          child: child,
+        ),
         child: recorder,
       ),
     ),
@@ -258,26 +262,32 @@ class _ChatInputRowState extends State<ChatInputRow> {
                           (view?.devicePixelRatio ?? 0);
                       return ValueListenableBuilder(
                         valueListenable: controller.audioRecordStateNotifier,
-                        builder: (context, audioState, _) => Offstage(
-                          offstage:
+                        builder: (context, audioState, _) {
+                          final hidden =
                               text.isNotEmpty ||
                               reply != null ||
-                              _tapRecording(audioState),
-                          child: Padding(
-                            padding: _paddingAudioRow(
-                              context: context,
-                              isKeyboardVisible: isKeyboardVisible,
-                            ),
-                            child: _accessibleMic(
-                              _holdRecorder(
-                                context,
-                                pauseBottomPositioned:
-                                    102 +
-                                    (isKeyboardVisible ? bottomInset : 16),
+                              _tapRecording(audioState);
+                          return Offstage(
+                            offstage: hidden,
+                            child: ExcludeFocus(
+                              excluding: hidden,
+                              child: Padding(
+                                padding: _paddingAudioRow(
+                                  context: context,
+                                  isKeyboardVisible: isKeyboardVisible,
+                                ),
+                                child: _accessibleMic(
+                                  _holdRecorder(
+                                    context,
+                                    pauseBottomPositioned:
+                                        102 +
+                                        (isKeyboardVisible ? bottomInset : 16),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       );
                     },
                   );

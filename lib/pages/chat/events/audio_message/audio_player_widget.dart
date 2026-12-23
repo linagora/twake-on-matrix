@@ -715,7 +715,9 @@ class _SeekAreaState extends State<_SeekArea> {
         onHorizontalDragCancel: onSeek == null
             ? null
             : () => setState(() => _dragFraction = null),
-        child: widget.builder(_dragFraction ?? widget.progress),
+        child: ExcludeSemantics(
+          child: widget.builder(_dragFraction ?? widget.progress),
+        ),
       ),
     );
   }

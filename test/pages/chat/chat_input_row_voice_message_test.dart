@@ -1,9 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:linagora_design_flutter/style/linagora_text_theme.dart';
 import 'package:matrix/matrix.dart';
+// ignore: depend_on_referenced_packages
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:record/record.dart';
 import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:social_media_recorder/screen/social_media_recorder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +28,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 
 import '../../fake_client.dart';
+import '../../fake_record_platform.dart';
 
 const _record = 'Record voice message';
 const _sendRecording = 'Send voice message';
@@ -322,6 +329,171 @@ void _holdAndDraftTests() {
   });
 }
 
+Iterable<FocusNode> _micNodes() =>
+    FocusManager.instance.rootScope.traversalDescendants.where((node) {
+      final context = node.context;
+      return context != null &&
+          node is! FocusScopeNode &&
+          find
+              .descendant(
+                of: find.byElementPredicate(
+                  (element) => element == context,
+                  skipOffstage: false,
+                ),
+                matching: find.byType(SocialMediaRecorder, skipOffstage: false),
+                skipOffstage: false,
+              )
+              .evaluate()
+              .isNotEmpty;
+    });
+
+Future<void> _focusMic(WidgetTester tester) async {
+  _micNodes().single.requestFocus();
+  await tester.pump();
+}
+
+Event _message(Room room) => Event(
+  content: {'msgtype': MessageTypes.Text, 'body': 'question'},
+  type: EventTypes.Message,
+  eventId: r'$question',
+  senderId: '@bob:example.org',
+  originServerTs: DateTime(2026, 12, 23),
+  room: room,
+);
+
+final _activationKeys = {
+  'Enter': LogicalKeyboardKey.enter,
+  'Space': LogicalKeyboardKey.space,
+};
+
+final _hidingTheMic = <String, void Function(_Chat)>{
+  'some text': (chat) => chat.inputText.value = 'hello',
+  'a reply': (chat) => chat.replyEventNotifier.value = _message(chat.room),
+};
+
+void _keyboardTests() {
+  for (final MapEntry(key: name, value: key) in _activationKeys.entries) {
+    testWidgets('the visible microphone takes focus and $name records', (
+      tester,
+    ) async {
+      final chat = await _pumpPhone(tester);
+
+      await _focusMic(tester);
+      await tester.sendKeyEvent(key);
+      await tester.pump();
+
+      expect(chat.calls, ['start']);
+    });
+  }
+
+  for (final MapEntry(key: cause, value: hide) in _hidingTheMic.entries) {
+    testWidgets('the microphone hidden by $cause cannot take keyboard focus', (
+      tester,
+    ) async {
+      final chat = await _pumpPhone(tester);
+      hide(chat);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(_micNodes(), isEmpty);
+    });
+
+    testWidgets('a focused microphone hidden by $cause ignores Enter and '
+        'Space', (tester) async {
+      final chat = await _pumpPhone(tester);
+      await _focusMic(tester);
+
+      hide(chat);
+      await tester.pump(const Duration(milliseconds: 500));
+      for (final key in _activationKeys.values) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+
+      expect(chat.calls, isEmpty);
+    });
+  }
+}
+
+void _grantMicrophone(WidgetTester tester) {
+  final temp = Directory.systemTemp.createTempSync('hold_recording_test_');
+  final recorder = RecordPlatform.instance;
+  final paths = PathProviderPlatform.instance;
+  RecordPlatform.instance = FakeRecordPlatform();
+  PathProviderPlatform.instance = FakePathProvider(temp);
+  final channels = <String, Object>{
+    'flutter.baseflow.com/permissions/methods': 1,
+    'vibration': false,
+  };
+  final messenger = tester.binding.defaultBinaryMessenger;
+  for (final MapEntry(key: name, value: answer) in channels.entries) {
+    messenger.setMockMethodCallHandler(
+      MethodChannel(name),
+      (_) async => answer,
+    );
+  }
+  addTearDown(() {
+    for (final name in channels.keys) {
+      messenger.setMockMethodCallHandler(MethodChannel(name), null);
+    }
+    RecordPlatform.instance = recorder;
+    PathProviderPlatform.instance = paths;
+    temp.deleteSync(recursive: true);
+  });
+}
+
+Future<void> _lockHoldRecording(WidgetTester tester) async {
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byType(SocialMediaRecorder)),
+  );
+  await tester.pump(const Duration(milliseconds: 200));
+  for (var i = 0; i < 4; i++) {
+    await gesture.moveBy(const Offset(0, -30));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  await gesture.up();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+void _lockedHoldTests() {
+  testWidgets('a locked hold recording gives a screen reader its own Cancel', (
+    tester,
+  ) async {
+    _grantMicrophone(tester);
+    final handle = tester.ensureSemantics();
+    final chat = await _pumpPhone(tester);
+    await _lockHoldRecording(tester);
+    expect(chat.holdRecordingNotifier.value, isTrue);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    final cancel = find.semantics.byLabel('Cancel');
+    final record = find.semantics.byLabel(_record).evaluate().length;
+    final reachable = cancel.evaluate().isNotEmpty;
+    if (reachable) {
+      tester.semantics.tap(cancel);
+      await tester.pump(const Duration(seconds: 1));
+    }
+    final stillRecording = chat.holdRecordingNotifier.value;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
+    handle.dispose();
+
+    expect(reachable, isTrue, reason: 'Cancel is in the semantics tree');
+    expect(record, 0);
+    expect(stillRecording, isFalse);
+  });
+
+  testWidgets('the idle microphone is one button, read once', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpPhone(tester);
+
+    expect(find.semantics.byLabel(RegExp(_record)), findsOne);
+    final mic = tester.getSemantics(find.bySemanticsLabel(_record));
+    expect(mic.label, _record);
+    expect(mic.childrenCount, 0);
+    handle.dispose();
+  });
+}
+
 void main() {
   setUp(() {
     PlatformInfos.isTestingForAndroid = true;
@@ -337,4 +509,6 @@ void main() {
   group('with nothing typed', _nothingTypedTests);
   group('while recording', _recordingTests);
   _holdAndDraftTests();
+  group('with a keyboard', _keyboardTests);
+  group('the hold recorder', _lockedHoldTests);
 }

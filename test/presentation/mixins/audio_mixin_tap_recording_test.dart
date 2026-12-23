@@ -22,6 +22,7 @@ typedef _Gate = void Function(FakeRecordPlatform, Completer<void>);
 
 late Directory _temp;
 late FakeRecordPlatform _recorder;
+late FakePathProvider _paths;
 late _Composer _composer;
 late BuildContext _context;
 
@@ -120,6 +121,65 @@ void _startingTests() {
       expect(_recorder.starts, starts);
     });
   }
+}
+
+void _holdOverlapTests() {
+  final waits = <String, _Gate>{
+    'the permission answer': (r, c) => r.permissionGate = c,
+    'the encoder check': (r, c) => r.encoderGate = c,
+    'the temporary directory': (r, c) => _paths.gate = c,
+  };
+  for (final MapEntry(key: wait, value: gate) in waits.entries) {
+    testWidgets('a hold recording made while the tap waits for $wait leaves '
+        'the tap not recording', (tester) async {
+      final answer = Completer<void>();
+      gate(_recorder, answer);
+      await _pumpChat(tester);
+      unawaited(_composer.onTapRecorderWeb(context: _context));
+      await _settle(tester);
+
+      _composer.startRecording();
+      _composer.stopRecording();
+      answer.complete();
+      await _settle(tester);
+
+      final starts = _recorder.starts;
+      final state = _composer.audioRecordStateNotifier.value;
+      await _closeChat(tester);
+      expect(starts, 0);
+      expect(state, AudioRecordState.initial);
+    });
+  }
+}
+
+Future<void> _waitForSamples(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void _waveformTests() {
+  testWidgets('the waveform of a recording holds nothing of a cancelled one', (
+    tester,
+  ) async {
+    _recorder.amplitude = -10;
+    await _record(tester);
+    await _waitForSamples(tester);
+    unawaited(_composer.discardRecordWeb());
+    await _settle(tester);
+
+    _recorder.amplitude = -40;
+    unawaited(_composer.onTapRecorderWeb(context: _context));
+    await _settle(tester);
+    await _waitForSamples(tester);
+    unawaited(_composer.stopRecordWeb());
+    await _settle(tester);
+
+    final waveform = _composer.convertWaveformWeb();
+    await _closeChat(tester);
+    expect(waveform, isNotEmpty);
+    expect(waveform, everyElement((20 / 100 * 1024).round()));
+  });
 }
 
 Future<void> _interrupt(WidgetTester tester) async {
@@ -235,7 +295,8 @@ void main() {
     originalRecorder = RecordPlatform.instance;
     originalPaths = PathProviderPlatform.instance;
     RecordPlatform.instance = _recorder;
-    PathProviderPlatform.instance = FakePathProvider(_temp);
+    _paths = FakePathProvider(_temp);
+    PathProviderPlatform.instance = _paths;
     _composer = _Composer();
     Logs().outputEvents.clear();
   });
@@ -248,6 +309,8 @@ void main() {
   });
 
   _startingTests();
+  _holdOverlapTests();
+  _waveformTests();
   group('when a call interrupts the recording', _interruptionTests);
   group('when the recorder cannot start', _failureTests);
 }

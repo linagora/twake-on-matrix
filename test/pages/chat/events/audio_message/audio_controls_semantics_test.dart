@@ -64,6 +64,12 @@ class _Player extends Fake implements AudioPlayer {
     _speeds.add(value);
   }
 
+  final seeks = <Duration?>[];
+
+  @override
+  Future<void> seek(Duration? position, {int? index}) async =>
+      seeks.add(position);
+
   @override
   Future<void> stop() async {}
 
@@ -187,6 +193,54 @@ void _timelineTests() {
     await _pumpInline(tester);
 
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    handle.dispose();
+  });
+}
+
+Future<void> _pumpPlayingFile(WidgetTester tester) async {
+  final file = Event(
+    content: {
+      'msgtype': MessageTypes.Audio,
+      'url': 'mxc://x/song',
+      'body': 'song.mp3',
+      'info': {'mimetype': 'audio/mpeg', 'size': 4000},
+    },
+    type: EventTypes.Message,
+    eventId: r'$song',
+    senderId: '@bob:example.org',
+    originServerTs: DateTime(2026, 12, 9),
+    room: _room,
+  );
+  _matrix.voiceMessageEvent.value = file;
+  await tester.pumpWidget(
+    _app((_) => AudioPlayerWidget(file, timeline: _timeline)),
+  );
+  await tester.pump();
+}
+
+void _fileSeekTests() {
+  testWidgets('a screen reader finds the playback position once', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpPlayingFile(tester);
+
+    expect(
+      find.semantics.byPredicate((node) => node.value.isNotEmpty),
+      findsOne,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('its seek control moves forward and back', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pumpPlayingFile(tester);
+    final seek = find.semantics.byLabel('Seek');
+
+    tester.semantics.increase(seek);
+    tester.semantics.decrease(seek);
+
+    expect(_player.seeks, const [Duration(seconds: 6), Duration.zero]);
     handle.dispose();
   });
 }
@@ -317,6 +371,7 @@ void main() {
   });
 
   group('the voice message in the timeline', _timelineTests);
+  group('the seek bar of an audio file', _fileSeekTests);
   group('the persistent mini player', () {
     _miniPlayTests();
     _miniControlTests();
