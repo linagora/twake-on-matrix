@@ -33,7 +33,7 @@ class _FakeClient extends Fake implements Client {
   GetPresenceResponse? server;
   final serverReads = <String>[];
   Completer<void>? serverGate;
-  Error? serverError;
+  Object? serverError;
   Object? doNotDisturbField;
   Exception? profileError;
   Completer<void>? profileGate;
@@ -174,10 +174,22 @@ void main() {
     expect(values, [const PersonPresence(status: PresenceStatus.away)]);
   });
 
-  test('says offline when the server fails and nothing is cached', () async {
+  test('says nothing when the server fails and nothing is cached', () async {
     await watch();
 
-    expect(values, [const PersonPresence(status: PresenceStatus.offline)]);
+    expect(values, [null]);
+  });
+
+  test('an unreadable reply never logs its text', () async {
+    client.serverError = const FormatException('Unexpected end', 'Secret plan');
+    Logs().outputEvents.clear();
+
+    await watch();
+
+    final logged = Logs().outputEvents.map((e) => '${e.exception}');
+    expect(logged, contains('FormatException: Unexpected end'));
+    expect(logged.join(), isNot(contains('Secret plan')));
+    expect(values, [null]);
   });
 
   test('shows the cached value without asking the server', () async {

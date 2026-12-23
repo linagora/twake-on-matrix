@@ -1948,6 +1948,7 @@ void main() {
       expect(recorder.recording, isFalse);
       expect(find.byType(SnackBar), findsNothing, reason: 'not a failure');
       expect(find.bySemanticsLabel('Record voice message'), findsOneWidget);
+      await settleSend(tester);
       handle.dispose();
     });
   });

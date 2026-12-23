@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills_style.dart';
@@ -15,20 +17,31 @@ class FilterPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: FilterPillsStyle.maxTextScale,
-      child: SizedBox(
-        height: FilterPillsStyle.height,
-        child: Semantics(
-          label: semanticsLabel,
-          child: _EndFade(
-            child: ListView.separated(
+    return SizedBox(
+      height: FilterPillsStyle.heightOf(context),
+      child: Semantics(
+        label: semanticsLabel,
+        child: _EndFade(
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: FilterPillsStyle.padding,
-              itemCount: pills.length,
-              separatorBuilder: (_, _) =>
-                  const SizedBox(width: FilterPillsStyle.spacing),
-              itemBuilder: (_, index) => pills[index],
+              child: Row(
+                spacing: FilterPillsStyle.spacing,
+                children: [
+                  for (final pill in pills)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: max(
+                          0,
+                          constraints.maxWidth -
+                              FilterPillsStyle.padding.horizontal,
+                        ),
+                      ),
+                      child: pill,
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -104,8 +117,10 @@ class FilterPill extends StatelessWidget {
         onTap: onTap,
         onLongPress: onLongPress,
         onSecondaryTapUp: onSecondaryTapUp,
-        child: SizedBox(
-          height: FilterPillsStyle.touchTargetHeight,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: FilterPillsStyle.touchTargetHeight,
+          ),
           child: Center(
             widthFactor: 1,
             child: Material(
@@ -116,7 +131,7 @@ class FilterPill extends StatelessWidget {
                 onTap: onTap,
                 onLongPress: onLongPress,
                 onSecondaryTapUp: onSecondaryTapUp,
-                child: _content(colors),
+                child: _content(context, colors),
               ),
             ),
           ),
@@ -125,12 +140,14 @@ class FilterPill extends StatelessWidget {
     );
   }
 
-  Widget _content(LinagoraSysColors colors) {
+  Widget _content(BuildContext context, LinagoraSysColors colors) {
     final dotColor = this.dotColor;
     return Container(
-      height: FilterPillsStyle.pillHeight,
-      constraints: const BoxConstraints(
-        maxWidth: FilterPillsStyle.pillMaxWidth,
+      constraints: BoxConstraints(
+        minHeight: FilterPillsStyle.pillHeight,
+        maxWidth: MediaQuery.textScalerOf(
+          context,
+        ).scale(FilterPillsStyle.pillMaxWidth),
       ),
       padding: FilterPillsStyle.pillContentPadding,
       child: Row(

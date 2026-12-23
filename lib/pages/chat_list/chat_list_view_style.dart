@@ -1,4 +1,3 @@
-import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_style.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
@@ -24,11 +23,13 @@ class ChatListViewStyle {
   }) {
     final double audioPlayer = hasAudioEvent == true ? _audioPlayerHeight : 0;
     if (!isSingleColumn) {
-      return Size.fromHeight(120 + RoomListFilterStyle.height + audioPlayer);
+      return Size.fromHeight(
+        120 + FilterPillsStyle.heightOf(context) + audioPlayer,
+      );
     }
     return Size.fromHeight(
       TwakeAppBarStyle.phoneToolbarHeight +
-          FilterPillsStyle.height +
+          FilterPillsStyle.heightOf(context) +
           audioPlayer,
     );
   }

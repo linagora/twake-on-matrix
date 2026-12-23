@@ -87,25 +87,21 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
                           children: [
-                            Semantics(
-                              container: true,
-                              button: true,
-                              label:
+                            TwakeIconButton(
+                              size: 20,
+                              onTap: () async =>
+                                  _handlePlayOrPauseAudioPlayer(context),
+                              iconColor: LinagoraSysColors.material().primary,
+                              tooltip:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
                                   ? L10n.of(context)!.pauseVoiceMessage
                                   : L10n.of(context)!.playVoiceMessage,
-                              child: TwakeIconButton(
-                                size: 20,
-                                onTap: () async =>
-                                    _handlePlayOrPauseAudioPlayer(context),
-                                iconColor: LinagoraSysColors.material().primary,
-                                icon:
-                                    audioPlayer?.playing == true &&
-                                        audioPlayer?.isAtEndPosition == false
-                                    ? Icons.pause_outlined
-                                    : Icons.play_arrow,
-                              ),
+                              icon:
+                                  audioPlayer?.playing == true &&
+                                      audioPlayer?.isAtEndPosition == false
+                                  ? Icons.pause_outlined
+                                  : Icons.play_arrow,
                             ),
                             const SizedBox(width: 4),
                             Expanded(
@@ -136,17 +132,12 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Semantics(
-                                  container: true,
-                                  button: true,
-                                  label: L10n.of(context)!.closePlayer,
-                                  child: TwakeIconButton(
-                                    onTap: () async =>
-                                        _handleCloseAudioPlayer(),
-                                    icon: Icons.close,
-                                    iconColor: LinagoraRefColors.material()
-                                        .tertiary[30],
-                                  ),
+                                TwakeIconButton(
+                                  onTap: () async => _handleCloseAudioPlayer(),
+                                  icon: Icons.close,
+                                  tooltip: L10n.of(context)!.closePlayer,
+                                  iconColor:
+                                      LinagoraRefColors.material().tertiary[30],
                                 ),
                               ],
                             ),
@@ -237,24 +228,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       return;
     }
 
-    matrix!.audioPlayer = AudioPlayer();
-
-    await matrix?.audioPlayer.setFilePath(file.path);
-
-    // Set up auto-dispose listener managed globally in MatrixState
-    matrix?.setupAudioPlayerAutoDispose();
-
-    matrix?.audioPlayer.play().onError((e, s) {
-      Logs().e('Could not play audio file', e, s);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e?.toLocalizedString(context) ??
-                L10n.of(context)!.couldNotPlayAudioFile,
-          ),
-        ),
-      );
-    });
+    await startVoicePlayer(context, matrix!, file);
   }
 
   Future<void> _handlePlayOrPauseAudioPlayer(BuildContext context) async {

@@ -49,11 +49,6 @@ mixin AudioMixin {
       audioRecordStateNotifier.value == AudioRecordState.recording &&
       recordDurationWebNotifier.value < 1;
 
-  /// Tears down Chat-scoped **recording** only (not Matrix playback).
-  ///
-  /// Safe if the recorder was never used. Always dispose the
-  /// notifiers. Do not couple this to [MatrixState.audioPlayer], which may
-  /// keep playing after the chat is closed on mobile.
   void disposeAudioMixin() {
     _timerWeb?.cancel();
     _timerWeb = null;

@@ -4,9 +4,10 @@ import 'package:twake_chat/data/delete_group/datasources/delete_group_datasource
 import 'package:twake_chat/domain/delete_group/exceptions/delete_group_exception.dart';
 
 final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
-  const DeleteGroupDatasourceImpl(this._client);
+  const DeleteGroupDatasourceImpl(this._client, {this.onForgotten});
 
   final Client? _client;
+  final Future<void> Function(Client client, String roomId)? onForgotten;
 
   @override
   bool canDelete(String roomId) {
@@ -72,6 +73,7 @@ final class DeleteGroupDatasourceImpl implements DeleteGroupDatasource {
     await _guard(() => _retryOnceWhenRateLimited(room.leave));
     try {
       await room.forget();
+      await onForgotten?.call(room.client, roomId);
     } on Exception catch (e, s) {
       Logs().w('DeleteGroupDatasourceImpl: forgetting $roomId failed', e, s);
     }

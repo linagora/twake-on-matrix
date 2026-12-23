@@ -15,6 +15,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
+import 'package:twake_chat/pages/contacts_tab/providers/personal_contact_providers.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart' hide Contact;
@@ -70,12 +71,17 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
     final subtitle = presence
         ?.localizedSubtitle(L10n.of(context)!)
         .capitalize(context);
+    final savedContactName = matrixId == null
+        ? null
+        : ref.watch(personalContactProvider(matrixId)).value?.displayName;
     return ValueListenableBuilder(
       valueListenable: userInfoNotifier,
       builder: (context, userInfo, child) {
         final userInfoModel = userInfo
             .getSuccessOrNull<GetUserInfoSuccess>()
             ?.userInfo;
+        final name =
+            savedContactName ?? userInfoModel?.displayName ?? displayName;
         return Column(
           children: [
             Stack(
@@ -85,6 +91,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
                     context: context,
                     userInfo: userInfo,
                     userInfoModel: userInfoModel,
+                    name: name,
                     animationController: animationController,
                     presence: presence,
                   ),
@@ -103,7 +110,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
                       displayName: _buildDisplayNameWidget(
                         context: context,
                         userInfo: userInfo,
-                        userInfoModel: userInfoModel,
+                        name: name,
                       ),
                       subTitle: subtitle,
                       onTap: onChatInfoTap,
@@ -118,7 +125,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
               ],
             ),
             ChatProfileInfoDetails(
-              displayName: displayName,
+              displayName: savedContactName ?? displayName,
               matrixId: matrixId,
               userInfoNotifier: userInfoNotifier,
               isBlockedUserNotifier: isBlockedUserNotifier,
@@ -140,6 +147,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
     required BuildContext context,
     required Either<Failure, Success> userInfo,
     required UserInfo? userInfoModel,
+    required String? name,
     required AnimationController animationController,
     required PersonPresence? presence,
   }) {
@@ -147,7 +155,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
       (failure) {
         return SecondaryAvatar(
           mxContent: avatarUri,
-          name: userInfoModel?.displayName ?? displayName,
+          name: name,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
           presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
@@ -172,7 +180,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
             mxContent: userInfoModel?.avatarUrl != null
                 ? Uri.tryParse(userInfoModel?.avatarUrl ?? '')
                 : avatarUri,
-            name: userInfoModel?.displayName ?? displayName,
+            name: name,
             fontSize: ChatProfileInfoStyle.avatarFontSize,
             presence: presence,
             presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
@@ -181,7 +189,7 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
         }
         return SecondaryAvatar(
           mxContent: avatarUri,
-          name: userInfoModel?.displayName ?? displayName,
+          name: name,
           fontSize: ChatProfileInfoStyle.avatarFontSize,
           presence: presence,
           presenceRingColor: ChatProfileInfoStyle.presenceRingColor,
@@ -194,20 +202,20 @@ class ChatProfileInfoAppBarView extends ConsumerWidget {
   String? _buildDisplayNameWidget({
     required BuildContext context,
     required Either<Failure, Success> userInfo,
-    required UserInfo? userInfoModel,
+    required String? name,
   }) {
     return userInfo.fold(
       (failure) {
-        return displayName ?? '';
+        return name ?? '';
       },
       (success) {
         if (success is GettingUserInfo) {
           return null;
         }
         if (success is GetUserInfoSuccess) {
-          return userInfoModel?.displayName ?? displayName ?? '';
+          return name ?? '';
         }
-        return displayName ?? '';
+        return name ?? '';
       },
     );
   }

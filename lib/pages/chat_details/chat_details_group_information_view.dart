@@ -50,6 +50,13 @@ class _ChatDetailsGroupInformationViewState
     return renderBox.size.contains(localPosition);
   }
 
+  TextAlign get _textAlign => widget.animationController.value < 0.5
+      ? TextAlign.center
+      : TextAlign.start;
+
+  bool _isTextEnlarged(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
@@ -75,12 +82,15 @@ class _ChatDetailsGroupInformationViewState
           FocusScope.of(context).unfocus();
         },
         child: Container(
-          height: Tween<double>(
-            begin: widget.height,
-            end: widget.maxHeight,
-          ).transform(widget.animationController.value),
+          constraints: BoxConstraints(
+            minHeight: Tween<double>(
+              begin: widget.height,
+              end: widget.maxHeight,
+            ).transform(widget.animationController.value),
+          ),
           padding: ChatDetailViewStyle.mainPadding,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               const SizedBox(
@@ -96,14 +106,17 @@ class _ChatDetailsGroupInformationViewState
                 child: Text(
                   widget.displayName ?? '',
                   key: _displayNameKey,
+                  textAlign: _textAlign,
                   style: textTheme.titleLarge?.copyWith(
                     color: ColorTween(
                       begin: sysColors.onSurface,
                       end: sysColors.onPrimary,
                     ).transform(widget.animationController.value),
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: _isTextEnlarged(context) ? null : 2,
+                  overflow: _isTextEnlarged(context)
+                      ? null
+                      : TextOverflow.ellipsis,
                 ),
               ),
               const SizedBox(height: 8),
@@ -115,6 +128,7 @@ class _ChatDetailsGroupInformationViewState
                   ).transform(widget.animationController.value),
                   child: Text(
                     widget.subTitle!,
+                    textAlign: _textAlign,
                     style: textTheme.bodyMedium?.copyWith(
                       color: ColorTween(
                         begin: refColors.tertiary[30],

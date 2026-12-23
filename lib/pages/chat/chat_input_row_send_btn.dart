@@ -61,45 +61,39 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
                   if (audioState == AudioRecordState.recording) ...[
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
-                      child: _labelled(
-                        L10n.of(context)!.cancelRecording,
-                        TwakeIconButton(
-                          hoverColor: Colors.transparent,
-                          splashColor: Colors.transparent,
-                          size: ChatInputRowStyle.sendIconBtnSize,
-                          imagePath: Assets.images.icDeleteRecorderWeb.path,
-                          onTap: () => onDeleteRecorderWeb?.call(),
-                          paddingAll: 0,
-                        ),
+                      child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.cancelRecording,
+                        hoverColor: Colors.transparent,
+                        splashColor: Colors.transparent,
+                        size: ChatInputRowStyle.sendIconBtnSize,
+                        imagePath: Assets.images.icDeleteRecorderWeb.path,
+                        onTap: () => onDeleteRecorderWeb?.call(),
+                        paddingAll: 0,
                       ),
                     ),
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
-                      child: _labelled(
-                        L10n.of(context)!.sendVoiceMessage,
-                        TwakeIconButton(
-                          hoverColor: Colors.transparent,
-                          splashColor: Colors.transparent,
-                          size: ChatInputRowStyle.sendIconBtnSize,
-                          imagePath: Assets.images.icSend.path,
-                          onTap: () => onFinishRecorderWeb?.call(),
-                          paddingAll: 0,
-                        ),
+                      child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.sendVoiceMessage,
+                        hoverColor: Colors.transparent,
+                        splashColor: Colors.transparent,
+                        size: ChatInputRowStyle.sendIconBtnSize,
+                        imagePath: Assets.images.icSend.path,
+                        onTap: () => onFinishRecorderWeb?.call(),
+                        paddingAll: 0,
                       ),
                     ),
                   ] else
                     Padding(
                       padding: ChatInputRowStyle.sendIconPadding,
-                      child: _labelled(
-                        L10n.of(context)!.recordVoiceMessage,
-                        TwakeIconButton(
-                          hoverColor: Colors.transparent,
-                          splashColor: Colors.transparent,
-                          size: ChatInputRowStyle.sendIconBtnSize,
-                          imagePath: Assets.images.icRecorder.path,
-                          onTap: () => onTapRecorderWeb?.call(),
-                          paddingAll: 0,
-                        ),
+                      child: TwakeIconButton(
+                        tooltip: L10n.of(context)!.recordVoiceMessage,
+                        hoverColor: Colors.transparent,
+                        splashColor: Colors.transparent,
+                        size: ChatInputRowStyle.sendIconBtnSize,
+                        imagePath: Assets.images.icRecorder.path,
+                        onTap: () => onTapRecorderWeb?.call(),
+                        paddingAll: 0,
                       ),
                     ),
                 ],
@@ -152,9 +146,6 @@ class ChatInputRowSendBtn extends StatelessWidget with TwakeContextMenuMixin {
       ),
     );
   }
-
-  Widget _labelled(String label, Widget button) =>
-      Semantics(container: true, button: true, label: label, child: button);
 
   Future<void> _openMenu(BuildContext context) async {
     final actions = menuActions?.call() ?? const [];

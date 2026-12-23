@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/pages/archive/archive_view.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 
 class Archive extends ConsumerStatefulWidget {
@@ -44,6 +45,7 @@ class ArchiveController extends ConsumerState<Archive> {
   void forgetAllAction() async {
     final archive = this.archive;
     if (archive == null) return;
+    final keeper = ref.read(archivedRoomsKeeperProvider);
     if (await showOkCancelAlertDialog(
           useRootNavigator: false,
           context: context,
@@ -59,11 +61,12 @@ class ArchiveController extends ConsumerState<Archive> {
       future: () async {
         while (archive.isNotEmpty) {
           Logs().v('Forget room ${archive.last.getLocalizedDisplayname()}');
-          await archive.last.forget();
+          await keeper.forgetAndDrop(archive.last);
           archive.removeLast();
         }
       },
     );
+    if (!mounted) return;
     setState(() {});
   }
 

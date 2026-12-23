@@ -98,7 +98,12 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.chevron_right), findsNothing);
-    await tester.drag(find.byType(ListView), const Offset(-1000, 0));
+    await tester.drag(
+      find.byWidgetPredicate(
+        (w) => w is Scrollable && w.axis == Axis.horizontal,
+      ),
+      const Offset(-1000, 0),
+    );
     await tester.pumpAndSettle();
     expect(tester.getRect(find.text('Folder 7')).right, lessThan(320));
   });
