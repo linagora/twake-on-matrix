@@ -7,12 +7,18 @@ import 'package:twake_chat/presentation/enum/key_verification/key_verification_c
 
 extension KeyVerificationExtension on KeyVerification {
   static const requestLifetime = Duration(minutes: 10);
+  static const serverAnswerLimit = Duration(seconds: 10);
 
   Timer startLocalTimeout() => Timer(requestLifetime, () {
     if (!isDone) cancelEvenOffline(KeyVerificationCodeEnum.timeout);
   });
 
   Future<void> cancelEvenOffline(KeyVerificationCodeEnum reason) async {
+    if (room != null && !await _isServerAnswering()) {
+      if (!isDone) await cancel(reason.code, true);
+      return;
+    }
+    if (isDone) return;
     try {
       await cancel(reason.code);
     } catch (error, stackTrace) {
@@ -21,7 +27,18 @@ extension KeyVerificationExtension on KeyVerification {
     }
   }
 
+  Future<bool> _isServerAnswering() async {
+    try {
+      await client.getTokenOwner().timeout(serverAnswerLimit);
+      return true;
+    } catch (error, stackTrace) {
+      Logs().w('No answer from the server', error, stackTrace);
+      return false;
+    }
+  }
+
   Future<bool> confirmQrScan() async {
+    if (room != null && !await _isServerAnswering()) return false;
     final otherKeys = client.userDeviceKeys[userId];
     final verifiedBefore = {
       for (final key in [
@@ -34,7 +51,7 @@ extension KeyVerificationExtension on KeyVerification {
       await acceptQRScanConfirmation();
       return true;
     } catch (error, stackTrace) {
-      Logs().w('Verification confirmation not sent', error, stackTrace);
+      Logs().w('Verification confirmation not completed', error, stackTrace);
       verifiedBefore.forEach((key, value) => key.setDirectVerified(value));
       return false;
     }

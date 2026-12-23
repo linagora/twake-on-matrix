@@ -2824,7 +2824,7 @@
   "compareNumbersInstead": "Compare numbers instead",
   "confirmQrScanTitle": "Does your other device show a green check?",
   "confirmQrScanOtherPersonTitle": "Does the other person's device show a green check?",
-  "confirmQrScanFailed": "The confirmation wasn't sent. Check your connection and try again.",
+  "confirmQrScanFailed": "The verification isn't complete. Check your connection and try again.",
   "deviceVerifiedTitle": "Device verified",
   "deviceVerifiedDescription": "Your encrypted messages are now unlocked",
   "startChatting": "Start chatting",
