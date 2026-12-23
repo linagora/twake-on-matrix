@@ -19,6 +19,7 @@ import 'package:matrix/matrix.dart';
 
 extension DownloadFileExtension on Event {
   static final _downloadsInFlight = <String, Future<void>>{};
+  static final _bytesReceived = <Uri, int>{};
   static final _cancelTokensInFlight = <CancelToken>{};
   static final _writesInFlight = <Future<void>>{};
   static int _partCount = 0;
@@ -55,6 +56,8 @@ extension DownloadFileExtension on Event {
     _writesInFlight.add(done);
     return writing.whenComplete(() => _writesInFlight.remove(done));
   }
+
+  int get attachmentBytesReceived => _bytesReceived[attachmentMxcUrl] ?? 0;
 
   bool canContainAttachment() {
     return [EventTypes.Message, EventTypes.Sticker].contains(type);
@@ -120,6 +123,7 @@ extension DownloadFileExtension on Event {
         );
       } finally {
         _downloadsInFlight.remove(downloadKey);
+        _bytesReceived.remove(mxcUrl);
         done.complete();
       }
     } finally {
@@ -185,6 +189,7 @@ extension DownloadFileExtension on Event {
           uriPath: downloadLink,
           savePath: part.path,
           onReceiveProgress: (receive, total) {
+            _bytesReceived[mxcUrl] = receive;
             progressCallback?.call(receive, total);
             downloadStreamController?.add(
               Right(DownloadingFileState(receive: receive, total: total)),

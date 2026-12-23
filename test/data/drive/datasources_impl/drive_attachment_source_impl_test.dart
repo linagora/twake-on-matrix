@@ -28,6 +28,7 @@ import 'package:twake_chat/domain/drive/entities/drive_attachment_file.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_save_exception.dart';
 import 'package:twake_chat/domain/drive/services/drive_run.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 
 import '../../../fake_client.dart';
 import '../support/fake_http_adapter.dart';
@@ -73,9 +74,11 @@ class _FakeMediaAPI extends Fake implements MediaAPI {
   List<int> served = _plain;
   Object? error;
   Completer<void>? hold;
-  File? receiving;
+  ProgressCallback? _onProgress;
   void Function(File file)? onServed;
   final started = Completer<void>();
+
+  void receive(int bytes) => _onProgress!(bytes, -1);
 
   @override
   Future<DownloadFileResponse> downloadFileInfo({
@@ -87,7 +90,8 @@ class _FakeMediaAPI extends Fake implements MediaAPI {
     if (!started.isCompleted) started.complete();
     final error = this.error;
     if (error != null) throw error;
-    final file = receiving = File(savePath)..createSync(recursive: true);
+    _onProgress = onReceiveProgress;
+    final file = File(savePath)..createSync(recursive: true);
     if (hold case final hold?) {
       await Future.any([hold.future, ?cancelToken?.whenCancel]);
       if (cancelToken?.isCancelled ?? false) throw CancelRequestException();
@@ -133,10 +137,14 @@ void main() {
     temp.deleteSync(recursive: true);
   });
 
-  Event eventOf(Map<String, Object?> content, {String? type}) => Event(
+  Event eventOf(
+    Map<String, Object?> content, {
+    String? type,
+    String eventId = _eventId,
+  }) => Event(
     type: type ?? EventTypes.Message,
     content: content,
-    eventId: _eventId,
+    eventId: eventId,
     senderId: '@bob:example.org',
     originServerTs: DateTime.utc(2026, 12, 17),
     room: room,
@@ -438,13 +446,13 @@ void main() {
     for (final (name, received, stillWaiting, givenUp) in [
       (
         'a download that receives nothing for the limit is given up',
-        <int>[],
+        0,
         idleLimit - const Duration(seconds: 1),
         const Duration(seconds: 1),
       ),
       (
         'a download that stops receiving after some data is given up',
-        [1, 2, 3],
+        3,
         idleLimit,
         idleLimit,
       ),
@@ -455,7 +463,7 @@ void main() {
         startFetch();
         await letFilesWork(() => media.started.isCompleted);
 
-        media.receiving!.writeAsBytesSync(received);
+        media.receive(received);
         clock.elapse(stillWaiting);
         await letFilesWork(() => isDone, turns: 20);
         expect(isDone, isFalse);
@@ -474,7 +482,7 @@ void main() {
       await letFilesWork(() => media.started.isCompleted);
 
       for (var tick = 0; tick < 5; tick++) {
-        media.receiving!.writeAsBytesSync([tick], mode: FileMode.append);
+        media.receive(tick + 1);
         clock.elapse(idleLimit);
       }
       media.hold!.complete();
@@ -482,6 +490,70 @@ void main() {
 
       expect(error, isNull);
       expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
+    test('a file the chat already downloads is waited for while it still '
+        'receives', () async {
+      final event = store.event = eventOf(plainContent());
+      media.hold = Completer<void>();
+      clock.run((_) => unawaited(event.getFileInfo()));
+      await letFilesWork(() => media.started.isCompleted);
+      startFetch();
+      await letFilesWork(() => clock.periodicTimerCount == 1);
+
+      for (var tick = 0; tick < 5; tick++) {
+        media.receive(tick + 1);
+        clock.elapse(idleLimit);
+      }
+      media.hold!.complete();
+      await letFilesWork(() => isDone);
+
+      expect(error, isNull);
+      expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
+    test('a file the chat already downloads for a forwarded copy is waited for '
+        'while it still receives', () async {
+      store.event = eventOf(plainContent());
+      final forwarded = eventOf(plainContent(), eventId: r'$forwarded');
+      media.hold = Completer<void>();
+      clock.run((_) => unawaited(forwarded.getFileInfo()));
+      await letFilesWork(() => media.started.isCompleted);
+      startFetch();
+      await letFilesWork(() => clock.periodicTimerCount == 1);
+
+      for (var tick = 0; tick < 5; tick++) {
+        media.receive(tick + 1);
+        clock.elapse(idleLimit);
+      }
+      media.hold!.complete();
+      await letFilesWork(() => isDone);
+
+      expect(error, isNull);
+      expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
+    test('a download the chat started that stops receiving is given up, and '
+        'the chat still gets its file', () async {
+      final event = store.event = eventOf(plainContent());
+      media.hold = Completer<void>();
+      String? opened;
+      clock.run(
+        (_) => unawaited(
+          event.getFileInfo().then((file) => opened = file?.filePath),
+        ),
+      );
+      await letFilesWork(() => media.started.isCompleted);
+      startFetch();
+      await letFilesWork(() => clock.periodicTimerCount == 1);
+
+      clock.elapse(idleLimit);
+      await letFilesWork(() => isDone);
+      expect(error, isA<DriveAttachmentUnavailable>());
+
+      media.hold!.complete();
+      await letFilesWork(() => opened != null);
+      expect(File(opened!).readAsBytesSync(), _plain);
     });
 
     test('the idle check stops when the download ends', () async {

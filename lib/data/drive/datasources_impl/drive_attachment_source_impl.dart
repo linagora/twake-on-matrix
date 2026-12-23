@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' show max;
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:matrix/matrix.dart';
@@ -109,17 +108,11 @@ class DriveAttachmentSourceImpl implements DriveAttachmentSource {
   ) async {
     final cancelToken = CancelToken();
     unawaited(cancellation.whenCancelled.then((_) => cancelToken.cancel()));
-    final received = File(
-      await StorageDirectoryManager.instance.getFilePathInAppDownloads(
-        eventId: event.eventId,
-        fileName: event.filename,
-      ),
-    );
-    var lastLength = 0;
+    var lastReceived = event.attachmentBytesReceived;
     final idleCheck = Timer.periodic(idleLimit, (_) {
-      final length = max(received.statSync().size, 0);
-      if (length == lastLength) cancelToken.cancel();
-      lastLength = length;
+      final received = event.attachmentBytesReceived;
+      if (received == lastReceived) cancelToken.cancel();
+      lastReceived = received;
     });
     try {
       final file = await event.getFileInfo(
