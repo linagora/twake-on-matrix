@@ -763,18 +763,123 @@ void main() {
       });
     }
 
-    test('drops a confirmed room once the complete member list lacks them', () {
-      scenario((async) {
-        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
-        final emissions = collect(async);
-        expect(emissions.last, ['!known:t', '!lazy:t']);
-
+    void completeLazyRoom() =>
         rooms
             .firstWhere((room) => room.id == '!lazy:t')
             .summary = RoomSummary.fromJson({
           'm.joined_member_count': 0,
           'm.invited_member_count': 0,
         });
+
+    test('keeps a confirmed room when reading a complete list fails', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        when(
+          database.getUser(any, any),
+        ).thenAnswer((_) async => throw Exception('unreadable'));
+
+        completeLazyRoom();
+        sendSync();
+        async.flushMicrotasks();
+
+        expect(emissions.last, ['!known:t', '!lazy:t']);
+      });
+    });
+
+    final departuresWhileWaiting = <String, void Function(Room room)>{
+      'in memory': (room) => setMember(room, 'leave'),
+      'by ban': (room) => setMember(room, 'ban'),
+      'and invited again': (room) => setMember(room, 'invite'),
+      'in the database only': (room) {
+        room.partial = true;
+        when(
+          database.getUser(_bob, room),
+        ).thenAnswer((_) async => User(_bob, room: room, membership: 'leave'));
+      },
+    };
+    for (final MapEntry(key: name, value: depart)
+        in departuresWhileWaiting.entries) {
+      test('drops a room departed $name while another lookup is pending', () {
+        scenario((async) {
+          final pending = Completer<Map<String, Object?>>();
+          addRoom('!slow:t', bobIs: null);
+          lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+          when(
+            client.getRoomStateWithKey('!slow:t', EventTypes.RoomMember, _bob),
+          ).thenAnswer((_) => pending.future);
+          final emissions = collect(async);
+
+          depart(rooms.firstWhere((room) => room.id == '!lazy:t'));
+          pending.complete(bobJoined());
+          async.flushMicrotasks();
+
+          expect(emissions, [
+            ['!known:t'],
+            ['!known:t', '!slow:t'],
+          ]);
+        });
+      });
+    }
+
+    test('drops a stored room departed while a lookup is pending', () {
+      scenario((async) {
+        final pending = Completer<Map<String, Object?>>();
+        lookupOfLazyRoom().thenAnswer((_) => pending.future);
+        final emissions = collect(async);
+
+        setMember(rooms.firstWhere((room) => room.id == '!known:t'), 'leave');
+        pending.complete(bobJoined());
+        async.flushMicrotasks();
+
+        expect(emissions, [
+          ['!known:t'],
+          ['!lazy:t'],
+        ]);
+      });
+    });
+
+    test('drops a room left in memory when the local read fails', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        expect(emissions.last, ['!known:t', '!lazy:t']);
+        when(
+          database.getUser(any, any),
+        ).thenAnswer((_) async => throw Exception('unreadable'));
+
+        final lazy = rooms.firstWhere((room) => room.id == '!lazy:t')
+          ..partial = true;
+        setMember(lazy, 'leave');
+        sendSync();
+        async.flushMicrotasks();
+
+        expect(emissions.last, ['!known:t']);
+      });
+    });
+
+    test('ignores an answer older than a departure synced meanwhile', () {
+      scenario((async) {
+        final answer = Completer<Map<String, Object?>>();
+        lookupOfLazyRoom().thenAnswer((_) => answer.future);
+        final emissions = collect(async);
+
+        setMember(rooms.firstWhere((room) => room.id == '!lazy:t'), 'leave');
+        sendSync();
+        answer.complete(bobJoined());
+        async.flushMicrotasks();
+
+        expect(emissions, everyElement(['!known:t']));
+      });
+    });
+
+    test('drops a confirmed room once the complete member list lacks them', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        expect(emissions.last, ['!known:t', '!lazy:t']);
+
+        completeLazyRoom();
         sendSync();
         async.flushMicrotasks();
 
