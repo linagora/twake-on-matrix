@@ -166,7 +166,9 @@ void _listTests() {
 
     expect(find.text('elsewhere'), findsOneWidget);
   });
+}
 
+void _loadTests() {
   _pageTest('shows a spinner, the helper and a long name without overflow', (
     page,
   ) async {
@@ -551,6 +553,7 @@ void main() {
   tearDown(GetIt.I.reset);
 
   _listTests();
+  _loadTests();
   _serverArchiveTests();
   _serverFailureTests();
   _rejoinTests();
