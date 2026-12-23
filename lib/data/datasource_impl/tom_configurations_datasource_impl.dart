@@ -8,10 +8,12 @@ import 'package:twake_chat/utils/copy_map.dart';
 import 'package:matrix/matrix.dart';
 
 class HiveToMConfigurationDatasource implements ToMConfigurationsDatasource {
+  Future<HiveCollectionToMDatabase> get _db =>
+      getIt.getAsync<HiveCollectionToMDatabase>();
+
   @override
   Future<ToMConfigurations> getTomConfigurations(String userId) async {
-    final hiveCollectionToMDatabase = await getIt
-        .getAsync<HiveCollectionToMDatabase>();
+    final hiveCollectionToMDatabase = await _db;
     final cachedConfiguration = await hiveCollectionToMDatabase
         .tomConfigurationsBox
         .get(userId);
@@ -41,8 +43,7 @@ class HiveToMConfigurationDatasource implements ToMConfigurationsDatasource {
     String userId,
     ToMConfigurations toMConfigurations,
   ) async {
-    final hiveCollectionToMDatabase = await getIt
-        .getAsync<HiveCollectionToMDatabase>();
+    final hiveCollectionToMDatabase = await _db;
     return hiveCollectionToMDatabase.tomConfigurationsBox.put(
       userId,
       ToMConfigurationsHiveObj.fromToMConfigurations(
@@ -53,8 +54,7 @@ class HiveToMConfigurationDatasource implements ToMConfigurationsDatasource {
 
   @override
   Future<void> deleteTomConfigurations(String userId) async {
-    final hiveCollectionToMDatabase = await getIt
-        .getAsync<HiveCollectionToMDatabase>();
+    final hiveCollectionToMDatabase = await _db;
     return hiveCollectionToMDatabase.tomConfigurationsBox.delete(userId);
   }
 }
