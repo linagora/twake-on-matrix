@@ -49,8 +49,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
   static const double _actionsHeight = 69;
   static const double _actionsExpandedBottomPadding = 16;
 
-  double descriptionHeight = 0;
-
   @override
   void initState() {
     super.initState();
@@ -100,9 +98,7 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
               ).transform(animationController.value);
 
               final headerHeight =
-                  animatedGroupInfoHeight +
-                  animatedActionHeight +
-                  descriptionHeight;
+                  animatedGroupInfoHeight + animatedActionHeight;
 
               return CollapsingTabsSliverAppBar(
                 backgroundColor: sysColor.onPrimary,
@@ -148,11 +144,6 @@ class _ChatDetailsAppBarState extends State<ChatDetailsAppBar>
                                   ),
                                 ),
                               ),
-                        onHeightCalculated: (height) {
-                          setState(() {
-                            descriptionHeight = height;
-                          });
-                        },
                       ),
                     ],
                   ),

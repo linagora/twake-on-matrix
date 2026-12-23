@@ -1,3 +1,4 @@
+import 'package:twake_chat/widgets/app_bars/collapsing_tabs_sliver_app_bar.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/edit_contact/edit_contact_action.dart';
@@ -82,7 +83,13 @@ class ChatProfileInfoView extends StatelessWidget {
           ),
           child: Container(
             width: ChatDetailViewStyle.chatDetailsPageViewWebWidth,
-            padding: ChatDetailViewStyle.paddingTabBarView,
+            padding: ChatDetailViewStyle.paddingTabBarView.add(
+              EdgeInsets.only(
+                top: CollapsingTabsSliverAppBar.tabBarGrowth(context, [
+                  for (final page in controller.tabList) page.getTitle(context),
+                ]),
+              ),
+            ),
             decoration: ChatProfileInfoStyle.tabViewDecoration,
             child: TabBarView(
               physics: const NeverScrollableScrollPhysics(),

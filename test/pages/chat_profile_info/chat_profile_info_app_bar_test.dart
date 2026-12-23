@@ -11,6 +11,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
+import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/chat_details_page_enum.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
@@ -19,9 +20,13 @@ import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dar
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar_view.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
+import 'package:twake_chat/providers/person_presence_provider.dart';
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 
+import '../../utils/app_font.dart';
+import '../../utils/avatar_initials.dart';
 import '../chat_details/chat_details_app_bar_test.mocks.dart';
 import '../chat_details/room_mobile_notifications/fake_mobile_notifications_repository.dart';
 
@@ -31,7 +36,17 @@ class _NoContacts extends ContactsController {
 }
 
 class _ProfileScreen {
-  _ProfileScreen(this.tester, {this.room, this.hasFullProfile = false});
+  _ProfileScreen(
+    this.tester, {
+    this.room,
+    this.hasFullProfile = false,
+    this.width = 800,
+    this.theme,
+  });
+
+  final ThemeData? theme;
+
+  final double width;
 
   final bool hasFullProfile;
 
@@ -50,7 +65,7 @@ class _ProfileScreen {
   Finder get header => find.byType(ChatProfileInfoAppBarView);
 
   Future<void> pump({int itemCount = 100}) async {
-    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.physicalSize = Size(width, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final userInfo = ValueNotifier<Either<Failure, Success>>(
@@ -71,11 +86,17 @@ class _ProfileScreen {
       ProviderScope(
         overrides: [
           contactsControllerProvider.overrideWith(_NoContacts.new),
+          personPresenceProvider('@bob:example.org').overrideWith(
+            (ref) => Stream.value(
+              const PersonPresence(status: PresenceStatus.online),
+            ),
+          ),
           mobileNotificationsRepositoryProvider.overrideWithValue(
             FakeMobileNotificationsRepository(),
           ),
         ],
         child: MaterialApp(
+          theme: theme,
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
           home: Scaffold(
@@ -90,7 +111,7 @@ class _ProfileScreen {
                     presentationContact: hasFullProfile
                         ? const PresentationContact(
                             matrixId: '@bob:example.org',
-                            displayName: 'Bob',
+                            displayName: 'Bob Test',
                           )
                         : null,
                     isDraftInfo: false,
@@ -162,25 +183,49 @@ void _mobileNotificationsTests() {
     );
   });
 
-  testWidgets('the longest direct chat profile still fits above the tabs', (
-    tester,
-  ) async {
-    getIt.registerSingleton(ResponsiveUtils());
-    addTearDown(() => getIt.unregister<ResponsiveUtils>());
-    final screen = _ProfileScreen(
-      tester,
-      room: _room(isDirectChat: true),
-      hasFullProfile: true,
-    );
+  for (final scale in [1.0, 2.0, 3.0]) {
+    testWidgets('the longest direct chat profile still fits above the tabs '
+        'at text scale $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(() => getIt.unregister<ResponsiveUtils>());
+      final screen = _ProfileScreen(
+        tester,
+        room: _room(isDirectChat: true),
+        hasFullProfile: true,
+      );
 
-    await screen.pump();
+      await screen.pump();
 
-    expect(tester.takeException(), isNull);
-    expect(
-      tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
-      lessThanOrEqualTo(screen.tabs.top),
-    );
-  });
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(ChatProfileInfoDetails)).bottom,
+        lessThanOrEqualTo(screen.tabs.top),
+      );
+    });
+  }
+
+  for (final (width, scale) in largeTextScreens) {
+    testWidgets('the contact initials stay inside their circle '
+        'at $width dp, text scale $scale', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(() => getIt.unregister<ResponsiveUtils>());
+      final screen = _ProfileScreen(
+        tester,
+        room: _room(isDirectChat: true),
+        hasFullProfile: true,
+        width: width,
+      );
+
+      await screen.pump();
+      tester.takeException();
+
+      tester.expectInitialsInsideAvatar(find.text('BT'));
+    });
+  }
 
   testWidgets('a contact opened from a group has no switch', (tester) async {
     final screen = _ProfileScreen(tester, room: _room(isDirectChat: false));
@@ -191,8 +236,46 @@ void _mobileNotificationsTests() {
   });
 }
 
+Future<double> _avatarToNameGap(WidgetTester tester, double scale) async {
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  await tester.pumpWidget(const SizedBox());
+  final screen = _ProfileScreen(
+    tester,
+    room: _room(isDirectChat: true),
+    hasFullProfile: true,
+    width: 402,
+    theme: appTextTheme(),
+  );
+  await screen.pump();
+  tester.takeException();
+  final avatar = find.descendant(
+    of: find.byType(SecondaryAvatar),
+    matching: find.byType(ClipRRect),
+  );
+  expect(find.textContaining('Online'), findsOneWidget);
+  return tester.getRect(find.text('Bob Test')).top -
+      tester.getRect(avatar).bottom;
+}
+
+void _headerSpacingTests() {
+  testWidgets('at 402 dp and text scale 3.12 the name is no further from the '
+      'avatar than at scale 1', (tester) async {
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    getIt.registerSingleton(ResponsiveUtils());
+    addTearDown(() => getIt.unregister<ResponsiveUtils>());
+    final usual = await _avatarToNameGap(tester, 1);
+
+    final enlarged = await _avatarToNameGap(tester, 3.12);
+
+    expect(enlarged, inInclusiveRange(0, usual + 8));
+  });
+}
+
 void main() {
+  setUpAll(loadAppFont);
+
   group('ChatProfileInfoAppBar', () {
+    _headerSpacingTests();
     _mobileNotificationsTests();
     _collapseTests();
     _scrollTests();
