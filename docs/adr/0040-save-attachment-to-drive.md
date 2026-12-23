@@ -32,6 +32,10 @@ another folder.
   when it is absent, and keeps both files when the name is taken.
 - Organize with MOVE: `{ fileIds: [<id>], confirmLabel }`.
 - UPLOAD has no UI and runs in a headless WebView. MOVE runs in a visible one.
+- While MOVE is moving files, the SDK blocks its own close button and the tap
+  outside the sheet: Drive sends `hideCross` when it starts and `showCross` when
+  it ends. `twake_drive_picker` does not do this yet. Until it does, closing the
+  sheet at that moment can leave files moved with no result shown.
 - The app downloads and decrypts the attachment on the device. No URL is given
   to Drive.
 - The bytes reach the page as base64 chunks of 1 MB, each pushed with
@@ -106,13 +110,15 @@ MOVE, "Unknown" means the files may have moved.
 | No Drive service for the intent | Not saved | Save to Drive isn't available |
 | Page load failure, `ready` timeout, renderer lost or 60 s without news, before the data is sent | Not saved | Couldn't reach Twake Drive |
 | UPLOAD `error` with status 413 | Not saved | Your Twake Drive is full |
-| Any other UPLOAD `error`, or `cancel` before the data is sent | Not saved | Couldn't save to Twake Drive |
+| Any other UPLOAD `error` or `cancel` before the data is sent | Not saved | Couldn't save to Twake Drive |
+| Any other UPLOAD `error` after the data is sent that proves no file was stored | Not saved | Couldn't save to Twake Drive |
+| Any other UPLOAD `error` after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
 | UPLOAD `cancel` after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
 | `done` without a file id | Unknown | Couldn't confirm the save. Check Twake Drive. |
 | Result timeout, page load failure or renderer lost after the data is sent | Unknown | Couldn't confirm the save. Check Twake Drive. |
 | MOVE cannot be opened or ends in `error` | File stays | Couldn't organize the file in Twake Drive, with Retry |
 | MOVE page lost after the ids are sent | Unknown | Couldn't confirm the move. Check Twake Drive. |
-| MOVE `done` with fewer files than asked | All moves done; one file replaced another of the same name | N of M files moved to the folder. Open Twake Drive to finish. |
+| MOVE `done` with fewer files than asked | All moves done; one file replaced another of the same name | N of M files are in the folder. Files with the same name were replaced. |
 | MOVE `cancel` | One file stays; with several, those Drive had already moved stay moved | Nothing |
 
 The app never sends an UPLOAD again by itself: after an unknown outcome a retry
