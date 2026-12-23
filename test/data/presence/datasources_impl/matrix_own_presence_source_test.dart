@@ -14,7 +14,6 @@ import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
 import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
 class _InstantDatabase extends Fake implements DatabaseApi {
   @override
@@ -44,6 +43,9 @@ class _FakeClient extends Fake implements Client {
   @override
   final CachedStreamController<BasicEvent> onAccountData =
       CachedStreamController();
+
+  @override
+  final CachedStreamController<SyncUpdate> onSync = CachedStreamController();
 
   @override
   final Map<String, BasicEvent> accountData = {};
@@ -207,6 +209,19 @@ const _me = '@me:server';
 const _justBefore = Duration(milliseconds: 1);
 const _deadline = Duration(seconds: 35);
 const _field = 'app.twake.chat.do_not_disturb';
+
+Future<void> _sync(
+  _FakeClient client, {
+  bool? isOn,
+  String nextBatch = 'next',
+}) async {
+  if (isOn != null) {
+    client.isMuted = isOn;
+    _changePushRules(client);
+  }
+  client.onSync.add(SyncUpdate(nextBatch: nextBatch));
+  await pumpEventQueue();
+}
 
 void _changePushRules(_FakeClient client) {
   final event = BasicEvent(type: EventTypes.PushRules, content: {});
@@ -1200,6 +1215,20 @@ void main() {
   });
 
   group('setDoNotDisturb', () {
+    test('tells the written rule to its watchers before it syncs', () async {
+      final values = <bool>[];
+      final rule = datasource.watchDoNotDisturb().listen(values.add);
+      addTearDown(rule.cancel);
+      await pumpEventQueue();
+
+      for (final isOn in [true, false]) {
+        await datasource.setDoNotDisturb(isOn);
+        await pumpEventQueue();
+      }
+
+      expect(values, [false, true, false]);
+    });
+
     test('writes the master rule', () async {
       await datasource.setDoNotDisturb(true);
 
@@ -1228,42 +1257,45 @@ void main() {
       );
     });
 
-    test('the written rule counts until the push rules sync', () async {
+    test('the written rule counts until a sync asked after it', () async {
       await datasource.setDoNotDisturb(true);
+
+      await _sync(client);
       expect(datasource.isDoNotDisturbOn, isTrue);
 
-      _changePushRules(client);
-
+      await _sync(client);
       expect(datasource.isDoNotDisturbOn, isFalse);
     });
 
-    test('the written rule counts while a room rule shows before its '
+    test('the written rule counts while the app shows its own changes as a '
         'sync', () async {
-      _changePushRules(client);
       await datasource.setDoNotDisturb(true);
 
-      await Room(
-        id: '!room:server',
-        client: client,
-      ).echoPushRuleState(PushRuleState.dontNotify);
+      for (var echo = 0; echo < 3; echo++) {
+        await _sync(client, nextBatch: '');
+      }
 
       expect(datasource.isDoNotDisturbOn, isTrue);
     });
 
-    test('the latest written rule counts', () async {
-      await datasource.setDoNotDisturb(true);
-      await datasource.setDoNotDisturb(false);
-
-      expect(datasource.isDoNotDisturbOn, isFalse);
-    });
-
-    test('a rule synced before its write is answered counts', () async {
+    test('the written rule counts over an older rule that syncs before its '
+        'answer', () async {
       client.ruleGate = Completer<void>();
       final writing = datasource.setDoNotDisturb(true);
       await pumpEventQueue();
-      _changePushRules(client);
+      await _sync(client, isOn: false);
       client.ruleGate!.complete();
       await writing;
+
+      expect(datasource.isDoNotDisturbOn, isTrue);
+    });
+
+    test('an earlier rule synced meanwhile does not end the latest', () async {
+      await datasource.setDoNotDisturb(true);
+      await _sync(client);
+      await datasource.setDoNotDisturb(false);
+
+      await _sync(client, isOn: true);
 
       expect(datasource.isDoNotDisturbOn, isFalse);
     });
@@ -1286,6 +1318,127 @@ void main() {
       client.userId = '@next:server';
 
       expect(datasource.isDoNotDisturbOn, isFalse);
+    });
+
+    test('a rule answered after the user changed does not count for the next '
+        'user', () async {
+      client.ruleGate = Completer<void>();
+      final writing = datasource.setDoNotDisturb(true);
+      await pumpEventQueue();
+      client.userId = '@next:server';
+      client.ruleGate!.complete();
+      await writing;
+
+      expect(datasource.isDoNotDisturbOn, isFalse);
+    });
+  });
+
+  for (final (:written, :firstSync, :told) in [
+    (written: [true, false], firstSync: true, told: [false, true, false]),
+    (written: [true, false], firstSync: false, told: [false, true, false]),
+    (
+      written: [true, false, false],
+      firstSync: true,
+      told: [false, true, false],
+    ),
+    (
+      written: [true, false, true],
+      firstSync: false,
+      told: [false, true, false, true],
+    ),
+    (
+      written: [true, false, true],
+      firstSync: true,
+      told: [false, true, false, true],
+    ),
+  ]) {
+    test('the last of $written counts when the first sync carries '
+        '$firstSync', () async {
+      final values = <bool>[];
+      final rule = datasource.watchDoNotDisturb().listen(values.add);
+      addTearDown(rule.cancel);
+      await pumpEventQueue();
+      for (final isOn in written) {
+        await datasource.setDoNotDisturb(isOn);
+      }
+
+      for (final isOn in [firstSync, written.last]) {
+        await _sync(client, isOn: isOn);
+        expect(datasource.isDoNotDisturbOn, written.last);
+      }
+
+      expect(values, told);
+    });
+  }
+
+  test(
+    'a status saved while an older rule syncs has its own presence',
+    () async {
+      await datasource.setDoNotDisturb(true);
+      await datasource.setDoNotDisturb(false);
+      await _sync(client, isOn: true);
+      client.writes.clear();
+
+      await datasource.publishStatus(_status(StatusPreset.available, 'Focus'));
+
+      expect(client.writes, ['presence $_me online Focus']);
+    },
+  );
+
+  test(
+    'a watcher told the replaced rule is told the last one at once',
+    () async {
+      final values = <bool>[];
+      final rule = datasource.watchDoNotDisturb().listen(values.add);
+      addTearDown(rule.cancel);
+      await pumpEventQueue();
+      await datasource.setDoNotDisturb(true);
+      client.ruleGate = Completer<void>();
+      final writing = datasource.setDoNotDisturb(false);
+      await _sync(client, isOn: false);
+      client.ruleGate!.complete();
+      await writing;
+      await pumpEventQueue();
+      expect(values, [false, true, false]);
+
+      await _sync(client);
+      await _sync(client);
+      expect(values, [false, true, false]);
+    },
+  );
+
+  group('a rule another client changes after the last write', () {
+    test('counts even when nobody read the rule in between', () async {
+      await datasource.setDoNotDisturb(true);
+      await datasource.setDoNotDisturb(false);
+
+      for (final isOn in [true, false, true]) {
+        await _sync(client, isOn: isOn);
+      }
+
+      expect(datasource.isDoNotDisturbOn, isTrue);
+    });
+
+    test('is told to the watchers once the written rule ends', () async {
+      final values = <bool>[];
+      var statusChanges = 0;
+      final rule = datasource.watchDoNotDisturb().listen(values.add);
+      final status = datasource.watchOwnStatusChanges().listen(
+        (_) => statusChanges++,
+      );
+      addTearDown(rule.cancel);
+      addTearDown(status.cancel);
+      await pumpEventQueue();
+      await datasource.setDoNotDisturb(true);
+      await datasource.setDoNotDisturb(false);
+      await _sync(client, isOn: true);
+      expect(values, [false, true, false]);
+      statusChanges = 0;
+
+      await _sync(client);
+
+      expect(values, [false, true, false, true]);
+      expect(statusChanges, 1);
     });
   });
 

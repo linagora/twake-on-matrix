@@ -18,26 +18,6 @@ class _TimelineEvents extends CachedStreamController<Event> {
   Stream<Event> get stream => _events.stream;
 }
 
-class _InstantDatabase extends Fake implements DatabaseApi {
-  @override
-  Future<void> transaction(Future<void> Function() action) => action();
-}
-
-class _EchoClient extends Fake implements Client {
-  @override
-  final DatabaseApi database = _InstantDatabase();
-
-  @override
-  final Map<String, BasicEvent> accountData = {};
-
-  @override
-  Future<void> handleSync(SyncUpdate sync, {Direction? direction}) async {
-    for (final event in sync.accountData ?? <BasicEvent>[]) {
-      accountData[event.type] = event;
-    }
-  }
-}
-
 void main() {
   late MockClient client;
   late MockRoom room;
@@ -66,19 +46,5 @@ void main() {
     // Assert
     await expectLater(started, throwsA(same(refused)));
     expect(timelineEvents.hasListener, isFalse);
-  });
-
-  test('a room rule shown before its sync leaves the synced push rules as '
-      'they were', () async {
-    final client = _EchoClient();
-    final synced = BasicEvent(type: EventTypes.PushRules, content: {});
-    client.accountData[EventTypes.PushRules] = synced;
-    final room = Room(id: '!room:example.org', client: client);
-
-    await room.echoPushRuleState(PushRuleState.dontNotify);
-    await room.echoPushRuleState(PushRuleState.notify);
-
-    expect(client.accountData[EventTypes.PushRules], isNot(same(synced)));
-    expect(client.syncedPushRules, same(synced));
   });
 }

@@ -12,12 +12,9 @@ import 'package:twake_chat/domain/presence/entities/own_status.dart';
 import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 
 enum _PublishedField { on, off, unsupported, unknown }
-
-typedef _WrittenRule = ({String? userId, bool isOn, BasicEvent? rulesBefore});
 
 class MatrixOwnPresenceSource
     implements DoNotDisturbPublishSource, OwnStatusDatasource {
@@ -28,6 +25,7 @@ class MatrixOwnPresenceSource
   static const _maxAttempts = 3;
   static const _maxServerDelay = Duration(seconds: 30);
   static const _requestTimeout = Duration(seconds: 35);
+  static const _syncsUntilOneAskedAfterTheWrite = 2;
   static final _queues = Expando<Future<void>>();
   static final _statusWrites = Expando<_StatusWrite>();
 
@@ -36,6 +34,7 @@ class MatrixOwnPresenceSource
   final StatusPresetStore _presets;
   var _owesPresence = false;
   _WrittenRule? _writtenRule;
+  final _writtenRuleChanges = StreamController<void>.broadcast();
 
   @override
   Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
@@ -51,15 +50,29 @@ class MatrixOwnPresenceSource
   Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);
 
   @override
-  bool get isDoNotDisturbOn =>
-      _unsyncedRule?.isOn ?? _client.allPushNotificationsMuted;
-
-  _WrittenRule? get _unsyncedRule {
+  bool get isDoNotDisturbOn {
     final written = _writtenRule;
-    if (written == null || written.userId != _client.userID) return null;
-    return identical(written.rulesBefore, _client.syncedPushRules)
-        ? written
-        : null;
+    return written != null && written.userId == _client.userID
+        ? written.isOn
+        : _client.allPushNotificationsMuted;
+  }
+
+  void _keepUntilLaterSync(_WrittenRule written) {
+    _setWrittenRule(written);
+    _client.onSync.stream
+        .where((sync) => sync.nextBatch.isNotEmpty)
+        .take(_syncsUntilOneAskedAfterTheWrite)
+        .listen(null, onDone: () => _dropWrittenRule(written));
+  }
+
+  void _dropWrittenRule(_WrittenRule written) {
+    if (!identical(_writtenRule, written)) return;
+    _setWrittenRule(null);
+  }
+
+  void _setWrittenRule(_WrittenRule? written) {
+    _writtenRule = written;
+    _writtenRuleChanges.add(null);
   }
 
   @override
@@ -68,11 +81,13 @@ class MatrixOwnPresenceSource
       (_client.accountDataLoading ?? Future.value()).timeout(_requestTimeout),
     ),
     _pushRuleChanges(),
+    _writtenRuleChanges.stream,
   ]).map((_) => isDoNotDisturbOn).distinct();
 
   @override
   Stream<void> watchOwnStatusChanges() => StreamGroup.merge([
     watchDoNotDisturbRule().skip(1),
+    _writtenRuleChanges.stream,
     _client.onPresenceChanged.stream.where(
       (presence) => presence.userid == _client.userID,
     ),
@@ -103,14 +118,10 @@ class MatrixOwnPresenceSource
 
   @override
   Future<void> setDoNotDisturb(bool isOn) => _serialize(() async {
-    final written = (
-      userId: _client.userID,
-      isOn: isOn,
-      rulesBefore: _client.syncedPushRules,
-    );
+    final userId = _client.userID;
     try {
       await _client.setMuteAllPushNotifications(isOn).timeout(_requestTimeout);
-      _writtenRule = written;
+      _keepUntilLaterSync(_WrittenRule(userId, isOn: isOn));
     } on Exception catch (e) {
       Logs().w('Failed to change the Do not disturb rule', e);
       throw DoNotDisturbRuleException(e);
@@ -319,6 +330,13 @@ class MatrixOwnPresenceSource
     final backoff = _firstRetry * pow(2, attempt - 1);
     return backoff * (1 - _random.nextDouble() / 2);
   }
+}
+
+class _WrittenRule {
+  _WrittenRule(this.userId, {required this.isOn});
+
+  final String? userId;
+  final bool isOn;
 }
 
 class _StatusWrite {
