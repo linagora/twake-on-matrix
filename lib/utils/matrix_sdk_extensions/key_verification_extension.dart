@@ -8,22 +8,27 @@ import 'package:twake_chat/presentation/enum/key_verification/key_verification_c
 extension KeyVerificationExtension on KeyVerification {
   static const requestLifetime = Duration(minutes: 10);
   static const serverAnswerLimit = Duration(seconds: 10);
+  static final _isEnding = Expando<bool>();
 
   Timer startLocalTimeout() => Timer(requestLifetime, () {
     if (!isDone) cancelEvenOffline(KeyVerificationCodeEnum.timeout);
   });
 
   Future<void> cancelEvenOffline(KeyVerificationCodeEnum reason) async {
-    if (room != null && !await _isServerAnswering()) {
-      if (!isDone) await cancel(reason.code, true);
-      return;
-    }
-    if (isDone) return;
+    _isEnding[this] = true;
+    if (room == null || await _isServerAnswering()) await _sendCancel(reason);
+    if (!isDone) await cancel(reason.code, true);
+  }
+
+  Future<void> _sendCancel(KeyVerificationCodeEnum reason) async {
+    if (isDone || (room == null && deviceId == null)) return;
     try {
-      await cancel(reason.code).timeout(serverAnswerLimit);
+      await send(EventTypes.KeyVerificationCancel, {
+        'reason': reason.code,
+        'code': reason.code,
+      }).timeout(serverAnswerLimit);
     } catch (error, stackTrace) {
       Logs().w('Verification cancel not sent', error, stackTrace);
-      if (!isDone) await cancel(reason.code, true);
     }
   }
 
@@ -39,6 +44,7 @@ extension KeyVerificationExtension on KeyVerification {
 
   Future<bool> confirmQrScan() async {
     if (!await _isServerAnswering()) return false;
+    if (_isEnding[this] ?? false) return false;
     if (state != KeyVerificationState.confirmQRScan) return false;
     final unverifiedBefore = {
       for (final key in _keysToVerify)
@@ -50,8 +56,11 @@ extension KeyVerificationExtension on KeyVerification {
     } catch (error, stackTrace) {
       Logs().w('Verification confirmation not completed', error, stackTrace);
       for (final key in _keysToVerify) {
-        if (unverifiedBefore.contains(key.ed25519Key)) {
+        if (!unverifiedBefore.contains(key.ed25519Key)) continue;
+        try {
           await key.setVerified(false, false);
+        } catch (error, stackTrace) {
+          Logs().e('Verification rollback not stored', error, stackTrace);
         }
       }
       return false;
@@ -65,6 +74,7 @@ extension KeyVerificationExtension on KeyVerification {
 
   Future<bool> startSasInstead() async {
     if (!await _isServerAnswering()) return false;
+    if (_isEnding[this] ?? false) return false;
     if (state != KeyVerificationState.askChoice) return true;
     try {
       await continueVerification(EventTypes.Sas);

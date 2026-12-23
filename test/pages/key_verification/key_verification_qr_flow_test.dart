@@ -20,6 +20,7 @@ import 'package:twake_chat/pages/bootstrap/verify_device_option.dart';
 import 'package:twake_chat/pages/bootstrap/verify_device_screen.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_dialog.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
+import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
 import 'package:twake_chat/widgets/twake_components/twake_qr_code_view.dart';
@@ -122,6 +123,17 @@ class _SwitchableNetwork extends http.BaseClient {
       );
     }
     return _server.send(request);
+  }
+}
+
+class _UnstorableKey extends CrossSigningKey {
+  _UnstorableKey(CrossSigningKey key)
+    : super.fromJson(key.toJson(), key.client);
+
+  @override
+  Future<void> setVerified(bool newVerified, [bool sign = true]) async {
+    setDirectVerified(newVerified);
+    throw Exception('database closed');
   }
 }
 
@@ -738,6 +750,94 @@ void main() {
 
       expect(await confirmation, isFalse);
       expect(request.sentTypes, isEmpty);
+    });
+
+    flowTest('a key that cannot be stored does not stop the others', (
+      tester,
+    ) async {
+      final request = await openScanConfirmation(tester);
+      final ownKeys = client.userDeviceKeys[client.userID]!;
+      final masterKey = ownKeys.masterKey!;
+      final unstorableKey = _UnstorableKey(masterKey);
+      final deviceKey = ownKeys.deviceKeys[_peerDevice]!
+        ..setDirectVerified(false);
+      ownKeys.crossSigningKeys[masterKey.publicKey!] = unstorableKey;
+      addTearDown(
+        () => ownKeys.crossSigningKeys[masterKey.publicKey!] = masterKey,
+      );
+      request
+        ..failsAfterSending = true
+        ..afterSending = () async => deviceKey.setDirectVerified(true);
+
+      await tapAndSettle(tester, 'Yes');
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Check your connection'), findsOneWidget);
+      expect(unstorableKey.directVerified, isFalse);
+      expect(deviceKey.directVerified, isFalse);
+      await stopFailing(tester, request);
+    });
+  });
+
+  group('When the request ends while a send is pending', () {
+    flowTest('a confirmation that got through stays verified', (tester) async {
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request);
+      await receiveScan(tester, request);
+      final confirming = request.sending = Completer();
+      await tapAndSettle(tester, 'Yes');
+      final cancelling = request.sending = Completer();
+      final ending = request.cancelEvenOffline(KeyVerificationCodeEnum.timeout);
+
+      confirming.complete();
+      await settleRealIo(tester);
+      expect(request.state, KeyVerificationState.done);
+      cancelling.complete();
+      await settleRealIo(tester);
+      await ending;
+
+      expect(request.state, KeyVerificationState.done);
+      expect(request.canceled, isFalse);
+      expect(find.text('Device verified'), findsOneWidget);
+      await tester.pump(_firstSecretRetry);
+      await settleRealIo(tester);
+      await tester.pump(_secondSecretRetry);
+      await settleRealIo(tester);
+    });
+
+    flowTest('Yes sends nothing once the request has expired', (tester) async {
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request);
+      await receiveScan(tester, request);
+      final cancelling = request.sending = Completer();
+      await tester.pump(KeyVerificationExtension.requestLifetime);
+
+      await tapAndSettle(tester, 'Yes');
+
+      expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+      cancelling.complete();
+      await settleRealIo(tester);
+      expect(request.canceledCode, 'm.timeout');
+      expect(find.text('Verification failed'), findsOneWidget);
+    });
+
+    flowTest('the comparison sends nothing once the request has expired', (
+      tester,
+    ) async {
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request);
+      final cancelling = request.sending = Completer();
+      await tester.pump(KeyVerificationExtension.requestLifetime);
+
+      await tapAndSettle(tester, 'Compare emojis instead');
+
+      expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+      cancelling.complete();
+      await settleRealIo(tester);
+      expect(request.canceledCode, 'm.timeout');
     });
   });
 
