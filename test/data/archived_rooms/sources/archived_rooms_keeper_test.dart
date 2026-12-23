@@ -281,8 +281,10 @@ class _Harness {
   Future<void> aForgottenRoomJoinedAgainIsRecorded() async {
     final room = await watched('!a', membership: Membership.leave);
     await keeper.dropForgotten(client, '!a');
+    expect(client.rooms, isEmpty);
 
     room.membership = Membership.join;
+    client.rooms.add(room);
     client.onSync.add(SyncUpdate(nextBatch: 'n'));
     await pumpEventQueue();
     room.membership = Membership.leave;

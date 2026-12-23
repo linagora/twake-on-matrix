@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ MatrixException matrixError(String code) =>
 class FakeDatabase extends Fake implements DatabaseApi {
   final List<String> forgotten = [];
   Future<void>? gate;
+  Object? forgetError;
   Future<void> _transactions = Future.value();
 
   @override
@@ -23,6 +25,7 @@ class FakeDatabase extends Fake implements DatabaseApi {
 
   @override
   Future<void> forgetRoom(String roomId) async {
+    if (forgetError != null) throw forgetError!;
     forgotten.add(roomId);
     await gate;
   }
@@ -52,8 +55,16 @@ class FakeArchiveClient extends Fake implements Client {
   Object? writeError;
   int writeAttempts = 0;
   Future<void>? writeGate;
+  Future<void>? requestGate;
+  Object? joinError;
+  Object? forgetError;
+  Object? archiveError;
   Future<void>? loading = Future.value();
+  Future<void> roomSync = Future.value();
+  Object? roomSyncError;
+  Future<void> archiveLoad = Future.value();
   final List<String> calls = [];
+  final List<ArchivedRoom> archived = [];
 
   @override
   String? prevBatch = 'since';
@@ -85,7 +96,7 @@ class FakeArchiveClient extends Fake implements Client {
   }
 
   @override
-  final CachedStreamController<SyncUpdate> onSync = CachedStreamController();
+  CachedStreamController<SyncUpdate> onSync = CachedStreamController();
 
   @override
   Future<void>? get accountDataLoading => loading;
@@ -106,14 +117,12 @@ class FakeArchiveClient extends Fake implements Client {
     String userId,
     String type,
   ) async {
+    await requestGate;
     if (readError != null) throw readError!;
     final content = serverContent;
     if (content == null) throw matrixError('M_NOT_FOUND');
     return content;
   }
-
-  @override
-  Future<void> forgetRoom(String roomId) async => calls.add('forget $roomId');
 
   @override
   Future<void> setAccountData(
@@ -125,6 +134,44 @@ class FakeArchiveClient extends Fake implements Client {
     writeAttempts++;
     if (writeError != null) throw writeError!;
     serverContent = body;
+  }
+
+  @override
+  Future<List<ArchivedRoom>> loadArchiveWithTimeline() async {
+    await _answer('loadArchive', archiveLoad, archiveError);
+    return archived;
+  }
+
+  @override
+  Future<String> joinRoomById(
+    String roomId, {
+    String? reason,
+    ThirdPartySigned? thirdPartySigned,
+    List<String>? via,
+  }) async {
+    await _answer('join $roomId', requestGate, joinError);
+    return roomId;
+  }
+
+  @override
+  Future<SyncUpdate> waitForRoomInSync(
+    String roomId, {
+    bool join = false,
+    bool invite = false,
+    bool leave = false,
+  }) async {
+    await _answer('wait $roomId', roomSync, roomSyncError);
+    return SyncUpdate(nextBatch: '');
+  }
+
+  @override
+  Future<void> forgetRoom(String roomId) =>
+      _answer('forget $roomId', requestGate, forgetError);
+
+  Future<void> _answer(String call, Future<void>? gate, Object? error) async {
+    calls.add(call);
+    await gate;
+    if (error != null) throw error;
   }
 }
 
@@ -146,6 +193,7 @@ class FakeArchiveRoom extends Fake implements Room {
   Membership membership;
 
   final String title = 'Team';
+  MatrixEvent? ownMember;
   Object? leaveError;
   Object? forgetError;
   Object? nameError;
@@ -161,6 +209,12 @@ class FakeArchiveRoom extends Fake implements Room {
   String getLocalizedDisplayname([
     MatrixLocalizations i18n = const MatrixDefaultLocalizations(),
   ]) => nameError == null ? title : throw nameError!;
+
+  @override
+  StrippedStateEvent? getState(String typeKey, [String stateKey = '']) =>
+      typeKey == EventTypes.RoomMember && stateKey == myUserId
+      ? ownMember
+      : null;
 
   @override
   User unsafeGetUserFromMemoryOrFallback(String mxID) =>
@@ -193,3 +247,24 @@ MatrixEvent memberEvent(
   originServerTs: DateTime.fromMillisecondsSinceEpoch(at),
   content: {'membership': membership, 'reason': ?reason},
 );
+
+class ObservedSync extends CachedStreamController<SyncUpdate> {
+  final StreamController<SyncUpdate> _updates = StreamController.broadcast();
+
+  bool get hasListener => _updates.hasListener;
+
+  @override
+  Stream<SyncUpdate> get stream => _updates.stream;
+
+  @override
+  void add(SyncUpdate value) => _updates.add(value);
+}
+
+MatrixEvent departure(
+  String membership, {
+  required String from,
+  int at = 1000,
+}) => memberEvent(membership, at: at)
+  ..unsigned = {
+    'prev_content': {'membership': from},
+  };

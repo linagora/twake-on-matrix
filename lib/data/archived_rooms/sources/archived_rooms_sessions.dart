@@ -1,3 +1,5 @@
+import 'dart:async';
+
 class ArchivedRoomsSessions {
   final Expando<ArchivedRoomsSession> _sessions = Expando();
 
@@ -7,6 +9,11 @@ class ArchivedRoomsSessions {
 
 class ArchivedRoomsSession {
   Future<void> _last = Future.value();
+  final StreamController<void> _forgets = StreamController.broadcast();
+
+  Stream<void> get forgets => _forgets.stream;
+
+  void announceForget() => _forgets.add(null);
 
   final Set<String> _forgottenRoomIds = {};
 
