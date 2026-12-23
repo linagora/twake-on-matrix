@@ -13,3 +13,7 @@ final class DriveRunCancelled extends DriveSaveException {
 final class DriveAttachmentUnavailable extends DriveSaveException {
   const DriveAttachmentUnavailable();
 }
+
+final class DriveAttachmentTooLarge extends DriveSaveException {
+  const DriveAttachmentTooLarge();
+}

@@ -14,11 +14,13 @@ import 'package:twake_chat/domain/model/extensions/string_extension.dart';
 import 'package:twake_chat/utils/manager/storage_directory_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_drive_picker/ui.dart' show HeadlessWebViewDriveUploader;
 
 class DriveAttachmentSourceImpl implements DriveAttachmentSource {
   const DriveAttachmentSourceImpl(this._client);
 
   static const _eventLoadLimit = Duration(seconds: 30);
+  static const _maxBytes = HeadlessWebViewDriveUploader.defaultMaxBytes;
   static const _unknownMimeType = 'application/octet-stream';
 
   final Client? _client;
@@ -45,6 +47,7 @@ class DriveAttachmentSourceImpl implements DriveAttachmentSource {
   ) async {
     final event = await cancellation.guard(() => _load(attachment));
     if (event == null || !_isReadable(event)) throw _unavailable('no file');
+    if (event.getFileSize() > _maxBytes) throw const DriveAttachmentTooLarge();
     final downloaded = await _download(event, cancellation, idleLimit);
     if (cancellation.isCancelled) throw const DriveRunCancelled();
     if (downloaded == null) throw _unavailable('not downloaded');

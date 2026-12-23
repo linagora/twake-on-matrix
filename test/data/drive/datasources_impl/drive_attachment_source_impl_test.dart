@@ -29,6 +29,7 @@ import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_save_exception.dart';
 import 'package:twake_chat/domain/drive/services/drive_run.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
+import 'package:twake_drive_picker/ui.dart' show HeadlessWebViewDriveUploader;
 
 import '../../../fake_client.dart';
 import '../support/fake_http_adapter.dart';
@@ -270,6 +271,26 @@ void main() {
 
     expect(File(second.path).existsSync(), isTrue);
   });
+
+  for (final (size, isRefused) in [
+    (HeadlessWebViewDriveUploader.defaultMaxBytes, false),
+    (HeadlessWebViewDriveUploader.defaultMaxBytes + 1, true),
+  ]) {
+    test(
+      'a file said to be $size bytes is ${isRefused ? 'refused' : 'fetched'} '
+      'against the limit of the upload',
+      () async {
+        store.event = eventOf(plainContent(info: {'size': size}));
+
+        await expectLater(
+          fetch(),
+          isRefused ? throwsA(isA<DriveAttachmentTooLarge>()) : completes,
+        );
+
+        expect(media.started.isCompleted, !isRefused);
+      },
+    );
+  }
 
   group('is unavailable, and leaves no copy,', () {
     Future<void> expectUnavailable() async {
