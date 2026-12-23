@@ -82,12 +82,14 @@ class TwakeContextMenuState extends State<TwakeContextMenu>
   final GlobalKey _menuKey = GlobalKey();
   double? _menuWidth;
 
-  // showDialog wraps the menu in a SafeArea, so the Stack starts after it.
-  EdgeInsets get _safePadding =>
-      MediaQueryData.fromView(View.of(context)).padding;
+  Rect get _area {
+    final navigator = Navigator.of(widget.dialogContext).context;
+    final box = navigator.findRenderObject()! as RenderBox;
+    final padding = MediaQuery.paddingOf(navigator);
+    return padding.deflateRect(box.localToGlobal(Offset.zero) & box.size);
+  }
 
-  double get _stackWidth =>
-      MediaQuery.sizeOf(context).width - _safePadding.horizontal;
+  double get _stackWidth => _area.width;
 
   double get _maxMenuWidth => min(
     TwakeContextMenuStyle.menuMaxWidth,
@@ -232,24 +234,21 @@ class TwakeContextMenuState extends State<TwakeContextMenu>
 
     final heightsNotAvailable = children.length - _heights.length;
     height += heightsNotAvailable * _kMinTileHeight;
+    height += max(0, children.length - 1) * PopupMenuWidgetStyle.dividerHeight;
 
-    if (height > MediaQuery.sizeOf(context).height) {
-      height = MediaQuery.sizeOf(context).height;
-    }
+    final area = _area;
+    if (height > area.height) height = area.height;
 
-    double positionTop =
-        widget.position.dy -
-        MediaQueryData.fromView(View.of(context)).viewPadding.top;
-    double positionBottom =
-        MediaQuery.sizeOf(context).height - widget.position.dy - height;
+    double positionTop = widget.position.dy - area.top;
+    double positionBottom = area.height - positionTop - height;
 
     if (positionBottom < 0) {
       positionTop += positionBottom;
       positionBottom = 0;
     }
 
-    final double positionLeftTap = widget.position.dx - _safePadding.left;
-    final double screenWidth = _stackWidth;
+    final double positionLeftTap = widget.position.dx - area.left;
+    final double screenWidth = area.width;
     final double availableRightSpace = screenWidth - positionLeftTap;
     double? positionLeft;
     double? positionRight;
