@@ -2,27 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/pages/drive_save/drive_save_controller.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_save_state.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 enum DriveSaveSpinnerSize {
-  overMedia(
-    diameter: MessageContentStyle.videoCenterButtonSize,
-    indicator: MessageContentStyle.iconInsideVideoButtonSize,
-    driveIcon: 32,
-  ),
-  leading(diameter: 40, indicator: 32, driveIcon: 20);
+  overMedia(MessageContentStyle.videoCenterButtonSize),
+  leading(40);
 
-  const DriveSaveSpinnerSize({
-    required this.diameter,
-    required this.indicator,
-    required this.driveIcon,
-  });
+  const DriveSaveSpinnerSize(this.diameter);
 
   final double diameter;
-  final double indicator;
-  final double driveIcon;
 }
 
 class DriveSaveProgress extends StatelessWidget {
@@ -92,6 +84,8 @@ class DriveSaveSpinner extends ConsumerWidget {
 class _SavingSpinner extends StatelessWidget {
   const _SavingSpinner(this.size);
 
+  static const double _driveIconSize = 20;
+
   final DriveSaveSpinnerSize size;
 
   @override
@@ -104,22 +98,15 @@ class _SavingSpinner extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          SizedBox.square(
-            dimension: size.indicator,
-            child: const CircularProgressIndicator(
-              color: MessageContentStyle.onMediaColor,
-              strokeWidth: MessageContentStyle.strokeVideoWidth,
-            ),
-          ),
-          Assets.images.icTwakeDrive.svg(
-            key: DriveSaveSpinner.driveIconKey,
-            width: size.driveIcon,
-            height: size.driveIcon,
-          ),
-        ],
+      child: TwakeProgressIndicator(
+        size: TwakeProgressIndicatorSize.large,
+        color: MessageContentStyle.onMediaColor,
+        semanticsLabel: L10n.of(context)!.savingToDrive,
+        center: Assets.images.icTwakeDrive.svg(
+          key: DriveSaveSpinner.driveIconKey,
+          width: _driveIconSize,
+          height: _driveIconSize,
+        ),
       ),
     ),
   );

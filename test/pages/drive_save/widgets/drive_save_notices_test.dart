@@ -100,7 +100,7 @@ void _savedFileTests() {
     expect(find.byKey(TwakeToast.closeKey), findsOneWidget);
   });
 
-  _toastTest('saved again is told again and not sent again', (
+  _toastTest('saved again later is sent again and told again', (
     tester,
     drive,
   ) async {
@@ -112,7 +112,7 @@ void _savedFileTests() {
     await drive.saveAgain(tester, photo);
 
     expect(find.text('Saved to Drive'), findsOneWidget);
-    expect(drive.uploads.uploads, hasLength(1));
+    expect(drive.uploads.uploads, hasLength(2));
   });
 
   _toastTest('saved is gone after 8 s', (tester, drive) async {

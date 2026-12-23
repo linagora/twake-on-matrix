@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/domain/drive/entities/drive_save_outcome.dart';
 import 'package:twake_chat/pages/drive_save/widgets/drive_save_progress.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 
 import '../../../domain/drive/support/fake_drive_save.dart';
 import '../support/drive_save_harness.dart';
@@ -93,7 +94,7 @@ void main() {
     expect(
       find.descendant(
         of: spinner,
-        matching: find.byType(CircularProgressIndicator),
+        matching: find.byType(TwakeProgressIndicator),
       ),
       findsOneWidget,
     );
@@ -107,6 +108,19 @@ void main() {
 
     await finishSaved(tester);
     expect(spinner, findsNothing);
+  });
+
+  testWidgets('tells a screen reader that the attachment is being saved', (
+    tester,
+  ) async {
+    await show(tester);
+    expect(find.bySemanticsLabel('Saving to Twake Drive'), findsNothing);
+
+    await savePhoto(tester);
+    expect(find.bySemanticsLabel('Saving to Twake Drive'), findsOneWidget);
+
+    await finishSaved(tester);
+    expect(find.bySemanticsLabel('Saving to Twake Drive'), findsNothing);
   });
 
   testWidgets('shows the spinner while the attachment waits in the queue', (

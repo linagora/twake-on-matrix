@@ -15,6 +15,7 @@ import 'package:twake_chat/pages/chat/events/message_content.dart';
 import 'package:twake_chat/pages/drive_save/widgets/drive_save_progress.dart';
 import 'package:twake_chat/utils/manager/download_manager/download_manager.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/widgets/twake_components/twake_loading/twake_progress_indicator.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../domain/drive/support/fake_drive_save.dart';
@@ -136,10 +137,10 @@ void main() {
       tester.getSize(
         find.descendant(
           of: spinner,
-          matching: find.byType(CircularProgressIndicator),
+          matching: find.byType(TwakeProgressIndicator),
         ),
       ),
-      Size.square(DriveSaveSpinnerSize.leading.indicator),
+      Size.square(TwakeProgressIndicatorSize.large.dimension),
     );
     expect(
       tester.getRect(spinner).right,
