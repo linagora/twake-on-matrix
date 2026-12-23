@@ -230,6 +230,7 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
     // A failed write is read through the flush and the close below, per file.
     sink.done.ignore();
     var received = 0;
+    var pendingWrite = Future<void>.value();
     final done = Completer<int>();
     StreamSubscription<Uint8List>? subscription;
     Timer? timer;
@@ -260,13 +261,11 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
           // The next chunk waits for the disk: three downloads that arrive
           // faster than they are written would fill the memory.
           subscription?.pause();
-          unawaited(
-            sink.flush().then<void>(
-              (_) => subscription?.resume(),
-              onError: (Object error, StackTrace stack) {
-                if (!done.isCompleted) done.completeError(error, stack);
-              },
-            ),
+          pendingWrite = sink.flush().then<void>(
+            (_) => subscription?.resume(),
+            onError: (Object error, StackTrace stack) {
+              if (!done.isCompleted) done.completeError(error, stack);
+            },
           );
         },
         onError: (Object error, StackTrace stack) {
@@ -283,6 +282,7 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
       timer?.cancel();
       idle?.cancel();
       if (subscription != null) await subscription.cancel();
+      await pendingWrite;
       await sink.close();
     }
   }
