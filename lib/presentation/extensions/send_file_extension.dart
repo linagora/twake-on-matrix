@@ -98,6 +98,7 @@ extension SendFileExtension on Room {
         fileInfo is ImageFileInfo) {
       try {
         fileInfo = await convertHeicToJpgImage(fileInfo, tempDir);
+        await storePlaceholderFileInMem(fileInfo: fileInfo, txid: txid);
       } catch (e) {
         Logs().e('sendFileEventMobile::Error while converting heic to jpg', e);
       }
@@ -568,7 +569,10 @@ extension SendFileExtension on Room {
       final convertedBytes = await HeicConverter.convertToJPG(heicData: bytes);
 
       return ImageFileInfo(
-        fileInfo.fileName,
+        StorageDirectoryManager.instance.convertFileExtension(
+          fileInfo.fileName,
+          'jpg',
+        ),
         bytes: convertedBytes,
         width: fileInfo.width,
         height: fileInfo.height,
