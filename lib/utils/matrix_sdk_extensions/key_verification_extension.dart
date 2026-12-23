@@ -21,7 +21,7 @@ extension KeyVerificationExtension on KeyVerification {
   }
 
   Future<void> _sendCancel(KeyVerificationCodeEnum reason) async {
-    if (isDone || (room == null && deviceId == null)) return;
+    if (isDone) return;
     try {
       await send(EventTypes.KeyVerificationCancel, {
         'reason': reason.code,
@@ -55,15 +55,19 @@ extension KeyVerificationExtension on KeyVerification {
       return true;
     } catch (error, stackTrace) {
       Logs().w('Verification confirmation not completed', error, stackTrace);
-      for (final key in _keysToVerify) {
-        if (!unverifiedBefore.contains(key.ed25519Key)) continue;
-        try {
-          await key.setVerified(false, false);
-        } catch (error, stackTrace) {
-          Logs().e('Verification rollback not stored', error, stackTrace);
-        }
-      }
+      await _removeTrust(unverifiedBefore);
       return false;
+    }
+  }
+
+  Future<void> _removeTrust(Set<String?> ed25519Keys) async {
+    for (final key in _keysToVerify) {
+      if (!ed25519Keys.contains(key.ed25519Key)) continue;
+      try {
+        await key.setVerified(false, false);
+      } catch (error, stackTrace) {
+        Logs().e('Verification rollback not stored', error, stackTrace);
+      }
     }
   }
 
