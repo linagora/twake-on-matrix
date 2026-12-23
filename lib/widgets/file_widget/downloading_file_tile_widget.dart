@@ -24,6 +24,7 @@ class DownloadingFileTileWidget extends StatelessWidget {
     this.ownMessage = false,
     this.onCancelDownload,
     this.event,
+    this.canTapTaskCards = true,
   });
 
   final TwakeMimeType mimeType;
@@ -36,6 +37,7 @@ class DownloadingFileTileWidget extends StatelessWidget {
   final VoidCallback? onCancelDownload;
   final bool ownMessage;
   final Event? event;
+  final bool canTapTaskCards;
 
   @override
   Widget build(BuildContext context) {
@@ -168,6 +170,7 @@ class DownloadingFileTileWidget extends StatelessWidget {
               fontSize: AppConfig.messageFontSize * AppConfig.fontSizeFactor,
               linkStyle: MessageContentStyle.linkStyleMessageContent(context),
               richTextStyle: event!.getMessageTextStyle(context),
+              canTapTaskCards: canTapTaskCards,
             ),
           ),
         ],

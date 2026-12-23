@@ -255,7 +255,10 @@ class MessageContent extends StatelessWidget
               children: [
                 OptionalSelectionContainerDisabled(
                   isEnabled: PlatformInfos.isDesktop,
-                  child: MessageDownloadContent(event),
+                  child: MessageDownloadContent(
+                    event,
+                    canTapTaskCards: !_isSelecting,
+                  ),
                 ),
                 if (caption != null)
                   Padding(
@@ -297,7 +300,10 @@ class MessageContent extends StatelessWidget
                       children: [
                         Align(
                           alignment: Alignment.center,
-                          child: MessageDownloadContent(event),
+                          child: MessageDownloadContent(
+                            event,
+                            canTapTaskCards: !_isSelecting,
+                          ),
                         ),
                         Padding(
                           padding: MessageContentStyle.endOfBubbleWidgetPadding,
@@ -347,7 +353,7 @@ class MessageContent extends StatelessWidget
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  MessageDownloadContent(event),
+                  MessageDownloadContent(event, canTapTaskCards: !_isSelecting),
                   Padding(
                     padding: MessageContentStyle.endOfBubbleWidgetPadding,
                     child: OptionalSelectionContainerDisabled(
@@ -370,9 +376,10 @@ class MessageContent extends StatelessWidget
                   MessageUploadingContent(
                     event: event,
                     style: const MessageFileTileStyle(),
+                    canTapTaskCards: !_isSelecting,
                   ),
                 ] else
-                  MessageDownloadContent(event),
+                  MessageDownloadContent(event, canTapTaskCards: !_isSelecting),
                 if (!event.isCaptionModeOrReply())
                   Padding(
                     padding: MessageContentStyle.endOfBubbleWidgetPadding,
