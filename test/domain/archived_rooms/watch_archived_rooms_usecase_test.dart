@@ -230,6 +230,7 @@ void _failureTests() {
     watchCase.watch();
     await pumpEventQueue();
 
+    expect(watchCase.errors, isNotEmpty);
     expect(
       watchCase.errors,
       everyElement(

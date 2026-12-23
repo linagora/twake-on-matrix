@@ -466,6 +466,21 @@
     "placeholders": {}
   },
   "clearArchive": "Clear archive",
+  "archiveHelp": "Here are the chats you've left.",
+  "archiveEmpty": "Nothing here.",
+  "forget": "Forget",
+  "forgetRoomTitle": "Forget {roomName}?",
+  "@forgetRoomTitle": {
+    "type": "text",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetRoomDescription": "The chat will be removed from your archive.",
+  "needNewInvitationToRejoin": "You need a new invitation to come back to this room.",
+  "rejoinedChatShowsSoon": "You rejoined the chat. It will show in your chat list soon.",
   "close": "Close",
   "@close": {
     "type": "text",

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 import 'package:twake_chat/domain/archived_rooms/usecases/forget_archived_room_usecase.dart';
@@ -78,6 +80,29 @@ void main() {
       await expectLater(action(source), outcome);
 
       expect(source.calls, calls);
+    });
+  }
+
+  for (final (name, waitError, outcome) in [
+    ('ends when the sync brings the room', null, completes),
+    (
+      'says the room is not synced yet',
+      const ArchivedRoomNotSyncedException(),
+      throwsA(isA<ArchivedRoomNotSyncedException>()),
+    ),
+  ]) {
+    test('a rejoin $name while its record is still being removed', () async {
+      final source = FakeArchivedRoomsSource()
+        ..waitError = waitError
+        ..removeGate = Completer();
+
+      await expectLater(
+        rejoin(source).timeout(const Duration(seconds: 1)),
+        outcome,
+      );
+
+      expect(source.calls, rejoined);
+      source.removeGate!.complete();
     });
   }
 }

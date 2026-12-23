@@ -8,6 +8,7 @@ enum SettingEnum {
   privacyAndSecurity,
   notificationAndSounds,
   chatFolders,
+  archive,
   appLanguage,
   devices,
   dataAndStorage,
@@ -28,6 +29,8 @@ enum SettingEnum {
         return L10n.of(context)!.notifications;
       case SettingEnum.chatFolders:
         return L10n.of(context)!.chatFolders;
+      case SettingEnum.archive:
+        return L10n.of(context)!.archive;
       case SettingEnum.appLanguage:
         return L10n.of(context)!.appLanguage;
       case SettingEnum.devices:
@@ -59,6 +62,8 @@ enum SettingEnum {
         return Icons.notifications_none;
       case SettingEnum.chatFolders:
         return Icons.folder_outlined;
+      case SettingEnum.archive:
+        return Icons.archive_outlined;
       case SettingEnum.appLanguage:
         return Icons.language;
       case SettingEnum.devices:
