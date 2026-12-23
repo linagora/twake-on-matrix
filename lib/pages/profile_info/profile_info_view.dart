@@ -31,6 +31,7 @@ class ProfileInfoView extends StatelessWidget {
           highlightColor: Colors.transparent,
           onTap: () => Navigator.of(context).pop(),
           icon: Icons.arrow_back_ios,
+          tooltip: L10n.of(context)!.back,
         ),
         enableLeftTitle: true,
         centerTitle: true,
