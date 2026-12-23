@@ -77,7 +77,7 @@ Widget _appWith(ProviderContainer container, Widget body) =>
     UncontrolledProviderScope(
       container: container,
       child: ThemeBuilder(
-        builder: (context, _, primaryColor) => MaterialApp(
+        builder: (context, _) => MaterialApp(
           locale: const Locale('en'),
           scrollBehavior: CustomScrollBehavior(),
           localizationsDelegates: const [
@@ -87,11 +87,7 @@ Widget _appWith(ProviderContainer container, Widget body) =>
             GlobalWidgetsLocalizations.delegate,
           ],
           supportedLocales: L10n.supportedLocales,
-          theme: TwakeThemes.buildTheme(
-            context,
-            Brightness.light,
-            primaryColor,
-          ),
+          theme: TwakeThemes.buildTheme(context, Brightness.light),
           home: Scaffold(body: body),
         ),
       ),

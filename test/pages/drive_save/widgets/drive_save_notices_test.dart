@@ -17,63 +17,32 @@ import '../support/drive_save_harness.dart';
 const _unconfirmed = "Couldn't confirm the save. Check Twake Drive.";
 const _album = DriveAttachmentRef(roomId: '!room:example.org', eventId: r'$3');
 
-void main() {
-  late DriveSaveHarness drive;
+final _toast = find.byType(TwakeToast);
 
-  final toast = find.byType(TwakeToast);
+TwakeToast _shownToast(WidgetTester tester) => tester.widget(_toast);
 
-  setUp(() => drive = DriveSaveHarness());
+void _toastTest(
+  String name,
+  Future<void> Function(WidgetTester tester, DriveSaveHarness drive) body,
+) => testWidgets(name, (tester) => body(tester, DriveSaveHarness()));
 
-  TwakeToast shownToast(WidgetTester tester) => tester.widget(toast);
-
+extension on DriveSaveHarness {
   void answerInTurn(List<DriveSaveOutcome> outcomes) {
     final answers = Queue.of(outcomes);
-    drive.uploads.onUpload = () async => answers.removeFirst();
+    uploads.onUpload = () async => answers.removeFirst();
   }
 
   Future<void> saveOn(
     WidgetTester tester, [
     Iterable<DriveAttachmentRef> attachments = const [photo],
   ]) async {
-    await drive.pump(tester, const SizedBox());
-    await Future.wait(attachments.map(drive.controller.save));
+    await pump(tester, const SizedBox());
+    await Future.wait(attachments.map(controller.save));
     await tester.pumpAndSettle();
   }
-
-  Future<void> expectGoneAfter(WidgetTester tester, Duration shown) async {
-    await tester.pump(shown - const Duration(seconds: 1));
-    expect(toast, findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(toast, findsNothing);
-  }
-
-  Future<void> expectOnly(
-    WidgetTester tester,
-    String message, {
-    required TwakeToastKind kind,
-    required Duration shownFor,
-  }) async {
-    expect(find.text(message), findsOneWidget);
-    expect(toast, findsOneWidget);
-    expect(shownToast(tester).kind, kind);
-    await expectGoneAfter(tester, shownFor);
-  }
-
-  Future<void> expectOnlyError(WidgetTester tester, String message) =>
-      expectOnly(
-        tester,
-        message,
-        kind: TwakeToastKind.error,
-        shownFor: TwakeToastStyle.autoCloseDuration,
-      );
-
-  Future<void> expectGoneOnTime(WidgetTester tester) =>
-      expectGoneAfter(tester, DriveSaveNotices.savedToastDuration);
 
   Future<void> saveAgain(WidgetTester tester, DriveAttachmentRef ref) async {
-    await drive.controller.save(ref);
+    await controller.save(ref);
     await tester.pumpAndSettle();
   }
 
@@ -82,179 +51,226 @@ void main() {
     Widget screen,
   ) async {
     final upload = Completer<DriveSaveOutcome>();
-    drive.uploads.onUpload = () => upload.future;
-    await drive.pump(tester, screen);
-    unawaited(drive.controller.save(photo));
+    uploads.onUpload = () => upload.future;
+    await pump(tester, screen);
+    unawaited(controller.save(photo));
     await tester.pump();
     return upload;
   }
+}
 
-  group('one file', () {
-    testWidgets('saved is told with a close button', (tester) async {
-      await saveOn(tester);
+Future<void> _expectGoneAfter(WidgetTester tester, Duration shown) async {
+  await tester.pump(shown - const Duration(seconds: 1));
+  expect(_toast, findsOneWidget);
 
-      expect(find.text('Saved to Drive'), findsOneWidget);
-      expect(shownToast(tester).kind, TwakeToastKind.success);
-      expect(find.byKey(TwakeToast.closeKey), findsOneWidget);
-    });
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+  expect(_toast, findsNothing);
+}
 
-    testWidgets('saved again is told again and not sent again', (tester) async {
-      await saveOn(tester);
-      await tester.pump(DriveSaveNotices.savedToastDuration);
-      await tester.pumpAndSettle();
-      expect(toast, findsNothing);
+Future<void> _expectOnly(
+  WidgetTester tester,
+  String message, {
+  required TwakeToastKind kind,
+  required Duration shownFor,
+}) async {
+  expect(find.text(message), findsOneWidget);
+  expect(_toast, findsOneWidget);
+  expect(_shownToast(tester).kind, kind);
+  await _expectGoneAfter(tester, shownFor);
+}
 
-      await saveAgain(tester, photo);
+Future<void> _expectOnlyError(WidgetTester tester, String message) =>
+    _expectOnly(
+      tester,
+      message,
+      kind: TwakeToastKind.error,
+      shownFor: TwakeToastStyle.autoCloseDuration,
+    );
 
-      expect(find.text('Saved to Drive'), findsOneWidget);
-      expect(drive.uploads.uploads, hasLength(1));
-    });
+Future<void> _expectGoneOnTime(WidgetTester tester) =>
+    _expectGoneAfter(tester, DriveSaveNotices.savedToastDuration);
 
-    testWidgets('saved is gone after 8 s', (tester) async {
-      await saveOn(tester);
-      await expectGoneOnTime(tester);
-    });
+void _savedFileTests() {
+  _toastTest('saved is told with a close button', (tester, drive) async {
+    await drive.saveOn(tester);
 
-    testWidgets('the close button takes the toast away', (tester) async {
-      await saveOn(tester);
-      await tester.tap(find.byKey(TwakeToast.closeKey));
-      await tester.pumpAndSettle();
-      expect(toast, findsNothing);
-    });
-
-    testWidgets('a file that cannot be fetched is told', (tester) async {
-      drive.attachments.onFetch = () async =>
-          throw const DriveAttachmentUnavailable();
-      await saveOn(tester);
-      await expectOnlyError(tester, "Couldn't get the file");
-    });
-
-    testWidgets('an intent that cannot be created is told', (tester) async {
-      drive.intents.onCreate = () async => throw const DriveIntentFailed();
-      await saveOn(tester);
-      await expectOnlyError(tester, "Couldn't reach Twake Drive");
-    });
-
-    testWidgets('a Drive without the service is told', (tester) async {
-      drive.intents.onCreate = () async => throw const DriveServiceMissing();
-      await saveOn(tester);
-      await expectOnlyError(tester, "Save to Drive isn't available");
-    });
-
-    for (final (failure, message) in [
-      (DriveSaveFailure.tooLarge, 'The file is too large for Twake Drive'),
-      (DriveSaveFailure.driveUnreachable, "Couldn't reach Twake Drive"),
-      (DriveSaveFailure.driveFull, 'Your Twake Drive is full'),
-      (DriveSaveFailure.rejected, "Couldn't save to Twake Drive"),
-    ]) {
-      testWidgets('${failure.name} of the upload is told', (tester) async {
-        drive.uploads.onUpload = () async => DriveNotSaved(failure);
-        await saveOn(tester);
-        await expectOnlyError(tester, message);
-      });
-    }
-
-    testWidgets('an unknown outcome is told as unknown', (tester) async {
-      drive.uploads.onUpload = () async => const DriveSaveUnknown();
-      await saveOn(tester);
-      await expectOnlyError(tester, _unconfirmed);
-    });
-
-    testWidgets('a sign-in the user closed is not told', (tester) async {
-      drive.intents.onCreate = () async => throw const DriveSignInCancelled();
-      await saveOn(tester);
-      expect(toast, findsNothing);
-    });
+    expect(find.text('Saved to Drive'), findsOneWidget);
+    expect(_shownToast(tester).kind, TwakeToastKind.success);
+    expect(find.byKey(TwakeToast.closeKey), findsOneWidget);
   });
 
-  group('several files', () {
-    testWidgets('saved are counted', (tester) async {
-      await saveOn(tester, [photo, report]);
-      await expectOnly(
-        tester,
-        '2 files saved to Drive',
-        kind: TwakeToastKind.success,
-        shownFor: DriveSaveNotices.savedToastDuration,
-      );
+  _toastTest('saved again is told again and not sent again', (
+    tester,
+    drive,
+  ) async {
+    await drive.saveOn(tester);
+    await tester.pump(DriveSaveNotices.savedToastDuration);
+    await tester.pumpAndSettle();
+    expect(_toast, findsNothing);
+
+    await drive.saveAgain(tester, photo);
+
+    expect(find.text('Saved to Drive'), findsOneWidget);
+    expect(drive.uploads.uploads, hasLength(1));
+  });
+
+  _toastTest('saved is gone after 8 s', (tester, drive) async {
+    await drive.saveOn(tester);
+    await _expectGoneOnTime(tester);
+  });
+
+  _toastTest('the close button takes the toast away', (tester, drive) async {
+    await drive.saveOn(tester);
+    await tester.tap(find.byKey(TwakeToast.closeKey));
+    await tester.pumpAndSettle();
+    expect(_toast, findsNothing);
+  });
+}
+
+void _failedFileTests() {
+  _toastTest('a file that cannot be fetched is told', (tester, drive) async {
+    drive.attachments.onFetch = () async =>
+        throw const DriveAttachmentUnavailable();
+    await drive.saveOn(tester);
+    await _expectOnlyError(tester, "Couldn't get the file");
+  });
+
+  _toastTest('an intent that cannot be created is told', (tester, drive) async {
+    drive.intents.onCreate = () async => throw const DriveIntentFailed();
+    await drive.saveOn(tester);
+    await _expectOnlyError(tester, "Couldn't reach Twake Drive");
+  });
+
+  _toastTest('a Drive without the service is told', (tester, drive) async {
+    drive.intents.onCreate = () async => throw const DriveServiceMissing();
+    await drive.saveOn(tester);
+    await _expectOnlyError(tester, "Save to Drive isn't available");
+  });
+
+  for (final (failure, message) in [
+    (DriveSaveFailure.tooLarge, 'The file is too large for Twake Drive'),
+    (DriveSaveFailure.driveUnreachable, "Couldn't reach Twake Drive"),
+    (DriveSaveFailure.driveFull, 'Your Twake Drive is full'),
+    (DriveSaveFailure.rejected, "Couldn't save to Twake Drive"),
+  ]) {
+    _toastTest('${failure.name} of the upload is told', (tester, drive) async {
+      drive.uploads.onUpload = () async => DriveNotSaved(failure);
+      await drive.saveOn(tester);
+      await _expectOnlyError(tester, message);
     });
+  }
+}
 
-    for (final (failure, reason) in [
-      (DriveSaveFailure.driveFull, 'Your Twake Drive is full'),
-      (DriveSaveFailure.tooLarge, 'The files are too large for Twake Drive'),
-    ]) {
-      testWidgets('failed as ${failure.name} are counted with that reason, in '
-          'the plural', (tester) async {
-        drive.uploads.onUpload = () async => DriveNotSaved(failure);
-        await saveOn(tester, [photo, report]);
-        await expectOnlyError(
-          tester,
-          "2 files couldn't be saved to Drive\n$reason",
-        );
-      });
-    }
+void _untoldAndUnknownFileTests() {
+  _toastTest('an unknown outcome is told as unknown', (tester, drive) async {
+    drive.uploads.onUpload = () async => const DriveSaveUnknown();
+    await drive.saveOn(tester);
+    await _expectOnlyError(tester, _unconfirmed);
+  });
 
-    testWidgets('failed for several reasons are only counted', (tester) async {
-      answerInTurn(const [
-        DriveNotSaved(DriveSaveFailure.driveFull),
-        DriveNotSaved(DriveSaveFailure.rejected),
-      ]);
-      await saveOn(tester, [photo, report]);
-      await expectOnlyError(tester, "2 files couldn't be saved to Drive");
-    });
+  _toastTest('a sign-in the user closed is not told', (tester, drive) async {
+    drive.intents.onCreate = () async => throw const DriveSignInCancelled();
+    await drive.saveOn(tester);
+    expect(_toast, findsNothing);
+  });
+}
 
-    testWidgets('unconfirmed are counted', (tester) async {
-      drive.uploads.onUpload = () async => const DriveSaveUnknown();
-      await saveOn(tester, [photo, report]);
-      await expectOnlyError(
-        tester,
-        "Couldn't confirm 2 saves. Check Twake Drive.",
-      );
-    });
-
-    for (final (name, outcomes, message, shownFor) in [
-      (
-        'with mixed results are told in one toast, a line per group',
-        const [
-          DriveSaved(savedPhoto),
-          DriveNotSaved(DriveSaveFailure.driveFull),
-          DriveSaveUnknown(),
-        ],
-        'Saved to Drive\nYour Twake Drive is full\n$_unconfirmed',
-        DriveSaveNotices.savedToastDuration,
-      ),
-      (
-        'failed and unconfirmed are told in one toast',
-        const [DriveNotSaved(DriveSaveFailure.rejected), DriveSaveUnknown()],
-        "Couldn't save to Twake Drive\n$_unconfirmed",
-        TwakeToastStyle.autoCloseDuration,
-      ),
-    ]) {
-      testWidgets(name, (tester) async {
-        answerInTurn(outcomes);
-        await saveOn(tester, [photo, report, _album].take(outcomes.length));
-        await expectOnly(
-          tester,
-          message,
-          kind: TwakeToastKind.error,
-          shownFor: shownFor,
-        );
-      });
-    }
-
-    testWidgets('with a saved file and a failure are gone after 8 s', (
+void _countedFilesTests() {
+  _toastTest('saved are counted', (tester, drive) async {
+    await drive.saveOn(tester, [photo, report]);
+    await _expectOnly(
       tester,
-    ) async {
-      answerInTurn(const [
+      '2 files saved to Drive',
+      kind: TwakeToastKind.success,
+      shownFor: DriveSaveNotices.savedToastDuration,
+    );
+  });
+
+  for (final (failure, reason) in [
+    (DriveSaveFailure.driveFull, 'Your Twake Drive is full'),
+    (DriveSaveFailure.tooLarge, 'The files are too large for Twake Drive'),
+  ]) {
+    _toastTest('failed as ${failure.name} are counted with that reason, in '
+        'the plural', (tester, drive) async {
+      drive.uploads.onUpload = () async => DriveNotSaved(failure);
+      await drive.saveOn(tester, [photo, report]);
+      await _expectOnlyError(
+        tester,
+        "2 files couldn't be saved to Drive\n$reason",
+      );
+    });
+  }
+
+  _toastTest('failed for several reasons are only counted', (
+    tester,
+    drive,
+  ) async {
+    drive.answerInTurn(const [
+      DriveNotSaved(DriveSaveFailure.driveFull),
+      DriveNotSaved(DriveSaveFailure.rejected),
+    ]);
+    await drive.saveOn(tester, [photo, report]);
+    await _expectOnlyError(tester, "2 files couldn't be saved to Drive");
+  });
+
+  _toastTest('unconfirmed are counted', (tester, drive) async {
+    drive.uploads.onUpload = () async => const DriveSaveUnknown();
+    await drive.saveOn(tester, [photo, report]);
+    await _expectOnlyError(
+      tester,
+      "Couldn't confirm 2 saves. Check Twake Drive.",
+    );
+  });
+}
+
+void _mixedResultsTests() {
+  for (final (name, outcomes, message, shownFor) in [
+    (
+      'with mixed results are told in one toast, a line per group',
+      const [
         DriveSaved(savedPhoto),
         DriveNotSaved(DriveSaveFailure.driveFull),
-      ]);
-      await saveOn(tester, [photo, report]);
-      await expectGoneOnTime(tester);
+        DriveSaveUnknown(),
+      ],
+      'Saved to Drive\nYour Twake Drive is full\n$_unconfirmed',
+      DriveSaveNotices.savedToastDuration,
+    ),
+    (
+      'failed and unconfirmed are told in one toast',
+      const [DriveNotSaved(DriveSaveFailure.rejected), DriveSaveUnknown()],
+      "Couldn't save to Twake Drive\n$_unconfirmed",
+      TwakeToastStyle.autoCloseDuration,
+    ),
+  ]) {
+    _toastTest(name, (tester, drive) async {
+      drive.answerInTurn(outcomes);
+      await drive.saveOn(tester, [photo, report, _album].take(outcomes.length));
+      await _expectOnly(
+        tester,
+        message,
+        kind: TwakeToastKind.error,
+        shownFor: shownFor,
+      );
     });
-  });
+  }
 
-  testWidgets('a queue is told once, when it drains, and no file is told on '
-      'its own', (tester) async {
+  _toastTest('with a saved file and a failure are gone after 8 s', (
+    tester,
+    drive,
+  ) async {
+    drive.answerInTurn(const [
+      DriveSaved(savedPhoto),
+      DriveNotSaved(DriveSaveFailure.driveFull),
+    ]);
+    await drive.saveOn(tester, [photo, report]);
+    await _expectGoneOnTime(tester);
+  });
+}
+
+void _oneToastTests() {
+  _toastTest('a queue is told once, when it drains, and no file is told on '
+      'its own', (tester, drive) async {
     final answers = [
       Completer<DriveSaveOutcome>(),
       Completer<DriveSaveOutcome>(),
@@ -266,13 +282,13 @@ void main() {
 
     answers.first.complete(const DriveSaved(savedPhoto));
     await tester.pumpAndSettle();
-    expect(toast, findsNothing);
+    expect(_toast, findsNothing);
 
     answers.last.complete(const DriveNotSaved(DriveSaveFailure.rejected));
     await saving;
     await tester.pumpAndSettle();
 
-    await expectOnly(
+    await _expectOnly(
       tester,
       "Saved to Drive\nCouldn't save to Twake Drive",
       kind: TwakeToastKind.error,
@@ -280,62 +296,84 @@ void main() {
     );
   });
 
-  testWidgets('a new toast takes the place of the previous one', (
+  _toastTest('a new toast takes the place of the previous one', (
     tester,
+    drive,
   ) async {
-    await saveOn(tester);
+    await drive.saveOn(tester);
     drive.uploads.onUpload = () async =>
         const DriveNotSaved(DriveSaveFailure.rejected);
-    await saveAgain(tester, report);
+    await drive.saveAgain(tester, report);
 
-    await expectOnlyError(tester, "Couldn't save to Twake Drive");
+    await _expectOnlyError(tester, "Couldn't save to Twake Drive");
   });
 
-  testWidgets('a result after the chat closed is told on the next screen', (
+  _toastTest('the same result twice is told twice', (tester, drive) async {
+    drive.uploads.onUpload = () async =>
+        const DriveNotSaved(DriveSaveFailure.rejected);
+    await drive.saveOn(tester);
+    await _expectOnlyError(tester, "Couldn't save to Twake Drive");
+    expect(_toast, findsNothing);
+
+    await drive.saveAgain(tester, photo);
+
+    await _expectOnlyError(tester, "Couldn't save to Twake Drive");
+  });
+}
+
+void _screenAndAccountTests() {
+  _toastTest('a result after the chat closed is told on the next screen', (
     tester,
+    drive,
   ) async {
-    final upload = await startSaving(tester, const Text('chat'));
+    final upload = await drive.startSaving(tester, const Text('chat'));
     await drive.pump(tester, const Text('chat list'));
 
     upload.complete(const DriveSaveUnknown());
     await tester.pumpAndSettle();
 
     expect(find.text('chat list'), findsOneWidget);
-    await expectOnlyError(tester, _unconfirmed);
+    await _expectOnlyError(tester, _unconfirmed);
   });
 
-  testWidgets('a result of the account that was left is not told', (
+  _toastTest('a result of the account that was left is not told', (
     tester,
+    drive,
   ) async {
-    final upload = await startSaving(tester, const SizedBox());
+    final upload = await drive.startSaving(tester, const SizedBox());
 
     drive.switchAccount();
     await tester.pump();
     upload.complete(const DriveNotSaved(DriveSaveFailure.rejected));
     await tester.pumpAndSettle();
 
-    expect(toast, findsNothing);
+    expect(_toast, findsNothing);
     expect(drive.uploads.cancellation?.isCancelled, isTrue);
   });
 
-  testWidgets('an account switch takes the saved toast away', (tester) async {
-    await saveOn(tester);
+  _toastTest('an account switch takes the saved toast away', (
+    tester,
+    drive,
+  ) async {
+    await drive.saveOn(tester);
 
     drive.switchAccount();
     await tester.pumpAndSettle();
 
-    expect(toast, findsNothing);
+    expect(_toast, findsNothing);
   });
+}
 
-  testWidgets('the same result twice is told twice', (tester) async {
-    drive.uploads.onUpload = () async =>
-        const DriveNotSaved(DriveSaveFailure.rejected);
-    await saveOn(tester);
-    await expectOnlyError(tester, "Couldn't save to Twake Drive");
-    expect(toast, findsNothing);
-
-    await saveAgain(tester, photo);
-
-    await expectOnlyError(tester, "Couldn't save to Twake Drive");
+void main() {
+  group('one file', () {
+    _savedFileTests();
+    _failedFileTests();
+    _untoldAndUnknownFileTests();
   });
+  group('several files', () {
+    _countedFilesTests();
+    _mixedResultsTests();
+  });
+  _oneToastTests();
+  _screenAndAccountTests();
 }

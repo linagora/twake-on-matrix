@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
@@ -110,8 +109,8 @@ class _SavingSpinner extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: size.indicator,
-            child: CircularProgressIndicator(
-              color: LinagoraRefColors.material().primary[100],
+            child: const CircularProgressIndicator(
+              color: MessageContentStyle.onMediaColor,
               strokeWidth: MessageContentStyle.strokeVideoWidth,
             ),
           ),
