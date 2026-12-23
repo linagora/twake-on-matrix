@@ -53,6 +53,11 @@ class PinnedEventsController {
           threadRootId: threadRootId,
         )
         .listen((event) {
+          final isLoading = event.fold(
+            (_) => false,
+            (success) => success is ChatGetPinnedEventsLoading,
+          );
+          if (isLoading && hasPins) return;
           try {
             getPinnedMessageNotifier.value = event;
             event.fold((_) => null, (success) {

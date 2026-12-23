@@ -25,8 +25,13 @@ class PinsRoom extends Room {
   @override
   List<String> get pinnedEventIds => List.of(pinned);
 
+  Duration eventLoadTime = Duration.zero;
+
   @override
-  Future<Event?> getEventById(String eventID) async => _events[eventID];
+  Future<Event?> getEventById(String eventID) async {
+    if (eventLoadTime > Duration.zero) await Future.delayed(eventLoadTime);
+    return _events[eventID];
+  }
 
   /// Makes the next write of the pins fail, as a lost connection would.
   bool failNextPinWrite = false;
