@@ -19,8 +19,6 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_state_layer.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class ChatView extends StatelessWidget with MessageContentMixin {
@@ -112,9 +110,6 @@ class ChatView extends StatelessWidget with MessageContentMixin {
         future: controller.loadTimelineFuture,
         builder: (BuildContext context, snapshot) {
           return Scaffold(
-            backgroundColor: controller.responsive.isMobile(context)
-                ? LinagoraSysColors.material().background
-                : LinagoraSysColors.material().onPrimary,
             appBar: controller.isThread && !controller.selectMode
                 ? _threadAppBar(context)
                 : _liveRoomAppBar(context),
@@ -201,7 +196,7 @@ class ChatView extends StatelessWidget with MessageContentMixin {
   PreferredSizeWidget _liveRoomAppBar(BuildContext context) => PreferredSize(
     preferredSize: Size.fromHeight(
       ChatViewStyle.appBarHeight(context) +
-          _appBarBottomSeparator().preferredSize.height,
+          _appBarBottomSeparator(context).preferredSize.height,
     ),
     child: RoomUpdateBuilder(
       roomUpdates: controller.room!.onUpdate.stream,
@@ -210,9 +205,6 @@ class ChatView extends StatelessWidget with MessageContentMixin {
   );
 
   PreferredSizeWidget _roomAppBar(BuildContext context) => AppBar(
-    backgroundColor: controller.responsive.isMobile(context)
-        ? LinagoraSysColors.material().surface
-        : LinagoraSysColors.material().onPrimary,
     automaticallyImplyLeading: false,
     toolbarHeight: ChatViewStyle.appBarHeight(context),
     title: Padding(
@@ -262,15 +254,12 @@ class ChatView extends StatelessWidget with MessageContentMixin {
           ),
         ),
     ],
-    bottom: _appBarBottomSeparator(),
+    bottom: _appBarBottomSeparator(context),
   );
 
   PreferredSizeWidget _threadAppBar(BuildContext context) {
     final thread = ThreadRef(controller.roomId!, controller.threadRootId!);
     return AppBar(
-      backgroundColor: controller.responsive.isMobile(context)
-          ? LinagoraSysColors.material().surface
-          : LinagoraSysColors.material().onPrimary,
       automaticallyImplyLeading: false,
       toolbarHeight: ChatViewStyle.appBarHeight(context),
       leading: _buildBackButton(context),
@@ -288,19 +277,18 @@ class ChatView extends StatelessWidget with MessageContentMixin {
         },
       ),
       actions: [ThreadMenuButton(thread: thread)],
-      bottom: _appBarBottomSeparator(),
+      bottom: _appBarBottomSeparator(context),
     );
   }
 
-  PreferredSizeWidget _appBarBottomSeparator() => PreferredSize(
-    preferredSize: const Size(double.infinity, 1),
-    child: Container(
-      color: LinagoraStateLayer(
-        LinagoraSysColors.material().surfaceTint,
-      ).opacityLayer1,
-      height: 1,
-    ),
-  );
+  PreferredSizeWidget _appBarBottomSeparator(BuildContext context) =>
+      PreferredSize(
+        preferredSize: const Size(double.infinity, 1),
+        child: Container(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          height: 1,
+        ),
+      );
 
   Widget _buildBody() {
     if (controller.room == null) {

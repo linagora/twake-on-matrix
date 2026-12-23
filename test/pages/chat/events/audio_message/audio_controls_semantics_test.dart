@@ -128,7 +128,11 @@ Future<void> _pumpInline(WidgetTester tester) async {
     _app(
       (_) => GestureDetector(
         onLongPress: () {},
-        child: AudioPlayerWidget(_voice, timeline: _timeline),
+        child: AudioPlayerWidget(
+          _voice,
+          timeline: _timeline,
+          color: Colors.black,
+        ),
       ),
     ),
   );
@@ -213,7 +217,9 @@ Future<void> _pumpPlayingFile(WidgetTester tester) async {
   );
   _matrix.voiceMessageEvent.value = file;
   await tester.pumpWidget(
-    _app((_) => AudioPlayerWidget(file, timeline: _timeline)),
+    _app(
+      (_) => AudioPlayerWidget(file, timeline: _timeline, color: Colors.black),
+    ),
   );
   await tester.pump();
 }

@@ -165,7 +165,6 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
     void markAllRead() => _markAllRead(unreadRoomIds);
     return Scaffold(
       extendBody: true,
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       bottomNavigationBar: widget.bottomNavigationBar,
       appBar: TwakeAppBar(
         title: l10n.activity,
@@ -264,7 +263,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
             ActivityFilter.mentions => L10n.of(context)!.activityNothingToShow,
           },
           style: LinagoraTextStyle.material().bodyMedium.copyWith(
-            color: LinagoraSysColors.material().secondary,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       );
@@ -277,7 +276,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
           child: Text(
             dayLabel(context, day),
             style: LinagoraTextStyle.material().labelLarge.copyWith(
-              color: LinagoraSysColors.material().secondary,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),

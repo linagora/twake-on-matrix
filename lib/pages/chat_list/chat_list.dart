@@ -609,6 +609,18 @@ class ChatListController extends ConsumerState<ChatList>
   }
 
   List<Widget> getSlidables(BuildContext context, Room room) {
+    final readColors = ChatListViewStyle.readSlidableColors(
+      context,
+      room.isUnreadWithThreads,
+    );
+    final muteColors = ChatListViewStyle.muteSlidableColors(
+      context,
+      room.isMuted,
+    );
+    final pinColors = ChatListViewStyle.pinSlidableColors(
+      context,
+      room.isFavourite,
+    );
     return [
       if (!room.isInvitation)
         ChatCustomSlidableAction(
@@ -622,10 +634,8 @@ class ChatListController extends ConsumerState<ChatList>
             size: ChatListViewStyle.slidableIconSize,
           ),
           onPressed: (_) => toggleRead(room),
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          backgroundColor: ChatListViewStyle.readSlidableColor(
-            room.isUnreadWithThreads,
-          )!,
+          foregroundColor: readColors.foreground,
+          backgroundColor: readColors.background,
         ),
       ChatCustomSlidableAction(
         label: room.isMuted ? L10n.of(context)!.unmute : L10n.of(context)!.mute,
@@ -636,8 +646,8 @@ class ChatListController extends ConsumerState<ChatList>
           size: ChatListViewStyle.slidableIconSize,
         ),
         onPressed: (_) => toggleMuteRoom(room),
-        foregroundColor: Theme.of(context).colorScheme.onPrimary,
-        backgroundColor: ChatListViewStyle.muteSlidableColor(room.isMuted)!,
+        foregroundColor: muteColors.foreground,
+        backgroundColor: muteColors.background,
       ),
       if (!room.isInvitation)
         ChatCustomSlidableAction(
@@ -649,7 +659,7 @@ class ChatListController extends ConsumerState<ChatList>
                   Assets.images.icUnpin.path,
                   width: ChatListViewStyle.slidableIconSize,
                   colorFilter: ColorFilter.mode(
-                    Theme.of(context).colorScheme.onPrimary,
+                    pinColors.foreground,
                     BlendMode.srcIn,
                   ),
                 )
@@ -658,10 +668,8 @@ class ChatListController extends ConsumerState<ChatList>
                   size: ChatListViewStyle.slidableIconSize,
                 ),
           onPressed: (_) => togglePin(room),
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          backgroundColor: ChatListViewStyle.pinSlidableColor(
-            room.isFavourite,
-          )!,
+          foregroundColor: pinColors.foreground,
+          backgroundColor: pinColors.background,
         ),
     ];
   }

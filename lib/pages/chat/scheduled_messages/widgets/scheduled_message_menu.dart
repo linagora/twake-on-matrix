@@ -69,7 +69,7 @@ class ScheduledMessageMenu extends StatelessWidget {
     return PullDownMenuItem(
       title: action.title(L10n.of(context)!),
       icon: action.icon,
-      iconColor: isCancel ? LinagoraSysColors.material().error : null,
+      iconColor: isCancel ? Theme.of(context).colorScheme.error : null,
       itemTheme: MessagePullDownMenu.itemTheme(
         context,
         isDestructive: isCancel,

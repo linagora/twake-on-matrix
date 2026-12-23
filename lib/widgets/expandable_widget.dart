@@ -38,13 +38,7 @@ class ExpandableWidget extends StatelessWidget {
         if (isExpanded) childWidget ?? const SizedBox.shrink(),
         Padding(
           padding: dividerPadding ?? EdgeInsets.zero,
-          child: Divider(
-            color: LinagoraStateLayer(
-              LinagoraSysColors.material().surfaceTint,
-            ).opacityLayer3,
-            height: 1,
-            thickness: 1,
-          ),
+          child: const Divider(height: 1, thickness: 1),
         ),
       ],
     );

@@ -98,7 +98,7 @@ class FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final onMenu = this.onMenu;
     final VoidCallback? onLongPress = onMenu == null
         ? null
@@ -140,7 +140,7 @@ class FilterPill extends StatelessWidget {
     );
   }
 
-  Widget _content(BuildContext context, LinagoraSysColors colors) {
+  Widget _content(BuildContext context, ColorScheme colors) {
     final dotColor = this.dotColor;
     return Container(
       constraints: BoxConstraints(

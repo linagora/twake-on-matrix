@@ -23,7 +23,6 @@ class AssignRolesView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: l10n.permissions,
@@ -56,7 +55,7 @@ class AssignRolesView extends StatelessWidget {
                 }
                 return InkWell(
                   borderRadius: BorderRadius.circular(100),
-                  splashColor: LinagoraHoverStyle.material().hoverColor,
+                  splashColor: TwakeUiColors.of(context).action.hover,
                   onTap: controller.handleDemoteMultiAdminsAndModeratorsMobile,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -64,7 +63,7 @@ class AssignRolesView extends StatelessWidget {
                       vertical: 12.0,
                     ),
                     decoration: BoxDecoration(
-                      color: LinagoraSysColors.material().errorContainer,
+                      color: Theme.of(context).colorScheme.errorContainer,
                       borderRadius: BorderRadius.circular(100),
                     ),
                     child: Row(
@@ -73,16 +72,16 @@ class AssignRolesView extends StatelessWidget {
                         Icon(
                           Icons.person_remove_outlined,
                           size: 18.0,
-                          color:
-                              LinagoraSysColors.material().onSecondaryContainer,
+                          color: Theme.of(context).colorScheme.onErrorContainer,
                         ),
                         const SizedBox(width: 8.0),
                         Text(
                           l10n.demoteAdminsModerators,
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
-                                color: LinagoraSysColors.material()
-                                    .onSecondaryContainer,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
                               ),
                         ),
                       ],
@@ -96,7 +95,7 @@ class AssignRolesView extends StatelessWidget {
         },
         child: InkWell(
           borderRadius: BorderRadius.circular(100),
-          splashColor: LinagoraHoverStyle.material().hoverColor,
+          splashColor: TwakeUiColors.of(context).action.hover,
           onTap: () {
             controller.goToAssignRolesPicker();
           },
@@ -106,7 +105,7 @@ class AssignRolesView extends StatelessWidget {
               vertical: 12.0,
             ),
             decoration: BoxDecoration(
-              color: LinagoraSysColors.material().secondaryContainer,
+              color: Theme.of(context).colorScheme.secondaryContainer,
               borderRadius: BorderRadius.circular(100),
             ),
             child: Row(
@@ -115,13 +114,13 @@ class AssignRolesView extends StatelessWidget {
                 Icon(
                   Icons.person_add_outlined,
                   size: 18.0,
-                  color: LinagoraSysColors.material().onSecondaryContainer,
+                  color: Theme.of(context).colorScheme.onSecondaryContainer,
                 ),
                 const SizedBox(width: 8.0),
                 Text(
                   l10n.addAdminsOrModerators,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: LinagoraSysColors.material().onSecondaryContainer,
+                    color: Theme.of(context).colorScheme.onSecondaryContainer,
                   ),
                 ),
               ],
@@ -161,7 +160,7 @@ class AssignRolesView extends StatelessWidget {
                       return Text(
                         l10n.adminsOfTheGroup(members.length),
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: LinagoraRefColors.material().neutral[40],
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       );
                     },
@@ -258,8 +257,9 @@ class AssignRolesView extends StatelessWidget {
                                               ? Theme.of(
                                                   context,
                                                 ).colorScheme.primary
-                                              : LinagoraRefColors.material()
-                                                    .tertiary[30]!,
+                                              : Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
                                           width: 2,
                                         ),
                                         onChanged: !canUpdateRole
@@ -297,9 +297,9 @@ class AssignRolesView extends StatelessWidget {
                                                   >()!
                                                   .bodyMedium2
                                                   .copyWith(
-                                                    color:
-                                                        LinagoraSysColors.material()
-                                                            .onSurface,
+                                                    color: Theme.of(
+                                                      context,
+                                                    ).colorScheme.onSurface,
                                                   ),
                                               overflow: TextOverflow.ellipsis,
                                               maxLines: 1,
@@ -333,9 +333,9 @@ class AssignRolesView extends StatelessWidget {
                                             .textTheme
                                             .bodyMedium
                                             ?.copyWith(
-                                              color:
-                                                  LinagoraRefColors.material()
-                                                      .tertiary[30],
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
                                             ),
                                         overflow: TextOverflow.ellipsis,
                                         maxLines: 1,
@@ -416,9 +416,9 @@ class AssignRolesView extends StatelessWidget {
                                             >()!
                                             .bodyMedium2
                                             .copyWith(
-                                              color:
-                                                  LinagoraSysColors.material()
-                                                      .onSurface,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurface,
                                             ),
                                         overflow: TextOverflow.ellipsis,
                                         maxLines: 1,
@@ -451,8 +451,9 @@ class AssignRolesView extends StatelessWidget {
                                   member.id,
                                   style: Theme.of(context).textTheme.bodyMedium
                                       ?.copyWith(
-                                        color: LinagoraRefColors.material()
-                                            .tertiary[30],
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
                                       ),
                                   overflow: TextOverflow.ellipsis,
                                   maxLines: 1,
@@ -486,7 +487,7 @@ class AssignRolesView extends StatelessWidget {
             Text(
               member.getDefaultPowerLevelMember.displayName(context),
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: LinagoraRefColors.material().tertiary[30],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
@@ -495,7 +496,7 @@ class AssignRolesView extends StatelessWidget {
             if (controller.widget.room.canUpdateRoleInRoom(member))
               Icon(
                 Icons.arrow_drop_down,
-                color: LinagoraRefColors.material().tertiary[30],
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
           ],
         );

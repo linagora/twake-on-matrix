@@ -2,7 +2,6 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_account_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 import '../../pages/contacts_tab/contacts_appbar_style.dart';
 
@@ -61,9 +60,7 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
         ? null
         : TwakeHeaderAccountButton(onTap: openSettings);
     final appBar = AppBar(
-      backgroundColor: isMobile
-          ? LinagoraSysColors.material().onPrimary
-          : backgroundColor ?? LinagoraSysColors.material().onPrimary,
+      backgroundColor: isMobile ? null : backgroundColor,
       toolbarHeight: TwakeAppBarStyle.toolbarHeight(context),
       centerTitle: centerTitle ?? isMobile,
       automaticallyImplyLeading: false,
@@ -118,7 +115,7 @@ class TwakeAppBar extends StatelessWidget implements PreferredSizeWidget {
               child: Divider(
                 height: TwakeAppBarStyle.dividerHeight,
                 thickness: TwakeAppBarStyle.dividerthickness,
-                color: LinagoraSysColors.material().surface,
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
             )
           : null,

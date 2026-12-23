@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
 
 class ProfileStatusMessage extends ConsumerWidget {
@@ -21,7 +20,7 @@ class ProfileStatusMessage extends ConsumerWidget {
         message,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: LinagoraSysColors.material().onSurface,
+          color: Theme.of(context).colorScheme.onSurface,
         ),
       ),
     );

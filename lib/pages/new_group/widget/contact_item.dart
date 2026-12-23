@@ -6,7 +6,6 @@ import 'package:twake_chat/pages/new_private_chat/widget/expansion_contact_list_
 import 'package:twake_chat/presentation/model/contact/presentation_contact.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 class ContactItem extends StatelessWidget {
@@ -99,9 +98,9 @@ class ContactItem extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: ColoredBox(
-                color: LinagoraSysColors.material().onPrimary.withValues(
-                  alpha: 0.5,
-                ),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerLowest.withValues(alpha: 0.5),
               ),
             ),
           ),

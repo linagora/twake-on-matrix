@@ -2,7 +2,6 @@ import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 enum DefaultPermissionLevelMember {
   sendMessages,
@@ -139,6 +138,7 @@ enum DefaultPermissionLevelMember {
     BuildContext context,
     DefaultPermissionLevelMember permission,
   ) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Container(
       height: 48,
       padding: const EdgeInsets.only(left: 72, right: 16),
@@ -146,18 +146,14 @@ enum DefaultPermissionLevelMember {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (permission.icon() != null)
-            Icon(
-              permission.icon(),
-              size: 24,
-              color: LinagoraSysColors.material().onSurface,
-            ),
+            Icon(permission.icon(), size: 24, color: colorScheme.onSurface),
           if (permission.imagePath() != null)
             SvgPicture.asset(
               permission.imagePath()!,
               width: 24,
               height: 24,
               colorFilter: ColorFilter.mode(
-                LinagoraSysColors.material().onSurface,
+                colorScheme.onSurface,
                 BlendMode.srcIn,
               ),
             ),
@@ -165,9 +161,9 @@ enum DefaultPermissionLevelMember {
           Expanded(
             child: Text(
               permission.title(context),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: LinagoraSysColors.material().onSurface,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: colorScheme.onSurface),
             ),
           ),
           Container(
@@ -175,9 +171,7 @@ enum DefaultPermissionLevelMember {
             height: 24,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
-              color: LinagoraStateLayer(
-                LinagoraSysColors.material().onSurface,
-              ).opacityLayer2,
+              color: colorScheme.onSurface.withOpacity(0.12),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Align(
@@ -186,15 +180,13 @@ enum DefaultPermissionLevelMember {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: LinagoraSysColors.material().surface,
+                  color: colorScheme.surface,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.check,
                   size: 16,
-                  color: LinagoraSysColors.material().onSurface.withOpacity(
-                    0.4,
-                  ),
+                  color: colorScheme.onSurface.withOpacity(0.4),
                 ),
               ),
             ),

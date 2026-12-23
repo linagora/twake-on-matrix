@@ -13,7 +13,6 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
@@ -139,8 +138,7 @@ class _DownloadVideoWidgetState extends State<DownloadVideoWidget>
                                   builder: (context, progress, child) {
                                     return CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: LinagoraRefColors.material()
-                                          .primary[100],
+                                      color: MessageContentStyle.onMediaColor,
                                       value: progress,
                                     );
                                   },

@@ -46,7 +46,7 @@ class SettingsProfileItemBuilder extends StatelessWidget {
                 child: Icon(
                   leadingIcon,
                   size: SettingsProfileItemStyle.iconSize,
-                  color: LinagoraSysColors.material().tertiary,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
             Expanded(
@@ -58,7 +58,7 @@ class SettingsProfileItemBuilder extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: LinagoraRefColors.material().neutral[40],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -99,7 +99,7 @@ class SettingsProfileItemBuilder extends StatelessWidget {
                 icon: Icon(
                   suffixIcon,
                   size: SettingsProfileItemStyle.copyIconSize,
-                  color: LinagoraRefColors.material().tertiary[40],
+                  color: TwakeUiColors.of(context).text.disabled,
                 ),
               ),
           ],
@@ -110,9 +110,7 @@ class SettingsProfileItemBuilder extends StatelessWidget {
             width: double.infinity,
             height: 1,
             margin: const EdgeInsets.only(left: 40),
-            color: LinagoraStateLayer(
-              LinagoraSysColors.material().surfaceTint,
-            ).opacityLayer3,
+            color: Theme.of(context).colorScheme.outlineVariant,
           ),
       ],
     );
@@ -121,7 +119,7 @@ class SettingsProfileItemBuilder extends StatelessWidget {
   TextStyle? _valueStyle(BuildContext context) => Theme.of(context)
       .textTheme
       .bodyLarge
-      ?.copyWith(color: LinagoraSysColors.material().onSurface);
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurface);
 
   bool get _isEditableText =>
       settingsProfileEnum == SettingsProfileEnum.displayName &&

@@ -7,6 +7,7 @@ import 'package:twake_chat/providers/personalization/personalize_steps_controlle
 import 'fake_display_preferences_repository.dart';
 
 const _allIds = {
+  'theme',
   'density',
   'order',
   'search-bar',
@@ -15,7 +16,14 @@ const _allIds = {
   'align',
   'text-size',
 };
-const _phoneIds = {'density', 'order', 'search-bar', 'seen-style', 'align'};
+const _phoneIds = {
+  'theme',
+  'density',
+  'order',
+  'search-bar',
+  'seen-style',
+  'align',
+};
 
 /// What a device of the release before the search bar step stored once its
 /// flow was closed.
@@ -30,6 +38,7 @@ const _idsBeforeSearchBar = {
 /// A wide screen asks every step but the search bar: its search stays in the
 /// header (D37).
 const _wideSteps = [
+  PersonalizeStep.theme,
   PersonalizeStep.density,
   PersonalizeStep.order,
   PersonalizeStep.seenStyle,
@@ -87,17 +96,18 @@ void _pendingTests() {
   group('the steps to ask at start', () {
     for (final (name, seen, isWide, expected) in [
       (
-        'a wide screen never asked: five, in order, no search bar',
+        'a wide screen never asked: six, in order, no search bar',
         <String>{},
         true,
         _wideSteps,
       ),
       (
-        'a phone never asked: the five steps without the composer, the '
+        'a phone never asked: the six steps without the composer, the '
             'search bar after the order',
         <String>{},
         false,
         const [
+          PersonalizeStep.theme,
           PersonalizeStep.density,
           PersonalizeStep.order,
           PersonalizeStep.searchBar,
@@ -106,16 +116,17 @@ void _pendingTests() {
         ],
       ),
       (
-        'a phone that went through the release before: the search bar alone',
+        'a phone that went through the release before: the theme and the '
+            'search bar',
         _idsBeforeSearchBar,
         false,
-        const [PersonalizeStep.searchBar],
+        const [PersonalizeStep.theme, PersonalizeStep.searchBar],
       ),
       (
-        'a wide screen that went through the release before: none',
+        'a wide screen that went through the release before: the theme alone',
         _idsBeforeSearchBar,
         true,
-        <PersonalizeStep>[],
+        const [PersonalizeStep.theme],
       ),
       (
         'a device that saw every step: none',
@@ -124,8 +135,8 @@ void _pendingTests() {
         <PersonalizeStep>[],
       ),
       (
-        'a device that saw the first two steps: the three others',
-        {'density', 'order'},
+        'a device that saw the first three steps: the three others',
+        {'theme', 'density', 'order'},
         true,
         const [
           PersonalizeStep.seenStyle,
@@ -135,27 +146,27 @@ void _pendingTests() {
       ),
       (
         'a device that saw the steps of an older release: the new step alone',
-        {'density', 'order', 'composer', 'align'},
+        {'theme', 'density', 'order', 'composer', 'align'},
         true,
         const [PersonalizeStep.seenStyle],
       ),
       (
-        'a phone that saw its five steps: none',
+        'a phone that saw its six steps: none',
         _phoneIds,
         false,
         <PersonalizeStep>[],
       ),
       (
-        'a tablet, after a phone saw its five steps: the composer alone',
+        'a tablet, after a phone saw its six steps: the composer alone',
         _phoneIds,
         true,
         const [PersonalizeStep.composer],
       ),
       (
-        '« theme », stored by a later version, hides no step',
+        'a device that saw only the theme: the five others',
         {'theme'},
         true,
-        _wideSteps,
+        _wideSteps.skip(1).toList(),
       ),
     ]) {
       test(name, () async {
@@ -223,6 +234,7 @@ void _markSeenTests() {
 
       expect(app.seen, {'density', 'order'});
       expect(await app.pending(), [
+        PersonalizeStep.theme,
         PersonalizeStep.seenStyle,
         PersonalizeStep.composer,
         PersonalizeStep.align,
@@ -240,6 +252,7 @@ void _markSeenTests() {
         isNot(contains(PersonalizeStep.composer)),
       );
       expect(await app.pending(isWide: false), [
+        PersonalizeStep.theme,
         PersonalizeStep.order,
         PersonalizeStep.searchBar,
         PersonalizeStep.seenStyle,
@@ -349,6 +362,7 @@ void _markSeenAgainTests() {
         expect(app.seen, {'density', 'order'});
         expect(app.storage.seen, {'density', 'order'});
         expect(await app.restart().pending(), [
+          PersonalizeStep.theme,
           PersonalizeStep.seenStyle,
           PersonalizeStep.composer,
           PersonalizeStep.align,

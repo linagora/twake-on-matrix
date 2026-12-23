@@ -21,7 +21,7 @@ class CallLineBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final sysColors = LinagoraSysColors.material();
+    final twakeColors = TwakeUiColors.of(context);
     return CallBubble(
       isOwnMessage: line.isOutgoing,
       isAlignedToEnd: isAlignedToEnd,
@@ -30,8 +30,8 @@ class CallLineBubble extends StatelessWidget {
       statusIcon: _arrowOf(line),
       status: line.status(l10n),
       statusColor: line.outcome == CallLineOutcome.answered
-          ? sysColors.success
-          : sysColors.error,
+          ? twakeColors.success.main
+          : twakeColors.error.main,
       sentAt: sentAt,
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/presence/repositories/own_status_repository_impl.provider.dart';
 import 'package:twake_chat/data/profile/repositories/profile_repository_impl.provider.dart';
 import 'package:twake_chat/data/repository/capabilities/server_capabilities_repository.provider.dart';
 import 'package:twake_chat/data/repository/user_info_repository.provider.dart';
@@ -11,6 +12,7 @@ import 'package:twake_chat/domain/capabilities/models/profile_edit_capabilities.
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/domain/repository/capabilities/server_capabilities_repository.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/my_status/my_status_page.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
@@ -19,6 +21,7 @@ import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
+import '../../../domain/presence/fake_own_status_repository.dart';
 import '../../../domain/profile/fake_profile_repository.dart';
 import '../../../domain/user_info/fake_user_info_repository.dart';
 
@@ -47,43 +50,11 @@ void main() {
 
   tearDown(() => GetIt.instance.reset());
 
-  Future<void> pumpScreen(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(400, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          matrixClientProvider.overrideWithValue(_FakeClient()),
-          activeUserIdProvider.overrideWith((ref) => '@alice:server'),
-          profileRepositoryProvider.overrideWithValue(repository),
-          serverCapabilitiesRepositoryProvider.overrideWithValue(
-            _EditableCapabilities(),
-          ),
-          userInfoRepositoryProvider.overrideWithValue(
-            FakeUserInfoRepository(),
-          ),
-          loginHomeserverSummaryProvider.overrideWithBuild((_, _) => null),
-        ],
-        child: MaterialApp(
-          navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
-          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: L10n.supportedLocales,
-          home: const SettingsProfile(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('save_whenTheServerRejects_showsTheErrorAndKeepsTheName', (
     tester,
   ) async {
     // Arrange
-    await pumpScreen(tester);
+    await _pumpScreen(tester, repository);
     repository.writeError = Exception('M_FORBIDDEN');
     await tester.enterText(find.widgetWithText(TextField, 'Alice'), 'Alicia');
     await tester.pump();
@@ -107,7 +78,7 @@ void main() {
     repository.profile = alice.copyWith(
       avatarUrl: Uri.parse('mxc://server/avatar'),
     );
-    await pumpScreen(tester);
+    await _pumpScreen(tester, repository);
     repository.writeError = Exception('network');
     await tester.tap(find.byIcon(Icons.edit));
     await tester.pumpAndSettle();
@@ -122,4 +93,58 @@ void main() {
     expect(repository.writes, [null]);
     expect(repository.announced, isEmpty);
   });
+
+  for (final size in const [Size(400, 900), Size(1400, 900)]) {
+    testWidgets('Set my status shows the status and opens on $size', (
+      tester,
+    ) async {
+      await _pumpScreen(tester, repository, size: size);
+      expect(find.text('Available · Lunch'), findsOneWidget);
+
+      await tester.tap(find.text('Set my status'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MyStatusPage), findsOneWidget);
+    });
+  }
+}
+
+Future<void> _pumpScreen(
+  WidgetTester tester,
+  FakeProfileRepository repository, {
+  Size size = const Size(400, 900),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final container = ProviderContainer.test(
+    retry: (_, _) => null,
+    overrides: [
+      matrixClientProvider.overrideWithValue(_FakeClient()),
+      activeUserIdProvider.overrideWith((ref) => '@alice:server'),
+      profileRepositoryProvider.overrideWithValue(repository),
+      serverCapabilitiesRepositoryProvider.overrideWithValue(
+        _EditableCapabilities(),
+      ),
+      userInfoRepositoryProvider.overrideWithValue(FakeUserInfoRepository()),
+      loginHomeserverSummaryProvider.overrideWithBuild((_, _) => null),
+      ownStatusRepositoryProvider(
+        '@alice:server',
+      ).overrideWithValue(FakeOwnStatusRepository(message: 'Lunch')),
+    ],
+  );
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: const SettingsProfile(),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
 }

@@ -59,7 +59,7 @@ class TwakeToast extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: TwakeToastStyle.minHeight),
         padding: TwakeToastStyle.padding,
         decoration: BoxDecoration(
-          color: TwakeToastStyle.backgroundColor,
+          color: TwakeToastStyle.backgroundColor(context),
           borderRadius: BorderRadius.circular(TwakeToastStyle.radius),
           boxShadow: TwakeToastStyle.shadows,
         ),
@@ -70,7 +70,7 @@ class TwakeToast extends StatelessWidget {
                 child: Icon(
                   _iconOf(kind),
                   size: TwakeToastStyle.iconSize,
-                  color: _colorOf(kind),
+                  color: _colorOf(context, kind),
                 ),
               ),
               const SizedBox(width: TwakeToastStyle.iconGap),
@@ -97,7 +97,7 @@ class TwakeToast extends StatelessWidget {
                   key: actionKey,
                   onPressed: action.onPressed,
                   style: TextButton.styleFrom(
-                    foregroundColor: TwakeToastStyle.actionColor,
+                    foregroundColor: TwakeToastStyle.actionColor(context),
                     textStyle: TwakeToastStyle.actionTextStyle(context),
                     minimumSize: const Size.square(48),
                   ),
@@ -114,7 +114,7 @@ class TwakeToast extends StatelessWidget {
                 onPressed: onClose,
                 tooltip: closeTooltip,
                 iconSize: TwakeToastStyle.closeIconSize,
-                color: TwakeToastStyle.foregroundColor,
+                color: TwakeToastStyle.foregroundColor(context),
                 icon: const Icon(Icons.close),
               )
             else
@@ -131,9 +131,10 @@ class TwakeToast extends StatelessWidget {
     TwakeToastKind.error => Icons.error,
   };
 
-  static Color _colorOf(TwakeToastKind kind) => switch (kind) {
-    TwakeToastKind.info => TwakeToastStyle.infoIconColor,
-    TwakeToastKind.success => TwakeToastStyle.successIconColor,
-    TwakeToastKind.error => TwakeToastStyle.errorIconColor,
-  };
+  static Color _colorOf(BuildContext context, TwakeToastKind kind) =>
+      switch (kind) {
+        TwakeToastKind.info => TwakeToastStyle.infoIconColor(context),
+        TwakeToastKind.success => TwakeToastStyle.successIconColor(context),
+        TwakeToastKind.error => TwakeToastStyle.errorIconColor(context),
+      };
 }

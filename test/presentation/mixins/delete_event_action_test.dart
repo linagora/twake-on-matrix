@@ -78,7 +78,7 @@ Future<void> _openDialog(
   getIt.registerSingleton<DeleteEventInteractor>(_interactor);
   await tester.pumpWidget(
     ThemeBuilder(
-      builder: (context, themeMode, primaryColor) => MaterialApp(
+      builder: (context, themeMode) => MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: const [
           LocaleNamesLocalizationsDelegate(),
@@ -88,7 +88,7 @@ Future<void> _openDialog(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: LocalizationService.supportedLocales,
-        theme: TwakeThemes.buildTheme(context, Brightness.light, primaryColor),
+        theme: TwakeThemes.buildTheme(context, Brightness.light),
         home: Scaffold(body: _DeleteMessageHost(event: _message(status))),
       ),
     ),

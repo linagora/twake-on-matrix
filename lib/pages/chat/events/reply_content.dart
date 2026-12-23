@@ -222,7 +222,7 @@ class ReplyContent extends StatelessWidget {
           padding: ReplyContentStyle.quoteBubblePadding.add(
             EdgeInsets.only(bottom: quoteOverlap),
           ),
-          decoration: ReplyContentStyle.quoteBubbleDecoration,
+          decoration: ReplyContentStyle.quoteBubbleDecoration(context),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -57,7 +57,6 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
     final notifier = ref.read(devicesSettingsControllerProvider.notifier);
 
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         context: context,
         title: L10n.of(context)!.deviceKeys,
@@ -117,7 +116,7 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
                 child: Container(
                   color: isMobile
                       ? null
-                      : LinagoraSysColors.material().surfaceVariant,
+                      : Theme.of(context).colorScheme.surfaceContainerHighest,
                   padding: isMobile
                       ? EdgeInsets.zero
                       : const EdgeInsets.all(24),
@@ -126,7 +125,9 @@ class _DevicesSettingsState extends ConsumerState<DevicesSettings> {
                         ? const _DevicesList()
                         : Container(
                             decoration: BoxDecoration(
-                              color: LinagoraSysColors.material().onPrimary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerLowest,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             padding: const EdgeInsets.all(16),
@@ -176,11 +177,7 @@ class _DevicesList extends ConsumerWidget {
                       ? LinagoraSpacing.base * 5
                       : LinagoraSpacing.base * 2,
                 ),
-                child: Divider(
-                  height: 1,
-                  thickness: LinagoraDividerStyle.material().thickness,
-                  color: LinagoraDividerStyle.material().color,
-                ),
+                child: const Divider(height: 1, thickness: 1),
               ),
               if (notThisDevice.isNotEmpty)
                 ListTile(
@@ -189,7 +186,7 @@ class _DevicesList extends ConsumerWidget {
                     style: Theme.of(context)
                         .extension<LinagoraTextThemeExtension>()!
                         .bodyMedium2
-                        .copyWith(color: LinagoraSysColors.material().error),
+                        .copyWith(color: Theme.of(context).colorScheme.error),
                   ),
                   onTap: loadingDeletingDevices
                       ? null
@@ -213,11 +210,7 @@ class _DevicesList extends ConsumerWidget {
                       ? LinagoraSpacing.base * 5
                       : LinagoraSpacing.base * 2,
                 ),
-                child: Divider(
-                  height: 1,
-                  thickness: LinagoraDividerStyle.material().thickness,
-                  color: LinagoraDividerStyle.material().color,
-                ),
+                child: const Divider(height: 1, thickness: 1),
               ),
             ],
           );
@@ -254,8 +247,8 @@ Future<void> removeDevicesAction(
         : l10n.removeDeviceConfirmationDescription,
     okLabel: l10n.remove,
     cancelLabel: l10n.cancel,
-    okLabelButtonColor: LinagoraSysColors.material().error,
-    okTextColor: LinagoraSysColors.material().onError,
+    okLabelButtonColor: Theme.of(context).colorScheme.error,
+    okTextColor: Theme.of(context).colorScheme.onError,
     showCloseButton: PlatformInfos.isDesktop,
   );
   if (confirmResult != ConfirmResult.ok || !context.mounted) {

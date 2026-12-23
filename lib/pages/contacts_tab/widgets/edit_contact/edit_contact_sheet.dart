@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/domain/contact/entities/personal_contact.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -14,7 +13,7 @@ Future<void> showEditContactSheet(
   PersonalContact contact,
 ) => showModalBottomSheet(
   context: context,
-  backgroundColor: LinagoraSysColors.material().onPrimary,
+  backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
   shape: const RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
   ),
@@ -110,7 +109,7 @@ class _EditContactSheetState extends ConsumerState<EditContactSheet> {
               child: Text(
                 l10n.contactNameSaveFailed,
                 style: textTheme.bodyMedium?.copyWith(
-                  color: LinagoraSysColors.material().error,
+                  color: Theme.of(context).colorScheme.error,
                 ),
               ),
             ),
