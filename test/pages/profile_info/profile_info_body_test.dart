@@ -19,10 +19,13 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_bod
 import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/utils/user_extension.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../domain/report/fake_report_repository.dart';
 import '../chat_details/fake_room_members_repository.dart';
+
+const _dialogChromeAllowance = 72.0;
 
 class _FakeGetUserInfoInteractor extends Fake implements GetUserInfoInteractor {
   @override
@@ -100,6 +103,114 @@ void main() {
   });
 
   tearDown(GetIt.instance.reset);
+
+  group('member profile dialog', () {
+    Future<void> openDialog(WidgetTester tester, Size window) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [matrixClientProvider.overrideWithValue(_FakeClient())],
+          child: MaterialApp(
+            theme: ThemeData(
+              extensions: [LinagoraTextThemeExtension.material()],
+            ),
+            localizationsDelegates: L10n.localizationsDelegates,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => _FakeUser(
+                    Membership.join,
+                  ).openProfileView(context: context),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testWidgets('is as tall as a short profile, not as the window', (
+      tester,
+    ) async {
+      await openDialog(tester, const Size(1024, 1366));
+
+      final content = tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.descendant(
+                    of: find.byType(ProfileInfoBody),
+                    matching: find.byType(SingleChildScrollView),
+                  ),
+                  matching: find.byType(Column),
+                )
+                .first,
+          )
+          .height;
+      final dialog = tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(AlertDialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .height;
+
+      expect(tester.takeException(), isNull);
+      expect(dialog, lessThan(content + _dialogChromeAllowance));
+    });
+
+    testWidgets('scrolls a profile taller than the window without overflow', (
+      tester,
+    ) async {
+      await openDialog(tester, const Size(1400, 200));
+
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(ProfileInfoBody),
+          matching: find.byType(Scrollable),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(scrollable.position.viewportDimension, greaterThan(0));
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    });
+
+    testWidgets('keeps the close button off the scrolling content', (
+      tester,
+    ) async {
+      await openDialog(tester, const Size(1400, 300));
+
+      final close = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Icons.close),
+          matching: find.byType(IconButton),
+        ),
+      );
+      final body = tester.getRect(find.byType(ProfileInfoBody));
+
+      expect(tester.takeException(), isNull);
+      expect(close.overlaps(body), isFalse);
+    });
+
+    testWidgets('closes from its close button', (tester) async {
+      await openDialog(tester, const Size(1024, 768));
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProfileInfoBody), findsNothing);
+    });
+  });
 
   group('ProfileInfoBody remove from group action', () {
     final cases = [
