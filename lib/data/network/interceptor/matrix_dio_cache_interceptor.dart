@@ -4,9 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 
 class MatrixDioCacheInterceptor extends DioCacheInterceptor {
-  MatrixDioCacheInterceptor({required super.options}) : cacheOptions = options;
-
-  final CacheOptions cacheOptions;
+  MatrixDioCacheInterceptor({required super.options});
 
   final List<String> _uriSupportsCache = [];
 
