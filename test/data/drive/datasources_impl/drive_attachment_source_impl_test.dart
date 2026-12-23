@@ -603,6 +603,22 @@ void main() {
       expect(copiesLeft(), isEmpty);
     });
 
+    test('a file of no known size that is exactly at the limit of Twake Drive '
+        'goes on', () async {
+      store.event = eventOf(plainContent());
+      media.hold = Completer<void>();
+      startFetch();
+      await letFilesWork(() => media.started.isCompleted);
+
+      media.receive(HeadlessWebViewDriveUploader.defaultMaxBytes);
+      clock.elapse(idleLimit);
+      media.hold!.complete();
+      await letFilesWork(() => isDone);
+
+      expect(error, isNull);
+      expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
     test('a run cancelled while the address of the file is looked up stops at '
         'once', () async {
       store
@@ -676,6 +692,24 @@ void main() {
       expect(clock.periodicTimerCount, 0);
       expect(copiesLeft(), isEmpty);
     });
+  });
+
+  test('the last logout ends a download of the chat whose address is still '
+      'looked up', () async {
+    store.versionsSilent = true;
+    var isDone = false;
+    final opening = eventOf(
+      plainContent(),
+    ).getFileInfo().whenComplete(() => isDone = true);
+    await pumpEventQueue();
+    expect(isDone, isFalse);
+
+    await DownloadFileExtension.cancelDownloadsInFlight();
+    await pumpEventQueue();
+
+    expect(isDone, isTrue);
+    expect(await opening, isNull);
+    expect(media.started.isCompleted, isFalse);
   });
 
   test('a run cancelled while the message loads stops at once', () async {
