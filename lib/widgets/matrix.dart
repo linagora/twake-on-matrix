@@ -15,6 +15,7 @@ import 'package:twake_chat/data/model/federation_server/federation_server_inform
 import 'package:twake_chat/domain/cached_files/usecases/delete_expired_cached_files_use_case.provider.dart';
 import 'package:twake_chat/domain/app_state/room/create_support_chat_state.dart';
 import 'package:twake_chat/domain/exception/federation_configuration_not_found.dart';
+import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
 import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
 import 'package:twake_chat/domain/usecase/room/create_support_chat_interactor.dart';
@@ -85,7 +86,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/client_stored_homeserver_
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_well_known_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/download_file_extension.dart';
 import 'package:twake_chat/utils/notification_account_switch.dart';
-import 'package:twake_chat/utils/offline_failure.dart';
+import 'package:twake_chat/utils/logging/transient_error.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/share_targets.dart';
 import 'package:twake_chat/utils/share_targets_channel.dart';
@@ -808,11 +809,12 @@ class MatrixState extends ConsumerState<Matrix>
     if (error == null) return;
 
     final exception = error.exception ?? Exception('Unknown Matrix sync error');
-    if (warnIfOffline(
-      exception,
-      error.stackTrace,
-      'MatrixState: sync failed, offline',
-    )) {
+    if (isTransientNetworkError(exception)) {
+      Logs().w(
+        'MatrixState: sync failed, transient network error',
+        exception,
+        error.stackTrace,
+      );
       return;
     }
     final errorType = exception.runtimeType.toString();
@@ -1275,6 +1277,8 @@ class MatrixState extends ConsumerState<Matrix>
       final toMConfigurations = await tomConfigurationRepository
           .getTomConfigurations(userID);
       return toMConfigurations;
+    } on ToMConfigurationNotFound catch (e, s) {
+      Logs().i('MatrixState::_getTomConfigurations: not configured', e, s);
     } catch (e, s) {
       Logs().wtf('MatrixState::_getTomConfigurations:', e, s);
     }
@@ -1291,6 +1295,12 @@ class MatrixState extends ConsumerState<Matrix>
       final federationConfigurations = await federationConfigurationRepository
           .getFederationConfigurations(userId);
       return federationConfigurations;
+    } on FederationConfigurationNotFound catch (e, s) {
+      Logs().i(
+        'MatrixState::_getFederationConfigurations: not configured',
+        e,
+        s,
+      );
     } catch (e, s) {
       Logs().wtf('MatrixState::_getFederationConfigurations:', e, s);
     }
@@ -1332,6 +1342,8 @@ class MatrixState extends ConsumerState<Matrix>
         toMConfigurations.identityServerInformation,
         forClient: account,
       );
+    } on ToMConfigurationNotFound catch (e, s) {
+      Logs().i('MatrixState::_retrieveToMConfiguration: not configured', e, s);
     } catch (e, s) {
       Logs().wtf('MatrixState::_retrieveToMConfiguration:', e, s);
     }
@@ -1478,18 +1490,15 @@ class MatrixState extends ConsumerState<Matrix>
       }
 
       await _tryStoreFederationConfiguration();
+    } on FederationConfigurationNotFound catch (e, s) {
+      Logs().i(
+        'MatrixState::tryToGetFederationConfigurations: not configured yet',
+        e,
+        s,
+      );
+      await _tryStoreFederationConfiguration();
     } catch (e, s) {
       Logs().wtf('MatrixState::tryToGetFederationConfigurations:', e, s);
-
-      if (e is FederationConfigurationNotFound) {
-        Logs().wtf(
-          'MatrixState::tryToGetFederationConfigurations: FederationConfigurationNotFound',
-          e,
-          s,
-        );
-
-        await _tryStoreFederationConfiguration();
-      }
     }
   }
 

@@ -15,7 +15,7 @@ import 'package:twake_chat/utils/platform_infos.dart';
 class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
   FlutterHiveCollectionsDatabase(
     super.name,
-    String super.path, {
+    super.path, {
     super.key,
     super.onStartMigrating,
   });
@@ -67,16 +67,8 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
       key: hiverCipher,
       onStartMigrating: _onStartMigrating,
     );
-    try {
-      Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
-      await db.open();
-    } catch (e, s) {
-      Logs().w('Unable to open Hive. Delete database and storage key...', e, s);
-      secureStorage.delete(key: cipherStorageKey);
-      await db.clear(supportDeleteCollections: true).catchError((_) {});
-      await Hive.deleteFromDisk();
-      rethrow;
-    }
+    Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
+    await db.open();
     Logs().d('Hive is ready');
     return db;
   }

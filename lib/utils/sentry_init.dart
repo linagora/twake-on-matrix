@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/utils/logging/transient_error.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
 import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+
+FutureOr<SentryEvent?> sentryBeforeSend(SentryEvent event, Hint hint) {
+  final thrown = event.throwable;
+  return thrown != null && isTransientNetworkError(thrown) ? null : event;
+}
 
 Future<void> sentryInit({
   required void Function(Widget app) runApp,
@@ -32,6 +40,7 @@ Future<void> sentryInit({
 
         options.release = info.version;
         options.dist = info.buildNumber;
+        options.beforeSend = sentryBeforeSend;
       }, appRunner: () => runApp(SentryWidget(child: app)));
     } else {
       runApp(app);
