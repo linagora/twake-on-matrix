@@ -44,6 +44,26 @@ void main() {
       expect(file({'body': pdf, 'filename': pdf}).fileCaption, isNull);
     });
 
+    test('is null when the body is empty or blank', () {
+      for (final body in ['', '  ', '\n']) {
+        final event = file({'body': body, 'filename': pdf});
+
+        expect(event.fileCaption, isNull, reason: '"$body"');
+      }
+    });
+
+    test('is null for a reply with an empty body', () {
+      final event = file({
+        'body': '',
+        'filename': pdf,
+        'm.relates_to': {
+          'm.in_reply_to': {'event_id': '\$question:example.org'},
+        },
+      });
+
+      expect(event.fileCaption, isNull);
+    });
+
     test('is null without a filename field, as Element sends files', () {
       expect(file({'body': pdf}).fileCaption, isNull);
     });
@@ -81,6 +101,10 @@ void main() {
       expect(file({'body': pdf, 'filename': pdf}).chatListFileText, pdf);
     });
 
+    test('is the file name when the body is empty', () {
+      expect(file({'body': '', 'filename': pdf}).chatListFileText, pdf);
+    });
+
     test('is the file name for a reply whose body is only the fallback', () {
       final event = file({
         'body': '> <@bob:example.org> the report?',
@@ -109,6 +133,18 @@ void main() {
 
     test('is the file name of an edit that removes the caption', () {
       expect(captionEdit('', outerFilename: false).chatListFileText, pdf);
+    });
+  });
+
+  group('Event.plaintextCaption', () {
+    test('is empty for a file sent without a caption', () {
+      expect(file({'body': '', 'filename': pdf}).plaintextCaption, '');
+    });
+
+    test('is the caption of a file', () {
+      final event = file({'body': 'Would this do?', 'filename': pdf});
+
+      expect(event.plaintextCaption, 'Would this do?');
     });
   });
 

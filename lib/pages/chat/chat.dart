@@ -1618,7 +1618,7 @@ class ChatController extends ConsumerState<Chat>
     pendingText = sendController.text;
     editEventNotifier.value = eventToEdit;
     sendController.text = eventToEdit.isCaptionModeOrReply()
-        ? eventToEdit.plaintextBody
+        ? eventToEdit.plaintextCaption
         : eventToEdit
               .getDisplayEventWithoutEditEvent(timeline!)
               .calcLocalizedBodyFallback(

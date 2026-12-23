@@ -60,7 +60,9 @@ class EditContent extends StatelessWidget {
                   ),
                   if (displayEvent.isCaptionModeOrReply())
                     Text(
-                      displayEvent.plaintextBody,
+                      displayEvent.plaintextCaption.isEmpty
+                          ? displayEvent.filename
+                          : displayEvent.plaintextCaption,
                       overflow: TextOverflow.ellipsis,
                       maxLines: 1,
                       style: TextStyle(
