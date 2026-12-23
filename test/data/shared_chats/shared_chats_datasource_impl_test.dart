@@ -231,14 +231,46 @@ void main() {
     );
   });
 
+  void storeStateEvent(Room room, String type) =>
+      when(database.getEventList(room, limit: anyNamed('limit'))).thenAnswer(
+        (_) async => [
+          Event(
+            type: type,
+            content: {},
+            senderId: _me,
+            eventId: '\$state',
+            stateKey: '',
+            originServerTs: DateTime(2026),
+            room: room,
+          ),
+        ],
+      );
+
   test('marks a shared room without a message', () async {
     final room = addRoom('!quiet:t');
     room.lastEvent = null;
+    storeStateEvent(room, EventTypes.RoomCreate);
 
     final chat = (await watch().first).single;
 
     expect(chat.hasMessage, isFalse);
   });
+
+  test(
+    'does not call a room silent when its history is not all here',
+    () async {
+      final partlyStored = addRoom('!partly stored:t')..lastEvent = null;
+      storeStateEvent(partlyStored, EventTypes.RoomTopic);
+      final unreadable = addRoom('!unreadable:t')..lastEvent = null;
+      when(
+        database.getEventList(unreadable, limit: anyNamed('limit')),
+      ).thenThrow(Exception('database closed'));
+
+      final chats = await watch().first;
+
+      expect([for (final chat in chats) chat.hasMessage], [true, true]);
+    },
+  );
 
   test('leaves out direct, invited, left and unshared rooms', () async {
     addRoom('!shared:t');
@@ -479,6 +511,19 @@ void main() {
         ],
       ),
       (
+        name: 'waits for a very long retry_after_ms to the end',
+        failure: () => MatrixException.fromJson({
+          'errcode': 'M_LIMIT_EXCEEDED',
+          'error': 'slow down',
+          'retry_after_ms': 3600000,
+        }),
+        jitter: 0,
+        steps: [
+          after(const Duration(seconds: 3599), asked: 1),
+          after(const Duration(seconds: 2), asked: 2),
+        ],
+      ),
+      (
         name: 'reads retry_after_ms when Retry-After is not a number',
         failure: () => rateLimited(retryAfter: 'soon', retryAfterMs: 20000),
         jitter: 0,
@@ -561,11 +606,11 @@ void main() {
         ],
       ),
       (
-        name: 'caps a very long Retry-After at 30 seconds',
+        name: 'waits for a very long Retry-After to the end',
         failure: () => rateLimited(retryAfter: '3600'),
         jitter: 0,
         steps: [
-          after(const Duration(seconds: 29), asked: 1),
+          after(const Duration(seconds: 3599), asked: 1),
           after(const Duration(seconds: 2), asked: 2),
         ],
       ),
@@ -682,6 +727,59 @@ void main() {
       expect(emissions.length, greaterThan(before));
       expect(emissions.last, ['!known:t', '!lazy:t']);
       expect(lookupsOfLazyRoom(), 1);
+    });
+
+    test('keeps a confirmed room while the server refuses to answer again', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        lookupOfLazyRoom().thenAnswer(
+          (_) async => throw rateLimited(retryAfterMs: 3600000),
+        );
+
+        async.elapse(const Duration(minutes: 30));
+
+        expect(lookupsOfLazyRoom(), 2);
+        expect(emissions.skip(1), everyElement(['!known:t', '!lazy:t']));
+      });
+    });
+
+    final departures = <String, Future<Map<String, Object?>> Function()>{
+      'has left': () async => {'membership': 'leave'},
+      'is unknown': () async => throw serverError('M_NOT_FOUND'),
+    };
+    for (final MapEntry(key: name, value: answer) in departures.entries) {
+      test('drops a confirmed room once the server says the user $name', () {
+        scenario((async) {
+          lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+          final emissions = collect(async);
+          expect(emissions.last, ['!known:t', '!lazy:t']);
+          lookupOfLazyRoom().thenAnswer((_) => answer());
+
+          async.elapse(const Duration(minutes: 11));
+
+          expect(emissions.last, ['!known:t']);
+        });
+      });
+    }
+
+    test('drops a confirmed room once the complete member list lacks them', () {
+      scenario((async) {
+        lookupOfLazyRoom().thenAnswer((_) async => bobJoined());
+        final emissions = collect(async);
+        expect(emissions.last, ['!known:t', '!lazy:t']);
+
+        rooms
+            .firstWhere((room) => room.id == '!lazy:t')
+            .summary = RoomSummary.fromJson({
+          'm.joined_member_count': 0,
+          'm.invited_member_count': 0,
+        });
+        sendSync();
+        async.flushMicrotasks();
+
+        expect(emissions.last, ['!known:t']);
+      });
     });
 
     test('drops a confirmed room once the room state says the user left', () {

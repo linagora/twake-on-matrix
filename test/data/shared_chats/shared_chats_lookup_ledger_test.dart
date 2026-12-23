@@ -39,6 +39,7 @@ class _Model {
     switch (operation) {
       case _Operation.resolve:
         resolved = true;
+        confirmed = false;
       case _Operation.confirm:
         resolved = true;
         confirmed = true;
@@ -182,7 +183,7 @@ void main() {
       expect(ledger.shouldAsk(_room), isFalse);
 
       async.elapse(const Duration(seconds: 1));
-      expect(ledger.confirmed(_room), isNull);
+      expect(ledger.confirmed(_room), isNotNull);
       expect(ledger.shouldAsk(_room), isTrue);
       expect(due, 1);
 

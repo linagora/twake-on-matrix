@@ -123,7 +123,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
         .whereType<List<Object?>>()
         .expand((roomIds) => roomIds)
         .toSet();
-    final chats = <SharedChat>[];
+    final chats = <String, SharedChat>{};
     final unknown = <Room>[];
     for (final room in client.listedRooms) {
       if (room.membership != Membership.join ||
@@ -131,34 +131,44 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
         continue;
       }
       await _tolerated('read', () async {
-        final member =
-            await _tolerated(
-              'localMember',
-              () => _storedMember(room, userId),
-            ) ??
-            ledger.confirmed(room);
-        if (member != null) {
-          final chat = await _sharedChatOf(room, member);
-          if (chat != null) chats.add(chat);
-        } else if (!room.participantListComplete && ledger.shouldAsk(room)) {
-          unknown.add(room);
-        }
+        final stored = await _tolerated(
+          'localMember',
+          () => _storedMember(room, userId),
+        );
+        final needsServer = stored == null && !room.participantListComplete;
+        if (needsServer && ledger.shouldAsk(room)) unknown.add(room);
+        await _update(
+          chats,
+          room,
+          needsServer ? ledger.confirmed(room) : stored,
+        );
       });
     }
-    yield List.of(chats);
+    yield [...chats.values];
     for (final batch in unknown.slices(_lookupBatch)) {
       await Future.wait(
         batch.map(
           (room) => _tolerated('lookup', () async {
             if (!ledger.shouldAsk(room)) return;
-            final member = await _lookupMember(room, userId, ledger);
-            if (member == null) return;
-            final chat = await _sharedChatOf(room, member);
-            if (chat != null) chats.add(chat);
+            await _lookupMember(room, userId, ledger);
+            await _update(chats, room, ledger.confirmed(room));
           }),
         ),
       );
-      yield List.of(chats);
+      yield [...chats.values];
+    }
+  }
+
+  Future<void> _update(
+    Map<String, SharedChat> chats,
+    Room room,
+    User? member,
+  ) async {
+    final chat = member == null ? null : await _sharedChatOf(room, member);
+    if (chat == null) {
+      chats.remove(room.id);
+    } else {
+      chats[room.id] = chat;
     }
   }
 
@@ -181,7 +191,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
     _ => 'unexpected',
   };
 
-  Future<User?> _lookupMember(
+  Future<void> _lookupMember(
     Room room,
     String userId,
     SharedChatsLookupLedger ledger,
@@ -193,7 +203,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
       final membership = content.tryGet<String>('membership', TryGet.silent);
       if (membership == null) {
         ledger.resolve(room);
-        return null;
+        return;
       }
       final member = User(
         userId,
@@ -203,16 +213,15 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
         membership: membership,
       );
       ledger.confirm(room, member);
-      return member;
     } on MatrixException catch (exception) {
-      return _settleLookupFailure(room, ledger, exception);
+      _settleLookupFailure(room, ledger, exception);
     } on Exception {
       ledger.fail(room, _backoff(ledger.failuresOf(room) + 1));
       rethrow;
     }
   }
 
-  User? _settleLookupFailure(
+  void _settleLookupFailure(
     Room room,
     SharedChatsLookupLedger ledger,
     MatrixException exception,
@@ -220,14 +229,14 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
     final error = exception.error;
     if (error == MatrixError.M_NOT_FOUND || error == MatrixError.M_FORBIDDEN) {
       ledger.resolve(room);
-      return null;
+      return;
     }
     if (error == MatrixError.M_UNKNOWN_TOKEN) {
       if (!ledger.sessionRejected) {
         Logs().w('SharedChatsDatasourceImpl: the session was rejected');
       }
       ledger.rejectSession();
-      return null;
+      return;
     }
     final retryIn =
         _retryAfter(exception) ?? _backoff(ledger.failuresOf(room) + 1);
@@ -242,12 +251,11 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
       exception.response?.headers['retry-after']?.trim() ?? '',
     );
     final millis = exception.retryAfterMs;
-    final asked = seconds != null && seconds >= 0
+    return seconds != null && seconds >= 0
         ? Duration(seconds: seconds)
         : millis == null || millis < 0
         ? null
         : Duration(milliseconds: millis);
-    return asked == null || asked <= _maxRetryDelay ? asked : _maxRetryDelay;
   }
 
   Duration _backoff(int attempt) {
@@ -276,7 +284,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
       memberCount:
           (room.summary.mJoinedMemberCount ?? 0) +
           (room.summary.mInvitedMemberCount ?? 0),
-      hasMessage: lastMessage != null,
+      hasMessage: preview is! RoomPreviewEmpty,
       lastActivity: lastMessage?.originServerTs ?? room.realLatestEventTime,
     );
   }

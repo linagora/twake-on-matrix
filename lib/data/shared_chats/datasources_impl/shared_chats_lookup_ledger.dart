@@ -45,8 +45,11 @@ final class SharedChatsLookupLedger {
         lookup.failures < _maxAttempts;
   }
 
-  void resolve(Room room) =>
-      _transition((state) => state.of(room).resolved = true);
+  void resolve(Room room) => _transition((state) {
+    state.of(room)
+      ..resolved = true
+      ..confirmed = null;
+  });
 
   void confirm(Room room, User member) {
     _transition((state) {
@@ -55,11 +58,7 @@ final class SharedChatsLookupLedger {
         ..confirmed = member;
     });
     _scheduleDue(_confirmedTtl, () {
-      _transition((state) {
-        state.of(room)
-          ..resolved = false
-          ..confirmed = null;
-      });
+      _transition((state) => state.of(room).resolved = false);
     });
   }
 
