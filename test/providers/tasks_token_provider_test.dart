@@ -26,6 +26,7 @@ class _FakeSession extends DriveSessionNotifier {
   _FakeSession(this.refreshToken);
 
   final String? refreshToken;
+  final replaced = <(String, String, String, String)>[];
 
   @override
   DriveSession? build() => null;
@@ -41,6 +42,14 @@ class _FakeSession extends DriveSessionNotifier {
   );
 
   @override
+  Future<void> replaceRefreshToken(
+    String used,
+    String rotated, {
+    required String userId,
+    required String issuer,
+  }) async => replaced.add((used, rotated, userId, issuer));
+
+  @override
   Future<DriveSession> obtain() => throw StateError('a sign-in was asked');
 }
 
@@ -48,16 +57,20 @@ class _FakeSso implements TwakeSsoSource {
   final asked = <(String, String)>[];
   Completer<void>? gate;
   bool refuses = false;
+  String? rotated;
   late DateTime expiresAt;
 
   @override
   Future<SsoAccessToken> accessTokenFor({
     required String refreshToken,
     required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
   }) async {
     asked.add((refreshToken, audience));
     final value = 'token-${asked.length}';
     await gate?.future;
+    final rotated = this.rotated;
+    if (rotated != null) await onRotated(rotated);
     if (refuses) {
       throw const DriveSignInFailed(DriveSignInFailure.tokenEndpoint);
     }
@@ -75,7 +88,10 @@ void main() {
   late _FakeSso sso;
   late DateTime now;
 
-  ProviderContainer container({String? refreshToken = 'refresh'}) {
+  ProviderContainer container({
+    String? refreshToken = 'refresh',
+    bool watched = true,
+  }) {
     final c = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
@@ -86,7 +102,7 @@ void main() {
         clockProvider.overrideWithValue(() => now),
       ],
     );
-    c.listen(tasksTokenProvider, (_, _) {});
+    if (watched) c.listen(tasksTokenProvider, (_, _) {});
     return c;
   }
 
@@ -153,5 +169,43 @@ void main() {
     await refused;
 
     expect(c.read(tasksTokenProvider), isNull);
+  });
+
+  test('a switch nobody listened to drops the token being asked', () async {
+    final c = container(watched: false);
+    sso.gate = Completer();
+    final pending = obtain(c);
+    await pumpEventQueue();
+    c.read(fakeActiveUserIdProvider.notifier).switchTo('@bob:example.org');
+    final refused = expectLater(pending, throwsA(isA<TasksSignedOut>()));
+    sso.gate!.complete();
+    await refused;
+  });
+
+  test('a token already held is not given to the next account', () async {
+    final c = container(watched: false);
+    await obtain(c);
+    c.read(fakeActiveUserIdProvider.notifier).switchTo('@bob:example.org');
+
+    expect(await obtain(c), 'token-2');
+  });
+
+  test('a rotated refresh token goes back to the account that used it, even '
+      'after a switch', () async {
+    final c = container(watched: false);
+    sso
+      ..gate = Completer()
+      ..rotated = 'rotated';
+    final pending = obtain(c);
+    await pumpEventQueue();
+    final session = c.read(driveSessionProvider.notifier) as _FakeSession;
+    c.read(fakeActiveUserIdProvider.notifier).switchTo('@bob:example.org');
+    final refused = expectLater(pending, throwsA(isA<TasksSignedOut>()));
+    sso.gate!.complete();
+    await refused;
+
+    expect(session.replaced, [
+      ('refresh', 'rotated', '@alice:example.org', 'https://sso.example'),
+    ]);
   });
 }

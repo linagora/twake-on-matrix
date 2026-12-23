@@ -20,5 +20,6 @@ abstract interface class TwakeSsoSource {
   Future<SsoAccessToken> accessTokenFor({
     required String refreshToken,
     required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
   });
 }

@@ -54,6 +54,7 @@ class _GatedSsoSource implements TwakeSsoSource {
   Future<SsoAccessToken> accessTokenFor({
     required String refreshToken,
     required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
   }) => throw UnimplementedError();
 
   @override
@@ -415,6 +416,72 @@ void main() {
 
       await dropped;
       expect(source.refreshed, isEmpty);
+    });
+  });
+
+  group('DriveSessionNotifier.replaceRefreshToken', () {
+    const alice = '@alice:example.org';
+    const bob = '@bob:example.org';
+
+    Future<ProviderContainer> signedIn() async {
+      store.tokens[alice] = 'used';
+      final c = container();
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+      return c;
+    }
+
+    Future<void> rotate(ProviderContainer c, [String to = 'rotated']) => c
+        .read(driveSessionProvider.notifier)
+        .replaceRefreshToken(
+          'used',
+          to,
+          userId: alice,
+          issuer: _enabled.ssoUrl,
+        );
+
+    String? held(ProviderContainer c) =>
+        c.read(driveSessionProvider)?.idToken.refreshToken;
+
+    test('keeps the new token in the session and in the store', () async {
+      final c = await signedIn();
+
+      await rotate(c);
+
+      expect(held(c), 'rotated');
+      expect(store.tokens[alice], 'rotated');
+    });
+
+    test('after a switch, keeps it for the account that used it', () async {
+      final c = await signedIn();
+      switchAccount(c, bob);
+      store.tokens[bob] = 'used';
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+
+      await rotate(c);
+
+      expect(held(c), 'used');
+      expect(store.tokens, {alice: 'rotated', bob: 'used'});
+    });
+
+    test('keeps nothing for an account that logged out', () async {
+      final c = await signedIn();
+      switchAccount(c, bob);
+      store.tokens.remove(alice);
+
+      await rotate(c);
+
+      expect(store.tokens, isEmpty);
+    });
+
+    test('does not replace the token of a newer sign-in', () async {
+      final c = await signedIn();
+      await rotate(c);
+      store.tokens[alice] = 'newer';
+
+      await rotate(c, 'late');
+
+      expect(held(c), 'rotated');
+      expect(store.tokens[alice], 'newer');
     });
   });
 

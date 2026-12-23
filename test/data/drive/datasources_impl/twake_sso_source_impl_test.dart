@@ -249,6 +249,7 @@ void main() {
       final token = await source().accessTokenFor(
         refreshToken: 'the-refresh-token',
         audience: 'twaketasks',
+        onRotated: (_) async => fail('the token was not rotated'),
       );
 
       expect(token.value, 'for-tasks');
@@ -277,11 +278,41 @@ void main() {
       };
 
       await expectLater(
-        source().accessTokenFor(refreshToken: 'r', audience: 'twaketasks'),
+        source().accessTokenFor(
+          refreshToken: 'r',
+          audience: 'twaketasks',
+          onRotated: (_) async => fail('the token was not rotated'),
+        ),
         throwsA(isA<DriveSignInFailed>()),
       );
       expect(launcher.lastUrl, isNull);
     });
+  });
+
+  test('accessTokenFor hands over a rotated refresh token before an exchange '
+      'that fails', () async {
+    final rotated = <String>[];
+    tokenAnswer = (options) {
+      final form = options.data as Map<Object?, Object?>;
+      return form['grant_type'] == 'refresh_token'
+          ? jsonResponse({
+              'access_token': 'own',
+              'expires_in': 3600,
+              'refresh_token': 'rotated',
+            })
+          : jsonResponse({'error': 'server_error'}, 500);
+    };
+
+    await expectLater(
+      source().accessTokenFor(
+        refreshToken: 'r',
+        audience: 'twaketasks',
+        onRotated: (token) async => rotated.add(token),
+      ),
+      throwsA(isA<DriveException>()),
+    );
+
+    expect(rotated, ['rotated']);
   });
 
   group('TwakeSsoSourceImpl.signIn', () {

@@ -26,6 +26,7 @@ class _FakeSsoSource implements TwakeSsoSource {
   Future<SsoAccessToken> accessTokenFor({
     required String refreshToken,
     required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
   }) => throw UnimplementedError();
 
   @override

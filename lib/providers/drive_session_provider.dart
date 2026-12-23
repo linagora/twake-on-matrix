@@ -60,6 +60,29 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
     return session != null && _isOfCurrentSso(session.idToken) ? session : null;
   }
 
+  Future<void> replaceRefreshToken(
+    String used,
+    String rotated, {
+    required String userId,
+    required String issuer,
+  }) async {
+    final session = state;
+    if (session != null &&
+        session.idToken.refreshToken == used &&
+        userId == ref.read(activeUserIdProvider)) {
+      state = session.copyWith(
+        idToken: session.idToken.copyWith(refreshToken: rotated),
+      );
+    }
+    try {
+      final store = ref.read(ssoRefreshTokenStoreProvider);
+      if (await store.read(userId, issuer: issuer) != used) return;
+      await store.write(userId, rotated, issuer: issuer);
+    } on Exception {
+      Logs().w('DriveSessionNotifier::replaceRefreshToken: the store failed');
+    }
+  }
+
   Future<DriveSession?> _obtainSilently(_Turn turn) async {
     try {
       final issuer = ref.read(driveConfigProvider).ssoUrl;

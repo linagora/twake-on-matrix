@@ -38,28 +38,40 @@ class TasksToken extends _$TasksToken {
       .isBefore(token.expiresAt.subtract(_expiryMargin));
 
   Future<String> _start() {
+    final userId = ref.read(activeUserIdProvider);
+    if (userId == null) return Future.error(const TasksSignedOut());
     late final Future<String> exchange;
-    bool isCurrent() => ref.mounted && identical(_exchange, exchange);
-    exchange = _exchangeToken(isCurrent).whenComplete(() {
+    bool isCurrent() =>
+        ref.mounted &&
+        identical(_exchange, exchange) &&
+        userId == ref.read(activeUserIdProvider);
+    exchange = _exchangeToken(userId, isCurrent).whenComplete(() {
       if (isCurrent()) _exchange = null;
     });
     return _exchange = exchange;
   }
 
-  Future<String> _exchangeToken(bool Function() isCurrent) async {
+  Future<String> _exchangeToken(
+    String userId,
+    bool Function() isCurrent,
+  ) async {
     try {
-      final ssoSource = ref.read(
-        twakeSsoSourceProvider(ref.read(driveConfigProvider)),
-      );
-      final session = await ref
-          .read(driveSessionProvider.notifier)
-          .obtainSilently();
+      final config = ref.read(driveConfigProvider);
+      final ssoSource = ref.read(twakeSsoSourceProvider(config));
+      final sessions = ref.read(driveSessionProvider.notifier);
+      final session = await sessions.obtainSilently();
       if (!isCurrent()) throw const TasksSignedOut();
       final refreshToken = session?.idToken.refreshToken;
       if (refreshToken == null) throw const TasksSignedOut();
       final token = await ssoSource.accessTokenFor(
         refreshToken: refreshToken,
         audience: AppConstants.twakeTasksAudience,
+        onRotated: (rotated) => sessions.replaceRefreshToken(
+          refreshToken,
+          rotated,
+          userId: userId,
+          issuer: config.ssoUrl,
+        ),
       );
       if (!isCurrent()) throw const TasksSignedOut();
       state = token;

@@ -91,6 +91,7 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
   Future<SsoAccessToken> accessTokenFor({
     required String refreshToken,
     required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
   }) async {
     final discovery = await _discover();
     final own = await _postToken(
@@ -98,6 +99,8 @@ class TwakeSsoSourceImpl implements TwakeSsoSource {
       _refreshForm(refreshToken),
       OidcAccessTokenModel.fromJson,
     );
+    final rotated = own.refreshToken;
+    if (rotated != null && rotated != refreshToken) await onRotated(rotated);
     final exchanged = await _postToken(discovery, {
       'grant_type': 'urn:ietf:params:oauth:grant-type:token-exchange',
       'client_id': _config.ssoClientId,
