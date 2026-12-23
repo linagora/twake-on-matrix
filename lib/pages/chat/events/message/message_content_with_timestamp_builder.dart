@@ -379,6 +379,7 @@ class _MessageContentWithTimestampBuilderState
   bool _canSaveToDrive(Event event) =>
       PlatformInfos.isMobile &&
       event.hasAttachment &&
+      event.type != EventTypes.Sticker &&
       ref.read(driveConfigProvider).isEnabled;
 
   PollRef _pollRefOf(Event event) =>

@@ -242,6 +242,12 @@ void main() {
     expect(logo.colorFilter, isNull);
   });
 
+  testWidgets('a sticker does not offer it', (tester) async {
+    await openMenuOf(tester, [eventOf(_url, type: EventTypes.Sticker)]);
+
+    expect(saveToDrive, findsNothing);
+  });
+
   testWidgets('an album saves every image from its menu, with a spinner over '
       'each image while it saves', (tester) async {
     final album = [
