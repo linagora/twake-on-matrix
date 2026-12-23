@@ -10,6 +10,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
   const SavedMessagesRoomDatasourceImpl(
     this._client, {
     this.syncTimeout = const Duration(seconds: 10),
+    this.onForgotten,
   });
 
   static const accountDataType = NotesRoomClientExtension.accountDataType;
@@ -25,6 +26,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
 
   final Client? _client;
   final Duration syncTimeout;
+  final Future<void> Function(Client client, String roomId)? onForgotten;
 
   Client get _requireClient =>
       _client ?? (throw const SavedMessagesRoomNoAccountException());
@@ -126,6 +128,7 @@ class SavedMessagesRoomDatasourceImpl implements SavedMessagesRoomDatasource {
       final client = _requireClient;
       await client.leaveRoom(roomId);
       await client.forgetRoom(roomId);
+      await onForgotten?.call(client, roomId);
     } on Exception catch (exception, stackTrace) {
       Logs().w(
         'SavedMessagesRoomDatasourceImpl: $roomId not discarded',

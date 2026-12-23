@@ -1,3 +1,4 @@
+import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
@@ -1791,10 +1792,12 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void forgetRoom() async {
+    final archived = room!;
+    final keeper = ref.read(archivedRoomsKeeperProvider);
     final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: room!.forget,
+      future: () => keeper.forgetAndDrop(archived),
     );
-    if (result.error != null) return;
+    if (result.error != null || !mounted) return;
     const ArchiveRoute().go(context);
   }
 
