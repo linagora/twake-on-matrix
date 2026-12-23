@@ -75,9 +75,9 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
       );
     }
     try {
-      final store = ref.read(ssoRefreshTokenStoreProvider);
-      if (await store.read(userId, issuer: issuer) != used) return;
-      await store.write(userId, rotated, issuer: issuer);
+      await ref
+          .read(ssoRefreshTokenStoreProvider)
+          .replace(userId, used: used, rotated: rotated, issuer: issuer);
     } on Exception {
       Logs().w('DriveSessionNotifier::replaceRefreshToken: the store failed');
     }

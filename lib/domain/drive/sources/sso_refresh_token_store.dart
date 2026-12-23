@@ -16,6 +16,13 @@ abstract interface class SsoRefreshTokenStore {
     required String issuer,
   });
 
+  Future<void> replace(
+    String userId, {
+    required String used,
+    required String rotated,
+    required String issuer,
+  });
+
   /// Safe to call twice, and for a user with no token.
   Future<void> delete(String userId);
 }

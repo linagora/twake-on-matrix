@@ -78,13 +78,25 @@ class SsoRefreshTokenStoreImpl implements SsoRefreshTokenStore {
     String userId,
     String refreshToken, {
     required String issuer,
-  }) => _inTurn(
-    userId,
-    () => _storage.write(
-      key: _key(userId),
-      value: jsonEncode({'issuer': issuer, 'token': refreshToken}),
-    ),
-  );
+  }) => _inTurn(userId, () => _write(userId, refreshToken, issuer));
+
+  @override
+  Future<void> replace(
+    String userId, {
+    required String used,
+    required String rotated,
+    required String issuer,
+  }) => _inTurn(userId, () async {
+    final stored = await _storage.read(key: _key(userId));
+    if (_tokenFor(stored, issuer) != used) return;
+    await _write(userId, rotated, issuer);
+  });
+
+  Future<void> _write(String userId, String refreshToken, String issuer) =>
+      _storage.write(
+        key: _key(userId),
+        value: jsonEncode({'issuer': issuer, 'token': refreshToken}),
+      );
 
   @override
   Future<void> delete(String userId) =>

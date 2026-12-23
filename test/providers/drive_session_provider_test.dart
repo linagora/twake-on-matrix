@@ -6,7 +6,11 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/domain/drive/usecases/resolve_drive_session_usecase.provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store.provider.dart';
+import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store_impl.dart';
+import 'package:twake_chat/domain/drive/sources/sso_refresh_token_store.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
 import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
@@ -132,6 +136,7 @@ void main() {
     DriveConfig config = _enabled,
     DriveConfig Function()? readConfig,
     List<Client> accounts = const [],
+    SsoRefreshTokenStore? secureStore,
     bool watched = true,
     List<ProviderObserver> observers = const [],
   }) {
@@ -144,7 +149,7 @@ void main() {
         ),
         accountClientsProvider.overrideWith(() => _Accounts(accounts)),
         followFakeActiveUserId(),
-        useSsoRefreshTokenStore(store),
+        ssoRefreshTokenStoreProvider.overrideWithValue(secureStore ?? store),
         driveConfigProvider.overrideWith((_) => readConfig?.call() ?? config),
         resolveDriveSessionUseCaseProvider.overrideWith(
           (ref) => ResolveDriveSessionUseCase(
@@ -471,6 +476,21 @@ void main() {
       await rotate(c);
 
       expect(store.tokens, isEmpty);
+    });
+
+    test('a logout while it is kept leaves no token', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final secureStore = SsoRefreshTokenStoreImpl(
+        const FlutterSecureStorage(),
+      );
+      await secureStore.write(alice, 'used', issuer: _enabled.ssoUrl);
+      final c = container(secureStore: secureStore);
+
+      final kept = rotate(c);
+      await secureStore.delete(alice);
+      await kept;
+
+      expect(await secureStore.read(alice, issuer: _enabled.ssoUrl), isNull);
     });
 
     test('does not replace the token of a newer sign-in', () async {
