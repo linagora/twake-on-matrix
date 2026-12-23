@@ -4988,5 +4988,10 @@
     "placeholders": {
       "duration": {}
     }
+  },
+  "chatsInCommon": "Chats in common",
+  "@chatsInCommon": {
+    "type": "text",
+    "placeholders": {}
   }
 }

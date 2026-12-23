@@ -123,7 +123,7 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
         .whereType<List<Object?>>()
         .expand((roomIds) => roomIds)
         .toSet();
-    final chats = <String, SharedChat>{};
+    final chats = <Room, SharedChat>{};
     final unknown = <Room>[];
     for (final room in client.listedRooms) {
       if (room.membership != Membership.join ||
@@ -131,17 +131,13 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
         continue;
       }
       await _tolerated('read', () async {
-        final stored = await _tolerated(
-          'localMember',
-          () => _storedMember(room, userId),
-        );
-        final needsServer = stored == null && !room.participantListComplete;
-        if (needsServer && ledger.shouldAsk(room)) unknown.add(room);
-        await _update(
-          chats,
-          room,
-          needsServer ? ledger.confirmed(room) : stored,
-        );
+        final current = await _currentMember(room, userId, ledger);
+        if (!current.isStored &&
+            !room.participantListComplete &&
+            ledger.shouldAsk(room)) {
+          unknown.add(room);
+        }
+        await _update(chats, room, current.member);
       });
     }
     yield [...chats.values];
@@ -155,20 +151,46 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
           }),
         ),
       );
-      yield [...chats.values];
+      yield await _stillShared(chats, userId, ledger);
     }
   }
 
+  Future<({User? member, bool isStored})> _currentMember(
+    Room room,
+    String userId,
+    SharedChatsLookupLedger ledger,
+  ) async {
+    final read = await _tolerated(
+      'localMember',
+      () async => (member: await _storedMember(room, userId)),
+    );
+    final stored = read == null ? _memberInMemory(room, userId) : read.member;
+    if (stored != null) return (member: stored, isStored: true);
+    final isAbsent = read != null && room.participantListComplete;
+    return (member: isAbsent ? null : ledger.confirmed(room), isStored: false);
+  }
+
+  Future<List<SharedChat>> _stillShared(
+    Map<Room, SharedChat> chats,
+    String userId,
+    SharedChatsLookupLedger ledger,
+  ) async => [
+    for (final MapEntry(key: room, value: chat) in chats.entries)
+      if ((await _currentMember(room, userId, ledger)).member?.membership ==
+          Membership.join)
+        chat,
+  ];
+
   Future<void> _update(
-    Map<String, SharedChat> chats,
+    Map<Room, SharedChat> chats,
     Room room,
     User? member,
   ) async {
     final chat = member == null ? null : await _sharedChatOf(room, member);
     if (chat == null) {
-      chats.remove(room.id);
+      chats.remove(room);
     } else {
-      chats[room.id] = chat;
+      chats[room] = chat;
     }
   }
 
@@ -264,8 +286,11 @@ final class SharedChatsDatasourceImpl implements SharedChatsSource {
     return delay > _maxRetryDelay ? _maxRetryDelay : delay;
   }
 
+  User? _memberInMemory(Room room, String userId) =>
+      room.getState(EventTypes.RoomMember, userId)?.asUser(room);
+
   Future<User?> _storedMember(Room room, String userId) async {
-    final inMemory = room.getState(EventTypes.RoomMember, userId)?.asUser(room);
+    final inMemory = _memberInMemory(room, userId);
     if (!room.partial && inMemory != null) return inMemory;
     return await room.client.database.getUser(userId, room) ?? inMemory;
   }

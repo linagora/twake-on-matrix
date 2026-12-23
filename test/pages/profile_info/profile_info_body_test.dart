@@ -16,7 +16,10 @@ import 'package:twake_chat/domain/room_members/exceptions/room_members_exception
 import 'package:twake_chat/domain/usecase/user_info/get_user_info_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_body.dart';
+import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/transfer_ownership_controller.dart';
+import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/user_extension.dart';
@@ -24,6 +27,7 @@ import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../domain/report/fake_report_repository.dart';
 import '../chat_details/fake_room_members_repository.dart';
+import '../shared_chats/shared_chat_fixture.dart';
 
 const _dialogChromeAllowance = 72.0;
 
@@ -94,7 +98,46 @@ class _FakeUser extends Fake implements User {
   }) => 'Member';
 }
 
+Future<void> _pumpProfileBody(
+  WidgetTester tester,
+  User user, {
+  FakeReportRepository? repository,
+  VoidCallback? onNewChatOpen,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      retry: (_, _) => null,
+      overrides: [
+        matrixClientProvider.overrideWithValue(_FakeClient()),
+        reportUserUseCaseProvider.overrideWithValue(
+          ReportUserUseCase(repository ?? FakeReportRepository()),
+        ),
+        sharedChatsProvider(user.id).overrideWith(
+          (ref) => Stream.value([
+            sharedChatFixture(roomId: '!team:example.com', name: 'Team'),
+          ]),
+        ),
+      ],
+      child: MaterialApp(
+        navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        locale: const Locale('en'),
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ProfileInfoBody(user: user, onNewChatOpen: onNewChatOpen),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
 void main() {
+  _chatsInCommonTests();
+
   setUp(() {
     GetIt.instance.registerSingleton(ResponsiveUtils());
     GetIt.instance.registerSingleton<GetUserInfoInteractor>(
@@ -306,31 +349,8 @@ void main() {
 
     setUp(() => repository = FakeReportRepository());
 
-    Future<void> pumpBody(WidgetTester tester, User user) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            matrixClientProvider.overrideWithValue(_FakeClient()),
-            reportUserUseCaseProvider.overrideWithValue(
-              ReportUserUseCase(repository),
-            ),
-          ],
-          child: MaterialApp(
-            navigatorKey: TwakeApp.routerKey = GlobalKey<NavigatorState>(),
-            theme: ThemeData(
-              extensions: [LinagoraTextThemeExtension.material()],
-            ),
-            locale: const Locale('en'),
-            localizationsDelegates: L10n.localizationsDelegates,
-            supportedLocales: L10n.supportedLocales,
-            home: Scaffold(
-              body: SingleChildScrollView(child: ProfileInfoBody(user: user)),
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
-    }
+    Future<void> pumpBody(WidgetTester tester, User user) =>
+        _pumpProfileBody(tester, user, repository: repository);
 
     Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
       await tester.ensureVisible(finder);
@@ -443,5 +463,57 @@ void main() {
         expect(find.text(message(L10n.of(body)!)), findsOneWidget);
       });
     }
+  });
+}
+
+void _chatsInCommonTests() {
+  group('ProfileInfoBody chats in common', () {
+    testWidgets('are shown on another member profile', (tester) async {
+      await _pumpProfileBody(tester, _FakeUser(Membership.join));
+
+      expect(find.text('Chats in common'), findsOneWidget);
+      expect(find.text('Team'), findsOneWidget);
+    });
+
+    testWidgets('line up with the Matrix ID card', (tester) async {
+      await _pumpProfileBody(tester, _FakeUser(Membership.join));
+
+      Rect cardIn(Type section, Type card) => tester.getRect(
+        find
+            .descendant(of: find.byType(section), matching: find.byType(card))
+            .first,
+      );
+      final matrixIdCard = cardIn(ProfileInfoContactRows, DecoratedBox);
+      final sharedChatsCard = cardIn(SharedChatsSection, Material);
+
+      expect(sharedChatsCard.left, matrixIdCard.left);
+      expect(sharedChatsCard.right, matrixIdCard.right);
+    });
+
+    testWidgets('are not shown on the own profile', (tester) async {
+      await _pumpProfileBody(
+        tester,
+        _FakeUser(Membership.join, id: '@me:example.com'),
+      );
+
+      expect(find.text('Chats in common'), findsNothing);
+    });
+
+    testWidgets('can close the profile before opening a room', (tester) async {
+      void closeProfile() {}
+
+      await _pumpProfileBody(
+        tester,
+        _FakeUser(Membership.join),
+        onNewChatOpen: closeProfile,
+      );
+
+      expect(
+        tester
+            .widget<SharedChatsSection>(find.byType(SharedChatsSection))
+            .onNewChatOpen,
+        closeProfile,
+      );
+    });
   });
 }

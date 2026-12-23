@@ -14,6 +14,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
+import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section_style.dart';
 import 'package:twake_chat/presentation/extensions/contact/unified_contact_extension.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
@@ -41,6 +43,7 @@ class ChatProfileInfoAppBar extends StatefulWidget {
   final bool innerBoxIsScrolled;
   final VoidCallback onMessage;
   final VoidCallback onSearch;
+  final VoidCallback? onNewChatOpen;
 
   const ChatProfileInfoAppBar({
     super.key,
@@ -64,6 +67,7 @@ class ChatProfileInfoAppBar extends StatefulWidget {
     required this.innerBoxIsScrolled,
     required this.onMessage,
     required this.onSearch,
+    this.onNewChatOpen,
   });
 
   @override
@@ -203,6 +207,7 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                             onChatInfoTap: _handleGroupInfoTap,
                             animationController: animationController,
                             onSearch: widget.onSearch,
+                            onNewChatOpen: widget.onNewChatOpen,
                             onMessage: widget.onMessage,
                           );
                         }
@@ -229,6 +234,7 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                             animationController: animationController,
                             avatarUri: widget.avatarUri,
                             onSearch: widget.onSearch,
+                            onNewChatOpen: widget.onNewChatOpen,
                             onMessage: widget.onMessage,
                           );
                         }
@@ -254,6 +260,7 @@ class _ChatProfileInfoAppBarState extends State<ChatProfileInfoAppBar>
                           onChatInfoTap: _handleGroupInfoTap,
                           animationController: animationController,
                           onSearch: widget.onSearch,
+                          onNewChatOpen: widget.onNewChatOpen,
                           onMessage: widget.onMessage,
                         );
                       },
@@ -350,9 +357,21 @@ class _SizedAppBar extends StatelessWidget {
             final contacts =
                 ref.watch(contactsControllerProvider).asData?.value ??
                 const <UnifiedContact>[];
+            final matrixId = contact?.matrixId ?? user?.id;
+            final sharedChatsCount = matrixId == null
+                ? 0
+                : ref.watch(
+                    sharedChatsProvider(
+                      matrixId,
+                    ).select((chats) => chats.value?.length ?? 0),
+                  );
             return builder(
               context,
-              getToolbarHeight(context, lookupContact, contacts),
+              getToolbarHeight(context, lookupContact, contacts) +
+                  const SharedChatsSectionStyle().heightFor(
+                    context,
+                    sharedChatsCount,
+                  ),
             );
           },
         );

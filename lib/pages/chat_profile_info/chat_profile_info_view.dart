@@ -71,6 +71,7 @@ class ChatProfileInfoView extends StatelessWidget {
               matrixId: user?.id,
               onMessage: controller.handleOnMessage,
               onSearch: controller.handleOnSearch,
+              onNewChatOpen: controller.widget.onBack,
             ),
           ];
         },
