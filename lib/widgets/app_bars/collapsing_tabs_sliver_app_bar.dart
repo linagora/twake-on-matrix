@@ -13,6 +13,7 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
   });
 
   static const double _maxHeaderTextScaleFactor = 1.34;
+  static const int _maxFixedTabs = 4;
 
   final Widget header;
   final double headerHeight;
@@ -50,8 +51,11 @@ class CollapsingTabsSliverAppBar extends StatelessWidget {
   TabBar _buildTabBar(BuildContext context) {
     final theme = Theme.of(context);
     final titleStyle = theme.textTheme.titleSmall;
+    final isScrollable = tabTitles.length > _maxFixedTabs;
     return TabBar(
-      physics: const NeverScrollableScrollPhysics(),
+      isScrollable: isScrollable,
+      tabAlignment: isScrollable ? TabAlignment.start : null,
+      physics: isScrollable ? null : const NeverScrollableScrollPhysics(),
       indicatorSize: TabBarIndicatorSize.tab,
       indicatorColor: theme.colorScheme.primary,
       indicatorPadding: const EdgeInsets.symmetric(horizontal: 12.0),
