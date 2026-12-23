@@ -248,7 +248,7 @@ void main() {
       uploads.onUpload = () => queue.removeFirst()();
     }
 
-    test('a file queued, saving or saved is not sent again', () async {
+    test('a file queued or saving is not sent again', () async {
       final upload = Completer<DriveSaveOutcome>();
       uploads.onUpload = () => upload.future;
       final saving = saveAll([photo, report, report, photo]);
@@ -257,10 +257,6 @@ void main() {
       upload.complete(const DriveSaved(savedPhoto));
       await saving();
       expect(attachments.fetched, [photo, report]);
-
-      await controller().save(photo);
-
-      expect(stateOf(photo), const DriveSaveState.saved(savedPhoto));
       expect(uploads.uploads, hasLength(2));
     });
 
@@ -407,19 +403,16 @@ void main() {
       expect(batches, [failed, null, failed]);
     });
 
-    group('a file saved before', () {
+    group('a file already saved', () {
       const savedReport = DriveSavedFile(fileId: 'file-2', name: 'report.pdf');
       const savedAlbum = DriveSavedFile(fileId: 'file-3', name: 'album.png');
+      const savedAgain = DriveSavedFile(
+        fileId: 'file-4',
+        name: 'photo (2).png',
+      );
       late List<DriveSaveBatch?> batches;
 
-      setUp(() async {
-        answerUploadsWith([
-          () async => const DriveSaved(savedPhoto),
-          () async => const DriveSaved(savedReport),
-          () async => const DriveSaved(savedAlbum),
-        ]);
-        await saveAll([photo, report])();
-        await pumpEventQueue();
+      setUp(() {
         batches = [];
         container.listen(
           driveSaveBatchProvider,
@@ -427,107 +420,86 @@ void main() {
         );
       });
 
-      test('is told again on a tap and not sent again', () async {
+      Future<void> savePhotoFirst() async {
         await controller().save(photo);
         await pumpEventQueue();
+        batches.clear();
+      }
 
-        expect(batches, [
-          null,
-          DriveSaveBatch(saved: {photo: savedPhoto}),
+      test('in the queue that still runs is told once and not sent '
+          'again', () async {
+        final reportUpload = Completer<DriveSaveOutcome>();
+        answerUploadsWith([
+          () async => const DriveSaved(savedPhoto),
+          () => reportUpload.future,
         ]);
+        final saving = saveAll([photo, report]);
+        await pumpEventQueue();
         expect(stateOf(photo), const DriveSaveState.saved(savedPhoto));
-        expect(uploads.uploads, hasLength(2));
+
+        await saveAll([photo, photo])();
+        reportUpload.complete(const DriveSaved(savedReport));
+        await saving();
+        await pumpEventQueue();
+
+        expect(batches, [
+          DriveSaveBatch(saved: {photo: savedPhoto, report: savedReport}),
+        ]);
+        expect(attachments.fetched, [photo, report]);
       });
 
-      for (final (name, taps, saved) in [
-        (
-          'in a fully saved album is told in one batch with all its files',
-          [photo, report],
-          {photo: savedPhoto, report: savedReport},
-        ),
-        (
-          'tapped many times is sent never and told once',
-          [photo, photo, photo],
-          {photo: savedPhoto},
-        ),
-      ]) {
-        test(name, () async {
-          await saveAll(taps)();
-          await pumpEventQueue();
-
-          expect(batches, [null, DriveSaveBatch(saved: saved)]);
-          expect(uploads.uploads, hasLength(2));
-        });
-      }
-
-      for (final order in [
-        [photo, _album, report],
-        [_album, photo, report],
-      ]) {
-        test('in a partly saved album tapped as $order is told in one batch '
-            'with all its files', () async {
-          await saveAll(order)();
-          await pumpEventQueue();
-
-          expect(batches, [
-            null,
-            DriveSaveBatch(
-              saved: {
-                photo: savedPhoto,
-                report: savedReport,
-                _album: savedAlbum,
-              },
-            ),
-          ]);
-          expect(attachments.fetched, [photo, report, _album]);
-        });
-      }
-
-      test('tapped while another file saves joins the batch of that '
-          'file', () async {
-        final upload = Completer<DriveSaveOutcome>();
-        uploads.onUpload = () => upload.future;
-        final saving = controller().save(_album);
-        await pumpEventQueue();
+      test('is sent again on a tap once its result was told', () async {
+        answerUploadsWith([
+          () async => const DriveSaved(savedPhoto),
+          () async => const DriveSaved(savedAgain),
+        ]);
+        await savePhotoFirst();
         await controller().save(photo);
-        await pumpEventQueue();
-        expect(batches, [null]);
-
-        upload.complete(const DriveSaved(savedAlbum));
-        await saving;
         await pumpEventQueue();
 
         expect(batches, [
           null,
-          DriveSaveBatch(saved: {_album: savedAlbum, photo: savedPhoto}),
+          DriveSaveBatch(saved: {photo: savedAgain}),
         ]);
+        expect(attachments.fetched, [photo, photo]);
       });
 
-      test('is still told when the sign-in of a new file is closed, and the '
-          'new file is dropped', () async {
-        onObtain = () async => throw const DriveSignInCancelled();
+      test('is sent again with the rest of its album, told in one '
+          'batch', () async {
+        answerUploadsWith([
+          () async => const DriveSaved(savedPhoto),
+          () async => const DriveSaved(savedAgain),
+          () async => const DriveSaved(savedAlbum),
+        ]);
+        await savePhotoFirst();
         await saveAll([photo, _album])();
         await pumpEventQueue();
 
         expect(batches, [
           null,
+          DriveSaveBatch(saved: {photo: savedAgain, _album: savedAlbum}),
+        ]);
+        expect(attachments.fetched, [photo, photo, _album]);
+      });
+
+      test('is still told when the sign-in of the next file is closed, and '
+          'that file is dropped', () async {
+        onObtain = () async {
+          onObtain = () async => throw const DriveSignInCancelled();
+          return driveSession('first');
+        };
+        await saveAll([photo, _album])();
+        await pumpEventQueue();
+
+        expect(batches, [
           DriveSaveBatch(saved: {photo: savedPhoto}),
         ]);
         expect(stateOf(_album), isNull);
       });
 
-      test('is forgotten on an account change and sent again', () async {
-        switchTo(_bob);
-        await pumpEventQueue();
-        switchTo(_alice);
-        uploads.onUpload = () async => const DriveSaved(savedPhoto);
-        await controller().save(photo);
-
-        expect(uploads.uploads, hasLength(3));
-      });
-
       test('is told nothing when the account changes before the batch is '
           'told', () async {
+        await savePhotoFirst();
         unawaited(controller().save(photo));
         switchTo(_bob);
         await pumpEventQueue();
@@ -811,6 +783,7 @@ void main() {
     };
     final sendable = {
       null,
+      saved,
       const DriveSaveState.notSaved(DriveSaveFailure.rejected),
       const DriveSaveState.unconfirmed(),
     };

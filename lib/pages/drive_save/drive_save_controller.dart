@@ -37,10 +37,7 @@ class DriveSaveController extends _$DriveSaveController {
   }
 
   Future<void> save(DriveAttachmentRef attachment) {
-    if (_isBusy(attachment)) return Future.value();
-    if (state[attachment] case DriveSaveSucceeded(file: final savedFile)) {
-      _queue.addSaved(attachment, savedFile);
-      if (!_queue.draining) unawaited(_drain(_queue));
+    if (_isBusy(attachment) || _queue.hasSaved(attachment)) {
       return Future.value();
     }
     final waiter = Completer<void>();
@@ -53,7 +50,6 @@ class DriveSaveController extends _$DriveSaveController {
   Future<void> _drain(_SaveQueue queue) async {
     queue.startDraining();
     ref.read(driveSaveBatchProvider.notifier).start();
-    if (queue.waiting.isEmpty) await Future<void>.value();
     while (_isLive(queue) && queue.waiting.isNotEmpty) {
       final (:attachment, :waiter) = queue.waiting.removeFirst();
       final saving = _saveOne(queue, attachment);
@@ -203,6 +199,9 @@ class _SaveQueue {
   DriveSaveBatch batch = const DriveSaveBatch();
   bool draining = false;
   bool closed = false;
+
+  bool hasSaved(DriveAttachmentRef attachment) =>
+      batch.saved.containsKey(attachment);
 
   void addSaved(DriveAttachmentRef attachment, DriveSavedFile file) {
     final rest = _batchWithout(attachment);
