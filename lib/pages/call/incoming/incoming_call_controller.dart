@@ -8,6 +8,7 @@ import 'package:twake_chat/domain/model/call/call_ring.dart';
 import 'package:twake_chat/pages/call/call_controller.dart';
 import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
+import 'package:twake_chat/providers/do_not_disturb_provider.dart';
 import 'package:twake_chat/utils/logging/log_orchestrator.dart';
 import 'package:twake_chat/utils/logging/log_types.dart';
 
@@ -32,10 +33,18 @@ class IncomingCallController extends _$IncomingCallController {
     final rings =
         ref.watch(callRingsProvider).unwrapPrevious().value ?? const [];
     final call = ref.watch(callControllerProvider);
+    final isMuted = _isMutedBy(ref.watch(activeDoNotDisturbProvider));
     final now = DateTime.now();
     _handled.removeWhere((_, expiresAt) => !expiresAt.isAfter(now));
-    return _pick(rings, call);
+    return isMuted ? const IncomingCallState.quiet() : _pick(rings, call);
   }
+
+  static bool _isMutedBy(AsyncValue<bool> rule) =>
+      switch (rule.unwrapPrevious()) {
+        AsyncData(:final value) => value,
+        AsyncError() => false,
+        AsyncLoading() => true,
+      };
 
   IncomingCallState _pick(List<CallRing> rings, CallState call) {
     final roomInCall = switch (call) {
@@ -57,6 +66,7 @@ class IncomingCallController extends _$IncomingCallController {
   /// [ring] shows elsewhere than in the banner: the banner leaves it.
   void take(CallRing ring) {
     _handled[ring.eventId] = ring.expiresAt;
+    if (_isMutedBy(ref.read(activeDoNotDisturbProvider))) return;
     state = _pick(
       ref.read(callRingsProvider).value ?? const [],
       ref.read(callControllerProvider),
