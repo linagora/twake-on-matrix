@@ -62,6 +62,8 @@ class _RecordingRequest extends KeyVerification {
   final sentTypes = <String>[];
   bool isOffline = false;
   bool failsAfterSending = false;
+  Completer<void>? sending;
+  Future<void> Function()? afterSending;
 
   _RecordingRequest({
     required super.encryption,
@@ -74,6 +76,8 @@ class _RecordingRequest extends KeyVerification {
     makePayload(payload);
     if (isOffline) throw Exception('offline');
     sentTypes.add(type);
+    await sending?.future;
+    await afterSending?.call();
     if (failsAfterSending) throw Exception('signature not uploaded');
   }
 }
@@ -103,13 +107,13 @@ class _SwitchableNetwork extends http.BaseClient {
   final _server = FakeMatrixApi();
   final sentRoomEvents = <String>[];
   bool isOffline = false;
-  bool isSilent = false;
+  Completer<void>? answering;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final path = request.url.path;
     if (isOffline) throw http.ClientException('offline', request.url);
-    if (isSilent) return Completer<http.StreamedResponse>().future;
+    await answering?.future;
     if (path.contains('/send/')) {
       sentRoomEvents.add(request.url.pathSegments.reversed.elementAt(1));
       return http.StreamedResponse(
@@ -126,6 +130,12 @@ enum _EntryPoint { deviceList, recovery }
 void main() {
   late Client client;
   final network = _SwitchableNetwork();
+
+  void makeSessionUnverified() {
+    final session =
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
+    session.signatures = {};
+  }
 
   setUpAll(() async {
     await getClient();
@@ -154,16 +164,14 @@ void main() {
       newDeviceID: 'GHTYAJCE',
     );
     await client.updateUserDeviceKeys(additionalUsers: {_otherPerson});
-    final unverifiedSession =
-        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
-    unverifiedSession.signatures = {};
+    makeSessionUnverified();
   });
 
   setUp(() {
     client.verificationMethods = _allMethods;
     network
       ..isOffline = false
-      ..isSilent = false
+      ..answering = null
       ..sentRoomEvents.clear();
   });
 
@@ -478,6 +486,65 @@ void main() {
         expect(find.text('Verification failed'), findsOneWidget);
       });
 
+      flowTest('No ends the flow when the cancel never gets through', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        await receiveScan(tester, request);
+        final sending = request.sending = Completer();
+
+        await tapAndSettle(tester, 'No');
+        await tester.pump(KeyVerificationExtension.serverAnswerLimit);
+        await settleRealIo(tester);
+
+        expect(request.canceledCode, 'm.user');
+        expect(find.text('Verification failed'), findsOneWidget);
+
+        sending.complete();
+        await settleRealIo(tester);
+
+        expect(request.canceledCode, 'm.user');
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      flowTest('a comparison that cannot start says so and can be retried', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        request.isOffline = true;
+
+        await tapAndSettle(tester, 'Compare emojis instead');
+
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+
+        request.isOffline = false;
+        await tapAndSettle(tester, 'Compare emojis instead');
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(request.state, KeyVerificationState.waitingAccept);
+      });
+
+      flowTest('offline, the comparison and Yes leave nothing to send later', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+        await receiveReady(tester, request);
+        network.isOffline = true;
+
+        await tapAndSettle(tester, 'Compare emojis instead');
+        await receiveScan(tester, request);
+        await tapAndSettle(tester, 'Yes');
+
+        expect(request.sentTypes, isEmpty);
+        expect(request.state, KeyVerificationState.confirmQRScan);
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+      });
+
       for (final arrivesBeforeOpening in [true, false]) {
         flowTest('refuses a scan of a code never made, received '
             '${arrivesBeforeOpening ? 'before' : 'after'} opening', (
@@ -588,6 +655,92 @@ void main() {
     });
   }
 
+  group('When the confirmation fails', () {
+    Future<_RecordingRequest> openScanConfirmation(WidgetTester tester) async {
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request);
+      await receiveScan(tester, request);
+      return request;
+    }
+
+    Future<void> stopFailing(
+      WidgetTester tester,
+      _RecordingRequest request,
+    ) async {
+      request
+        ..failsAfterSending = false
+        ..afterSending = null;
+      await tester.pump(_firstSecretRetry);
+      await settleRealIo(tester);
+      await tester.pump(_secondSecretRetry);
+      await settleRealIo(tester);
+    }
+
+    flowTest('a key refreshed meanwhile is not left verified', (tester) async {
+      final request = await openScanConfirmation(tester);
+      final keyBefore = client.userDeviceKeys[client.userID]!.masterKey!;
+      await tester.runAsync(() => keyBefore.setVerified(false, false));
+      addTearDown(makeSessionUnverified);
+      request
+        ..failsAfterSending = true
+        ..afterSending = () =>
+            client.updateUserDeviceKeys(additionalUsers: {client.userID!});
+
+      await tapAndSettle(tester, 'Yes');
+      await settleRealIo(tester);
+
+      final keyAfter = client.userDeviceKeys[client.userID]!.masterKey!;
+      expect(keyAfter, isNot(same(keyBefore)));
+      expect(keyAfter.directVerified, isFalse);
+      final stored = await tester.runAsync(
+        () => client.database.getUserDeviceKeys(client),
+      );
+      expect(stored![client.userID]!.masterKey!.directVerified, isFalse);
+      await stopFailing(tester, request);
+    });
+
+    flowTest('another identity under the same device id is left alone', (
+      tester,
+    ) async {
+      final request = await openScanConfirmation(tester);
+      final deviceKeys = client.userDeviceKeys[client.userID]!.deviceKeys;
+      final keyBefore = deviceKeys[_peerDevice]!;
+      addTearDown(() => deviceKeys[_peerDevice] = keyBefore);
+      keyBefore.setDirectVerified(false);
+      final otherKey = DeviceKeys.fromJson({
+        ...keyBefore.toJson(),
+        'keys': {
+          ...keyBefore.keys,
+          'ed25519:$_peerDevice': client.fingerprintKey,
+        },
+      }, client)..setDirectVerified(true);
+      request
+        ..failsAfterSending = true
+        ..afterSending = () async => deviceKeys[_peerDevice] = otherKey;
+
+      await tapAndSettle(tester, 'Yes');
+
+      expect(otherKey.directVerified, isTrue);
+      await stopFailing(tester, request);
+    });
+
+    flowTest('a request ended meanwhile is not confirmed', (tester) async {
+      final request = await openScanConfirmation(tester);
+      final answering = network.answering = Completer();
+      final confirmation = request.confirmQrScan();
+      await receive(tester, request, EventTypes.KeyVerificationCancel, {
+        'code': 'm.user',
+        'reason': 'closed',
+      });
+      answering.complete();
+      await settleRealIo(tester);
+
+      expect(await confirmation, isFalse);
+      expect(request.sentTypes, isEmpty);
+    });
+  });
+
   flowTest('speaks of the other person when verifying someone else', (
     tester,
   ) async {
@@ -659,7 +812,7 @@ void main() {
 
     flowTest('a server that never answers does not block Yes', (tester) async {
       await openScanConfirmation(tester);
-      network.isSilent = true;
+      network.answering = Completer();
 
       await tapAndSettle(tester, 'Yes');
       await tester.pump(KeyVerificationExtension.serverAnswerLimit);
@@ -667,7 +820,7 @@ void main() {
 
       expect(find.textContaining('Check your connection'), findsOneWidget);
       expect(network.sentRoomEvents, isEmpty);
-      network.isSilent = false;
+      network.answering = null;
     });
 
     flowTest('No ends the flow offline', (tester) async {
@@ -712,7 +865,7 @@ void main() {
             qrData: null,
             isSelfVerification: true,
             comparesEmojis: true,
-            onCompareSas: () async {},
+            onCompareSas: () async => true,
           ),
         ),
       ),

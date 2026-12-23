@@ -20,7 +20,7 @@ extension KeyVerificationExtension on KeyVerification {
     }
     if (isDone) return;
     try {
-      await cancel(reason.code);
+      await cancel(reason.code).timeout(serverAnswerLimit);
     } catch (error, stackTrace) {
       Logs().w('Verification cancel not sent', error, stackTrace);
       if (!isDone) await cancel(reason.code, true);
@@ -38,21 +38,39 @@ extension KeyVerificationExtension on KeyVerification {
   }
 
   Future<bool> confirmQrScan() async {
-    if (room != null && !await _isServerAnswering()) return false;
-    final otherKeys = client.userDeviceKeys[userId];
-    final verifiedBefore = {
-      for (final key in [
-        otherKeys?.masterKey,
-        otherKeys?.deviceKeys[deviceId],
-      ].nonNulls)
-        key: key.directVerified,
+    if (!await _isServerAnswering()) return false;
+    if (state != KeyVerificationState.confirmQRScan) return false;
+    final unverifiedBefore = {
+      for (final key in _keysToVerify)
+        if (!key.directVerified) key.ed25519Key,
     };
     try {
       await acceptQRScanConfirmation();
       return true;
     } catch (error, stackTrace) {
       Logs().w('Verification confirmation not completed', error, stackTrace);
-      verifiedBefore.forEach((key, value) => key.setDirectVerified(value));
+      for (final key in _keysToVerify) {
+        if (unverifiedBefore.contains(key.ed25519Key)) {
+          await key.setVerified(false, false);
+        }
+      }
+      return false;
+    }
+  }
+
+  Iterable<SignableKey> get _keysToVerify {
+    final otherKeys = client.userDeviceKeys[userId];
+    return [otherKeys?.masterKey, otherKeys?.deviceKeys[deviceId]].nonNulls;
+  }
+
+  Future<bool> startSasInstead() async {
+    if (!await _isServerAnswering()) return false;
+    if (state != KeyVerificationState.askChoice) return true;
+    try {
+      await continueVerification(EventTypes.Sas);
+      return true;
+    } catch (error, stackTrace) {
+      Logs().w('Verification comparison not started', error, stackTrace);
       return false;
     }
   }

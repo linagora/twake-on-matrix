@@ -162,8 +162,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
 
   void acceptSas() => _request?.acceptSas();
 
-  Future<void> startSas() async =>
-      _request?.continueVerification(EventTypes.Sas);
+  Future<bool> startSas() async => await _request?.startSasInstead() ?? false;
 
   Future<bool> acceptQrScan() async => await _request?.confirmQrScan() ?? false;
 

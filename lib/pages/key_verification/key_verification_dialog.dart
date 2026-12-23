@@ -228,7 +228,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           isSelfVerification: widget.request.isSelfVerification,
           comparesEmojis: widget.request.appSupportsEmojis,
           onCompareSas: widget.request.canCompareSas
-              ? () => widget.request.continueVerification(EventTypes.Sas)
+              ? widget.request.startSasInstead
               : null,
         );
         break;

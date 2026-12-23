@@ -1,5 +1,6 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_incomplete_message.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_sas_style.dart';
 import 'package:twake_chat/pages/key_verification/single_action_mixin.dart';
 import 'package:flutter/material.dart';
@@ -59,14 +60,7 @@ class _KeyVerificationQrConfirmViewState
         ),
         if (_hasFailedToConfirm) ...[
           const SizedBox(height: LinagoraSpacing.base),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              l10n.confirmQrScanFailed,
-              textAlign: TextAlign.center,
-              style: KeyVerificationSasStyle.errorStyle(context),
-            ),
-          ),
+          const KeyVerificationIncompleteMessage(),
         ],
         const SizedBox(height: LinagoraSpacing.base * 2),
         Row(
