@@ -111,17 +111,20 @@ class DriveAttachmentSourceImpl implements DriveAttachmentSource {
   ) async {
     final cancelToken = CancelToken();
     unawaited(cancellation.whenCancelled.then((_) => cancelToken.cancel()));
-    var lastReceived = event.attachmentBytesReceived;
+    var isTooLarge = false;
+    var lastProgress = event.attachmentDownloadProgress;
     final idleCheck = Timer.periodic(idleLimit, (_) {
-      final received = event.attachmentBytesReceived;
-      if (received == lastReceived) cancelToken.cancel();
-      lastReceived = received;
+      final progress = event.attachmentDownloadProgress;
+      isTooLarge = isTooLarge || (progress?.bytes ?? 0) > _maxBytes;
+      if (isTooLarge || progress == lastProgress) cancelToken.cancel();
+      lastProgress = progress;
     });
     try {
       final file = await event.getFileInfo(
         cancelToken: cancelToken,
         throwOnError: true,
       );
+      if (isTooLarge) throw const DriveAttachmentTooLarge();
       return file?.filePath;
     } on StateError {
       throw _unavailable('session ended');

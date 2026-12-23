@@ -53,6 +53,14 @@ class _EventStore extends MockDatabase {
   Event? event;
   Exception? error;
   var silent = false;
+  var versionsSilent = false;
+
+  @override
+  Future<({Map<String, Object?> content, DateTime savedAt})?>
+  getCustomCacheObject(String key) async {
+    if (versionsSilent) await Completer<void>().future;
+    return super.getCustomCacheObject(key);
+  }
 
   @override
   Future<Event?> getEventById(String eventId, Room room) async {
@@ -78,6 +86,7 @@ class _FakeMediaAPI extends Fake implements MediaAPI {
   ProgressCallback? _onProgress;
   void Function(File file)? onServed;
   final started = Completer<void>();
+  var downloads = 0;
 
   void receive(int bytes) => _onProgress!(bytes, -1);
 
@@ -92,6 +101,7 @@ class _FakeMediaAPI extends Fake implements MediaAPI {
     final error = this.error;
     if (error != null) throw error;
     _onProgress = onReceiveProgress;
+    downloads++;
     final file = File(savePath)..createSync(recursive: true);
     if (hold case final hold?) {
       await Future.any([hold.future, ?cancelToken?.whenCancel]);
@@ -552,6 +562,61 @@ void main() {
 
       expect(error, isNull);
       expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
+    test('a download that starts after a forwarded copy ended goes on, even '
+        'with as many bytes as the copy had', () async {
+      store.event = eventOf(plainContent());
+      final forwarded = eventOf(plainContent(), eventId: r'$forwarded');
+      final copy = media.hold = Completer<void>();
+      clock.run((_) => unawaited(forwarded.getFileInfo()));
+      await letFilesWork(() => media.started.isCompleted);
+      media.receive(3);
+      startFetch();
+      await letFilesWork(() => clock.periodicTimerCount == 1);
+
+      final own = media.hold = Completer<void>();
+      copy.complete();
+      await letFilesWork(() => media.downloads == 2);
+      media.receive(3);
+      clock.elapse(idleLimit);
+      own.complete();
+      await letFilesWork(() => isDone);
+
+      expect(error, isNull);
+      expect(File(fetched!.path).readAsBytesSync(), _plain);
+    });
+
+    test('a file of no known size is stopped once it is over the limit of '
+        'Twake Drive', () async {
+      store.event = eventOf(plainContent());
+      media.hold = Completer<void>();
+      startFetch();
+      await letFilesWork(() => media.started.isCompleted);
+
+      media.receive(HeadlessWebViewDriveUploader.defaultMaxBytes + 1);
+      clock.elapse(idleLimit);
+      await letFilesWork(() => isDone);
+
+      expect(error, isA<DriveAttachmentTooLarge>());
+      expect(clock.periodicTimerCount, 0);
+      expect(copiesLeft(), isEmpty);
+    });
+
+    test('a run cancelled while the address of the file is looked up stops at '
+        'once', () async {
+      store
+        ..event = eventOf(plainContent())
+        ..versionsSilent = true;
+      startFetch();
+      await letFilesWork(() => clock.periodicTimerCount == 1);
+
+      clock.run((_) => cancellation.cancel());
+      await letFilesWork(() => isDone, turns: 200);
+
+      expect(error, isA<DriveRunCancelled>());
+      expect(clock.periodicTimerCount, 0);
+      expect(media.started.isCompleted, isFalse);
     });
 
     test('a download the chat started that stops receiving is given up, and '
