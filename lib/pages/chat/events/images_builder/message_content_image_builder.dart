@@ -4,8 +4,10 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/image_bubble.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/sending_image_info_widget.dart';
+import 'package:twake_chat/pages/drive_save/widgets/drive_save_progress.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.provider.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_drive_attachment_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:flutter/material.dart';
@@ -106,16 +108,19 @@ class _MessageImageBuilderState extends ConsumerState<MessageImageBuilder> {
         // Use full image for GIFs only when gifAutoplay is enabled,
         // otherwise use thumbnail (no animation).
         final isAnimatedGif = AppConfig.gifAutoplay && widget.event.isGifImage;
-        return ImageBubble(
-          widget.event,
-          bubbleMaxWidth: widget.maxWidth,
-          width: displayImageInfo.size.width,
-          height: displayImageInfo.size.height,
-          fit: BoxFit.cover,
-          onTapSelectMode: widget.onTapSelectMode,
-          onTapPreview: widget.onTapPreview,
-          animated: true,
-          thumbnailOnly: !isAnimatedGif,
+        return DriveSaveProgress(
+          attachment: widget.event.driveAttachment,
+          child: ImageBubble(
+            widget.event,
+            bubbleMaxWidth: widget.maxWidth,
+            width: displayImageInfo.size.width,
+            height: displayImageInfo.size.height,
+            fit: BoxFit.cover,
+            onTapSelectMode: widget.onTapSelectMode,
+            onTapPreview: widget.onTapPreview,
+            animated: true,
+            thumbnailOnly: !isAnimatedGif,
+          ),
         );
       },
     );

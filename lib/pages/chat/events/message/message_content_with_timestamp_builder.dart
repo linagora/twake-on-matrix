@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:twake_chat/pages/drive_save/drive_save_controller.dart';
+import 'package:twake_chat/pages/chat/events/message/message_context_menu_drive_entry.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
 import 'package:twake_chat/data/saved_messages/repositories/saved_messages_repository.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
@@ -66,6 +68,7 @@ import 'package:twake_chat/pages/translation/translation_encryption_notice.dart'
 import 'package:twake_chat/pages/translation/widgets/translation_language_sheet.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/translation/event_translation_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_drive_attachment_extension.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -337,7 +340,7 @@ class _MessageContentWithTimestampBuilderState
       canReport: event.room.canReportContent,
       canEditCaption: album.last.canEditEvents(widget.matrixState),
       canStartThread: widget.onStartThread != null,
-    );
+    ).withSaveToDrive(album.any(_canSaveToDrive));
   }
 
   List<MessageContextMenuAction> _singleMessageContextMenu(Event event) =>
@@ -357,7 +360,7 @@ class _MessageContentWithTimestampBuilderState
           canTranslate: _canTranslate(event),
           isSaved: _isSaved(event),
           canSeeSeenBy: MessageContentWithTimestampBuilder.offersSeenBy(event),
-        );
+        ).withSaveToDrive(_canSaveToDrive(event));
 
   List<MessageContextMenuAction> _pollContextMenu(Event event) => [
     if (ThreadRules.canQuoteReply(event)) MessageContextMenuAction.reply,
@@ -372,6 +375,12 @@ class _MessageContentWithTimestampBuilderState
           : MessageContextMenuAction.save,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
+
+  bool _canSaveToDrive(Event event) =>
+      PlatformInfos.isMobile &&
+      event.hasAttachment &&
+      event.type != EventTypes.Sticker &&
+      ref.read(driveConfigProvider).isEnabled;
 
   PollRef _pollRefOf(Event event) =>
       PollRef(roomId: event.room.id, pollEventId: event.eventId);
@@ -642,7 +651,7 @@ class _MessageContentWithTimestampBuilderState
           ),
         )
         .then((result) {
-          _handleResultFromHeroPage(context, result, event, album: album);
+          _handleMenuResult(context, result, event, album: album);
           widget.onHideEmojiReaction?.call();
         });
   }
@@ -827,6 +836,42 @@ class _MessageContentWithTimestampBuilderState
     widget.onHideEmojiReaction?.call();
   }
 
+  void _handleMenuResult(
+    BuildContext context,
+    Object? result,
+    Event event, {
+    List<Event>? album,
+  }) {
+    if (result != MessageContextMenuAction.saveToDrive.name) {
+      return _handleResultFromHeroPage(context, result, event, album: album);
+    }
+    _saveToDrive(album == null ? [event] : _albumFilesToSave(album, event));
+  }
+
+  Iterable<Event> _albumFilesToSave(List<Event> album, Event pressed) =>
+      const AlbumMenuTargets()
+          .of(MessageContextMenuAction.saveToDrive, album, pressed: pressed)
+          .where(_canSaveToDrive);
+
+  void _saveToDrive(Iterable<Event> events) {
+    if (!mounted) return;
+    final controller = ref.read(driveSaveControllerProvider.notifier);
+    for (final event in events) {
+      unawaited(_saveOneToDrive(controller, event));
+    }
+  }
+
+  Future<void> _saveOneToDrive(
+    DriveSaveController controller,
+    Event event,
+  ) async {
+    try {
+      await controller.save(event.driveAttachment);
+    } on Exception catch (e, s) {
+      Logs().e('MessageContentWithTimestampBuilder::_saveToDrive', e, s);
+    }
+  }
+
   Future<void> _translate(BuildContext context, Event event) async {
     final room = ref.read(scribeRoomProvider(event.room.id)).value;
     if (room == null) return;
@@ -901,6 +946,7 @@ class _MessageContentWithTimestampBuilderState
       case MessageContextMenuAction.seenBy:
         unawaited(_showSeenBy(context, targets.single));
       case MessageContextMenuAction.copyLink ||
+          MessageContextMenuAction.saveToDrive ||
           MessageContextMenuAction.moveToThread ||
           MessageContextMenuAction.editHistory ||
           MessageContextMenuAction.save ||
@@ -1350,11 +1396,16 @@ class _MessageContentWithTimestampBuilderState
             item.imagePath(event) ?? '',
             width: 24,
             height: 24,
-            colorFilter: ColorFilter.mode(
-              Theme.of(context).colorScheme.onSurface,
-              BlendMode.srcIn,
-            ),
+            colorFilter: _iconColorFilter(item),
           )
         : null;
   }
+
+  ColorFilter? _iconColorFilter(MessageContextMenuAction item) =>
+      item.keepsImageColors
+      ? null
+      : ColorFilter.mode(
+          Theme.of(context).colorScheme.onSurface,
+          BlendMode.srcIn,
+        );
 }

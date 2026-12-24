@@ -17,6 +17,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 const _play = 'Play voice message';
 const _pause = 'Pause voice message';
@@ -105,6 +106,7 @@ late _Player _player;
 late Event _voice;
 
 Widget _app(Widget Function(BuildContext) body) => ProviderScope(
+  overrides: [followFakeActiveUserId()],
   child: Provider<MatrixState>.value(
     value: _matrix,
     child: Builder(

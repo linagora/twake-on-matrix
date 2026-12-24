@@ -12,6 +12,7 @@ enum DriveSaveFailure {
   attachmentUnavailable,
   tooLarge,
   driveUnreachable,
+  serviceMissing,
   driveFull,
   rejected,
 }
