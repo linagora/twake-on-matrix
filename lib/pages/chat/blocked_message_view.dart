@@ -2,8 +2,6 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class BlockedMessageView extends StatelessWidget {
   const BlockedMessageView({super.key});
@@ -14,8 +12,7 @@ class BlockedMessageView extends StatelessWidget {
     final isTabletLargeResponsive = getIt.get<ResponsiveUtils>().isTabletLarge(
       context,
     );
-    final refColor = LinagoraRefColors.material();
-    final sysColor = LinagoraSysColors.material();
+    final colorScheme = Theme.of(context).colorScheme;
     return SafeArea(
       child: Container(
         padding: EdgeInsets.symmetric(
@@ -23,12 +20,9 @@ class BlockedMessageView extends StatelessWidget {
           vertical: isTabletLargeResponsive ? 17.5 : 12,
         ),
         decoration: BoxDecoration(
-          color: sysColor.surface,
+          color: colorScheme.surface,
           border: BoxBorder.fromLTRB(
-            top: BorderSide(
-              width: 1,
-              color: sysColor.surfaceTint.withValues(alpha: 0.16),
-            ),
+            top: BorderSide(width: 1, color: colorScheme.outlineVariant),
           ),
         ),
         child: Row(
@@ -39,7 +33,7 @@ class BlockedMessageView extends StatelessWidget {
               child: Icon(
                 Icons.front_hand_outlined,
                 size: 20,
-                color: refColor.tertiary[30],
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 8),
@@ -53,7 +47,7 @@ class BlockedMessageView extends StatelessWidget {
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   fontSize: 17,
                   height: 24 / 17,
-                  color: refColor.tertiary[30],
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
             ),

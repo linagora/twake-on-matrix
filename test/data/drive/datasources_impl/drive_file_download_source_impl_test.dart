@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:convert' show utf8;
+import 'dart:convert' show Encoding, utf8;
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -31,6 +31,48 @@ ResponseBody _bytes(List<int> data, {bool announce = true, int status = 200}) =>
 
 Matcher _rejected(DriveDownloadFailure reason) =>
     isA<DriveDownloadRejected>().having((o) => o.reason, 'reason', reason);
+
+class _SlowDisk implements StreamConsumer<List<int>> {
+  _SlowDisk(this._written, {required this.onClose});
+
+  final Future<void> _written;
+  final void Function() onClose;
+
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {
+    await stream.drain<void>();
+    await _written;
+  }
+
+  @override
+  Future<void> close() async => onClose();
+}
+
+class _FileOnSlowDisk extends Fake implements File {
+  _FileOnSlowDisk(this._disk);
+
+  final _SlowDisk _disk;
+
+  @override
+  IOSink openWrite({
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+  }) => IOSink(_disk);
+
+  @override
+  Future<bool> exists() async => false;
+}
+
+final class _SlowDiskFor extends IOOverrides {
+  _SlowDiskFor(this._name, this._disk);
+
+  final String _name;
+  final _SlowDisk _disk;
+
+  @override
+  File createFile(String path) =>
+      path.endsWith(_name) ? _FileOnSlowDisk(_disk) : super.createFile(path);
+}
 
 void main() {
   late Directory temp;
@@ -221,6 +263,41 @@ void main() {
       expect(savedFiles(), isEmpty);
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(savedFiles(), isEmpty);
+    });
+
+    test('a deadline reached while a chunk is being written fails only that '
+        'file', () async {
+      final written = Completer<void>();
+      final diskEvents = <String>[];
+      late final StreamController<Uint8List> stream;
+      stream = StreamController<Uint8List>(
+        onListen: () => stream.add(Uint8List.fromList([1])),
+        onCancel: () {
+          Timer(const Duration(milliseconds: 20), () {
+            diskEvents.add('written');
+            written.complete();
+          });
+        },
+      );
+      answer = (options) => options.path.endsWith('/slow')
+          ? ResponseBody(stream.stream, 200)
+          : _bytes([1, 2, 3]);
+
+      final outcomes = await IOOverrides.runWithIOOverrides(
+        () => source(
+          downloadTimeout: const Duration(milliseconds: 500),
+        ).downloadAll([_file('slow'), _file('fast')], maxBytes: null),
+        _SlowDiskFor(
+          '_slow',
+          _SlowDisk(written.future, onClose: () => diskEvents.add('closed')),
+        ),
+      );
+
+      expect(outcomes, [
+        _rejected(DriveDownloadFailure.failed),
+        isA<DriveDownloaded>(),
+      ]);
+      expect(diskEvents, ['written', 'closed']);
     });
 
     test('a stream that stops sending gives up at the idle timeout, not at the '

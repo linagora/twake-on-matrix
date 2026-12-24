@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:matrix/matrix.dart';
 
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
@@ -27,7 +26,7 @@ class StateMessage extends StatelessWidget {
                     ),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: LinagoraRefColors.material().tertiary[20],
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   decoration: event.redacted
                       ? TextDecoration.lineThrough
                       : null,

@@ -68,13 +68,13 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                 return Container(
                   constraints: const BoxConstraints(maxHeight: 40),
                   decoration: BoxDecoration(
-                    color: LinagoraSysColors.material().onPrimary,
+                    color: Theme.of(context).colorScheme.surfaceContainerLowest,
                     border: enableBorder
                         ? Border(
                             top: BorderSide(
-                              color: LinagoraStateLayer(
-                                LinagoraSysColors.material().surfaceTint,
-                              ).opacityLayer3,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outlineVariant,
                             ),
                           )
                         : null,
@@ -91,7 +91,12 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                               size: 20,
                               onTap: () async =>
                                   _handlePlayOrPauseAudioPlayer(context),
-                              iconColor: LinagoraSysColors.material().primary,
+                              iconColor: Theme.of(context).colorScheme.primary,
+                              tooltip:
+                                  audioPlayer?.playing == true &&
+                                      audioPlayer?.isAtEndPosition == false
+                                  ? L10n.of(context)!.pauseVoiceMessage
+                                  : L10n.of(context)!.playVoiceMessage,
                               icon:
                                   audioPlayer?.playing == true &&
                                       audioPlayer?.isAtEndPosition == false
@@ -110,12 +115,18 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                             const SizedBox(width: 8),
                             Row(
                               children: [
-                                InkWell(
-                                  onTap: () => _toggleSpeed(audioPlayer),
-                                  child: Center(
-                                    child: SvgPicture.asset(
-                                      _displayAudioSpeed(
-                                        audioPlayer?.speed ?? 1.0,
+                                Semantics(
+                                  container: true,
+                                  button: true,
+                                  label: L10n.of(context)!.playbackSpeed,
+                                  value: _speedLabel(audioPlayer?.speed ?? 1.0),
+                                  child: InkWell(
+                                    onTap: () => _toggleSpeed(audioPlayer),
+                                    child: Center(
+                                      child: SvgPicture.asset(
+                                        _displayAudioSpeed(
+                                          audioPlayer?.speed ?? 1.0,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -124,8 +135,10 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                 TwakeIconButton(
                                   onTap: () async => _handleCloseAudioPlayer(),
                                   icon: Icons.close,
-                                  iconColor:
-                                      LinagoraRefColors.material().tertiary[30],
+                                  tooltip: L10n.of(context)!.closePlayer,
+                                  iconColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                               ],
                             ),
@@ -135,11 +148,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                       LinearProgressIndicator(
                         value: progress,
                         minHeight: 2,
-                        backgroundColor: LinagoraStateLayer(
-                          LinagoraSysColors.material().surfaceTint,
-                        ).opacityLayer3,
+                        backgroundColor: TwakeUiColors.of(context).action.focus,
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          LinagoraSysColors.material().primary,
+                          Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -216,24 +227,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       return;
     }
 
-    matrix!.audioPlayer = AudioPlayer();
-
-    await matrix?.audioPlayer.setFilePath(file.path);
-
-    // Set up auto-dispose listener managed globally in MatrixState
-    matrix?.setupAudioPlayerAutoDispose();
-
-    matrix?.audioPlayer.play().onError((e, s) {
-      Logs().e('Could not play audio file', e, s);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e?.toLocalizedString(context) ??
-                L10n.of(context)!.couldNotPlayAudioFile,
-          ),
-        ),
-      );
-    });
+    await startVoicePlayer(context, matrix!, file);
   }
 
   Future<void> _handlePlayOrPauseAudioPlayer(BuildContext context) async {
@@ -250,6 +244,9 @@ class ChatAudioPlayerWidget extends StatelessWidget {
       audioPlayer.play();
     }
   }
+
+  String _speedLabel(double speed) =>
+      '${speed == speed.roundToDouble() ? speed.round() : speed}x';
 
   String _displayAudioSpeed(double speed) {
     switch (speed) {
@@ -301,7 +298,7 @@ class _DisplaySenderNameWhenPlayingAudio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: LinagoraRefColors.material().neutral[50],
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     if (!event.isVoiceMessage) {
       return Row(

@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:dio/dio.dart';
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -293,4 +296,73 @@ void main() {
       expect(interceptor.uriSupportsCacheForTesting, containsAll(largeUriList));
     });
   });
+
+  group('MatrixDioCacheInterceptor - what gets cached', () {
+    const registered = '/_twake/v1/user_info/@user:example.com';
+    late _CountingAdapter adapter;
+    late Dio dio;
+
+    setUp(() {
+      adapter = _CountingAdapter();
+      dio = Dio(BaseOptions(baseUrl: 'https://matrix.example.com'))
+        ..httpClientAdapter = adapter
+        ..interceptors.add(
+          MatrixDioCacheInterceptor(
+            options: CacheOptions(
+              store: MemCacheStore(),
+              policy: CachePolicy.forceCache,
+              maxStale: const Duration(days: 7),
+            ),
+          )..addUriSupportsCache([registered]),
+        );
+    });
+
+    test('WHEN an exact registered path is requested twice '
+        'THEN the second answer comes from the cache', () async {
+      await dio.get<dynamic>(registered);
+      await dio.get<dynamic>(registered);
+
+      expect(adapter.calls, 1);
+    });
+
+    test('WHEN a request has an empty path '
+        'THEN it is not cached', () async {
+      await dio.get<dynamic>('');
+      await dio.get<dynamic>('');
+
+      expect(adapter.calls, 2);
+    });
+
+    test('WHEN a registered path is requested as a stream '
+        'THEN the response is not cached and the stream is readable', () async {
+      final first = await dio.get<ResponseBody>(
+        registered,
+        options: Options(responseType: ResponseType.stream),
+      );
+      await first.data!.stream.drain<void>();
+      await dio.get<ResponseBody>(
+        registered,
+        options: Options(responseType: ResponseType.stream),
+      );
+
+      expect(adapter.calls, 2);
+    });
+  });
+}
+
+class _CountingAdapter implements HttpClientAdapter {
+  int calls = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    calls++;
+    return ResponseBody.fromString('{}', 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

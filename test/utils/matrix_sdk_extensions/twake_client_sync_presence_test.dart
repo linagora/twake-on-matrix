@@ -6,19 +6,25 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
+import 'package:twake_chat/domain/presence/entities/status_preset.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 
 import '../../fake_client.dart';
 
 class _AccountClient extends TwakeClient {
-  _AccountClient(http.Client httpClient, {this.loading})
+  _AccountClient(http.Client httpClient, {this.loading, this.userId})
     : super('testclient', database: MockDatabase(), httpClient: httpClient) {
     baseUri = Uri.parse('https://example.org');
     bearerToken = 'token';
   }
 
   final Future<void>? loading;
+  final String? userId;
+
+  @override
+  String? get userID => userId;
 
   @override
   Future<void>? get accountDataLoading => loading;
@@ -35,6 +41,11 @@ void _setMasterRule(Client client, {required bool muted}) {
       },
     },
   );
+}
+
+Future<void> _keepPresetOfA(StatusPreset preset) async {
+  SharedPreferences.setMockInitialValues({});
+  await const StatusPresetStore().save(const StatusPresetOwner('@a:s'), preset);
 }
 
 void main() {
@@ -164,18 +175,60 @@ void main() {
     expect(presenceOfLastSync(), 'unavailable');
   });
 
+  group('the kept status preset', () {
+    for (final (preset, presence) in [
+      (StatusPreset.available, null),
+      (StatusPreset.away, 'unavailable'),
+      (StatusPreset.onHoliday, 'unavailable'),
+      (StatusPreset.offline, 'offline'),
+      (StatusPreset.doNotDisturb, null),
+    ]) {
+      test('${preset.name} syncs as $presence while not muted', () async {
+        await _keepPresetOfA(preset);
+        final client = _AccountClient(server(), userId: '@a:s');
+
+        await sync(client);
+
+        expect(presenceOfLastSync(), presence);
+      });
+    }
+
+    test('offline stays offline in the background', () async {
+      await _keepPresetOfA(StatusPreset.offline);
+      final client = _AccountClient(server(), userId: '@a:s');
+
+      await sync(client, requested: PresenceType.unavailable);
+
+      expect(presenceOfLastSync(), 'offline');
+    });
+
+    test('belongs to its account only', () async {
+      await _keepPresetOfA(StatusPreset.away);
+
+      await sync(_AccountClient(server(), userId: '@b:s'));
+
+      expect(presenceOfLastSync(), isNull);
+    });
+  });
+
   group('the presence set at launch', () {
     test('is unavailable while all notifications are muted', () async {
       final client = await account(muted: true);
 
-      expect(client.ownPresenceType, PresenceType.unavailable);
+      expect(
+        await client.readOwnPresenceType(const StatusPresetStore()),
+        PresenceType.unavailable,
+      );
     });
 
     test('is online once they are on again', () async {
       final client = await account(muted: true);
       _setMasterRule(client, muted: false);
 
-      expect(client.ownPresenceType, PresenceType.online);
+      expect(
+        await client.readOwnPresenceType(const StatusPresetStore()),
+        PresenceType.online,
+      );
     });
   });
 }

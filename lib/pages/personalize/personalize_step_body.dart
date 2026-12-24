@@ -17,6 +17,8 @@ class PersonalizeStepBody extends ConsumerWidget {
       l10n: l10n,
       preferences: preferences,
       controller: ref.read(displayPreferencesControllerProvider.notifier),
+      themeMode: ThemeController.watchMode(context),
+      onThemeMode: (mode) => ThemeController.of(context).setThemeMode(mode),
     ).of(step);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -24,6 +26,7 @@ class PersonalizeStepBody extends ConsumerWidget {
       children: [
         _ScreenFrame(
           child: switch (step) {
+            PersonalizeStep.theme ||
             PersonalizeStep.density ||
             PersonalizeStep.order => _ListScreen(preferences: preferences),
             PersonalizeStep.searchBar => _ListScreen(

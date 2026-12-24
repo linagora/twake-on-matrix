@@ -15,8 +15,6 @@ import 'package:twake_chat/widgets/context_menu/context_menu_action.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:matrix/matrix.dart';
 
 mixin QuickRolePickerMixin on TwakeContextMenuMixin {
@@ -38,7 +36,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       return ContextMenuAction(
         name: action.displayName(context),
         icon: action.powerLevel == user.powerLevel.level ? Icons.check : null,
-        colorIcon: LinagoraRefColors.material().neutral[30],
+        colorIcon: Theme.of(context).colorScheme.onSurface,
       );
     }).toList();
   }
@@ -123,7 +121,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 32),
         margin: const EdgeInsets.only(bottom: 8),
-        height: 36,
+        constraints: const BoxConstraints(minHeight: 36),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -131,7 +129,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
               child: Text(
                 role.displayName(dialogContext),
                 style: dialogContext.textTheme.bodyLarge?.copyWith(
-                  color: LinagoraSysColors.material().onSurface,
+                  color: Theme.of(dialogContext).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -141,7 +139,7 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
                 height: 36,
                 child: Icon(
                   Icons.check,
-                  color: LinagoraSysColors.material().onSurface,
+                  color: Theme.of(dialogContext).colorScheme.onSurface,
                 ),
               ),
           ],
@@ -201,45 +199,34 @@ mixin QuickRolePickerMixin on TwakeContextMenuMixin {
       builder: (dialogContext) => Container(
         width: double.infinity,
         padding: MediaQuery.viewInsetsOf(dialogContext),
-        child: DraggableScrollableSheet(
-          initialChildSize: 0.3,
-          minChildSize: 0.3,
-          maxChildSize: 0.5,
-          expand: false,
-          builder: (BuildContext context, ScrollController scrollController) {
-            return Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 12),
-              child: Column(
-                children: [
-                  Container(
-                    height: 4,
-                    width: 32,
-                    margin: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: LinagoraSysColors.material().outline,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.only(top: 16, bottom: 12),
+            child: Column(
+              children: [
+                Container(
+                  height: 4,
+                  width: 32,
+                  margin: const EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    color: Theme.of(dialogContext).colorScheme.outline,
+                    borderRadius: BorderRadius.circular(100),
                   ),
-                  Expanded(
-                    child: Column(
-                      children: quickRolePicker
-                          .map(
-                            (role) => _quickRolePickerItem(
-                              dialogContext: dialogContext,
-                              loadingContext: rootContext,
-                              role: role,
-                              room: room,
-                              user: user,
-                              onHandledResult: onHandledResult,
-                            ),
-                          )
-                          .toList(),
-                    ),
+                ),
+                ...quickRolePicker.map(
+                  (role) => _quickRolePickerItem(
+                    dialogContext: dialogContext,
+                    loadingContext: rootContext,
+                    role: role,
+                    room: room,
+                    user: user,
+                    onHandledResult: onHandledResult,
                   ),
-                ],
-              ),
-            );
-          },
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

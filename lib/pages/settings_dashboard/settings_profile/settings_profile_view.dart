@@ -22,7 +22,6 @@ import 'package:flutter_adaptive_scaffold/flutter_adaptive_scaffold.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class SettingsProfileView extends ConsumerWidget {
   final SettingsProfileScreenState controller;
@@ -60,7 +59,7 @@ class SettingsProfileView extends ConsumerWidget {
           if (PlatformInfos.isMobile)
             TwakeIconButton(
               icon: Icons.qr_code,
-              iconColor: LinagoraSysColors.material().primary,
+              iconColor: Theme.of(context).colorScheme.primary,
               onTap: () => const ProfileQrRoute().go(context),
             ),
           ValueListenableBuilder(
@@ -265,7 +264,7 @@ class SettingsProfileView extends ConsumerWidget {
     } else {
       return responsive.isDesktopPlatformWide(context)
           ? Theme.of(context).colorScheme.surface
-          : LinagoraSysColors.material().onPrimary;
+          : Theme.of(context).colorScheme.surfaceContainerLowest;
     }
   }
 }

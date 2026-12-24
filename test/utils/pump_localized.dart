@@ -8,12 +8,15 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 Future<void> pumpLocalized(
   WidgetTester tester,
   ProviderContainer container,
-  Widget child,
-) => tester.pumpWidget(
+  Widget child, {
+  ThemeData? theme,
+}) => tester.pumpWidget(
   UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
-      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+      theme:
+          theme ??
+          ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
       locale: const Locale('en'),
       localizationsDelegates: L10n.localizationsDelegates,
       supportedLocales: L10n.supportedLocales,

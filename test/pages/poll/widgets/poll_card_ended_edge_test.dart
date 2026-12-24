@@ -193,12 +193,6 @@ Future<void> _large(WidgetTester tester) async {
 
 Future<void> _contrastOk(WidgetTester tester) async {
   for (final brightness in Brightness.values) {
-    final style = brightness == Brightness.dark
-        ? PollStyle.dark
-        : PollStyle.light;
-    final bar = Color.alphaBlend(style.endedBar, style.endedBackground);
-    expect(_contrast(style.ink.label, bar), greaterThanOrEqualTo(4.5));
-    expect(_contrast(style.ink.accent, bar), greaterThanOrEqualTo(3));
     await _pump(
       tester,
       _ended(_start(options: _options(2)), [
@@ -207,6 +201,10 @@ Future<void> _contrastOk(WidgetTester tester) async {
       brightness: brightness,
     );
     expect(tester.takeException(), isNull);
+    final style = PollStyle.of(tester.element(find.byType(PollCard)));
+    final bar = Color.alphaBlend(style.endedBar, style.endedBackground);
+    expect(_contrast(style.ink.label, bar), greaterThanOrEqualTo(4.5));
+    expect(_contrast(style.ink.accent, bar), greaterThanOrEqualTo(3));
   }
 }
 

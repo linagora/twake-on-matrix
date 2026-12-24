@@ -8,7 +8,7 @@ class ContextMenuItemImageViewerStyle {
   static const double dividerHeight = 1;
 
   static Color dividerColor(BuildContext context) =>
-      Theme.of(context).colorScheme.surfaceTint.withOpacity(0.16);
+      Theme.of(context).colorScheme.outlineVariant;
 
   static SizedBox get paddingBetweenItems => const SizedBox(width: 12);
 }

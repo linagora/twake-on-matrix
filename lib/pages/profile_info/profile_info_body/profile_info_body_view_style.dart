@@ -1,7 +1,6 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ProfileInfoBodyViewStyle {
   static ResponsiveUtils responsive = getIt.get<ResponsiveUtils>();
@@ -15,13 +14,9 @@ class ProfileInfoBodyViewStyle {
     required bool isOnline,
   }) {
     final isMobile = responsive.isMobile(context);
-    final colors = LinagoraRefColors.material();
+    final colors = Theme.of(context).colorScheme;
     return Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: isOnline
-          ? colors.secondary
-          : isMobile
-          ? colors.tertiary[30]
-          : colors.neutral[50],
+      color: isOnline ? colors.primary : colors.onSurfaceVariant,
       letterSpacing: isMobile
           ? presenceLetterSpacingMobile
           : presenceLetterSpacing,
@@ -32,6 +27,10 @@ class ProfileInfoBodyViewStyle {
       EdgeInsets.only(top: 16.0, left: 16.0, right: 16.0);
 
   static const double bigDividerThickness = 1;
+
+  static const EdgeInsetsGeometry sharedChatsPadding = EdgeInsets.symmetric(
+    horizontal: 12,
+  );
 
   static const EdgeInsetsGeometry actionItemPadding = EdgeInsets.only(
     left: 16.0,

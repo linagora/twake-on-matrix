@@ -26,7 +26,7 @@ class CallStartedBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final sysColors = LinagoraSysColors.material();
+    final twakeColors = TwakeUiColors.of(context);
     return CallBubble(
       isOwnMessage: isOwn,
       isAlignedToEnd: isAlignedToEnd,
@@ -35,16 +35,16 @@ class CallStartedBubble extends StatelessWidget {
       statusIcon: isOwn ? Icons.call_made : Icons.call_received,
       status: isOngoing ? l10n.callLineOngoing : l10n.callLineEnded,
       statusColor: isOngoing
-          ? sysColors.success
-          : LinagoraRefColors.material().tertiary[30]!,
+          ? twakeColors.success.main
+          : Theme.of(context).colorScheme.onSurfaceVariant,
       sentAt: sentAt,
       action: isOngoing && onJoin != null
           ? LinagoraButton(
               key: const Key('call-started-join'),
               label: l10n.callLineJoin,
               size: LinagoraButtonSize.xs,
-              backgroundColor: sysColors.success,
-              foregroundColor: sysColors.onPrimary,
+              backgroundColor: twakeColors.success.main,
+              foregroundColor: twakeColors.success.contrastText,
               onPressed: onJoin,
             )
           : null,

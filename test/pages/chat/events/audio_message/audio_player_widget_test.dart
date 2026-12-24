@@ -147,7 +147,11 @@ void main() {
                       // The bubble opens its menu on a long press.
                       child: GestureDetector(
                         onLongPress: () {},
-                        child: AudioPlayerWidget(event, timeline: timeline),
+                        child: AudioPlayerWidget(
+                          event,
+                          timeline: timeline,
+                          color: Colors.black,
+                        ),
                       ),
                     ),
                   );
@@ -198,6 +202,29 @@ void main() {
     expect(find.text('00:30 / 02:00'), findsOneWidget);
     await tester.tap(find.byKey(AudioPlayerWidget.seekBarKey));
     expect(player.seekedTo!.inSeconds, closeTo(60, 2));
+  });
+
+  testWidgets('the pin of a pinned audio message is a label, not a button', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    room.setState(
+      StrippedStateEvent(
+        type: EventTypes.RoomPinnedEvents,
+        content: {
+          'pinned': ['voice'],
+        },
+        senderId: '@bob:example.org',
+        stateKey: '',
+      ),
+    );
+    await pump(tester, _voice(room));
+
+    final pin = tester.getSemantics(find.byIcon(Icons.push_pin_outlined));
+    expect(pin.label, contains('Pin'));
+    expect(pin, isNot(containsSemantics(isButton: true)));
+    expect(pin, isNot(containsSemantics(hasEnabledState: true)));
+    handle.dispose();
   });
 
   testWidgets('a voice message shows its waveform, not its file name', (
@@ -354,5 +381,50 @@ void main() {
               LinagoraSysColors.material().primary,
         );
     expect(played, isEmpty);
+  });
+
+  testWidgets('a screen reader moves the seek bar by 10 %', (tester) async {
+    final handle = tester.ensureSemantics();
+    final event = _file(room);
+    final player = _Player(
+      duration: const Duration(seconds: 100),
+      position: const Duration(seconds: 30),
+    );
+    play(event, player);
+    await pump(tester, event);
+    final bar = find.byKey(AudioPlayerWidget.seekBarKey);
+
+    expect(
+      tester.getSemantics(bar),
+      containsSemantics(
+        value: '30%',
+        increasedValue: '40%',
+        decreasedValue: '20%',
+        hasIncreaseAction: true,
+        hasDecreaseAction: true,
+      ),
+    );
+    tester.semantics.increase(find.semantics.byValue('30%'));
+    expect(player.seekedTo, const Duration(seconds: 40));
+    tester.semantics.decrease(find.semantics.byValue('30%'));
+    expect(player.seekedTo, const Duration(seconds: 20));
+    handle.dispose();
+  });
+
+  testWidgets('a waveform that cannot seek has no adjust action', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pump(tester, _voice(room));
+
+    expect(
+      tester.getSemantics(find.byKey(AudioPlayerWidget.waveformKey)),
+      isNot(containsSemantics(hasIncreaseAction: true)),
+    );
+    expect(
+      tester.getSemantics(find.byKey(AudioPlayerWidget.waveformKey)),
+      isNot(containsSemantics(hasDecreaseAction: true)),
+    );
+    handle.dispose();
   });
 }

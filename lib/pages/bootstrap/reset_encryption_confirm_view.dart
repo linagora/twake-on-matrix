@@ -7,9 +7,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ResetEncryptionConfirmView extends StatelessWidget {
-  /// Figma #FF3347 ([LinagoraSysColors.error]).
-  static Color get _resetButtonColor => LinagoraSysColors.material().error;
-
   final VoidCallback? onClose;
   final VoidCallback onReset;
   final bool isResetting;
@@ -54,7 +51,7 @@ class ResetEncryptionConfirmView extends StatelessWidget {
           runSpacing: LinagoraSpacing.base,
           children: [
             _FilledButton(
-              color: _resetButtonColor,
+              color: Theme.of(context).colorScheme.error,
               label: L10n.of(context)!.reset,
               onTap: isResetting ? null : onReset,
               isLoading: isResetting,
@@ -97,12 +94,12 @@ class _FilledButton extends StatelessWidget {
         child: Padding(
           padding: KeyVerificationSasStyle.filledButtonPadding,
           child: isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   width: _loadingIndicatorSize,
                   height: _loadingIndicatorSize,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.onPrimary,
                   ),
                 )
               : Text(

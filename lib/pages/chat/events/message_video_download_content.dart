@@ -11,7 +11,6 @@ import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/widgets/hero_page_route.dart';
 import 'package:twake_chat/widgets/mixins/download_file_on_mobile_mixin.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:matrix/matrix.dart';
 import 'package:video_thumbnail/video_thumbnail.dart';
 
@@ -122,7 +121,7 @@ class _MessageVideoDownloadContentState
                       height: MessageContentStyle.iconInsideVideoButtonSize,
                       child: CircularProgressIndicator(
                         value: progress,
-                        color: LinagoraRefColors.material().primary[100],
+                        color: MessageContentStyle.onMediaColor,
                         strokeWidth: MessageContentStyle.strokeVideoWidth,
                       ),
                     ),

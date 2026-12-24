@@ -83,17 +83,17 @@
     "type": "text",
     "placeholders": {}
   },
-  "areYouSureYouWantToLogout": "Voulez-vous vraiment vous déconnecter ?",
+  "areYouSureYouWantToLogout": "Se déconnecter ?",
   "@areYouSureYouWantToLogout": {
     "type": "text",
     "placeholders": {}
   },
-  "askSSSSSign": "Pour finaliser la vérification, veuillez saisir la phrase secrète ou la clé de récupération de votre trousseau.",
+  "askSSSSSign": "Pour vérifier cette personne, saisissez votre phrase secrète de sauvegarde ou votre clé de récupération.",
   "@askSSSSSign": {
     "type": "text",
     "placeholders": {}
   },
-  "askVerificationRequest": "Accepter cette demande de vérification de la part de {username} ?",
+  "askVerificationRequest": "Accepter cette demande de vérification de la part de {username}",
   "@askVerificationRequest": {
     "type": "text",
     "placeholders": {
@@ -105,7 +105,7 @@
     "type": "text",
     "placeholder": {}
   },
-  "badServerLoginTypesException": "Le serveur accepte les types de connexion :\n{serverVersions}\nMais cette application ne prend en charge que :\n{supportedVersions}",
+  "badServerLoginTypesException": "Cette application et le serveur ne prennent pas en charge les mêmes méthodes de connexion. Serveur : {serverVersions}. Application : {supportedVersions}.",
   "@badServerLoginTypesException": {
     "type": "text",
     "placeholders": {
@@ -307,7 +307,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatBackupDescription": "Vos anciens messages sont sécurisés par une clé de récupération. Veillez à ne pas la perdre.",
+  "chatBackupDescription": "Conservez votre clé de récupération en lieu sûr. Elle vous servira à restaurer vos messages.",
   "@chatBackupDescription": {
     "type": "text",
     "placeholders": {}
@@ -436,7 +436,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contactHasBeenInvitedToTheGroup": "Le contact a été invité dans ce groupe",
+  "contactHasBeenInvitedToTheGroup": "Invitation envoyée",
   "@contactHasBeenInvitedToTheGroup": {
     "type": "text",
     "placeholders": {}
@@ -451,7 +451,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contentHasBeenReported": "Le contenu a été signalé aux administrateurs du serveur",
+  "contentHasBeenReported": "Signalement envoyé aux administrateurs du serveur",
   "@contentHasBeenReported": {
     "type": "text",
     "placeholders": {}
@@ -544,7 +544,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "deleteMessage": "Supprimer le message",
+  "deleteMessage": "Supprimer",
   "@deleteMessage": {
     "type": "text",
     "placeholders": {}
@@ -569,7 +569,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "directChats": "Discussions directes",
+  "directChats": "Messages directs",
   "@directChats": {
     "type": "text",
     "placeholders": {}
@@ -624,7 +624,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "emoteWarnNeedToPick": "Vous devez sélectionner un raccourci d'émoticône et une image !",
+  "emoteWarnNeedToPick": "Choisissez un raccourci d'émoticône et une image.",
   "@emoteWarnNeedToPick": {
     "type": "text",
     "placeholders": {}
@@ -644,7 +644,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "enableEncryptionWarning": "Vous ne pourrez plus désactiver le chiffrement. Voulez-vous continuer ?",
+  "enableEncryptionWarning": "Une fois le chiffrement activé pour cette discussion, vous ne pourrez plus le désactiver. Activer le chiffrement ?",
   "@enableEncryptionWarning": {
     "type": "text",
     "placeholders": {}
@@ -901,7 +901,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "loadMore": "Charger plus…",
+  "loadMore": "Charger plus",
   "@loadMore": {
     "type": "text",
     "placeholders": {}
@@ -938,7 +938,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "messageWillBeRemovedWarning": "Le message sera supprimé pour tous les membres",
+  "messageWillBeRemovedWarning": "Ce message sera supprimé pour tout le monde.",
   "@messageWillBeRemovedWarning": {
     "type": "text",
     "placeholders": {}
@@ -953,7 +953,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "needPantalaimonWarning": "Pour l'instant, vous avez besoin de Pantalaimon pour utiliser le chiffrement de bout en bout.",
+  "needPantalaimonWarning": "Vous avez besoin de Pantalaimon pour utiliser le chiffrement de bout en bout.",
   "@needPantalaimonWarning": {
     "type": "text",
     "placeholders": {}
@@ -968,7 +968,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "newVerificationRequest": "Nouvelle demande de vérification !",
+  "newVerificationRequest": "Nouvelle demande de vérification",
   "@newVerificationRequest": {
     "type": "text",
     "placeholders": {}
@@ -993,7 +993,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noEncryptionForPublicRooms": "Vous pouvez activer le chiffrement seulement quand le salon n'est plus accessible au public.",
+  "noEncryptionForPublicRooms": "Rendez cette discussion privée avant d'activer le chiffrement.",
   "@noEncryptionForPublicRooms": {
     "type": "text",
     "placeholders": {}
@@ -1003,7 +1003,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noMatrixServer": "{server1} n'est pas un serveur Matrix, souhaitez-vous utiliser {server2} à la place ?",
+  "noMatrixServer": "{server1} n'est pas un serveur Matrix. Utiliser {server2} à la place ?",
   "@noMatrixServer": {
     "type": "text",
     "placeholders": {
@@ -1026,7 +1026,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noRoomsFound": "Aucun salon trouvé…",
+  "noRoomsFound": "Aucune discussion trouvée",
   "@noRoomsFound": {
     "type": "text",
     "placeholders": {}
@@ -1048,7 +1048,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "ok": "Valider",
+  "ok": "OK",
   "@ok": {
     "type": "text",
     "placeholders": {}
@@ -1063,7 +1063,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "oopsPushError": "Oups ! Une erreur s'est malheureusement produite lors du réglage des notifications.",
+  "oopsPushError": "Impossible de configurer les notifications push.",
   "@oopsPushError": {
     "type": "text",
     "placeholders": {}
@@ -1079,7 +1079,7 @@
     "placeholders": {}
   },
   "newMessage": "Nouveau message",
-  "enableNotificationsExplanation": "Activez les notifications pour être alerté des nouveaux messages, même quand Twake est fermé.",
+  "enableNotificationsExplanation": "Soyez notifié des nouveaux messages même quand Twake Chat est fermé.",
   "openCamera": "Ouvrir l'appareil photo",
   "@openCamera": {
     "type": "text",
@@ -1090,7 +1090,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "or": "Ou",
+  "or": "ou",
   "@or": {
     "type": "text",
     "placeholders": {}
@@ -1142,7 +1142,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "pleaseClickOnLink": "Veuillez cliquer sur le lien contenu dans le message puis continuez.",
+  "pleaseClickOnLink": "Ouvrez le lien reçu par e-mail pour continuer.",
   "@pleaseClickOnLink": {
     "type": "text",
     "placeholders": {}
@@ -1162,12 +1162,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "pleaseEnterYourUsername": "Renseignez votre nom d'utilisateur·ice Matrix",
+  "pleaseEnterYourUsername": "Saisissez votre ID Matrix ou votre identifiant",
   "@pleaseEnterYourUsername": {
     "type": "text",
     "placeholders": {}
   },
-  "pleaseFollowInstructionsOnWeb": "Veuillez suivre les instructions sur le site et appuyer sur Suivant.",
+  "pleaseFollowInstructionsOnWeb": "Suivez les instructions sur le site, puis sélectionnez Suivant.",
   "@pleaseFollowInstructionsOnWeb": {
     "type": "text",
     "placeholders": {}
@@ -1482,7 +1482,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "theyMatch": "Elles correspondent",
+  "theyMatch": "Ils correspondent",
   "@theyMatch": {
     "type": "text",
     "placeholders": {}
@@ -1493,7 +1493,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "tooManyRequestsWarning": "Trop de requêtes. Veuillez réessayer plus tard !",
+  "tooManyRequestsWarning": "Trop de requêtes. Réessayez plus tard.",
   "@tooManyRequestsWarning": {
     "type": "text",
     "placeholders": {}
@@ -1613,7 +1613,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "verifySuccess": "La vérification a été effectuée avec succès !",
+  "verifySuccess": "Vérification terminée",
   "@verifySuccess": {
     "type": "text",
     "placeholders": {}
@@ -1716,7 +1716,7 @@
   "addToBundle": "Ajouter au groupe",
   "editBundlesForAccount": "Modifier les groupes pour ce compte",
   "addAccount": "Ajouter un compte",
-  "oneClientLoggedOut": "Un de vos clients a été déconnecté",
+  "oneClientLoggedOut": "Vous avez été déconnecté de l'un de vos comptes.",
   "link": "Lien",
   "yourChatBackupHasBeenSetUp": "La sauvegarde de vos discussions a été configurée.",
   "unverified": "Non vérifié",
@@ -1868,10 +1868,10 @@
   "user": "Utilisateur/trice",
   "custom": "Personnalisé",
   "dehydrateWarning": "Cette action ne peut pas être annulée. Vérifiez que vous avez bien enregistrer le fichier de sauvegarde.",
-  "dehydrateTorLong": "Pour les utilisateurs/trices de TOR, il est recommandé d'exporter la session avant de fermer la fenêtre.",
+  "dehydrateTorLong": "Si vous utilisez Tor, exportez votre session avant de fermer cette fenêtre.",
   "recoveryKey": "Clé de récupération",
   "indexedDbErrorLong": "Le stockage des messages n'est malheureusement pas activé par défaut en mode privé, ce qui empêche FluffyChat de fonctionner.\nPour activer le stockage local et pouvoir utiliser FluffyChat, veuillez :\n - sous Firefox : ouvrir l'adresse \"about:config\" (vous devrez accepter le message d'alerte), puis rechercher la clef \"dom.indexedDB.privateBrowsing.enabled\", et la définir à \"true\".",
-  "saveKeyManuallyDescription": "Enregistrer cette clé manuellement en déclenchant la boîte de dialogue de partage du système ou le presse-papiers.",
+  "saveKeyManuallyDescription": "Copiez votre clé de récupération ou utilisez Partager pour l'enregistrer en lieu sûr.",
   "storeInSecureStorageDescription": "Stocker la clé de récupération dans un espace sécurisé de cet appareil.",
   "indexedDbErrorTitle": "Problèmes relatifs au mode privé",
   "stories": "Stories",
@@ -1879,7 +1879,7 @@
   "dehydrate": "Exporter la session et effacer l'appareil",
   "dehydrateTor": "Utilisateurs/trices de TOR : Exporter la session",
   "hydrateTor": "Utilisateurs/trices de TOR : Importer une session exportée",
-  "hydrateTorLong": "Vous avez exporté votre session la dernière fois sur TOR ? Importez-la rapidement et continuez à discuter.",
+  "hydrateTorLong": "Si vous avez exporté votre dernière session Tor, importez-la pour continuer à discuter.",
   "storeSecurlyOnThisDevice": "Stocker de manière sécurisé sur cet appareil",
   "updateAvailable": "Mise à jour de Twake Chat disponible",
   "updateNow": "Lancer la mise à jour en arrière-plan",
@@ -1940,10 +1940,10 @@
   "endToEndEncryption": "Chiffrement de bout en bout",
   "sorryThatsNotPossible": "Désolé, ce n'est pas possible",
   "deviceKeys": "Clés de l’appareil :",
-  "disableEncryptionWarning": "Pour des raisons de sécurité, vous ne pouvez pas désactiver le chiffrement dans une discussion s'il a été activé précédemment.",
+  "disableEncryptionWarning": "Une fois activé pour une discussion, le chiffrement ne peut plus être désactivé.",
   "reopenChat": "Rouvrir la discussion",
   "noOtherDevicesFound": "Aucun autre appareil trouvé",
-  "fileIsTooBigForServer": "Le serveur reporte que le fichier est trop large pour être envoyé.",
+  "fileIsTooBigForServer": "Ce fichier est trop volumineux pour être envoyé.",
   "participantsCount": "Membres ({count})",
   "@participantsCount": {
     "placeholders": {
@@ -1965,17 +1965,17 @@
       "min": {}
     }
   },
-  "newGroupChat": "Nouveau groupe de discussion",
-  "newFeed": "Nouveau feed",
-  "enterFeedName": "Saisissez le nom du feed",
-  "feedNotSupportedByHomeserver": "Ce serveur ne prend pas encore en charge les feeds. Contactez votre administrateur.",
+  "newGroupChat": "Nouveau groupe",
+  "newFeed": "Nouveau canal",
+  "enterFeedName": "Saisissez le nom du canal",
+  "feedNotSupportedByHomeserver": "Ce serveur ne prend pas encore en charge les canaux. Contactez votre administrateur.",
   "onlineHourAgo": "en ligne il y a {hour}h",
   "@onlineHourAgo": {
     "placeholders": {
       "hour": {}
     }
   },
-  "cannotEnableKeyBackup": "Impossible d'activer la sauvegarde du Salon. Veuillez vous rendre dans les Réglages pour réessayer.",
+  "cannotEnableKeyBackup": "Impossible d'activer la sauvegarde des discussions. Réessayez dans les Réglages.",
   "@cannotEnableKeyBackup": {
     "type": "text",
     "placeholders": {}
@@ -1997,7 +1997,7 @@
   "noMessageHereYet": "Pas encore de message",
   "addAPhoto": "Ajouter une photo",
   "addMember": "Ajouter des membres",
-  "startNewChatMessage": "Il est agréable de discuter avec vos amis et de collaborer avec vos équipes.\nEngageons une discussion, créons un salon, ou rejoignons un salon existant.",
+  "startNewChatMessage": "Lancez une discussion, créez un groupe ou rejoignez-en un existant.",
   "serverNameWrongExplain": "L'adresse du serveur vous a été envoyée par l'administrateur de l'entreprise. Vérifiez le message d'invitation.",
   "wrongServerName": "Mauvais nom de serveur",
   "enterGroupName": "Entrer le nom du salon",
@@ -2021,14 +2021,14 @@
   "invite": "Inviter",
   "errorPageTitle": "Il y a un problème",
   "forwardTo": "Transférer à...",
-  "chatFolders": "Dossiers de discussion",
+  "chatFolders": "Dossiers",
   "errorPageDescription": "Cette page n'existe pas.",
   "downloadImageError": "Erreur d'enregistrement de l'image",
-  "externalContactMessage": "Certains des utilisateurs que vous souhaitez ajouter ne figurent pas dans vos contacts. Voulez-vous les inviter ?",
+  "externalContactMessage": "Certaines personnes ne figurent pas dans vos contacts. Les inviter quand même ?",
   "appLanguage": "Langue de l'application",
   "copyMessageText": "Copier le texte du message",
-  "explainStoragePermission": "Twake Chat a besoin d'accéder à votre espace de stockage pour prévisualiser le fichier",
-  "explainGoToStorageSetting": "Twake Chat a besoin d'accéder à votre espace de stockage pour prévisualiser les fichiers, allez dans les Réglages pour autoriser cette permission",
+  "explainStoragePermission": "Autorisez Twake Chat à accéder à vos fichiers pour prévisualiser ce fichier.",
+  "explainGoToStorageSetting": "Pour prévisualiser ce fichier, autorisez Twake Chat à accéder à vos fichiers dans les Réglages.",
   "recentChat": "DISCUSSION RÉCENTE",
   "muteThisMessage": "Couper le son de ce salon",
   "editProfileDescriptions": "Mettez à jour votre profil avec un nouveau nom, une nouvelle photo et une courte présentation.",
@@ -2056,7 +2056,7 @@
   "changeProfileAvatar": "Modifier l'avatar",
   "errorPageButton": "Retour aux discussions",
   "copiedMatrixIdToClipboard": "Copie de l'identifiant Matrix dans le presse-papiers.",
-  "markThisChatAsUnRead": "Marquer ce salon comme non lu",
+  "markThisChatAsUnRead": "Marquer comme non lu",
   "privacyAndSecurity": "Vie privée & Sécurité",
   "matrixId": "Matrix ID",
   "roomCreationFailed": "La création d'un salon a échoué",
@@ -2119,7 +2119,7 @@
   "encryptionMessage": "Les messages seront chiffrés et leurs copies ne seront pas stockées sur nos serveurs. Une fois activée, cette fonctionnalité ne peut pas être désactivée.",
   "selectedUsers": "Utilisateurs sélectionnés",
   "unmuteThisChat": "Son",
-  "encryptionWarning": "Vous risquez de perdre vos messages si vous accédez à l'application Twake Chat sur un autre appareil.",
+  "encryptionWarning": "Vous risquez de perdre des messages si vous ouvrez Twake Chat sur un autre appareil.",
   "newDirectMessage": "Nouveau message",
   "contactInfo": "Coordonnées",
   "countPinnedMessage": "{count, plural, =0{Message épinglé} other{Message épinglé #{count}}}",
@@ -2131,15 +2131,15 @@
   },
   "jumpToMessage": "Aller au message",
   "failedToUnpin": "Échec de l'épinglage du message",
-  "descriptionWelcomeTo": "une messagerie open source basée sur\nle protocole matrix, qui permet de\ncrypter vos données",
+  "descriptionWelcomeTo": "une messagerie open source sécurisée, basée sur Matrix.",
   "signIn": "Se Connecter",
-  "descriptionTwakeId": "Un messager open source qui crypte\nvos données avec le protocole matrix",
+  "descriptionTwakeId": "Une messagerie open source sécurisée, basée sur Matrix.",
   "sendFiles": "Envoyer {count} fichiers",
   "failedToSendFiles": "Échec de l'envoi des fichiers",
   "noResults": "Pas de résultat",
   "addAnotherAccount": "Ajouter un autre compte",
   "accountSettings": "Réglages du compte",
-  "isSingleAccountOnHomeserver": "Nous ne prenons pas encore en charge plusieurs comptes sur un seul serveur",
+  "isSingleAccountOnHomeserver": "Vous ne pouvez ajouter qu'un seul compte par serveur.",
   "messageSelected": "{count, plural, =0{Aucun message} =1{1 message} other{{count} messages}} sélectionnés",
   "@messageSelected": {
     "type": "text",
@@ -2183,8 +2183,8 @@
   },
   "sendImages": "{count, plural, =1{Envoyer 1 image} other{Envoyer {count} images}}",
   "enterCaption": "Ajouter une légende...",
-  "showLess": "Montrer moins",
-  "showMore": "Montrer plus",
+  "showLess": "Afficher moins",
+  "showMore": "Afficher plus",
   "unreadMessages": "Messages non lus",
   "groupInfo": "Infos du groupe",
   "groupInformation": "Informations sur le salon",
@@ -2200,11 +2200,11 @@
   "startMessaging": "Commencer à envoyer des messages",
   "createTwakeId": "Créer un Twake ID",
   "useYourCompanyServer": "Utiliser le serveur de votre entreprise",
-  "countFilesSendPerDialog": "Le nombre maximum de fichiers envoyés est {count}.",
+  "countFilesSendPerDialog": "Vous pouvez envoyer jusqu'à {count} fichiers à la fois.",
   "declineAndRemove": "Refuser et supprimer",
   "notNow": "Pas maintenant",
   "contactsCount": "Contacts ({count})",
-  "doYouReallyWantToDeclineThisInvitation": "Voulez-vous vraiment refuser cette invitation et supprimer la discussion ? Vous ne pourrez pas annuler cette action.",
+  "doYouReallyWantToDeclineThisInvitation": "Refuser cette invitation et supprimer la discussion ? Cette action est irréversible.",
   "linagoraContactsCount": "Contacts Linagora ({count})",
   "youNeedToAcceptTheInvitation": "Vous devez accepter l'invitation avant de commencer à échanger",
   "hasInvitedYouToAChat": "vous a invité dans une discussion",
@@ -2216,7 +2216,7 @@
       "count": {}
     }
   },
-  "errorSendingFiles": "Certains fichiers ne peuvent pas être envoyés en raison de limite de taille, de format ou d'erreurs inattendues. Ils seront omis.",
+  "errorSendingFiles": "Certains fichiers ne seront pas envoyés. Ils sont peut-être trop volumineux, dans un format non pris en charge, ou leur téléversement a échoué.",
   "unselect": "Désélectionner",
   "searchContacts": "Rechercher des contacts",
   "phone": "Téléphone",
@@ -2229,14 +2229,14 @@
     }
   },
   "downloading": "Téléchargement en cours",
-  "settingUpYourTwake": "Configuration de votre Twake\nCela peut prendre un certain temps",
-  "backingUpYourMessage": "Préparation de l'environnement serveur pour sauvegarder vos messages",
+  "settingUpYourTwake": "Configuration de Twake Chat…\nCela peut prendre un moment",
+  "backingUpYourMessage": "Configuration de la sauvegarde des messages…",
   "recoveringYourEncryptedChats": "Récupération de vos conversations chiffrées",
   "configureDataEncryption": "Configurer le chiffrement des données",
   "configurationNotFound": "Les données de configuration sont introuvables",
   "fileSavedToGallery": "Fichier enregistré dans la galerie",
   "dangerZone": "Zone dangereuse",
-  "leaveGroupSubtitle": "Ce salon continuera d'exister après votre départ",
+  "leaveGroupSubtitle": "Le groupe continuera d'exister après votre départ.",
   "leaveChatFailed": "Échec de la sortie du salon",
   "invalidLoginToken": "Jeton de connexion invalide",
   "copiedPublicKeyToClipboard": "Clé publique copiée dans le presse-papiers.",
@@ -2256,7 +2256,7 @@
   "saveToDownloads": "Enregistrer dans Téléchargements",
   "saveToGallery": "Enregistrer dans la gallerie",
   "fileSavedToDownloads": "Fichier enregistré dans le dossier Téléchargements",
-  "explainPermissionToDownloadFiles": "Pour continuer, veuillez autoriser {appName} à accéder aux autorisations de stockage. Cette autorisation est essentielle pour enregistrer les fichiers dans le dossier Téléchargements.",
+  "explainPermissionToDownloadFiles": "Autorisez {appName} à accéder à vos fichiers pour enregistrer ce fichier dans Téléchargements.",
   "@explainPermissionToDownloadFiles": {
     "placeholders": {
       "appName": {
@@ -2268,7 +2268,7 @@
     }
   },
   "saveFileToDownloadsError": "Echec de la sauvegarde du fichier dans le dossier Téléchargements",
-  "explainPermissionToGallery": "Pour continuer, veuillez autoriser {appName} à accéder aux photos. Cette autorisation est essentielle pour enregistrer les fichiers dans la galerie.",
+  "explainPermissionToGallery": "Autorisez {appName} à accéder à vos photos pour enregistrer ce fichier dans votre galerie.",
   "@explainPermissionToGallery": {
     "placeholders": {
       "appName": {
@@ -2328,16 +2328,16 @@
   },
   "video": "Vidéo",
   "loadingStatus": "Chargement du statut...",
-  "explainPermissionToAccessPhotos": "Twake Chat ne synchronise pas les données entre votre appareil et nos serveurs. Nous stockons uniquement les fichiers multimédias que vous avez envoyés au salon de discussion. Tous les fichiers multimédias envoyés dans la discussion sont chiffrés et stockés en toute sécurité. Accédez à Paramètres > Autorisations et activez l'autorisation Stockage : Photos. Vous pouvez également refuser l'accès à votre bibliothèque multimédia à tout moment.",
-  "explainPermissionToAccessContacts": "Twake Chat vérifie uniquement les hashs chiffrés des numéros de téléphone pour identifier lesquels de vos amis utilisent déjà le service. Vos contacts ne sont ni envoyés au serveur ni synchronisés avec celui-ci.",
+  "explainPermissionToAccessPhotos": "Pour partager des photos, accédez à Paramètres > Autorisations et autorisez l'accès à votre photothèque. Vous pouvez révoquer cette autorisation à tout moment. Twake Chat stocke uniquement les médias que vous partagez dans les discussions. Votre photothèque reste sur votre appareil.",
+  "explainPermissionToAccessContacts": "Pour trouver les personnes que vous connaissez sur Twake Chat, nous comparons des versions protégées de leurs numéros de téléphone. Votre liste de contacts reste sur votre appareil.",
   "photo": "Photo",
   "saturday": "Sam",
   "@saturday": {
     "type": "text",
     "placeholders": {}
   },
-  "explainPermissionToAccessVideos": "Twake Chat ne synchronise pas les données entre votre appareil et nos serveurs. Nous stockons uniquement les fichiers multimédias que vous avez envoyés au salon de discussion. Tous les fichiers multimédias envoyés dans la discussion sont chiffrés et stockés en toute sécurité. Accédez à Paramètres > Autorisations et activez l'autorisation Stockage : Vidéos. Vous pouvez également refuser l'accès à votre bibliothèque multimédia à tout moment.",
-  "explainPermissionToAccessMedias": "Twake Chat ne synchronise pas les données entre votre appareil et nos serveurs. Nous stockons uniquement les fichiers multimédias que vous avez envoyés au salon de discussion. Tous les fichiers multimédias envoyés au chat sont chiffrés et stockés en toute sécurité. Accédez à Paramètres > Autorisations et activez l'autorisation Stockage : Photos et vidéos. Vous pouvez également refuser l'accès à votre bibliothèque multimédia à tout moment.",
+  "explainPermissionToAccessVideos": "Pour partager des vidéos, accédez à Paramètres > Autorisations et autorisez l'accès à votre bibliothèque de vidéos. Vous pouvez révoquer cette autorisation à tout moment. Twake Chat stocke uniquement les médias que vous partagez dans les discussions. Votre bibliothèque de vidéos reste sur votre appareil.",
+  "explainPermissionToAccessMedias": "Twake Chat ne synchronise pas votre bibliothèque multimédia avec nos serveurs. Nous stockons uniquement les médias que vous partagez dans les discussions. Pour partager des photos et des vidéos, accédez à Paramètres > Autorisations et autorisez l'accès à votre bibliothèque multimédia. Vous pouvez révoquer cette autorisation à tout moment.",
   "message": "Message",
   "fileTooBig": "Le fichier sélectionné est trop volumineux. La taille maximale est de {maxSize} MB.",
   "@fileTooBig": {
@@ -2349,31 +2349,31 @@
   },
   "disable_notifications": "Notifications activées",
   "enable_notifications": "Notifications désactivées",
-  "logoutDialogWarning": "Vous allez perdre tout vos messages chiffrés. Nous vous recommandons d'activer la sauvegarde des messages avant de vous déconnecter",
+  "logoutDialogWarning": "Si vous vous déconnectez sans sauvegarde des discussions, vous risquez de perdre définitivement l'accès à l'historique de vos discussions chiffrées. Activez la sauvegarde des discussions avant de vous déconnecter.",
   "thisFieldCannotBeBlank": "Ce champ ne peut pas être vide",
   "copyNumber": "Copier le numéro",
   "callViaCarrier": "Appeler",
-  "scanQrCodeToJoin": "L'installation de l'application mobile vous permettra de contacter des personnes du carnet d'adresses de votre téléphone ; vos conversations seront synchronisées entre les appareils",
+  "scanQrCodeToJoin": "Installez l'application mobile pour discuter avec les contacts de votre téléphone. Vos discussions sont synchronisées entre vos appareils.",
   "phoneNumberCopiedToClipboard": "Numéro de téléphone copié dans le presse-papier",
-  "areYouSureYouWantToDeleteAccount": "Confirmez-vous vouloir supprimer ce compte ?",
+  "areYouSureYouWantToDeleteAccount": "Supprimer votre compte ?",
   "textCopiedToClipboard": "Texte copié dans le presse-papier",
   "deleteLater": "Supprimer plus tard",
-  "deleteAccountMessage": "Les salons que vous avez créés continueront à exister sans administrateur, à moins que vous ayez donné à un autre utilisateur un droit d'administrateur. Les autres utilisateurs du salon auront toujours accès à l'historique des messages avec vous. La suppression du compte ne supprimera pas ces messages.",
+  "deleteAccountMessage": "Les groupes que vous avez créés n'auront plus d'administrateur, sauf si vous en avez désigné un autre. Les autres personnes conserveront l'historique de leurs messages avec vous après la suppression de votre compte.",
   "sendInvitation": "Envoyer une invitation",
-  "selectAnEmailOrPhoneYouWantSendTheInvitationTo": "Sélectionnez l'adresse e-mail ou le téléphone auquel vous souhaitez envoyer l'invitation",
+  "selectAnEmailOrPhoneYouWantSendTheInvitationTo": "Choisissez une adresse e-mail ou un numéro de téléphone pour l'invitation.",
   "phoneNumber": "Numéro de téléphone",
   "contactLookupFailed": "Échec de la recherche du contact.",
-  "invitationHasBeenSuccessfullySent": "L'invitation a bien été envoyée !",
+  "invitationHasBeenSuccessfullySent": "Invitation envoyée",
   "shareInvitationLink": "Partager le lien d'invitation",
   "failedToGenerateInvitationLink": "Échec de la génération du lien d'invitation.",
   "youAlreadySentAnInvitationToThisContact": "Vous avez déjà envoyé une invitation à ce contact",
-  "selectedNumberWillGetAnSMSWithAnInvitationLinkAndInstructions": "Le numéro sélectionné recevra un SMS avec un lien d'invitation et des instructions.",
+  "selectedNumberWillGetAnSMSWithAnInvitationLinkAndInstructions": "Nous enverrons le lien et les instructions par SMS au numéro sélectionné.",
   "reaction": "Réaction",
   "failedToSendInvitation": "Échec de l'envoi de l'invitation.",
   "invalidPhoneNumber": "Numéro de téléphone invalide",
   "invalidEmail": "Email invalide",
-  "selectedEmailWillReceiveAnInvitationLinkAndInstructions": "L'email sélectionné recevra un lien d'invitation et des instructions.",
-  "removedUsers": "Utilisateurs supprimés",
+  "selectedEmailWillReceiveAnInvitationLinkAndInstructions": "Nous enverrons le lien et les instructions par e-mail à l'adresse sélectionnée.",
+  "removedUsers": "Utilisateurs retirés",
   "readOnlyCount": "LECTURE SEULE ({number})",
   "@readOnlyCount": {
     "type": "text",
@@ -2397,10 +2397,10 @@
   "noDeletePermissionMessage": "Vous n'avez pas l’autorisation de supprimer ce message.",
   "edited": "modifié",
   "failedToDeleteMessage": "Échec de la suppression du message.",
-  "editMessage": "Modifier le message",
+  "editMessage": "Modifier",
   "assignRoles": "Assigner des rôles",
   "permissions": "Autorisations",
-  "addAdminsOrModerators": "Ajouter des administrateurs/modérateurs",
+  "addAdminsOrModerators": "Ajouter des admins ou modérateurs",
   "guest": "Invité",
   "bannedUsersCount": "UTILISATEURS BANNIS ({number})",
   "@bannedUsersCount": {
@@ -2418,8 +2418,8 @@
   },
   "selectRole": "Choisissez un rôle",
   "canReadMessages": "Peut lire les messages",
-  "canWriteMessagesSendReacts": "Peut envoyer des messages, réagir...",
-  "canRemoveUsersDeleteMessages": "Peut retirer des membres, supprimer des messages...",
+  "canWriteMessagesSendReacts": "Peut envoyer des messages et des réactions",
+  "canRemoveUsersDeleteMessages": "Peut gérer les membres et les messages",
   "canAccessAllFeaturesAndSettings": "Peut accéder a toutes les fonctionnalités et paramétrage",
   "invitePeopleToTheRoom": "Inviter des personnes dans le salon",
   "sendReactions": "Réagir",
@@ -2435,24 +2435,24 @@
   "changeGroupAvatar": "Modifier la photo de profil du groupe",
   "changeGroupHistoryVisibility": "Modifier la visibilité de l'historique du groupe",
   "searchGroupMembers": "Recherche des membres du groupe",
-  "permissionErrorChangeRole": "Vous n'avez pas la permission de modifier les rôles. Veuillez contacter l'administrateur de celui-ci pour de l'aide.",
+  "permissionErrorChangeRole": "Vous n'avez pas la permission de modifier les rôles. Contactez votre administrateur pour obtenir de l'aide.",
   "demoteAdminsModerators": "Rétrograder les administrateurs/modérateurs",
-  "deleteMessageConfirmationTitle": "Êtes vous sûr de vouloir supprimer ce message ?",
-  "permissionErrorBanUser": "Vous n'avez pas la permission de bannir des membres. Veuillez contacter votre administrateur pour obtenir de l'aide",
+  "deleteMessageConfirmationTitle": "Supprimer ce message ?",
+  "permissionErrorBanUser": "Vous n'avez pas la permission de bannir des membres. Contactez votre administrateur pour obtenir de l'aide.",
   "removeMember": "Retirer des membres",
-  "removeMemberSelectionError": "Vous ne pouvez pas supprimer un membre avec un rôle égal ou supérieur que le votre.",
+  "removeMemberSelectionError": "Vous ne pouvez retirer que des membres dont le rôle est inférieur au vôtre.",
   "downgrade": "Rétrograder",
   "deletedMessage": "Message supprimé",
   "unban": "Deban",
-  "permissionErrorUnbanUser": "Vous n'avez pas la permission d'annuler le ban de quiconque. Veuillez contacter votre administrateur pour obtenir de l'aide",
+  "permissionErrorUnbanUser": "Vous n'avez pas la permission de débannir des membres. Contactez votre administrateur pour obtenir de l'aide.",
   "transferOwnershipDescription": "Ce membre obtiendra le pouvoir absolu sur ce groupe et vous perdrez vos droits sur celui ci. Cette action est irréversible.",
   "confirmTransfer": "Confirmer le transfert",
-  "unblockUser": "Débloquer un membre",
-  "blockUser": "Bloquer cet utilisateur",
+  "unblockUser": "Débloquer l'utilisateur",
+  "blockUser": "Bloquer l'utilisateur",
   "audioMessageFailedToSend": "Erreur lors de l'envoie du vocal.",
   "downgradeToReadOnly": "Passer en lecture seul",
   "transferOwnership": "Définir comme nouveau propriétaire",
-  "confirmTransferOwnership": "Êtes-vous sûr de vouloir définir {name} en tant que propriétaire ?",
+  "confirmTransferOwnership": "Transférer la propriété de ce groupe à {name} ?",
   "@confirmTransferOwnership": {
     "type": "text",
     "placeholders": {
@@ -2503,9 +2503,9 @@
   "recordingInProgress": "Enregistrement en cours",
   "later": "Plus tard",
   "couldNotPlayAudioFile": "Lecture du fichier audio impossible",
-  "pleaseFinishOrStopTheRecording": "Terminez l'enregistrement avant d'effectuer d'autres actions.",
+  "pleaseFinishOrStopTheRecording": "Terminez ou annulez d'abord l'enregistrement.",
   "gotIt": "D’accord",
-  "microphonePermissionDeniedOnWeb": "L'accès au microphone est requis. Merci de l'activer dans les paramètres de votre navigateur.",
+  "microphonePermissionDeniedOnWeb": "Autorisez l'accès au microphone dans les paramètres de votre navigateur.",
   "save": "Enregistrer",
   "newContact": "Nouveau contact",
   "firstName": "Prénom",
@@ -2513,50 +2513,54 @@
   "createNewContact": "Créer un nouveau contact",
   "addToContacts": "Ajouter aux contacts",
   "invalidUsername": "Nom d'utilisateur invalide",
-  "audioEncoderNotSupportedMessage": "L'encodeur audio n'est pas pris en charge sur cette appareil. Essayez d'utiliser un navigateur ou appareil différent.",
+  "audioEncoderNotSupportedMessage": "Cet appareil ne peut pas enregistrer l'audio dans ce format. Essayez un autre navigateur ou appareil.",
   "inviteUserErrorMessage": "Toutes les actions n'ont pas pu être effectuées. Veuillez vérifier la création du groupe et les invitations, puis réessayer.",
-  "failedToAddMembers": "{count, plural, =1{1 membre n'a pas pu être ajouté à la conversation. Veuillez vérifier ses paramètres ou réessayer} other{{count} membres n'ont pas pu être ajoutés à la conversation. Veuillez vérifier leurs paramètres ou réessayer}}",
+  "failedToAddMembers": "{count, plural, =1{Impossible d'ajouter 1 personne à la discussion.} other{Impossible d'ajouter {count} personnes à la discussion.}} Réessayez.",
   "@failedToAddMembers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddBannedUsers": "{count, plural, =1{1 membre n'a pas pu être ajouté car il a été banni. Veuillez vérifier ses paramètres ou réessayer} other{{count} membres n'ont pas pu être ajoutés car ils ont été bannis. Veuillez vérifier leurs paramètres ou réessayer.}}",
+  "failedToAddBannedUsers": "{count, plural, =1{1 personne n'a pas pu être ajoutée, car elle est bannie.} other{{count} personnes n'ont pas pu être ajoutées, car elles sont bannies.}}",
   "@failedToAddBannedUsers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddMembersMixed": "{total, plural, =1{1 membre n'a pas pu être ajouté} other{{total} membres n'ont pas pu être ajoutés}}. {bannedCount, plural, =1{1 membre a été banni} other{{bannedCount} membres ont été bannis}}, {otherCount, plural, =1{1 autre échec} other{{otherCount} autres échecs}} pour d'autres raisons. Veuillez vérifier leurs paramètres ou réessayer",
+  "failedToAddMembersMixed": "{total, plural, =1{Impossible d'ajouter 1 personne.} other{Impossible d'ajouter {total} personnes.}} Bannies : {bannedCount}, autres échecs : {otherCount}.",
   "@failedToAddMembersMixed": {
     "type": "text",
     "placeholders": {
       "total": {},
-      "bannedCount": {},
-      "otherCount": {}
+      "bannedCount": {
+        "type": "num"
+      },
+      "otherCount": {
+        "type": "num"
+      }
     }
   },
   "contactsVisibility": "Visibilité des contacts",
   "whoCanFindMeByMyContacts": "Qui peut me trouver grâce à mes contacts",
-  "whoCanSeeMyPhoneEmail": "QUI PEUT VOIR MON TELEPHONE/E-MAIL",
+  "whoCanSeeMyPhoneEmail": "Qui peut voir mon téléphone/e-mail",
   "everyOne": "Tout le monde",
   "myContacts": "Mes contacts",
   "nobody": "Personne",
-  "chooseWhichDetailsAreVisibleToOtherUsers": "CHOISISSEZ LES DÉTAILS VISIBLES AUX AUTRES UTILISATEURS",
+  "chooseWhichDetailsAreVisibleToOtherUsers": "Choisissez ce que les autres peuvent voir",
   "youNumberIsVisibleAccordingToTheSettingAbove": "Votre numéro est visible conformément aux paramètres ci-dessus",
   "youEmailIsVisibleAccordingToTheSettingAbove": "Votre e‑mail est visible conformément aux paramètres ci-dessus",
   "failedToChangeContactsVisibility": "Impossible de modifier la visibilité des contacts",
   "failedToGetContactsVisibility": "Impossible de récupérer la visibilité des contacts",
   "unblockUserToSendMessages": "Débloquer l'utilisateur pour qu'il puisse envoyer des messages",
   "supportChat": "Chat d'assistance",
-  "supportChatDescription": "Je suis là pour vous aider ! Si vous rencontrez des soucis ou avez besoin d'aide pour utiliser Twake Workplace, envoyez-moi un message, je vous répondrai rapidement",
+  "supportChatDescription": "Besoin d'aide avec Twake Workplace ou vous avez trouvé un bug ? Envoyez-moi un message.",
   "inviteFriend": "Inviter un ami",
   "linkCopiedToClipboard": "Lien copié dans le presse-papiers",
   "cannotCreateChatWithSelf": "Vous ne pouvez pas créer une conversation avec vous‑même",
   "yourPersonalQr": "Votre QR personnel",
-  "personalQrDescription": "Commencez à discuter avec vos contacts. Envoyez le lien d'invitation à Twake",
+  "personalQrDescription": "Envoyez un lien d'invitation pour commencer à discuter avec vos contacts.",
   "shareQrCode": "Partager le QR code",
   "copyLink": "Copier le lien",
   "downloadQrCode": "Télécharger le QR code",
@@ -2565,7 +2569,7 @@
   "cancelledSend": "Envoi annulé",
   "changePermissions": "Modifier les permissions",
   "commandHint_ignore": "Ignorer les messages d'un utilisateur spécifié",
-  "commandHint_logout": "Se déconnecter du compte actuel sur cet appareil",
+  "commandHint_logout": "Se déconnecter de ce compte sur cet appareil",
   "commandHint_logoutall": "Se déconnecter de ce compte sur tous les appareils",
   "commandHint_roomupgrade": "Mettre à niveau le salon actuel vers le dernier protocole/fonctionnalités",
   "commandHint_sendraw": "Envoyer une commande brute au serveur",
@@ -2583,10 +2587,10 @@
   "voiceMessageWithDuration": "🎤 Message vocal ({duration})",
   "tapToRetry": "Appuyer pour réessayer",
   "fileNoLongerExists": "Le fichier n'existe plus",
-  "cannotInviteBannedMember": "Cet utilisateur a été supprimé par un administrateur. Modifiez le statut dans \"Utilisateurs supprimés\" pour continuer",
+  "cannotInviteBannedMember": "Un administrateur a retiré cette personne. Modifiez son statut dans « Utilisateurs retirés » pour continuer.",
   "leaveChat": "Quitter la discussion",
-  "leaveChatDescription": "L'historique des messages restera disponible pour les autres membres encore présents.",
-  "leaveChatTitle": "Êtes-vous sûr de vouloir quitter la discussion ?",
+  "leaveChatDescription": "L'autre personne aura toujours accès à l'historique de la discussion.",
+  "leaveChatTitle": "Quitter cette discussion ?",
   "thisIsANewChat": "Ceci est une nouvelle discussion",
   "@thisIsANewChat": {
     "type": "text",
@@ -2597,8 +2601,8 @@
     "type": "text",
     "placeholders": {}
   },
-  "recoveryKeyWarningMessage": "Ce secret donne accès à tous vos messages chiffrés. Conservez-le précieusement et ne le partagez pas.",
-  "recoveryKeyCopiedToClipboard": "Clé de récupération copiée dans le presse-papier",
+  "recoveryKeyWarningMessage": "Toute personne disposant de cette clé peut lire tous vos messages chiffrés. Conservez-la en lieu sûr et ne la partagez jamais.",
+  "recoveryKeyCopiedToClipboard": "Clé de récupération copiée dans le presse-papiers",
   "dataAndStorage": "Données et stockage",
   "phoneStorage": "Stockage du téléphone",
   "phoneStorageDescription": "Twake Chat utilise {percent} de stockage sur votre téléphone",
@@ -2622,8 +2626,8 @@
   },
   "available": "Disponible",
   "clearCacheConfirmTitle": "Supprimer le cache ?",
-  "clearCacheConfirmMessage": "Cette opération supprimera tous les fichiers temporaires stockés sur votre appareil. Cette action ne peut pas être annulée.",
-  "cacheClearedSuccessfully": "Le cache a bien été supprimé",
+  "clearCacheConfirmMessage": "Tous les fichiers temporaires de cet appareil seront définitivement supprimés.",
+  "cacheClearedSuccessfully": "Cache vidé",
   "cacheIsScanning": "Examen du cache en cours, veuillez patienter...",
   "selectYourServer": "Sélectionnez votre serveur",
   "welcomeBack": "Bon retour ici",
@@ -2665,14 +2669,14 @@
     "placeholders": {}
   },
   "webPushOnThisBrowser": "Notifications sur ce navigateur",
-  "webPushPermissionDeniedHint": "Les notifications sont bloquées. Autorisez-les pour ce site dans les paramètres de votre navigateur, puis réactivez cette option.",
+  "webPushPermissionDeniedHint": "Autorisez les notifications pour ce site dans les paramètres de votre navigateur, puis activez-les ici.",
   "encryptedNotificationPreviews": "Aperçu des messages dans les notifications",
   "encryptedNotificationPreviewsHint": "Reconnecte ce téléphone une fois, pour les notifications seulement. L'aperçu commence avec les prochains messages.",
   "notificationPreviewsSuggestion": "Pour protéger vos messages, les notifications n'affichent plus leur contenu. Reconnectez-vous une fois pour retrouver l'aperçu des messages.",
   "notificationPreviewsEnable": "Activer",
   "encryptedNotificationPreviewsLocked": "Déverrouillez d'abord la sauvegarde de vos discussions.",
   "deviceIdentityRenewTitle": "Reconnectez-vous",
-  "deviceIdentityRenewMessage": "Pour protéger vos messages, cette session doit être renouvelée. Reconnectez-vous pour continuer.",
+  "deviceIdentityRenewMessage": "Reconnectez-vous pour protéger vos messages.",
   "removeDeviceConfirmationTitle": "Supprimer cet appareil ?",
   "@removeDeviceConfirmationTitle": {
     "type": "text",
@@ -2695,7 +2699,7 @@
   },
   "couldNotLaunchUrl": "Impossible d'ouvrir ce lien",
   "deviceVerificationWaring": "Les messages chiffrés peuvent être indisponibles car certains de vos appareils ne sont pas synchronisés",
-  "deviceVerificationWarningOnSettingsScreen": "Certaines sessions ne sont pas vérifiées. Il est possible que les messages chiffrés ne soient pas déchiffrés correctement tant que toutes les sessions n'ont pas été vérifiées ou supprimées.",
+  "deviceVerificationWarningOnSettingsScreen": "Vérifiez ou supprimez les appareils non vérifiés. D'ici là, vous risquez de ne pas pouvoir lire certains messages chiffrés.",
   "verifyThisDevice": "Vérifier cet appareil",
   "verifyThisDeviceDescription": "Confirmez votre identité pour déverrouiller vos messages chiffrés.",
   "useAnotherDevice": "Utilisez un autre appareil",
@@ -2708,7 +2712,7 @@
   "checkYourOtherDevice": "Vérifiez votre autre appareil",
   "checkYourOtherDeviceDescription": "Ouvrez Twake Chat sur l'un de vos autres appareils connectés et acceptez la demande de vérification.",
   "verifyEmojiTitle": "Vérifiez les emojis",
-  "verifyEmojiDescription": "Cliquez sur « Associer sur cet appareil », puis confirmez que les émojis correspondent sur votre autre appareil pour finaliser la connexion sécurisée.",
+  "verifyEmojiDescription": "Sélectionnez « Correspondent » ici, puis vérifiez que les mêmes émojis s'affichent sur votre autre appareil.",
   "dontMatch": "Ne correspondent pas",
   "match": "Correspondent",
   "deviceVerifiedTitle": "Appareil vérifié",
@@ -2740,5 +2744,2139 @@
         "type": "int"
       }
     }
+  },
+  "editDisplayNameForSession": "Modifier le nom d'affichage de cette session",
+  "@editDisplayNameForSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterNewDisplayName": "Saisissez un nouveau nom d'affichage.",
+  "@enterNewDisplayName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startVerification": "Commencer la vérification",
+  "@startVerification": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "syncDeviceWithCurrentSession": "Synchroniser cet appareil avec votre session actuelle",
+  "@syncDeviceWithCurrentSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "signOutAndRemoveSession": "Se déconnecter et supprimer définitivement cette session",
+  "@signOutAndRemoveSession": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSaveChangesTryLater": "Impossible d'enregistrer les modifications. Réessayez plus tard",
+  "@couldNotSaveChangesTryLater": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "doNotDisturb": "Ne pas déranger",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "serverNotResponding": "Le serveur ne répond pas. Réessayez plus tard.",
+  "@serverNotResponding": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountDeactivated": "Ce compte a été désactivé.",
+  "@accountDeactivated": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenBy": "Vu par",
+  "nobodyHasSeenThisMessage": "Personne n'a encore vu ce message",
+  "seenByLastSeen": "Vu {time}",
+  "@seenByLastSeen": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "startedACallIn": "{senderName} a lancé un appel dans {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "setProfileAvatar": "Définir la photo de profil",
+  "reportChatDesc": "Quel est le problème avec cette discussion ?",
+  "reportConfirmTitle": "Envoyer ce signalement ?",
+  "reportConfirmMessage": "Motif : {reason}",
+  "@reportConfirmMessage": {
+    "type": "text",
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "reportChat": "Signaler la discussion",
+  "reportUser": "Signaler l'utilisateur",
+  "reportUserDesc": "Quel est le problème avec cet utilisateur ?",
+  "reportNotSupported": "Votre serveur ne prend pas encore en charge ce signalement",
+  "forwardedMessage": "Message transféré",
+  "failedToStartVideoCall": "Impossible de démarrer l'appel",
+  "@failedToStartVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deviceHasNoEncryptionKeys": "Impossible de vérifier cet appareil, car il n'a pas de clés de chiffrement.",
+  "makeChatPublic": "Rendre la discussion publique",
+  "makeChatPublicDescription": "Les utilisateurs pourront trouver cette discussion dans la recherche et la rejoindre sans invitation",
+  "encryptionUnavailableForPublicChat": "Pour activer le chiffrement, désactivez d'abord « Rendre la discussion publique ».",
+  "publicUnavailableForEncryptedChat": "Une discussion chiffrée ne peut pas être publique. Désactivez le chiffrement pour la rendre publique",
+  "reactionSemanticLabel": "{reaction}, {count, plural, =1{1 réaction} other{{count} réactions}}",
+  "@reactionSemanticLabel": {
+    "type": "text",
+    "placeholders": {
+      "reaction": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customEmoji": "Émoji personnalisé",
+  "@customEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showAllReactions": "Afficher toutes les réactions",
+  "@showAllReactions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomAccessTitle": "Qui peut rejoindre",
+  "roomAccessInvite": "Sur invitation",
+  "roomAccessKnock": "Sur demande",
+  "roomAccessPublic": "Public",
+  "roomAccessHelp": "Public : les groupes sont ouverts à tous. Sur demande : on peut demander à rejoindre, et un administrateur doit approuver chaque demande.",
+  "roomAccessEncrypted": "Un salon chiffré ne peut pas être public ni répertorié.",
+  "roomAccessPublicPage": "La page web publique est activée : le salon reste public et répertorié.",
+  "roomAccessRestricted": "Les membres de l'espace peuvent le rejoindre. Vous ne pouvez pas modifier ce réglage ici.",
+  "roomAccessListed": "Dans l'annuaire",
+  "roomAccessListedHelp": "Tout le monde peut trouver ce salon dans l'annuaire public.",
+  "roomAccessForbidden": "Le serveur a refusé cette modification.",
+  "encryptionUnavailableInPublicRoom": "Un salon public ne peut pas être chiffré.",
+  "browsePublicGroups": "Parcourir les groupes publics",
+  "@browsePublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroups": "Groupes publics",
+  "@publicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchPublicGroups": "Rechercher des groupes publics",
+  "@searchPublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupToJoin": "Aucun groupe public à rejoindre",
+  "@noPublicGroupToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinPublicGroupMembers": "{count, plural, =1{Rejoindre · 1 membre} other{Rejoindre · {count} membres}}",
+  "@joinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "publicGroupRequestSentMembers": "{count, plural, =1{Demande envoyée · 1 membre} other{Demande envoyée · {count} membres}}",
+  "@publicGroupRequestSentMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "askToJoinPublicGroupMembers": "{count, plural, =1{Demander à rejoindre · 1 membre} other{Demander à rejoindre · {count} membres}}",
+  "@askToJoinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "joinRequestSentAdminMustApprove": "Demande envoyée : un administrateur doit l'approuver.",
+  "@joinRequestSentAdminMustApprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupRequestFailed": "Votre demande n'a pas pu être envoyée.",
+  "@publicGroupRequestFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupMatchesSearch": "Aucun groupe public ne correspond à votre recherche.",
+  "@noPublicGroupMatchesSearch": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindBroadcast": "Canal",
+  "@roomKindBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPublic": "Groupe public",
+  "@roomKindPublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsLoading": "Chargement des canaux",
+  "@spaceChannelsLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsEmpty": "Rien ici pour l'instant.",
+  "@spaceChannelsEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindSpace": "Espace",
+  "@roomKindSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPeople": "Groupe",
+  "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Salon vocal",
+  "@roomKindVoice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupJoinFailed": "Impossible de rejoindre ce groupe.",
+  "@publicGroupJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupsLoadFailed": "Impossible de charger les groupes publics.",
+  "@publicGroupsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListBroadcasts": "Diffusion",
+  "@roomListBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListDirects": "Direct",
+  "@roomListDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListSpaces": "Espaces",
+  "@roomListSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFavourites": "Favoris",
+  "@roomListFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListEmptyView": "Rien ici.",
+  "@roomListEmptyView": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFilters": "Afficher",
+  "@roomListFilters": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "hideRoomsOf": "Masquer les salons de {name}",
+  "@hideRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "showRoomsOf": "Afficher les salons de {name}",
+  "@showRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "spaceRoomCount": "{count, plural, =1{1 salon} other{{count} salons}}",
+  "@spaceRoomCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceUnreadCount": "{count, plural, =1{1 non lu} other{{count} non lus}}",
+  "@spaceUnreadCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceAddRoom": "Créer dans l'espace",
+  "@spaceAddRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinWithMembers": "{count, plural, =1{Rejoindre · 1 membre} other{Rejoindre · {count} membres}}",
+  "@joinWithMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "folderEdit": "Modifier le dossier",
+  "@folderEdit": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDelete": "Supprimer le dossier",
+  "@folderDelete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteTitle": "Supprimer ce dossier ?",
+  "@folderDeleteTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteText": "Supprimer le dossier ne supprime pas ses discussions.",
+  "@folderDeleteText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleted": "Dossier supprimé",
+  "@folderDeleted": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderSaveFailed": "Impossible d'enregistrer le dossier. Réessayez.",
+  "@folderSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePublic": "Espace public",
+  "@spacePublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePrivate": "Espace privé",
+  "@spacePrivate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInvitePeople": "Inviter des personnes",
+  "@spaceInvitePeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannels": "Canaux de l'espace",
+  "@spaceChannels": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceMemberCount": "{count, plural, =1{1 membre} other{{count} membres}}",
+  "@spaceMemberCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceShowInfo": "Afficher les infos",
+  "@spaceShowInfo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createInTheSpace": "Dans l'espace",
+  "@createInTheSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createNameRequired": "Donnez-lui un nom.",
+  "@createNameRequired": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createFailed": "La création a échoué.",
+  "createForbidden": "Vous n'êtes pas autorisé à faire cela ici.",
+  "@createForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListUnread": "Non lus",
+  "@roomListUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceNewGroup": "Nouveau groupe",
+  "@spaceNewGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInfoTitle": "Infos de l'espace",
+  "@spaceInfoTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeave": "Quitter l'espace",
+  "@spaceLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeaveSubtitle": "L'espace et ses discussions existeront toujours après votre départ.",
+  "@spaceLeaveSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersTitle": "Dossiers",
+  "@foldersTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersIntro": "Créez des dossiers pour regrouper vos discussions et passez rapidement de l'un à l'autre.",
+  "@foldersIntro": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersRecommended": "Recommandés",
+  "@foldersRecommended": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersYours": "Vos dossiers",
+  "@foldersYours": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNew": "Nouveau dossier",
+  "@folderNew": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderName": "Nom du dossier",
+  "@folderName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTaken": "Un dossier portant ce nom existe déjà.",
+  "@folderTaken": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderEmoji": "Choisir un émoji",
+  "@folderEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderColor": "Couleur du dossier",
+  "@folderColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNoColor": "Aucune couleur",
+  "@folderNoColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncluded": "Discussions incluses",
+  "@folderIncluded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncludedHelp": "Les discussions nouvelles et existantes de ces types sont ajoutées automatiquement.",
+  "@folderIncludedHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeDirect": "Messages directs",
+  "@folderTypeDirect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeGroup": "Groupes",
+  "@folderTypeGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBroadcast": "Canaux",
+  "@folderTypeBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBot": "Bots",
+  "@folderTypeBot": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleUnread": "Discussions avec des messages non lus",
+  "@folderRuleUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleBroadcasts": "Diffusions et canaux où seuls les modérateurs publient",
+  "@folderRuleBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleDirects": "Discussions avec une personne",
+  "@folderRuleDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleSpaces": "Espaces et leurs discussions",
+  "@folderRuleSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleFavourites": "Discussions marquées comme favorites",
+  "@folderRuleFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceJoinFailed": "Impossible de rejoindre.",
+  "@spaceJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsFailed": "Impossible de lire les canaux.",
+  "@spaceChannelsFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsRetry": "Réessayer",
+  "@spaceChannelsRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterSpaceName": "Saisissez un nom d'espace",
+  "@enterSpaceName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFromUnsupportedApp": "Appel depuis une application non prise en charge par Twake Chat",
+  "@callFromUnsupportedApp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedAt": "Réunion commencée à {time}",
+  "@callStartedAt": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "publicGroupUnavailable": "Ce groupe n'est pas disponible.",
+  "@publicGroupUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "tryToJoin": "Essayer de rejoindre",
+  "@tryToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openInBrowser": "Ouvrir dans le navigateur",
+  "@openInBrowser": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thread": "Fil de discussion",
+  "@thread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startThread": "Démarrer un fil",
+  "@startThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyInThread": "Répondre dans le fil",
+  "@replyInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMessagesCount": "{n, plural, =1{1 message} other{{n} messages}}",
+  "@threadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "threadUnreadMessagesCount": "{n, plural, =1{1 message non lu} other{{n} messages non lus}}",
+  "@threadUnreadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "newRepliesInThread": "Nouvelles réponses dans un fil",
+  "@newRepliesInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openThread": "Ouvrir",
+  "@openThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "ageSecondsAgo": "{n, plural, =1{il y a 1 seconde} other{il y a {n} secondes}}",
+  "@ageSecondsAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageMinutesAgo": "{n, plural, =1{il y a 1 minute} other{il y a {n} minutes}}",
+  "@ageMinutesAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageHoursAgo": "{n, plural, =1{il y a 1 heure} other{il y a {n} heures}}",
+  "@ageHoursAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageDaysAgo": "{n, plural, =1{il y a 1 jour} other{il y a {n} jours}}",
+  "@ageDaysAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "publicGroupsYouCanJoin": "Groupes à rejoindre",
+  "@publicGroupsYouCanJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadFollow": "Suivre le fil",
+  "@threadFollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnfollow": "Ne plus suivre le fil",
+  "@threadUnfollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMute": "Mettre le fil en sourdine",
+  "@threadMute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnmute": "Rétablir le son du fil",
+  "@threadUnmute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMarkResolved": "Marquer comme résolu",
+  "@threadMarkResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadReopen": "Rouvrir le fil",
+  "@threadReopen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadResolved": "Résolu",
+  "@threadResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadChangeFailed": "Impossible de modifier le fil.",
+  "@threadChangeFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activity": "Activité",
+  "@activity": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentions": "Mentions",
+  "@activityMentions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReplies": "Réponses",
+  "@activityReplies": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMarkAllRead": "Tout marquer comme lu",
+  "@activityMarkAllRead": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityUnread": "Non lus",
+  "@activityUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNoThreadFollowed": "Aucun fil suivi pour l'instant.",
+  "@activityNoThreadFollowed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingToShow": "Rien à afficher.",
+  "@activityNothingToShow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySentMessage": "a envoyé un message",
+  "@activitySentMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityRepliedInThread": "a répondu dans un fil",
+  "@activityRepliedInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentionedYou": "vous a mentionné",
+  "@activityMentionedYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReacted": "a réagi avec {emoji} à votre message",
+  "@activityReacted": {
+    "type": "text",
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "activityMentionsLoadFailed": "Impossible de charger les mentions.",
+  "@activityMentionsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityTryAgain": "Réessayer",
+  "@activityTryAgain": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "addFromTwakeDrive": "Ajouter depuis Drive",
+  "@addFromTwakeDrive": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveCouldNotOpen": "Impossible d'ouvrir Twake Drive",
+  "@driveCouldNotOpen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSignInFailed": "Impossible de se connecter à Twake Drive",
+  "@driveSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveChatAppMissing": "Twake Chat n'est pas encore installé sur votre Twake Drive. Demandez à votre administrateur de l'installer.",
+  "@driveChatAppMissing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveDownloadFailed": "Certains fichiers n'ont pas pu être ajoutés depuis Twake Drive",
+  "@driveDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveShortcutsNotSent": "Vous ne pouvez pas joindre de raccourcis. Envoyez plutôt un lien.",
+  "@driveShortcutsNotSent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callConnecting": "Connexion…",
+  "@callConnecting": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophone": "Micro",
+  "@callMicrophone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophoneOff": "Micro coupé",
+  "@callMicrophoneOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callCamera": "Caméra",
+  "@callCamera": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callSpeaker": "Haut-parleur",
+  "@callSpeaker": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorCameraChange": "Impossible de changer de caméra. Réessayez.",
+  "@callErrorCameraChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLeave": "Quitter l'appel",
+  "@callLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callRetry": "Réessayer",
+  "@callRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleInIt": "{count, plural, =1{Un appel est en cours, 1 personne y participe} other{Un appel est en cours, {count} personnes y participent}}",
+  "@callPeopleInIt": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callJoinPeople": "{count, plural, =1{Rejoindre l'appel (1 personne)} other{Rejoindre l'appel ({count} personnes)}}",
+  "@callJoinPeople": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callStartsAudioOnly": "L'appel démarre avec votre micro activé et votre caméra désactivée.",
+  "@callStartsAudioOnly": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoService": "Ce serveur ne propose pas d'appels.",
+  "@callErrorNoService": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoPermission": "Vous ne pouvez pas rejoindre d'appel dans cette discussion.",
+  "@callErrorNoPermission": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorRoomNotFound": "Cette discussion n'est pas encore chargée.",
+  "@callErrorRoomNotFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorTokenFailed": "Le serveur d'appel a refusé l'appel. Réessayez dans un instant.",
+  "@callErrorTokenFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMembershipFailed": "Impossible de rejoindre l'appel. Réessayez dans un instant.",
+  "@callErrorMembershipFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorConnectionFailed": "Le serveur d'appel est injoignable.",
+  "@callErrorConnectionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMediaFailed": "Autorisez l'accès au micro dans les réglages de l'application, puis réessayez.",
+  "@callErrorMediaFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMicrophoneChange": "Impossible de changer de micro. Réessayez.",
+  "@callErrorMicrophoneChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "fileDownloadFailed": "Impossible de télécharger le fichier. Il n'est peut-être plus disponible.",
+  "@fileDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkCopied": "Lien copié",
+  "@linkCopied": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkToCopy": "Copiez ce lien : {link}",
+  "@linkToCopy": {
+    "type": "text",
+    "placeholders": {
+      "link": {}
+    }
+  },
+  "callErrorEncryptionTurnedOn": "Le chiffrement est maintenant activé. Rejoignez de nouveau l'appel pour le chiffrer.",
+  "@callErrorEncryptionTurnedOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectAllImages": "Sélectionner toutes les images",
+  "@selectAllImages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteAlbumConfirmationTitle": "{count, plural, =1{Supprimer cette image ?} other{Supprimer ces {count} images ?}}",
+  "@deleteAlbumConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteMessagesConfirmationTitle": "{count, plural, =1{Supprimer ce message ?} other{Supprimer ces {count} messages ?}}",
+  "@deleteMessagesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cannotJoinRoomEveryoneLeft": "Tout le monde a quitté cette discussion, vous ne pouvez donc plus la rejoindre. L'invitation a été supprimée.",
+  "@cannotJoinRoomEveryoneLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDeclined": "Appel refusé",
+  "@callDeclined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCalling": "vous appelle",
+  "@callIsCalling": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCallingIn": "vous appelle dans {room}",
+  "@callIsCallingIn": {
+    "type": "text",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Répondre",
+  "@callAnswer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDecline": "Refuser",
+  "@callDecline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyToName": "Répondre à {name}",
+  "@replyToName": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scribe": "Scribe",
+  "@scribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeCorrect": "Corriger",
+  "@scribeCorrect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeImprove": "Améliorer",
+  "@scribeImprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeMakeShorter": "Raccourcir",
+  "@scribeMakeShorter": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeExpand": "Développer",
+  "@scribeExpand": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeAddEmojis": "Ajouter des émojis",
+  "@scribeAddEmojis": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeBulletPoints": "Liste à puces",
+  "@scribeBulletPoints": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTone": "Ton",
+  "@scribeTone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneProfessional": "Professionnel",
+  "@scribeToneProfessional": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneCasual": "Décontracté",
+  "@scribeToneCasual": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTonePolite": "Poli",
+  "@scribeTonePolite": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslate": "Traduire",
+  "@scribeTranslate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateFrench": "Français",
+  "@scribeTranslateFrench": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateEnglish": "Anglais",
+  "@scribeTranslateEnglish": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateRussian": "Russe",
+  "@scribeTranslateRussian": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateVietnamese": "Vietnamien",
+  "@scribeTranslateVietnamese": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSummarize": "Résumer",
+  "@scribeSummarize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSentOutsideEncryptionTo": "Envoyé à {host} hors du chiffrement de bout en bout de cette discussion",
+  "@scribeSentOutsideEncryptionTo": {
+    "type": "text",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "scribeSentOutsideEncryption": "Envoyé hors du chiffrement",
+  "@scribeSentOutsideEncryption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRewriteFailed": "Impossible de reformuler votre message. Réessayez.",
+  "@scribeRewriteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeOffline": "Pas de connexion. Votre message n'a pas été reformulé.",
+  "@scribeOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTimedOut": "Scribe a mis trop de temps à répondre. Réessayez.",
+  "@scribeTimedOut": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRateLimited": "Trop de demandes à Scribe. Réessayez dans un instant.",
+  "@scribeRateLimited": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSignInFailed": "Impossible de vous connecter à votre espace de travail.",
+  "@scribeSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeNotOffered": "Scribe est désactivé dans cette discussion.",
+  "@scribeNotOffered": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingTitle": "Aide à la rédaction (Scribe)",
+  "@scribeSettingTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOn": "Quand quelqu'un utilise Scribe pour reformuler un brouillon, ce brouillon est envoyé au service d'IA de votre organisation, hors du chiffrement de bout en bout de cette discussion. Seul le brouillon sélectionné est envoyé.",
+  "@scribeSettingOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOff": "Scribe est désactivé. Vos brouillons restent protégés par le chiffrement de bout en bout.",
+  "@scribeSettingOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingFailed": "Impossible de modifier Scribe. Réessayez.",
+  "@scribeSettingFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedTyped": "Votre message a changé, Scribe l'a donc laissé tel quel.",
+  "@scribeResultDroppedTyped": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedClosed": "La zone de saisie s'est fermée, le texte de Scribe n'a donc pas été utilisé.",
+  "@scribeResultDroppedClosed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessage": "Traduire",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Traduire en",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Traduction…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Traduit par Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Voir l'original",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateTitle": "Traduire automatiquement les messages reçus",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "Le texte des messages que vous recevez est envoyé à Scribe, l'IA de votre espace de travail. Jamais dans les discussions chiffrées. Le premier « Traduire » manuel vous connecte.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Traduire en",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Impossible de modifier la traduction automatique. Réessayez.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Impossible de traduire ce message. Réessayez.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "Pas de connexion. Le message n'a pas été traduit.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncoming": "Appel entrant",
+  "@callLineIncoming": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncomingVideo": "Appel vidéo entrant",
+  "@callLineIncomingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoing": "Appel sortant",
+  "@callLineOutgoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoingVideo": "Appel vidéo sortant",
+  "@callLineOutgoingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissed": "Manqué",
+  "@callLineMissed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineCanceled": "Annulé",
+  "@callLineCanceled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedCall": "Appel manqué",
+  "@callLineMissedCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedVideoCall": "Appel vidéo manqué",
+  "@callLineMissedVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalization": "Personnalisation",
+  "@personalization": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeMoreOptions": "Plus d'options",
+  "@personalizeMoreOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeHelp": "Vous pouvez les modifier à tout moment dans Réglages › Personnalisation.",
+  "@personalizeHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeStepCounter": "{current} sur {total}",
+  "@personalizeStepCounter": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personalizeDensityQuestion": "Quel affichage pour la liste des discussions ?",
+  "@personalizeDensityQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeOrderQuestion": "Dans quel ordre classer les discussions ?",
+  "@personalizeOrderQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSeenStyleQuestion": "Qu'afficher sous les messages lus ?",
+  "@personalizeSeenStyleQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSearchBarQuestion": "Où placer la recherche ?",
+  "@personalizeSearchBarQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarBottom": "Dans la barre du bas",
+  "@searchBarBottom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarCollapsing": "En haut de la liste",
+  "@searchBarCollapsing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeComposerQuestion": "Quelle zone de saisie ?",
+  "@personalizeComposerQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeAlignQuestion": "Où placer vos messages ?",
+  "@personalizeAlignQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityComfortable": "Confortable",
+  "@densityComfortable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityCompact": "Compact",
+  "@densityCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderRecent": "Plus récentes",
+  "@roomOrderRecent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderSections": "Par type",
+  "@roomOrderSections": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleTicks": "Coches",
+  "@seenStyleTicks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleAvatars": "Avatars",
+  "@seenStyleAvatars": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleNames": "Noms",
+  "@seenStyleNames": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerCompact": "Compacte",
+  "@composerCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerClassic": "Classique",
+  "@composerClassic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignOwnRight": "Les miens à droite",
+  "@bubbleAlignOwnRight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignLeft": "Tous à gauche",
+  "@bubbleAlignLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeTextSizeQuestion": "Quelle taille de texte ?",
+  "@personalizeTextSizeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeSmall": "Petite",
+  "@textSizeSmall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeMedium": "Moyenne",
+  "@textSizeMedium": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeLarge": "Grande",
+  "@textSizeLarge": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomSectionSpaces": "Espaces",
+  "@roomSectionSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeCompareHint": "Touchez un choix, puis un autre, pour comparer.",
+  "@personalizeCompareHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mentionRoomHint": "Notifier tout le monde dans la discussion",
+  "@mentionRoomHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelp": "Vérifiez cet appareil avec votre clé de récupération pour lire ce message.",
+  "@undecryptableHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpBeforeJoined": "Ce message a été envoyé avant que vous ne rejoigniez cette discussion, il n'existe donc aucune clé pour lui.",
+  "@undecryptableHelpBeforeJoined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpNoKey": "Aucune clé pour ce message n'est arrivée sur cet appareil. Il a probablement été envoyé avant que cet appareil puisse la recevoir.",
+  "@undecryptableHelpNoKey": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistory": "Historique des modifications",
+  "@editHistory": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistoryCurrentVersion": "actuelle",
+  "@editHistoryCurrentVersion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thisChatContinuesAnOlderChat": "Cette discussion fait suite à une plus ancienne.",
+  "@thisChatContinuesAnOlderChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seeOlderMessages": "Voir les messages plus anciens",
+  "@seeOlderMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "saveMessage": "Enregistrer",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Retirer des enregistrés",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Enregistrés",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "enregistré",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Ce message n'est pas encore chargé.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Rien d'enregistré.",
+  "@activityNothingSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "notificationsAreOff": "Les notifications sont désactivées",
+  "@notificationsAreOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOnNotificationsToNotMissMessages": "Activez-les pour ne manquer aucun message.",
+  "@turnOnNotificationsToNotMissMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOn": "Activer",
+  "@turnOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToDate": "Aller à une date",
+  "@jumpToDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToStart": "Aller au début",
+  "@jumpToStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageOnOrAfterThisDate": "Aucun message à cette date ou après",
+  "@noMessageOnOrAfterThisDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageFound": "Aucun message trouvé",
+  "@noMessageFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "membersNotRemoved": "Impossible de retirer {members}",
+  "@membersNotRemoved": {
+    "type": "text",
+    "placeholders": {
+      "members": {}
+    }
+  },
+  "callRingChannelName": "Appels entrants",
+  "@callRingChannelName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenTitle": "Afficher les appels sur l'écran de verrouillage",
+  "@callFullScreenTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenBody": "Autorisez Twake Chat à afficher les appels entrants en plein écran, même quand votre téléphone est verrouillé.",
+  "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newGroupTitle": "Nouveau groupe",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "findPhoneContacts": "Trouver les personnes de vos contacts téléphoniques",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "existingChat": "Discussion existante",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "Sur ce serveur",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSearchServer": "Impossible de rechercher sur le serveur",
+  "@couldNotSearchServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectedCount": "Sélection : {count}",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "giveTheGroupAName": "Ce champ est obligatoire.",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "Le groupe n'a pas pu être créé.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "Une fois activé, il ne peut plus être désactivé.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToUnreadMention": "Aller à la mention non lue",
+  "@jumpToUnreadMention": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gif": "GIF",
+  "@gif": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchUnavailable": "Les GIF ne sont pas disponibles pour le moment.",
+  "@gifSearchUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchRetry": "Réessayer",
+  "@gifSearchRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifUntitled": "GIF sans titre",
+  "@gifUntitled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThread": "Déplacer dans le fil",
+  "@moveToThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "move": "Déplacer",
+  "@move": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationTitle": "Déplacer ce message dans le fil ?",
+  "@moveToThreadConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationMessage": "Une copie est ajoutée au fil du message auquel il répond, puis ce message est supprimé. Ses réactions ne sont pas conservées.",
+  "@moveToThreadConfirmationMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadFailed": "Le message n'a pas pu être déplacé.",
+  "@moveToThreadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadOriginalKept": "Déplacé dans le fil, mais l'original n'a pas pu être supprimé.",
+  "@moveToThreadOriginalKept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "poll": "Sondage",
+  "@poll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newPoll": "Nouveau sondage",
+  "@newPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestion": "Question",
+  "@pollQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestionHint": "Posez une question",
+  "@pollQuestionHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptions": "Options",
+  "@pollOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptionHint": "Option {index}",
+  "@pollOptionHint": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "pollOptionPosition": "Option {index} sur {count}",
+  "@pollOptionPosition": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPollOption": "Ajouter une option",
+  "@addPollOption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removePollOption": "Supprimer l'option {index}",
+  "@removePollOption": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "allowMultipleAnswers": "Autoriser plusieurs réponses",
+  "@allowMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPoll": "Terminer le sondage",
+  "@endPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmTitle": "Terminer ce sondage ?",
+  "@endPollConfirmTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmMessage": "Une fois le sondage terminé, plus personne ne peut voter et tout le monde voit les résultats finaux.",
+  "@endPollConfirmMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEnded": "Sondage terminé",
+  "@pollEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollFinalResults": "Résultats finaux",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "Ce sondage est terminé",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteCount": "{count, plural, =0{Aucun vote} =1{1 vote} other{{count} votes}}",
+  "@pollVoteCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "pollResultsHidden": "Les résultats s'affichent à la clôture du sondage",
+  "@pollResultsHidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollMultipleAnswers": "Plusieurs réponses",
+  "@pollMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollCannotVote": "Vous ne pouvez pas voter dans ce salon",
+  "@pollCannotVote": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollUnavailable": "Ce sondage ne peut pas être affiché",
+  "@pollUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollStartFailed": "Le sondage n'a pas pu être envoyé",
+  "@pollStartFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteFailed": "Votre vote n'a pas pu être envoyé",
+  "@pollVoteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndFailed": "Le sondage n'a pas pu être clos",
+  "@pollEndFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesLoading": "Chargement des votes…",
+  "@pollVotesLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesIncomplete": "Certains votes n'ont pas pu être chargés",
+  "@pollVotesIncomplete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "changeNotSaved": "La modification n'a pas pu être enregistrée.",
+  "@changeNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "retry": "Réessayer",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatCouldNotBeRefreshed": "Cette discussion n'a pas pu être actualisée.",
+  "@chatCouldNotBeRefreshed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatNeedsConnection": "Une connexion est nécessaire pour charger cette discussion.",
+  "@chatNeedsConnection": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerNoNetwork": "Vous êtes hors ligne. La discussion se mettra à jour au retour de la connexion.",
+  "@offlineBannerNoNetwork": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerServerUnreachable": "Le serveur est injoignable. La discussion se mettra à jour à son retour.",
+  "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsBannerText": "Twake Chat mesure son utilisation, sans le contenu de vos messages ni votre nom, pour s'améliorer. Rien n'est envoyé avant votre accord. Vous pouvez changer d'avis dans Réglages > Personnalisation.",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Autoriser",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "Non merci",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Mesure d'utilisation",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Sans le contenu de vos messages ni votre nom.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Votre choix n'a pas pu être enregistré. Réessayez.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Votre session a pris fin sur le serveur. Reconnectez-vous pour continuer.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Votre session pour {account} a pris fin sur le serveur. Reconnectez-vous pour continuer.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Envoyer sans son",
+  "scheduleMessage": "Programmer le message",
+  "messageScheduled": "Message programmé",
+  "scheduledMessages": "Messages programmés",
+  "@scheduledMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledEmpty": "Aucun message programmé",
+  "@scheduledEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledLoadFailed": "Les messages programmés n'ont pas pu être chargés",
+  "@scheduledLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledInEncryptedRoom": "Programmés avant le chiffrement de ce salon : ces messages seraient envoyés non chiffrés. Annulez-les.",
+  "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledChangeTime": "Modifier l'heure",
+  "@scheduledChangeTime": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledSendNow": "Envoyer maintenant",
+  "@scheduledSendNow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledAlreadyGone": "Ce message a déjà été envoyé ou annulé.",
+  "@scheduledAlreadyGone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledActionFailed": "L'action a échoué, le message a peut-être déjà été envoyé.",
+  "@scheduledActionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduleErrorTimeInPast": "Choisissez une heure dans au moins une minute.",
+  "scheduleErrorDateOutOfRange": "Choisissez une date d'ici un an au plus.",
+  "scheduleErrorDelayTooLong": "C'est trop loin. Choisissez une date plus proche.",
+  "scheduleErrorDelayTooLongMax": "Cette heure est trop lointaine : {max} au maximum",
+  "@scheduleErrorDelayTooLongMax": {
+    "type": "text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursShort": "{count} h",
+  "@durationHoursShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesShort": "{count} min",
+  "@durationMinutesShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSecondsShort": "{count} s",
+  "@durationSecondsShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleErrorLimitReached": "Vous avez trop de messages programmés. Annulez-en un et réessayez.",
+  "scheduleErrorTextTooLong": "Ce message est trop long pour être programmé.",
+  "scheduleErrorEncrypted": "Impossible de programmer des messages dans un salon chiffré.",
+  "scheduleErrorUnsupported": "Votre serveur ne prend pas en charge les messages programmés.",
+  "scheduleErrorGeneric": "Le message n'a pas pu être programmé. Réessayez.",
+  "deleteGroup": "Supprimer le groupe",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Retire tous les membres et supprime le groupe définitivement",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Supprimer ce groupe ?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Tout le monde est retiré de {groupName} et le groupe disparaît de vos discussions. Cette action est irréversible.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Certains membres n'ont pas pu être retirés.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupRemovingMember": "Retrait du membre {current} sur {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteGroupFailed": "Échec de la suppression du groupe.",
+  "@deleteGroupFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceipts": "Accusés de lecture privés",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Les autres ne voient plus quand vous avez lu leurs messages.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Impossible de modifier les accusés de lecture privés. Réessayez.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Discussion avec {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "Cet utilisateur n'est plus disponible. Les messages et interactions sont désactivés.",
+  "@peerNoLongerAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateTitle": "Mise à jour requise",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "La version {version} de Twake Chat est disponible. Mettez à jour l'application pour continuer à l'utiliser.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Mettre à jour",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mobileNotifications": "Notifications mobiles",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Rejoindre",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "Voir dans votre agenda",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "Heure de {zone} ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "assistantRequestTitle": "{name} demande à faire entrer son assistant dans cette discussion. Êtes-vous d'accord ?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "Une fois entré, l'assistant lirait les messages envoyés, pour proposer des actions uniquement à {name}. Il n'écrit jamais ici. Si un membre refuse, il ne vient pas.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Accepter",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Refuser",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Votre réponse ne peut pas être enregistrée : cette discussion ne permet pas encore aux membres de répondre. Demandez à un administrateur de la discussion.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Votre réponse n'a pas pu être enregistrée. Réessayez.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMinimize": "Réduire l'appel",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Revenir à l'appel",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Raccrocher",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, =1{1 personne dans l'appel} other{{count} personnes dans l'appel}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Non envoyé · refusé par le serveur",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Messages enregistrés",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Impossible d'ouvrir « Messages enregistrés ».",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} a lancé un appel",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "Vous avez lancé un appel",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "En cours",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Appel terminé",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Rejoindre",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Lancer sans faire sonner",
+  "@startCallWithoutRinging": {
+    "type": "text",
+    "placeholders": {}
   }
 }

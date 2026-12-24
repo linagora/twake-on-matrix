@@ -83,6 +83,19 @@ void main() {
     expect(find.byKey(_dotKey), findsNothing);
   });
 
+  testWidgets('drops the dot when the presence can no longer be read', (
+    tester,
+  ) async {
+    await pump(tester);
+    presence.add(const PersonPresence(status: PresenceStatus.online));
+    await tester.pumpAndSettle();
+
+    presence.add(null);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(_dotKey), findsNothing);
+  });
+
   testWidgets('shows a moon instead of the dot for Do not disturb', (
     tester,
   ) async {

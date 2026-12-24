@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class ChatDetailsLinksStyle {
   static const double avatarSize = 56;
@@ -16,7 +15,7 @@ class ChatDetailsLinksStyle {
       Theme.of(context).textTheme.titleMedium;
   static TextStyle? descriptionTextStyle(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium?.copyWith(
-        color: LinagoraRefColors.material().tertiary[20],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
   static TextStyle? linkTextStyle(BuildContext context) => Theme.of(context)
       .textTheme

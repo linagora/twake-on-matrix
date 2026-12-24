@@ -48,7 +48,7 @@ class AudioPlayerWidget extends ConsumerStatefulWidget {
 
   const AudioPlayerWidget(
     this.event, {
-    this.color = Colors.black,
+    required this.color,
     super.key,
     required this.timeline,
     this.threadRootId,
@@ -71,6 +71,7 @@ Future<void> playVoiceMessage(
   bool Function()? canStart,
   VoidCallback? onEnded,
 }) async {
+  if (await _isUnsentFileMissing(event)) return;
   matrix.currentAudioStatus.value = AudioPlayerStatus.downloading;
   matrix.voiceMessageEvent.value = event;
   await matrix.audioPlayer.stop();
@@ -111,15 +112,55 @@ Future<void> playVoiceMessage(
     matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
     return;
   }
-  matrix.audioPlayer = AudioPlayer();
   matrix.voiceMessageEvent.value = event;
+  await startVoicePlayer(context, matrix, file, onEnded: onEnded);
+}
 
-  matrix.audioPlayer.setFilePath(file.path);
+Future<bool> _isUnsentFileMissing(Event event) async {
+  final transactionId = event.transactionId;
+  if (event.status.isSent || transactionId == null) return false;
+  final cached = await event.room.client.database.getFile(
+    Uri(scheme: 'cache', host: 'file', path: transactionId),
+  );
+  return cached == null;
+}
+
+Future<void> startVoicePlayer(
+  BuildContext context,
+  MatrixState matrix,
+  File file, {
+  VoidCallback? onEnded,
+}) async {
+  final event = matrix.voiceMessageEvent.value;
+  final player = matrix.audioPlayer = AudioPlayer();
+  bool isSuperseded() =>
+      matrix.voiceMessageEvent.value != event || matrix.audioPlayer != player;
+  try {
+    await player.setFilePath(file.path);
+  } catch (e, s) {
+    Logs().w('Could not load audio file', e, s);
+    if (isSuperseded()) {
+      await player.dispose();
+      return;
+    }
+    matrix.voiceMessageEvent.value = null;
+    matrix.currentAudioStatus.value = AudioPlayerStatus.notDownloaded;
+    await player.dispose();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(L10n.of(context)!.couldNotPlayAudioFile)),
+    );
+    return;
+  }
+  if (isSuperseded()) {
+    await player.dispose();
+    return;
+  }
 
   // Set up auto-dispose listener managed globally in MatrixState
   matrix.setupAudioPlayerAutoDispose(onCompleted: onEnded);
 
-  matrix.audioPlayer.play().onError((e, s) {
+  player.play().onError((e, s) {
     Logs().e('Could not play audio file', e, s);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -423,11 +464,9 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
             child: LinearProgressIndicator(
               value: progress,
               minHeight: 2,
-              backgroundColor: LinagoraStateLayer(
-                LinagoraSysColors.material().surfaceTint,
-              ).opacityLayer3,
+              backgroundColor: TwakeUiColors.of(context).action.focus,
               valueColor: AlwaysStoppedAnimation<Color>(
-                LinagoraSysColors.material().primary,
+                Theme.of(context).colorScheme.primary,
               ),
             ),
           ),
@@ -449,7 +488,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
           Text(
             duration,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: LinagoraRefColors.material().tertiary[30],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         const SizedBox(width: 8),
@@ -462,13 +501,16 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 if (widget.event.isPinned) ...[
-                  TwakeIconButton(
-                    tooltip: L10n.of(context)!.pin,
-                    icon: Icons.push_pin_outlined,
-                    size: MessageStyle.pushpinIconSize,
-                    paddingAll: MessageStyle.paddingAllPushpin,
-                    margin: EdgeInsets.zero,
-                    iconColor: LinagoraRefColors.material().neutral[50],
+                  Semantics(
+                    container: true,
+                    child: TwakeIconButton(
+                      tooltip: L10n.of(context)!.pin,
+                      icon: Icons.push_pin_outlined,
+                      size: MessageStyle.pushpinIconSize,
+                      paddingAll: MessageStyle.paddingAllPushpin,
+                      margin: EdgeInsets.zero,
+                      iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 4.0),
                 ],
@@ -477,7 +519,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                   textScaler: const TextScaler.linear(1.0),
                   style: Theme.of(context).textTheme.bodySmall?.merge(
                     TextStyle(
-                      color: LinagoraRefColors.material().tertiary[30],
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       letterSpacing: 0.4,
                     ),
                   ),
@@ -511,8 +553,8 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       margin: const EdgeInsets.symmetric(horizontal: 1),
       decoration: BoxDecoration(
         color: index < wavePosition
-            ? LinagoraSysColors.material().primary
-            : LinagoraSysColors.material().primary.withAlpha(70),
+            ? Theme.of(context).colorScheme.primary
+            : Theme.of(context).colorScheme.primary.withAlpha(70),
         borderRadius: BorderRadius.circular(64),
       ),
     );
@@ -523,58 +565,64 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
     required AudioPlayer? audioPlayer,
     bool isCurrentAudio = false,
   }) {
-    return InkWell(
-      onTap: () async => _onButtonTap(),
-      child: status == AudioPlayerStatus.downloading && isCurrentAudio
-          ? Stack(
-              alignment: Alignment.center,
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
+    final isPlaying =
+        audioPlayer?.playing == true && audioPlayer?.isAtEndPosition == false;
+    return Semantics(
+      container: true,
+      button: true,
+      label: isPlaying
+          ? L10n.of(context)!.pauseVoiceMessage
+          : L10n.of(context)!.playVoiceMessage,
+      child: InkWell(
+        onTap: () async => _onButtonTap(),
+        child: status == AudioPlayerStatus.downloading && isCurrentAudio
+            ? Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
                   ),
+                  const SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularLoadingDownloadWidget(
+                      style: MessageFileTileStyle(),
+                    ),
+                  ),
+                  Container(
+                    width: 40,
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      status == AudioPlayerStatus.downloaded
+                          ? Icons.arrow_downward
+                          : Icons.play_arrow,
+                      color: Theme.of(context).colorScheme.surface,
+                      size: 24,
+                    ),
+                  ),
+                ],
+              )
+            : Container(
+                height: 40,
+                width: 40,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.primary,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(
-                  width: 32,
-                  height: 32,
-                  child: CircularLoadingDownloadWidget(
-                    style: MessageFileTileStyle(),
-                  ),
+                child: Icon(
+                  isPlaying ? Icons.pause_outlined : Icons.play_arrow,
+                  color: Theme.of(context).colorScheme.onPrimary,
                 ),
-                Container(
-                  width: 40,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    status == AudioPlayerStatus.downloaded
-                        ? Icons.arrow_downward
-                        : Icons.play_arrow,
-                    color: Theme.of(context).colorScheme.surface,
-                    size: 24,
-                  ),
-                ),
-              ],
-            )
-          : Container(
-              height: 40,
-              width: 40,
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primary,
-                shape: BoxShape.circle,
               ),
-              child: Icon(
-                audioPlayer?.playing == true &&
-                        audioPlayer?.isAtEndPosition == false
-                    ? Icons.pause_outlined
-                    : Icons.play_arrow,
-                color: Theme.of(context).colorScheme.onPrimary,
-              ),
-            ),
+      ),
     );
   }
 
@@ -602,6 +650,11 @@ class _SeekArea extends StatefulWidget {
 }
 
 class _SeekAreaState extends State<_SeekArea> {
+  static const _keyboardStep = 0.1;
+
+  static String _percent(double fraction) =>
+      '${(fraction.clamp(0.0, 1.0) * 100).round()}%';
+
   double? _dragFraction;
 
   @override
@@ -629,25 +682,41 @@ class _SeekAreaState extends State<_SeekArea> {
   @override
   Widget build(BuildContext context) {
     final onSeek = widget.onSeek;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: onSeek == null
+    final progress = widget.progress;
+    return Semantics(
+      container: true,
+      label: L10n.of(context)!.voiceMessagePlaybackPosition,
+      value: _percent(progress),
+      increasedValue: _percent(progress + _keyboardStep),
+      decreasedValue: _percent(progress - _keyboardStep),
+      onIncrease: onSeek == null
           ? null
-          : (details) {
-              final fraction = _fractionAt(details.localPosition);
-              if (fraction != null) onSeek(fraction);
-            },
-      onHorizontalDragStart: onSeek == null
+          : () => onSeek((progress + _keyboardStep).clamp(0.0, 1.0)),
+      onDecrease: onSeek == null
           ? null
-          : (details) => _drag(details.localPosition),
-      onHorizontalDragUpdate: onSeek == null
-          ? null
-          : (details) => _drag(details.localPosition),
-      onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
-      onHorizontalDragCancel: onSeek == null
-          ? null
-          : () => setState(() => _dragFraction = null),
-      child: widget.builder(_dragFraction ?? widget.progress),
+          : () => onSeek((progress - _keyboardStep).clamp(0.0, 1.0)),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: onSeek == null
+            ? null
+            : (details) {
+                final fraction = _fractionAt(details.localPosition);
+                if (fraction != null) onSeek(fraction);
+              },
+        onHorizontalDragStart: onSeek == null
+            ? null
+            : (details) => _drag(details.localPosition),
+        onHorizontalDragUpdate: onSeek == null
+            ? null
+            : (details) => _drag(details.localPosition),
+        onHorizontalDragEnd: onSeek == null ? null : (_) => _endDrag(),
+        onHorizontalDragCancel: onSeek == null
+            ? null
+            : () => setState(() => _dragFraction = null),
+        child: ExcludeSemantics(
+          child: widget.builder(_dragFraction ?? widget.progress),
+        ),
+      ),
     );
   }
 }

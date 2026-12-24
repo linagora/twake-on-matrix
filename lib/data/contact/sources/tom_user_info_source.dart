@@ -92,6 +92,7 @@ class TomUserInfoSource implements ContactEnricher {
     try {
       final userInfo = await _userInfoRepository.getUserInfo(
         Uri.encodeComponent(contact.matrixId),
+        refresh: true,
       );
       // Re-check after the await: the account may have switched meanwhile.
       if (!_isActiveAccount(userId)) return;

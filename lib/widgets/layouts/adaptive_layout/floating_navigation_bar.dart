@@ -4,7 +4,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -324,7 +323,7 @@ class _RoundButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           child: SizedBox.square(
             dimension: FloatingNavigationBar.height,
-            child: Icon(icon, color: LinagoraSysColors.material().onSurface),
+            child: Icon(icon, color: Theme.of(context).colorScheme.onSurface),
           ),
         ),
       ),
@@ -391,7 +390,7 @@ class _Items extends StatelessWidget {
               width: itemWidth,
               child: DecoratedBox(
                 decoration: ShapeDecoration(
-                  color: LinagoraSysColors.material().surface,
+                  color: Theme.of(context).colorScheme.surface,
                   shape: const StadiumBorder(),
                 ),
               ),
@@ -434,7 +433,7 @@ class _Item extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     return MergeSemantics(
       child: Semantics(
         button: true,
