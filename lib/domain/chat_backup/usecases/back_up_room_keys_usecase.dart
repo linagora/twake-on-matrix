@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/chat_backup/entities/room_keys_backup_result.dart';
 import 'package:twake_chat/domain/chat_backup/repositories/chat_backup_repository.dart';
 
 final class BackUpRoomKeysUseCase {
@@ -5,5 +6,5 @@ final class BackUpRoomKeysUseCase {
 
   final ChatBackupRepository _repository;
 
-  Future<bool> execute() => _repository.backUpRoomKeys();
+  Future<RoomKeysBackupResult> execute() => _repository.backUpRoomKeys();
 }

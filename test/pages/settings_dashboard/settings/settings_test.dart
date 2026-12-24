@@ -626,6 +626,24 @@ void main() {
       expect(find.text(l10n.keyBackupFailedTitle), findsOneWidget);
     });
 
+    testWidgets('a locked backup asks to unlock it, without a retry', (
+      tester,
+    ) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, unlocked: false),
+      );
+
+      expect(find.text(l10n.keyBackupLockedMessage), findsOneWidget);
+      expect(find.text(l10n.keyBackupFailedMessage), findsNothing);
+      expect(find.text(l10n.retry), findsNothing);
+
+      await choose(tester, find.text(l10n.cancel));
+
+      expect(find.text(l10n.keyBackupLockedMessage), findsNothing);
+      expect(find.byType(Settings), findsOneWidget);
+    });
+
     testWidgets('closing the dialog keeps the session', (tester) async {
       final l10n = await logOut(
         tester,

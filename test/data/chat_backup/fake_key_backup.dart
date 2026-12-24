@@ -4,13 +4,18 @@ import 'package:matrix/encryption/utils/stored_inbound_group_session.dart';
 import 'package:matrix/matrix.dart';
 
 class FakeKeyBackup {
-  FakeKeyBackup({int waiting = 0, this.enabled = true, this.accepts = true})
-    : waiting = [for (var i = 0; i < waiting; i++) 'session$i'];
+  FakeKeyBackup({
+    int waiting = 0,
+    this.enabled = true,
+    this.unlocked = true,
+    this.accepts = true,
+  }) : waiting = [for (var i = 0; i < waiting; i++) 'session$i'];
 
   static const _batch = 50;
 
   final List<String> waiting;
   final bool enabled;
+  bool unlocked;
   bool accepts;
   int uploads = 0;
 
@@ -34,11 +39,14 @@ class _FakeKeyManager extends Fake implements KeyManager {
   bool get enabled => _backup.enabled;
 
   @override
+  Future<bool> isCached() async => _backup.unlocked;
+
+  @override
   Future<void> uploadInboundGroupSessions({
     bool skipIfInProgress = false,
   }) async {
     _backup.uploads++;
-    if (!_backup.accepts) return;
+    if (!_backup.unlocked || !_backup.accepts) return;
     _backup.waiting.removeRange(
       0,
       _backup.waiting.length.clamp(0, FakeKeyBackup._batch),

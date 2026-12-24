@@ -210,6 +210,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "keyBackupLockedTitle": "Unlock your chat backup first",
+  "@keyBackupLockedTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "keyBackupLockedMessage": "The keys of some encrypted messages can’t be saved because your chat backup is locked on this device. Unlock it in Settings > Chat backup, or you could permanently lose access to these messages when you sign out.",
+  "@keyBackupLockedMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
   "signOutAnyway": "Sign out anyway",
   "@signOutAnyway": {
     "type": "text",

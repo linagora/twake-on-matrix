@@ -33,6 +33,8 @@ import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/extensions/go_router_extensions.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_stories_extension.dart';
+import 'package:twake_chat/data/chat_backup/datasources_impl/chat_backup_datasource_impl.dart';
+import 'package:twake_chat/utils/back_up_keys_before_sign_out.dart';
 import 'package:twake_chat/utils/client_logout.dart';
 import 'package:twake_chat/utils/icon_badge/icon_badge_updater.dart';
 import 'package:twake_chat/utils/notification_account_switch.dart';
@@ -214,14 +216,19 @@ class BackgroundPush {
     );
   }
 
+  final _renewalsOffered = <String?>{};
+
   /// The device's identity keys were overwritten by an older notification
   /// extension: tell the user, then log out so the next login gets a new,
   /// healthy device.
-  Future<void> _renewOverwrittenSession(Client targetClient) async {
+  @visibleForTesting
+  Future<void> renewOverwrittenSession(Client targetClient) async {
     final context = TwakeApp.routerKey.currentContext;
     // Never log out silently: without a screen to explain it, the check
     // runs again on the next launch.
     if (context == null || !context.mounted) return;
+    // A refreshed access token runs the check again.
+    if (!_renewalsOffered.add(targetClient.deviceID)) return;
     final l10n = L10n.of(context)!;
     final call = _isActiveClient(targetClient)
         ? ProviderScope.containerOf(
@@ -235,9 +242,14 @@ class BackgroundPush {
       message: l10n.deviceIdentityRenewMessage,
       okLabel: l10n.ok,
     );
-    // Same steps as the settings logout: keep the room keys in the backup.
+    final canSignOut = await backUpKeysBeforeSignOut(
+      backUp: ChatBackupDatasourceImpl(targetClient).backUpRoomKeys,
+      onError: (e, s) =>
+          Logs().w('[Push] Unable to back up the room keys', e, s),
+      isStillNeeded: targetClient.isLogged,
+    );
+    if (!canSignOut) return;
     try {
-      await targetClient.encryption?.keyManager.uploadInboundGroupSessions();
       if (identical(targetClient, client)) await removeCurrentPusher();
     } catch (e, s) {
       Logs().w('[Push] Unable to prepare the session renewal', e, s);
@@ -264,7 +276,7 @@ class BackgroundPush {
         if (await KeychainSharingManager.isDeviceIdentityOverwritten(
           targetClient,
         )) {
-          await _renewOverwrittenSession(targetClient);
+          await renewOverwrittenSession(targetClient);
           return;
         }
         unawaited(
