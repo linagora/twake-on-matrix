@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/tasks/entities/created_task.dart';
 import 'package:twake_chat/domain/tasks/entities/task_draft.dart';
+import 'package:twake_chat/domain/tasks/exceptions/tasks_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/tasks/create_task_controller.dart';
 import 'package:twake_chat/pages/tasks/create_task_state.dart';
@@ -15,20 +16,24 @@ import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading
 class CreateTaskSheet extends ConsumerWidget {
   const CreateTaskSheet({
     super.key,
+    required this.formId,
     required this.draft,
     required this.onCreated,
+    required this.onFailed,
   });
 
   static const _padding = EdgeInsets.fromLTRB(16, 8, 16, 16);
 
+  final Object formId;
   final TaskDraft draft;
   final ValueChanged<CreatedTask> onCreated;
+  final void Function(TaskDraft draft, TasksException failure) onFailed;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = L10n.of(context)!;
     final isConnecting =
-        ref.watch(createTaskControllerProvider) is CreateTaskConnecting;
+        ref.watch(createTaskControllerProvider(formId)) is CreateTaskConnecting;
     final destinations = ref.watch(taskDestinationsProvider);
     final isLoaded = destinations.value?.isNotEmpty ?? false;
     return Padding(
@@ -57,15 +62,19 @@ class CreateTaskSheet extends ConsumerWidget {
                     )
                   : destinations.when(
                       data: (destinations) => destinations.isEmpty
-                          ? const CreateTaskNotice(
+                          ? CreateTaskNotice(
+                              formId: formId,
                               problem: CreateTaskProblem.noBoard,
                             )
                           : CreateTaskForm(
+                              formId: formId,
                               draft: draft,
                               destinations: destinations,
                               onCreated: onCreated,
+                              onFailed: onFailed,
                             ),
-                      error: (error, _) => CreateTaskNotice.of(error),
+                      error: (error, _) =>
+                          CreateTaskNotice.of(error, formId: formId),
                       loading: () => const CenterLoadingIndicator(),
                     ),
             ),

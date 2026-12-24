@@ -1459,7 +1459,10 @@ that choice:
   first « unstarted » section are preselected. Boards the user cannot write to
   are not listed. Due date and assignee are set in Tasks.
 - Closing the form before « Create » creates nothing. After « Create », closing
-  it does not stop the creation. After a failure the form keeps its values.
+  it does not stop the creation: a toast then tells the result, and « Retry »
+  opens the form again with the title and the description. After a failure the
+  open form keeps its values. When the answer is lost, the app says that the
+  task may already exist.
 - Without a Twake session the form says so and offers « Connect »: only that
   button opens the sign-in.
 - A task whose description could not be saved exists already: the app says so

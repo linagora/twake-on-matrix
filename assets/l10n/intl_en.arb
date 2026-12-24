@@ -5070,6 +5070,11 @@
     "type": "text",
     "placeholders": {}
   },
+  "taskMayExist": "No answer from Twake Tasks. The task may already exist: check there before you try again.",
+  "@taskMayExist": {
+    "type": "text",
+    "placeholders": {}
+  },
   "taskBoardRefused": "You cannot add a task to this board. Choose another one.",
   "@taskBoardRefused": {
     "type": "text",
@@ -5087,6 +5092,21 @@
   },
   "noTaskBoard": "No board accepts your tasks yet. Create one in Twake Tasks.",
   "@noTaskBoard": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksUnreachable": "The sign-in page could not be reached. Check your connection and try again.",
+  "@connectTasksUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksRateLimited": "Too many requests. Try again in a moment.",
+  "@connectTasksRateLimited": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksOtherAccount": "You signed in with another account. Use the one you have in Twake Chat.",
+  "@connectTasksOtherAccount": {
     "type": "text",
     "placeholders": {}
   },

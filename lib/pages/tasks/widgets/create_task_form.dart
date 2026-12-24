@@ -9,16 +9,20 @@ import 'package:twake_chat/domain/tasks/exceptions/tasks_exception.dart';
 import 'package:twake_chat/domain/tasks/policy/task_draft_policy.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/tasks/create_task_controller.dart';
+import 'package:twake_chat/pages/tasks/create_task_failure_message.dart';
 import 'package:twake_chat/pages/tasks/create_task_state.dart';
+import 'package:twake_chat/pages/tasks/widgets/create_task_error.dart';
 import 'package:twake_chat/pages/tasks/widgets/create_task_notice.dart';
 import 'package:twake_chat/providers/task_board_provider.dart';
 
 class CreateTaskForm extends ConsumerStatefulWidget {
   const CreateTaskForm({
     super.key,
+    required this.formId,
     required this.draft,
     required this.destinations,
     required this.onCreated,
+    required this.onFailed,
   });
 
   static const titleKey = ValueKey('create_task_title');
@@ -27,9 +31,11 @@ class CreateTaskForm extends ConsumerStatefulWidget {
   static const descriptionKey = ValueKey('create_task_description');
   static const createKey = ValueKey('create_task_create');
 
+  final Object formId;
   final TaskDraft draft;
   final List<TaskDestination> destinations;
   final ValueChanged<CreatedTask> onCreated;
+  final void Function(TaskDraft draft, TasksException failure) onFailed;
 
   @override
   ConsumerState<CreateTaskForm> createState() => _CreateTaskFormState();
@@ -55,17 +61,30 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
   }
 
   Future<void> _create(TaskBoard board) async {
-    final onCreated = widget.onCreated;
-    final task = await ref
-        .read(createTaskControllerProvider.notifier)
-        .submit(
-          TaskDraft(title: _title.text, description: _description.text),
-          boardId: board.id,
-          sectionId: _sectionOf(board)?.id,
-        );
-    if (task == null) return;
-    if (mounted) Navigator.of(context).pop();
-    onCreated(task);
+    final CreateTaskForm(:onCreated, :onFailed) = widget;
+    final draft = TaskDraft(title: _title.text, description: _description.text);
+    try {
+      final task = await ref
+          .read(createTaskControllerProvider(widget.formId).notifier)
+          .submit(draft, boardId: board.id, sectionId: _sectionOf(board)?.id);
+      if (task == null) return;
+      _close();
+      onCreated(task);
+    } on TasksException catch (failure) {
+      if (_openRoute == null) onFailed(draft, failure);
+    }
+  }
+
+  ModalRoute<Object?>? get _openRoute {
+    final route = mounted ? ModalRoute.of(context) : null;
+    return route != null && route.isActive ? route : null;
+  }
+
+  void _close() {
+    final route = _openRoute;
+    if (route == null) return;
+    final navigator = Navigator.of(context);
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
   }
 
   TaskSection? _sectionOf(TaskBoard board) =>
@@ -75,7 +94,7 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final state = ref.watch(createTaskControllerProvider);
+    final state = ref.watch(createTaskControllerProvider(widget.formId));
     final isBusy = state is! CreateTaskEditing;
     final reading = ref.watch(taskBoardProvider(_boardId));
     final board = reading.isLoading ? null : reading.value;
@@ -139,9 +158,9 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
           decoration: InputDecoration(labelText: l10n.description),
         ),
         if (failure != null && !isSignedOut)
-          _problem(_messageOf(l10n, failure)),
+          CreateTaskError(const CreateTaskFailureMessage().of(l10n, failure)),
         if (boardError != null && !isSignedOut) ...[
-          _problem(l10n.taskBoardUnreadable),
+          CreateTaskError(l10n.taskBoardUnreadable),
           LinagoraButton(
             label: l10n.retry,
             variant: LinagoraButtonVariant.text,
@@ -149,7 +168,10 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
           ),
         ],
         if (isSignedOut)
-          const CreateTaskNotice(problem: CreateTaskProblem.signedOut)
+          CreateTaskNotice(
+            formId: widget.formId,
+            problem: CreateTaskProblem.signedOut,
+          )
         else
           LinagoraButton(
             key: CreateTaskForm.createKey,
@@ -165,22 +187,6 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
       ],
     );
   }
-
-  String _messageOf(L10n l10n, TasksException failure) => switch (failure) {
-    TasksSignedOut() => l10n.connectTasksExplanation,
-    TasksAccessDenied() => l10n.taskBoardRefused,
-    TasksRequestFailed() => l10n.taskNotCreated,
-  };
-
-  Widget _problem(String message) => Semantics(
-    liveRegion: true,
-    child: Text(
-      message,
-      style: LinagoraTextStyle.material().bodyMedium4.copyWith(
-        color: Theme.of(context).colorScheme.error,
-      ),
-    ),
-  );
 
   Widget? _noCounter(
     BuildContext context, {

@@ -1,3 +1,5 @@
+import 'dart:io' show HttpException;
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/tasks/datasources_impl/tasks_source_impl.dart';
@@ -154,6 +156,49 @@ void main() {
       'https://tasks.example.com/boards/b1?task=DEMO-9',
     );
   });
+
+  final lostAnswers = <String, ResponseBody Function()>{
+    'a receive timeout': () => throw DioException.receiveTimeout(
+      timeout: const Duration(seconds: 120),
+      requestOptions: RequestOptions(),
+    ),
+    'a dropped connection': () => throw const HttpException('closed'),
+    'a gateway timeout': () => jsonResponse({}, 504),
+    'an unexpected answer': () => jsonResponse({'id': 't9'}),
+    'an answer that is not JSON': () => ResponseBody.fromString(
+      '<html>',
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    ),
+  };
+  for (final MapEntry(key: name, value: lost) in lostAnswers.entries) {
+    test('after $name, the task may exist', () async {
+      answer = lost;
+      await expectLater(
+        source(url: tasksUrl).createTask(boardId: 'b1', title: 'New'),
+        throwsA(isA<TaskMayExist>()),
+      );
+    });
+  }
+
+  final refusals = <String, ResponseBody Function()>{
+    'without a connection': () => throw DioException.connectionError(
+      requestOptions: RequestOptions(),
+      reason: 'offline',
+    ),
+    'after an error of the server': () => jsonResponse({}, 500),
+  };
+  for (final MapEntry(key: name, value: refused) in refusals.entries) {
+    test('$name, the task does not exist', () async {
+      answer = refused;
+      await expectLater(
+        source(url: tasksUrl).createTask(boardId: 'b1', title: 'New'),
+        throwsA(isA<TasksRequestFailed>()),
+      );
+    });
+  }
 
   test('writes the first version of a description', () async {
     answer = () => jsonResponse({});

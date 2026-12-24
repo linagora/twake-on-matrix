@@ -13,3 +13,7 @@ final class TasksAccessDenied extends TasksException {
 final class TasksRequestFailed extends TasksException {
   const TasksRequestFailed();
 }
+
+final class TaskMayExist extends TasksException {
+  const TaskMayExist();
+}

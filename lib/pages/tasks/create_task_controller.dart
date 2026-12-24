@@ -14,7 +14,7 @@ part 'create_task_controller.g.dart';
 @riverpod
 class CreateTaskController extends _$CreateTaskController {
   @override
-  CreateTaskState build() => const CreateTaskState.editing();
+  CreateTaskState build(Object formId) => const CreateTaskState.editing();
 
   Future<CreatedTask?> submit(
     TaskDraft draft, {
@@ -35,7 +35,7 @@ class CreateTaskController extends _$CreateTaskController {
       return task;
     } on TasksException catch (failure) {
       if (ref.mounted) state = CreateTaskState.editing(failure: failure);
-      return null;
+      rethrow;
     } finally {
       link.close();
     }
@@ -47,8 +47,8 @@ class CreateTaskController extends _$CreateTaskController {
     state = const CreateTaskState.connecting();
     try {
       await ref.read(driveSessionProvider.notifier).renew();
-    } on DriveException {
-      if (ref.mounted) state = before;
+    } on DriveException catch (failure) {
+      if (ref.mounted) state = before.copyWith(signInFailure: failure);
       return;
     }
     if (!ref.mounted) return;

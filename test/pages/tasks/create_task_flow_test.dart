@@ -20,6 +20,7 @@ import 'package:twake_chat/pages/tasks/widgets/create_task_notice.dart';
 import 'package:twake_chat/providers/drive_session_provider.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
+import 'package:twake_chat/widgets/twake_components/twake_toast/twake_toast.dart';
 
 import '../../domain/tasks/fake_tasks_source.dart';
 import '../../providers/fake_active_user_id.dart';
@@ -104,18 +105,22 @@ void main() {
         child: MaterialApp(
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => TextButton(
-                onPressed: () => const CreateTaskFlow().run(
-                  context,
-                  draft: draft,
-                  onCreated: reported.add,
+          initialRoute: '/chat',
+          routes: {
+            '/': (_) => const Text('home'),
+            '/chat': (_) => Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => const CreateTaskFlow().run(
+                    context,
+                    draft: draft,
+                    onCreated: reported.add,
+                  ),
+                  child: const Text('open'),
                 ),
-                child: const Text('open'),
               ),
             ),
-          ),
+          },
         ),
       ),
     );
@@ -304,14 +309,146 @@ void main() {
     await open(tester);
     await fillForRelease(tester);
     source.failure = const TasksSignedOut();
-    signInFailure = const DriveSignInFailed(DriveSignInFailure.browser);
+    signInFailure = const DriveSignInCancelled();
     await create(tester);
     await tester.pumpAndSettle();
+    final shown = tester.widgetList(find.byType(Text)).length;
 
     await connect(tester);
     expect(signIns, 1);
+    expect(tester.widgetList(find.byType(Text)), hasLength(shown));
     expect(find.text('Kept'), findsOneWidget);
     expect(find.byKey(CreateTaskNotice.actionKey), findsOneWidget);
+  });
+
+  for (final (failure, message) in const [
+    (DriveOffline(), 'Check your connection'),
+    (DriveTimedOut(), 'Check your connection'),
+    (DriveRateLimited(), 'Too many requests'),
+    (DriveSignInFailed(DriveSignInFailure.otherAccount), 'another account'),
+    (DriveSignInFailed(DriveSignInFailure.browser), "Couldn't sign in"),
+  ]) {
+    testWidgets('a sign-in that ends in $message says so', (tester) async {
+      source.failure = const TasksSignedOut();
+      signInFailure = failure;
+      await open(tester);
+      await connect(tester);
+      expect(find.textContaining(message), findsOneWidget);
+      expect(find.byKey(CreateTaskNotice.actionKey), findsOneWidget);
+
+      signInFailure = null;
+      await connect(tester);
+      expect(find.textContaining(message), findsNothing);
+      expect(find.byType(CreateTaskForm), findsOneWidget);
+    });
+  }
+
+  Future<void> closeForm(WidgetTester tester) async {
+    await tester.tap(find.byType(TwakeIconButton));
+    await tester.pump();
+  }
+
+  testWidgets(
+    'a failure after closing is told, and Retry brings the text back',
+    (tester) async {
+      source.gate = Completer<void>();
+      await open(tester);
+      await tester.enterText(find.byKey(CreateTaskForm.titleKey), 'Kept');
+      await create(tester);
+      await closeForm(tester);
+      await tester.pumpAndSettle();
+      source.failure = const TasksRequestFailed();
+      source.gate?.complete();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('could not be created'), findsOneWidget);
+
+      source.failure = null;
+      await tester.tap(find.byKey(TwakeToast.actionKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Kept'), findsOneWidget);
+      expect(source.created, hasLength(1));
+    },
+  );
+
+  testWidgets('a failure in the open form shows no toast', (tester) async {
+    await open(tester);
+    source.failure = const TasksRequestFailed();
+    await create(tester);
+    await tester.pumpAndSettle();
+    expect(find.byType(TwakeToast), findsNothing);
+  });
+
+  testWidgets('a form reopened meanwhile ignores the first creation', (
+    tester,
+  ) async {
+    source.gate = Completer<void>();
+    await open(tester);
+    await create(tester);
+    await closeForm(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final title = find.byKey(CreateTaskForm.titleKey);
+    expect(tester.widget<TextField>(title).enabled, isTrue);
+
+    source.failure = const TasksRequestFailed();
+    source.gate?.complete();
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(CreateTaskForm),
+        matching: find.textContaining('could not be created'),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('an answer while the form closes leaves the page below', (
+    tester,
+  ) async {
+    source.gate = Completer<void>();
+    await open(tester);
+    await create(tester);
+    await closeForm(tester);
+    source.gate?.complete();
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateTaskForm), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+    expect(reported, hasLength(1));
+  });
+
+  testWidgets('an answer under another page closes the form only', (
+    tester,
+  ) async {
+    source.gate = Completer<void>();
+    await open(tester);
+    await create(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('call')),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    source.gate?.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('call'), findsOneWidget);
+
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(CreateTaskForm), findsNothing);
+  });
+
+  testWidgets('a lost answer says that the task may exist', (tester) async {
+    await open(tester);
+    source.failure = const TaskMayExist();
+    await create(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('may already exist'), findsOneWidget);
+    expect(find.textContaining('could not be created'), findsNothing);
   });
 
   testWidgets('offers to retry when Tasks cannot be reached', (tester) async {

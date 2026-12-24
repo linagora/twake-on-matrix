@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/domain/tasks/entities/created_task.dart';
 import 'package:twake_chat/domain/tasks/entities/task_draft.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/tasks/create_task_failure_message.dart';
 import 'package:twake_chat/pages/tasks/widgets/create_task_sheet.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -15,17 +16,30 @@ class CreateTaskFlow {
     BuildContext context, {
     TaskDraft draft = const TaskDraft(),
     ValueChanged<CreatedTask>? onCreated,
-  }) => showAdaptiveBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (_) => CreateTaskSheet(
-      draft: draft,
-      onCreated: (task) {
-        onCreated?.call(task);
-        if (context.mounted) _tell(context, task);
-      },
-    ),
-  );
+  }) {
+    final formId = Object();
+    final host = Navigator.of(context).context;
+    return showAdaptiveBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => CreateTaskSheet(
+        formId: formId,
+        draft: draft,
+        onCreated: (task) {
+          onCreated?.call(task);
+          if (host.mounted) _tell(host, task);
+        },
+        onFailed: (sent, failure) {
+          if (!host.mounted) return;
+          TwakeSnackBar.showError(
+            host,
+            const CreateTaskFailureMessage().of(L10n.of(host)!, failure),
+            onRetry: () => run(host, draft: sent, onCreated: onCreated),
+          );
+        },
+      ),
+    );
+  }
 
   void _tell(BuildContext context, CreatedTask task) {
     final l10n = L10n.of(context)!;

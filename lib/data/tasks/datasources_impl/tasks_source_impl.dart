@@ -1,3 +1,5 @@
+import 'dart:io' show HttpStatus;
+
 import 'package:dio/dio.dart';
 import 'package:json_annotation/json_annotation.dart'
     show CheckedFromJsonException;
@@ -52,8 +54,13 @@ class TasksSourceImpl implements TasksSource {
       'POST',
       ['boards', boardId, 'tasks'],
       body: {'title': title, 'sectionId': sectionId},
+      lostAnswer: const TaskMayExist(),
     );
-    final task = _read(answer, CreatedTaskModel.fromJson);
+    final task = _read(
+      answer,
+      CreatedTaskModel.fromJson,
+      unreadable: const TaskMayExist(),
+    );
     return CreatedTask(
       id: task.id,
       boardId: boardId,
@@ -76,19 +83,24 @@ class TasksSourceImpl implements TasksSource {
 
   Uri get _origin => _tasksUrl ?? (throw const TasksRequestFailed());
 
-  T _read<T>(Object? answer, T Function(Map<String, dynamic> json) parse) {
+  T _read<T>(
+    Object? answer,
+    T Function(Map<String, dynamic> json) parse, {
+    TasksException unreadable = const TasksRequestFailed(),
+  }) {
     try {
       if (answer is Map<String, dynamic>) return parse(answer);
     } on CheckedFromJsonException {
       Logs().w('TasksSourceImpl::_read: unexpected $T');
     }
-    throw const TasksRequestFailed();
+    throw unreadable;
   }
 
   Future<Object?> _send(
     String method,
     List<String> path, {
     Map<String, Object?>? body,
+    TasksException lostAnswer = const TasksRequestFailed(),
   }) async {
     final url = _origin.replace(pathSegments: ['api', ...path]);
     final token = await _obtainToken();
@@ -108,7 +120,20 @@ class TasksSourceImpl implements TasksSource {
       Logs().w('TasksSourceImpl::_send: ${e.type.name}, status $status');
       if (status == 401) _forgetToken();
       if (status == 403 || status == 404) throw const TasksAccessDenied();
-      throw const TasksRequestFailed();
+      throw _mayHaveArrived(e) ? lostAnswer : const TasksRequestFailed();
     }
   }
+
+  bool _mayHaveArrived(DioException e) => switch (e.type) {
+    DioExceptionType.receiveTimeout ||
+    DioExceptionType.transformTimeout ||
+    DioExceptionType.unknown => true,
+    DioExceptionType.badResponse =>
+      e.response?.statusCode == HttpStatus.gatewayTimeout,
+    DioExceptionType.connectionTimeout ||
+    DioExceptionType.sendTimeout ||
+    DioExceptionType.connectionError ||
+    DioExceptionType.badCertificate ||
+    DioExceptionType.cancel => false,
+  };
 }
