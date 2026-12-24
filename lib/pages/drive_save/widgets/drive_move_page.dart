@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/colors/linagora_state_layer.dart';
 import 'package:twake_chat/domain/drive/entities/drive_move_request.dart';
 import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_folder_picker_failed.dart';
@@ -82,6 +83,9 @@ class _DriveMovePageState extends State<DriveMovePage> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final intent = widget.request.intent;
+    final disabledColor = Theme.of(context).colorScheme.onSurface.withValues(
+      alpha: LinagoraStateLayer.disabledContentOpacity,
+    );
     return PopScope(
       canPop: _leaving == _Leaving.cancels,
       onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
@@ -92,6 +96,13 @@ class _DriveMovePageState extends State<DriveMovePage> {
           leading: IconButton(
             icon: const CloseButtonIcon(),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            style: ButtonStyle(
+              iconColor: WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.disabled)
+                    ? disabledColor
+                    : null,
+              ),
+            ),
             onPressed: _leaving == _Leaving.isBlocked ? null : _leave,
           ),
         ),

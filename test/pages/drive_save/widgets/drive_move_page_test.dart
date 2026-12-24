@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' show Logs;
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/domain/drive/entities/drive_intent.dart';
+import 'package:twake_chat/domain/drive/entities/drive_move_request.dart';
 import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_folder_picker_failed.dart';
 import 'package:twake_chat/domain/drive/sources/drive_file_intent_source.dart';
 import 'package:twake_chat/domain/drive/entities/drive_save_outcome.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/drive_save/drive_organize_controller.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_organize_state.dart';
 import 'package:twake_chat/pages/drive_save/widgets/drive_move_page.dart';
@@ -260,6 +263,42 @@ void main() {
     await settle(tester);
     await tester.tap(closeButton);
     await expectSilentlyClosed(tester);
+  });
+
+  testWidgets('the close button is greyed out in the app theme while Drive is '
+      'busy', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        home: Builder(
+          builder: (context) => Theme(
+            data: TwakeThemes.buildTheme(context, Brightness.light),
+            child: DriveMovePage(
+              request: DriveMoveRequest(
+                intent: moveIntent(1),
+                fileIds: const ['file-1'],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    Color? iconColor() =>
+        IconTheme.of(tester.element(find.byType(CloseButtonIcon))).color;
+    final enabled = iconColor();
+    final page = pages.opened.single;
+
+    page.say('ready');
+    await tester.pump();
+    page.say('hideCross');
+    await settle(tester);
+    expect(iconColor()!.a, closeTo(0.38, 0.01));
+
+    page.say('showCross');
+    await settle(tester);
+    expect(iconColor(), enabled);
+    expect(enabled!.a, greaterThan(0.6));
   });
 
   testWidgets('the back gesture closes the picker once Drive is not busy any '
