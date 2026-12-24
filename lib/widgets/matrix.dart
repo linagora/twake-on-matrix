@@ -10,6 +10,8 @@ import 'dart:io';
 import 'package:twake_chat/presentation/extensions/go_router_extensions.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/config/localizations/localization_service.dart';
+import 'package:twake_chat/data/local/localizations/language_cache_manager.provider.dart';
+import 'package:twake_chat/data/repository/user_info_repository.provider.dart';
 import 'package:twake_chat/data/model/federation_server/federation_configuration.dart';
 import 'package:twake_chat/data/model/federation_server/federation_server_information.dart';
 import 'package:twake_chat/domain/cached_files/usecases/delete_expired_cached_files_use_case.provider.dart';
@@ -17,7 +19,6 @@ import 'package:twake_chat/domain/app_state/room/create_support_chat_state.dart'
 import 'package:twake_chat/domain/exception/federation_configuration_not_found.dart';
 import 'package:twake_chat/domain/exception/tom_configuration_not_found.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
-import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
 import 'package:twake_chat/domain/usecase/room/create_support_chat_interactor.dart';
 import 'package:twake_chat/domain/matrix_events/event_type_rules.dart';
 import 'package:twake_chat/event/twake_event_types.dart';
@@ -1051,7 +1052,7 @@ class MatrixState extends ConsumerState<Matrix>
     required bool endedOnServer,
   }) async {
     final account = _contactOwners[loggedOut.clientName];
-    await _clearContactsOf(loggedOut);
+    await _clearStoredDataOf(loggedOut);
     if (!mounted) return;
     if (_lastLogoutStarted) return;
     _unannouncedServerEnds.remove(loggedOut.clientName);
@@ -1635,33 +1636,132 @@ class MatrixState extends ConsumerState<Matrix>
     Client newClient, [
     SwitchToken? token,
   ]) async {
-    if (newClient.userID == null) return;
+    final userId = newClient.userID;
+    if (userId == null) return;
+    final lookup = ++_languageLookups;
+    final languages = ref.read(languageCacheManagerProvider);
+    String? sharedLanguage;
+    var known = false;
     try {
-      final result = await getIt.get<UserInfoRepository>().getUserInfo(
-        Uri.encodeComponent(newClient.userID!),
-      );
-      if (!_isCurrent(token)) return;
-
-      await _applyInitialLocale(token, serverLanguage: result.language);
+      final result = await ref
+          .read(userInfoRepositoryProvider)
+          .getUserInfo(Uri.encodeComponent(userId));
+      sharedLanguage = result.language;
+      known = true;
     } catch (e, s) {
       Logs().wtf('Matrix::_getUserInfoWithActiveClient(): Error', e, s);
-      if (!_isCurrent(token)) return;
-      await _applyInitialLocale(token);
+      known = _hasNoToM(newClient);
+      if (!known) {
+        try {
+          sharedLanguage = await languages.getSharedLanguage(userId);
+        } catch (e, s) {
+          Logs().e(
+            'Matrix::_getUserInfoWithActiveClient(): Kept language',
+            e,
+            s,
+          );
+        }
+      }
+    }
+    if (!_isCurrent(token) || !_claimLanguageWrite(lookup)) return;
+    if (known) await _receiveSharedLanguage(userId, sharedLanguage, lookup);
+    await _applyInitialLocale(
+      newClient,
+      token,
+      lookup,
+      sharedLanguage: sharedLanguage,
+    );
+  }
+
+  int _languageLookups = 0;
+  int _languageWrittenBy = 0;
+
+  bool _hasNoToM(Client client) {
+    final summary = loginHomeserverSummary;
+    return summary != null &&
+        summary.describes(client.homeserver) &&
+        summary.tomServer == null;
+  }
+
+  bool _transportBelongsTo(Client client) =>
+      _switchCoordinator.isAppliedTo(client);
+
+  bool _claimLanguageWrite(int lookup) {
+    if (lookup < _languageWrittenBy) return false;
+    _languageWrittenBy = lookup;
+    return true;
+  }
+
+  Future<bool> _receiveSharedLanguage(
+    String userId,
+    String? language,
+    int lookup,
+  ) async {
+    final languages = ref.read(languageCacheManagerProvider);
+    final shared = LocalizationService.supportedLocaleOf(
+      language,
+    )?.languageCode;
+    try {
+      if (await languages.getSharedLanguage(userId) == shared) return false;
+      if (_languageWrittenBy != lookup) return false;
+      if (shared != null) await languages.removeLanguage();
+      if (_languageWrittenBy != lookup) return false;
+      await languages.persistSharedLanguage(userId, shared);
+    } catch (e, s) {
+      Logs().e('Matrix::_receiveSharedLanguage(): Error', e, s);
+    }
+    return true;
+  }
+
+  Future<void> _forgetSharedLanguage(String userId) async {
+    try {
+      await ref
+          .read(languageCacheManagerProvider)
+          .persistSharedLanguage(userId, null);
+    } catch (e, s) {
+      Logs().e('Matrix::_forgetSharedLanguage(): Error', e, s);
     }
   }
 
-  /// Resolves the locale, then applies it only when [token] is still current:
-  /// nothing awaits between the check and the write.
+  Future<void> _refreshSharedLanguage(Client client) async {
+    final userId = client.userID;
+    if (userId == null || !_transportBelongsTo(client)) return;
+    final lookup = ++_languageLookups;
+    try {
+      final result = await ref
+          .read(userInfoRepositoryProvider)
+          .getUserInfo(Uri.encodeComponent(userId), refresh: true);
+      if (!mounted ||
+          !_stillApplies(client, null) ||
+          !_claimLanguageWrite(lookup) ||
+          !await _receiveSharedLanguage(userId, result.language, lookup)) {
+        return;
+      }
+      await _applyInitialLocale(
+        client,
+        null,
+        lookup,
+        sharedLanguage: result.language,
+      );
+    } catch (e, s) {
+      Logs().w('Matrix::_refreshSharedLanguage(): Error', e, s);
+    }
+  }
+
   Future<void> _applyInitialLocale(
-    SwitchToken? token, {
-    String? serverLanguage,
+    Client client,
+    SwitchToken? token,
+    int lookup, {
+    String? sharedLanguage,
   }) async {
+    bool stillApplies() =>
+        mounted && _languageWrittenBy == lookup && _stillApplies(client, token);
+    if (!stillApplies()) return;
     final locale = await LocalizationService.resolveInitialLocale(
       context,
-      serverLanguage: serverLanguage,
+      sharedLanguage: sharedLanguage,
     );
-    if (!_isCurrent(token)) return;
-    await LocalizationService.applyLocale(locale);
+    if (stillApplies()) await LocalizationService.applyLocale(locale);
   }
 
   final HomeserverCheckLog _homeserverCheckLog = HomeserverCheckLog();
@@ -1888,10 +1988,11 @@ class MatrixState extends ConsumerState<Matrix>
   }) async {
     waitForFirstSync = false;
     _lastLogoutStarted = true;
+    _claimLanguageWrite(++_languageLookups);
     publishShareTargets(loggedOut: loggedOut);
     // Clear first: the last logout rebuilds the contact services, and the wipe
     // must run behind the refresh of the instance that owns it.
-    await _clearContactsOf(loggedOut);
+    await _clearStoredDataOf(loggedOut);
     // Nobody is logged in: the next login sets push up again.
     backgroundPush?.forgetSetup();
     if (PlatformInfos.isIOS) {
@@ -1955,18 +2056,17 @@ class MatrixState extends ConsumerState<Matrix>
     if (userId != null) _contactOwners[client.clientName] = userId;
   }
 
-  /// Logout: stops the lookup and removes the account's contacts from the
-  /// local store.
-  Future<void> _clearContactsOf(Client loggedOutClient) async {
+  Future<void> _clearStoredDataOf(Client loggedOutClient) async {
     await cancelContactsLookup();
     final owner =
         _contactOwners.remove(loggedOutClient.clientName) ??
         loggedOutClient.userID;
     if (owner == null) return;
+    await _forgetSharedLanguage(owner);
     try {
       await ref.read(contactSyncServiceProvider(owner)).clear();
     } catch (exception, stackTrace) {
-      Logs().e('MatrixState::_clearContactsOf', exception, stackTrace);
+      Logs().e('MatrixState::_clearStoredDataOf', exception, stackTrace);
     }
   }
 
@@ -2044,6 +2144,9 @@ class MatrixState extends ConsumerState<Matrix>
     client.backgroundSync = foreground;
     client.syncPresence = foreground ? null : PresenceType.unavailable;
     backgroundPush?.clearAllNotifications();
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_refreshSharedLanguage(client));
+    }
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       unawaited(

@@ -1413,6 +1413,28 @@ plain away.
   no « Call declined ».
 - Joining a call someone is already in sends nothing, rung or not.
 
+## D65. For the app language, the last change wins (decided by Clément, 2026-12-21; differs from Twake Space Chat D67)
+
+- The language of the Common Settings (`language` of ToM's `user_info`,
+  `fr-FR` is French) is the default of the account.
+- A language picked in the app wins on that device, for every account and
+  across restarts, until a language changes in the Common Settings.
+- The app keeps the last language received for each account. A received one
+  that differs from it is a change: it is applied and the picked one is
+  dropped. The same one received again changes nothing. It is read at each
+  start and account switch, and when the app comes back to the foreground.
+- With none kept, the first one received is a change too: at a sign-in, and at
+  the first start after the update to this rule, where it is the language the
+  app already showed at each start.
+- A language removed there, or one the app lacks, is not applied: the picked
+  one stays, else the language of the phone.
+- While ToM is unreachable, the picked one stays, else the last received one.
+  The kept one is dropped when the account logs out, and at a start when the
+  homeserver is known to have no ToM.
+- The app never writes the Common Settings: ToM has no route for it.
+- Twake Space Chat D67 locks its picker while the Common Settings have a
+  language. Here the picker is never locked.
+
 ## D66. A job of `release.yaml` posts the nightly notes (decided by Clément, 2026-12-16; replaces the poster of D50)
 
 The `release_note` job of `release.yaml` posts the note of a nightly as soon as
