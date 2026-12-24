@@ -16,6 +16,7 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   const DirectChatDatasourceImpl(this._client, {this.onForgotten});
 
   static const _creationIdKey = 'app.twake.chat.creation_id';
+  static const _lookupTimeout = Duration(seconds: 10);
   static final _random = Random.secure();
 
   final Client? _client;
@@ -80,11 +81,19 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
 
   Future<String?> _findCreatedRoom(Client client, String creationId) async {
     try {
-      for (final roomId in await client.getJoinedRooms()) {
-        if (await _creationIdOf(client, roomId) == creationId) return roomId;
-      }
+      return await _searchJoinedRooms(
+        client,
+        creationId,
+      ).timeout(_lookupTimeout);
     } catch (e, s) {
       Logs().w('DirectChatDatasourceImpl: created room lookup failed', e, s);
+      return null;
+    }
+  }
+
+  Future<String?> _searchJoinedRooms(Client client, String creationId) async {
+    for (final roomId in await client.getJoinedRooms()) {
+      if (await _creationIdOf(client, roomId) == creationId) return roomId;
     }
     return null;
   }

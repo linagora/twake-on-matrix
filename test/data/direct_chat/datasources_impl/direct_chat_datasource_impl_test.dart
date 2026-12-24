@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -83,6 +84,7 @@ class _FakeClient extends Fake implements Client {
   Object? joinedRoomsError;
   Object? leaveError;
   final roomStateErrors = <String, Object>{};
+  Duration roomStateDelay = Duration.zero;
   final serverRooms = <String, Map<String, Object?>>{};
   final leftRooms = <String>[];
 
@@ -104,6 +106,7 @@ class _FakeClient extends Fake implements Client {
     String stateKey, {
     Format? format,
   }) async {
+    if (roomStateDelay > Duration.zero) await Future.delayed(roomStateDelay);
     final error = roomStateErrors[roomId];
     if (error != null) throw error;
     return serverRooms[roomId]!;
@@ -431,6 +434,31 @@ void main() {
         expect(client.leftRooms, ['!leftover']);
       });
     }
+
+    test('gives up a slow lookup and leaves nothing afterwards', () {
+      fakeAsync((async) {
+        client.roomStateDelay = const Duration(seconds: 35);
+        client.roomStateErrors['!slow1'] = Exception('timeout');
+        client.roomStateErrors['!slow2'] = Exception('timeout');
+        client.onCreateRoom = (creation) =>
+            client.serverRooms['!leftover'] = creation;
+        Object? failure;
+        create().then<void>((_) {}, onError: (Object e) => failure = e);
+
+        async.elapse(const Duration(seconds: 15));
+
+        expect(
+          failure,
+          isA<CreateDirectChatFailedException>().having(
+            (e) => e.cause,
+            'cause',
+            unreachable,
+          ),
+        );
+        async.elapse(const Duration(minutes: 5));
+        expect(client.leftRooms, isEmpty);
+      });
+    });
 
     test('keeps the first error when the room list is malformed', () async {
       client.joinedRoomsError = TypeError();
