@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/key_verification/key_verification_emoji_view.da
 import 'package:twake_chat/pages/key_verification/key_verification_error_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_numbers_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_confirm_view.dart';
+import 'package:twake_chat/pages/key_verification/key_verification_qr_scanned_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_request_view.dart';
 import 'package:twake_chat/pages/key_verification/key_verification_styles.dart';
@@ -55,12 +56,23 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     widget.request.onUpdate = () {
       originalOnUpdate?.call();
       widget.request.refuseScanWithoutQrCode();
+      widget.request.removeTrustOfFailedScan();
       setState(() {});
+      unawaited(_updateCanSignAfterScan());
     };
     super.initState();
     _requestTimeout = widget.request.startLocalTimeout();
     widget.request.refuseScanWithoutQrCode();
     unawaited(_loadProfile());
+    unawaited(_updateCanSignAfterScan());
+  }
+
+  bool _canSignAfterScan = false;
+
+  Future<void> _updateCanSignAfterScan() async {
+    final canSignAfterScan = await widget.request.canSignAfterScan();
+    if (!mounted || canSignAfterScan == _canSignAfterScan) return;
+    setState(() => _canSignAfterScan = canSignAfterScan);
   }
 
   Profile? profile;
@@ -81,16 +93,15 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
 
   @override
   void dispose() {
+    _leaveRequest();
+    super.dispose();
+  }
+
+  void _leaveRequest() {
     _requestTimeout.cancel();
     widget.request.onUpdate =
         originalOnUpdate; // don't want to get updates anymore
-    if (![
-      KeyVerificationState.error,
-      KeyVerificationState.done,
-    ].contains(widget.request.state)) {
-      widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user);
-    }
-    super.dispose();
+    unawaited(widget.request.cancelWhenLeft());
   }
 
   Future<void> checkInput(String input) async {
@@ -222,7 +233,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           }),
         );
         break;
-      case KeyVerificationState.askChoice when widget.request.canShowQrCode:
+      case KeyVerificationState.askChoice when widget.request.offersQrCode:
         body = KeyVerificationQrView(
           qrData: widget.request.qrCodeBytes,
           isSelfVerification: widget.request.isSelfVerification,
@@ -230,11 +241,18 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           onCompareSas: widget.request.canCompareSas
               ? widget.request.startSasInstead
               : null,
+          onScan: widget.request.canScanQrCode && _canSignAfterScan
+              ? widget.request.verifyScannedCode
+              : null,
+        );
+        break;
+      case KeyVerificationState.showQRSuccess:
+        body = KeyVerificationQrScannedView(
+          isSelfVerification: widget.request.isSelfVerification,
         );
         break;
       case KeyVerificationState.askChoice:
       case KeyVerificationState.confirmQRScan:
-      case KeyVerificationState.showQRSuccess:
       case KeyVerificationState.waitingAccept:
         body = const KeyVerificationWaitingView();
         break;
@@ -298,17 +316,22 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       ],
     );
 
-    return BootstrapModalChrome(
-      onClose: () => Navigator.maybePop(context),
-      // Mobile sheet scrolls already; wrap the web modal for short viewports.
-      content: ResponsiveUtils().isMobile(context)
-          ? content
-          : ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveRequest();
+      },
+      child: BootstrapModalChrome(
+        onClose: () => Navigator.pop(context),
+        // Mobile sheet scrolls already; wrap the web modal for short viewports.
+        content: ResponsiveUtils().isMobile(context)
+            ? content
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+                ),
+                child: SingleChildScrollView(child: content),
               ),
-              child: SingleChildScrollView(child: content),
-            ),
+      ),
     );
   }
 }

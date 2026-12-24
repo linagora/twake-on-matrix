@@ -18,6 +18,11 @@ class KeyVerificationSasStyle {
   static const double emojiFontSize = 32;
 
   static const double qrCodeSize = 240;
+  static const double cameraSize = 280;
+  static const BorderRadius cameraRadius = BorderRadius.all(
+    Radius.circular(LinagoraSpacing.base * 2),
+  );
+  static const double scannedCheckSize = 96;
 
   static Color primaryColor(BuildContext context) =>
       Theme.of(context).colorScheme.primary;
