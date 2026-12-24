@@ -30,6 +30,7 @@ const _failed = "Couldn't organize the file in Twake Drive";
 const _opening = 'Opening Twake Drive…';
 const _savedReport = DriveSavedFile(fileId: 'file-2', name: 'report.pdf');
 const _popupLimit = Duration(seconds: 10);
+const _busyLimit = Duration(seconds: 30);
 
 Map<String, Object> _movedAnswer(
   String path, {
@@ -285,7 +286,7 @@ void main() {
         ..say('ready')
         ..say('hideCross');
       await tester.pump();
-      await tester.pump(DriveMovePage.busyLimit - const Duration(seconds: 1));
+      await tester.pump(_busyLimit - const Duration(seconds: 1));
       await leave(tester);
       await settle(tester);
       expect(picker, findsOneWidget);
@@ -307,12 +308,38 @@ void main() {
       ..say('ready')
       ..say('hideCross');
     await tester.pump();
-    await tester.pump(DriveMovePage.busyLimit);
+    await tester.pump(_busyLimit);
     page.say('showCross');
     await settle(tester);
 
     await tester.tap(closeButton);
     await expectSilentlyClosed(tester);
+  });
+
+  testWidgets('a picker that was busy for a moment closes as a cancel however '
+      'long the user stays', (tester) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross')
+      ..say('showCross');
+    await tester.pump();
+    await tester.pump(_busyLimit);
+
+    await tester.tap(closeButton);
+    await expectSilentlyClosed(tester);
+  });
+
+  testWidgets('an account switch closes a picker that is busy', (tester) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross');
+    await tester.pump();
+
+    drive.switchAccount();
+    await expectSilentlyClosed(tester);
+    await tester.pump(_busyLimit);
   });
 
   testWidgets('a move that ends while Drive is busy still closes the picker', (
