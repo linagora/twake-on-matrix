@@ -939,6 +939,47 @@ void main() {
         expect(find.text('Verification failed'), findsOneWidget);
       });
 
+      flowTest('a scan offline says so and can be tried again', (tester) async {
+        final request = await openCamera(tester, entryPoint);
+        network.isOffline = true;
+
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+        expect(scanner.isCameraOn, isFalse);
+        expect(request.sentTypes, isEmpty);
+        expect(request.state, KeyVerificationState.askChoice);
+
+        network.isOffline = false;
+        await tester.tap(find.text(_scanLabel));
+        await tester.pump();
+        expect(find.textContaining('Check your connection'), findsNothing);
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('a scan that cannot be sent leaves no key verified', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        request.isOffline = true;
+
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(masterKey.directVerified, isFalse);
+        expect(find.text('Verification failed'), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
       flowTest('a remote cancel while scanning stops the camera', (
         tester,
       ) async {

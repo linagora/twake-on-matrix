@@ -15,7 +15,7 @@ class KeyVerificationQrView extends StatefulWidget {
   final bool isSelfVerification;
   final bool comparesEmojis;
   final Future<bool> Function()? onCompareSas;
-  final ValueChanged<Uint8List>? onScan;
+  final Future<bool> Function(Uint8List code)? onScan;
 
   const KeyVerificationQrView({
     super.key,
@@ -32,12 +32,13 @@ class KeyVerificationQrView extends StatefulWidget {
 
 class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
     with SingleActionMixin {
-  bool _hasFailedToCompare = false;
+  bool _isIncomplete = false;
   bool _isScanning = false;
   QrCameraFailure? _cameraFailure;
 
   void _startScanning() => setState(() {
     _isScanning = true;
+    _isIncomplete = false;
     _cameraFailure = null;
   });
 
@@ -47,9 +48,19 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
   });
 
   Future<void> _compare(Future<bool> Function() onCompareSas) async {
-    setState(() => _hasFailedToCompare = false);
+    setState(() => _isIncomplete = false);
     final hasStarted = await onCompareSas();
-    if (mounted) setState(() => _hasFailedToCompare = !hasStarted);
+    if (mounted) setState(() => _isIncomplete = !hasStarted);
+  }
+
+  Future<void> _verify(
+    Future<bool> Function(Uint8List code) onScan,
+    Uint8List code,
+  ) async {
+    final hasReachedServer = await onScan(code);
+    if (!mounted || hasReachedServer) return;
+    _stopScanning();
+    setState(() => _isIncomplete = true);
   }
 
   String _description(L10n l10n) {
@@ -75,7 +86,7 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
       child: _isScanning && onScan != null
           ? KeyVerificationQrScanView(
               isSelfVerification: widget.isSelfVerification,
-              onVerificationCode: onScan,
+              onVerificationCode: (code) => _verify(onScan, code),
               onCameraFailure: _stopScanning,
               onBack: _stopScanning,
             )
@@ -115,7 +126,7 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
           textAlign: TextAlign.center,
           style: KeyVerificationSasStyle.supportingStyle(context),
         ),
-        if (_hasFailedToCompare) ...[
+        if (_isIncomplete) ...[
           const SizedBox(height: LinagoraSpacing.base),
           const KeyVerificationIncompleteMessage(),
         ],

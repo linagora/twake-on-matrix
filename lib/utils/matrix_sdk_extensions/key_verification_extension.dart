@@ -46,10 +46,7 @@ extension KeyVerificationExtension on KeyVerification {
     if (!await _isServerAnswering()) return false;
     if (_isEnding[this] ?? false) return false;
     if (state != KeyVerificationState.confirmQRScan) return false;
-    final unverifiedBefore = {
-      for (final key in _keysToVerify)
-        if (!key.directVerified) key.ed25519Key,
-    };
+    final unverifiedBefore = _unverifiedKeys;
     try {
       await acceptQRScanConfirmation();
       return true;
@@ -70,6 +67,11 @@ extension KeyVerificationExtension on KeyVerification {
       }
     }
   }
+
+  Set<String?> get _unverifiedKeys => {
+    for (final key in _keysToVerify)
+      if (!key.directVerified) key.ed25519Key,
+  };
 
   Iterable<SignableKey> get _keysToVerify {
     final otherKeys = client.userDeviceKeys[userId];
@@ -117,13 +119,19 @@ extension KeyVerificationExtension on KeyVerification {
         : Uint8List.fromList(qrCode.qrDataRawBytes);
   }
 
-  Future<void> verifyScannedCode(Uint8List code) async {
+  Future<bool> verifyScannedCode(Uint8List code) async {
+    if (!await _isServerAnswering()) return false;
+    if (_isEnding[this] ?? false) return false;
+    if (state != KeyVerificationState.askChoice) return true;
+    final unverifiedBefore = _unverifiedKeys;
     try {
       await continueVerification(EventTypes.Reciprocate, qrDataRawBytes: code);
     } catch (error, stackTrace) {
       Logs().e('Scanned verification code not usable', error, stackTrace);
+      await _removeTrust(unverifiedBefore);
       if (!isDone) await cancelEvenOffline(KeyVerificationCodeEnum.invalidKey);
     }
+    return true;
   }
 }
 

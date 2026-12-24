@@ -17,10 +17,10 @@ class KeyVerificationQrScannedView extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Icon(
+        Icon(
           Icons.check_circle,
           size: KeyVerificationSasStyle.scannedCheckSize,
-          color: Colors.green,
+          color: TwakeUiColors.of(context).success.main,
         ),
         const SizedBox(height: LinagoraSpacing.base * 2),
         Padding(
