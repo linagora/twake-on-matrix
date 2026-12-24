@@ -83,8 +83,8 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
       for (final roomId in await client.getJoinedRooms()) {
         if (await _creationIdOf(client, roomId) == creationId) return roomId;
       }
-    } catch (e) {
-      Logs().w('DirectChatDatasourceImpl: created room lookup failed', e);
+    } catch (e, s) {
+      Logs().w('DirectChatDatasourceImpl: created room lookup failed', e, s);
     }
     return null;
   }
@@ -98,8 +98,8 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
               ?.content ??
           await client.getRoomStateWithKey(roomId, EventTypes.RoomCreate, '');
       return creation[_creationIdKey];
-    } catch (e) {
-      Logs().w('DirectChatDatasourceImpl: room creation lookup failed', e);
+    } catch (e, s) {
+      Logs().w('DirectChatDatasourceImpl: room creation lookup failed', e, s);
       return null;
     }
   }
@@ -287,8 +287,8 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
       await client.leaveRoom(roomId);
       await client.forgetRoom(roomId);
       await onForgotten?.call(client, roomId);
-    } catch (e) {
-      Logs().e('DirectChatDatasourceImpl: failed to clean up room', e);
+    } catch (e, s) {
+      Logs().e('DirectChatDatasourceImpl: failed to clean up room', e, s);
     }
   }
 }
