@@ -2486,13 +2486,14 @@ class ChatController extends ConsumerState<Chat>
     unawaited(
       const CreateTaskFlow().run(
         context,
-        onCreated: (task) => unawaited(
-          sendText.execute(
+        onCreated: (task) async {
+          await sendText.execute(
             room: room,
             text: '${task.title}\n${task.url}',
             thread: thread,
-          ),
-        ),
+          );
+          if (mounted) scrollDown();
+        },
       ),
     );
   }
