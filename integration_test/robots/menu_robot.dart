@@ -88,6 +88,20 @@ class PullDownMenuRobot extends CoreRobot {
     return $(PullDownMenuItem).containing(find.text("Delete"));
   }
 
+  PatrolFinder getReportItem() {
+    return $(PullDownMenuItem).containing(find.text("Report"));
+  }
+
+  PatrolFinder getMoreItem() {
+    return $(PullDownMenuItem).containing(find.text("More"));
+  }
+
+  /// Shows the second page of the menu: Select, Pin, Report…
+  Future<void> openMorePage() async {
+    await getMoreItem().tap();
+    await $.pump(const Duration(milliseconds: 300));
+  }
+
   Future<List<PatrolFinder>> getListOfMenu() async {
     final List<PatrolFinder> items = [];
 

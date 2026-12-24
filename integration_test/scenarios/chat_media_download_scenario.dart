@@ -175,7 +175,9 @@ class ReceiverDownloadsAndPlaysVideoScenario extends ChatMediaDownloadScenario {
       if (videos.isNotEmpty) {
         final state = (videos.first.widget as Video).controller.player.state;
         final durationGap = (state.duration - videoFixtureDuration).abs();
-        if (state.playing && durationGap <= _durationTolerance) return;
+        // A two-second video may have ended before the first look.
+        final started = state.playing || state.completed;
+        if (started && durationGap <= _durationTolerance) return;
       }
       await $.pump(const Duration(milliseconds: 500));
     }

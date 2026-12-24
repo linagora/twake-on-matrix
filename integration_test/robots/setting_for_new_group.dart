@@ -1,4 +1,3 @@
-import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +12,7 @@ class SettingForNewGroupRobot extends CoreRobot {
   }
 
   PatrolFinder getConfirmIcon() {
-    return $(TwakeFloatingActionButton).last;
+    return $(const ValueKey('new_group_create'));
   }
 
   // Encryption is the last setting toggle while the group is private.
