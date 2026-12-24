@@ -210,6 +210,36 @@ void main() {
     expect(isClear, isTrue);
   });
 
+  testWidgets('waits for the toast of the app when another messenger '
+      'closes', (tester) async {
+    var isClear = false;
+    await _pumpAndShow(
+      tester,
+      (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ScaffoldMessenger(
+            child: Scaffold(body: Text('own messenger')),
+          ),
+        ),
+      ),
+    );
+    final app = tester.element(find.byType(Navigator));
+    final scoped = tester.element(find.text('own messenger'));
+    TwakeSnackBar.show(scoped, 'in the screen');
+    await tester.pumpAndSettle();
+    TwakeSnackBar.show(app, 'in the app');
+    unawaited(TwakeSnackBar.whenNoneLeft().then((_) => isClear = true));
+
+    Navigator.of(scoped).removeRoute(ModalRoute.of(scoped)!);
+    await tester.pumpAndSettle();
+    expect(find.text('in the app'), findsOneWidget);
+    expect(isClear, isFalse);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(isClear, isTrue);
+  });
+
   testWidgets('waits for a toast that outlives the screen on top', (
     tester,
   ) async {
