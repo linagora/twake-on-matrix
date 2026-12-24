@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
 import 'package:twake_chat/domain/drive/entities/drive_save_outcome.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_save_batch.dart';
@@ -5,12 +7,50 @@ import 'package:twake_chat/pages/drive_save/states/drive_save_batch.dart';
 class DriveSaveToastText {
   const DriveSaveToastText();
 
+  static const maxNameLength = 24;
+
+  static const nameHeadLength = 12;
+
   String ofBatch(L10n l10n, DriveSaveBatch batch) => [
     if (batch.saved.isNotEmpty) l10n.savedToDrive(batch.saved.length),
     ..._ofFailures(l10n, batch.failed.values.toList()),
     if (batch.unconfirmed.isNotEmpty)
       l10n.driveSaveUnconfirmed(batch.unconfirmed.length),
   ].join('\n');
+
+  String ofMoved(L10n l10n, DriveOrganizedFile file, int count) =>
+      switch (file.folderName) {
+        null => l10n.driveFileOrganized(count),
+        final folder when count == 1 => l10n.driveFileMoved(
+          _shortName(file.name),
+          _folderLabel(l10n, folder),
+        ),
+        final folder => l10n.driveFilesMoved(count, _folderLabel(l10n, folder)),
+      };
+
+  String ofMovedWithReplacement(
+    L10n l10n,
+    DriveOrganizedFile file, {
+    required int count,
+    required int total,
+  }) => switch (file.folderName) {
+    null => l10n.driveFilesOrganizedAfterReplacement(count, total),
+    final folder => l10n.driveFilesInFolderAfterReplacement(
+      count,
+      total,
+      _folderLabel(l10n, folder),
+    ),
+  };
+
+  String _shortName(String name) {
+    final letters = name.characters;
+    if (letters.length <= maxNameLength) return name;
+    return '${letters.take(nameHeadLength)}…'
+        '${letters.takeLast(maxNameLength - nameHeadLength - 1)}';
+  }
+
+  String _folderLabel(L10n l10n, String folder) =>
+      folder == DriveOrganizedFile.rootFolder ? l10n.driveRootFolder : folder;
 
   List<String> _ofFailures(L10n l10n, List<DriveSaveFailure> failures) =>
       switch (failures) {

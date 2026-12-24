@@ -1,7 +1,7 @@
 import 'package:twake_chat/domain/drive/entities/drive_intent.dart';
 import 'package:twake_chat/domain/drive/entities/drive_session.dart';
 
-enum DriveFileIntentAction { upload }
+enum DriveFileIntentAction { upload, move }
 
 abstract interface class DriveFileIntentSource {
   Future<DriveIntent> createFileIntent(
