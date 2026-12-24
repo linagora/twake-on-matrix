@@ -5034,5 +5034,85 @@
   "@chatsInCommon": {
     "type": "text",
     "placeholders": {}
+  },
+  "createTask": "Create a task",
+  "@createTask": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskTitle": "Title",
+  "@taskTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskBoard": "Board",
+  "@taskBoard": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskSection": "Section",
+  "@taskSection": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskCreated": "Task created",
+  "@taskCreated": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskCreatedWithoutDescription": "Task created, but its description could not be saved",
+  "@taskCreatedWithoutDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskNotCreated": "The task could not be created. Check your connection and try again.",
+  "@taskNotCreated": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskMayExist": "No answer from Twake Tasks. The task may already exist: check there before you try again.",
+  "@taskMayExist": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskBoardRefused": "You cannot add a task to this board. Choose another one.",
+  "@taskBoardRefused": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "taskBoardUnreadable": "This board could not be opened",
+  "@taskBoardUnreadable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "tasksUnreachable": "Twake Tasks could not be reached",
+  "@tasksUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noTaskBoard": "No board accepts your tasks yet. Create one in Twake Tasks.",
+  "@noTaskBoard": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksUnreachable": "The sign-in page could not be reached. Check your connection and try again.",
+  "@connectTasksUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksRateLimited": "Too many requests. Try again in a moment.",
+  "@connectTasksRateLimited": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksOtherAccount": "You signed in with another account. Use the one you have in Twake Chat.",
+  "@connectTasksOtherAccount": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "connectTasksExplanation": "Connect to your Twake account to create tasks",
+  "@connectTasksExplanation": {
+    "type": "text",
+    "placeholders": {}
   }
 }

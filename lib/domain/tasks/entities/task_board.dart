@@ -12,6 +12,10 @@ abstract class TaskBoard with _$TaskBoard {
     required Map<String, TaskSummary> tasksByKey,
   }) = _TaskBoard;
 
+  TaskSection? get defaultSection =>
+      sections.where((section) => section.isUnstarted).firstOrNull ??
+      sections.firstOrNull;
+
   String? sectionNameOf(TaskSummary task) => sections
       .where((section) => section.id == task.sectionId)
       .firstOrNull
@@ -20,8 +24,11 @@ abstract class TaskBoard with _$TaskBoard {
 
 @freezed
 abstract class TaskSection with _$TaskSection {
-  const factory TaskSection({required String id, required String name}) =
-      _TaskSection;
+  const factory TaskSection({
+    required String id,
+    required String name,
+    @Default(false) bool isUnstarted,
+  }) = _TaskSection;
 }
 
 @freezed

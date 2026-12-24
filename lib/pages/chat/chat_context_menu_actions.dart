@@ -8,6 +8,7 @@ enum ChatContextMenuActions {
   select,
   copyMessage,
   copyLink,
+  createTask,
   edit,
   pinChat,
   report,
@@ -33,6 +34,8 @@ enum ChatContextMenuActions {
         return L10n.of(context)!.copyMessageText;
       case ChatContextMenuActions.copyLink:
         return L10n.of(context)!.copyLink;
+      case ChatContextMenuActions.createTask:
+        return L10n.of(context)!.createTask;
       case ChatContextMenuActions.pinChat:
         return unpin ? L10n.of(context)!.unpin : L10n.of(context)!.pinChat;
       case ChatContextMenuActions.report:
@@ -58,6 +61,8 @@ enum ChatContextMenuActions {
         return Icons.content_copy;
       case ChatContextMenuActions.copyLink:
         return Icons.link;
+      case ChatContextMenuActions.createTask:
+        return Icons.add_task;
       case ChatContextMenuActions.pinChat:
         return !unpin ? Icons.push_pin_outlined : null;
       case ChatContextMenuActions.report:

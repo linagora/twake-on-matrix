@@ -1,3 +1,4 @@
+import 'package:twake_chat/providers/can_create_tasks_provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ class AttachmentMenuButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final driveEnabled = ref.watch(driveConfigProvider).isEnabled;
     final gifEnabled = ref.watch(gifSearchPlaceholderProvider).value != null;
+    final allowsTask = ref.watch(canCreateTasksProvider);
     return PopupMenuButton<AttachmentMenuAction>(
       tooltip: L10n.of(context)!.more,
       iconSize: ChatInputRowStyle.chatInputRowMoreBtnSize,
@@ -32,6 +34,7 @@ class AttachmentMenuButton extends ConsumerWidget {
           driveEnabled: driveEnabled,
           gifEnabled: gifEnabled,
           allowsPoll: allowsPoll,
+          allowsTask: allowsTask,
         ))
           PopupMenuItem<AttachmentMenuAction>(
             value: action,
