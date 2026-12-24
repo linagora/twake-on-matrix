@@ -158,8 +158,6 @@ mixin ConnectPageMixin {
       windowName: windowNameValue,
       useWebview: !loopback,
     );
-    // FlutterWebAuth2 ends the login when the app is resumed. With the
-    // loopback, the user may come back to the app before the browser is done.
     final result = loopback
         ? await FlutterWebAuth2Platform.instance.authenticate(
             url: url,
