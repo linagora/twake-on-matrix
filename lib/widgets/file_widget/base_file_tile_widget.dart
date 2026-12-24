@@ -123,7 +123,9 @@ class BaseFileTileWidget extends StatelessWidget {
   }
 
   List<Widget> _buildLinkPreview(BuildContext context) {
-    if (event != null && event!.isCaptionModeOrReply()) {
+    if (event != null &&
+        event!.isCaptionModeOrReply() &&
+        event!.isBodyDiffersFromFilename()) {
       return [
         const SizedBox(height: 8.0),
         MouseRegion(

@@ -487,6 +487,21 @@ void main() {
       ]);
     });
 
+    testWidgets('copies a file sent as a reply with its name', (tester) async {
+      await copy(tester, [
+        messageFromAlice({
+          'msgtype': MessageTypes.File,
+          'body': '',
+          'filename': 'report.pdf',
+          'm.relates_to': {
+            'm.in_reply_to': {'event_id': '\$quoted'},
+          },
+        }, sentAt: at(today, 9, 0)),
+      ]);
+
+      expect(copiedTexts, ['Alice, Today 09:00\nreport.pdf']);
+    });
+
     testWidgets('leaves empty texts out', (tester) async {
       await copy(tester, [
         textMessage('first', sentAt: at(today, 9, 0)),

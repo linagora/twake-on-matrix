@@ -1335,6 +1335,38 @@ void main() {
         );
       });
 
+      testWidgets('GIVEN a file sent as a reply without a caption\n'
+          'THEN the copied text is the file name', (tester) async {
+        late BuildContext context;
+        await tester.pumpWidget(
+          Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        );
+
+        for (final body in ['', '> <@bob:example.com> the report?\n\n']) {
+          final event = createOriginal(
+            eventId: '\$file',
+            content: {
+              'msgtype': MessageTypes.File,
+              'body': body,
+              'filename': 'report.pdf',
+              'm.relates_to': {
+                'm.in_reply_to': {'event_id': '\$question'},
+              },
+            },
+          );
+
+          expect(
+            event.getSelectedEventString(context, buildTimeline([event])),
+            'report.pdf',
+          );
+        }
+      });
+
       test('GIVEN a never-edited message\n'
           'THEN the displayed time is the original post time', () {
         final original = createOriginal(
