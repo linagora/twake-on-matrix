@@ -13,7 +13,7 @@ class AppGridDashboardOverlay extends StatelessWidget {
     return Container(
       width: AppGridDashboardOverlayStyle.widthAppGrid(_linagoraApplications),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.onPrimary,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
         boxShadow: AppGridDashboardOverlayStyle.boxShadow,
         borderRadius: BorderRadius.circular(
           AppGridDashboardOverlayStyle.borderRadius,

@@ -52,9 +52,9 @@ class _CountingUserInfoRepository extends FakeUserInfoRepository {
   int calls = 0;
 
   @override
-  Future<UserInfo> getUserInfo(String userId) {
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) {
     calls++;
-    return super.getUserInfo(userId);
+    return super.getUserInfo(userId, refresh: refresh);
   }
 }
 

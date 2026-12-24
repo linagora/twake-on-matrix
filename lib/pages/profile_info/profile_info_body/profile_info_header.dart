@@ -50,7 +50,6 @@ class _ProfileInfoHeaderState extends ConsumerState<ProfileInfoHeader> {
 
   Widget _buildMobileHeader(BuildContext context) {
     final presence = ref.watch(personPresenceProvider(widget.user.id)).value;
-    final sysColors = LinagoraSysColors.material();
 
     return ValueListenableBuilder(
       valueListenable: widget.userInfoNotifier,
@@ -100,8 +99,8 @@ class _ProfileInfoHeaderState extends ConsumerState<ProfileInfoHeader> {
                       displayName,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         color: ColorTween(
-                          begin: sysColors.onSurface,
-                          end: sysColors.onPrimary,
+                          begin: Theme.of(context).colorScheme.onSurface,
+                          end: Colors.white,
                         ).transform(widget.animationController.value),
                         fontWeight: FontWeight.bold,
                       ),
@@ -125,8 +124,8 @@ class _ProfileInfoHeaderState extends ConsumerState<ProfileInfoHeader> {
                                   presence.status == PresenceStatus.online,
                             )?.copyWith(
                               color: ColorTween(
-                                begin: sysColors.onSurface,
-                                end: sysColors.onPrimary,
+                                begin: Theme.of(context).colorScheme.onSurface,
+                                end: Colors.white,
                               ).transform(widget.animationController.value),
                             ),
                       ),
@@ -173,7 +172,7 @@ class _ProfileInfoHeaderState extends ConsumerState<ProfileInfoHeader> {
               style: Theme.of(context)
                   .extension<LinagoraTextThemeExtension>()!
                   .bodyMedium2
-                  .copyWith(color: LinagoraSysColors.material().onSurface),
+                  .copyWith(color: Theme.of(context).colorScheme.onSurface),
             ),
             if (presence != null) ...[
               const SizedBox(height: 8),

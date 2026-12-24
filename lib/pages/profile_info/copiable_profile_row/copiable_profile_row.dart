@@ -69,16 +69,18 @@ class CopiableProfileRow extends StatelessWidget {
                               caption,
                               style: Theme.of(context).textTheme.labelMedium
                                   ?.copyWith(
-                                    color: LinagoraRefColors.material()
-                                        .neutral[40],
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
                             Text(
                               copiableText,
                               style: Theme.of(context).textTheme.bodyLarge
                                   ?.copyWith(
-                                    color:
-                                        LinagoraSysColors.material().onSurface,
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurface,
                                   ),
                             ),
                           ],
@@ -86,7 +88,7 @@ class CopiableProfileRow extends StatelessWidget {
                       ),
                       InkWell(
                         borderRadius: BorderRadius.circular(38),
-                        splashColor: LinagoraHoverStyle.material().hoverColor,
+                        splashColor: TwakeUiColors.of(context).action.hover,
                         onTap: () {
                           TwakeClipboard.instance.copyText(copiableText);
                           TwakeSnackBar.show(
@@ -103,7 +105,9 @@ class CopiableProfileRow extends StatelessWidget {
                             child: Icon(
                               Icons.content_copy,
                               size: ChatProfileInfoStyle.copyIconSize,
-                              color: LinagoraSysColors.material().tertiary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                           ),
                         ),
@@ -111,13 +115,9 @@ class CopiableProfileRow extends StatelessWidget {
                     ],
                   ),
                   if (enableDividerTop)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8, right: 16),
-                      child: Divider(
-                        height: 1,
-                        color: LinagoraSysColors.material().surfaceTint
-                            .withOpacity(CopiableProfileRowStyle.borderOpacity),
-                      ),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8, right: 16),
+                      child: Divider(height: 1),
                     ),
                 ],
               ),

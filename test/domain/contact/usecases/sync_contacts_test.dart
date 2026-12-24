@@ -173,6 +173,36 @@ void main() {
     },
   );
 
+  test('a blank address book entry before the same name is not a '
+      'rename', () async {
+    const bob = '@bob:server';
+    const addressBook = ContactSourceKind.tomAddressBook;
+    final userInfo = ContactSourceValue(
+      kind: ContactSourceKind.tomUserInfo,
+      displayName: 'Bob',
+      updatedAt: DateTime.utc(2026),
+    );
+    await repository.upsert(
+      userId,
+      UnifiedContact(
+        matrixId: bob,
+        sources: [
+          const ContactSourceValue(kind: addressBook, displayName: 'Bob'),
+          userInfo,
+        ],
+      ),
+    );
+
+    await useCaseWith([
+      source(addressBook, [
+        sourced(bob, addressBook, ' '),
+        sourced(bob, addressBook, 'Bob'),
+      ]),
+    ]).execute(userId);
+
+    expect(repository.store[bob]?.sources, contains(userInfo));
+  });
+
   test('empty sources do not write to the repository', () async {
     await syncWithEmptyAddressBook();
 

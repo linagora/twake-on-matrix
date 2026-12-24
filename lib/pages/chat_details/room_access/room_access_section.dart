@@ -34,7 +34,7 @@ class RoomAccessSection extends ConsumerWidget {
     if (saved == null) return const SizedBox.shrink();
     final l10n = L10n.of(context)!;
     final textStyle = LinagoraTextStyle.material().bodySmall.copyWith(
-      color: LinagoraSysColors.material().tertiary,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     );
     final rules = saved.offeredJoinRules;
     return ValueListenableBuilder<RoomAccessDraft>(

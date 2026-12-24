@@ -1,7 +1,6 @@
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class EditContentStyle {
   static final responsive = getIt.get<ResponsiveUtils>();
@@ -27,7 +26,7 @@ class EditContentStyle {
       return const BoxDecoration(color: Colors.transparent);
     }
     return BoxDecoration(
-      color: LinagoraSysColors.material().primaryContainer,
+      color: Theme.of(context).colorScheme.primaryContainer,
       borderRadius: BorderRadius.circular(16.0),
     );
   }
@@ -45,7 +44,7 @@ class EditContentStyle {
 
   static TextStyle? editTitleDefaultStyle(BuildContext context) {
     return Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: LinagoraSysColors.material().secondary,
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 }

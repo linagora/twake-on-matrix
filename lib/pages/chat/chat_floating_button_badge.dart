@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/twake_components/unread_count_badge.dart';
 
 class ChatFloatingButtonBadge extends StatelessWidget {
   const ChatFloatingButtonBadge({
     super.key,
     required this.count,
+    required this.countLabel,
     required this.child,
   });
 
   final int count;
+  final String countLabel;
   final Widget child;
 
   @override
@@ -24,7 +25,7 @@ class ChatFloatingButtonBadge extends StatelessWidget {
             Positioned(
               top: -10,
               child: Semantics(
-                label: L10n.of(context)!.unreadMessagesCount(count),
+                label: countLabel,
                 excludeSemantics: true,
                 child: UnreadCountBadge(
                   count: count,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:provider/provider.dart' as provider;
 import 'package:twake_chat/data/repository/activity/activity_repository.provider.dart';
@@ -16,6 +16,7 @@ import '../../../pages/activity/activity_test_support.dart';
 import '../../../pages/chat_list/chat_list_header_test_harness.dart'
     show FakeMatrixState;
 import '../../../providers/fake_active_account.dart';
+import '../../../utils/app_theme.dart';
 
 /// The phone bar: Settings opens from the account avatar, outside the bar.
 const _barTabs = [
@@ -42,7 +43,11 @@ class _Bar {
   }
 }
 
-Future<_Bar> _pumpBar(WidgetTester tester, Size screen) async {
+Future<_Bar> _pumpBar(
+  WidgetTester tester,
+  Size screen,
+  Brightness brightness,
+) async {
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -51,6 +56,7 @@ Future<_Bar> _pumpBar(WidgetTester tester, Size screen) async {
   addTearDown(repository.close);
   final bar = _Bar();
   addTearDown(bar.dispose);
+  final theme = await appThemeOf(tester, brightness);
   await tester.pumpWidget(
     provider.Provider<MatrixState>.value(
       value: FakeMatrixState(client),
@@ -63,6 +69,7 @@ Future<_Bar> _pumpBar(WidgetTester tester, Size screen) async {
           ],
         ),
         child: MaterialApp(
+          theme: theme,
           locale: const Locale('en'),
           localizationsDelegates: L10n.localizationsDelegates,
           supportedLocales: L10n.supportedLocales,
@@ -109,7 +116,7 @@ List<Rect> _layout(WidgetTester tester) => [
 ];
 
 /// The tabs whose label is in the selected colour.
-List<AdaptiveDestinationEnum> _selected(WidgetTester tester) => [
+List<AdaptiveDestinationEnum> _selected(WidgetTester tester, Color primary) => [
   for (final tab in _barTabs)
     if (tester
             .widget<Text>(
@@ -120,22 +127,27 @@ List<AdaptiveDestinationEnum> _selected(WidgetTester tester) => [
             )
             .style
             ?.color ==
-        LinagoraSysColors.material().primary)
+        primary)
       tab,
 ];
 
 void main() {
-  for (final screen in _screens) {
-    testWidgets(
-      'the tab bar keeps one length on every tab of a ${screen.width.toInt()} wide phone',
-      (tester) async {
-        final bar = await _pumpBar(tester, screen);
+  for (final (brightness, tokens) in [
+    (Brightness.light, TwakeUiColors.light),
+    (Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    for (final screen in _screens) {
+      testWidgets('the tab bar keeps one length on every tab of a '
+          '${screen.width.toInt()} wide phone (${brightness.name})', (
+        tester,
+      ) async {
+        final bar = await _pumpBar(tester, screen, brightness);
         final layouts = <AdaptiveDestinationEnum, List<Rect>>{};
         for (final tab in AdaptiveDestinationEnum.values) {
           bar.tab.value = tab;
           await tester.pumpAndSettle();
           layouts[tab] = _layout(tester);
-          expect(_selected(tester), [
+          expect(_selected(tester, tokens.primary.main), [
             if (_barTabs.contains(tab)) tab,
           ], reason: '$tab');
         }
@@ -143,7 +155,7 @@ void main() {
         for (final layout in layouts.values) {
           expect(layout, layouts[AdaptiveDestinationEnum.rooms]);
         }
-      },
-    );
+      });
+    }
   }
 }

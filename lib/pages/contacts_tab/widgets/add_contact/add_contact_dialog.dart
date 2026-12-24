@@ -27,7 +27,6 @@ import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 
@@ -39,7 +38,6 @@ Future<void> showAddContactDialog(
   if (PlatformInfos.isMobile) {
     return showModalBottomSheet(
       context: context,
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -55,7 +53,6 @@ Future<void> showAddContactDialog(
     context: context,
     builder: (context) {
       return Dialog(
-        backgroundColor: LinagoraSysColors.material().onPrimary,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.all(Radius.circular(16)),
         ),

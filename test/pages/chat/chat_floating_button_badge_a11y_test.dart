@@ -15,6 +15,9 @@ Future<void> _pump(WidgetTester tester, {required int count}) async {
         body: Center(
           child: ChatFloatingButtonBadge(
             count: count,
+            countLabel: count == 1
+                ? '1 unread message'
+                : '$count unread messages',
             child: FloatingActionButton(
               onPressed: () {},
               mini: true,

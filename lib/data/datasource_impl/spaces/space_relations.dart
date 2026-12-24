@@ -50,6 +50,7 @@ extension SpaceRelations on Client {
     String roomId,
     String parentSpaceId, {
     bool isSuggested = false,
+    Future<void> Function(Client client, String roomId)? onForgotten,
   }) async {
     try {
       // Not `Room.setSpaceChild`: it would overwrite the `canonical` parent.
@@ -60,7 +61,7 @@ extension SpaceRelations on Client {
     } on Exception catch (exception, stackTrace) {
       if (exception is MatrixException &&
           exception.error == MatrixError.M_FORBIDDEN) {
-        await _removeRoom(roomId);
+        await _removeRoom(roomId, onForgotten);
         throw const SpaceForbiddenException();
       }
       Logs().w('SpaceRelations::listRoomInSpace', exception, stackTrace);
@@ -68,10 +69,14 @@ extension SpaceRelations on Client {
   }
 
   /// A failure here must not hide why the room is being removed.
-  Future<void> _removeRoom(String roomId) async {
+  Future<void> _removeRoom(
+    String roomId,
+    Future<void> Function(Client client, String roomId)? onForgotten,
+  ) async {
     try {
       await leaveRoom(roomId);
       await forgetRoom(roomId);
+      await onForgotten?.call(this, roomId);
     } on Exception catch (exception, stackTrace) {
       Logs().w('SpaceRelations::_removeRoom', exception, stackTrace);
     }

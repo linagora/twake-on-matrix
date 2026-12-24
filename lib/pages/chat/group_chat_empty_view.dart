@@ -5,7 +5,6 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class GroupChatEmptyView extends StatelessWidget {
@@ -32,7 +31,9 @@ class GroupChatEmptyView extends StatelessWidget {
         minWidth: GroupChatEmptyViewStyle.minWidth,
       ),
       decoration: BoxDecoration(
-        color: LinagoraSysColors.material().onPrimary.withOpacity(0.5),
+        color: Theme.of(
+          context,
+        ).colorScheme.surfaceContainerLowest.withOpacity(0.5),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Column(

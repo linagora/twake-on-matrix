@@ -1,3 +1,6 @@
+import 'package:permission_handler/permission_handler.dart';
+import 'package:record/record.dart' show AudioRecorder;
+import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/domain/assistant/entities/bot_command.dart';
 import 'package:twake_chat/domain/assistant/policy/bot_command_policy.dart';
 import 'package:twake_chat/pages/assistant/assistant_commands_mixin.dart';
@@ -787,12 +790,14 @@ class ChatController extends ConsumerState<Chat>
     );
   }
 
+  bool get _isSessionActive => room?.client.isLogged() == true;
+
   /// False when the request failed; the user was told.
   Future<bool> requestHistory({int? historyCount, StateFilter? filter}) async {
     try {
       if (isThread) {
         await _loadMoreThreadReplies();
-      } else if (canRequestHistory) {
+      } else if (canRequestHistory && _isSessionActive) {
         Logs().v('Chat::requestHistory(): Requesting history...');
         await timeline!.requestHistory(
           historyCount: historyCount ?? _loadHistoryCount,
@@ -827,7 +832,7 @@ class ChatController extends ConsumerState<Chat>
     if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
-    if (isOpeningOnUnread || !_isAtLiveBottom) return;
+    if (isOpeningOnUnread || !_isAtLiveBottom || !_isSessionActive) return;
     // Under a thread screen this timeline stays mounted but is not seen.
     if (mounted &&
         !isThread &&
@@ -1168,7 +1173,7 @@ class ChatController extends ConsumerState<Chat>
       // no need to have the setting typing to false be blocking
       typingCoolDown?.cancel();
       typingCoolDown = null;
-      room!.setTyping(false);
+      if (_isSessionActive) room!.setTyping(false);
       currentlyTyping = false;
     }
     // then set the new sending client
@@ -1323,6 +1328,7 @@ class ChatController extends ConsumerState<Chat>
   }
 
   Future<void> sendVoiceMessageWeb() async {
+    if (isRecordingTooShort) return discardRecordWeb();
     final duration = Duration(seconds: recordDurationWebNotifier.value);
     final path = await stopRecordWeb();
 
@@ -1646,14 +1652,20 @@ class ChatController extends ConsumerState<Chat>
   void requestFuture() async {
     final timeline = this.timeline;
     if (timeline == null) return;
-    if (!timeline.canRequestFuture || timeline.isRequestingFuture) return;
+    if (!timeline.canRequestFuture ||
+        timeline.isRequestingFuture ||
+        !_isSessionActive) {
+      return;
+    }
     Logs().v('Chat::requestFuture(): Requesting future...');
     try {
       await timeline.requestFuture(historyCount: _loadHistoryCount);
     } catch (err) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text((err).toLocalizedString(context))));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text((err).toLocalizedString(context))),
+        );
+      }
       rethrow;
     } finally {
       // The SDK clears isRequestingFuture after its last onUpdate, so nothing
@@ -1791,10 +1803,12 @@ class ChatController extends ConsumerState<Chat>
   }
 
   void forgetRoom() async {
+    final archived = room!;
+    final keeper = ref.read(archivedRoomsKeeperProvider);
     final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: room!.forget,
+      future: () => keeper.forgetAndDrop(archived),
     );
-    if (result.error != null) return;
+    if (result.error != null || !mounted) return;
     const ArchiveRoute().go(context);
   }
 
@@ -2293,13 +2307,13 @@ class ChatController extends ConsumerState<Chat>
     typingCoolDown = Timer(const Duration(seconds: 2), () {
       typingCoolDown = null;
       currentlyTyping = false;
-      room!.setTyping(false);
+      if (_isSessionActive) room!.setTyping(false);
     });
     typingTimeout ??= Timer(const Duration(seconds: 30), () {
       typingTimeout = null;
       currentlyTyping = false;
     });
-    if (!currentlyTyping) {
+    if (!currentlyTyping && _isSessionActive) {
       currentlyTyping = true;
       room!.setTyping(
         true,
@@ -2775,7 +2789,7 @@ class ChatController extends ConsumerState<Chat>
         styleName: action == ChatContextMenuActions.delete
             ? PopupMenuWidgetStyle.defaultItemTextStyle(
                 context,
-              )?.merge(TextStyle(color: LinagoraSysColors.material().error))
+              )?.merge(TextStyle(color: Theme.of(context).colorScheme.error))
             : null,
       );
     }).toList();
@@ -2928,27 +2942,14 @@ class ChatController extends ConsumerState<Chat>
                                 width: defaultMaxWidthReactionPicker,
                                 height: defaultMaxHeightReactionPicker,
                                 decoration: BoxDecoration(
-                                  color:
-                                      LinagoraRefColors.material().primary[100],
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.surfaceContainerLowest,
                                   borderRadius: BorderRadius.circular(24),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(
-                                        0x0000004D,
-                                      ).withOpacity(0.15),
-                                      offset: const Offset(0, 4),
-                                      blurRadius: 8,
-                                      spreadRadius: 3,
-                                    ),
-                                    BoxShadow(
-                                      color: const Color(
-                                        0x00000026,
-                                      ).withOpacity(0.3),
-                                      offset: const Offset(0, 1),
-                                      blurRadius: 3,
-                                      spreadRadius: 0,
-                                    ),
-                                  ],
+                                  boxShadow: TwakeUiShadows.elevation(
+                                    8,
+                                    brightness: Theme.of(context).brightness,
+                                  ),
                                 ),
                                 child: emoji_mart.EmojiPicker(
                                   emojiData: emojiData,
@@ -2963,9 +2964,9 @@ class ChatController extends ConsumerState<Chat>
                                             .textTheme
                                             .labelMedium!
                                             .copyWith(
-                                              color:
-                                                  LinagoraRefColors.material()
-                                                      .tertiary[30],
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
                                             ),
                                         searchEmptyWidget: SvgPicture.asset(
                                           Assets.images.searchEmojiEmpty.path,
@@ -3619,27 +3620,16 @@ class ChatController extends ConsumerState<Chat>
                                       width: 326,
                                       height: 360,
                                       decoration: BoxDecoration(
-                                        color: LinagoraRefColors.material()
-                                            .primary[100],
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerLowest,
                                         borderRadius: BorderRadius.circular(24),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(
-                                              0x0000004D,
-                                            ).withOpacity(0.15),
-                                            offset: const Offset(0, 4),
-                                            blurRadius: 8,
-                                            spreadRadius: 3,
-                                          ),
-                                          BoxShadow(
-                                            color: const Color(
-                                              0x00000026,
-                                            ).withOpacity(0.3),
-                                            offset: const Offset(0, 1),
-                                            blurRadius: 3,
-                                            spreadRadius: 0,
-                                          ),
-                                        ],
+                                        boxShadow: TwakeUiShadows.elevation(
+                                          8,
+                                          brightness: Theme.of(
+                                            context,
+                                          ).brightness,
+                                        ),
                                       ),
                                       child: emoji_mart.EmojiPicker(
                                         emojiData: emojiData,
@@ -3651,13 +3641,14 @@ class ChatController extends ConsumerState<Chat>
                                                 context,
                                               ).textTheme.headlineLarge!,
                                               searchEmptyTextStyle:
-                                                  Theme.of(
-                                                    context,
-                                                  ).textTheme.labelMedium!.copyWith(
-                                                    color:
-                                                        LinagoraRefColors.material()
-                                                            .tertiary[30],
-                                                  ),
+                                                  Theme.of(context)
+                                                      .textTheme
+                                                      .labelMedium!
+                                                      .copyWith(
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .onSurfaceVariant,
+                                                      ),
                                               searchEmptyWidget:
                                                   SvgPicture.asset(
                                                     Assets
@@ -3822,6 +3813,22 @@ class ChatController extends ConsumerState<Chat>
 
   void onLongPressAudioRecordInMobile() {
     handleLongPressAudioRecordInMobile(context: context);
+  }
+
+  @override
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) async {
+    if (!PlatformInfos.isMobile) {
+      return super.ensureMicrophonePermission(context, recorder);
+    }
+    final status = await handleLongPressAudioRecordInMobile(context: context);
+    if (status == PermissionStatus.granted) return true;
+    if (status != PermissionStatus.permanentlyDenied && context.mounted) {
+      TwakeSnackBar.show(context, L10n.of(context)!.callErrorMediaFailed);
+    }
+    return false;
   }
 
   /// Chat-scoped voice **recording** (mic) vs Matrix-scoped voice **playback**.

@@ -71,7 +71,7 @@ class _CheckMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       width: 24,

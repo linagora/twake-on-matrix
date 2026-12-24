@@ -466,6 +466,21 @@
     "placeholders": {}
   },
   "clearArchive": "Clear archive",
+  "archiveHelp": "Here are the chats you've left.",
+  "archiveEmpty": "Nothing here.",
+  "forget": "Forget",
+  "forgetRoomTitle": "Forget {roomName}?",
+  "@forgetRoomTitle": {
+    "type": "text",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "forgetRoomDescription": "The chat will be removed from your archive.",
+  "needNewInvitationToRejoin": "You need a new invitation to come back to this room.",
+  "rejoinedChatShowsSoon": "You rejoined the chat. It will show in your chat list soon.",
   "close": "Close",
   "@close": {
     "type": "text",
@@ -748,6 +763,14 @@
     "type": "text",
     "placeholders": {}
   },
+  "editContact": "Edit contact",
+  "@editContact": {},
+  "contactName": "Name",
+  "@contactName": {},
+  "contactNameRequired": "Enter a name",
+  "@contactNameRequired": {},
+  "contactNameSaveFailed": "The name could not be saved. Try again.",
+  "@contactNameSaveFailed": {},
   "editBlockedServers": "Edit blocked servers",
   "@editBlockedServers": {
     "type": "text",
@@ -1720,6 +1743,17 @@
     "type": "text",
     "placeholders": {}
   },
+  "setMyStatus": "Set my status",
+  "myStatus": "My status",
+  "statusAvailability": "Availability",
+  "statusWhatAreYouUpTo": "What are you up to?",
+  "statusPlaceholder": "In a meeting, on holiday…",
+  "statusAvailable": "Available",
+  "statusAway": "Away",
+  "statusOnHoliday": "On holiday",
+  "statusDoNotDisturbFailed": "Could not change Do not disturb. Your status was not saved.",
+  "statusSaveFailed": "Could not save your status.",
+  "statusLoadFailed": "Could not load your status.",
   "statusExampleMessage": "How are you today?",
   "@statusExampleMessage": {
     "type": "text",
@@ -2553,6 +2587,11 @@
   "permissionErrorChangeRole": "You don’t have permission to change roles. Contact your admin for help.",
   "demoteAdminsModerators": "Demote Admins/Moderators",
   "deleteMessageConfirmationTitle": "Delete this message?",
+  "deleteMessageConfirmationBody": "This applies to everyone in the conversation.",
+  "@deleteMessageConfirmationBody": {
+    "type": "text",
+    "placeholders": {}
+  },
   "permissionErrorBanUser": "You don’t have permission to ban users. Contact your admin for help.",
   "removeMember": "Remove member",
   "removeMemberSelectionError": "You can only remove members with a lower role than yours.",
@@ -3991,6 +4030,26 @@
       }
     }
   },
+  "personalizeThemeQuestion": "Theme",
+  "@personalizeThemeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeSystem": "System",
+  "@themeSystem": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeLight": "Light",
+  "@themeLight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "themeDark": "Dark",
+  "@themeDark": {
+    "type": "text",
+    "placeholders": {}
+  },
   "personalizeDensityQuestion": "How should the chat list look?",
   "@personalizeDensityQuestion": {
     "type": "text",
@@ -4924,6 +4983,15 @@
       }
     }
   },
+  "unreadMentionsCount": "{count, plural, =1{1 unread mention} other{{count} unread mentions}}",
+  "@unreadMentionsCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "jumpToLatestMessages": "Jump to latest messages",
   "@jumpToLatestMessages": {
     "type": "text",
@@ -4976,6 +5044,16 @@
     "type": "text",
     "placeholders": {}
   },
+  "playbackSpeed": "Playback speed",
+  "@playbackSpeed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "voiceMessagePlaybackPosition": "Seek",
+  "@voiceMessagePlaybackPosition": {
+    "type": "text",
+    "placeholders": {}
+  },
   "recordVoiceMessage": "Record voice message",
   "@recordVoiceMessage": {
     "type": "text",
@@ -4988,6 +5066,23 @@
   },
   "cancelRecording": "Cancel recording",
   "@cancelRecording": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordingCouldNotStart": "Couldn’t start recording. Check that no other app is using the microphone, then try again.",
+  "@recordingCouldNotStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "recordingDuration": "Recording {duration}",
+  "@recordingDuration": {
+    "type": "text",
+    "placeholders": {
+      "duration": {}
+    }
+  },
+  "chatsInCommon": "Chats in common",
+  "@chatsInCommon": {
     "type": "text",
     "placeholders": {}
   }

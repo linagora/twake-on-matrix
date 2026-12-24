@@ -5,6 +5,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_list/room_list_filter/add_to_space_row.dart';
 
+import '../../../utils/app_theme.dart';
 import '../../../utils/pump_localized.dart';
 
 final l10n = lookupL10n(const Locale('en'));
@@ -14,9 +15,11 @@ Future<void> pumpRow(
   WidgetTester tester, {
   VoidCallback? onAddRoom,
   VoidCallback? onAddSubspace,
-}) => pumpLocalized(
+  Brightness brightness = Brightness.light,
+}) async => pumpLocalized(
   tester,
   ProviderContainer.test(retry: (_, _) => null),
+  theme: await appThemeOf(tester, brightness),
   Scaffold(
     body: AddToSpaceRow(
       depth: 1,
@@ -43,15 +46,22 @@ void main() {
 }
 
 void _appearance() {
-  testWidgets('names what it adds, in the primary colour', (tester) async {
-    await pumpRow(tester);
+  for (final (mode, brightness, tokens) in [
+    ('light', Brightness.light, TwakeUiColors.light),
+    ('dark', Brightness.dark, TwakeUiColors.dark),
+  ]) {
+    testWidgets('names what it adds, in the $mode primary colour', (
+      tester,
+    ) async {
+      await pumpRow(tester, brightness: brightness);
 
-    final text = tester.widget<Text>(find.text(label));
-    final style = DefaultTextStyle.of(
-      tester.element(find.text(label)),
-    ).style.merge(text.style);
-    expect(style.color, LinagoraSysColors.material().primary);
-  });
+      final text = tester.widget<Text>(find.text(label));
+      final style = DefaultTextStyle.of(
+        tester.element(find.text(label)),
+      ).style.merge(text.style);
+      expect(style.color, tokens.primary.main);
+    });
+  }
 
   testWidgets('shows a « + » where the avatars are', (tester) async {
     await pumpRow(tester);

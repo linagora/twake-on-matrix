@@ -57,6 +57,9 @@ class _Client extends Client {
   String? get userID => _me;
 
   @override
+  String? get accessToken => 'token';
+
+  @override
   PushruleEvaluator get pushruleEvaluator => PushruleEvaluator.fromRuleset(
     PushRuleSet(
       override: [

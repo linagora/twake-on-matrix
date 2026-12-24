@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:twake_chat/pages/forward/recent_chat_list_style.dart';
 
 class ForwardChatRow extends StatelessWidget {
@@ -20,7 +19,7 @@ class ForwardChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       borderRadius: RecentChatListStyle.borderRadiusItem,
-      color: LinagoraRefColors.material().primary[100],
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       child: MergeSemantics(
         child: InkWell(
           borderRadius: RecentChatListStyle.borderRadiusItem,

@@ -5,11 +5,11 @@ import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_bod
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_contact_rows.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_info_header.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_status_message.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/widgets/avatar/secondary_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class ProfileInfoBodyView extends StatelessWidget {
   const ProfileInfoBodyView({required this.controller, super.key});
@@ -42,6 +42,13 @@ class ProfileInfoBodyView extends StatelessWidget {
             Padding(
               padding: ProfileInfoBodyViewStyle.actionsPadding,
               child: controller.buildProfileInfoActions(context),
+            ),
+            Padding(
+              padding: ProfileInfoBodyViewStyle.sharedChatsPadding,
+              child: SharedChatsSection(
+                userId: controller.user!.id,
+                onNewChatOpen: controller.widget.onNewChatOpen,
+              ),
             ),
           ] else
             const SizedBox(height: 16),
@@ -118,7 +125,6 @@ class ProfileInfoBodyView extends StatelessWidget {
   }
 
   Widget _buildGradientOverlay(BuildContext context) {
-    final sysColor = LinagoraSysColors.material();
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -126,7 +132,7 @@ class ProfileInfoBodyView extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            sysColor.onTertiaryContainer.withValues(
+            Colors.black.withValues(
               alpha: controller.animationController.value,
             ),
           ],

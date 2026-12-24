@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
@@ -38,7 +39,7 @@ class SpaceRowBody extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ListItemStyle.titleTextStyle(),
+                      style: TwakeThemes.listItemTitleStyle(context),
                     ),
                   ),
                   if (isPinned)
@@ -49,7 +50,7 @@ class SpaceRowBody extends StatelessWidget {
                       child: Icon(
                         Icons.push_pin_outlined,
                         size: ChatListItemStyle.readIconSize,
-                        color: ChatListItemStyle.pinnedIconColor,
+                        color: ChatListItemStyle.pinnedIconColor(context),
                       ),
                     ),
                 ],
@@ -57,9 +58,9 @@ class SpaceRowBody extends StatelessWidget {
               if (isInvitation)
                 Text(
                   l10n.invited,
-                  style: ListItemStyle.subtitleTextStyle().copyWith(
-                    color: LinagoraSysColors.material().primary,
-                  ),
+                  style: TwakeThemes.listItemSubtitleStyle(
+                    context,
+                  ).copyWith(color: Theme.of(context).colorScheme.primary),
                 )
               else
                 Text.rich(
@@ -71,7 +72,7 @@ class SpaceRowBody extends StatelessWidget {
                         TextSpan(
                           text: l10n.spaceUnreadCount(space.unreadCount),
                           style: TextStyle(
-                            color: LinagoraSysColors.material().primary,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
                       ],
@@ -79,7 +80,7 @@ class SpaceRowBody extends StatelessWidget {
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ListItemStyle.subtitleTextStyle(),
+                  style: TwakeThemes.listItemSubtitleStyle(context),
                 ),
             ],
           ),
@@ -89,7 +90,7 @@ class SpaceRowBody extends StatelessWidget {
             icon: space.fold == SpaceFold.open
                 ? Icons.expand_less
                 : Icons.expand_more,
-            color: ChatListItemStyle.pinnedIconColor,
+            color: ChatListItemStyle.pinnedIconColor(context),
             tooltip: space.fold == SpaceFold.open
                 ? l10n.hideRoomsOf(name)
                 : l10n.showRoomsOf(name),

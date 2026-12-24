@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/scheduled_message/entities/scheduled_message.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/scheduled_messages/providers/room_scheduled_messages_provider.dart';
@@ -32,7 +31,7 @@ class ScheduledMessagesView extends ConsumerWidget {
     final l10n = L10n.of(context)!;
     final messages = ref.watch(roomScheduledMessagesProvider(roomId));
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       appBar: TwakeAppBar(
         context: context,
         title: l10n.scheduledMessages,
@@ -67,7 +66,7 @@ class ScheduledMessagesView extends ConsumerWidget {
                   ref.invalidate(roomScheduledMessagesProvider(roomId)),
               borderHover: 100,
               styleMessage: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: LinagoraSysColors.material().primary,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
           ],

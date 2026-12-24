@@ -1,6 +1,5 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class RecentChatsTitle extends StatelessWidget {
   const RecentChatsTitle({super.key});
@@ -12,7 +11,7 @@ class RecentChatsTitle extends StatelessWidget {
         Text(
           L10n.of(context)!.recentChat,
           style: Theme.of(context).textTheme.labelLarge?.copyWith(
-            color: LinagoraRefColors.material().neutral,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ],

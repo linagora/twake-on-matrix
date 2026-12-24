@@ -78,6 +78,9 @@ class _Chat extends Fake implements ChatController {
   final recordDurationWebNotifier = ValueNotifier(0);
 
   @override
+  final holdRecordingNotifier = ValueNotifier(false);
+
+  @override
   final sendController = TextEditingController();
 
   @override

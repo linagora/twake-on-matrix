@@ -246,7 +246,7 @@ class DirectChatAppBarStatusContent extends ConsumerWidget {
     if (presence.isLoading) {
       return ChatAppBarTitleText(text: l10n.loadingStatus);
     }
-    final subtitle = presence.value?.localizedSubtitle(l10n) ?? l10n.offline;
+    final subtitle = presence.value?.localizedSubtitle(l10n) ?? '';
     return TypingTimerWrapper(
       room: room,
       l10n: l10n,
@@ -330,6 +330,13 @@ class _ChatAppBarTitleTyping extends StatelessWidget {
                 'assets/typing-indicator.zip',
                 fit: BoxFit.fitWidth,
                 width: 32,
+                delegates: LottieDelegates(
+                  values: [
+                    ValueDelegate.color(const [
+                      '**',
+                    ], value: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ],
+                ),
               ),
             ),
           ),

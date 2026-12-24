@@ -43,12 +43,14 @@ class SettingsItemBuilder extends StatelessWidget {
     return TwakeInkWell(
       isSelected: isSelected,
       onTap: onTap,
-      child: SizedBox(
-        height:
-            height ??
-            (compact
-                ? SettingsViewStyle.settingsItemHeightCompact
-                : SettingsViewStyle.settingsItemHeight),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight:
+              height ??
+              (compact
+                  ? SettingsViewStyle.settingsItemHeightCompact
+                  : SettingsViewStyle.settingsItemHeight),
+        ),
         child: Padding(
           padding: compact
               ? SettingsViewStyle.itemBuilderPaddingCompact
@@ -97,8 +99,9 @@ class SettingsItemBuilder extends StatelessWidget {
                                     ).textTheme.bodyMedium?.copyWith(
                                       color:
                                           subtitleColor ??
-                                          LinagoraRefColors.material()
-                                              .tertiary[30],
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
                                     ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -111,7 +114,9 @@ class SettingsItemBuilder extends StatelessWidget {
                           Icon(
                             Icons.chevron_right_outlined,
                             size: SettingsViewStyle.iconSize,
-                            color: LinagoraRefColors.material().tertiary[30],
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                           ),
                   ],
                 ),

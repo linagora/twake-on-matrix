@@ -9,7 +9,6 @@ import 'package:twake_chat/pages/image_viewer/image_viewer_style.dart';
 import 'package:twake_chat/pages/image_viewer/media_viewer_app_bar.dart';
 import 'package:twake_chat/pages/image_viewer/media_viewer_app_bar_style.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class MediaViewerAppBarWeb extends StatelessWidget
@@ -40,29 +39,26 @@ class MediaViewerAppBarWeb extends StatelessWidget
                 MediaViewerAppBar.responsiveUtils.isMobile(context)
                     ? Icons.arrow_back_ios
                     : Icons.close,
-                color: LinagoraSysColors.material().onPrimary,
+                color: Colors.white,
               ),
               onPressed: () => onClose(context),
-              color: LinagoraSysColors.material().onPrimary,
+              color: Colors.white,
               tooltip: L10n.of(context)!.back,
             ),
             Row(
               children: [
                 if (event != null)
                   IconButton(
-                    icon: Icon(
-                      Icons.shortcut,
-                      color: LinagoraSysColors.material().onPrimary,
-                    ),
+                    icon: const Icon(Icons.shortcut, color: Colors.white),
                     onPressed: () => forwardAction(context, event),
-                    color: LinagoraSysColors.material().onPrimary,
+                    color: Colors.white,
                     tooltip: L10n.of(context)!.share,
                   ),
                 if (event != null) ...[
                   IconButton(
-                    icon: Icon(
+                    icon: const Icon(
                       Icons.file_download_outlined,
-                      color: LinagoraSysColors.material().onPrimary,
+                      color: Colors.white,
                     ),
                     tooltip: L10n.of(context)!.saveFile,
                     onPressed: () => saveFileAction(context, event),
@@ -71,8 +67,8 @@ class MediaViewerAppBarWeb extends StatelessWidget
                     tooltip: L10n.of(context)!.showInChat,
                     icon: SvgPicture.asset(
                       Assets.images.icShowInChat.path,
-                      colorFilter: ColorFilter.mode(
-                        LinagoraSysColors.material().onPrimary,
+                      colorFilter: const ColorFilter.mode(
+                        Colors.white,
                         BlendMode.srcIn,
                       ),
                     ),

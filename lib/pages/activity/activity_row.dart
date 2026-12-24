@@ -25,9 +25,10 @@ class ActivityRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
     final textStyle = LinagoraTextStyle.material();
-    final secondary = textStyle.bodySmall.copyWith(color: colors.secondary);
+    final secondary = textStyle.bodySmall.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
     final title = item.threadTitle;
     final quote = item.isInLoadedHistory
         ? item.quote

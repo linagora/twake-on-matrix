@@ -11,9 +11,11 @@ import 'package:twake_chat/utils/open_sqflite_db.dart';
 import 'package:twake_chat/utils/sqlite_key_store.dart';
 import 'package:path/path.dart' show basenameWithoutExtension;
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/response_timeout_http_client.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_vodozemac/flutter_vodozemac.dart' as vod;
+import 'package:http/http.dart' as http;
 import 'package:matrix/encryption/utils/key_verification.dart';
 import 'package:matrix/matrix.dart';
 
@@ -274,6 +276,12 @@ abstract class ClientManager {
     ...AssistantConsentContent.stateTypes,
   };
 
+  static http.Client createHttpClient() => ResponseTimeoutHttpClient(
+    PlatformInfos.isAndroid
+        ? CustomHttpClient.createHTTPClient()
+        : http.Client(),
+  );
+
   static Future<Client> createClient(String clientName) async {
     final database = await MatrixSdkDatabase.init(
       clientName,
@@ -282,9 +290,7 @@ abstract class ClientManager {
     await migrateSyncFilter(database, clientName);
     return TwakeClient(
       clientName,
-      httpClient: PlatformInfos.isAndroid
-          ? CustomHttpClient.createHTTPClient()
-          : null,
+      httpClient: createHttpClient(),
       verificationMethods: {
         KeyVerificationMethod.numbers,
         if (PlatformInfos.isMobile || PlatformInfos.isLinux)
