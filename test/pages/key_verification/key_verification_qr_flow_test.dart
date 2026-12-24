@@ -1133,6 +1133,32 @@ void main() {
         expect(request.canceledCode, 'm.user');
         expect(scanner.isCameraOn, isFalse);
       });
+
+      testWidgets('closing during the check of a code sends no scan', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!
+          ..setDirectVerified(false);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+
+        await tester.tapAt(const Offset(200, 20));
+        await tester.pump();
+        answering.complete();
+        await settleRealIo(tester);
+
+        expect(find.text('Verification failed'), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        await settleRealIo(tester);
+        expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+        expect(request.canceledCode, 'm.user');
+        expect(masterKey.directVerified, isFalse);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
     });
   }
 

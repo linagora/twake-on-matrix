@@ -24,6 +24,11 @@ extension KeyVerificationExtension on KeyVerification {
     await removeTrustOfFailedScan();
   }
 
+  Future<void> cancelWhenLeft() async {
+    if (isDone || (_isEnding[this] ?? false)) return;
+    await cancelEvenOffline(KeyVerificationCodeEnum.user);
+  }
+
   Future<void> _sendCancel(KeyVerificationCodeEnum reason) async {
     if (isDone) return;
     try {

@@ -55,6 +55,9 @@ class VerifyDeviceScreen extends ConsumerWidget {
     // this, system-level pop routes would still slip past them.
     return PopScope(
       canPop: !isResetting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) notifier.leaveRequest();
+      },
       child: BootstrapModalChrome(
         content: content,
         onClose: _webCloseCallback(state, notifier),

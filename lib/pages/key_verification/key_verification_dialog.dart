@@ -93,16 +93,15 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
 
   @override
   void dispose() {
+    _leaveRequest();
+    super.dispose();
+  }
+
+  void _leaveRequest() {
     _requestTimeout.cancel();
     widget.request.onUpdate =
         originalOnUpdate; // don't want to get updates anymore
-    if (![
-      KeyVerificationState.error,
-      KeyVerificationState.done,
-    ].contains(widget.request.state)) {
-      widget.request.cancelEvenOffline(KeyVerificationCodeEnum.user);
-    }
-    super.dispose();
+    unawaited(widget.request.cancelWhenLeft());
   }
 
   Future<void> checkInput(String input) async {
@@ -317,17 +316,22 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       ],
     );
 
-    return BootstrapModalChrome(
-      onClose: () => Navigator.pop(context),
-      // Mobile sheet scrolls already; wrap the web modal for short viewports.
-      content: ResponsiveUtils().isMobile(context)
-          ? content
-          : ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _leaveRequest();
+      },
+      child: BootstrapModalChrome(
+        onClose: () => Navigator.pop(context),
+        // Mobile sheet scrolls already; wrap the web modal for short viewports.
+        content: ResponsiveUtils().isMobile(context)
+            ? content
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+                ),
+                child: SingleChildScrollView(child: content),
               ),
-              child: SingleChildScrollView(child: content),
-            ),
+      ),
     );
   }
 }
