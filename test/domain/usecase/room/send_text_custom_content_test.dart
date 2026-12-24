@@ -99,6 +99,24 @@ void main() {
     expect(sent.skip(1), everyElement(isNot(contains('m.relates_to'))));
   });
 
+  test('a typed command runs, the same text without commands is only '
+      'sent', () async {
+    var runs = 0;
+    room.client.addCommand('try', (_, _) async {
+      runs++;
+      return null;
+    });
+    const text = '/try it';
+
+    await interactor.execute(room: room, text: text);
+    expect(runs, 1);
+    expect(_sentMessages(), isEmpty);
+
+    await interactor.execute(room: room, text: text, runsCommands: false);
+    expect(runs, 1);
+    expect(_sentMessages().single['body'], text);
+  });
+
   test('a thread message keeps its thread with extra keys', () async {
     await interactor.execute(
       room: room,

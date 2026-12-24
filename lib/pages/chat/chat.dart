@@ -2491,6 +2491,7 @@ class ChatController extends ConsumerState<Chat>
             room: room,
             text: '${task.title}\n${task.url}',
             thread: thread,
+            runsCommands: false,
           );
           if (mounted) scrollDown();
         },

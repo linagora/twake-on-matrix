@@ -1454,11 +1454,12 @@ that choice:
 - The title is the first line of the message, cut at 100 characters. The
   description quotes the whole message, then gives its author, its room and its
   link. Without text, the title is the name of the attachment.
-- The web opens the form of Tasks. Mobile has its own form on the regular API
-  of Tasks: title, board, section, description. The Inbox and its first
-  « unstarted » section are preselected. Boards the user cannot write to are not
-  listed. Due date and assignee are set in Tasks.
-- Closing the form creates nothing. After a failure the form keeps its values.
+- Twake Space Chat opens the form of Tasks. This app has its own form on the
+  regular API of Tasks: title, board, section, description. The Inbox and its
+  first « unstarted » section are preselected. Boards the user cannot write to
+  are not listed. Due date and assignee are set in Tasks.
+- Closing the form before « Create » creates nothing. After « Create », closing
+  it does not stop the creation. After a failure the form keeps its values.
 - Without a Twake session the form says so and offers « Connect »: only that
   button opens the sign-in.
 - A task whose description could not be saved exists already: the app says so
