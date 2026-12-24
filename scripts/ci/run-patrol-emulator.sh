@@ -41,6 +41,10 @@ done
 echo "=== patrol test on $DEVICE ==="
 printf '  target: %s\n' "$@"
 
+# A launcher that stops responding at boot leaves a dialog over every test.
+"$ADB" -s "$DEVICE" shell settings put global hide_error_dialogs 1 || true
+"$ADB" -s "$DEVICE" shell am force-stop com.google.android.apps.nexuslauncher || true
+
 # Capture logcat so a native crash ("Process crashed") can be diagnosed: the
 # Gradle output alone does not say why the app process died.
 "$ADB" -s "$DEVICE" logcat -c || true

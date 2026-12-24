@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/list_item/twake_list_item.dart';
 import 'package:matrix/matrix.dart';
 import 'package:patrol/patrol.dart';
-import 'package:pull_down_button/pull_down_button.dart';
 import 'package:twake_chat/pages/chat/chat_report_message_additional_reason_dialog.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/reply_content.dart';
@@ -363,8 +362,9 @@ class ReportMessageScenario extends BaseTestScenario {
       );
 
       await ChatListRobot($).openChatByTitle(room.name);
-      await chat.openPullDownMenu(message);
-      await $(PullDownMenuItem).containing(find.text('Report')).tap();
+      final menu = await chat.openPullDownMenu(message);
+      await menu.openMorePage();
+      await menu.getReportItem().tap();
       await $('Other').tap();
       await $(
         ChatReportMessageAdditionalReasonDialog,

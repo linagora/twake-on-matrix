@@ -1,8 +1,8 @@
 import 'package:twake_chat/pages/new_group/contacts_selection_view.dart';
+import 'package:twake_chat/widgets/contacts/person_list_item.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import '../base/core_robot.dart';
 import 'twake_list_item_robot.dart';
@@ -40,7 +40,7 @@ class NewChatRobot extends CoreRobot {
     await typeSlowlyWithPatrol($, getSearchField(), searchKey);
     await waitForEitherVisible(
       $: $,
-      first: $(TwakeListItem),
+      first: $(PersonListItem),
       second: $("No Results"),
       timeout: const Duration(seconds: 10),
     );
@@ -61,7 +61,7 @@ class NewChatRobot extends CoreRobot {
   List<TwakeListItemRobot> getListOfAccount() {
     final List<TwakeListItemRobot> groupList = [];
 
-    final matches = $(TwakeListItem).evaluate();
+    final matches = $(PersonListItem).evaluate();
     for (final element in matches) {
       final finder = $(element.widget.runtimeType);
       groupList.add(TwakeListItemRobot($, finder));

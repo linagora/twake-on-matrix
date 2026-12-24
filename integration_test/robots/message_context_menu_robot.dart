@@ -15,11 +15,11 @@ class MessageContextMenuRobot extends CoreRobot {
     return $(MessageContentWithTimestampBuilder.dialogSafeAreaKey);
   }
 
-  /// Find SingleChildScrollView in the dialog
+  /// Find the SingleChildScrollView of the message preview in the dialog
   PatrolFinder getDialogScrollView() {
     return $(
-      find.ancestor(
-        of: getContextMenu().finder,
+      find.descendant(
+        of: find.byKey(const ValueKey('MessagePreviewBubbleClip')),
         matching: find.byType(SingleChildScrollView),
       ),
     );
@@ -119,7 +119,7 @@ class MessageContextMenuRobot extends CoreRobot {
     );
   }
 
-  /// Scroll to the top of the context menu dialog
+  /// Scroll to the top of the message preview
   Future<void> scrollDialogToTop() async {
     // Find SingleChildScrollView inside SafeArea (the dialog's scroll view)
     final scrollViewInSafeArea = find.descendant(
@@ -132,7 +132,7 @@ class MessageContextMenuRobot extends CoreRobot {
     await $.pumpAndSettle();
   }
 
-  /// Scroll to the bottom of the context menu dialog
+  /// Scroll to the bottom of the message preview
   Future<void> scrollDialogToBottom() async {
     // Find SingleChildScrollView inside SafeArea (the dialog's scroll view)
     final scrollViewInSafeArea = find.descendant(
