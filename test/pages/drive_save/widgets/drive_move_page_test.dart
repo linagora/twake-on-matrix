@@ -913,11 +913,49 @@ void main() {
     );
   }
 
-  for (final (phase, events, message) in [
-    ('while it waits for a folder', ['ready'], null),
+  testWidgets('a busy picker the app takes off the screen is told as '
+      'unconfirmed', (tester) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross');
+    await settle(tester);
+
+    drive.navigatorKey.currentState!.pop();
+    await settle(tester);
+
+    expect(picker, findsNothing);
+    expect(organizeState(), const DriveOrganizeState.unconfirmed(count: 1));
+    await tester.pump(_popupLimit);
+  });
+
+  testWidgets('a picker whose app is replaced before it is seen ends the '
+      'Organize', (tester) async {
+    final intent = await organizeWhilePreparing(tester);
+    intent.complete(moveIntent(2));
+    await tester.idle();
+    expect(organizeState(), isA<DriveOrganizeChoosingFolder>());
+
+    drive.isAppReplaced.value = true;
+    await settle(tester);
+
+    expect(pages.opened, isEmpty);
+    expect(organizeState(), const DriveOrganizeState.idle());
+    await tester.pump(_popupLimit);
+  });
+
+  for (final (phase, events, busyFor, message) in [
+    ('while it waits for a folder', ['ready'], Duration.zero, null),
     (
       'while Drive is busy',
       ['ready', 'hideCross'],
+      Duration.zero,
+      "Couldn't confirm the move. Check Twake Drive.",
+    ),
+    (
+      'after Drive was busy for too long',
+      ['ready', 'hideCross'],
+      _busyLimit,
       "Couldn't confirm the move. Check Twake Drive.",
     ),
   ]) {
@@ -926,6 +964,7 @@ void main() {
       final page = await openPicker(tester);
       events.forEach(page.say);
       await settle(tester);
+      await tester.pump(busyFor);
 
       drive.isAppReplaced.value = true;
       await settle(tester);

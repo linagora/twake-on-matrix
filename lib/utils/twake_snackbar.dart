@@ -22,6 +22,7 @@ class TwakeSnackBarStyle {
 class TwakeSnackBar {
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _latest;
   static var _latestLeft = Completer<void>();
+  static ScaffoldMessengerState? _latestMessenger;
 
   static Future<void> whenNoneLeft() async {
     final latest = _latest;
@@ -91,7 +92,8 @@ class TwakeSnackBar {
 
     messenger.clearSnackBars();
     _leaveLatest();
-    final left = _latestLeft = Completer<void>();
+    _latestLeft = Completer<void>();
+    _latestMessenger = messenger;
     return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
@@ -101,13 +103,19 @@ class TwakeSnackBar {
         duration: duration ?? TwakeToastStyle.autoCloseDuration,
         persist: duration == null && toast.isPersistent,
         content: _DisposeNotifier(
-          onDisposed: () => scheduleMicrotask(() {
-            if (!messenger.mounted && !left.isCompleted) left.complete();
-          }),
+          onDisposed: () => _onToastDisposed(messenger),
           child: toast,
         ),
       ),
     );
+  }
+
+  static void _onToastDisposed(ScaffoldMessengerState messenger) {
+    scheduleMicrotask(() {
+      if (!messenger.mounted && identical(messenger, _latestMessenger)) {
+        _leaveLatest();
+      }
+    });
   }
 
   static void _leaveLatest() {

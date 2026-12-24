@@ -19,7 +19,7 @@ class DriveMovePage extends StatefulWidget {
 
   static const busyLimit = Duration(seconds: 30);
 
-  static Route<DriveOrganizeOutcome> route(
+  static MaterialPageRoute<DriveOrganizeOutcome> route(
     DriveMoveRequest request, {
     required ValueChanged<DriveOrganizeOutcome> onDisposed,
   }) => MaterialPageRoute(

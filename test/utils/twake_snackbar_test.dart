@@ -183,6 +183,60 @@ void main() {
     expect(isClear, isTrue);
   });
 
+  testWidgets('tells that no toast is left when the messenger closes before '
+      'the last toast was seen', (tester) async {
+    var isClear = false;
+    await _pumpAndShow(
+      tester,
+      (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ScaffoldMessenger(
+            child: Scaffold(body: Text('own messenger')),
+          ),
+        ),
+      ),
+    );
+    final scoped = tester.element(find.text('own messenger'));
+    TwakeSnackBar.show(scoped, 'first');
+    await tester.pumpAndSettle();
+    TwakeSnackBar.show(scoped, 'never seen');
+    unawaited(TwakeSnackBar.whenNoneLeft().then((_) => isClear = true));
+    await tester.pump();
+    expect(isClear, isFalse);
+
+    Navigator.of(scoped).removeRoute(ModalRoute.of(scoped)!);
+    await tester.pumpAndSettle();
+    expect(find.byType(TwakeToast), findsNothing);
+    expect(isClear, isTrue);
+  });
+
+  testWidgets('waits for a toast that outlives the screen on top', (
+    tester,
+  ) async {
+    var isClear = false;
+    await _pumpAndShow(
+      tester,
+      (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('on top')),
+        ),
+      ),
+    );
+    final top = tester.element(find.text('on top'));
+    TwakeSnackBar.show(top, 'first');
+    unawaited(TwakeSnackBar.whenNoneLeft().then((_) => isClear = true));
+    await tester.pumpAndSettle();
+
+    Navigator.of(top).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    expect(isClear, isFalse);
+
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(isClear, isTrue);
+  });
+
   testWidgets('hides the toast when its action runs', (tester) async {
     var retried = 0;
     await _pumpAndShow(

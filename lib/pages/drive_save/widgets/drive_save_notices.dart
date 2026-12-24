@@ -218,6 +218,10 @@ class _DriveSaveNoticesState extends ConsumerState<DriveSaveNotices> {
         if (!isWaiting && route.isActive) navigator.removeRoute(route);
       },
     );
-    complete(await navigator.push(route) ?? const DriveOrganizeCancelled());
+    unawaited(
+      route.completed.then((_) => complete(const DriveOrganizeCancelled())),
+    );
+    final outcome = await navigator.push(route);
+    if (outcome != null) complete(outcome);
   }
 }

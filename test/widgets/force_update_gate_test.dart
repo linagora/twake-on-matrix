@@ -410,38 +410,64 @@ void main() {
   _accountChangeTests();
   _layoutTests();
 
-  testWidgets('a toast can be shown over the update screen that replaces the '
-      'navigator', (tester) async {
-    getIt.registerSingleton(ResponsiveUtils());
-    addTearDown(getIt.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        retry: (_, _) => null,
-        overrides: [
-          activeMatrixClientProvider.overrideWith((ref) => null),
-          forcedStoreUpdateProvider.overrideWith(
-            (ref) async =>
-                StoreUpdate(version: '9.0.0', openStore: () async {}),
+  group('above the navigator', () {
+    Future<void> pumpAbove(
+      WidgetTester tester,
+      String Function() version,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          retry: (_, _) => null,
+          overrides: [
+            activeMatrixClientProvider.overrideWith((ref) => null),
+            forcedStoreUpdateProvider.overrideWith(
+              (ref) async =>
+                  StoreUpdate(version: version(), openStore: () async {}),
+            ),
+          ],
+          child: MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: L10n.localizationsDelegates,
+            supportedLocales: LocalizationService.supportedLocales,
+            builder: (_, child) => ForceUpdateGate(child: child!),
+            home: const SizedBox(key: _childKey),
           ),
-        ],
-        child: MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: L10n.localizationsDelegates,
-          supportedLocales: LocalizationService.supportedLocales,
-          builder: (_, child) => ForceUpdateGate(child: child!),
-          home: const SizedBox(key: _childKey),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(_childKey), findsNothing);
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(_childKey), findsNothing);
+    }
 
-    TwakeSnackBar.show(tester.element(find.byType(Scaffold)), 'Saved to Drive');
-    await tester.pumpAndSettle();
+    testWidgets('a toast can be shown over the update screen', (tester) async {
+      getIt.registerSingleton(ResponsiveUtils());
+      addTearDown(getIt.reset);
+      await pumpAbove(tester, () => '9.0.0');
 
-    expect(tester.takeException(), isNull);
-    expect(find.widgetWithText(TwakeToast, 'Saved to Drive'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 6));
-    await tester.pumpAndSettle();
+      TwakeSnackBar.show(
+        tester.element(find.byType(Scaffold)),
+        'Saved to Drive',
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.widgetWithText(TwakeToast, 'Saved to Drive'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the update screen follows a newer version', (tester) async {
+      var version = '9.0.0';
+      await pumpAbove(tester, () => version);
+      final l10n = _l10n(tester);
+      expect(find.text(l10n.forceUpdateMessage('9.0.0')), findsOneWidget);
+
+      version = '9.1.0';
+      ProviderScope.containerOf(
+        tester.element(find.byType(Scaffold)),
+      ).invalidate(forcedStoreUpdateProvider);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.forceUpdateMessage('9.1.0')), findsOneWidget);
+    });
   });
 }
