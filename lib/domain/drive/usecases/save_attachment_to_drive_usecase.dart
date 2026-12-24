@@ -75,7 +75,7 @@ class SaveAttachmentToDriveUseCase {
 
   DriveSaveOutcome _outcomeOfDriveError(DriveException error) =>
       switch (error) {
-        DriveSignInCancelled() ||
+        DriveSignInCancelled() => const DriveSaveCancelled(),
         DriveSessionSuperseded() => const DriveSaveCancelled(),
         DriveNotConfigured() => const DriveNotSaved(
           DriveSaveFailure.serviceMissing,
