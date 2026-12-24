@@ -556,6 +556,62 @@ void main() {
     await leaveTheApp(tester);
   });
 
+  Event captionEdit(String fileId, String caption) => Event(
+    type: EventTypes.Message,
+    content: {
+      'msgtype': MessageTypes.Text,
+      'body': '* $caption',
+      'm.new_content': {'msgtype': MessageTypes.Text, 'body': caption},
+      'm.relates_to': {'rel_type': RelationshipTypes.edit, 'event_id': fileId},
+    },
+    eventId: r'$edit',
+    senderId: _bot,
+    originServerTs: DateTime.utc(2026, 12, 9),
+    room: room,
+  );
+
+  Event fileReply() => Event(
+    type: EventTypes.Message,
+    content: {
+      'msgtype': MessageTypes.File,
+      'body': '',
+      'filename': 'Report.pdf',
+      'm.relates_to': {
+        'm.in_reply_to': {'event_id': r'$question'},
+      },
+    },
+    eventId: r'$file',
+    senderId: _bot,
+    originServerTs: DateTime.utc(2026, 12, 8),
+    room: room,
+  );
+
+  testWidgets('editing a file again starts from its latest caption', (
+    tester,
+  ) async {
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.timeline!.addAggregatedEvent(captionEdit(r'$file', 'New caption'));
+
+    chat.editAction(editEvent: fileReply());
+
+    expect(chat.sendController.text, 'New caption');
+    await leaveTheApp(tester);
+  });
+
+  testWidgets('editing a file while the timeline is reloaded starts from the '
+      'caption it has', (tester) async {
+    await openChat(tester);
+    final chat = tester.state<ChatController>(find.byType(Chat));
+    chat.timeline = null;
+
+    chat.editAction(editEvent: fileReply());
+
+    expect(chat.sendController.text, isEmpty);
+    expect(tester.takeException(), isNull);
+    await leaveTheApp(tester);
+  });
+
   testWidgets('text typed while the draft is removed stays in the composer', (
     tester,
   ) async {
