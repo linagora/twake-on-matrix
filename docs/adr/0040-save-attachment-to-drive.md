@@ -50,10 +50,11 @@ another folder.
 
 ### Flow
 
-1. "Save to Drive" on a message with an attachment. Files are saved one at a
-   time, and an album adds all its images. A second press while a file waits or
-   is being saved does nothing. Once the result of a queue was told, saving the
-   same file again uploads it again, and Drive keeps both copies.
+1. "Save to Drive" on a message with an attachment. A sticker has no "Save to
+   Drive". Files are saved one at a time, and an album adds all its images. A
+   second press while a file waits or is being saved does nothing. Once
+   the result of a queue was told, saving the same file again uploads it again,
+   and Drive keeps both copies.
 2. Download and decrypt the attachment to a local file.
 3. Get the Drive session, create the UPLOAD intent, load it in the headless
    WebView.
