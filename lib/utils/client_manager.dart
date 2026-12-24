@@ -295,6 +295,7 @@ abstract class ClientManager {
         KeyVerificationMethod.numbers,
         if (PlatformInfos.isMobile || PlatformInfos.isLinux)
           KeyVerificationMethod.emoji,
+        KeyVerificationMethod.qrShow,
       },
       importantStateEvents: importantStateEvents,
       // Matrix 12+ no longer caches loadArchive() results for getRoomById().

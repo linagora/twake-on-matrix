@@ -128,6 +128,7 @@ class MessageContent extends StatelessWidget
             fontSize: AppConfig.messageFontSize * AppConfig.fontSizeFactor,
             linkStyle: MessageContentStyle.linkStyleMessageContent(context),
             richTextStyle: captionEvent.getMessageTextStyle(context),
+            canTapTaskCards: !_isSelecting,
           ),
         ),
       ],
@@ -140,6 +141,8 @@ class MessageContent extends StatelessWidget
           hideReply: true,
         )
       : null;
+
+  bool get _isSelecting => onTapPreview == null && onTapSelectMode != null;
 
   VoidCallback? get _selectInsteadOfVote =>
       onTapPreview == null ? onTapSelectMode : null;
@@ -190,6 +193,7 @@ class MessageContent extends StatelessWidget
                           context,
                         ),
                         richTextStyle: event.getMessageTextStyle(context),
+                        canTapTaskCards: !_isSelecting,
                       ),
                     ),
                 ],
@@ -223,6 +227,7 @@ class MessageContent extends StatelessWidget
                       context,
                     ),
                     richTextStyle: event.getMessageTextStyle(context),
+                    canTapTaskCards: !_isSelecting,
                   )
                 : null;
             if ((PlatformInfos.isMobile || PlatformInfos.isMacOS
@@ -250,7 +255,10 @@ class MessageContent extends StatelessWidget
               children: [
                 OptionalSelectionContainerDisabled(
                   isEnabled: PlatformInfos.isDesktop,
-                  child: MessageDownloadContent(event),
+                  child: MessageDownloadContent(
+                    event,
+                    canTapTaskCards: !_isSelecting,
+                  ),
                 ),
                 if (caption != null)
                   Padding(
@@ -292,7 +300,10 @@ class MessageContent extends StatelessWidget
                       children: [
                         Align(
                           alignment: Alignment.center,
-                          child: MessageDownloadContent(event),
+                          child: MessageDownloadContent(
+                            event,
+                            canTapTaskCards: !_isSelecting,
+                          ),
                         ),
                         Padding(
                           padding: MessageContentStyle.endOfBubbleWidgetPadding,
@@ -323,6 +334,7 @@ class MessageContent extends StatelessWidget
                           context,
                         ),
                         richTextStyle: event.getMessageTextStyle(context),
+                        canTapTaskCards: !_isSelecting,
                       ),
                     ),
                 ],
@@ -341,7 +353,7 @@ class MessageContent extends StatelessWidget
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  MessageDownloadContent(event),
+                  MessageDownloadContent(event, canTapTaskCards: !_isSelecting),
                   Padding(
                     padding: MessageContentStyle.endOfBubbleWidgetPadding,
                     child: OptionalSelectionContainerDisabled(
@@ -364,9 +376,10 @@ class MessageContent extends StatelessWidget
                   MessageUploadingContent(
                     event: event,
                     style: const MessageFileTileStyle(),
+                    canTapTaskCards: !_isSelecting,
                   ),
                 ] else
-                  MessageDownloadContent(event),
+                  MessageDownloadContent(event, canTapTaskCards: !_isSelecting),
                 if (!event.isCaptionModeOrReply())
                   Padding(
                     padding: MessageContentStyle.endOfBubbleWidgetPadding,
@@ -389,7 +402,7 @@ class MessageContent extends StatelessWidget
             }
             if (event.meeting case final meeting?) {
               return AbsorbPointer(
-                absorbing: onTapPreview == null && onTapSelectMode != null,
+                absorbing: _isSelecting,
                 child: MeetingContent(
                   meeting: meeting,
                   meetBaseUrl: videoCallBaseUrl,
@@ -482,6 +495,7 @@ class MessageContent extends StatelessWidget
                     context,
                   ),
                   richTextStyle: event.getMessageTextStyle(context),
+                  canTapTaskCards: !_isSelecting,
                 );
               },
             );

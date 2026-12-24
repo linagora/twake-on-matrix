@@ -6,9 +6,14 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/domain/drive/usecases/resolve_drive_session_usecase.provider.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store.provider.dart';
+import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store_impl.dart';
+import 'package:twake_chat/domain/drive/sources/sso_refresh_token_store.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
+import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
 import 'package:twake_chat/domain/drive/entities/drive_session.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/policy/drive_platform_url_policy.dart';
@@ -33,6 +38,7 @@ class _GatedSsoSource implements TwakeSsoSource {
 
   final refreshed = <String>[];
   DriveException? refreshFails;
+  final issuer = _enabled.ssoUrl;
 
   @override
   Future<DriveIdToken> refresh(String refreshToken) async {
@@ -44,8 +50,16 @@ class _GatedSsoSource implements TwakeSsoSource {
       expiresAt: _now.add(const Duration(hours: 1)),
       workplaceFqdn: 'alice.twake.example',
       refreshToken: refreshToken,
+      issuer: issuer,
     );
   }
+
+  @override
+  Future<SsoAccessToken> accessTokenFor({
+    required String refreshToken,
+    required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
+  }) => throw UnimplementedError();
 
   @override
   Future<DriveIdToken> signIn() {
@@ -65,6 +79,7 @@ class _GatedSsoSource implements TwakeSsoSource {
           expiresAt: _now.add(const Duration(hours: 1)),
           workplaceFqdn: 'alice.twake.example',
           refreshToken: refreshToken,
+          issuer: issuer,
         ),
       );
 
@@ -119,7 +134,9 @@ void main() {
 
   ProviderContainer container({
     DriveConfig config = _enabled,
+    DriveConfig Function()? readConfig,
     List<Client> accounts = const [],
+    SsoRefreshTokenStore? secureStore,
     bool watched = true,
     List<ProviderObserver> observers = const [],
   }) {
@@ -132,8 +149,8 @@ void main() {
         ),
         accountClientsProvider.overrideWith(() => _Accounts(accounts)),
         followFakeActiveUserId(),
-        useSsoRefreshTokenStore(store),
-        driveConfigProvider.overrideWithValue(config),
+        ssoRefreshTokenStoreProvider.overrideWithValue(secureStore ?? store),
+        driveConfigProvider.overrideWith((_) => readConfig?.call() ?? config),
         resolveDriveSessionUseCaseProvider.overrideWith(
           (ref) => ResolveDriveSessionUseCase(
             ssoSource: source,
@@ -157,6 +174,78 @@ void main() {
     source = _GatedSsoSource();
     store = FakeSsoRefreshTokenStore();
     now = _now;
+  });
+
+  group('DriveSessionNotifier.obtainSilently', () {
+    const alice = '@alice:example.org';
+
+    test('refreshes the stored token and keeps the session', () async {
+      store.tokens[alice] = 'kept';
+      final c = container();
+      final notifier = c.read(driveSessionProvider.notifier);
+
+      final session = await notifier.obtainSilently();
+      final interactive = await notifier.obtain();
+
+      expect(session?.idToken.value, 'refreshed-kept');
+      expect(interactive, session);
+      expect(source.refreshed, ['kept']);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when only the browser could sign in', () async {
+      final session = await container()
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when the SSO refuses the stored token', () async {
+      store.tokens[alice] = 'stale';
+      source.refreshFails = const DriveSignInFailed(
+        DriveSignInFailure.tokenEndpoint,
+      );
+
+      final session = await container()
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+      expect(source.signIns, 0);
+    });
+
+    test('gives nothing when the server has no SSO', () async {
+      store.tokens[alice] = 'kept';
+      final c = container(
+        config: const DriveConfig(ssoUrl: '', ssoClientId: ''),
+      );
+
+      expect(
+        await c.read(driveSessionProvider.notifier).obtainSilently(),
+        isNull,
+      );
+      expect(source.refreshed, isEmpty);
+    });
+
+    test(
+      'a user action during a silent run waits for it, then signs in',
+      () async {
+        store.readGate = Completer<void>();
+        final c = container();
+        final notifier = c.read(driveSessionProvider.notifier);
+        final silent = notifier.obtainSilently();
+        final interactive = notifier.obtain();
+        store.readGate!.complete();
+        await pumpEventQueue();
+        source.complete(0, 'from-browser');
+
+        expect(await silent, isNull);
+        expect((await interactive).idToken.value, 'from-browser');
+        expect(source.signIns, 1);
+      },
+    );
   });
 
   group('DriveSessionNotifier with the refresh token of the secure store', () {
@@ -305,6 +394,7 @@ void main() {
               expiresAt: _now.add(const Duration(hours: 1)),
               workplaceFqdn: 'alice.twake.example',
               refreshToken: 'fresh',
+              issuer: _enabled.ssoUrl,
             ),
           );
 
@@ -334,6 +424,146 @@ void main() {
     });
   });
 
+  group('DriveSessionNotifier.replaceRefreshToken', () {
+    const alice = '@alice:example.org';
+    const bob = '@bob:example.org';
+
+    Future<ProviderContainer> signedIn() async {
+      store.tokens[alice] = 'used';
+      final c = container();
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+      return c;
+    }
+
+    Future<void> rotate(ProviderContainer c, [String to = 'rotated']) => c
+        .read(driveSessionProvider.notifier)
+        .replaceRefreshToken(
+          'used',
+          to,
+          userId: alice,
+          issuer: _enabled.ssoUrl,
+        );
+
+    String? held(ProviderContainer c) =>
+        c.read(driveSessionProvider)?.idToken.refreshToken;
+
+    test('keeps the new token in the session and in the store', () async {
+      final c = await signedIn();
+
+      await rotate(c);
+
+      expect(held(c), 'rotated');
+      expect(store.tokens[alice], 'rotated');
+    });
+
+    test('after a switch, keeps it for the account that used it', () async {
+      final c = await signedIn();
+      switchAccount(c, bob);
+      store.tokens[bob] = 'used';
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+
+      await rotate(c);
+
+      expect(held(c), 'used');
+      expect(store.tokens, {alice: 'rotated', bob: 'used'});
+    });
+
+    test('keeps nothing for an account that logged out', () async {
+      final c = await signedIn();
+      switchAccount(c, bob);
+      store.tokens.remove(alice);
+
+      await rotate(c);
+
+      expect(store.tokens, isEmpty);
+    });
+
+    test('a logout while it is kept leaves no token', () async {
+      FlutterSecureStorage.setMockInitialValues({});
+      final secureStore = SsoRefreshTokenStoreImpl(
+        const FlutterSecureStorage(),
+      );
+      await secureStore.write(alice, 'used', issuer: _enabled.ssoUrl);
+      final c = container(secureStore: secureStore);
+
+      final kept = rotate(c);
+      await secureStore.delete(alice);
+      await kept;
+
+      expect(await secureStore.read(alice, issuer: _enabled.ssoUrl), isNull);
+    });
+
+    test('does not replace the token of a newer sign-in', () async {
+      final c = await signedIn();
+      await rotate(c);
+      store.tokens[alice] = 'newer';
+
+      await rotate(c, 'late');
+
+      expect(held(c), 'rotated');
+      expect(store.tokens[alice], 'newer');
+    });
+  });
+
+  group('DriveSessionNotifier when the server changes its SSO', () {
+    const moved = DriveConfig(
+      ssoUrl: 'https://new-sso.example',
+      ssoClientId: 'chat-mobile',
+    );
+
+    Future<(ProviderContainer, void Function())> signedIn() async {
+      var config = _enabled;
+      final c = container(readConfig: () => config);
+      final obtained = c.read(driveSessionProvider.notifier).obtain();
+      await pumpEventQueue();
+      source.complete(0, 'old', refreshToken: 'of-old-sso');
+      await obtained;
+      return (
+        c,
+        () {
+          config = moved;
+          c.invalidate(driveConfigProvider);
+        },
+      );
+    }
+
+    test('does not hand over a session of the old one', () async {
+      final (c, move) = await signedIn();
+      move();
+
+      final session = await c
+          .read(driveSessionProvider.notifier)
+          .obtainSilently();
+
+      expect(session, isNull);
+    });
+
+    test('does not send it a refresh token of the old one', () async {
+      final (c, move) = await signedIn();
+      move();
+      now = now.add(const Duration(hours: 2));
+
+      await c.read(driveSessionProvider.notifier).obtainSilently();
+
+      expect(source.refreshed, isEmpty);
+    });
+
+    test('does not hand over a sign-in that began on the old one', () async {
+      var config = _enabled;
+      final c = container(readConfig: () => config);
+      final notifier = c.read(driveSessionProvider.notifier);
+      final obtained = notifier.obtain();
+      await pumpEventQueue();
+      final silent = notifier.obtainSilently();
+      config = moved;
+      c.invalidate(driveConfigProvider);
+      source.complete(0, 'old', refreshToken: 'of-old-sso');
+      await obtained;
+
+      expect(await silent, isNull);
+    });
+  });
+
   group('DriveSessionNotifier with the tokens of the login', () {
     DriveIdToken loginToken({
       String value = 'from-login',
@@ -344,6 +574,7 @@ void main() {
       expiresAt: _now.add(left),
       workplaceFqdn: 'alice.twake.example',
       refreshToken: refreshToken,
+      issuer: _enabled.ssoUrl,
     );
 
     test('uses the token the login stored and opens no browser', () async {

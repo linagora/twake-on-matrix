@@ -1,0 +1,15 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:twake_chat/domain/model/homeserver_summary.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
+
+part 'active_homeserver_summary_provider.g.dart';
+
+@Riverpod(keepAlive: true)
+HomeserverSummary? activeHomeserverSummary(Ref ref) {
+  final summary = ref.watch(loginHomeserverSummaryProvider);
+  final active = ref.watch(activeMatrixClientProvider);
+  final ofActive =
+      active == null || summary?.describes(active.homeserver) == true;
+  return ofActive ? summary : null;
+}

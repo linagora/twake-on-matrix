@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
+import 'package:twake_chat/domain/drive/entities/sso_access_token.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/drive/policy/drive_platform_url_policy.dart';
 import 'package:twake_chat/domain/drive/policy/id_token_expiry_policy.dart';
@@ -20,6 +21,13 @@ class _FakeSsoSource implements TwakeSsoSource {
     refreshed.add(refreshToken);
     return _refresh(refreshToken);
   }
+
+  @override
+  Future<SsoAccessToken> accessTokenFor({
+    required String refreshToken,
+    required String audience,
+    required Future<void> Function(String refreshToken) onRotated,
+  }) => throw UnimplementedError();
 
   @override
   Future<DriveIdToken> signIn() {
@@ -273,6 +281,22 @@ void main() {
 
       expect(source.signIns, 1);
       expect(session.idToken.value, 'browser');
+    });
+  });
+
+  group('ResolveDriveSessionUseCase.executeSilently', () {
+    test('never signs in, whatever the caller holds', () async {
+      final source = _FakeSsoSource(
+        () async => token('browser', const Duration(hours: 1)),
+      );
+
+      expect(await useCase(source).executeSilently(null), isNull);
+      final session = await useCase(
+        source,
+      ).executeSilently(token('held', const Duration(hours: 1)));
+
+      expect(source.signIns, 0);
+      expect(session?.idToken.value, 'held');
     });
   });
 }

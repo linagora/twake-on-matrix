@@ -25,46 +25,33 @@ extension EventUpdateExtension on EventUpdate {
     return content['type'] == EventTypes.RoomMember;
   }
 
-  bool _isPinnedListChanged(
-    Map<String, dynamic> content,
-    Map<String, dynamic> prevContent,
-  ) {
-    final pinnedList = content['pinned'];
-    final prevPinnedList = prevContent['pinned'];
-
-    return pinnedList != null || prevPinnedList != null;
+  List<dynamic> _pinnedListOf(dynamic content) {
+    final pinnedList = content is Map ? content['pinned'] : null;
+    return pinnedList is List ? pinnedList : const [];
   }
 
   void updatePinnedMessage({
     required OnPinnedMessageUpdated onPinnedMessageUpdated,
   }) {
-    if (!isPinnedEventsHasChanged) return;
-    final content = this.content['content'];
-    final unsignedContent = this.content['unsigned'];
-    final prevContent = unsignedContent != null
-        ? unsignedContent['prev_content']
-        : null;
-    if (content != null && prevContent != null) {
-      if (!_isPinnedListChanged(content, prevContent)) return;
+    if (!isPinnedEventsHasChanged || type == EventUpdateType.history) return;
+    final unsigned = content['unsigned'];
+    final pinnedList = _pinnedListOf(content['content']);
+    final prevPinnedList = _pinnedListOf(
+      unsigned is Map ? unsigned['prev_content'] : null,
+    );
 
-      final pinnedList = content['pinned'];
-      final prevPinnedList = prevContent['pinned'];
-
-      if (pinnedList.length == prevPinnedList.length) return;
-
-      if (pinnedList.length > prevPinnedList.length) {
-        _handlePinnedListIncreased(
-          pinnedList,
-          prevPinnedList,
-          onPinnedMessageUpdated,
-        );
-      } else if (pinnedList.length < prevPinnedList.length) {
-        _handlePinnedListDecreased(
-          pinnedList,
-          prevPinnedList,
-          onPinnedMessageUpdated,
-        );
-      }
+    if (pinnedList.length > prevPinnedList.length) {
+      _handlePinnedListIncreased(
+        pinnedList,
+        prevPinnedList,
+        onPinnedMessageUpdated,
+      );
+    } else if (pinnedList.length < prevPinnedList.length) {
+      _handlePinnedListDecreased(
+        pinnedList,
+        prevPinnedList,
+        onPinnedMessageUpdated,
+      );
     }
   }
 

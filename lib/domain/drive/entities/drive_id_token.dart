@@ -24,6 +24,7 @@ abstract class DriveIdToken with _$DriveIdToken {
     /// Lets the app get a new id token without a browser; null when the SSO
     /// sends none. A credential, like [value].
     String? refreshToken,
+    String? issuer,
   }) = _DriveIdToken;
 
   /// What an app restart leaves: a refresh token and no id token. Never usable,

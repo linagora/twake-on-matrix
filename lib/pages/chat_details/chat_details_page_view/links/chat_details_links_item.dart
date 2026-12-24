@@ -1,3 +1,4 @@
+import 'package:twake_chat/domain/tasks/policy/task_link_policy.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/links/chat_details_links_style.dart';
 import 'package:twake_chat/providers/url_preview_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
@@ -21,7 +22,9 @@ class ChatDetailsLinkItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final urlPreview = event.room.encrypted
+    final isPrivate =
+        event.room.encrypted || const TaskLinkPolicy().hasTaskShape(_link);
+    final urlPreview = isPrivate
         ? null
         : ref.watch(urlPreviewProvider(_uri)).value;
     final placeholder = _AvatarPlaceholder(uri: _uri);

@@ -16,11 +16,13 @@ import 'package:matrix/matrix.dart';
 class MessageUploadingContent extends StatefulWidget {
   final Event event;
   final MessageFileTileStyle style;
+  final bool canTapTaskCards;
 
   const MessageUploadingContent({
     super.key,
     required this.event,
     required this.style,
+    this.canTapTaskCards = true,
   });
 
   @override
@@ -228,6 +230,7 @@ class _MessageUploadingContentState extends State<MessageUploadingContent>
               fontSize: AppConfig.messageFontSize * AppConfig.fontSizeFactor,
               linkStyle: MessageContentStyle.linkStyleMessageContent(context),
               richTextStyle: event.getMessageTextStyle(context),
+              canTapTaskCards: widget.canTapTaskCards,
             ),
           ),
         ],
