@@ -58,11 +58,21 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
       widget.request.refuseScanWithoutQrCode();
       widget.request.removeTrustOfFailedScan();
       setState(() {});
+      unawaited(_updateCanSignAfterScan());
     };
     super.initState();
     _requestTimeout = widget.request.startLocalTimeout();
     widget.request.refuseScanWithoutQrCode();
     unawaited(_loadProfile());
+    unawaited(_updateCanSignAfterScan());
+  }
+
+  bool _canSignAfterScan = false;
+
+  Future<void> _updateCanSignAfterScan() async {
+    final canSignAfterScan = await widget.request.canSignAfterScan();
+    if (!mounted || canSignAfterScan == _canSignAfterScan) return;
+    setState(() => _canSignAfterScan = canSignAfterScan);
   }
 
   Profile? profile;
@@ -232,7 +242,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
           onCompareSas: widget.request.canCompareSas
               ? widget.request.startSasInstead
               : null,
-          onScan: widget.request.canScanQrCode
+          onScan: widget.request.canScanQrCode && _canSignAfterScan
               ? widget.request.verifyScannedCode
               : null,
         );

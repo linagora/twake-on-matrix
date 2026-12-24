@@ -205,6 +205,7 @@ void main() {
   late Client client;
   final network = _SwitchableNetwork();
   late _FakeScanner scanner;
+  late DeviceKeys listedSession;
 
   void makeSessionUnverified() {
     final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
@@ -246,6 +247,8 @@ void main() {
       newDeviceID: 'GHTYAJCE',
     );
     await client.updateUserDeviceKeys(additionalUsers: {_otherPerson});
+    listedSession =
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
     makeSessionUnverified();
   });
 
@@ -1576,6 +1579,54 @@ void main() {
       expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
       expect(ownMasterKey().directVerified, isFalse);
       await stopSecretRetries(tester);
+    });
+  });
+
+  group('On a session that is already verified', () {
+    const secrets = [
+      EventTypes.CrossSigningSelfSigning,
+      EventTypes.CrossSigningUserSigning,
+    ];
+
+    Future<void> openChoice(WidgetTester tester) async {
+      await trustOwnIdentity(tester);
+      final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+      final unverified = devices[client.deviceID]!;
+      devices[client.deviceID!] = listedSession;
+      addTearDown(() => devices[client.deviceID!] = unverified);
+      expect(client.isUnknownSession, isFalse);
+      expect(client.encryption!.crossSigning.enabled, isTrue);
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request, _displayerMethods);
+      await settleRealIo(tester);
+    }
+
+    flowTest('offers no scan without the signing secrets', (tester) async {
+      await openChoice(tester);
+
+      expect(find.text(_scanLabel), findsNothing);
+      expect(find.text('Compare emojis instead'), findsOneWidget);
+    });
+
+    flowTest('offers the scan with the signing secrets', (tester) async {
+      await tester.runAsync(() async {
+        for (final type in secrets) {
+          final encrypted =
+              client.accountData[type]!.content['encrypted']! as Map;
+          final keyId = client.encryption!.ssss.keyIdsFromType(type)!.first;
+          await client.database.storeSSSSCache(
+            type,
+            keyId,
+            encrypted[keyId]['ciphertext'] as String,
+            'secret',
+          );
+        }
+      });
+      addTearDown(client.encryption!.ssss.clearCache);
+      await openChoice(tester);
+
+      expect(find.text(_scanLabel), findsOneWidget);
     });
   });
 

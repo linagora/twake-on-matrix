@@ -184,6 +184,13 @@ extension KeyVerificationExtension on KeyVerification {
     return keyAt(firstKeyStart) == firstKey &&
         keyAt(secondKeyStart) == secondKey;
   }
+
+  Future<bool> canSignAfterScan() async {
+    final crossSigning = encryption.crossSigning;
+    return !crossSigning.enabled ||
+        client.isUnknownSession ||
+        await crossSigning.isCached();
+  }
 }
 
 extension ScannedCodeExtension on Uint8List {
