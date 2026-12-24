@@ -1,4 +1,4 @@
-import 'dart:io' show HttpException;
+import 'dart:io' show InternetAddress, ServerSocket;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,7 +162,6 @@ void main() {
       timeout: const Duration(seconds: 120),
       requestOptions: RequestOptions(),
     ),
-    'a dropped connection': () => throw const HttpException('closed'),
     'a gateway timeout': () => jsonResponse({}, 504),
     'an unexpected answer': () => jsonResponse({'id': 't9'}),
     'an answer that is not JSON': () => ResponseBody.fromString(
@@ -182,6 +181,30 @@ void main() {
       );
     });
   }
+
+  Future<void> createOn(int port) => TasksSourceImpl(
+    dio: Dio(),
+    tasksUrl: Uri.parse('http://127.0.0.1:$port'),
+    obtainToken: () async => 'tasks-token',
+    forgetToken: () {},
+  ).createTask(boardId: 'b1', title: 'New');
+
+  test(
+    'after a connection cut before the answer, the task may exist',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      server.listen((socket) => socket.listen((_) => socket.close()));
+      await expectLater(createOn(server.port), throwsA(isA<TaskMayExist>()));
+    },
+  );
+
+  test('after a refused connection, the task does not exist', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final port = server.port;
+    await server.close();
+    await expectLater(createOn(port), throwsA(isA<TasksRequestFailed>()));
+  });
 
   final refusals = <String, ResponseBody Function()>{
     'without a connection': () => throw DioException.connectionError(

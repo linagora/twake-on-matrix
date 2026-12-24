@@ -1,4 +1,4 @@
-import 'dart:io' show HttpStatus;
+import 'dart:io' show HttpException, HttpStatus;
 
 import 'package:dio/dio.dart';
 import 'package:json_annotation/json_annotation.dart'
@@ -130,9 +130,9 @@ class TasksSourceImpl implements TasksSource {
     DioExceptionType.unknown => true,
     DioExceptionType.badResponse =>
       e.response?.statusCode == HttpStatus.gatewayTimeout,
+    DioExceptionType.connectionError => e.error is HttpException,
     DioExceptionType.connectionTimeout ||
     DioExceptionType.sendTimeout ||
-    DioExceptionType.connectionError ||
     DioExceptionType.badCertificate ||
     DioExceptionType.cancel => false,
   };
