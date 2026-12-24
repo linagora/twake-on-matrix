@@ -3,6 +3,11 @@ import 'package:twake_chat/domain/drive/entities/drive_session.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_drive_picker/core.dart';
 
+final class DriveIntentWithoutService extends FormatException {
+  const DriveIntentWithoutService()
+    : super('Drive intent answer has no service');
+}
+
 abstract interface class WorkplaceTokenExchange {
   Future<T> run<T>({
     required DriveSession session,
@@ -91,7 +96,7 @@ class _ValidatedWorkplaceDataSource extends WorkplaceDataSourceImpl {
     } on TypeError {
       throw const FormatException('invalid Drive intent answer');
     } on StateError {
-      throw const FormatException('Drive intent answer has no service');
+      throw const DriveIntentWithoutService();
     } on ArgumentError {
       throw const FormatException('Drive intent URL was refused');
     }

@@ -3270,8 +3270,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "5d70891eba606c16743924857c2cf1dc27649d72"
-      resolved-ref: "5d70891eba606c16743924857c2cf1dc27649d72"
+      ref: b63e906500a3c103c71ff5091edc941d87336125
+      resolved-ref: b63e906500a3c103c71ff5091edc941d87336125
       url: "https://github.com/linagora/twake_drive_picker.git"
     source: git
     version: "0.2.0"

@@ -19,6 +19,7 @@ import 'package:matrix/matrix.dart';
 
 extension DownloadFileExtension on Event {
   static final _downloadsInFlight = <String, Future<void>>{};
+  static final _progress = <Uri, ({int download, int bytes})>{};
   static final _cancelTokensInFlight = <CancelToken>{};
   static final _writesInFlight = <Future<void>>{};
   static int _partCount = 0;
@@ -55,6 +56,9 @@ extension DownloadFileExtension on Event {
     _writesInFlight.add(done);
     return writing.whenComplete(() => _writesInFlight.remove(done));
   }
+
+  ({int download, int bytes})? get attachmentDownloadProgress =>
+      _progress[attachmentMxcUrl];
 
   bool canContainAttachment() {
     return [EventTypes.Message, EventTypes.Sticker].contains(type);
@@ -93,7 +97,11 @@ extension DownloadFileExtension on Event {
     cancelToken?.whenCancel.then((_) => ownToken.cancel());
     _cancelTokensInFlight.add(ownToken);
     try {
-      final downloadLink = await mxcUrl.getDownloadUri(room.client);
+      final downloadLink = await Future.any<Uri?>([
+        mxcUrl.getDownloadUri(room.client),
+        ownToken.whenCancel.then((_) => null),
+      ]);
+      if (downloadLink == null) return null;
       final downloadKey = downloadLink.toString();
       for (
         var inFlight = _downloadsInFlight[downloadKey];
@@ -120,6 +128,7 @@ extension DownloadFileExtension on Event {
         );
       } finally {
         _downloadsInFlight.remove(downloadKey);
+        _progress.remove(mxcUrl);
         done.complete();
       }
     } finally {
@@ -178,13 +187,17 @@ extension DownloadFileExtension on Event {
     }
 
     if (needsDownload) {
-      final part = File('${attachment.parent.path}/${_partCount++}.part');
+      final download = _partCount++;
+      final part = File('${attachment.parent.path}/$download.part');
       try {
         final mediaAPI = getIt<MediaAPI>();
         final downloadResponse = await mediaAPI.downloadFileInfo(
           uriPath: downloadLink,
           savePath: part.path,
           onReceiveProgress: (receive, total) {
+            if (receive > 0) {
+              _progress[mxcUrl] = (download: download, bytes: receive);
+            }
             progressCallback?.call(receive, total);
             downloadStreamController?.add(
               Right(DownloadingFileState(receive: receive, total: total)),
