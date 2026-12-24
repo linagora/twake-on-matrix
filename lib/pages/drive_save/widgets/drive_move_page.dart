@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:twake_chat/domain/drive/entities/drive_move_request.dart';
 import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
@@ -7,8 +9,10 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_drive_picker/core.dart' show WorkplaceIntent;
 import 'package:twake_drive_picker/ui.dart';
 
-class DriveMovePage extends StatelessWidget {
+class DriveMovePage extends StatefulWidget {
   const DriveMovePage({super.key, required this.request});
+
+  static const busyLimit = Duration(seconds: 30);
 
   static Route<DriveOrganizeOutcome> route(DriveMoveRequest request) =>
       MaterialPageRoute(
@@ -18,8 +22,41 @@ class DriveMovePage extends StatelessWidget {
 
   final DriveMoveRequest request;
 
-  void _close(BuildContext context, DriveOrganizeOutcome outcome) {
-    if (!context.mounted) return;
+  @override
+  State<DriveMovePage> createState() => _DriveMovePageState();
+}
+
+enum _Leaving { cancels, isBlocked, isUnconfirmed }
+
+class _DriveMovePageState extends State<DriveMovePage> {
+  _Leaving _leaving = _Leaving.cancels;
+  Timer? _busyTimer;
+
+  @override
+  void dispose() {
+    _busyTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onBusyChanged(bool isBusy) {
+    _busyTimer?.cancel();
+    if (isBusy) {
+      _busyTimer = Timer(
+        DriveMovePage.busyLimit,
+        () => setState(() => _leaving = _Leaving.isUnconfirmed),
+      );
+    }
+    setState(() => _leaving = isBusy ? _Leaving.isBlocked : _Leaving.cancels);
+  }
+
+  void _leave() => switch (_leaving) {
+    _Leaving.cancels => _close(const DriveOrganizeCancelled()),
+    _Leaving.isBlocked => null,
+    _Leaving.isUnconfirmed => _close(const DriveOrganizeUnknown()),
+  };
+
+  void _close(DriveOrganizeOutcome outcome) {
+    if (!mounted) return;
     final route = ModalRoute.of<DriveOrganizeOutcome>(context);
     if (route == null || !route.isActive) return;
     final navigator = Navigator.of(context);
@@ -44,27 +81,34 @@ class DriveMovePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    final intent = request.intent;
-    return Scaffold(
-      appBar: TwakeAppBar(
-        title: l10n.organizeInDrive,
-        context: context,
-        leading: CloseButton(
-          onPressed: () => _close(context, const DriveOrganizeCancelled()),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: DriveMoveView(
-          key: ValueKey(intent.intentId),
-          intent: WorkplaceIntent(
-            intentId: intent.intentId,
-            intentUrl: intent.intentUrl,
-            client: intent.client,
+    final intent = widget.request.intent;
+    return PopScope(
+      canPop: _leaving == _Leaving.cancels,
+      onPopInvokedWithResult: (didPop, _) => didPop ? null : _leave(),
+      child: Scaffold(
+        appBar: TwakeAppBar(
+          title: l10n.organizeInDrive,
+          context: context,
+          leading: IconButton(
+            icon: const CloseButtonIcon(),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            onPressed: _leaving == _Leaving.isBlocked ? null : _leave,
           ),
-          fileIds: request.fileIds,
-          confirmLabel: l10n.driveFolderConfirm,
-          onOutcome: (outcome) => _close(context, _outcomeOf(outcome)),
+        ),
+        body: SafeArea(
+          top: false,
+          child: DriveMoveView(
+            key: ValueKey(intent.intentId),
+            intent: WorkplaceIntent(
+              intentId: intent.intentId,
+              intentUrl: intent.intentUrl,
+              client: intent.client,
+            ),
+            fileIds: widget.request.fileIds,
+            confirmLabel: l10n.driveFolderConfirm,
+            onBusyChanged: _onBusyChanged,
+            onOutcome: (outcome) => _close(_outcomeOf(outcome)),
+          ),
         ),
       ),
     );

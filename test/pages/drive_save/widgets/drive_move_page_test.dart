@@ -84,6 +84,10 @@ void main() {
 
   final picker = find.byType(DriveMovePage, skipOffstage: false);
   final toast = find.byType(TwakeToast);
+  final closeButton = find.ancestor(
+    of: find.byType(CloseButtonIcon),
+    matching: find.byType(IconButton),
+  );
 
   DriveIntent moveIntent(int number) => driveIntent(
     'move-$number',
@@ -236,6 +240,95 @@ void main() {
     });
   }
 
+  testWidgets('the picker cannot be closed while Drive is busy', (
+    tester,
+  ) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross');
+    await settle(tester);
+
+    await tester.tap(closeButton);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(picker, findsOneWidget);
+    expect(page.closed, isFalse);
+
+    page.say('showCross');
+    await settle(tester);
+    await tester.tap(closeButton);
+    await expectSilentlyClosed(tester);
+  });
+
+  testWidgets('the back gesture closes the picker once Drive is not busy any '
+      'more', (tester) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross')
+      ..say('showCross');
+    await settle(tester);
+
+    await tester.binding.handlePopRoute();
+    await expectSilentlyClosed(tester);
+  });
+
+  for (final (name, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ('the close button', (tester) => tester.tap(closeButton)),
+    ('the back gesture', (tester) async => tester.binding.handlePopRoute()),
+  ]) {
+    testWidgets('$name leaves a picker that is busy for too long, and the move '
+        'is told as unconfirmed', (tester) async {
+      final page = await openPicker(tester);
+      page
+        ..say('ready')
+        ..say('hideCross');
+      await tester.pump();
+      await tester.pump(DriveMovePage.busyLimit - const Duration(seconds: 1));
+      await leave(tester);
+      await settle(tester);
+      expect(picker, findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      await leave(tester);
+      await settle(tester);
+      expect(picker, findsNothing);
+      expect(organizeState(), const DriveOrganizeState.unconfirmed(count: 1));
+      expect(toast, findsOneWidget);
+      await tester.pump(_popupLimit);
+    });
+  }
+
+  testWidgets('a picker that was busy for too long closes as a cancel once '
+      'Drive is done', (tester) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross');
+    await tester.pump();
+    await tester.pump(DriveMovePage.busyLimit);
+    page.say('showCross');
+    await settle(tester);
+
+    await tester.tap(closeButton);
+    await expectSilentlyClosed(tester);
+  });
+
+  testWidgets('a move that ends while Drive is busy still closes the picker', (
+    tester,
+  ) async {
+    final page = await openPicker(tester);
+    page
+      ..say('ready')
+      ..say('hideCross');
+    await tester.pump();
+    await expectMoved(tester, page, (
+      '/Work/Photos/photo (2).png',
+      'photo (2).png moved to Photos',
+    ));
+  });
+
   testWidgets('a long file name is shortened so the folder stays readable', (
     tester,
   ) async {
@@ -344,17 +437,14 @@ void main() {
 
     final header = find.byType(TwakeAppBar);
     expect(tester.widget<TwakeAppBar>(header).title, 'Organize');
-    expect(
-      find.descendant(of: header, matching: find.byType(CloseButton)),
-      findsOneWidget,
-    );
+    expect(find.descendant(of: header, matching: closeButton), findsOneWidget);
   });
 
   testWidgets('the close button closes the picker without a message', (
     tester,
   ) async {
     await openPicker(tester);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(closeButton);
     await expectSilentlyClosed(tester);
   });
 
@@ -373,7 +463,7 @@ void main() {
     final lateOutcome = tester
         .widget<DriveMoveView>(find.byType(DriveMoveView))
         .onOutcome;
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(closeButton);
     await expectSilentlyClosed(tester);
 
     lateOutcome(const DriveMoveUnknown());
@@ -387,7 +477,7 @@ void main() {
     tester,
   ) async {
     final page = await openPicker(tester);
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(closeButton);
     await tester.pump(const Duration(milliseconds: 50));
     page.say('cancel');
     await expectSilentlyClosed(tester);
@@ -474,7 +564,7 @@ void main() {
     await tester.pump();
     expect(again, isNot(same(first)));
     expect(again.scripts.single, contains('"fileIds":["file-1","file-2"]'));
-    await tester.tap(find.byType(CloseButton));
+    await tester.tap(closeButton);
     await expectSilentlyClosed(tester);
   });
 
@@ -496,7 +586,7 @@ void main() {
       next.say('ready');
       await tester.pump();
       expect(next.scripts.single, contains('"fileIds":["file-2"]'));
-      await tester.tap(find.byType(CloseButton));
+      await tester.tap(closeButton);
       await expectSilentlyClosed(tester);
     }
 
@@ -747,7 +837,7 @@ void main() {
       'an account switch ${elapsed.inMilliseconds} ms into the close is safe',
       (tester) async {
         await openPicker(tester);
-        tester.widget<CloseButton>(find.byType(CloseButton)).onPressed!();
+        tester.widget<IconButton>(closeButton).onPressed!();
         if (elapsed > Duration.zero) await tester.pump(elapsed);
         drive.switchAccount();
         await expectSilentlyClosed(tester);
