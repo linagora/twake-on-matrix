@@ -1,4 +1,5 @@
 import 'package:scroll_to_index/scroll_to_index.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/chat_view_body_style.dart';
 import 'package:twake_chat/pages/chat/events/message/message.dart';
 import 'package:twake_chat/pages/chat/events/message/message_selected_widget.dart';
@@ -9,6 +10,7 @@ import 'package:twake_chat/pages/chat/optional_gesture_detector.dart';
 import 'package:twake_chat/pages/chat/optional_padding.dart';
 import 'package:twake_chat/utils/extension/event_status_custom_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
 
@@ -57,24 +59,30 @@ class MessageContainer extends StatelessWidget {
         child: SwipeableMessage(
           event: event,
           onSwipe: onSwipe,
-          child: OptionalGestureDetector(
-            onLongPress: () => onSelect!(event),
-            onTap: () => onSelect!(event),
+          child: _SelectableSemantics(
+            event: event,
+            selected: selected,
             isEnabled: selectMode && event.status.isAvailable,
-            child: OptionalPadding(
-              padding: EdgeInsetsDirectional.only(
-                end:
-                    event.isOwnMessage ||
-                        Message.responsiveUtils.isDesktop(context)
-                    ? 8.0
-                    : 16.0,
-              ),
-              isEnabled: !selected,
-              child: MessageSelectedWidget(
-                event: event,
-                selected: selected,
-                selectMode: selectMode,
-                child: row,
+            onSelect: () => onSelect!(event),
+            child: OptionalGestureDetector(
+              onLongPress: () => onSelect!(event),
+              onTap: () => onSelect!(event),
+              isEnabled: selectMode && event.status.isAvailable,
+              child: OptionalPadding(
+                padding: EdgeInsetsDirectional.only(
+                  end:
+                      event.isOwnMessage ||
+                          Message.responsiveUtils.isDesktop(context)
+                      ? 8.0
+                      : 16.0,
+                ),
+                isEnabled: !selected,
+                child: MessageSelectedWidget(
+                  event: event,
+                  selected: selected,
+                  selectMode: selectMode,
+                  child: row,
+                ),
               ),
             ),
           ),
@@ -142,6 +150,68 @@ class _MessageBackground extends StatelessWidget {
       builder: (context, highlightedEventId, _) => highlightedEventId == eventId
           ? ColoredBox(color: MessageStyle.jumpHighlightTint(context))
           : const SizedBox.shrink(),
+    );
+  }
+}
+
+class _SelectableSemantics extends StatelessWidget {
+  final Event event;
+  final bool selected;
+  final bool isEnabled;
+  final VoidCallback onSelect;
+  final Widget child;
+
+  const _SelectableSemantics({
+    required this.event,
+    required this.selected,
+    required this.isEnabled,
+    required this.onSelect,
+    required this.child,
+  });
+
+  String? _sentenceNaming(MatrixLocalizations i18n, String sender) {
+    if (event.redacted) return null;
+    return switch (event.type) {
+      EventTypes.Sticker => i18n.sentASticker(sender),
+      PollEventContent.startType => i18n.startedAPoll(sender),
+      EventTypes.Message => switch (event.messageType) {
+        MessageTypes.Image => i18n.sentAPicture(sender),
+        MessageTypes.File => i18n.sentAFile(sender),
+        MessageTypes.Video => i18n.sentAVideo(sender),
+        MessageTypes.Location => i18n.sharedTheLocation(sender),
+        MessageTypes.Sticker => i18n.sentASticker(sender),
+        MessageTypes.Audio
+            when event.content.tryGetMap('org.matrix.msc3245.voice') == null =>
+          i18n.sentAnAudio(sender),
+        _ => null,
+      },
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isEnabled) return child;
+    final l10n = L10n.of(context);
+    final i18n = l10n == null
+        ? const MatrixDefaultLocalizations()
+        : MatrixLocals(l10n);
+    final sender =
+        (event.room
+                    .getState(EventTypes.RoomMember, event.senderId)
+                    ?.asUser(event.room) ??
+                User(event.senderId, room: event.room))
+            .calcDisplayname(i18n: i18n);
+    final label =
+        _sentenceNaming(i18n, sender) ??
+        '$sender: ${event.calcLocalizedBodyFallback(i18n, hideReply: true, hideEdit: true, plaintextBody: true)}';
+    return Semantics(
+      container: true,
+      excludeSemantics: true,
+      checked: selected,
+      label: label,
+      onTap: onSelect,
+      child: child,
     );
   }
 }

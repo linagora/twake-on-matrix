@@ -1444,3 +1444,10 @@ that choice:
 - When the presence of a contact cannot be read, for example because the server
   hides it, the header of the direct chat shows no second line. It said
   "Offline" before, which the app did not know.
+
+## D71. Sent is one tick, read is two (proposed by Clément, 2026-12-22; follows Twake Space Chat)
+
+On a message of the user, in the chat and in the chat list, sent shows one
+tick and read shows two, so the two differ by shape and not by colour alone.
+Sent showed two ticks before. Source: Twake Space Chat,
+`src/ds/ReadTicks/ReadTicks.tsx`.

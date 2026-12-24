@@ -2289,6 +2289,26 @@
   "muteThisChat": "Mute this chat",
   "unmuteThisChat": "Unmute this chat",
   "read": "Read",
+  "messageSending": "Sending",
+  "@messageSending": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "messageSent": "Sent",
+  "@messageSent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "messageRead": "Read",
+  "@messageRead": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "messageFailedToSend": "Failed to send",
+  "@messageFailedToSend": {
+    "type": "text",
+    "placeholders": {}
+  },
   "unread": "Unread",
   "unmute": "Unmute",
   "privacyAndSecurity": "Privacy & Security",

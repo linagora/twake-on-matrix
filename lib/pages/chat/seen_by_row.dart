@@ -1,3 +1,4 @@
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/events/message_time_style.dart';
 import 'package:flutter/material.dart';
 import 'package:matrix/matrix.dart';
@@ -22,7 +23,12 @@ class SeenByRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme colorScheme = Theme.of(context).colorScheme;
-    return getEventIcon(colorScheme, getSeenByUsers, eventStatus: eventStatus);
+    return getEventIcon(
+      context,
+      colorScheme,
+      getSeenByUsers,
+      eventStatus: eventStatus,
+    );
   }
 
   MessageStatus getMessageStatus(
@@ -41,6 +47,7 @@ class SeenByRow extends StatelessWidget {
   }
 
   Widget getEventIcon(
+    BuildContext context,
     ColorScheme colorScheme,
     List<User> seenByUsers, {
     EventStatus? eventStatus,
@@ -48,18 +55,28 @@ class SeenByRow extends StatelessWidget {
     final Color secondaryColor = timelineOverlayMessage
         ? Colors.white
         : colorScheme.onSurfaceVariant;
-    final (IconData icon, Color color) = switch (getMessageStatus(
+    final l10n = L10n.of(context)!;
+    final (IconData icon, Color color, String label) = switch (getMessageStatus(
       seenByUsers,
       eventStatus: eventStatus,
     )) {
-      MessageStatus.sending => (Icons.schedule, secondaryColor),
-      MessageStatus.sent => (Icons.done_all, secondaryColor),
+      MessageStatus.sending => (
+        Icons.schedule,
+        secondaryColor,
+        l10n.messageSending,
+      ),
+      MessageStatus.sent => (Icons.done, secondaryColor, l10n.messageSent),
       MessageStatus.hasBeenSeen => (
         Icons.done_all,
         timelineOverlayMessage ? Colors.white : colorScheme.primary,
+        l10n.messageRead,
       ),
-      MessageStatus.error => (Icons.error, colorScheme.error),
+      MessageStatus.error => (
+        Icons.error,
+        colorScheme.error,
+        l10n.messageFailedToSend,
+      ),
     };
-    return Icon(icon, color: color, size: size);
+    return Icon(icon, color: color, size: size, semanticLabel: label);
   }
 }
