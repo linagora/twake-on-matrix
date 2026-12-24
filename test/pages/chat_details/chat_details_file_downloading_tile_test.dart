@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_row/chat_details_file_download_tile.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_row/chat_details_file_downloading_tile.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_page_view/files/chat_details_files_row/chat_details_file_row_body.dart';
 import 'package:twake_chat/presentation/model/chat/downloading_state_presentation_model.dart';
@@ -52,6 +54,38 @@ void main() {
       tester.getSize(find.byType(ChatDetailsDownloadingFileTile)).height,
       greaterThan(56),
     );
+  });
+
+  testWidgets('a file to download lays out in the list of the Files tab', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: L10n.localizationsDelegates,
+        supportedLocales: L10n.supportedLocales,
+        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              ChatDetailsDownloadFileTile(
+                onTap: () {},
+                trailingIcon: Icons.download_outlined,
+                iconColor: Colors.black,
+                filename: 'quarterly-report.pdf',
+                mimeType: 'application/pdf',
+                fileType: 'pdf',
+                sizeString: '1 MB',
+                sentDate: DateTime(2026, 12, 4),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('quarterly-report.pdf'), findsOneWidget);
   });
 
   testWidgets('a file row body fits two lines at a text scale of 2.3', (
