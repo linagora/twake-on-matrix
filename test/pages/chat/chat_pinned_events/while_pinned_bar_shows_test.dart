@@ -84,6 +84,33 @@ void main() {
     expect(find.byKey(spaceKey), findsOneWidget);
   });
 
+  testWidgets('the bar stays while the pins load again', (tester) async {
+    await pumpRoomScreen(tester);
+    screen.pinnedEventsController.getPinnedMessageAction(
+      roomId: pinsRoomId,
+      client: fixture.client,
+      eventId: pinsRoomMessageId,
+    );
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    fixture.room.eventLoadTime = const Duration(seconds: 1);
+    screen.pinnedEventsController.getPinnedMessageAction(
+      roomId: pinsRoomId,
+      client: fixture.client,
+      isInitial: true,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(pinnedText('a room message'), findsOneWidget);
+    expect(find.byKey(spaceKey), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(pinnedText('a room message'), findsOneWidget);
+  });
+
   testWidgets('unpinning the last pin hides the space with the bar', (
     tester,
   ) async {
