@@ -30,6 +30,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 const _me = '@alice:example.org';
 const _bob = '@bob:example.org';
@@ -146,6 +147,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          followFakeActiveUserId(),
           driveConfigProvider.overrideWithValue(
             const DriveConfig(ssoUrl: '', ssoClientId: ''),
           ),

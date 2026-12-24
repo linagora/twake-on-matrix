@@ -32,10 +32,10 @@ another folder.
   when it is absent, and keeps both files when the name is taken.
 - Organize with MOVE: `{ fileIds: [<id>], confirmLabel }`.
 - UPLOAD has no UI and runs in a headless WebView. MOVE runs in a visible one.
-- While MOVE is moving files, the SDK blocks its own close button and the tap
-  outside the sheet: Drive sends `hideCross` when it starts and `showCross` when
-  it ends. `twake_drive_picker` does not do this yet. Until it does, closing the
-  sheet at that moment can leave files moved with no result shown.
+- While Drive loads or moves files, the app blocks its close button and the back
+  gesture of the MOVE page: Drive sends `hideCross` when it starts and
+  `showCross` when it ends, and the SDK passes both on. When Drive stays busy for
+  30 s, both work again, and leaving the page then is "Unknown".
 - The app downloads and decrypts the attachment on the device. No URL is given
   to Drive.
 - The bytes reach the page as base64 chunks of 1 MB, each pushed with
@@ -50,10 +50,11 @@ another folder.
 
 ### Flow
 
-1. "Save to Drive" on a message with an attachment. Files are saved one at a
-   time, and an album adds all its images. A second press while a file waits or
-   is being saved does nothing. Once the result of a queue was told, saving the
-   same file again uploads it again, and Drive keeps both copies.
+1. "Save to Drive" on a message with an attachment. A sticker has no "Save to
+   Drive". Files are saved one at a time, and an album adds all its images. A
+   second press while a file waits or is being saved does nothing. Once
+   the result of a queue was told, saving the same file again uploads it again,
+   and Drive keeps both copies.
 2. Download and decrypt the attachment to a local file.
 3. Get the Drive session, create the UPLOAD intent, load it in the headless
    WebView.

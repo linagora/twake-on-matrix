@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/chat/events/audio_message/audio_player_style.da
 import 'package:twake_chat/pages/chat/events/audio_message/voice_autoplay_controller.dart';
 import 'package:twake_chat/pages/chat/events/message/message_style.dart';
 import 'package:twake_chat/pages/chat/seen_by_row.dart';
+import 'package:twake_chat/pages/drive_save/widgets/drive_save_progress.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/utils/exception/logged_out_during_download_exception.dart';
 import 'package:twake_chat/utils/localized_exception_extension.dart';
@@ -21,6 +22,7 @@ import 'package:twake_chat/widgets/file_widget/circular_loading_download_widget.
 import 'package:twake_chat/widgets/file_widget/message_file_tile_style.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_drive_attachment_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -369,7 +371,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        _playButtonBuilder(
+                        _playButton(
                           status: status,
                           audioPlayer: audioPlayer,
                           isCurrentAudio:
@@ -559,6 +561,19 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       ),
     );
   }
+
+  Widget _playButton({
+    required AudioPlayerStatus status,
+    required AudioPlayer? audioPlayer,
+    required bool isCurrentAudio,
+  }) => DriveSaveProgress.leading(
+    attachment: widget.event.driveAttachment,
+    child: _playButtonBuilder(
+      status: status,
+      audioPlayer: audioPlayer,
+      isCurrentAudio: isCurrentAudio,
+    ),
+  );
 
   Widget _playButtonBuilder({
     required AudioPlayerStatus status,

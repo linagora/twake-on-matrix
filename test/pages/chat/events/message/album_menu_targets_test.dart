@@ -39,6 +39,7 @@ void main() {
       MessageContextMenuAction.forward,
       MessageContextMenuAction.report,
       MessageContextMenuAction.saveToGallery,
+      MessageContextMenuAction.saveToDrive,
       MessageContextMenuAction.delete,
     ]) {
       expect(of(action), album, reason: action.name);

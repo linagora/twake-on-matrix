@@ -19,6 +19,7 @@ class AlbumMenuTargets {
     MessageContextMenuAction.forward: _Target.every,
     MessageContextMenuAction.report: _Target.every,
     MessageContextMenuAction.saveToGallery: _Target.every,
+    MessageContextMenuAction.saveToDrive: _Target.every,
     MessageContextMenuAction.delete: _Target.every,
   };
 

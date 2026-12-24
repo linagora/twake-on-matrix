@@ -10,6 +10,7 @@ import 'package:twake_chat/utils/custom_scroll_behaviour.dart';
 import 'package:twake_drive_picker/ui.dart' show DrivePickerLocalizations;
 import 'package:twake_chat/utils/navigator_built_observer.dart';
 import 'package:twake_chat/utils/network_connection_service.dart';
+import 'package:twake_chat/pages/drive_save/widgets/drive_save_notices.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/text_size/chosen_text_size.dart';
 import 'package:twake_chat/widgets/twake_app_lock.dart';
@@ -87,6 +88,11 @@ class TwakeAppState extends State<TwakeApp> {
     super.dispose();
   }
 
+  Widget _withNotices(Widget? child) => DriveSaveNotices(
+    navigatorKey: TwakeApp.routerKey,
+    child: ForceUpdateGate(child: NavigationButtonsSafeArea(child: child)),
+  );
+
   @override
   Widget build(BuildContext context) {
     return ThemeBuilder(
@@ -124,9 +130,7 @@ class TwakeAppState extends State<TwakeApp> {
             routerConfig: TwakeApp.router,
             onNavigationNotification: TwakeApp.router.onNavigationNotification,
             builder: (context, child) {
-              final app = ForceUpdateGate(
-                child: NavigationButtonsSafeArea(child: child),
-              );
+              final app = _withNotices(child);
               return ChosenTextSize(
                 child: Matrix(
                   child: MiniCallHost(
