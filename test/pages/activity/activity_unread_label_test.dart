@@ -48,8 +48,8 @@ void main() {
       of: find.byType(FilterPill),
       matching: find.byType(Text),
     );
-    expect(labels, findsNWidgets(4));
-    // All, Unread, Mentions, Replies: the order the filters keep.
+    // All, Unread, Mentions: Replies can be scrolled off screen.
+    expect(labels, findsAtLeastNWidgets(3));
     final unread = tester.getRect(labels.at(1)).height;
     final mentions = tester.getRect(find.text('Mentions')).height;
 

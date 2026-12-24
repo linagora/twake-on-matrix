@@ -1,27 +1,32 @@
 import 'package:flutter/material.dart';
 
 import 'package:collection/collection.dart';
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeBuilder extends StatefulWidget {
-  final Widget Function(
-    BuildContext context,
-    ThemeMode themeMode,
-    Color? primaryColor,
-  )
-  builder;
+  final Widget Function(BuildContext context, ThemeMode themeMode) builder;
 
   final String themeModeSettingsKey;
-  final String primaryColorSettingsKey;
+
+  final ThemeMode? initialThemeMode;
+
+  static const defaultThemeModeSettingsKey = 'theme_mode';
 
   const ThemeBuilder({
     required this.builder,
-    this.themeModeSettingsKey = 'theme_mode',
-    this.primaryColorSettingsKey = 'primary_color',
+    this.themeModeSettingsKey = defaultThemeModeSettingsKey,
+    this.initialThemeMode,
     super.key,
   });
+
+  static ThemeMode? storedThemeMode(
+    SharedPreferences preferences, [
+    String key = defaultThemeModeSettingsKey,
+  ]) {
+    final raw = preferences.getString(key);
+    return ThemeMode.values.singleWhereOrNull((value) => value.name == raw);
+  }
 
   @override
   State<ThemeBuilder> createState() => ThemeController();
@@ -29,29 +34,29 @@ class ThemeBuilder extends StatefulWidget {
 
 class ThemeController extends State<ThemeBuilder> {
   SharedPreferences? _sharedPreferences;
-  ThemeMode? _themeMode;
-  Color? _primaryColor;
+  late ThemeMode? _themeMode = widget.initialThemeMode;
 
   ThemeMode get themeMode => _themeMode ?? ThemeMode.system;
 
-  Color? get primaryColor => _primaryColor;
-
   static ThemeController of(BuildContext context) =>
       Provider.of<ThemeController>(context, listen: false);
+
+  static ThemeMode watchMode(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_ThemeModeScope>()
+          ?.themeMode ??
+      ThemeMode.system;
 
   void _loadData(_) async {
     final preferences = _sharedPreferences ??=
         await SharedPreferences.getInstance();
 
-    final rawThemeMode = preferences.getString(widget.themeModeSettingsKey);
-    final rawColor = preferences.getInt(widget.primaryColorSettingsKey);
+    final stored = ThemeBuilder.storedThemeMode(
+      preferences,
+      widget.themeModeSettingsKey,
+    );
 
-    setState(() {
-      _themeMode = ThemeMode.values.singleWhereOrNull(
-        (value) => value.name == rawThemeMode,
-      );
-      _primaryColor = rawColor == null ? null : Color(rawColor);
-    });
+    setState(() => _themeMode = stored ?? _themeMode);
   }
 
   Future<void> setThemeMode(ThemeMode newThemeMode) async {
@@ -60,22 +65,6 @@ class ThemeController extends State<ThemeBuilder> {
     await preferences.setString(widget.themeModeSettingsKey, newThemeMode.name);
     setState(() {
       _themeMode = newThemeMode;
-    });
-  }
-
-  Future<void> setPrimaryColor(Color? newPrimaryColor) async {
-    final preferences = _sharedPreferences ??=
-        await SharedPreferences.getInstance();
-    if (newPrimaryColor == null) {
-      await preferences.remove(widget.primaryColorSettingsKey);
-    } else {
-      await preferences.setInt(
-        widget.primaryColorSettingsKey,
-        newPrimaryColor.value,
-      );
-    }
-    setState(() {
-      _primaryColor = newPrimaryColor;
     });
   }
 
@@ -89,10 +78,20 @@ class ThemeController extends State<ThemeBuilder> {
   Widget build(BuildContext context) {
     return Provider(
       create: (_) => this,
-      child: DynamicColorBuilder(
-        builder: (light, _) =>
-            widget.builder(context, themeMode, primaryColor ?? light?.primary),
+      child: _ThemeModeScope(
+        themeMode: themeMode,
+        child: widget.builder(context, themeMode),
       ),
     );
   }
+}
+
+class _ThemeModeScope extends InheritedWidget {
+  const _ThemeModeScope({required this.themeMode, required super.child});
+
+  final ThemeMode themeMode;
+
+  @override
+  bool updateShouldNotify(_ThemeModeScope oldWidget) =>
+      themeMode != oldWidget.themeMode;
 }

@@ -14,7 +14,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:lottie/lottie.dart';
 import 'package:matrix/matrix.dart';
 
@@ -48,7 +47,7 @@ class TwakeDialog {
 
   static void showLoadingTwakeWelcomeDialog(BuildContext context) {
     showGeneralDialog(
-      barrierColor: LinagoraSysColors.material().onPrimary,
+      barrierColor: Theme.of(context).colorScheme.surfaceContainerLowest,
       useRootNavigator: false,
       transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -75,7 +74,9 @@ class TwakeDialog {
     ValueListenable<String?>? title,
   }) {
     final route = RawDialogRoute<void>(
-      barrierColor: LinagoraSysColors.material().onPrimary.withOpacity(0.75),
+      barrierColor: Theme.of(
+        context,
+      ).colorScheme.surfaceContainerLowest.withOpacity(0.75),
       barrierDismissible: false,
       transitionDuration: TwakeThemes.animationDuration,
       transitionBuilder: (context, animation, secondaryAnimation, child) {
@@ -271,6 +272,7 @@ Future<ConfirmResult> showConfirmAlertDialog({
         confirmBackgroundButtonColor: okLabelButtonColor,
         cancelBackgroundButtonColor: cancelLabelButtonColor,
         isArrangeActionButtonsVertical: isArrangeActionButtonsVertical,
+        isScrollContentEnabled: true,
         onConfirmButtonAction: () {
           Navigator.of(context).pop(ConfirmResult.ok);
           onClose?.call();

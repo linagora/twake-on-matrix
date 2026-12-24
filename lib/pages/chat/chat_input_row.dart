@@ -17,6 +17,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/int_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/domain/personalization/display_preferences.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
@@ -25,7 +26,6 @@ import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:social_media_recorder/audio_encoder_type.dart';
 import 'package:social_media_recorder/screen/social_media_recorder.dart';
@@ -35,10 +35,74 @@ import 'attachment_menu_button.dart';
 import 'input_bar/input_bar.dart';
 import 'input_bar/input_bar_style.dart';
 
-class ChatInputRow extends StatelessWidget {
+class ChatInputRow extends StatefulWidget {
   final ChatController controller;
 
   const ChatInputRow(this.controller, {super.key});
+
+  @override
+  State<ChatInputRow> createState() => _ChatInputRowState();
+}
+
+class _ChatInputRowState extends State<ChatInputRow> {
+  ChatController get controller => widget.controller;
+
+  final _micFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _micFocus.dispose();
+    super.dispose();
+  }
+
+  bool _tapRecording(AudioRecordState state) =>
+      state != AudioRecordState.initial &&
+      !controller.holdRecordingNotifier.value;
+
+  void _recordByTap() => controller.onTapRecorderWeb(context: context);
+
+  Widget _accessibleMic(Widget recorder) => Focus(
+    focusNode: _micFocus,
+    onKeyEvent: (_, event) {
+      if (event is! KeyDownEvent ||
+          (event.logicalKey != LogicalKeyboardKey.enter &&
+              event.logicalKey != LogicalKeyboardKey.space)) {
+        return KeyEventResult.ignored;
+      }
+      _recordByTap();
+      return KeyEventResult.handled;
+    },
+    child: ListenableBuilder(
+      listenable: _micFocus,
+      builder: (context, child) => DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          border: _micFocus.hasFocus
+              ? Border.all(
+                  color: Theme.of(context).colorScheme.primary,
+                  width: 2,
+                )
+              : null,
+        ),
+        child: child,
+      ),
+      child: ValueListenableBuilder(
+        valueListenable: controller.holdRecordingNotifier,
+        builder: (context, holding, child) => Semantics(
+          container: true,
+          button: holding ? null : true,
+          focusable: holding ? null : true,
+          label: holding ? null : L10n.of(context)!.recordVoiceMessage,
+          onTap: holding ? null : _recordByTap,
+          onFocus: holding ? null : _micFocus.requestFocus,
+          excludeSemantics: !holding,
+          child: child,
+        ),
+        child: recorder,
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -72,8 +136,7 @@ class ChatInputRow extends StatelessWidget {
                                 valueListenable:
                                     controller.audioRecordStateNotifier,
                                 builder: (context, audioState, _) {
-                                  if (PlatformInfos.isDesktop &&
-                                      audioState != AudioRecordState.initial) {
+                                  if (_tapRecording(audioState)) {
                                     return const SizedBox.shrink();
                                   }
 
@@ -130,8 +193,7 @@ class ChatInputRow extends StatelessWidget {
                               valueListenable:
                                   controller.audioRecordStateNotifier,
                               builder: (context, audioState, _) {
-                                if (PlatformInfos.isDesktop &&
-                                    audioState != AudioRecordState.initial) {
+                                if (_tapRecording(audioState)) {
                                   final counter = ConstrainedBox(
                                     constraints: const BoxConstraints(
                                       minHeight:
@@ -144,11 +206,13 @@ class ChatInputRow extends StatelessWidget {
                                       decoration: BoxDecoration(
                                         borderRadius: ChatInputRowStyle
                                             .chatInputRowBorderRadius,
-                                        color: LinagoraSysColors.material()
-                                            .onPrimary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.surfaceContainerLowest,
                                         border: Border.all(
-                                          color: LinagoraRefColors.material()
-                                              .tertiary,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.outlineVariant,
                                           width: 1,
                                         ),
                                       ),
@@ -197,148 +261,34 @@ class ChatInputRow extends StatelessWidget {
                       final bottomInset =
                           (view?.viewInsets.bottom ?? 0) /
                           (view?.devicePixelRatio ?? 0);
-                      return Offstage(
-                        offstage: text.isNotEmpty || reply != null,
-                        child: Padding(
-                          padding: _paddingAudioRow(
-                            context: context,
-                            isKeyboardVisible: isKeyboardVisible,
-                          ),
-                          child: SocialMediaRecorder(
-                            radius: BorderRadius.circular(24),
-                            pauseBottomPositioned:
-                                102 + (isKeyboardVisible ? bottomInset : 16),
-                            pauseRightPositioned: 16,
-                            resumeDecoration: BoxDecoration(
-                              color: LinagoraSysColors.material().surface,
-                            ),
-                            soundRecorderWhenLockedDecoration: BoxDecoration(
-                              borderRadius:
-                                  ChatInputRowStyle.chatInputRowBorderRadius,
-                              color: LinagoraSysColors.material().onPrimary,
-                              border: Border.all(
-                                color: LinagoraRefColors.material().tertiary,
-                                width: 1,
+                      return ValueListenableBuilder(
+                        valueListenable: controller.audioRecordStateNotifier,
+                        builder: (context, audioState, _) {
+                          final hidden =
+                              text.isNotEmpty ||
+                              reply != null ||
+                              _tapRecording(audioState);
+                          return Offstage(
+                            offstage: hidden,
+                            child: ExcludeFocus(
+                              excluding: hidden,
+                              child: Padding(
+                                padding: _paddingAudioRow(
+                                  context: context,
+                                  isKeyboardVisible: isKeyboardVisible,
+                                ),
+                                child: _accessibleMic(
+                                  _holdRecorder(
+                                    context,
+                                    pauseBottomPositioned:
+                                        102 +
+                                        (isKeyboardVisible ? bottomInset : 16),
+                                  ),
+                                ),
                               ),
                             ),
-                            decoration: BoxDecoration(
-                              borderRadius:
-                                  ChatInputRowStyle.chatInputRowBorderRadius,
-                              color: LinagoraSysColors.material().onPrimary,
-                              border: Border.all(
-                                color: LinagoraRefColors.material().tertiary,
-                                width: 1,
-                              ),
-                            ),
-                            microphoneRequestPermission:
-                                controller.onLongPressAudioRecordInMobile,
-                            startRecording: () {
-                              Logs().d('ChatInputRowMobile:: startRecording');
-                              controller.startRecording.call();
-                            },
-                            stopRecording: (_) {
-                              Logs().d('ChatInputRowMobile:: stopRecording');
-                              if (controller.audioRecordStateNotifier.value !=
-                                  AudioRecordState.recording) {
-                                return;
-                              }
-                              if (controller.sendController.text.isNotEmpty) {
-                                controller.sendController.clear();
-                              }
-                              controller.stopRecording.call();
-                            },
-                            deleteRecording: () {
-                              Logs().d('ChatInputRowMobile:: deleteRecording');
-                              if (controller.sendController.text.isNotEmpty) {
-                                controller.sendController.clear();
-                              }
-                              controller.stopRecording.call();
-                            },
-                            pauseRecording: () {
-                              Logs().d('ChatInputRowMobile:: pauseRecording');
-                              controller.pauseRecording.call();
-                            },
-                            sendRequestFunction: (soundFile, time, waveFrom) async {
-                              Logs().d(
-                                'ChatInputRowMobile:: sendRequestFunction $soundFile',
-                              );
-                              controller.stopRecording.call();
-
-                              try {
-                                final file = TwakeAudioFile(
-                                  name: soundFile.path,
-                                  duration: time.inMilliseconds,
-                                  bytes: await soundFile.readAsBytes(),
-                                );
-                                controller.sendVoiceMessageAction(
-                                  audioFile: file,
-                                  path: soundFile.path,
-                                  time: time,
-                                  waveform: waveFrom,
-                                );
-                              } catch (error, stackTrace) {
-                                Logs().e(
-                                  'ChatInputRowMobile:: sendRequestFunction:',
-                                  error,
-                                  stackTrace,
-                                );
-                              }
-                            },
-                            encode: AudioEncoderType.AAC,
-                            fullRecordPackageHeight:
-                                ChatInputRowStyle.chatInputRowHeight,
-                            initRecordPackageWidth:
-                                ChatInputRowStyle.recorderWidth,
-                            cancelTextBackGroundColor: Colors.transparent,
-                            cancelText: L10n.of(context)!.cancel,
-                            cancelTextStyle: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  color: LinagoraSysColors.material().primary,
-                                ),
-                            slideToCancelText: L10n.of(context)!.slideToCancel,
-                            slideToCancelTextStyle: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  color:
-                                      LinagoraRefColors.material().neutral[30],
-                                ),
-                            counterTextStyle: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(
-                                  color:
-                                      LinagoraRefColors.material().neutral[50],
-                                ),
-                            slideToCancelPadding: const EdgeInsets.only(
-                              right: 24,
-                            ),
-                            recordIcon: Icon(
-                              Icons.keyboard_voice_outlined,
-                              color: LinagoraSysColors.material().tertiary,
-                            ),
-                            soundRecorderWhenLockedWidth:
-                                MediaQuery.of(context).size.width - 16,
-                            counterPadding: const EdgeInsets.only(left: 16),
-                            micCounterWidget: Container(
-                              width: 12,
-                              height: 12,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: LinagoraSysColors.material().error,
-                              ),
-                            ),
-                            pauseSplashColor: LinagoraSysColors.material()
-                                .primary
-                                .withOpacity(0.5),
-                            pauseHighlightColor: LinagoraSysColors.material()
-                                .primary
-                                .withOpacity(0.2),
-                            pauseWidget: const AnimatedPauseButton(),
-                          ),
-                        ),
+                          );
+                        },
                       );
                     },
                   );
@@ -350,53 +300,178 @@ class ChatInputRow extends StatelessWidget {
     );
   }
 
+  Widget _holdRecorder(
+    BuildContext context, {
+    required double pauseBottomPositioned,
+  }) {
+    return SocialMediaRecorder(
+      radius: BorderRadius.circular(24),
+      pauseBottomPositioned: pauseBottomPositioned,
+      pauseRightPositioned: 16,
+      resumeDecoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+      ),
+      soundRecorderWhenLockedDecoration: BoxDecoration(
+        borderRadius: ChatInputRowStyle.chatInputRowBorderRadius,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          width: 1,
+        ),
+      ),
+      decoration: BoxDecoration(
+        borderRadius: ChatInputRowStyle.chatInputRowBorderRadius,
+        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+          width: 1,
+        ),
+      ),
+      microphoneRequestPermission: controller.onLongPressAudioRecordInMobile,
+      startRecording: () {
+        Logs().d('ChatInputRowMobile:: startRecording');
+        controller.startRecording.call();
+      },
+      stopRecording: (_) {
+        Logs().d('ChatInputRowMobile:: stopRecording');
+        if (controller.audioRecordStateNotifier.value !=
+            AudioRecordState.recording) {
+          return;
+        }
+        if (controller.sendController.text.isNotEmpty) {
+          controller.sendController.clear();
+        }
+        controller.stopRecording.call();
+      },
+      deleteRecording: () {
+        Logs().d('ChatInputRowMobile:: deleteRecording');
+        if (controller.sendController.text.isNotEmpty) {
+          controller.sendController.clear();
+        }
+        controller.stopRecording.call();
+      },
+      pauseRecording: () {
+        Logs().d('ChatInputRowMobile:: pauseRecording');
+        controller.pauseRecording.call();
+      },
+      sendRequestFunction: (soundFile, time, waveFrom) async {
+        Logs().d('ChatInputRowMobile:: sendRequestFunction $soundFile');
+        controller.stopRecording.call();
+
+        try {
+          final file = TwakeAudioFile(
+            name: soundFile.path,
+            duration: time.inMilliseconds,
+            bytes: await soundFile.readAsBytes(),
+          );
+          controller.sendVoiceMessageAction(
+            audioFile: file,
+            path: soundFile.path,
+            time: time,
+            waveform: waveFrom,
+          );
+        } catch (error, stackTrace) {
+          Logs().e(
+            'ChatInputRowMobile:: sendRequestFunction:',
+            error,
+            stackTrace,
+          );
+        }
+      },
+      encode: AudioEncoderType.AAC,
+      fullRecordPackageHeight: ChatInputRowStyle.chatInputRowHeight,
+      initRecordPackageWidth: ChatInputRowStyle.recorderWidth,
+      cancelTextBackGroundColor: Colors.transparent,
+      cancelText: L10n.of(context)!.cancel,
+      cancelTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.primary,
+      ),
+      slideToCancelText: L10n.of(context)!.slideToCancel,
+      slideToCancelTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurface,
+      ),
+      counterTextStyle: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      slideToCancelPadding: const EdgeInsets.only(right: 24),
+      recordIcon: Icon(
+        Icons.keyboard_voice_outlined,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      soundRecorderWhenLockedWidth: MediaQuery.of(context).size.width - 16,
+      counterPadding: const EdgeInsets.only(left: 16),
+      micCounterWidget: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: Theme.of(context).colorScheme.error,
+        ),
+      ),
+      pauseSplashColor: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+      pauseHighlightColor: Theme.of(
+        context,
+      ).colorScheme.primary.withOpacity(0.2),
+      pauseWidget: const AnimatedPauseButton(),
+    );
+  }
+
   Widget _counterAudioWeb({required BuildContext context}) {
     return ValueListenableBuilder(
       valueListenable: controller.recordDurationWebNotifier,
       builder: (context, duration, _) {
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            const SizedBox(width: 8),
-            AnimatedOpacity(
-              duration: const Duration(seconds: 1),
-              opacity: (duration % 60).isEven ? 1 : 0,
-              child: Container(
-                width: 12,
-                height: 12,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: LinagoraSysColors.material().error,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Row(
+        return Semantics(
+          container: true,
+          label: L10n.of(context)!.recordingDuration(
+            '${(duration ~/ 60).formatNumberAudioDuration()}:'
+            '${(duration % 60).formatNumberAudioDuration()}',
+          ),
+          child: ExcludeSemantics(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.start,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  (duration ~/ 60).formatNumberAudioDuration(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
+                const SizedBox(width: 8),
+                AnimatedOpacity(
+                  duration: const Duration(seconds: 1),
+                  opacity: (duration % 60).isEven ? 1 : 0,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
-                Text(
-                  " : ",
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
-                  ),
-                ),
-                Text(
-                  (duration % 60).formatNumberAudioDuration(),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: LinagoraRefColors.material().neutral[50],
-                  ),
+                const SizedBox(width: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Text(
+                      (duration ~/ 60).formatNumberAudioDuration(),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      " : ",
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      (duration % 60).formatNumberAudioDuration(),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -475,6 +550,7 @@ class ChatInputRow extends StatelessWidget {
       audioRecordStateNotifier: controller.audioRecordStateNotifier,
       onDeleteRecorderWeb: controller.discardRecordWeb,
       onFinishRecorderWeb: controller.sendVoiceMessageWeb,
+      holdRecordingNotifier: controller.holdRecordingNotifier,
     ),
   );
 
@@ -514,7 +590,7 @@ class ChatInputRow extends StatelessWidget {
             PlatformInfos.isMobile && ref.watch(driveConfigProvider).isEnabled
             ? AttachmentMenuButton(
                 allowsPoll: !controller.isThread,
-                iconColor: LinagoraSysColors.material().tertiary,
+                iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
                 onSelected: (action) =>
                     controller.onAttachmentMenuSelected(context, action),
               )
@@ -550,8 +626,8 @@ class ChatInputRow extends StatelessWidget {
         hintMaxLines: 1,
         hintStyle: InputBarStyle.getTypeAheadTextStyle(context).copyWith(
           color: controller.responsive.isMobile(context)
-              ? LinagoraRefColors.material().tertiary[50]
-              : LinagoraRefColors.material().tertiary[30],
+              ? Theme.of(context).colorScheme.onSurfaceVariant
+              : Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
       onChanged: controller.onInputBarChanged,

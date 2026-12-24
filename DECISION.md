@@ -1423,3 +1423,24 @@ the Mac was asleep or offline.
 It posts as a Matrix account made for this room alone, never a person's: its
 token and the Anthropic key are secrets of the `prod` environment, which only
 tags reach. The rest of D50 stands.
+
+## D67. The own presence follows the chosen status (proposed 2026-12-22; changes D63)
+
+D63 set the presence to `unavailable` when the account is muted and to
+`online` otherwise. The user can now choose a status, so the presence follows
+that choice:
+
+- Available is sent as `online`, Away and On holiday as `unavailable`, Offline
+  as `offline`.
+- A muted account (Do not disturb) is always sent as `unavailable`, whatever
+  the chosen status. When another client turns Do not disturb off, a status
+  still set to Do not disturb counts as Available.
+- Each `/sync` asks for the same presence
+  ([`set_presence`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv3sync)),
+  unless the app asks for `offline`.
+- The chosen status is stored on the device, per account, because the presence
+  has no field for it. It stays there after a logout, so a new login of the
+  same account keeps it. It is one of five values and holds no personal data.
+- When the presence of a contact cannot be read, for example because the server
+  hides it, the header of the direct chat shows no second line. It said
+  "Offline" before, which the app did not know.

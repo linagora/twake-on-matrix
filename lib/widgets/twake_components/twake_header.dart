@@ -6,7 +6,6 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header_style.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class TwakeHeader extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onClearSelection;
@@ -42,7 +41,6 @@ class TwakeHeader extends StatelessWidget implements PreferredSizeWidget {
       builder: (context, selectMode, _) {
         return selectMode == SelectMode.normal
             ? TwakeAppBar(
-                backgroundColor: LinagoraSysColors.material().onPrimary,
                 title: L10n.of(context)!.chats,
                 context: context,
                 connectionStatusHeaderWidget: connectionStatusHeaderWidget,
@@ -51,7 +49,6 @@ class TwakeHeader extends StatelessWidget implements PreferredSizeWidget {
                 capsuleActions: capsuleActions,
               )
             : AppBar(
-                backgroundColor: LinagoraSysColors.material().onPrimary,
                 toolbarHeight: TwakeHeaderStyle.toolbarHeight,
                 automaticallyImplyLeading: false,
                 leadingWidth: TwakeHeaderStyle.leadingWidth,

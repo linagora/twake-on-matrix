@@ -7,13 +7,17 @@ import 'package:twake_chat/utils/search/search_engine.dart';
 import 'package:twake_chat/utils/search/search_options.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 extension UserExtension on User {
   static const double fixedDialogWidth = 448;
 
-  static const EdgeInsets closeButtonPadding = EdgeInsets.all(16);
+  static const EdgeInsets closeButtonPadding = EdgeInsets.fromLTRB(
+    16,
+    16,
+    16,
+    0,
+  );
 
   DefaultPowerLevelMember get getDefaultPowerLevelMember {
     return DefaultPowerLevelMember.getDefaultPowerLevelByUsersDefault(
@@ -56,37 +60,34 @@ extension UserExtension on User {
       context: context,
       builder: (dialogContext) => AlertDialog(
         contentPadding: const EdgeInsets.all(0),
-        backgroundColor: LinagoraRefColors.material().primary[100],
         surfaceTintColor: Colors.transparent,
         content: SizedBox(
           width: fixedDialogWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                children: [
-                  Align(
-                    alignment: Alignment.topRight,
-                    child: Padding(
-                      padding: closeButtonPadding,
-                      child: IconButton(
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
+              Align(
+                alignment: Alignment.topRight,
+                child: Padding(
+                  padding: closeButtonPadding,
+                  child: IconButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    icon: const Icon(Icons.close),
                   ),
-                  ProfileInfoBody(
-                    user: this,
-                    onNewChatOpen: () {
-                      Navigator.of(dialogContext).pop();
-                    },
-                    onTransferOwnershipSuccess: () {
-                      Navigator.of(dialogContext).pop();
-                      onTransferOwnershipSuccess?.call();
-                    },
-                    onUpdatedMembers: onUpdatedMembers,
-                  ),
-                ],
+                ),
+              ),
+              Flexible(
+                child: ProfileInfoBody(
+                  user: this,
+                  onNewChatOpen: () {
+                    Navigator.of(dialogContext).pop();
+                  },
+                  onTransferOwnershipSuccess: () {
+                    Navigator.of(dialogContext).pop();
+                    onTransferOwnershipSuccess?.call();
+                  },
+                  onUpdatedMembers: onUpdatedMembers,
+                ),
               ),
             ],
           ),

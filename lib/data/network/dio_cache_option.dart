@@ -1,5 +1,5 @@
 import 'package:dio_cache_interceptor/dio_cache_interceptor.dart';
-import 'package:dio_cache_interceptor_hive_store/dio_cache_interceptor_hive_store.dart';
+import 'package:twake_chat/data/network/recovering_hive_cache_store.dart';
 import 'package:twake_chat/data/network/status_error_code.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:matrix/matrix.dart';
@@ -8,7 +8,7 @@ class DioCacheOption {
   static const String _hiveBoxName = "twake_dio_cache_hive_store";
   static const Duration _maxStale = Duration(days: 3);
 
-  late HiveCacheStore _hiveCacheStore;
+  late RecoveringHiveCacheStore _hiveCacheStore;
 
   DioCacheOption._privateConstructor();
 
@@ -22,7 +22,7 @@ class DioCacheOption {
 
   Future<void> setUpDioHiveCache() async {
     Logs().d('DioCacheOption::_setUpDioHiveCache() Start setup DioHiveCache');
-    _hiveCacheStore = HiveCacheStore(null, hiveBoxName: _hiveBoxName);
+    _hiveCacheStore = RecoveringHiveCacheStore(hiveBoxName: _hiveBoxName);
     Logs().d('DioCacheOption::_setUpDioHiveCache() DioHiveCache Ready');
   }
 

@@ -6,13 +6,15 @@ class ChatBackground extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox.expand(
+    return SizedBox.expand(
       child: Stack(
         children: [
           Positioned.fill(
-            child: ColoredBox(color: ChatViewBodyStyle.backgroundColor),
+            child: ColoredBox(
+              color: ChatViewBodyStyle.backgroundColorOf(context),
+            ),
           ),
-          Positioned.fill(child: _BackgroundImage()),
+          const Positioned.fill(child: _BackgroundImage()),
         ],
       ),
     );
@@ -27,10 +29,8 @@ class _BackgroundImage extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         image: DecorationImage(
-          image: AssetImage(ChatViewBodyStyle.imageBackground),
-          repeat: ImageRepeat.repeat,
-          opacity: 0.1,
-          alignment: Alignment.topLeft,
+          image: AssetImage(ChatViewBodyStyle.imageBackground(context)),
+          fit: BoxFit.cover,
         ),
       ),
     );

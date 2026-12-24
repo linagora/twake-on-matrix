@@ -140,6 +140,10 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
           .toLowerCase()
           .replaceAll(' ', '-');
       final homeserver = homeserverController.text.toHomeserverUri();
+      if (homeserver.host.isEmpty) {
+        setState(() => state = HomeserverState.wrongServerName);
+        return;
+      }
       final allHomeserverLoggedIn = ClientManager.loggedIn(
         await ClientManager.getClients(),
       ).map((client) => client.homeserver.toString()).toList();

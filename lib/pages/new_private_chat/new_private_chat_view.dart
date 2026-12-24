@@ -8,7 +8,6 @@ import 'package:twake_chat/widgets/app_bars/searchable_app_bar_style.dart';
 import 'package:twake_chat/widgets/contacts_warning_banner/contacts_warning_banner_view.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class NewPrivateChatView extends StatelessWidget {
   final NewPrivateChatScreenState controller;
@@ -18,7 +17,6 @@ class NewPrivateChatView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: PreferredSize(
         preferredSize: SearchableAppBarStyle.preferredSize(context),
         child: SearchableAppBar(

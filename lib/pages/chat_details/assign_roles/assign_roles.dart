@@ -25,7 +25,6 @@ import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/mixins/twake_context_menu_mixin.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
@@ -85,7 +84,7 @@ class AssignRolesController extends State<AssignRoles>
     }
     showDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.2),
+      barrierColor: Theme.of(context).colorScheme.scrim.withOpacity(0.2),
       builder: (dialogContext) => ScaffoldMessenger(
         child: AlertDialog(
           shape: const RoundedRectangleBorder(
@@ -207,7 +206,7 @@ class AssignRolesController extends State<AssignRoles>
           label: L10n.of(context)!.downgrade,
           icon: Icon(
             Icons.admin_panel_settings_outlined,
-            color: LinagoraSysColors.material().onPrimary,
+            color: Theme.of(context).colorScheme.onPrimary,
           ),
           onPressed: (_) => handleClickOnContextMenuItem(
             userPermissionLevels: {
@@ -218,18 +217,18 @@ class AssignRolesController extends State<AssignRoles>
             onHandledResult: selectedUsersMapChangeNotifier.unselectAllUsers,
           ),
           foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          backgroundColor: const Color(0xFF8F9498),
+          backgroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       if (widget.room.canBanMemberInRoom(user))
         ChatCustomSlidableAction(
           label: L10n.of(context)!.remove,
           icon: Icon(
             Icons.person_remove_outlined,
-            color: LinagoraSysColors.material().onPrimary,
+            color: Theme.of(context).colorScheme.onError,
           ),
           onPressed: (_) => _handleOnTapRemoveUser(user: user),
-          foregroundColor: Theme.of(context).colorScheme.onPrimary,
-          backgroundColor: LinagoraSysColors.material().error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+          backgroundColor: Theme.of(context).colorScheme.error,
         ),
     ];
   }

@@ -36,18 +36,21 @@ mixin AudioMixin {
   /// chat closes, so that the 30-minute auto-stop does not lose it.
   String? _recordedPath;
 
-  /// True once the 30-minute limit stopped the recorder: the UI keeps Send and
-  /// Delete, and the duration stays at the limit.
-  bool _autoStopped = false;
+  bool _stoppedBeforeSend = false;
+
+  bool _isStartingByTap = false;
+
+  int _holdRecordings = 0;
 
   final ValueNotifier<AudioRecordState> audioRecordStateNotifier =
       ValueNotifier<AudioRecordState>(AudioRecordState.initial);
 
-  /// Tears down Chat-scoped **recording** only (not Matrix playback).
-  ///
-  /// Safe if the recorder was never used. Always dispose both
-  /// notifiers. Do not couple this to [MatrixState.audioPlayer], which may
-  /// keep playing after the chat is closed on mobile.
+  final ValueNotifier<bool> holdRecordingNotifier = ValueNotifier<bool>(false);
+
+  bool get isRecordingTooShort =>
+      audioRecordStateNotifier.value == AudioRecordState.recording &&
+      recordDurationWebNotifier.value < 1;
+
   void disposeAudioMixin() {
     _timerWeb?.cancel();
     _timerWeb = null;
@@ -60,11 +63,12 @@ mixin AudioMixin {
     final path = _recordedPath;
     _audioRecorder = null;
     _recordedPath = null;
-    _autoStopped = false;
+    _stoppedBeforeSend = false;
     _stopAndDeleteOnDispose(recorder, path);
     _amplitudeTimelineWeb.clear();
 
     audioRecordStateNotifier.dispose();
+    holdRecordingNotifier.dispose();
     recordDurationWebNotifier.dispose();
   }
 
@@ -93,20 +97,22 @@ mixin AudioMixin {
   }
 
   void startRecording() {
+    _holdRecordings++;
+    holdRecordingNotifier.value = true;
     audioRecordStateNotifier.value = AudioRecordState.recording;
   }
 
   void stopRecording() {
+    if (!holdRecordingNotifier.value) return;
     audioRecordStateNotifier.value = AudioRecordState.initial;
+    holdRecordingNotifier.value = false;
   }
 
   void pauseRecording() {
     audioRecordStateNotifier.value = AudioRecordState.paused;
   }
 
-  void deleteRecording() {
-    audioRecordStateNotifier.value = AudioRecordState.initial;
-  }
+  void deleteRecording() => stopRecording();
 
   /// Creates the desktop mic recorder for this Chat/DraftChat on first use, so
   /// that opening a chat does not start the recorder plugin. Playback uses
@@ -133,83 +139,123 @@ mixin AudioMixin {
   void _updateRecordStateWeb(RecordState recordState) {
     switch (recordState) {
       case RecordState.pause:
-        _timerWeb?.cancel();
+        _stopBeforeSend();
         break;
       case RecordState.record:
         _startTimerWeb();
-        startRecording();
+        audioRecordStateNotifier.value = AudioRecordState.recording;
         break;
       case RecordState.stop:
-        if (_autoStopped) {
-          _timerWeb?.cancel();
-          break;
-        }
-        stopRecording();
         _timerWeb?.cancel();
-        recordDurationWebNotifier.value = 0;
+        if (!_stoppedBeforeSend) _resetTapRecording();
         break;
     }
+  }
+
+  void _stopBeforeSend() {
+    _stoppedBeforeSend = true;
+    _timerWeb?.cancel();
+    _audioRecorder?.stop();
+  }
+
+  void _resetTapRecording() {
+    _timerWeb?.cancel();
+    _stoppedBeforeSend = false;
+    recordDurationWebNotifier.value = 0;
+    if (holdRecordingNotifier.value) return;
+    audioRecordStateNotifier.value = AudioRecordState.initial;
   }
 
   void _startTimerWeb() {
     _timerWeb?.cancel();
 
-    _timerWeb = Timer.periodic(const Duration(seconds: 1), (Timer t) {
+    _timerWeb = Timer.periodic(const Duration(seconds: 1), (_) {
       recordDurationWebNotifier.value++;
 
       // Auto-stop recording when reaching max duration (30 minutes)
       if (recordDurationWebNotifier.value >= maxRecordDurationInSeconds) {
-        _autoStopped = true;
-        t.cancel();
-        _audioRecorder?.stop();
+        _stopBeforeSend();
       }
     });
   }
 
+  Future<bool> ensureMicrophonePermission(
+    BuildContext context,
+    AudioRecorder recorder,
+  ) async {
+    if (await recorder.hasPermission()) return true;
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(L10n.of(context)!.microphonePermissionDeniedOnWeb),
+        ),
+      );
+    }
+    return false;
+  }
+
   Future<void> onTapRecorderWeb({required BuildContext context}) async {
-    if (!PlatformInfos.isDesktop) return;
+    if (_isStartingByTap ||
+        audioRecordStateNotifier.value != AudioRecordState.initial) {
+      return;
+    }
+    _isStartingByTap = true;
     final recorder = _ensureAudioRecorder();
+    final holdRecordings = _holdRecordings;
+    bool cannotStart() =>
+        _audioRecorder != recorder ||
+        !context.mounted ||
+        _holdRecordings != holdRecordings;
     try {
-      if (await recorder.hasPermission()) {
-        const encoder = AudioEncoder.wav;
+      if (!await ensureMicrophonePermission(context, recorder)) return;
+      if (cannotStart()) return;
+      final encoder = PlatformInfos.isMobile
+          ? AudioEncoder.aacLc
+          : AudioEncoder.wav;
 
-        if (!await _isEncoderSupported(encoder)) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(L10n.of(context)!.audioEncoderNotSupportedMessage),
-            ),
-          );
-          return;
-        }
-
-        const config = RecordConfig(encoder: encoder, numChannels: 1);
-        _autoStopped = false;
-
-        // Record to a temporary file, read back by [createMatrixAudioFileFromPath]
-        final directory = await getTemporaryDirectory();
-        final path =
-            '${directory.path}/voice_message_${DateTime.now().millisecondsSinceEpoch}.wav';
-        _recordedPath = path;
-        await recordFile(recorder, config, path);
-
-        recordDurationWebNotifier.value = 0;
-
-        _startTimerWeb();
-      } else {
+      final isSupported = await _isEncoderSupported(encoder);
+      if (cannotStart()) return;
+      if (!isSupported) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(L10n.of(context)!.microphonePermissionDeniedOnWeb),
+            content: Text(L10n.of(context)!.audioEncoderNotSupportedMessage),
           ),
         );
         return;
       }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(L10n.of(context)!.audioEncoderNotSupportedMessage),
-        ),
-      );
-      return;
+
+      final config = RecordConfig(encoder: encoder, numChannels: 1);
+      final directory = await getTemporaryDirectory();
+      if (cannotStart()) return;
+      final extension = encoder == AudioEncoder.wav ? 'wav' : 'm4a';
+      final path =
+          '${directory.path}/voice_message_${DateTime.now().millisecondsSinceEpoch}.$extension';
+      _recordedPath = path;
+      _stoppedBeforeSend = false;
+      _amplitudeTimelineWeb.clear();
+      await recordFile(recorder, config, path);
+      if (_audioRecorder != recorder) return;
+      if (cannotStart()) {
+        await discardRecordWeb();
+        return;
+      }
+      if (_stoppedBeforeSend) return;
+
+      recordDurationWebNotifier.value = 0;
+
+      _startTimerWeb();
+    } catch (e, stackTrace) {
+      if (_audioRecorder != recorder) return;
+      Logs().e('AudioMixin::onTapRecorderWeb: Failed to start', e, stackTrace);
+      _resetTapRecording();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(L10n.of(context)!.recordingCouldNotStart)),
+        );
+      }
+      await discardRecordWeb();
+    } finally {
+      _isStartingByTap = false;
     }
   }
 
@@ -248,13 +294,12 @@ mixin AudioMixin {
       final value = await recorder.isRecording();
 
       if (value == true) {
-        return await recorder.stop() ?? _recordedPath;
+        final path = await recorder.stop() ?? _recordedPath;
+        if (_audioRecorder == recorder) _resetTapRecording();
+        return path;
       }
-      if (_autoStopped) {
-        // Stopped by the 30-minute limit: the file is still waiting.
-        _autoStopped = false;
-        stopRecording();
-        recordDurationWebNotifier.value = 0;
+      if (_stoppedBeforeSend) {
+        _resetTapRecording();
         return _recordedPath;
       }
     } catch (e) {
@@ -265,7 +310,7 @@ mixin AudioMixin {
 
   /// Stops the recorder and drops the recorded file.
   Future<void> discardRecordWeb() async {
-    final path = await stopRecordWeb();
+    final path = await stopRecordWeb() ?? _recordedPath;
     _recordedPath = null;
     await _deleteQuietly(path);
   }
@@ -278,10 +323,11 @@ mixin AudioMixin {
     final file = File(path);
     try {
       final formatDate = DateFormat("yyyy-MM-dd-HHmmss").format(DateTime.now());
+      final isWav = path.endsWith('.wav');
       return TwakeAudioFile(
-        name: 'voice_message_$formatDate.wav',
+        name: 'voice_message_$formatDate.${isWav ? 'wav' : 'm4a'}',
         bytes: await file.readAsBytes(),
-        mimeType: 'audio/wav',
+        mimeType: isWav ? 'audio/wav' : null,
         duration: duration.inMilliseconds,
       );
     } catch (e, stackTrace) {

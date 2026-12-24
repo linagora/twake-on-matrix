@@ -41,7 +41,7 @@ class _NotificationReminderBannerState
       notificationReminderControllerProvider.notifier,
     );
     final l10n = L10n.of(context)!;
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final textStyle = LinagoraTextStyle.material();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),

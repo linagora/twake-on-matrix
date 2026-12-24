@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
 class SettingsChatView extends ConsumerWidget {
@@ -21,7 +20,6 @@ class SettingsChatView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final responsive = ResponsiveUtils();
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.chat,
         context: context,

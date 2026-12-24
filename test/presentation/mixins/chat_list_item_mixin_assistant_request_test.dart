@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mockito/annotations.dart';
@@ -55,44 +54,13 @@ void main() {
     });
   });
 
-  group('notificationColor', () {
-    Future<({Color? color, Color primary})> colorOf(
-      WidgetTester tester, {
-      int waitingAssistantRequests = 0,
-    }) async {
-      Color? color;
-      late Color primary;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              primary = Theme.of(context).colorScheme.primary;
-              color = item.notificationColor(
-                context: context,
-                room: room,
-                waitingAssistantRequests: waitingAssistantRequests,
-              );
-              return const SizedBox();
-            },
-          ),
-        ),
-      );
-      return (color: color, primary: primary);
-    }
-
-    testWidgets('a waiting request colours the row in the primary colour', (
-      tester,
-    ) async {
-      final (:color, :primary) = await colorOf(
-        tester,
-        waitingAssistantRequests: 1,
-      );
-
-      expect(color, primary);
+  group('showsUnreadBadge', () {
+    test('a waiting request shows the badge on a read room', () {
+      expect(item.showsUnreadBadge(room, waitingAssistantRequests: 1), isTrue);
     });
 
-    testWidgets('a quiet room stays transparent', (tester) async {
-      expect((await colorOf(tester)).color, Colors.transparent);
+    test('a quiet room shows no badge', () {
+      expect(item.showsUnreadBadge(room), isFalse);
     });
   });
 }

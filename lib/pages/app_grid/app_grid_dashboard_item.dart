@@ -1,10 +1,10 @@
 import 'package:twake_chat/domain/model/app_grid/linagora_app.dart';
 import 'package:twake_chat/domain/model/extensions/linagora_app_extensions.dart';
 import 'package:twake_chat/pages/app_grid/app_grid_dashboard_item_style.dart';
-import 'package:twake_chat/pages/app_grid/app_grid_dashboard_view_style.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/widgets/link_browser_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -35,7 +35,7 @@ class AppGridDashboardItem extends StatelessWidget {
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
           onEnter: (_) =>
-              hoverColor.value = AppGridDashboardViewStyle.hoverColor,
+              hoverColor.value = TwakeUiColors.of(context).action.hover,
           onExit: (_) => hoverColor.value = Colors.transparent,
           child: ValueListenableBuilder<Color>(
             valueListenable: hoverColor,

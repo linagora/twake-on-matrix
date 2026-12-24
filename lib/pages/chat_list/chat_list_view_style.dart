@@ -1,4 +1,3 @@
-import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_style.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_style.dart';
@@ -24,11 +23,13 @@ class ChatListViewStyle {
   }) {
     final double audioPlayer = hasAudioEvent == true ? _audioPlayerHeight : 0;
     if (!isSingleColumn) {
-      return Size.fromHeight(120 + RoomListFilterStyle.height + audioPlayer);
+      return Size.fromHeight(
+        120 + FilterPillsStyle.heightOf(context) + audioPlayer,
+      );
     }
     return Size.fromHeight(
       TwakeAppBarStyle.phoneToolbarHeight +
-          FilterPillsStyle.height +
+          FilterPillsStyle.heightOf(context) +
           audioPlayer,
     );
   }
@@ -45,22 +46,34 @@ class ChatListViewStyle {
 
   static const double slidableIconSize = 24.0;
 
-  static Color? pinSlidableColor(bool isFavourite) {
+  static ({Color background, Color foreground}) pinSlidableColors(
+    BuildContext context,
+    bool isFavourite,
+  ) {
+    final tw = TwakeUiColors.of(context);
     return isFavourite
-        ? LinagoraRefColors.material().tertiary[40]
-        : Colors.tealAccent[700];
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.success.main, foreground: tw.success.contrastText);
   }
 
-  static Color? readSlidableColor(bool isUnread) {
+  static ({Color background, Color foreground}) readSlidableColors(
+    BuildContext context,
+    bool isUnread,
+  ) {
+    final tw = TwakeUiColors.of(context);
     return isUnread
-        ? LinagoraRefColors.material().tertiary[40]
-        : Colors.deepPurpleAccent[200];
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.info.main, foreground: tw.info.contrastText);
   }
 
-  static Color? muteSlidableColor(bool isMuted) {
+  static ({Color background, Color foreground}) muteSlidableColors(
+    BuildContext context,
+    bool isMuted,
+  ) {
+    final tw = TwakeUiColors.of(context);
     return isMuted
-        ? LinagoraRefColors.material().primary[50]
-        : LinagoraRefColors.material().primary[40];
+        ? (background: tw.secondary.main, foreground: tw.secondary.contrastText)
+        : (background: tw.primary.main, foreground: tw.primary.contrastText);
   }
 
   static double dividerHeight = 1.0;

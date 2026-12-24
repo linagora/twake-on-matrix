@@ -5,7 +5,6 @@ import 'package:twake_chat/widgets/twake_components/twake_navigation_icon/twake_
 import 'package:twake_chat/widgets/unread_rooms_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:matrix/matrix.dart';
 
@@ -38,7 +37,7 @@ enum AdaptiveDestinationEnum {
         return NavigationDestination(
           key: NavigationKeys.contactsDestination.key,
           icon: TwakeNavigationIcon(
-            color: LinagoraSysColors.material().onBackground,
+            color: Theme.of(context).colorScheme.onSurface,
             icon: Icons.supervised_user_circle_outlined,
           ),
           label: L10n.of(context)!.contacts,
@@ -51,7 +50,7 @@ enum AdaptiveDestinationEnum {
         return NavigationDestination(
           key: NavigationKeys.roomsDestination.key,
           icon: UnreadRoomsBadge(
-            color: LinagoraSysColors.material().onBackground,
+            color: Theme.of(context).colorScheme.onSurface,
             filter: (room) => room.isNotSpaceAndStoryRoom(),
           ),
           selectedIcon: UnreadRoomsBadge(
@@ -64,7 +63,7 @@ enum AdaptiveDestinationEnum {
         return NavigationDestination(
           key: NavigationKeys.activityDestination.key,
           icon: ActivityNavigationIcon(
-            color: LinagoraSysColors.material().onBackground,
+            color: Theme.of(context).colorScheme.onSurface,
           ),
           selectedIcon: const ActivityNavigationIcon(isSelected: true),
           label: L10n.of(context)!.activity,
@@ -73,7 +72,7 @@ enum AdaptiveDestinationEnum {
         return NavigationDestination(
           key: NavigationKeys.settingsDestination.key,
           icon: TwakeNavigationIcon(
-            color: LinagoraSysColors.material().onBackground,
+            color: Theme.of(context).colorScheme.onSurface,
             icon: Icons.settings_outlined,
           ),
           selectedIcon: const TwakeNavigationIcon(

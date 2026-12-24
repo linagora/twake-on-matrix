@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart' show Client;
+import 'package:twake_chat/data/presence/repositories/own_status_repository_impl.provider.dart';
 import 'package:twake_chat/data/repository/call/call_repository.provider.dart';
 import 'package:twake_chat/domain/exception/call/call_exception.dart';
 import 'package:twake_chat/domain/model/call/call_models.dart';
@@ -12,9 +14,12 @@ import 'package:twake_chat/pages/call/call_state.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_controller.dart';
 import 'package:twake_chat/pages/call/incoming/incoming_call_state.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/providers/do_not_disturb_provider.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 
 import '../../../domain/call/fake_call_repository.dart';
+import '../../../domain/presence/fake_own_status_repository.dart';
 import '../call_controller_test.dart' show summaryWithFoci;
 
 CallRing _ring(String eventId, {String roomId = '!dm'}) => CallRing(
@@ -40,6 +45,24 @@ final _activeClientProvider = NotifierProvider<_ActiveClient, Client?>(
   _ActiveClient.new,
 );
 
+class _ActiveUser extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void set(String? userId) => state = userId;
+}
+
+final _activeUserProvider = NotifierProvider<_ActiveUser, String?>(
+  _ActiveUser.new,
+);
+
+class _RuleRepository extends FakeOwnStatusRepository {
+  final rule = StreamController<bool>.broadcast();
+
+  @override
+  Stream<bool> watchDoNotDisturb() => rule.stream;
+}
+
 void main() {
   late FakeCallRepository repository;
   late ProviderContainer container;
@@ -48,6 +71,11 @@ void main() {
       container.read(incomingCallControllerProvider.notifier);
 
   IncomingCallState state() => container.read(incomingCallControllerProvider);
+
+  List<Override> callOverrides() => [
+    callRepositoryProvider.overrideWithValue(repository),
+    activeMatrixClientProvider.overrideWithValue(null),
+  ];
 
   Future<void> ring(List<CallRing> rings) async {
     repository.rings.add(rings);
@@ -58,10 +86,7 @@ void main() {
     repository = FakeCallRepository();
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [
-        callRepositoryProvider.overrideWithValue(repository),
-        activeMatrixClientProvider.overrideWithValue(null),
-      ],
+      overrides: callOverrides(),
     );
     container
         .read(loginHomeserverSummaryProvider.notifier)
@@ -71,6 +96,167 @@ void main() {
           ]),
         );
     container.listen(incomingCallControllerProvider, (_, _) {});
+  });
+
+  group('doNotDisturb', () {
+    Future<ProviderContainer> listenWith(Stream<bool> Function() rule) async {
+      final muted = ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          ...callOverrides(),
+          activeDoNotDisturbProvider.overrideWith((ref) => rule()),
+        ],
+      );
+      muted.listen(incomingCallControllerProvider, (_, _) {});
+      await pumpEventQueue();
+      return muted;
+    }
+
+    Future<ProviderContainer> ringWith(
+      List<CallRing> rings, {
+      required bool isOn,
+    }) async {
+      final muted = await listenWith(() => Stream.value(isOn));
+      await ring(rings);
+      return muted;
+    }
+
+    Future<(ProviderContainer, StreamController<bool>)> watchRule() async {
+      final rule = StreamController<bool>.broadcast();
+      return (await listenWith(() => rule.stream), rule);
+    }
+
+    test(
+      'a call waits while the rule is unknown and rings once it is off',
+      () async {
+        final (muted, rule) = await watchRule();
+        await ring([_ring('r1')]);
+
+        expect(
+          muted.read(incomingCallControllerProvider),
+          const IncomingCallState.quiet(),
+        );
+
+        rule.add(false);
+        await pumpEventQueue();
+
+        expect(
+          muted.read(incomingCallControllerProvider),
+          isA<IncomingCallRinging>(),
+        );
+      },
+    );
+
+    test('a call rings when the rule cannot be read', () async {
+      final (muted, rule) = await watchRule();
+      rule.addError(Exception('push rules unreadable'));
+      await ring([_ring('r1')]);
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        isA<IncomingCallRinging>(),
+      );
+    });
+
+    test('turning it on while a call rings silences it', () async {
+      final (muted, rule) = await watchRule();
+      rule.add(false);
+      await ring([_ring('r1')]);
+
+      rule.add(true);
+      await pumpEventQueue();
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        const IncomingCallState.quiet(),
+      );
+    });
+
+    test('turning it off lets a silenced call ring', () async {
+      final (muted, rule) = await watchRule();
+      rule.add(true);
+      await ring([_ring('r1')]);
+
+      rule.add(false);
+      await pumpEventQueue();
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        isA<IncomingCallRinging>(),
+      );
+    });
+
+    test(
+      'a switch to another account waits for the rule of that account',
+      () async {
+        const alice = '@alice:hs.test';
+        const bob = '@bob:hs.test';
+        final aliceStatus = _RuleRepository();
+        final bobStatus = _RuleRepository();
+        final users = ProviderContainer.test(
+          retry: (_, _) => null,
+          overrides: [
+            callRepositoryProvider.overrideWithValue(repository),
+            activeMatrixClientProvider.overrideWithValue(null),
+            activeUserIdProvider.overrideWith(
+              (ref) => ref.watch(_activeUserProvider),
+            ),
+            ownStatusRepositoryProvider(alice).overrideWithValue(aliceStatus),
+            ownStatusRepositoryProvider(bob).overrideWithValue(bobStatus),
+          ],
+        );
+        users.listen(incomingCallControllerProvider, (_, _) {});
+        users.read(_activeUserProvider.notifier).set(alice);
+        await pumpEventQueue();
+        aliceStatus.rule.add(false);
+        await pumpEventQueue();
+
+        users.read(_activeUserProvider.notifier).set(bob);
+        await ring([_ring('r1')]);
+
+        expect(
+          users.read(incomingCallControllerProvider),
+          const IncomingCallState.quiet(),
+        );
+
+        bobStatus.rule.add(true);
+        await pumpEventQueue();
+
+        expect(
+          users.read(incomingCallControllerProvider),
+          const IncomingCallState.quiet(),
+        );
+      },
+    );
+
+    test('nothing rings while it is on', () async {
+      final muted = await ringWith([_ring('r1')], isOn: true);
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        const IncomingCallState.quiet(),
+      );
+    });
+
+    test('a call rings while it is off', () async {
+      final muted = await ringWith([_ring('r1')], isOn: false);
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        isA<IncomingCallRinging>(),
+      );
+    });
+
+    test('taking one ring while it is on does not ring the next', () async {
+      final muted = await ringWith([_ring('r1'), _ring('r2')], isOn: true);
+
+      muted.read(incomingCallControllerProvider.notifier).take(_ring('r1'));
+
+      expect(
+        muted.read(incomingCallControllerProvider),
+        const IncomingCallState.quiet(),
+      );
+    });
   });
 
   group('accountChange', () {

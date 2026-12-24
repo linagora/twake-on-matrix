@@ -84,8 +84,10 @@ class InviteStoryPageState extends ConsumerState<InviteStoryPage> {
           ListTile(
             title: Text(L10n.of(context)!.whoCanSeeMyStoriesDesc),
             leading: CircleAvatar(
-              backgroundColor: Theme.of(context).secondaryHeaderColor,
-              foregroundColor: Theme.of(context).colorScheme.secondary,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
+              foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
               child: const Icon(Icons.lock),
             ),
           ),

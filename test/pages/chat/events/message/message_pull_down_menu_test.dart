@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/pages/chat/events/message/message_pull_down_menu.dart';
 
 void main() {
@@ -24,10 +23,7 @@ void main() {
           isDestructive: isDestructive,
         ).textStyle?.color;
 
-    expect(colourOf(isDestructive: true), LinagoraSysColors.material().error);
-    expect(
-      colourOf(isDestructive: false),
-      LinagoraRefColors.material().neutral[30],
-    );
+    expect(colourOf(isDestructive: true), ThemeData().colorScheme.error);
+    expect(colourOf(isDestructive: false), ThemeData().colorScheme.onSurface);
   });
 }

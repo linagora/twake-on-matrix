@@ -13,6 +13,8 @@ import 'package:twake_chat/pages/chat/thread/thread_summary_card.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_summary.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 
+import '../../../utils/app_theme.dart';
+
 /// Need (Clément, 2026-11-25, same design as the web, twake-space-chat
 /// DECISION.md D800, src/ds/ThreadCard/ThreadCard.tsx): the thread of a root
 /// message is ONE row at the very foot of its bubble, a 1 px line above it:
@@ -30,16 +32,7 @@ void main() {
   group('the row in the bubble', _rowTests);
 }
 
-final _primary = LinagoraSysColors.material().primary;
-
-/// The colours [MessageBubble] of linagora_design_flutter paints: own
-/// messages on the light blue, received ones on white.
-final _ownBubble = LinagoraRefColors.material().primary[95]!;
-final _receivedBubble = LinagoraSysColors.material().onPrimary;
-
-final _theme = ThemeData(
-  colorScheme: ColorScheme.fromSeed(seedColor: _primary, primary: _primary),
-);
+final _primary = TwakeUiColors.light.primary.main;
 
 const _ana = ThreadReplier(userId: '@ana:example.org', displayName: 'Ana');
 const _ben = ThreadReplier(userId: '@ben:example.org', displayName: 'Ben');
@@ -57,15 +50,17 @@ class _RowSpec {
   bool onOwnBubble = false;
   VoidCallback onTap = () {};
   Locale locale = const Locale('en');
+  Brightness brightness = Brightness.light;
   double maxWidth = 400;
   TextDirection direction = TextDirection.ltr;
 }
 
-Future<void> _pumpRow(WidgetTester tester, [_RowSpec? spec]) {
+Future<void> _pumpRow(WidgetTester tester, [_RowSpec? spec]) async {
   final row = spec ?? _RowSpec();
-  return tester.pumpWidget(
+  final theme = await appThemeOf(tester, row.brightness);
+  await tester.pumpWidget(
     MaterialApp(
-      theme: _theme,
+      theme: theme,
       locale: row.locale,
       localizationsDelegates: const [
         L10n.delegate,
@@ -437,36 +432,50 @@ void _faceTests() {
     }
   });
 
-  testWidgets('rings each face with 2 px of the colour of a received bubble', (
-    tester,
-  ) async {
-    await _pumpRow(tester, _RowSpec()..repliers = const [_ana, _ben]);
+  for (final brightness in Brightness.values) {
+    testWidgets('rings each face with 2 px of the received bubble colour, '
+        '${brightness.name}', (tester) async {
+      await _pumpRow(
+        tester,
+        _RowSpec()
+          ..brightness = brightness
+          ..repliers = const [_ana, _ben],
+      );
 
-    for (final element in _inRow(find.byType(Avatar)).evaluate()) {
-      final face = find.byElementPredicate((e) => e == element);
-      final ring = _ringAround(face, _receivedBubble);
-      expect(ring, findsWidgets, reason: 'no ring of the bubble colour');
-      expect(tester.getSize(ring.first), const Size(24, 24));
-    }
-  });
+      final tokens = brightness == Brightness.dark
+          ? TwakeUiColors.dark
+          : TwakeUiColors.light;
+      for (final element in _inRow(find.byType(Avatar)).evaluate()) {
+        final face = find.byElementPredicate((e) => e == element);
+        final ring = _ringAround(face, tokens.background.paper);
+        expect(ring, findsWidgets, reason: 'no ring of the bubble colour');
+        expect(tester.getSize(ring.first), const Size(24, 24));
+      }
+    });
 
-  testWidgets('rings each face with the colour of an own bubble', (
-    tester,
-  ) async {
-    await _pumpRow(
-      tester,
-      _RowSpec()
-        ..onOwnBubble = true
-        ..repliers = const [_ana, _ben],
+    testWidgets(
+      'rings each face with the own bubble colour, ${brightness.name}',
+      (tester) async {
+        await _pumpRow(
+          tester,
+          _RowSpec()
+            ..brightness = brightness
+            ..onOwnBubble = true
+            ..repliers = const [_ana, _ben],
+        );
+
+        final own = Theme.of(
+          tester.element(find.byType(ThreadSummaryCard)),
+        ).colorScheme.secondaryContainer;
+        for (final element in _inRow(find.byType(Avatar)).evaluate()) {
+          final face = find.byElementPredicate((e) => e == element);
+          final ring = _ringAround(face, own);
+          expect(ring, findsWidgets, reason: 'no ring of the bubble colour');
+          expect(tester.getSize(ring.first), const Size(24, 24));
+        }
+      },
     );
-
-    for (final element in _inRow(find.byType(Avatar)).evaluate()) {
-      final face = find.byElementPredicate((e) => e == element);
-      final ring = _ringAround(face, _ownBubble);
-      expect(ring, findsWidgets, reason: 'no ring of the bubble colour');
-      expect(tester.getSize(ring.first), const Size(24, 24));
-    }
-  });
+  }
 
   testWidgets('right to left, the most recent replier is on the right', (
     tester,

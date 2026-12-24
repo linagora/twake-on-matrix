@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_folders/settings_folders_style.dart';
 
 /// A colour to pick, or none when [color] is null.
@@ -19,7 +18,7 @@ class FolderColorSwatch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = LinagoraSysColors.material();
+    final colors = Theme.of(context).colorScheme;
     final color = this.color;
     return Semantics(
       selected: isSelected,
@@ -53,12 +52,14 @@ class FolderColorSwatch extends StatelessWidget {
                   (null, _) => Icon(
                     Icons.format_color_reset_outlined,
                     size: SettingsFoldersStyle.swatchIconSize,
-                    color: isSelected ? colors.primary : colors.tertiary,
+                    color: isSelected
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
                   ),
-                  (_, true) => Icon(
+                  (_, true) => const Icon(
                     Icons.check,
                     size: SettingsFoldersStyle.swatchIconSize,
-                    color: colors.onPrimary,
+                    color: Colors.white,
                   ),
                   _ => null,
                 },

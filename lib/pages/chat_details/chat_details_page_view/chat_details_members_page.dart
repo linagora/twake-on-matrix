@@ -37,7 +37,6 @@ class ChatDetailsMembersPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final sysColors = LinagoraSysColors.material();
     final textTheme = Theme.of(context).textTheme;
     return ValueListenableBuilder(
       valueListenable: displayMembersNotifier,
@@ -55,7 +54,9 @@ class ChatDetailsMembersPage extends StatelessWidget {
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _AddMembersHeaderDelegate(
-                  backgroundColor: sysColors.onPrimary,
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.surfaceContainerLowest,
                   child: InkWell(
                     onTap: onAddMembers,
                     child: Container(
@@ -64,9 +65,7 @@ class ChatDetailsMembersPage extends StatelessWidget {
                       decoration: BoxDecoration(
                         border: Border(
                           bottom: BorderSide(
-                            color: sysColors.surfaceTint.withValues(
-                              alpha: 0.16,
-                            ),
+                            color: Theme.of(context).colorScheme.outlineVariant,
                           ),
                         ),
                       ),
@@ -76,7 +75,7 @@ class ChatDetailsMembersPage extends StatelessWidget {
                             padding: const EdgeInsets.all(12),
                             child: Icon(
                               Icons.person_add_outlined,
-                              color: sysColors.primary,
+                              color: Theme.of(context).colorScheme.primary,
                               size: 24,
                             ),
                           ),
@@ -87,7 +86,7 @@ class ChatDetailsMembersPage extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: textTheme.labelLarge?.copyWith(
-                                color: sysColors.primary,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                           ),
@@ -130,7 +129,10 @@ class ChatDetailsMembersPage extends StatelessWidget {
                       backgroundColor: Theme.of(
                         context,
                       ).scaffoldBackgroundColor,
-                      child: const Icon(Icons.refresh, color: Colors.grey),
+                      child: Icon(
+                        Icons.refresh,
+                        color: TwakeUiColors.of(context).text.disabled,
+                      ),
                     ),
                     onTap: requestMoreMembersAction,
                   );

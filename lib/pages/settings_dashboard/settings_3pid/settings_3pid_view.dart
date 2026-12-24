@@ -20,7 +20,6 @@ class Settings3PidView extends ConsumerWidget {
     final client = ref.watch(matrixClientProvider);
     controller.request ??= client.getAccount3PIDs();
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.passwordRecovery,
         actions: [
@@ -62,8 +61,8 @@ class Settings3PidView extends ConsumerWidget {
                           context,
                         ).scaffoldBackgroundColor,
                         foregroundColor: identifier.isEmpty
-                            ? Colors.orange
-                            : Colors.grey,
+                            ? TwakeUiColors.of(context).warning.main
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
                         child: Icon(
                           identifier.isEmpty
                               ? Icons.warning_outlined
@@ -87,14 +86,16 @@ class Settings3PidView extends ConsumerWidget {
                             backgroundColor: Theme.of(
                               context,
                             ).scaffoldBackgroundColor,
-                            foregroundColor: Colors.grey,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
                             child: Icon(identifier[i].iconData),
                           ),
                           title: Text(identifier[i].address),
                           trailing: IconButton(
                             tooltip: L10n.of(context)!.delete,
                             icon: const Icon(Icons.delete_forever_outlined),
-                            color: Colors.red,
+                            color: Theme.of(context).colorScheme.error,
                             onPressed: () =>
                                 controller.delete3Pid(identifier[i]),
                           ),

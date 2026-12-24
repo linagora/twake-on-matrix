@@ -3,56 +3,176 @@ import 'dart:math';
 
 import 'package:async/async.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/presence/datasources/own_status_datasource.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
+import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
+import 'package:twake_chat/data/presence/extensions/loggable_exception_extension.dart';
+import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
+import 'package:twake_chat/domain/presence/entities/own_status.dart';
+import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
 import 'package:twake_chat/domain/presence/sources/do_not_disturb_publish_source.dart';
-import 'package:twake_chat/domain/presence/sources/status_message_publish_source.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/utils/offline_failure.dart';
 
 enum _PublishedField { on, off, unsupported, unknown }
 
 class MatrixOwnPresenceSource
-    implements DoNotDisturbPublishSource, StatusMessagePublishSource {
-  MatrixOwnPresenceSource(this._client, this._random);
+    implements DoNotDisturbPublishSource, OwnStatusDatasource {
+  MatrixOwnPresenceSource(this._client, this._random, this._presets);
 
   static const _field = DoNotDisturbReader.field;
   static const _firstRetry = Duration(seconds: 2);
   static const _maxAttempts = 3;
   static const _maxServerDelay = Duration(seconds: 30);
   static const _requestTimeout = Duration(seconds: 35);
+  static const _syncsUntilOneAskedAfterTheWrite = 2;
   static final _queues = Expando<Future<void>>();
+  static final _statusWrites = Expando<_StatusWrite>();
 
   final Client _client;
   final Random _random;
+  final StatusPresetStore _presets;
   var _owesPresence = false;
+  _WrittenRule? _writtenRule;
+  final _writtenRuleChanges = StreamController<void>.broadcast();
 
   @override
   Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
     Stream.fromFuture(_client.accountDataLoading ?? Future.value()),
-    _client.onAccountData.stream.where(
-      (event) => event.type == EventTypes.PushRules,
-    ),
+    _pushRuleChanges(),
   ]);
+
+  Stream<void> _pushRuleChanges() => _client.onAccountData.stream.where(
+    (event) => event.type == EventTypes.PushRules,
+  );
 
   @override
   Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);
 
   @override
-  Future<void> publishStatusMessage(String statusMessage) =>
-      _serialize(() async {
-        await _client.accountDataLoading;
-        final userId = _client.userID;
-        if (userId == null || !_client.isLogged()) return;
+  bool get isDoNotDisturbOn {
+    final written = _writtenRule;
+    return written != null && written.userId == _client.userID
+        ? written.isOn
+        : _client.allPushNotificationsMuted;
+  }
+
+  void _keepUntilLaterSync(_WrittenRule written) {
+    _setWrittenRule(written);
+    _client.onSync.stream
+        .where((sync) => sync.nextBatch.isNotEmpty)
+        .take(_syncsUntilOneAskedAfterTheWrite)
+        .listen(null, onDone: () => _dropWrittenRule(written));
+  }
+
+  void _dropWrittenRule(_WrittenRule written) {
+    if (!identical(_writtenRule, written)) return;
+    _setWrittenRule(null);
+  }
+
+  void _setWrittenRule(_WrittenRule? written) {
+    _writtenRule = written;
+    _writtenRuleChanges.add(null);
+  }
+
+  @override
+  Stream<bool> watchDoNotDisturb() => StreamGroup.merge([
+    Stream.fromFuture(
+      (_client.accountDataLoading ?? Future.value()).timeout(_requestTimeout),
+    ),
+    _pushRuleChanges(),
+    _writtenRuleChanges.stream,
+  ]).map((_) => isDoNotDisturbOn).distinct();
+
+  @override
+  Stream<void> watchOwnStatusChanges() => StreamGroup.merge([
+    watchDoNotDisturbRule().skip(1),
+    _writtenRuleChanges.stream,
+    _client.onPresenceChanged.stream.where(
+      (presence) => presence.userid == _client.userID,
+    ),
+  ]);
+
+  @override
+  Future<String?> readStatusMessage() async {
+    final userId = _client.userID;
+    if (userId == null) {
+      throw const OwnStatusReadException(NoActiveClientException());
+    }
+    try {
+      await _client.accountDataLoading?.timeout(_requestTimeout);
+      final presence = await _client
+          .getPresence(userId)
+          .timeout(_requestTimeout);
+      final message = presence.statusMsg;
+      return message == null || message.trim().isEmpty ? null : message;
+    } on MatrixException catch (e) {
+      if (e.error == MatrixError.M_NOT_FOUND) return null;
+      Logs().w('Failed to read the own status', e);
+      throw OwnStatusReadException(e);
+    } on Exception catch (e) {
+      Logs().w('Failed to read the own status', e.withoutReplyText);
+      throw OwnStatusReadException(e);
+    }
+  }
+
+  @override
+  Future<void> setDoNotDisturb(bool isOn) => _serialize(() async {
+    final userId = _client.userID;
+    try {
+      await _client.setMuteAllPushNotifications(isOn).timeout(_requestTimeout);
+      _keepUntilLaterSync(_WrittenRule(userId, isOn: isOn));
+    } on Exception catch (e) {
+      Logs().w('Failed to change the Do not disturb rule', e);
+      throw DoNotDisturbRuleException(e);
+    }
+  });
+
+  @override
+  Future<OwnStatusPublishResult> publishStatus(OwnStatus status) {
+    _statusWrites[_client]?.supersede();
+    final write = _statusWrites[_client] = _StatusWrite();
+    return _serialize(() => _writeStatus(write, status));
+  }
+
+  Future<OwnStatusPublishResult> _writeStatus(
+    _StatusWrite write,
+    OwnStatus status,
+  ) async {
+    for (var attempt = 1; !write.isSuperseded; attempt++) {
+      final userId = _client.userID;
+      if (userId == null || !_client.isLogged()) break;
+      try {
         await _client
             .setPresence(
               userId,
-              _client.ownPresenceType,
-              statusMsg: statusMessage,
+              status.preset.presenceTypeWhen(isMuted: isDoNotDisturbOn),
+              statusMsg: status.message ?? '',
             )
             .timeout(_requestTimeout);
-      });
+        return const OwnStatusPublishResult.sent();
+      } on Exception catch (e) {
+        if (write.isSuperseded || !_client.isLogged()) break;
+        final delay = _rateLimitDelay(e, attempt);
+        if (delay == null) throw _publishFailure(e);
+        await write.wait(delay);
+      }
+    }
+    return const OwnStatusPublishResult.dropped();
+  }
 
-  Future<void> _serialize(Future<void> Function() action) {
+  Duration? _rateLimitDelay(Exception e, int attempt) {
+    if (e is! MatrixException || attempt >= _maxAttempts) return null;
+    if (e.error != MatrixError.M_LIMIT_EXCEEDED) return null;
+    return _retryDelay(attempt, e.retryAfterMs);
+  }
+
+  OwnStatusPublishException _publishFailure(Exception e) {
+    Logs().w('Failed to publish the own status', e.withoutReplyText);
+    return OwnStatusPublishException(e);
+  }
+
+  Future<T> _serialize<T>(Future<T> Function() action) {
     final result = (_queues[_client] ?? Future<void>.value()).then(
       (_) => action(),
     );
@@ -177,13 +297,10 @@ class MatrixOwnPresenceSource
       Logs().w('Malformed own presence reply', e);
       return;
     }
+    final type = await _client.readOwnPresenceType(_presets);
     if (!_client.isLogged()) return;
     await _client
-        .setPresence(
-          userId,
-          _client.ownPresenceType,
-          statusMsg: current.statusMsg,
-        )
+        .setPresence(userId, type, statusMsg: current.statusMsg)
         .timeout(_requestTimeout);
     _owesPresence = false;
   }
@@ -191,9 +308,9 @@ class MatrixOwnPresenceSource
   void _logPresenceFailure(int attempt, Exception e) {
     const title = 'Failed to publish the presence of Do not disturb';
     if (attempt == 1 && !_isExpectedFailure(e)) {
-      Logs().e(title, e);
+      Logs().e(title, e.withoutReplyText);
     } else {
-      Logs().w(title, e);
+      Logs().w(title, e.withoutReplyText);
     }
   }
 
@@ -213,4 +330,24 @@ class MatrixOwnPresenceSource
     final backoff = _firstRetry * pow(2, attempt - 1);
     return backoff * (1 - _random.nextDouble() / 2);
   }
+}
+
+class _WrittenRule {
+  _WrittenRule(this.userId, {required this.isOn});
+
+  final String? userId;
+  final bool isOn;
+}
+
+class _StatusWrite {
+  final _superseded = Completer<void>();
+
+  bool get isSuperseded => _superseded.isCompleted;
+
+  void supersede() {
+    if (!isSuperseded) _superseded.complete();
+  }
+
+  Future<void> wait(Duration delay) =>
+      Future.any([Future<void>.delayed(delay), _superseded.future]);
 }

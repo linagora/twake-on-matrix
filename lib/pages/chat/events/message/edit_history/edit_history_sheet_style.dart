@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 
 class EditHistorySheetStyle {
@@ -8,6 +7,8 @@ class EditHistorySheetStyle {
         color: Theme.of(context).colorScheme.onSurface,
       );
 
-  static TextStyle get timeTextStyle => LinagoraTextStyle.material().bodySmall
-      .copyWith(color: LinagoraRefColors.material().neutral[50]);
+  static TextStyle timeTextStyle(BuildContext context) =>
+      LinagoraTextStyle.material().bodySmall.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
 }

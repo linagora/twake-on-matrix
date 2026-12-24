@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 import '../../domain/preview_url/fake_media_repository.dart';
+import '../../utils/app_theme.dart';
 
 Widget _withRepository(Widget child) => UncontrolledProviderScope(
   container: ProviderContainer.test(
@@ -243,83 +244,87 @@ void main() {
   });
 
   group('[WIDGET TEST] - TwakeLinkPreviewItem ownMessage color\n', () {
-    testWidgets('GIVEN ownMessage is true\n'
-        'THEN container uses primaryContainer color', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _withRepository(
-          MaterialApp(
-            theme: ThemeData(
-              extensions: [LinagoraTextThemeExtension.material()],
-            ),
-            home: Scaffold(
-              body: TwakeLinkPreviewItem(
-                key: TwakeLinkPreview.twakeLinkPreviewItemKey,
-                ownMessage: true,
-                previewLink: 'https://test.com',
+    for (final brightness in Brightness.values) {
+      testWidgets('GIVEN ownMessage is true\n'
+          'THEN container uses primaryContainer color (${brightness.name})', (
+        WidgetTester tester,
+      ) async {
+        final theme = await appThemeOf(tester, brightness);
+        await tester.pumpWidget(
+          _withRepository(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: TwakeLinkPreviewItem(
+                  key: TwakeLinkPreview.twakeLinkPreviewItemKey,
+                  ownMessage: true,
+                  previewLink: 'https://test.com',
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
+        await tester.pump();
 
-      final bodyFinder = find.byKey(TwakeLinkPreviewItem.linkPreviewBodyKey);
+        final bodyFinder = find.byKey(TwakeLinkPreviewItem.linkPreviewBodyKey);
 
-      expect(bodyFinder, findsOneWidget);
+        expect(bodyFinder, findsOneWidget);
 
-      final Container body = tester.widget(bodyFinder);
-      final ShapeDecoration decoration = body.decoration! as ShapeDecoration;
+        final Container body = tester.widget(bodyFinder);
+        final ShapeDecoration decoration = body.decoration! as ShapeDecoration;
 
-      expect(decoration.color, LinagoraSysColors.material().primaryContainer);
+        expect(decoration.color, theme.colorScheme.primaryContainer);
 
-      expect(decoration.shape, isNotNull);
+        expect(decoration.shape, isNotNull);
 
-      final RoundedRectangleBorder shape =
-          decoration.shape as RoundedRectangleBorder;
+        final RoundedRectangleBorder shape =
+            decoration.shape as RoundedRectangleBorder;
 
-      expect(
-        shape.borderRadius,
-        BorderRadius.circular(TwakeLinkPreviewItemStyle.radiusBorder),
-      );
-    });
+        expect(
+          shape.borderRadius,
+          BorderRadius.circular(TwakeLinkPreviewItemStyle.radiusBorder),
+        );
+      });
 
-    testWidgets('GIVEN ownMessage is false\n'
-        'THEN container uses onSurface color with opacity', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        _withRepository(
-          MaterialApp(
-            theme: ThemeData(
-              extensions: [LinagoraTextThemeExtension.material()],
-            ),
-            home: Scaffold(
-              body: TwakeLinkPreviewItem(
-                key: TwakeLinkPreview.twakeLinkPreviewItemKey,
-                ownMessage: false,
-                previewLink: 'https://test.com',
+      testWidgets('GIVEN ownMessage is false\n'
+          'THEN container uses the selected-action tint (${brightness.name})', (
+        WidgetTester tester,
+      ) async {
+        final theme = await appThemeOf(tester, brightness);
+        await tester.pumpWidget(
+          _withRepository(
+            MaterialApp(
+              theme: theme,
+              home: Scaffold(
+                body: TwakeLinkPreviewItem(
+                  key: TwakeLinkPreview.twakeLinkPreviewItemKey,
+                  ownMessage: false,
+                  previewLink: 'https://test.com',
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      await tester.pump();
+        await tester.pump();
 
-      final bodyFinder = find.byKey(TwakeLinkPreviewItem.linkPreviewBodyKey);
+        final bodyFinder = find.byKey(TwakeLinkPreviewItem.linkPreviewBodyKey);
 
-      expect(bodyFinder, findsOneWidget);
+        expect(bodyFinder, findsOneWidget);
 
-      final Container body = tester.widget(bodyFinder);
-      final ShapeDecoration decoration = body.decoration! as ShapeDecoration;
+        final Container body = tester.widget(bodyFinder);
+        final ShapeDecoration decoration = body.decoration! as ShapeDecoration;
 
-      expect(
-        decoration.color,
-        LinagoraSysColors.material().onSurface.withOpacity(0.08),
-      );
-    });
+        expect(
+          decoration.color,
+          (brightness == Brightness.dark
+                  ? TwakeUiColors.dark
+                  : TwakeUiColors.light)
+              .action
+              .selected,
+        );
+      });
+    }
   });
 }

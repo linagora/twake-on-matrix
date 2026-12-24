@@ -114,9 +114,11 @@ class MiniCallBand extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: Theme.of(context).brightness == Brightness.dark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       child: Material(
-        color: LinagoraSysColors.material().surface,
+        color: Theme.of(context).colorScheme.surface,
         child: SafeArea(
           bottom: false,
           // Above the navigator: no route gives it a Material nor an Overlay.

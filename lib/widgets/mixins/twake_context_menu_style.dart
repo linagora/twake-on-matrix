@@ -1,14 +1,13 @@
 import 'package:twake_chat/utils/extension/build_context_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class TwakeContextMenuStyle {
   static Color? defaultMenuColor(BuildContext context) {
-    return LinagoraRefColors.material().primary[100];
+    return Theme.of(context).colorScheme.surfaceContainerLowest;
   }
 
   static Color? defaultItemColorIcon(BuildContext context) {
-    return LinagoraRefColors.material().neutral[30];
+    return Theme.of(context).colorScheme.onSurface;
   }
 
   static const double defaultVerticalPadding = 0.0;
@@ -26,7 +25,7 @@ class TwakeContextMenuStyle {
 
   static TextStyle? defaultItemTextStyle(BuildContext context) {
     return context.textTheme.bodyMedium!.copyWith(
-      color: LinagoraRefColors.material().neutral[30],
+      color: Theme.of(context).colorScheme.onSurface,
     );
   }
 }

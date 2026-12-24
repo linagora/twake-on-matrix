@@ -389,10 +389,13 @@ class SwipeableState extends State<Swipeable>
       return;
     }
     _dragUnderway = false;
-    if (_moveController.value >= widget.maxOffset &&
-        await _confirmStartSwipeAnimation() == true) {
-      _startSwipeAnimation();
-      return;
+    if (_moveController.value >= widget.maxOffset) {
+      final confirmed = await _confirmStartSwipeAnimation();
+      if (!mounted) return;
+      if (confirmed) {
+        _startSwipeAnimation();
+        return;
+      }
     }
     final flingVelocity = details.velocity.pixelsPerSecond.dx;
     switch (_describeFlingGesture(details.velocity)) {
@@ -427,13 +430,15 @@ class SwipeableState extends State<Swipeable>
 
   Future<void> _handleDismissStatusChanged(AnimationStatus status) async {
     if (status == AnimationStatus.completed && !_dragUnderway) {
-      if (await _confirmStartSwipeAnimation() == true) {
+      final confirmed = await _confirmStartSwipeAnimation();
+      if (!mounted) return;
+      if (confirmed) {
         _startSwipeAnimation();
       } else {
         await _moveController.reverse();
       }
     }
-    updateKeepAlive();
+    if (mounted) updateKeepAlive();
   }
 
   Future<bool> _confirmStartSwipeAnimation() async {
