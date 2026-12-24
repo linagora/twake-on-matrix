@@ -46,7 +46,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
 
   bool _setupWaitElapsed = false;
 
-  bool _liveShareOpened = false;
+  bool _liveShareReceived = false;
 
   bool _intentOpenApp(String text) {
     return text.contains('twake.chat://openApp');
@@ -216,12 +216,12 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
           'ReceiveSharingIntentMixin::setupSharingIntentStreams: File stream received ${files.length} files',
         );
 
+        _liveShareReceived = true;
         // If already synced, process immediately
         if (matrixState.waitForFirstSync) {
           Logs().d(
             'ReceiveSharingIntentMixin::setupSharingIntentStreams: Already synced, processing files immediately',
           );
-          _liveShareOpened = true;
           _cachedSharedMediaFiles = null;
           _cachedShareTargetId = null;
           try {
@@ -291,7 +291,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
       Logs().d(
         'ReceiveSharingIntentMixin::setupSharingIntentStreams: Initial media received ${files.length} files, caching',
       );
-      if (files.isNotEmpty && !_liveShareOpened) {
+      if (files.isNotEmpty && !_liveShareReceived) {
         _cachedSharedMediaFiles = files;
         _cachedShareTargetId = await ShareTargetsChannel.takeShareTargetId();
       }

@@ -1,12 +1,17 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
+import 'package:twake_chat/presentation/model/chat/chat_router_input_argument.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/twake_app.dart';
 
+import '../../utils/share_test_support.dart';
 import 'support/receive_sharing_intent_harness.dart';
 
 class _FakeIntent extends ReceiveSharingIntent {
@@ -36,6 +41,18 @@ class _FakeIntent extends ReceiveSharingIntent {
 
   @override
   Future<dynamic> reset() async {}
+}
+
+class _SignedInMatrixState extends FakeMatrixState {
+  _SignedInMatrixState(this.account);
+
+  final Client account;
+
+  @override
+  List<Client> get accountClients => [account];
+
+  @override
+  Client? get clientOrNull => account;
 }
 
 const _timeout = Duration(seconds: 5);
@@ -304,6 +321,73 @@ void main() {
       expect(matrix.shareContent, newer);
       expect(matrix.shareContentList, isEmpty);
     });
+  });
+
+  testWidgets('a live share received before the first sync wins over an older '
+      'initial share read after it, with its file and its chat', (
+    tester,
+  ) async {
+    final account = FakeAccount('@alice:example.org');
+    addRecordingRoom(account, '!older:example.org');
+    addRecordingRoom(account, '!newer:example.org');
+    final signedIn = _SignedInMatrixState(account)..waitForFirstSync = false;
+    matrix = signedIn;
+
+    String? pickedId;
+    final messenger = tester.binding.defaultBinaryMessenger;
+    const targets = MethodChannel('twake.chat/share_targets');
+    const storage = MethodChannel(
+      'plugins.it_nomads.com/flutter_secure_storage',
+    );
+    messenger.setMockMethodCallHandler(targets, (_) async {
+      final id = pickedId;
+      pickedId = null;
+      return id;
+    });
+    messenger.setMockMethodCallHandler(storage, (_) async => null);
+    TwakeApp.router.go('/rooms');
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(targets, null);
+      messenger.setMockMethodCallHandler(storage, null);
+      TwakeApp.router.go('/');
+    });
+
+    Future<SharedMediaFile> fileNamed(String name) async {
+      final directory = (await tester.runAsync(
+        () => Directory.systemTemp.createTemp('share'),
+      ))!;
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final file = File('${directory.path}/$name');
+      await tester.runAsync(() => file.writeAsString(name));
+      return SharedMediaFile(path: file.path, type: SharedMediaType.file);
+    }
+
+    final older = await fileNamed('older.txt');
+    final newer = await fileNamed('newer.txt');
+    final live = StreamController<List<SharedMediaFile>>();
+    addTearDown(live.close);
+    final release = (await tester.runAsync(() async => Completer<void>()))!;
+    await open(tester, [older], live: live.stream, gate: release.future);
+
+    await tester.runAsync(() async {
+      pickedId = '!older:example.org ${account.userID}';
+      final setup = host.setupSharingIntentStreams();
+      pickedId = '!newer:example.org ${account.userID}';
+      live.add([newer]);
+      await pumpEventQueue();
+      release.complete();
+      await setup.timeout(_timeout);
+      signedIn.waitForFirstSync = true;
+      await host.processCachedSharingIntents().timeout(_timeout);
+    });
+    await tester.pump();
+
+    final opened = TwakeApp.router.routeInformationProvider.value;
+    expect(Uri.decodeComponent(opened.uri.path), '/rooms/!newer:example.org');
+    final argument = (opened.state as dynamic).extra as ChatRouterInputArgument;
+    expect((argument.data as List).map((f) => (f as MatrixFile).name), [
+      'newer.txt',
+    ]);
   });
 
   group('setup finished before the processing', () {
