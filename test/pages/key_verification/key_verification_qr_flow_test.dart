@@ -841,6 +841,8 @@ void main() {
       });
 
       flowTest('a No on the other device ends a scanned flow', (tester) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
         final request = await openCamera(tester, entryPoint);
         await scan(tester, codeOfTrustedPeer());
 
@@ -851,6 +853,7 @@ void main() {
 
         expect(find.text('Verification failed'), findsOneWidget);
         expect(find.text('Device verified'), findsNothing);
+        expect(masterKey.directVerified, isFalse);
 
         await tester.pump(_firstSecretRetry);
         await settleRealIo(tester);
@@ -975,6 +978,94 @@ void main() {
 
         expect(masterKey.directVerified, isFalse);
         expect(find.text('Verification failed'), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('the system back waits for the check of a scanned code', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+
+        expect(find.text('Compare emojis instead'), findsNothing);
+        expect(request.sentTypes, isEmpty);
+
+        answering.complete();
+        await settleRealIo(tester);
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('an unanswered check never closes a newer camera', (
+        tester,
+      ) async {
+        await openCamera(tester, entryPoint);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.tap(find.text(_scanLabel), warnIfMissed: false);
+        await tester.pump();
+        final hasNewCamera = scanner.isCameraOn;
+
+        await tester.pump(KeyVerificationExtension.serverAnswerLimit);
+        await tester.pump();
+
+        expect(scanner.isCameraOn, hasNewCamera);
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+        answering.complete();
+        await settleRealIo(tester);
+      });
+
+      flowTest('a last step that cannot be sent leaves no key verified', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        await scan(tester, codeOfTrustedPeer());
+        expect(masterKey.directVerified, isTrue);
+        request.afterSending = () async {
+          request.afterSending = null;
+          throw Exception('offline');
+        };
+
+        await receive(tester, request, EventTypes.KeyVerificationDone, {});
+        await settleRealIo(tester);
+
+        expect(find.text('Verification failed'), findsOneWidget);
+        expect(masterKey.directVerified, isFalse);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      testWidgets('closing after a last step sent offline leaves no trust', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        await scan(tester, codeOfTrustedPeer());
+        request.isOffline = true;
+        await receive(tester, request, EventTypes.KeyVerificationDone, {});
+        expect(tester.takeException(), isNotNull);
+
+        await closeFlowAndStopTimeout(tester);
+
+        expect(request.state, KeyVerificationState.error);
+        expect(masterKey.directVerified, isFalse);
         await tester.pump(_firstSecretRetry);
         await settleRealIo(tester);
         await tester.pump(_secondSecretRetry);

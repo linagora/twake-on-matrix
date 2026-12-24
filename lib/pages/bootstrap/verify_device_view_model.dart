@@ -142,6 +142,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
     _request = request;
     request.onUpdate = () {
       request.refuseScanWithoutQrCode();
+      request.removeTrustOfFailedScan();
       _refresh();
     };
     _requestTimeout?.cancel();

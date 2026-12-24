@@ -9,6 +9,7 @@ extension KeyVerificationExtension on KeyVerification {
   static const requestLifetime = Duration(minutes: 10);
   static const serverAnswerLimit = Duration(seconds: 10);
   static final _isEnding = Expando<bool>();
+  static final _unverifiedBeforeScan = Expando<Set<String?>>();
 
   Timer startLocalTimeout() => Timer(requestLifetime, () {
     if (!isDone) cancelEvenOffline(KeyVerificationCodeEnum.timeout);
@@ -18,6 +19,7 @@ extension KeyVerificationExtension on KeyVerification {
     _isEnding[this] = true;
     if (room == null || await _isServerAnswering()) await _sendCancel(reason);
     if (!isDone) await cancel(reason.code, true);
+    await removeTrustOfFailedScan();
   }
 
   Future<void> _sendCancel(KeyVerificationCodeEnum reason) async {
@@ -55,6 +57,12 @@ extension KeyVerificationExtension on KeyVerification {
       await _removeTrust(unverifiedBefore);
       return false;
     }
+  }
+
+  Future<void> removeTrustOfFailedScan() async {
+    final unverifiedBefore = _unverifiedBeforeScan[this];
+    if (unverifiedBefore == null || state != KeyVerificationState.error) return;
+    await _removeTrust(unverifiedBefore);
   }
 
   Future<void> _removeTrust(Set<String?> ed25519Keys) async {
@@ -123,7 +131,7 @@ extension KeyVerificationExtension on KeyVerification {
     if (!await _isServerAnswering()) return false;
     if (_isEnding[this] ?? false) return false;
     if (state != KeyVerificationState.askChoice) return true;
-    final unverifiedBefore = _unverifiedKeys;
+    final unverifiedBefore = _unverifiedBeforeScan[this] = _unverifiedKeys;
     try {
       await continueVerification(EventTypes.Reciprocate, qrDataRawBytes: code);
     } catch (error, stackTrace) {

@@ -2843,7 +2843,7 @@
   "cameraAccessDenied": "Camera access is off. Turn it on in your device settings, or use another option.",
   "cameraUnavailable": "The camera isn't available. Use another option.",
   "codeScannedTitle": "Code scanned successfully",
-  "codeScannedDescription": "Confirm successful confirmation on your other device.",
+  "codeScannedDescription": "Confirm the scan on your other device.",
   "codeScannedOtherPersonDescription": "Ask the other person to confirm on their device.",
   "compareEmojisInstead": "Compare emojis instead",
   "compareNumbersInstead": "Compare numbers instead",

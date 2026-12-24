@@ -34,6 +34,7 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
     with SingleActionMixin {
   bool _isIncomplete = false;
   bool _isScanning = false;
+  bool _isVerifying = false;
   QrCameraFailure? _cameraFailure;
 
   void _startScanning() => setState(() {
@@ -57,7 +58,9 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
     Future<bool> Function(Uint8List code) onScan,
     Uint8List code,
   ) async {
+    _isVerifying = true;
     final hasReachedServer = await onScan(code);
+    _isVerifying = false;
     if (!mounted || hasReachedServer) return;
     _stopScanning();
     setState(() => _isIncomplete = true);
@@ -81,7 +84,7 @@ class _KeyVerificationQrViewState extends State<KeyVerificationQrView>
     return PopScope(
       canPop: !_isScanning,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _stopScanning();
+        if (!didPop && !_isVerifying) _stopScanning();
       },
       child: _isScanning && onScan != null
           ? KeyVerificationQrScanView(

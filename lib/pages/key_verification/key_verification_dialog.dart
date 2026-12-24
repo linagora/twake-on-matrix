@@ -56,6 +56,7 @@ class KeyVerificationPageState extends State<KeyVerificationDialog> {
     widget.request.onUpdate = () {
       originalOnUpdate?.call();
       widget.request.refuseScanWithoutQrCode();
+      widget.request.removeTrustOfFailedScan();
       setState(() {});
     };
     super.initState();
