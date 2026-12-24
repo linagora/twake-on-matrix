@@ -13,6 +13,7 @@ void main() {
   Object? outcomeAfter(
     Duration wait,
     String url, {
+    String method = 'POST',
     Duration answersAfter = const Duration(days: 1),
   }) => fakeAsync((async) {
     final client = ResponseTimeoutHttpClient(
@@ -22,7 +23,7 @@ void main() {
     );
     Object? outcome;
     client
-        .post(Uri.parse(url))
+        .send(http.Request(method, Uri.parse(url)))
         .then<void>(
           (response) => outcome = response.statusCode,
           onError: (Object e) => outcome = e,
@@ -60,8 +61,6 @@ void main() {
     '$api/join/!room',
     '$api/knock/!room',
     '$api/rooms/!room/messages?dir=b',
-    '$api/room_keys/version',
-    '$api/room_keys/keys?version=1',
     'https://server/_matrix/media/v3/upload?filename=a.mp4',
     'https://server/_matrix/client/v1/media/download/remote/id',
     'https://server/_matrix/client/v1/media/download/remote/config',
@@ -72,7 +71,27 @@ void main() {
     });
   }
 
+  test('waits as long as it takes for a key backup download', () {
+    expect(
+      outcomeAfter(
+        timeout * 10,
+        '$api/room_keys/keys?version=1',
+        method: 'GET',
+        answersAfter: timeout * 5,
+      ),
+      200,
+    );
+  });
+
+  test('limits a key backup upload', () {
+    expect(
+      outcomeAfter(timeout, '$api/room_keys/keys?version=1', method: 'PUT'),
+      isA<TimeoutException>(),
+    );
+  });
+
   for (final url in [
+    '$api/room_keys/version',
     'https://server/_matrix/client/v1/media/config',
     'https://server/_matrix/media/v3/config',
     'https://server/join/_matrix/client/v3/logout',

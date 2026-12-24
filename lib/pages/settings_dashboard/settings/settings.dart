@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:twake_chat/config/app_config.dart';
 
+import 'package:twake_chat/domain/chat_backup/usecases/back_up_room_keys_usecase.provider.dart';
 import 'package:twake_chat/domain/model/extensions/common_settings/common_settings_extensions.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/presentation/mixins/connect_page_mixin.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
+import 'package:twake_chat/utils/back_up_keys_before_sign_out.dart';
 import 'package:twake_chat/utils/client_logout.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/url_launcher.dart';
@@ -82,6 +84,7 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
       settingEnum == optionsSelectNotifier.value;
 
   void logoutAction() async {
+    final client = ref.read(activeMatrixClientProvider);
     final twakeContext = TwakeApp.routerKey.currentContext;
     if (twakeContext == null) {
       Logs().e('SettingsController()::logoutAction - Twake context is null');
@@ -98,7 +101,9 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
       return;
     }
 
-    await _tryToUploadKeyBackup();
+    if (!mounted || ref.read(activeMatrixClientProvider) != client) return;
+    if (!await _backUpRoomKeys()) return;
+    if (ref.read(activeMatrixClientProvider) != client) return;
 
     if (PlatformInfos.isMobile) {
       await _logoutActionsOnMobile();
@@ -107,14 +112,14 @@ class SettingsController extends ConsumerState<Settings> with ConnectPageMixin {
     }
   }
 
-  Future<void> _tryToUploadKeyBackup() async {
-    await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        await client.encryption?.keyManager.uploadInboundGroupSessions();
-      },
+  Future<bool> _backUpRoomKeys() {
+    final report = ref.read(reportFailureProvider);
+    return backUpKeysBeforeSignOut(
+      backUp: ref.read(backUpRoomKeysUseCaseProvider).execute,
+      onError: (e, s) =>
+          report(e, s, 'SettingsController()::_backUpRoomKeys - failed'),
+      isStillNeeded: () => mounted,
     );
-
-    return;
   }
 
   Future<void> _logoutActionsOnMobile() async {
