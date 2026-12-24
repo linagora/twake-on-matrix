@@ -47,6 +47,17 @@ class FakeSsoRefreshTokenStore implements SsoRefreshTokenStore {
   }
 
   @override
+  Future<void> replace(
+    String userId, {
+    required String used,
+    required String rotated,
+    required String issuer,
+  }) async {
+    if (await read(userId, issuer: issuer) != used) return;
+    await write(userId, rotated, issuer: issuer);
+  }
+
+  @override
   Future<void> delete(String userId) async {
     if (failing) throw Exception('the store is closed');
     deleted.add(userId);

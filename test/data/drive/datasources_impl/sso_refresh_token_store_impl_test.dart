@@ -116,6 +116,25 @@ void main() {
       expect(await store.read('@alice:example.org', issuer: _issuer), 'new');
     });
 
+    test('replaces only the token that was used, for its issuer', () async {
+      const alice = '@alice:example.org';
+      Future<String?> replace(String used, {String issuer = _issuer}) async {
+        await store.replace(
+          alice,
+          used: used,
+          rotated: 'after-$used',
+          issuer: issuer,
+        );
+        return store.read(alice, issuer: _issuer);
+      }
+
+      expect(await replace('r1'), isNull);
+      await store.write(alice, 'r1', issuer: _issuer);
+      expect(await replace('other'), 'r1');
+      expect(await replace('r1', issuer: 'https://other.example'), 'r1');
+      expect(await replace('r1'), 'after-r1');
+    });
+
     test('deletes one user and keeps the others, twice is safe', () async {
       await store.write('@alice:example.org', 'refresh-a', issuer: _issuer);
       await store.write('@bob:example.org', 'refresh-b', issuer: _issuer);

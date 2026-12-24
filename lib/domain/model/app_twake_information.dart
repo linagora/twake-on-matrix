@@ -18,6 +18,7 @@ abstract class AppTwakeInformation with _$AppTwakeInformation {
     CommonSettingsInformation? commonSettingsInformation,
     @JsonKey(name: 'enable_invitations') bool? isInvitationEnabled,
     @JsonKey(name: 'enable_twake_drive') bool? isTwakeDriveEnabled,
+    @JsonKey(name: 'twake_tasks_url') String? twakeTasksUrl,
     @JsonKey(name: 'public_groups')
     PublicGroupsInformation? publicGroupsInformation,
   }) = _AppTwakeInformation;

@@ -14,7 +14,14 @@ class MessageDownloadContent extends StatefulWidget {
 
   final String? highlightText;
 
-  const MessageDownloadContent(this.event, {super.key, this.highlightText});
+  final bool canTapTaskCards;
+
+  const MessageDownloadContent(
+    this.event, {
+    super.key,
+    this.highlightText,
+    this.canTapTaskCards = true,
+  });
 
   @override
   State<MessageDownloadContent> createState() => _MessageDownloadContentState();
@@ -53,6 +60,7 @@ class _MessageDownloadContentState extends State<MessageDownloadContent>
               style: const MessageFileTileStyle(),
               ownMessage: event.isOwnMessage,
               event: event,
+              canTapTaskCards: widget.canTapTaskCards,
             ),
           );
         } else if (state is DownloadingPresentationState ||
@@ -73,6 +81,7 @@ class _MessageDownloadContentState extends State<MessageDownloadContent>
             ownMessage: event.isOwnMessage,
             hasError: state is DownloadErrorPresentationState,
             event: event,
+            canTapTaskCards: widget.canTapTaskCards,
           );
         }
 
@@ -88,6 +97,7 @@ class _MessageDownloadContentState extends State<MessageDownloadContent>
             ownMessage: event.isOwnMessage,
             style: const MessageFileTileStyle(),
             event: event,
+            canTapTaskCards: widget.canTapTaskCards,
           ),
         );
       },

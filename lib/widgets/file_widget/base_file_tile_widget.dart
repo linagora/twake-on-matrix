@@ -28,6 +28,7 @@ class BaseFileTileWidget extends StatelessWidget {
     this.ownMessage = false,
     required this.subTitle,
     this.event,
+    this.canTapTaskCards = true,
     this.onTap,
   });
 
@@ -43,6 +44,7 @@ class BaseFileTileWidget extends StatelessWidget {
   final Widget Function(BuildContext) subTitle;
   final bool ownMessage;
   final Event? event;
+  final bool canTapTaskCards;
   final void Function()? onTap;
 
   @override
@@ -134,6 +136,7 @@ class BaseFileTileWidget extends StatelessWidget {
             fontSize: AppConfig.messageFontSize * AppConfig.fontSizeFactor,
             linkStyle: MessageContentStyle.linkStyleMessageContent(context),
             richTextStyle: event!.getMessageTextStyle(context),
+            canTapTaskCards: canTapTaskCards,
           ),
         ),
       ];

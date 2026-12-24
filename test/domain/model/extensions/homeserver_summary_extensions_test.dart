@@ -17,6 +17,20 @@ void main() {
       );
 
   group('NullableHomeserverSummaryExtensions', () {
+    test('twakeTasksUrl keeps the origin of an https url only', () {
+      Uri? tasksUrlOf(Object? url) => summaryWith({
+        'app.twake.chat': {'twake_tasks_url': url},
+      }).twakeTasksUrl;
+
+      expect(
+        tasksUrlOf('https://tasks.example.com/x?y=1'),
+        Uri.parse('https://tasks.example.com'),
+      );
+      expect(tasksUrlOf('http://tasks.example.com'), isNull);
+      expect(tasksUrlOf('tasks.example.com'), isNull);
+      expect(tasksUrlOf(null), isNull);
+    });
+
     test('isInvitationEnabled returns true when invitations are enabled', () {
       final summary = summaryWith({
         'app.twake.chat': {'enable_invitations': true},

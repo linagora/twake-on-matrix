@@ -21,6 +21,7 @@ part 'drive_session_provider.g.dart';
 class DriveSessionNotifier extends _$DriveSessionNotifier {
   Future<DriveSession>? _obtainFlight;
   Future<DriveSession>? _renewFlight;
+  Future<DriveSession?>? _silentFlight;
 
   late _Turn _turn;
 
@@ -29,6 +30,7 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
     _turn = _Turn(ref.watch(activeUserIdProvider));
     _obtainFlight = null;
     _renewFlight = null;
+    _silentFlight = null;
     return null;
   }
 
@@ -49,12 +51,61 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
     return _renewFlight ??= _renew(_turn);
   }
 
-  DriveIdToken? _held() {
-    final held = state?.idToken;
-    if (held != null) return held;
-    final userId = ref.read(activeUserIdProvider);
-    return userId == null ? null : ref.read(ssoTokenVaultProvider).of(userId);
+  Future<DriveSession?> obtainSilently() async {
+    if (!ref.read(driveConfigProvider).isEnabled) return null;
+    final session =
+        await (_renewFlight ??
+            _obtainFlight ??
+            (_silentFlight ??= _obtainSilently(_turn)));
+    return session != null && _isOfCurrentSso(session.idToken) ? session : null;
   }
+
+  Future<void> replaceRefreshToken(
+    String used,
+    String rotated, {
+    required String userId,
+    required String issuer,
+  }) async {
+    final session = state;
+    if (session != null &&
+        session.idToken.refreshToken == used &&
+        userId == ref.read(activeUserIdProvider)) {
+      state = session.copyWith(
+        idToken: session.idToken.copyWith(refreshToken: rotated),
+      );
+    }
+    try {
+      await ref
+          .read(ssoRefreshTokenStoreProvider)
+          .replace(userId, used: used, rotated: rotated, issuer: issuer);
+    } on Exception {
+      Logs().w('DriveSessionNotifier::replaceRefreshToken: the store failed');
+    }
+  }
+
+  Future<DriveSession?> _obtainSilently(_Turn turn) async {
+    try {
+      final issuer = ref.read(driveConfigProvider).ssoUrl;
+      final useCase = ref.read(resolveDriveSessionUseCaseProvider);
+      final current = _held() ?? await _stored(turn);
+      final session = await useCase.executeSilently(current);
+      if (session == null) return null;
+      return await _adopt(turn, session, issuer: issuer, known: current);
+    } finally {
+      if (identical(turn, _turn)) _silentFlight = null;
+    }
+  }
+
+  DriveIdToken? _held() {
+    final userId = ref.read(activeUserIdProvider);
+    final held =
+        state?.idToken ??
+        (userId == null ? null : ref.read(ssoTokenVaultProvider).of(userId));
+    return held != null && _isOfCurrentSso(held) ? held : null;
+  }
+
+  bool _isOfCurrentSso(DriveIdToken token) =>
+      token.issuer == ref.read(driveConfigProvider).ssoUrl;
 
   /// A store that fails is read as nothing kept: the user signs in again.
   Future<DriveIdToken?> _stored(_Turn turn) async {
@@ -87,6 +138,8 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
 
   Future<DriveSession> _obtain(_Turn turn) async {
     try {
+      await _settle(_silentFlight);
+      if (!_isCurrent(turn)) throw const DriveSessionSuperseded();
       final current = _held() ?? await _stored(turn);
       return await _resolve(turn, current: current, refused: false);
     } finally {
@@ -96,19 +149,20 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
 
   Future<DriveSession> _renew(_Turn turn) async {
     try {
-      final obtaining = _obtainFlight;
-      if (obtaining != null) {
-        try {
-          await obtaining;
-        } on DriveException {
-          // The refused token still needs a fresh sign-in.
-        }
-      }
+      await _settle(_obtainFlight ?? _silentFlight);
       if (!_isCurrent(turn)) throw const DriveSessionSuperseded();
       final current = _held() ?? await _stored(turn);
       return await _resolve(turn, current: current, refused: true);
     } finally {
       if (identical(turn, _turn)) _renewFlight = null;
+    }
+  }
+
+  Future<void> _settle(Future<DriveSession?>? flight) async {
+    try {
+      await flight;
+    } on DriveException {
+      return;
     }
   }
 
@@ -172,19 +226,26 @@ class DriveSessionNotifier extends _$DriveSessionNotifier {
     final session = await ref
         .read(resolveDriveSessionUseCaseProvider)
         .execute(current: current, refused: refused);
+    return _adopt(turn, session, issuer: issuer, known: current);
+  }
+
+  Future<DriveSession> _adopt(
+    _Turn turn,
+    DriveSession session, {
+    required String issuer,
+    required DriveIdToken? known,
+  }) async {
     if (!_isCurrent(turn)) throw const DriveSessionSuperseded();
     final userId = ref.read(activeUserIdProvider);
     if (userId == null) return state = session;
     final owner = _Owner(userId: userId, issuer: issuer);
     if (!_isOf(owner, session.idToken)) {
-      Logs().w(
-        'DriveSessionNotifier::_resolve: the SSO signed in another user',
-      );
+      Logs().w('DriveSessionNotifier::_adopt: the SSO signed in another user');
       await _forget(owner);
       throw const DriveSignInFailed(DriveSignInFailure.otherAccount);
     }
     ref.read(ssoTokenVaultProvider).remove(userId);
-    await _remember(owner, session, known: current);
+    await _remember(owner, session, known: known);
     if (!_isCurrent(turn)) throw const DriveSessionSuperseded();
     return state = session;
   }

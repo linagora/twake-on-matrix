@@ -46,6 +46,14 @@ class ResolveDriveSessionUseCase {
     return DriveSession(idToken: token, platformUrl: _urlPolicy.resolve(token));
   }
 
+  Future<DriveSession?> executeSilently(DriveIdToken? current) async {
+    final token = current != null && _reusable(current, refused: false)
+        ? current
+        : await _renewed(current);
+    if (token == null) return null;
+    return DriveSession(idToken: token, platformUrl: _urlPolicy.resolve(token));
+  }
+
   /// A new sign-in whose token the policy accepts: one that would expire before
   /// Drive uses it is refused, not retried.
   Future<DriveIdToken> _signedIn() async {
