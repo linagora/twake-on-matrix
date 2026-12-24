@@ -3577,6 +3577,16 @@
       }
     }
   },
+  "organizeInDrive": "Organize",
+  "@organizeInDrive": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveOpeningFolders": "Opening Twake Drive…",
+  "@driveOpeningFolders": {
+    "type": "text",
+    "placeholders": {}
+  },
   "driveSaveFileUnavailable": "Couldn't get the file",
   "@driveSaveFileUnavailable": {
     "type": "text",
@@ -3628,6 +3638,94 @@
         "type": "int"
       }
     }
+  },
+  "driveOrganizeFailed": "{count, plural, =1{Couldn't organize the file in Twake Drive} other{Couldn't organize the files in Twake Drive}}",
+  "@driveOrganizeFailed": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveOrganizeUnconfirmed": "{count, plural, =1{Couldn't confirm the move. Check Twake Drive.} other{Couldn't confirm the move of {count} files. Check Twake Drive.}}",
+  "@driveOrganizeUnconfirmed": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveFolderConfirm": "Save to",
+  "@driveFolderConfirm": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveFileMoved": "{name} moved to {folder}",
+  "@driveFileMoved": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "driveFileOrganized": "{count, plural, =1{File moved in Twake Drive} other{{count} files moved in Twake Drive}}",
+  "@driveFileOrganized": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "driveFilesMoved": "{count, plural, =1{1 file moved to {folder}} other{{count} files moved to {folder}}}",
+  "@driveFilesMoved": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "driveFilesInFolderAfterReplacement": "{count} of {total} files are in {folder}. Files with the same name were replaced.",
+  "@driveFilesInFolderAfterReplacement": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "folder": {
+        "type": "String"
+      }
+    }
+  },
+  "driveFilesOrganizedAfterReplacement": "{count} of {total} files are in the folder. Files with the same name were replaced.",
+  "@driveFilesOrganizedAfterReplacement": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "driveRootFolder": "Twake Drive",
+  "@driveRootFolder": {
+    "type": "text",
+    "placeholders": {}
   },
   "@startCall": {
     "type": "text",
