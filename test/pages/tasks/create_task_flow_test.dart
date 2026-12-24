@@ -7,6 +7,7 @@ import 'package:get_it/get_it.dart';
 import 'package:twake_chat/data/tasks/datasources_impl/tasks_source.provider.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
 import 'package:twake_chat/domain/drive/entities/drive_session.dart';
+import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
 import 'package:twake_chat/domain/tasks/entities/created_task.dart';
 import 'package:twake_chat/domain/tasks/entities/task_board.dart';
 import 'package:twake_chat/domain/tasks/entities/task_destination.dart';
@@ -32,7 +33,8 @@ class _FakeSession extends DriveSessionNotifier {
   DriveSession? build() => null;
 
   @override
-  Future<DriveSession> obtain() async {
+  Future<DriveSession> renew() async {
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     onSignIn();
     return DriveSession(
       idToken: DriveIdToken(value: 'id', expiresAt: DateTime.utc(2027)),
@@ -45,6 +47,7 @@ void main() {
   late FakeTasksSource source;
   late List<CreatedTask> reported;
   late int signIns;
+  DriveException? signInFailure;
 
   setUpAll(() => GetIt.instance.registerSingleton(ResponsiveUtils()));
   tearDownAll(() => GetIt.instance.reset());
@@ -52,6 +55,7 @@ void main() {
   setUp(() {
     reported = [];
     signIns = 0;
+    signInFailure = null;
     source = FakeTasksSource()
       ..destinations = const [
         TaskDestination(
@@ -91,6 +95,8 @@ void main() {
           driveSessionProvider.overrideWith(
             () => _FakeSession(() {
               signIns++;
+              final failure = signInFailure;
+              if (failure != null) throw failure;
               source.failure = null;
             }),
           ),
@@ -149,13 +155,13 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    await choose(tester, CreateTaskForm.boardKey, 'Release');
     source.board = source.board.copyWith(id: 'b2');
+    await choose(tester, CreateTaskForm.boardKey, 'Release');
     await choose(tester, CreateTaskForm.sectionKey, 'Doing');
     await create(tester);
     await tester.pumpAndSettle();
     expect(source.reads, containsAllInOrder(['b1', 'b2']));
-    expect(source.created.single.$2, 's2');
+    expect(source.created, [('b2', 's2', 'Demo')]);
   });
 
   testWidgets('needs a title', (tester) async {
@@ -237,6 +243,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(signIns, 1);
     expect(find.text('Demo'), findsOneWidget);
+  });
+
+  Future<void> fillForRelease(WidgetTester tester) async {
+    source.board = source.board.copyWith(id: 'b2');
+    await choose(tester, CreateTaskForm.boardKey, 'Release');
+    await choose(tester, CreateTaskForm.sectionKey, 'Doing');
+    await tester.enterText(find.byKey(CreateTaskForm.titleKey), 'Kept');
+    await tester.enterText(find.byKey(CreateTaskForm.descriptionKey), 'Why');
+    await tester.pump();
+  }
+
+  Future<void> connect(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(CreateTaskNotice.actionKey));
+    await tester.tap(find.byKey(CreateTaskNotice.actionKey));
+    await tester.pump();
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a session that ends before Create keeps the form on Connect', (
+    tester,
+  ) async {
+    await open(tester);
+    await fillForRelease(tester);
+    source.failure = const TasksSignedOut();
+    await create(tester);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Connect to your Twake'), findsOneWidget);
+    source.created.clear();
+
+    await connect(tester);
+    expect(signIns, 1);
+    await create(tester);
+    await tester.pumpAndSettle();
+    expect(source.created, [('b2', 's2', 'Kept')]);
+    expect(source.described, [('t1', 'Why')]);
+  });
+
+  testWidgets('a session that ends before a board is read offers Connect', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(find.byKey(CreateTaskForm.titleKey), 'Kept');
+    source
+      ..board = source.board.copyWith(id: 'b2')
+      ..failure = const TasksSignedOut();
+    await choose(tester, CreateTaskForm.boardKey, 'Release');
+    expect(find.text('Retry'), findsNothing);
+
+    await connect(tester);
+    expect(signIns, 1);
+    await create(tester);
+    await tester.pumpAndSettle();
+    expect(source.created, [('b2', 's1', 'Kept')]);
+  });
+
+  testWidgets('a sign-in that is given up still offers Connect', (
+    tester,
+  ) async {
+    await open(tester);
+    await fillForRelease(tester);
+    source.failure = const TasksSignedOut();
+    signInFailure = const DriveSignInFailed(DriveSignInFailure.browser);
+    await create(tester);
+    await tester.pumpAndSettle();
+
+    await connect(tester);
+    expect(signIns, 1);
+    expect(find.text('Kept'), findsOneWidget);
+    expect(find.byKey(CreateTaskNotice.actionKey), findsOneWidget);
   });
 
   testWidgets('offers to retry when Tasks cannot be reached', (tester) async {

@@ -30,6 +30,7 @@ class CreateTaskSheet extends ConsumerWidget {
     final isConnecting =
         ref.watch(createTaskControllerProvider) is CreateTaskConnecting;
     final destinations = ref.watch(taskDestinationsProvider);
+    final isLoaded = destinations.value?.isNotEmpty ?? false;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -49,7 +50,7 @@ class CreateTaskSheet extends ConsumerWidget {
           Flexible(
             child: SingleChildScrollView(
               padding: _padding,
-              child: isConnecting || destinations.isLoading
+              child: !isLoaded && (isConnecting || destinations.isLoading)
                   ? const Padding(
                       padding: _padding,
                       child: CenterLoadingIndicator(),

@@ -10,6 +10,7 @@ import 'package:twake_chat/domain/tasks/policy/task_draft_policy.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/tasks/create_task_controller.dart';
 import 'package:twake_chat/pages/tasks/create_task_state.dart';
+import 'package:twake_chat/pages/tasks/widgets/create_task_notice.dart';
 import 'package:twake_chat/providers/task_board_provider.dart';
 
 class CreateTaskForm extends ConsumerStatefulWidget {
@@ -75,12 +76,14 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final state = ref.watch(createTaskControllerProvider);
-    final isSubmitting = state is CreateTaskSubmitting;
+    final isBusy = state is! CreateTaskEditing;
     final reading = ref.watch(taskBoardProvider(_boardId));
     final board = reading.isLoading ? null : reading.value;
+    final boardError = reading.isLoading ? null : reading.error;
     final failure = state is CreateTaskEditing ? state.failure : null;
-    final canCreate =
-        board != null && !isSubmitting && _title.text.trim().isNotEmpty;
+    final isSignedOut =
+        failure is TasksSignedOut || boardError is TasksSignedOut;
+    final canCreate = board != null && !isBusy && _title.text.trim().isNotEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -89,7 +92,7 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
         TextField(
           key: CreateTaskForm.titleKey,
           controller: _title,
-          enabled: !isSubmitting,
+          enabled: !isBusy,
           maxLength: TaskDraftPolicy.maxTitleLength,
           minLines: 1,
           maxLines: 3,
@@ -105,7 +108,7 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
             for (final destination in widget.destinations)
               (destination.boardId, destination.name),
           ],
-          onChanged: isSubmitting
+          onChanged: isBusy
               ? null
               : (boardId) => setState(() {
                   _boardId = boardId;
@@ -120,14 +123,14 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
             choices: [
               for (final section in board.sections) (section.id, section.name),
             ],
-            onChanged: isSubmitting
+            onChanged: isBusy
                 ? null
                 : (sectionId) => setState(() => _sectionId = sectionId),
           ),
         TextField(
           key: CreateTaskForm.descriptionKey,
           controller: _description,
-          enabled: !isSubmitting,
+          enabled: !isBusy,
           maxLength: TaskDraftPolicy.maxDescriptionLength,
           buildCounter: _noCounter,
           minLines: 2,
@@ -135,8 +138,9 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(labelText: l10n.description),
         ),
-        if (failure != null) _problem(_messageOf(l10n, failure)),
-        if (reading.hasError && !reading.isLoading) ...[
+        if (failure != null && !isSignedOut)
+          _problem(_messageOf(l10n, failure)),
+        if (boardError != null && !isSignedOut) ...[
           _problem(l10n.taskBoardUnreadable),
           LinagoraButton(
             label: l10n.retry,
@@ -144,17 +148,20 @@ class _CreateTaskFormState extends ConsumerState<CreateTaskForm> {
             onPressed: () => ref.invalidate(taskBoardProvider(_boardId)),
           ),
         ],
-        LinagoraButton(
-          key: CreateTaskForm.createKey,
-          label: l10n.create,
-          iconWidget: isSubmitting
-              ? const SizedBox.square(
-                  dimension: _spinnerSize,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : null,
-          onPressed: canCreate ? () => _create(board) : null,
-        ),
+        if (isSignedOut)
+          const CreateTaskNotice(problem: CreateTaskProblem.signedOut)
+        else
+          LinagoraButton(
+            key: CreateTaskForm.createKey,
+            label: l10n.create,
+            iconWidget: isBusy
+                ? const SizedBox.square(
+                    dimension: _spinnerSize,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+            onPressed: canCreate ? () => _create(board) : null,
+          ),
       ],
     );
   }

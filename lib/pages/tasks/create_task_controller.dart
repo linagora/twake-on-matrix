@@ -42,17 +42,20 @@ class CreateTaskController extends _$CreateTaskController {
   }
 
   Future<void> connect() async {
-    if (state is! CreateTaskEditing) return;
+    final before = state;
+    if (before is! CreateTaskEditing) return;
     state = const CreateTaskState.connecting();
     try {
-      await ref.read(driveSessionProvider.notifier).obtain();
+      await ref.read(driveSessionProvider.notifier).renew();
     } on DriveException {
-      if (ref.mounted) state = const CreateTaskState.editing();
+      if (ref.mounted) state = before;
       return;
     }
     if (!ref.mounted) return;
     state = const CreateTaskState.editing();
     ref.invalidate(taskBoardProvider);
-    ref.invalidate(taskDestinationsProvider);
+    if (!ref.read(taskDestinationsProvider).hasValue) {
+      ref.invalidate(taskDestinationsProvider);
+    }
   }
 }
