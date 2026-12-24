@@ -1,4 +1,4 @@
-## [3.0.0] - 2026-12-07
+## [3.0.0] - 2026-12-22
 ### Added
 - #3878: Save messages and find them in Activity, synced with the web
 - #3903, #3924: Translate received messages with Scribe, on in Settings › Chat
@@ -19,15 +19,51 @@
 - #3855: Space row summary and Add a room line in the chat list
 - #3950: Site name and play button on YouTube link previews
 - #3850: Delete cached files older than 7 days at launch
+- #3987, #4135: Queue messages sent offline and send them once back online
+- #3954, #4101: Create polls, vote in them and end them
+- #3956: Send a GIF from a search picker
+- #3966: Saved messages, a conversation with yourself
+- #4016, #4105: Schedule a message from the Send menu
+- #3958: Move a message to a thread
+- #4001: Show a Twake Calendar meeting as a card
+- #4030: Play audio files with their name, duration and a seek bar
+- #4012: Mark forwarded messages as forwarded
+- #4020: Offer the assistant's commands after "/"
+- #4002, #4013: Answer the assistant's yes/no question with buttons
+- #4090, #4094: Accept or refuse an assistant in an encrypted group
+- #4072, #4130: Recent chats in the system share sheet
+- #3943: Minimize a running call into a band above the app
+- #4137, #4110, #4074: Start a call without ringing, shown in the chat
+- #3947, #4025, #4109, #4076: Ring a call push only while the call rings
+- #4014, #4073: Mobile notifications of a chat, timed mute from the web
+- #4103: Show Do not disturb as a moon in the presence badge
+- #4198: Show the whole status in the profile
+- #3965, #4062: Let the owner delete a group
+- #3927: Keep a direct chat the other person left as a read-only history
+- #3945, #3985, #4018: Offline banner, and Retry when something fails
+- #3969: Explain a session that ended on the server
+- #4061: Ask for the update when a newer minor version is out
+- #4039, #4129, #4136: Usage measurement, asked once
+- #4057: Build and run the app on Windows
+- Translated using Weblate (French, Russian, Vietnamese, Indonesian, Irish)
 
 ### Changed
 - #3961: Redesign new chat and new group
 - #3896, #3895, #3932, #3909, #3940: One page header, search bar and skeleton
 - #3876: Report messages through the shared report flow
 - #3949, #3959, #3951: Faster room updates, thumbnails and fades
-- #3910, #3933, #3875, #3874, #3873, #3863, #3877, #3837, #3953: Riverpod
+- #3910, #3933, #3875, #3874, #3873, #3863, #3877, #3837, #3953, #3971,
+  #3972, #3980, #3984, #4028: Riverpod
 - #3852: Remove the unreachable sign-up screen
 - #3939, #3963, #3944, #3930: Nightly builds for testers, CI checks
+- #4032: Faster cold start to the chat list
+- #3941, #4024: Pin, mute and read a chat at once, undone if refused
+- #4152: Clearer English texts
+- #4008, #3986: One shape for outlined buttons, one row style for members
+- #4168: Keep the search bar at the same place on every tab
+- #4065: Load history and gallery media before the edge
+- #4029, #4063, #4139, #4148: Refactor jumps, dialogs, devices and calls
+- #3981, #3983, #4058, #4131, #4138: Release and macOS CI
 
 ### Fixed
 - #3938: Show the incoming call above the app lock
@@ -48,10 +84,43 @@
 - #3862: Use the React thread icon on mobile
 - #3835: Build only the visible contacts on the New chat screen
 - #3830: Cancel client subscriptions when MatrixState is disposed
+- #4170: Paste a copied image from the iOS keyboard into the composer
+- #4171: Scroll the chat list to the top when Chats is tapped again
+- #4172, #4027: Keep the profile avatar painted and on every tab
+- #4173: Focus the caption field when the media preview opens
+- #4146: Keep the send time and scroll position when editing a message
+- #4195: Keep a video opened while its cancelled download is cleaned up
+- #4145: Show call and media previews in Activity as the chat list does
+- #4144: Show encryption off for an unencrypted private group
+- #4149: Keep a turn-off synced during the turn-on re-read
+- #4134: Remove the empty line above the time of a message with comments
+- #4125: Hide the caption of a voice message sent without one
+- #4124: Go back to Settings from the logs screen
+- #4126: Keep the folder emoji picker above the keyboard
+- #4064, #3931: Return makes a new line on phones, markdown read by line
+- #4007: Wait for the recorder to stop before sending a voice message
+- #3978: Skip link previews in encrypted chats
+- #4021: Respect the private read receipts setting
+- #4022, #3999: Follow chats deleted and Broadcasts created on the web
+- #4003: Keep custom content keys when a text is sent, edited or retried
+- #4093, #4100: Keep Suppress @room right, never offer a banned user
+- #4098: Highlight search matches that differ by accents
+- #4099, #3979: Keep the order and the media when the viewer loads more
+- #3982, #4026: Free and abort a timed-out image download
+- #4037: Never scroll the chat to a non-finite offset
+- #3952: Pin only the tabs when the group info list scrolls
+- #3955: Trust the Scribe switch only when an admin set it
+- #3967: Show localized errors in the loading dialog
+- #4042: Open the chat from the fallback push notification
+- #3942, #4102, #4147: Who is in a call, silent voice rooms, failed joins
+- #4060, #4117: Keep the account when its token cannot be refreshed or read
+- #4095, #4118: Leave the call and do not wait before logging out
+- #4169: Drop a Drive sign-in that ends after an account switch
 
 ### Tests
 - #3970, #3926, #3923, #3911, #3836, #3846: E2E for share, media, Group info
 - #3917, #3922, #3921, #3894: Mentions, search, queue and harness tests
+- #4107, #4140: Recorder wait, Assign roles and the Exceptions role picker
 
 ## [2.30.0] - 2026-11-28
 ### Added
