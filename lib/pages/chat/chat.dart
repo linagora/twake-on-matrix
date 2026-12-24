@@ -1621,7 +1621,11 @@ class ChatController extends ConsumerState<Chat>
     final displayEvent = timeline != null
         ? eventToEdit.getDisplayEventWithoutEditEvent(timeline)
         : eventToEdit;
-    sendController.text = displayEvent.isCaptionModeOrReply()
+    final editsCaption =
+        displayEvent.isCaptionModeOrReply() ||
+        displayEvent.isVideoOrImage ||
+        displayEvent.messageType == MessageTypes.File;
+    sendController.text = editsCaption
         ? displayEvent.plaintextCaption
         : displayEvent.calcLocalizedBodyFallback(
             MatrixLocals(L10n.of(context)!),

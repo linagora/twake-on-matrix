@@ -599,6 +599,44 @@ void main() {
     await leaveTheApp(tester);
   });
 
+  for (final (msgtype, body) in [
+    (MessageTypes.File, ''),
+    (MessageTypes.File, 'Report.pdf'),
+    (MessageTypes.Image, ''),
+    (MessageTypes.Video, ''),
+  ]) {
+    testWidgets('editing a $msgtype whose caption was removed starts empty '
+        '(body: "$body")', (tester) async {
+      await openChat(tester);
+      final chat = tester.state<ChatController>(find.byType(Chat));
+      final media = Event(
+        type: EventTypes.Message,
+        content: {
+          'msgtype': msgtype,
+          'body': 'Old caption',
+          'filename': 'Report.pdf',
+        },
+        eventId: r'$file',
+        senderId: _bot,
+        originServerTs: DateTime.utc(2026, 12, 8),
+        room: room,
+      );
+      chat.timeline!.addAggregatedEvent(
+        captionEdit(r'$file', body)
+          ..content['m.new_content'] = {
+            'msgtype': msgtype,
+            'body': body,
+            'filename': 'Report.pdf',
+          },
+      );
+
+      chat.editAction(editEvent: media);
+
+      expect(chat.sendController.text, isEmpty);
+      await leaveTheApp(tester);
+    });
+  }
+
   testWidgets('editing a file while the timeline is reloaded starts from the '
       'caption it has', (tester) async {
     await openChat(tester);

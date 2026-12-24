@@ -723,7 +723,10 @@ extension FutureEventExtension on Event {
       content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
       content;
 
-  String get plaintextCaption => text.isEmpty ? '' : plaintextBody;
+  String get plaintextCaption =>
+      text.isEmpty || text == content.tryGet<String>('filename')
+      ? ''
+      : plaintextBody;
 
   String? get fileCaption {
     final shownFilename = _shownContent.tryGet<String>('filename');
