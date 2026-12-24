@@ -78,6 +78,7 @@ import 'package:twake_chat/providers/rollback_removals_provider.dart';
 import 'package:twake_chat/providers/twake_supported_provider.dart';
 import 'package:twake_chat/data/account/logout_removals.dart';
 import 'package:twake_chat/data/account/quiet_logouts.dart';
+import 'package:twake_chat/utils/notification_avatar_cache.dart';
 import 'package:twake_chat/providers/login_homeserver_summary_provider.dart';
 import 'package:twake_chat/providers/room_send_queue_service_provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_homeserver_summary_extension.dart';
@@ -422,7 +423,7 @@ class MatrixState extends ConsumerState<Matrix>
   ({String roomId, String threadRootId})? get activeThread =>
       TwakeApp.router.activeThread;
 
-  final linuxNotifications = PlatformInfos.isLinux
+  NotificationsClient? linuxNotifications = PlatformInfos.isLinux
       ? NotificationsClient()
       : null;
   final Map<String, int> linuxNotificationIds = {};
@@ -756,9 +757,11 @@ class MatrixState extends ConsumerState<Matrix>
                     e.content['sender'] != currentClient.userID,
               )
               .listen((e) {
-                if (!PlatformInfos.isMacOS) return showLocalNotification(e);
+                final shown = PlatformInfos.isMacOS
+                    ? showMacosNotification(currentClient, e)
+                    : showLocalNotification(e);
                 unawaited(
-                  showMacosNotification(currentClient, e).catchError(
+                  shown.catchError(
                     (Object err, StackTrace s) =>
                         _report(err, s, 'notification of $name'),
                   ),
@@ -899,6 +902,16 @@ class MatrixState extends ConsumerState<Matrix>
     if (_quietLogouts.consume(client.clientName, state)) return;
     _updateMacosDock(loggedOut: state == LoginState.loggedIn ? null : client);
     if (state != LoginState.loggedIn) publishShareTargets(loggedOut: client);
+    if (state != LoginState.loggedIn && PlatformInfos.isLinux) {
+      unawaited(
+        NotificationAvatarCache.open()
+            .then((cache) => cache.clear())
+            .catchError(
+              (Object e, StackTrace s) =>
+                  _report(e, s, 'notification avatars of ${client.clientName}'),
+            ),
+      );
+    }
     final loggedInWithMultipleClients = accountClients.length > 1;
     if (loggedInWithMultipleClients && state != LoginState.loggedIn) {
       await _handleLogoutWithMultipleAccount(

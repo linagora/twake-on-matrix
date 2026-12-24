@@ -93,19 +93,32 @@ The script puts the pinned Flutter (from fvm) and NASM on the `PATH`, copies `co
 
 #### Linux
 
-- [ ] Lib JsonCPP
-- [ ] Lib Secret
-- [ ] Lib RHash
-- [ ] Lib WebKit 2 GTK
-- [ ] Lib OLM
+- [ ] The build tools and libraries of the command below
+- [ ] Rust (see below), to build the vodozemac encryption library
+- [ ] A keyring that provides the Secret Service API (GNOME Keyring, KWallet), to keep the session and the key of the local database
 
-_If needed, a complete list is available in the `flake.nix`._
-
-On Ubuntu, the following command should install all the required elements:
+On Debian 13 (Ubuntu 24.04 has the same package names), the following command installs the required packages:
 
 ```bash
-sudo apt install libjsoncpp1 libsecret-1-dev libsecret-1-0 librhash0 libwebkit2gtk-4.0-dev libolm3
+sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev libcurl4-openssl-dev libmpv-dev libwebkit2gtk-4.1-dev default-jdk-headless gnome-keyring fonts-noto-color-emoji
 ```
+
+Then, from the repository root:
+
+```bash
+./scripts/run-linux.sh
+```
+
+The script puts the pinned Flutter (from fvm) and cargo on the `PATH`, copies `config.sample.json` to `config.json` if needed, generates the sources and starts the app in debug mode. `--release` builds and launches a release build (`build/linux/x64/release/bundle/twake_chat`). `SENTRY_DSN` and `SENTRY_ENVIRONMENT`, when set, are passed to the build.
+
+It also runs in WSL 2 on Windows 11, which shows the window through WSLg:
+
+- Clone the repository inside the Linux file system, not under `/mnt/c`.
+- The keyring asks for a password on the first launch. Without a keyring the local database is not encrypted.
+- The SSO login opens the default browser of the distribution: install one, or declare a `.desktop` file that starts the Windows one.
+- The notifications need a notification daemon, such as `dunst`, and the X11 socket of WSLg, which systemd hides. Link it back with the line `L+ /tmp/.X11-unix/X0 - - - - /mnt/wslg/.X11-unix/X0` in `/etc/tmpfiles.d/wslg-x11.conf`, then restart WSL.
+- `scripts/run-linux.sh` draws with the graphics card of Windows. If the display is wrong, start it with `GALLIUM_DRIVER=llvmpipe` to draw on the CPU.
+- If a first build fails for a missing package, delete `build/linux` before the next one: CMake keeps the wrong install path in its cache.
 
 ---
 

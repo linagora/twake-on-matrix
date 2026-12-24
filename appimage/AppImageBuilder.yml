@@ -12,7 +12,7 @@ AppDir:
     name: Twake Chat
     icon: twake
     version: latest
-    exec: fluffychat
+    exec: twake_chat
     exec_args: $@
   apt:
     arch:

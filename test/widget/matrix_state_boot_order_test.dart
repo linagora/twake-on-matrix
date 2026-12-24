@@ -6,8 +6,11 @@ import 'package:async/async.dart' show StreamGroup;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:dio/dio.dart';
+import 'package:twake_chat/widgets/local_notifications_extension.dart';
+import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:desktop_notifications/desktop_notifications.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide Notification;
 import 'package:flutter/services.dart';
 import 'package:flutter_app_badger/flutter_app_badger.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' show MockClient;
 import 'package:matrix/encryption.dart';
-import 'package:matrix/matrix.dart';
+import 'package:matrix/matrix.dart' hide Notification;
 import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1038,6 +1041,80 @@ class _RecordingFederation extends Fake
 }
 
 class _UnusedTom extends Fake implements ToMConfigurationsRepository {}
+
+class _RecordingNotifications extends Fake implements NotificationsClient {
+  final shown = <String>[];
+
+  @override
+  Future<Notification> notify(
+    String summary, {
+    String body = '',
+    String appName = '',
+    String appIcon = '',
+    int expireTimeoutMs = -1,
+    int replacesId = 0,
+    List<NotificationHint> hints = const [],
+    List<NotificationAction> actions = const [],
+  }) async {
+    shown.add(body);
+    return _SilentNotification();
+  }
+
+  @override
+  Future<void> close() async {}
+}
+
+class _SilentNotification extends Fake implements Notification {
+  @override
+  int get id => 1;
+
+  @override
+  Future<String> get action => Completer<String>().future;
+}
+
+class _EmptyDatabase extends Fake implements DatabaseApi {
+  @override
+  Future<List<Event>> getEventList(
+    Room room, {
+    int start = 0,
+    bool onlySending = false,
+    int? limit,
+  }) async => [];
+
+  @override
+  Future<User?> getUser(String userId, Room room) async => null;
+}
+
+class _NotifiedClient extends _RoomsBootClient {
+  _NotifiedClient() : super('a', userID: '@a:s');
+
+  @override
+  Room? getRoomById(String id) =>
+      rooms.where((room) => room.id == id).firstOrNull;
+
+  @override
+  Map<String, List<String>> get directChats => {
+    '@bob:s': ['!r:s'],
+  };
+
+  @override
+  Set<String> get roomPreviewLastEvents => {};
+
+  @override
+  DatabaseApi get database => _EmptyDatabase();
+
+  @override
+  Map<String, BasicEvent> get accountData => {};
+
+  @override
+  bool get formatLocalpart => true;
+
+  @override
+  bool get mxidLocalPartFallback => true;
+
+  @override
+  bool get autoRequestProfileForMissingUsers => false;
+}
 
 /// A homeserver summary that announces the ToM server at [url].
 HomeserverSummary _summaryWithToM(
@@ -3000,7 +3077,8 @@ void main() {
 
     await harness.run(() async {
       await _recordedSwitch(harness);
-      messenger.setMockMethodCallHandler(channel, (_) async {
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method != 'getTemporaryDirectory') return tempDir.path;
         if (!deletionStarted.isCompleted) deletionStarted.complete();
         await release.future;
         return tempDir.path;
@@ -3249,4 +3327,119 @@ void main() {
     expect(shown, isNotEmpty, reason: 'the Dock badge was never set');
     expect(shown.last, 2);
   }, skip: !Platform.isMacOS);
+
+  group('on Linux, logging out removes the notification avatars', () {
+    File cachedAvatar() {
+      addTearDown(() => PlatformInfos.isTestingForLinux = false);
+      final support = File(_downloadedFiles().other.path).parent;
+      return File(p.join(support.path, 'notiavatars', 'room'))
+        ..createSync(recursive: true);
+    }
+
+    testWidgets('of the only account', (tester) async {
+      final avatar = cachedAvatar();
+      final last = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [last]);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        PlatformInfos.isTestingForLinux = true;
+        await _logoutAndWait(
+          harness,
+          last,
+          () =>
+              harness.container.read(accountsProvider) is! Active &&
+              !avatar.existsSync(),
+        );
+      });
+
+      expect(avatar.parent.existsSync(), isFalse);
+    });
+
+    testWidgets('when another account stays signed in', (tester) async {
+      final avatar = cachedAvatar();
+      final hand = _activeAndNext(tester);
+
+      await hand.harness.run(() async {
+        final recorded = await _recordedSwitch(hand.harness);
+        PlatformInfos.isTestingForLinux = true;
+        await _logoutAndWait(
+          hand.harness,
+          hand.active,
+          () =>
+              recorded.coordinator.isAppliedTo(hand.next) &&
+              !avatar.existsSync(),
+        );
+        await hand.harness.unmount();
+      });
+
+      expect(avatar.parent.existsSync(), isFalse);
+    });
+  });
+
+  group('on Linux, a message of the open room', () {
+    Future<List<String>> notified(
+      WidgetTester tester,
+      AppLifecycleState state,
+    ) async {
+      final client = _NotifiedClient();
+      final room = Room(id: '!r:s', client: client, notificationCount: 1);
+      room.states[EventTypes.RoomName] = {
+        '': StrippedStateEvent(
+          type: EventTypes.RoomName,
+          senderId: '@bob:s',
+          stateKey: '',
+          content: {'name': 'Team'},
+        ),
+      };
+      final notifications = _RecordingNotifications();
+      final harness = _Harness(tester, [client]);
+      addTearDown(() => TwakeApp.router.go('/'));
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+
+      await harness.run(() async {
+        await harness.mount(routed: true);
+        await harness.settle();
+        client.rooms = [room];
+        harness.matrix.linuxNotifications = notifications;
+        TwakeApp.router.go('/rooms/!r:s');
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await harness.matrix.showLocalNotification(
+          EventUpdate(
+            roomID: '!r:s',
+            type: EventUpdateType.timeline,
+            content: {
+              'type': EventTypes.Message,
+              'event_id': r'$e:s',
+              'sender': '@bob:s',
+              'origin_server_ts': 0,
+              'content': {'msgtype': 'm.text', 'body': 'hello'},
+            },
+          ),
+        );
+        await harness.unmount();
+      });
+      return notifications.shown;
+    }
+
+    testWidgets('is not notified while the app is resumed', (tester) async {
+      expect(await notified(tester, AppLifecycleState.resumed), isEmpty);
+    });
+
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+    ]) {
+      testWidgets('is notified once while the app is ${state.name}', (
+        tester,
+      ) async {
+        expect(await notified(tester, state), ['hello']);
+      });
+    }
+  });
 }

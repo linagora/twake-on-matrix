@@ -569,14 +569,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.4.4"
-  desktop_lifecycle:
-    dependency: "direct main"
-    description:
-      name: desktop_lifecycle
-      sha256: "97172984460cdd348a86043f392ca2467467abc27c367f4986f0ba71861248c2"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.1.2"
   desktop_notifications:
     dependency: "direct main"
     description:

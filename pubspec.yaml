@@ -23,7 +23,6 @@ dependencies:
   dartz: ^0.10.1
   debounce_throttle: ^2.0.0
   desktop_drop: ^0.4.4
-  desktop_lifecycle: ^0.1.0
   desktop_notifications: ^0.6.3
   # flutter_web_auth_2's Windows/Linux webview: its title bar engine runs main().
   desktop_webview_window: ^0.2.3
