@@ -91,6 +91,7 @@ class MessageReactionDialog extends ConsumerWidget {
                 child: ValueListenableBuilder(
                   valueListenable: displayEmojiPicker,
                   builder: (context, display, child) {
+                    final actions = messageContextMenu(event);
                     final reactionsShown =
                         showReactions && event.room.canSendReactions;
                     return ReactionsDialogWidget(
@@ -128,7 +129,7 @@ class MessageReactionDialog extends ConsumerWidget {
                       myEmojiReacted: relatesTo?['key'] ?? '',
                       onClickEmojiReactionAction: (emoji) =>
                           onToggleEmojiReaction?.call(emoji, event),
-                      contextMenuWidget: display
+                      contextMenuWidget: display || actions.isEmpty
                           ? const SizedBox()
                           : Padding(
                               padding: const .only(top: _menuGap),
@@ -141,7 +142,7 @@ class MessageReactionDialog extends ConsumerWidget {
                                 ),
                                 child: _PagedContextMenu(
                                   event: event,
-                                  actions: messageContextMenu(event),
+                                  actions: actions,
                                   themeContextMenu: themeContextMenu,
                                   iconContextMenu: iconContextMenu,
                                 ),
