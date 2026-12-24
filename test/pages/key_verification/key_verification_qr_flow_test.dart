@@ -207,9 +207,16 @@ void main() {
   late _FakeScanner scanner;
 
   void makeSessionUnverified() {
-    final session =
-        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
-    session.signatures = {};
+    final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+    final session = devices[client.deviceID]!;
+    devices[client.deviceID!] = DeviceKeys.fromJson({
+      ...session.toJson(),
+      'keys': {
+        ...session.keys,
+        'ed25519:${client.deviceID}': client.fingerprintKey,
+      },
+      'signatures': <String, dynamic>{},
+    }, client)..setDirectVerified(session.directVerified);
   }
 
   setUpAll(() async {
@@ -254,11 +261,12 @@ void main() {
   Uint8List keyBytes(SignableKey key) =>
       base64.decode(base64.normalize(key.ed25519Key!));
 
-  Uint8List codeOfTrustedPeer({
+  Uint8List codeWith({
+    required int mode,
+    required List<int> firstKey,
+    required List<int> secondKey,
     String transactionId = _transactionId,
-    int mode = 1,
   }) {
-    final ownKeys = client.userDeviceKeys[client.userID]!;
     final transaction = utf8.encode(transactionId);
     return Uint8List.fromList([
       ...ascii.encode(KeyVerification.prefix),
@@ -267,10 +275,23 @@ void main() {
       0,
       transaction.length,
       ...transaction,
-      ...keyBytes(ownKeys.masterKey!),
-      ...keyBytes(ownKeys.deviceKeys[client.deviceID]!),
+      ...firstKey,
+      ...secondKey,
       ...List.filled(11, 0xFF),
     ]);
+  }
+
+  Uint8List codeOfTrustedPeer({
+    String transactionId = _transactionId,
+    int mode = 1,
+  }) {
+    final ownKeys = client.userDeviceKeys[client.userID]!;
+    return codeWith(
+      mode: mode,
+      firstKey: keyBytes(ownKeys.masterKey!),
+      secondKey: keyBytes(ownKeys.deviceKeys[client.deviceID]!),
+      transactionId: transactionId,
+    );
   }
 
   _RecordingRequest newRequest({
@@ -1394,6 +1415,167 @@ void main() {
 
       expect(request.canceledCode, 'm.timeout');
       expect(find.text('Verification failed'), findsOneWidget);
+    });
+  });
+
+  group('A scanned code is validated', () {
+    SignableKey ownMasterKey() =>
+        client.userDeviceKeys[client.userID]!.masterKey!;
+    SignableKey ownSessionKey() =>
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
+    SignableKey peerDeviceKey() =>
+        client.userDeviceKeys[client.userID]!.deviceKeys[_peerDevice]!;
+    SignableKey otherMasterKey() =>
+        client.userDeviceKeys[_otherPerson]!.masterKey!;
+
+    Future<_RecordingRequest> scanWith(
+      WidgetTester tester,
+      Uint8List code, {
+      required bool isSelfVerification,
+      required bool trustsOwnIdentity,
+    }) async {
+      final comparedKeys = [ownMasterKey(), peerDeviceKey(), otherMasterKey()];
+      for (final key in comparedKeys) {
+        key.setDirectVerified(false);
+        addTearDown(() => key.setDirectVerified(false));
+      }
+      ownMasterKey().setDirectVerified(trustsOwnIdentity);
+      final request = isSelfVerification
+          ? newRequest()
+          : newRequest(userId: _otherPerson, deviceId: _otherPersonDevice);
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request, _displayerMethods);
+      await tester.tap(find.text(_scanLabel));
+      await tester.pump();
+      await scan(tester, code);
+      return request;
+    }
+
+    Future<void> stopSecretRetries(WidgetTester tester) async {
+      await tester.pump(_firstSecretRetry);
+      await settleRealIo(tester);
+      await tester.pump(_secondSecretRetry);
+    }
+
+    for (final (mode, isSelf, trustsOwn, keys, verifiedKey)
+        in <
+          (
+            int,
+            bool,
+            bool,
+            (SignableKey, SignableKey) Function(),
+            SignableKey Function(),
+          )
+        >[
+          (
+            0x00,
+            false,
+            true,
+            () => (otherMasterKey(), ownMasterKey()),
+            otherMasterKey,
+          ),
+          (
+            0x01,
+            true,
+            false,
+            () => (ownMasterKey(), ownSessionKey()),
+            ownMasterKey,
+          ),
+          (
+            0x02,
+            true,
+            true,
+            () => (peerDeviceKey(), ownMasterKey()),
+            peerDeviceKey,
+          ),
+        ]) {
+      flowTest('mode $mode accepts the expected code', (tester) async {
+        final (first, second) = keys();
+        final request = await scanWith(
+          tester,
+          codeWith(
+            mode: mode,
+            firstKey: keyBytes(first),
+            secondKey: keyBytes(second),
+          ),
+          isSelfVerification: isSelf,
+          trustsOwnIdentity: trustsOwn,
+        );
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(verifiedKey().directVerified, isTrue);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await stopSecretRetries(tester);
+      });
+
+      for (final altered in ['first', 'second']) {
+        flowTest('mode $mode refuses an altered $altered key', (tester) async {
+          final (first, second) = keys();
+          final unexpected = List.filled(32, 0x42);
+          final request = await scanWith(
+            tester,
+            codeWith(
+              mode: mode,
+              firstKey: altered == 'first' ? unexpected : keyBytes(first),
+              secondKey: altered == 'second' ? unexpected : keyBytes(second),
+            ),
+            isSelfVerification: isSelf,
+            trustsOwnIdentity: trustsOwn,
+          );
+
+          expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+          expect(request.canceledCode, 'm.invalid_key');
+          expect(verifiedKey().directVerified, isFalse);
+          expect(find.text('Verification failed'), findsOneWidget);
+          await stopSecretRetries(tester);
+        });
+      }
+
+      flowTest('mode $mode refuses the other kind of request', (tester) async {
+        final (first, second) = keys();
+        final request = await scanWith(
+          tester,
+          codeWith(
+            mode: mode,
+            firstKey: keyBytes(mode == 0x00 ? ownMasterKey() : first),
+            secondKey: keyBytes(second),
+          ),
+          isSelfVerification: !isSelf,
+          trustsOwnIdentity: true,
+        );
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+        expect(request.canceledCode, 'm.invalid_key');
+        await stopSecretRetries(tester);
+      });
+    }
+
+    flowTest('against the key of this session', (tester) async {
+      final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+      final session = devices[client.deviceID]!;
+      addTearDown(() => devices[client.deviceID!] = session);
+      final listedKey = devices[client.deviceID!] = DeviceKeys.fromJson({
+        ...session.toJson(),
+        'keys': {
+          ...session.keys,
+          'ed25519:${client.deviceID}': peerDeviceKey().ed25519Key,
+        },
+      }, client);
+
+      final request = await scanWith(
+        tester,
+        codeWith(
+          mode: 0x01,
+          firstKey: keyBytes(ownMasterKey()),
+          secondKey: keyBytes(listedKey),
+        ),
+        isSelfVerification: true,
+        trustsOwnIdentity: false,
+      );
+
+      expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+      expect(ownMasterKey().directVerified, isFalse);
+      await stopSecretRetries(tester);
     });
   });
 
