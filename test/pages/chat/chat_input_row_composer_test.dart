@@ -29,6 +29,7 @@ import 'package:twake_chat/utils/search/search_engine.dart';
 
 import '../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import '../../fake_client.dart';
+import '../../utils/app_theme.dart';
 
 // Which message field a chat gets (review of #3843): the compact composer is
 // for a wide screen; a phone keeps its own row, whatever the device stored.
@@ -164,6 +165,7 @@ Future<void> _pumpField(
   required Size size,
   required String composerStyle,
   _Chat? chat,
+  ThemeData? theme,
   List<Override> overrides = const [],
 }) async {
   SharedPreferences.setMockInitialValues({
@@ -178,7 +180,9 @@ Future<void> _pumpField(
       retry: (_, _) => null,
       overrides: overrides,
       child: MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+        theme:
+            theme ??
+            ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
         locale: const Locale('en'),
         localizationsDelegates: L10n.localizationsDelegates,
         supportedLocales: L10n.supportedLocales,
@@ -258,6 +262,30 @@ void main() {
         findsNothing,
       );
     });
+  });
+
+  group('the field of the dark theme leaves the frame visible', () {
+    for (final (name, size, composerStyle) in [
+      ('on a phone', _phone, 'classic'),
+      ('in the classic bar', _wide, 'classic'),
+      ('in the compact composer', _wide, 'compact'),
+    ]) {
+      testWidgets(name, (tester) async {
+        final theme = await appThemeOf(tester, Brightness.dark);
+
+        await _pumpField(
+          tester,
+          size: size,
+          composerStyle: composerStyle,
+          theme: theme,
+        );
+
+        final field = tester.widget<InputDecorator>(
+          find.byType(InputDecorator),
+        );
+        expect(field.decoration.filled, isFalse);
+      });
+    }
   });
 
   _scheduledMessagesButtonTests();
