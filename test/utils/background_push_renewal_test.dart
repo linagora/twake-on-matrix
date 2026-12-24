@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
@@ -14,7 +16,12 @@ import '../data/chat_backup/fake_key_backup.dart';
 import '../fake_client.dart';
 
 class _OverwrittenClient extends Fake implements Client {
-  _OverwrittenClient(this.deviceID, this._backup);
+  _OverwrittenClient(
+    this.deviceID,
+    this._backup, {
+    this.userID = '@overwritten:x',
+    this.accountDataLoading,
+  });
 
   final FakeKeyBackup _backup;
   int logouts = 0;
@@ -24,10 +31,10 @@ class _OverwrittenClient extends Fake implements Client {
   final String deviceID;
 
   @override
-  String? get userID => '@overwritten:x';
+  final String userID;
 
   @override
-  Future<void>? get accountDataLoading => null;
+  final Future<void>? accountDataLoading;
 
   @override
   Encryption? get encryption => _backup.encryption;
@@ -69,21 +76,32 @@ void main() {
     }
   }
 
+  Future<void> showApp(WidgetTester tester) => tester.pumpWidget(
+    MaterialApp(
+      navigatorKey: TwakeApp.routerKey,
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: const Scaffold(),
+    ),
+  );
+
+  Finder renewalPrompt() => find.text(l10n.deviceIdentityRenewTitle);
+
+  Future<void> startRenewal(
+    WidgetTester tester,
+    _OverwrittenClient client,
+  ) async {
+    await showApp(tester);
+    push.renewOverwrittenSession(client);
+    await settle(tester);
+  }
+
   Future<_OverwrittenClient> renew(
     WidgetTester tester,
     FakeKeyBackup backup,
   ) async {
     final client = _OverwrittenClient('DEVICE${devices++}', backup);
-    await tester.pumpWidget(
-      MaterialApp(
-        navigatorKey: TwakeApp.routerKey,
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: const Scaffold(),
-      ),
-    );
-    push.renewOverwrittenSession(client);
-    await settle(tester);
+    await startRenewal(tester, client);
     await tester.tap(find.text(l10n.ok));
     await settle(tester);
     return client;
@@ -148,7 +166,7 @@ void main() {
     push.renewOverwrittenSession(client);
     await settle(tester);
 
-    expect(find.text(l10n.deviceIdentityRenewTitle), findsNothing);
+    expect(renewalPrompt(), findsNothing);
     expect(client.logouts, 0);
   });
 
@@ -164,5 +182,56 @@ void main() {
     await choose(tester, find.text(l10n.signOutAnyway));
 
     expect(client.logouts, 0);
+  });
+
+  testWidgets('two accounts with the same device id are both asked', (
+    tester,
+  ) async {
+    final device = 'DEVICE${devices++}';
+    for (final userId in ['@first:x', '@second:x']) {
+      await startRenewal(
+        tester,
+        _OverwrittenClient(device, FakeKeyBackup(), userID: userId),
+      );
+
+      expect(renewalPrompt(), findsOneWidget);
+      await choose(tester, find.text(l10n.ok));
+    }
+  });
+
+  testWidgets('a warning with no screen to show it on is not used up', (
+    tester,
+  ) async {
+    final loading = Completer<void>();
+    final client = _OverwrittenClient(
+      'DEVICE${devices++}',
+      FakeKeyBackup(waiting: 1, accepts: false),
+      accountDataLoading: loading.future,
+    );
+    await startRenewal(tester, client);
+    await choose(tester, find.text(l10n.ok));
+
+    await tester.pumpWidget(const SizedBox());
+    loading.complete();
+    await settle(tester);
+    expect(client.logouts, 0);
+
+    await startRenewal(tester, client);
+    expect(renewalPrompt(), findsOneWidget);
+  });
+
+  testWidgets('names the account when it is not the one shown', (tester) async {
+    final client = _OverwrittenClient(
+      'DEVICE${devices++}',
+      FakeKeyBackup(waiting: 1, accepts: false),
+      userID: '@other:x',
+    );
+
+    await startRenewal(tester, client);
+    expect(find.textContaining('@other:x'), findsOneWidget);
+    await choose(tester, find.text(l10n.ok));
+
+    expect(find.text(l10n.keyBackupFailedTitle), findsOneWidget);
+    expect(find.textContaining('@other:x'), findsOneWidget);
   });
 }

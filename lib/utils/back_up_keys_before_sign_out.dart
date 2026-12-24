@@ -8,34 +8,44 @@ Future<bool> backUpKeysBeforeSignOut({
   required Future<RoomKeysBackupResult> Function() backUp,
   required void Function(Object error, StackTrace stackTrace) onError,
   required bool Function() isStillNeeded,
+  String? otherAccountId,
 }) async {
   while (true) {
-    final backup = await TwakeDialog.showFutureLoadingDialogFullScreen(
-      future: () async {
-        try {
-          return await backUp();
-        } catch (e, s) {
-          onError(e, s);
-          return RoomKeysBackupResult.failed;
-        }
-      },
-    );
+    final result = await _backUpBehindLoading(backUp, onError);
     if (!isStillNeeded()) return false;
-    final result = backup.result ?? RoomKeysBackupResult.failed;
     if (result == RoomKeysBackupResult.saved) return true;
-    final context = TwakeApp.routerKey.currentContext;
-    if (context == null || !context.mounted) return false;
-    final choice = await showKeyBackupFailedDialog(
-      context,
-      isLocked: result == RoomKeysBackupResult.locked,
-    );
-    switch (choice) {
-      case KeyBackupFailedChoice.retry:
-        continue;
-      case KeyBackupFailedChoice.signOutAnyway:
-        return isStillNeeded();
-      case KeyBackupFailedChoice.cancel:
-        return false;
-    }
+    final choice = await _askAfterFailure(result, otherAccountId);
+    if (choice == KeyBackupFailedChoice.retry) continue;
+    return choice == KeyBackupFailedChoice.signOutAnyway && isStillNeeded();
   }
+}
+
+Future<RoomKeysBackupResult> _backUpBehindLoading(
+  Future<RoomKeysBackupResult> Function() backUp,
+  void Function(Object error, StackTrace stackTrace) onError,
+) async {
+  final backup = await TwakeDialog.showFutureLoadingDialogFullScreen(
+    future: () async {
+      try {
+        return await backUp();
+      } catch (e, s) {
+        onError(e, s);
+        return RoomKeysBackupResult.failed;
+      }
+    },
+  );
+  return backup.result ?? RoomKeysBackupResult.failed;
+}
+
+Future<KeyBackupFailedChoice> _askAfterFailure(
+  RoomKeysBackupResult result,
+  String? otherAccountId,
+) async {
+  final context = TwakeApp.routerKey.currentContext;
+  if (context == null || !context.mounted) return KeyBackupFailedChoice.cancel;
+  return showKeyBackupFailedDialog(
+    context,
+    isLocked: result == RoomKeysBackupResult.locked,
+    otherAccountId: otherAccountId,
+  );
 }

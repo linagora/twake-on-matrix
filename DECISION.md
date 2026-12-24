@@ -1480,7 +1480,7 @@ to unlock it in Settings first, with « Cancel » in place of « Retry ».
 The sign-out the app asks for itself, when an older iOS version damaged the
 identity of the device, follows the same steps after « Please sign in again ».
 Closing the dialog keeps the session, and the app asks again on its next
-launch.
+launch. Both dialogs name the account when it is not the one on screen.
 
 Nothing new shows when no key waits or when all of them are saved.
 

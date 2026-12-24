@@ -8,8 +8,12 @@ enum KeyBackupFailedChoice { retry, signOutAnyway, cancel }
 Future<KeyBackupFailedChoice> showKeyBackupFailedDialog(
   BuildContext context, {
   required bool isLocked,
+  String? otherAccountId,
 }) async {
   final l10n = L10n.of(context)!;
+  final message = isLocked
+      ? l10n.keyBackupLockedMessage
+      : l10n.keyBackupFailedMessage;
   final choice = await showModal<KeyBackupFailedChoice>(
     context: context,
     useRootNavigator: false,
@@ -18,9 +22,7 @@ Future<KeyBackupFailedChoice> showKeyBackupFailedDialog(
           Navigator.of(context).pop(choice);
       return ConfirmationDialogBuilder(
         title: isLocked ? l10n.keyBackupLockedTitle : l10n.keyBackupFailedTitle,
-        textContent: isLocked
-            ? l10n.keyBackupLockedMessage
-            : l10n.keyBackupFailedMessage,
+        textContent: [?otherAccountId, message].join('\n\n'),
         confirmText: isLocked ? l10n.cancel : l10n.retry,
         cancelText: l10n.signOutAnyway,
         cancelLabelButtonColor: Theme.of(context).colorScheme.error,

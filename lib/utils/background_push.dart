@@ -216,7 +216,7 @@ class BackgroundPush {
     );
   }
 
-  final _renewalsOffered = <String?>{};
+  final _renewalsOffered = <(String?, String?)>{};
 
   /// The device's identity keys were overwritten by an older notification
   /// extension: tell the user, then log out so the next login gets a new,
@@ -228,9 +228,12 @@ class BackgroundPush {
     // runs again on the next launch.
     if (context == null || !context.mounted) return;
     // A refreshed access token runs the check again.
-    if (!_renewalsOffered.add(targetClient.deviceID)) return;
+    final session = (targetClient.userID, targetClient.deviceID);
+    if (!_renewalsOffered.add(session)) return;
     final l10n = L10n.of(context)!;
-    final call = _isActiveClient(targetClient)
+    final isActive = _isActiveClient(targetClient);
+    final otherAccountId = isActive ? null : targetClient.userID;
+    final call = isActive
         ? ProviderScope.containerOf(
             context,
             listen: false,
@@ -239,7 +242,7 @@ class BackgroundPush {
     await showOkAlertDialog(
       context: context,
       title: l10n.deviceIdentityRenewTitle,
-      message: l10n.deviceIdentityRenewMessage,
+      message: [?otherAccountId, l10n.deviceIdentityRenewMessage].join('\n\n'),
       okLabel: l10n.ok,
     );
     final canSignOut = await backUpKeysBeforeSignOut(
@@ -247,8 +250,15 @@ class BackgroundPush {
       onError: (e, s) =>
           Logs().w('[Push] Unable to back up the room keys', e, s),
       isStillNeeded: targetClient.isLogged,
+      otherAccountId: otherAccountId,
     );
-    if (!canSignOut) return;
+    if (!canSignOut) {
+      // The backup ended with no screen to warn on: the next check asks again.
+      if (TwakeApp.routerKey.currentContext == null) {
+        _renewalsOffered.remove(session);
+      }
+      return;
+    }
     try {
       if (identical(targetClient, client)) await removeCurrentPusher();
     } catch (e, s) {
