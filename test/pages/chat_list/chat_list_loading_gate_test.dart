@@ -32,8 +32,8 @@ import 'chat_list_header_test_harness.dart';
 // failed read never turns the account into one with no chat.
 
 class _SyncedClient extends Client {
-  _SyncedClient()
-    : super('testclient', database: EventIdListDatabase(const []));
+  _SyncedClient(super.clientName)
+    : super(database: EventIdListDatabase(const []));
 
   @override
   String? get prevBatch => 's1';
@@ -62,9 +62,12 @@ class _Screen {
   }
 }
 
-Future<_SyncedClient> _syncedClient(WidgetTester tester) async {
+Future<_SyncedClient> _syncedClient(
+  WidgetTester tester, {
+  String name = 'testclient',
+}) async {
   final client = await tester.runAsync(() async {
-    final c = _SyncedClient();
+    final c = _SyncedClient(name);
     FakeMatrixApi.client = c;
     c.httpClient = FakeMatrixApi();
     await c.checkHomeserver(
@@ -176,6 +179,7 @@ void main() {
   _roomsStillLoading();
   _failedReadNoWelcome();
   _noChatWelcome();
+  _changedUnderAnotherPage();
 }
 
 void _blankListWhileAccountData() {
@@ -289,4 +293,47 @@ void _noChatWelcome() {
     expect(find.byType(ChatListSkeleton), findsNothing);
     expect(find.textContaining('Start a chat, create a group'), findsOneWidget);
   });
+}
+
+/// Every way the chats screen changes under a page that covers it.
+void _changedUnderAnotherPage() {
+  final changes = <String, Future<void> Function(WidgetTester, _Screen)>{
+    'another account still loading': (tester, screen) async {
+      final other = await _syncedClient(tester, name: 'other');
+      other.roomsLoading = Completer<void>().future;
+      await _mount(tester, _Screen(other, screen.container));
+    },
+    'the last account logged out': (tester, screen) async {
+      screen.client.rooms.clear();
+      await _mount(tester, screen);
+    },
+  };
+  for (final MapEntry(key: change, value: apply) in changes.entries) {
+    testWidgets('$change, under another page: the chats screen is drawn once '
+        'back', (tester) async {
+      final screen = await _pump(tester);
+      await screen.give(tester, roomCount: 3);
+      screen.rooms.complete();
+      screen.accountData.complete();
+      screen.showsEntries = true;
+      screen.container.invalidate(roomListContentProvider);
+      await _settle(tester);
+      expect(find.byType(ChatListItem), findsWidgets);
+
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await apply(tester, screen);
+      navigator.pop();
+      await _settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(tester.takeException(), isNull);
+      expect(headerFinder, findsOneWidget);
+    });
+  }
 }
