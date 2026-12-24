@@ -93,9 +93,9 @@ class _FakeClient extends Fake implements Client {
     final error = joinedRoomsError;
     if (error != null) throw error;
     return {
-      ...knownRooms.keys,
       ...roomStateErrors.keys,
       ...serverRooms.keys,
+      ...knownRooms.keys,
     }.toList();
   }
 
@@ -149,6 +149,9 @@ class _FakeClient extends Fake implements Client {
 
   @override
   String? getDirectChatFromUserId(String userId) => directRoomId;
+
+  @override
+  List<Room> get rooms => knownRooms.values.toList();
 
   @override
   Room? getRoomById(String id) => knownRooms[id];
@@ -434,6 +437,28 @@ void main() {
         expect(client.leftRooms, ['!leftover']);
       });
     }
+
+    test('a slow unsynced room does not hide the synced one', () {
+      fakeAsync((async) {
+        client.roomStateDelay = const Duration(seconds: 35);
+        client.serverRooms['!slow'] = {};
+        client.onCreateRoom = (creation) => addSynced('!leftover', creation);
+        create().then<void>((_) {}, onError: (_) {});
+
+        async.elapse(const Duration(seconds: 15));
+
+        expect(client.leftRooms, ['!leftover']);
+      });
+    });
+
+    test('leaves the synced room when the rooms cannot be listed', () async {
+      client.joinedRoomsError = const SocketException('offline');
+      client.onCreateRoom = (creation) => addSynced('!leftover', creation);
+
+      await expectFails();
+
+      expect(client.leftRooms, ['!leftover']);
+    });
 
     test('gives up a slow lookup and leaves nothing afterwards', () {
       fakeAsync((async) {

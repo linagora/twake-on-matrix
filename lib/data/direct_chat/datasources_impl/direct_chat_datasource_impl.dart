@@ -92,6 +92,10 @@ class DirectChatDatasourceImpl implements DirectChatDatasource {
   }
 
   Future<String?> _searchJoinedRooms(Client client, String creationId) async {
+    for (final room in client.rooms) {
+      final creation = room.getState(EventTypes.RoomCreate)?.content;
+      if (creation?[_creationIdKey] == creationId) return room.id;
+    }
     for (final roomId in await client.getJoinedRooms()) {
       if (await _creationIdOf(client, roomId) == creationId) return roomId;
     }
