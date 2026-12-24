@@ -171,7 +171,7 @@ ContactSyncService contactSyncService(Ref ref, String userId) =>
       options: ContactSyncOptions(
         enrichers: [ref.watch(tomUserInfoEnricherProvider)],
         phonebookResolver: ref.watch(phonebookResolverProvider),
-        // The sources follow the active account: stop as soon as it changes.
-        isAccountActive: () => ref.read(currentUserIdProvider) == userId,
+        isAccountActive: () =>
+            ref.mounted && ref.read(currentUserIdProvider) == userId,
       ),
     );

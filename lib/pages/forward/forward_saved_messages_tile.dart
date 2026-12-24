@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/forward/forward_chat_row.dart';
 import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
@@ -29,7 +29,7 @@ class ForwardSavedMessagesTile extends StatelessWidget {
         L10n.of(context)!.savedMessagesRoom,
         overflow: TextOverflow.ellipsis,
         maxLines: 1,
-        style: ListItemStyle.titleTextStyle(),
+        style: TwakeThemes.listItemTitleStyle(context),
       ),
     );
   }

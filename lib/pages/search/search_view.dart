@@ -15,7 +15,6 @@ import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:twake_chat/widgets/twake_components/twake_loading/center_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Consumer;
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 
@@ -33,7 +32,6 @@ class SearchView extends StatelessWidget {
     final results = _results(context);
     if (embedded) return results;
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(SearchViewStyle.toolbarHeightSearch),
         child: _buildAppBarSearch(context),
@@ -184,7 +182,6 @@ class SearchView extends StatelessWidget {
     final l10n = L10n.of(context)!;
     return AppBar(
       toolbarHeight: SearchViewStyle.toolbarHeightSearch,
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       leadingWidth: double.infinity,
       leading: Padding(
         padding: SearchViewStyle.paddingLeadingAppBar,
@@ -213,7 +210,7 @@ class SearchView extends StatelessWidget {
       bottom: PreferredSize(
         preferredSize: const Size(double.infinity, 6),
         child: Container(
-          color: Theme.of(context).colorScheme.surfaceTint.withOpacity(0.08),
+          color: Theme.of(context).colorScheme.outlineVariant,
           height: 1,
         ),
       ),

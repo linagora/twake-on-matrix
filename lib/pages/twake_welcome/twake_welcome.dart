@@ -111,6 +111,7 @@ class TwakeWelcomeController extends ConsumerState<TwakeWelcome>
         },
       ),
     );
+    if (toast == null) return;
     _messenger = ScaffoldMessenger.of(context);
     _sessionEndedToast = toast;
     unawaited(

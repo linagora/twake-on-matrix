@@ -22,9 +22,15 @@ class ChatViewBodyStyle {
 
   static const double dragOverlayOpacity = 0.9;
 
-  static const Color backgroundColor = Color(0xFFF4EFE8);
+  static Color backgroundColorOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? const Color(0xFF2C3448)
+      : const Color(0xFFDEE4FC);
 
-  static String get imageBackground => Assets.images.chatBackground.path;
+  static String imageBackground(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? Assets.images.chatBgDark.path
+      : Assets.images.chatBgLight.path;
 
   static EdgeInsets inputBarPadding(BuildContext context) =>
       EdgeInsets.symmetric(

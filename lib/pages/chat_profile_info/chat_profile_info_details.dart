@@ -12,6 +12,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
+import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/pages/profile_info/profile_info_body/profile_status_message.dart';
 import 'package:twake_chat/utils/clipboard.dart';
@@ -43,6 +44,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
     this.onLeaveChat,
     this.onReportChat,
     this.onReportUser,
+    this.onNewChatOpen,
   });
 
   final String? displayName;
@@ -56,6 +58,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
   final void Function()? onLeaveChat;
   final VoidCallback? onReportChat;
   final VoidCallback? onReportUser;
+  final VoidCallback? onNewChatOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -69,10 +72,10 @@ class ChatProfileInfoDetails extends StatelessWidget {
             margin: ChatProfileInfoStyle.copiableContainerMargin,
             decoration: BoxDecoration(
               border: Border.all(
-                color: LinagoraRefColors.material().neutral[90] ?? Colors.black,
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
               borderRadius: ChatProfileInfoStyle.copiableContainerBorderRadius,
-              color: LinagoraSysColors.material().onPrimary,
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
             ),
             child: Column(
               children: [
@@ -207,11 +210,11 @@ class ChatProfileInfoDetails extends StatelessWidget {
                                 ? L10n.of(context)!.unblockUser
                                 : L10n.of(context)!.blockUser,
                             iconColor: isBlockedUser
-                                ? LinagoraSysColors.material().error
-                                : LinagoraSysColors.material().primary,
+                                ? Theme.of(context).colorScheme.error
+                                : Theme.of(context).colorScheme.primary,
                             textColor: isBlockedUser
-                                ? LinagoraSysColors.material().error
-                                : LinagoraSysColors.material().primary,
+                                ? Theme.of(context).colorScheme.error
+                                : Theme.of(context).colorScheme.primary,
                             actionIcon: isLoading == true
                                 ? Padding(
                                     padding: const EdgeInsets.symmetric(
@@ -219,8 +222,9 @@ class ChatProfileInfoDetails extends StatelessWidget {
                                     ),
                                     child: CupertinoActivityIndicator(
                                       animating: true,
-                                      color: LinagoraSysColors.material()
-                                          .onSurfaceVariant,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.onSurfaceVariant,
                                     ),
                                   )
                                 : null,
@@ -233,6 +237,7 @@ class ChatProfileInfoDetails extends StatelessWidget {
               ],
             ),
           ),
+          SharedChatsSection(userId: matrixId, onNewChatOpen: onNewChatOpen),
         ],
       ),
     );
@@ -281,14 +286,14 @@ class _CopiableRow extends StatelessWidget {
         ? Icon(
             materialIcon,
             size: ChatProfileInfoStyle.iconSize,
-            color: iconColor ?? LinagoraSysColors.material().tertiary,
+            color: iconColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
           )
         : SvgPicture.asset(
             svgIconPath!,
             width: ChatProfileInfoStyle.iconSize,
             height: ChatProfileInfoStyle.iconSize,
             colorFilter: ColorFilter.mode(
-              iconColor ?? LinagoraSysColors.material().tertiary,
+              iconColor ?? Theme.of(context).colorScheme.onSurfaceVariant,
               BlendMode.srcIn,
             ),
           );
@@ -312,7 +317,9 @@ class _CopiableRow extends StatelessWidget {
                         title!,
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: LinagoraRefColors.material().neutral[40],
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -324,7 +331,7 @@ class _CopiableRow extends StatelessWidget {
                           Theme.of(context).textTheme.bodyLarge?.copyWith(
                             color:
                                 textColor ??
-                                LinagoraSysColors.material().onSurface,
+                                Theme.of(context).colorScheme.onSurface,
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -339,9 +346,9 @@ class _CopiableRow extends StatelessWidget {
                 icon: Icon(
                   Icons.content_copy,
                   size: ChatProfileInfoStyle.copyIconSize,
-                  color: LinagoraRefColors.material().tertiary[40],
+                  color: TwakeUiColors.of(context).text.disabled,
                 ),
-                color: LinagoraRefColors.material().tertiary[40],
+                color: TwakeUiColors.of(context).text.disabled,
                 onPressed: () {
                   TwakeClipboard.instance.copyText(text);
                   TwakeSnackBar.show(
@@ -358,9 +365,7 @@ class _CopiableRow extends StatelessWidget {
             width: double.infinity,
             height: 1,
             margin: const EdgeInsets.only(left: 48),
-            color: LinagoraStateLayer(
-              LinagoraSysColors.material().surfaceTint,
-            ).opacityLayer3,
+            color: Theme.of(context).colorScheme.outlineVariant,
           ),
         ],
       ],
@@ -398,10 +403,10 @@ class _AddContactButton extends StatelessWidget {
         ),
         child: _CopiableRow(
           materialIcon: Icons.person_add_outlined,
-          iconColor: LinagoraSysColors.material().primary,
+          iconColor: Theme.of(context).colorScheme.primary,
           text: L10n.of(context)!.addToContacts,
           textStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: LinagoraSysColors.material().primary,
+            color: Theme.of(context).colorScheme.primary,
           ),
           enableCopy: false,
         ),

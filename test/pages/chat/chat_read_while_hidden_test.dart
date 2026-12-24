@@ -49,6 +49,11 @@ class _Client extends Client {
   @override
   String? get userID => _me;
 
+  bool loggedIn = true;
+
+  @override
+  String? get accessToken => loggedIn ? 'token' : null;
+
   @override
   Room? getRoomById(String id) => id == _roomId ? room : null;
 
@@ -276,6 +281,17 @@ void main() {
     await receiveMessage(tester);
 
     expect(client.room.readMarkers, [r'$new']);
+  });
+
+  testWidgets('a message that arrives once the session is logged out sends no '
+      'read marker and raises no error', (tester) async {
+    await openChat(tester);
+    client.loggedIn = false;
+
+    await receiveMessage(tester);
+
+    expect(client.room.readMarkers, isEmpty);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a message that arrives while the window is closed is not '

@@ -1,7 +1,6 @@
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/extension/value_notifier_extension.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class AddContactBanner extends StatelessWidget {
   const AddContactBanner({super.key, required this.onTap, required this.show});
@@ -18,7 +17,7 @@ class AddContactBanner extends StatelessWidget {
         return child ?? const SizedBox();
       },
       child: Material(
-        color: LinagoraSysColors.material().secondaryContainer,
+        color: Theme.of(context).colorScheme.secondaryContainer,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
@@ -32,7 +31,7 @@ class AddContactBanner extends StatelessWidget {
                     children: [
                       Icon(
                         Icons.person_add_outlined,
-                        color: LinagoraSysColors.material().primary,
+                        color: Theme.of(context).colorScheme.primary,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
@@ -41,7 +40,7 @@ class AddContactBanner extends StatelessWidget {
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           fontSize: 14,
                           height: 20 / 14,
-                          color: LinagoraSysColors.material().primary,
+                          color: Theme.of(context).colorScheme.primary,
                         ),
                       ),
                     ],
@@ -55,7 +54,7 @@ class AddContactBanner extends StatelessWidget {
                       onPressed: show.toggle,
                       icon: Icon(
                         Icons.close,
-                        color: LinagoraSysColors.material().primary,
+                        color: Theme.of(context).colorScheme.primary,
                         size: 18,
                       ),
                     ),

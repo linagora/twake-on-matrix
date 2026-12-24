@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -79,27 +81,25 @@ class _RoomListFilterBarState extends ConsumerState<RoomListFilterBar> {
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
     final items = ref.watchRoomListFilterItems(l10n, enabled: widget.enabled);
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: FilterPillsStyle.maxTextScale,
-      child: SizedBox(
-        height: RoomListFilterStyle.height,
-        child: Row(
-          children: [
-            if (_overflows)
-              _ScrollArrow(
-                icon: Icons.chevron_left,
-                tooltip: l10n.previous,
-                visible: _canScrollBack,
-                onPressed: () => _scrollBy(-RoomListFilterStyle.scrollStep),
-              ),
-            Expanded(
-              // The arrows come and go: the list must not be rebuilt with them.
-              key: const ValueKey('room_list_filter_chips'),
-              child: Semantics(
-                label: l10n.roomListFilters,
-                child: NotificationListener<Notification>(
-                  onNotification: _onScroll,
-                  child: ListView(
+    return SizedBox(
+      height: FilterPillsStyle.heightOf(context),
+      child: Row(
+        children: [
+          if (_overflows)
+            _ScrollArrow(
+              icon: Icons.chevron_left,
+              tooltip: l10n.previous,
+              visible: _canScrollBack,
+              onPressed: () => _scrollBy(-RoomListFilterStyle.scrollStep),
+            ),
+          Expanded(
+            key: const ValueKey('room_list_filter_chips'),
+            child: Semantics(
+              label: l10n.roomListFilters,
+              child: NotificationListener<Notification>(
+                onNotification: _onScroll,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => ListView(
                     controller: _scrollController,
                     padding: RoomListFilterStyle.listPadding,
                     scrollDirection: Axis.horizontal,
@@ -111,21 +111,27 @@ class _RoomListFilterBarState extends ConsumerState<RoomListFilterBar> {
                           isSelected: item.isSelected,
                           onSelected: item.onSelected,
                           onMenu: item.onMenu,
+                          maxWidth: max(
+                            0,
+                            constraints.maxWidth -
+                                RoomListFilterStyle.listPadding.horizontal -
+                                RoomListFilterStyle.chipMargin.horizontal,
+                          ),
                         ),
                     ],
                   ),
                 ),
               ),
             ),
-            if (_overflows)
-              _ScrollArrow(
-                icon: Icons.chevron_right,
-                tooltip: l10n.next,
-                visible: _canScrollForward,
-                onPressed: () => _scrollBy(RoomListFilterStyle.scrollStep),
-              ),
-          ],
-        ),
+          ),
+          if (_overflows)
+            _ScrollArrow(
+              icon: Icons.chevron_right,
+              tooltip: l10n.next,
+              visible: _canScrollForward,
+              onPressed: () => _scrollBy(RoomListFilterStyle.scrollStep),
+            ),
+        ],
       ),
     );
   }
@@ -168,6 +174,7 @@ class _FolderPill extends StatefulWidget {
     required this.label,
     required this.isSelected,
     required this.onSelected,
+    required this.maxWidth,
     this.color,
     this.onMenu,
   });
@@ -177,6 +184,7 @@ class _FolderPill extends StatefulWidget {
 
   /// Null disables the chip.
   final VoidCallback? onSelected;
+  final double maxWidth;
   final FolderColor? color;
   final void Function(BuildContext context, Offset position)? onMenu;
 
@@ -222,34 +230,39 @@ class _FolderPillState extends State<_FolderPill> {
     return Padding(
       padding: RoomListFilterStyle.chipMargin,
       child: Center(
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FilterPill(
-              label: widget.label,
-              dotColor: color == null ? null : Color(color.argb),
-              isSelected: widget.isSelected,
-              onTap: widget.onSelected,
-              onMenu: onMenu,
-            ),
-            if (widget.isSelected && onMenu != null)
-              Builder(
-                builder: (context) => LinagoraIconButton(
-                  key: const ValueKey('room_list_filter_menu'),
-                  icon: Icons.more_vert,
-                  iconSize: RoomListFilterStyle.menuIconSize,
-                  padding: EdgeInsets.zero,
-                  tooltip: L10n.of(context)!.more,
-                  onPressed: () {
-                    final box = context.findRenderObject()! as RenderBox;
-                    onMenu(
-                      context,
-                      box.localToGlobal(box.size.center(Offset.zero)),
-                    );
-                  },
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: widget.maxWidth),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: FilterPill(
+                  label: widget.label,
+                  dotColor: color == null ? null : Color(color.argb),
+                  isSelected: widget.isSelected,
+                  onTap: widget.onSelected,
+                  onMenu: onMenu,
                 ),
               ),
-          ],
+              if (widget.isSelected && onMenu != null)
+                Builder(
+                  builder: (context) => LinagoraIconButton(
+                    key: const ValueKey('room_list_filter_menu'),
+                    icon: Icons.more_vert,
+                    iconSize: RoomListFilterStyle.menuIconSize,
+                    padding: EdgeInsets.zero,
+                    tooltip: L10n.of(context)!.more,
+                    onPressed: () {
+                      final box = context.findRenderObject()! as RenderBox;
+                      onMenu(
+                        context,
+                        box.localToGlobal(box.size.center(Offset.zero)),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

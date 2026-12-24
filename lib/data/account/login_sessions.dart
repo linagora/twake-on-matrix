@@ -7,6 +7,7 @@ import 'package:twake_chat/data/account/login_host.dart';
 import 'package:twake_chat/data/account/login_session.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
 import 'package:twake_chat/utils/exception/homeserver_exception.dart';
+import 'package:twake_chat/utils/logging/transient_error.dart';
 
 /// The client a login screen uses, and what becomes of it. It finds the
 /// placeholder or the pending candidate, or makes a candidate, and hands the
@@ -228,7 +229,12 @@ class LoginSessions {
       }
       return summary;
     } catch (e, s) {
-      Logs().wtf('LoginSessions::checkHomeserver: $homeserver', e, s);
+      final message = 'LoginSessions::checkHomeserver: $homeserver';
+      if (isTransientNetworkError(e)) {
+        Logs().w(message, e, s);
+      } else {
+        Logs().wtf(message, e, s);
+      }
       rethrow;
     }
   }

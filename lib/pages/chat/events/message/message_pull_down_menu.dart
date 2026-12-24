@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 class MessagePullDownMenu extends StatelessWidget {
@@ -13,8 +12,8 @@ class MessagePullDownMenu extends StatelessWidget {
   }) => PullDownMenuItemTheme(
     textStyle: Theme.of(context).textTheme.bodyLarge!.copyWith(
       color: isDestructive
-          ? LinagoraSysColors.material().error
-          : LinagoraRefColors.material().neutral[30],
+          ? Theme.of(context).colorScheme.error
+          : Theme.of(context).colorScheme.onSurface,
     ),
   );
 
@@ -22,7 +21,7 @@ class MessagePullDownMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PullDownMenu(
       routeTheme: PullDownMenuRouteTheme(
-        backgroundColor: LinagoraRefColors.material().primary[100],
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
         borderRadius: .circular(20),
       ),
       items: items,

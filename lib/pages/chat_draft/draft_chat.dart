@@ -335,6 +335,7 @@ class DraftChatScreenState extends ConsumerState<DraftChat>
   final showAddContactBanner = ValueNotifier(true);
 
   Future<void> sendVoiceMessageWeb() async {
+    if (isRecordingTooShort) return discardRecordWeb();
     _createRoom(
       onRoomCreatedSuccess: (room) async {
         final duration = Duration(seconds: recordDurationWebNotifier.value);

@@ -4,7 +4,6 @@ import 'package:twake_chat/presentation/enum/chat/audio_type_enum.dart';
 import 'package:twake_chat/utils/permission_dialog.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class PermissionHandlerService {
@@ -80,7 +79,8 @@ class PermissionHandlerService {
     BuildContext context,
     PermissionStatus currentStatus,
   ) async {
-    if (currentStatus == PermissionStatus.permanentlyDenied) {
+    if (currentStatus == PermissionStatus.permanentlyDenied ||
+        !context.mounted) {
       return currentStatus;
     }
     final result = await showDialog<bool>(
@@ -91,7 +91,7 @@ class PermissionHandlerService {
         return PermissionDialog(
           icon: Icon(
             Icons.keyboard_voice_outlined,
-            color: LinagoraSysColors.material().primary,
+            color: Theme.of(context).colorScheme.primary,
           ),
           permission: Permission.microphone,
           explainTextRequestPermission: Text(
@@ -135,7 +135,7 @@ class PermissionHandlerService {
                   vertical: 10.0,
                 ),
                 decoration: BoxDecoration(
-                  color: LinagoraSysColors.material().primary,
+                  color: Theme.of(context).colorScheme.primary,
                   borderRadius: BorderRadius.circular(100.0),
                 ),
                 onPressed: () async {

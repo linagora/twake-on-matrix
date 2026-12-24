@@ -11,7 +11,8 @@ class UserInfoDatasourceImpl implements UserInfoDatasource {
   final UserInfoApi _api;
 
   @override
-  Future<UserInfo> getUserInfo(String userId) => _api.getUserInfo(userId);
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) =>
+      _api.getUserInfo(userId, refresh: refresh);
 
   @override
   Future<UserInfoVisibility> getUserVisibility(String userId) async {

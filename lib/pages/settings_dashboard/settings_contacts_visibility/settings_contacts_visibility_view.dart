@@ -7,7 +7,6 @@ import 'package:twake_chat/widgets/layouts/max_width_body.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class SettingsContactsVisibilityView extends StatelessWidget {
   const SettingsContactsVisibilityView({
@@ -34,7 +33,6 @@ class SettingsContactsVisibilityView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       resizeToAvoidBottomInset: false,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.contactsVisibility,
@@ -71,7 +69,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                     child: Text(
                       L10n.of(context)!.whoCanSeeMyPhoneEmail,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: LinagoraSysColors.material().tertiary,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -81,9 +79,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color:
-                            LinagoraRefColors.material().neutral[90] ??
-                            Colors.transparent,
+                        color: Theme.of(context).colorScheme.outlineVariant,
                         width: 1,
                       ),
                     ),
@@ -118,7 +114,9 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                             )!.chooseWhichDetailsAreVisibleToOtherUsers,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
-                                  color: LinagoraSysColors.material().tertiary,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
                                 ),
                             textAlign: TextAlign.center,
                           ),
@@ -128,9 +126,9 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color:
-                                  LinagoraRefColors.material().neutral[90] ??
-                                  Colors.transparent,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outlineVariant,
                               width: 1,
                             ),
                           ),
@@ -203,18 +201,14 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                   child: Text(
                     option.title(context),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: LinagoraSysColors.material().onSurface,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                     textAlign: TextAlign.center,
                   ),
                 ),
-                if (enableDivider)
-                  Divider(
-                    height: 1,
-                    color: LinagoraRefColors.material().neutral[90],
-                  ),
+                if (enableDivider) const Divider(height: 1),
               ],
             ),
           ),
@@ -227,7 +221,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                   ? Icon(
                       key: Key('visibility_option_selected_${option.name}'),
                       Icons.check,
-                      color: LinagoraSysColors.material().primary,
+                      color: Theme.of(context).colorScheme.primary,
                       size: 24,
                     )
                   : null,
@@ -280,7 +274,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                         option.title(context),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(
-                              color: LinagoraSysColors.material().onSurface,
+                              color: Theme.of(context).colorScheme.onSurface,
                             ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -290,7 +284,9 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                         option.subtitle(context),
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: LinagoraSysColors.material().tertiary,
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onSurfaceVariant,
                             ),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 2,
@@ -299,11 +295,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (enableDivider)
-                  Divider(
-                    height: 1,
-                    color: LinagoraRefColors.material().neutral[90],
-                  ),
+                if (enableDivider) const Divider(height: 1),
               ],
             ),
           ),
@@ -316,7 +308,7 @@ class SettingsContactsVisibilityView extends StatelessWidget {
                   ? Icon(
                       key: Key('visible_field_option_selected_${option.name}'),
                       Icons.check,
-                      color: LinagoraSysColors.material().primary,
+                      color: Theme.of(context).colorScheme.primary,
                       size: 24,
                     )
                   : null,

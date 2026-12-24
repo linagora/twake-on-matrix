@@ -16,6 +16,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/room_status_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 
@@ -61,9 +62,17 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
         lastEvent?.messageType == MessageTypes.Image ||
         lastEvent?.messageType == MessageTypes.Video;
 
-    final ThemeData theme = Theme.of(context);
-    final ColorScheme colorScheme = theme.colorScheme;
-    final TextTheme textScheme = theme.textTheme;
+    final TextTheme textScheme = Theme.of(context).textTheme;
+    final mentionBadge = _badgeColors(
+      context,
+      mention: true,
+      waitingAssistantRequests: waitingAssistantRequests,
+    );
+    final countBadge = _badgeColors(
+      context,
+      mention: room.highlightCountWithThreads > 0,
+      waitingAssistantRequests: waitingAssistantRequests,
+    );
 
     return Row(
       mainAxisAlignment: .start,
@@ -117,11 +126,7 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
                         ? ChatListItemStyle.mentionIconWidth
                         : 0,
                     decoration: BoxDecoration(
-                      color: notificationColor(
-                        context: context,
-                        room: room,
-                        waitingAssistantRequests: waitingAssistantRequests,
-                      ),
+                      color: mentionBadge.background,
                       borderRadius: .circular(AppConfig.borderRadius),
                     ),
                     child: Center(
@@ -129,7 +134,7 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
                           ? Text(
                               '@',
                               style: TextStyle(
-                                color: colorScheme.onPrimary,
+                                color: mentionBadge.foreground,
                                 fontSize: textScheme.labelMedium?.fontSize,
                               ),
                             )
@@ -150,11 +155,7 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
             room.unreadBadgeCount,
           ),
           decoration: BoxDecoration(
-            color: notificationColor(
-              context: context,
-              room: room,
-              waitingAssistantRequests: waitingAssistantRequests,
-            ),
+            color: countBadge.background,
             borderRadius: .circular(AppConfig.borderRadius),
           ),
           child: Center(
@@ -163,7 +164,7 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
                     room.unreadBadgeCount.toString(),
                     style: textScheme.labelMedium?.copyWith(
                       letterSpacing: -0.5,
-                      color: colorScheme.onPrimary,
+                      color: countBadge.foreground,
                     ),
                   )
                 : const SizedBox.shrink(),
@@ -171,6 +172,31 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
         ),
       ],
     );
+  }
+
+  ({Color background, Color foreground}) _badgeColors(
+    BuildContext context, {
+    required bool mention,
+    required int waitingAssistantRequests,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    if (!showsUnreadBadge(
+      room,
+      waitingAssistantRequests: waitingAssistantRequests,
+    )) {
+      return (background: Colors.transparent, foreground: Colors.transparent);
+    }
+    if (room.membership != Membership.invite &&
+        room.pushRuleState == PushRuleState.mentionsOnly) {
+      final tw = TwakeUiColors.of(context);
+      return (
+        background: tw.action.disabledBackground,
+        foreground: tw.text.primary,
+      );
+    }
+    return mention
+        ? (background: colorScheme.error, foreground: colorScheme.onError)
+        : (background: colorScheme.primary, foreground: colorScheme.onPrimary);
   }
 
   Widget _buildMainSubtitleContent(

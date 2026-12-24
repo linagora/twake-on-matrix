@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_typeahead/flutter_typeahead.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix_homeserver_recommendations/matrix_homeserver_recommendations.dart';
 import 'homeserver_picker.dart';
 
@@ -41,7 +40,7 @@ class HomeserverPickerView extends StatelessWidget {
               child: Text(
                 l10n.selectYourServer,
                 style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  color: LinagoraSysColors.material().onBackground,
+                  color: Theme.of(context).colorScheme.onSurface,
                 ),
               ),
             ),
@@ -179,16 +178,21 @@ class HomeserverTextField extends StatelessWidget {
       itemBuilder: (BuildContext context, HomeserverBenchmarkResult server) {
         return ListTile(
           trailing: IconButton(
-            icon: const Icon(Icons.info_outlined, color: Colors.black),
+            icon: Icon(
+              Icons.info_outlined,
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
             onPressed: () => controller.showServerInfo(server),
           ),
           title: Text(
             server.homeserver.baseUrl.host,
-            style: const TextStyle(color: Colors.black),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
           ),
           subtitle: Text(
             server.homeserver.description ?? '',
-            style: TextStyle(color: Colors.grey.shade700),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
         );
       },

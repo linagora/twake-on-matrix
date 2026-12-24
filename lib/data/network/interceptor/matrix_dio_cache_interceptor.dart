@@ -26,13 +26,14 @@ class MatrixDioCacheInterceptor extends DioCacheInterceptor {
     );
   }
 
-  bool _cacheSupported(String currentPath) {
-    return _uriSupportsCache.any((path) => path.contains(currentPath));
+  bool _cacheSupported(RequestOptions options) {
+    return options.responseType != ResponseType.stream &&
+        _uriSupportsCache.contains(options.path);
   }
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (!_cacheSupported(options.path)) {
+    if (!_cacheSupported(options)) {
       handler.next(options);
       return;
     }
@@ -41,7 +42,7 @@ class MatrixDioCacheInterceptor extends DioCacheInterceptor {
 
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
-    if (!_cacheSupported(response.requestOptions.path)) {
+    if (!_cacheSupported(response.requestOptions)) {
       handler.next(response);
       return;
     }
@@ -50,7 +51,7 @@ class MatrixDioCacheInterceptor extends DioCacheInterceptor {
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
-    if (!_cacheSupported(err.requestOptions.path)) {
+    if (!_cacheSupported(err.requestOptions)) {
       handler.next(err);
       return;
     }

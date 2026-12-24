@@ -14,7 +14,6 @@ import 'package:twake_chat/pages/search/search_debouncer_mixin.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 class AssignRolesMemberPicker extends StatefulWidget {
@@ -159,7 +158,7 @@ class AssignRolesPickerController extends State<AssignRolesMemberPicker>
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: LinagoraSysColors.material().onPrimary,
+      color: Theme.of(context).colorScheme.surfaceContainerLowest,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(16.0)),
       ),

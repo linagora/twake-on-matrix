@@ -2,7 +2,7 @@ import 'package:twake_chat/pages/bootstrap/verify_device_view_style.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/widgets/measure_size.dart';
 
 /// Wraps [content] in the web centered-modal chrome on wide screens and the
 /// mobile bottom-sheet chrome on narrow ones — shared by every step of the
@@ -187,7 +187,7 @@ class _MobileSheetState extends State<_MobileSheet>
                       Flexible(
                         child: SingleChildScrollView(
                           padding: VerifyDeviceViewStyle.sheetContentPadding,
-                          child: _MeasureSize(
+                          child: MeasureSize(
                             onChange: (size) => _sheetHeight = size.height,
                             child: widget.content,
                           ),
@@ -205,34 +205,6 @@ class _MobileSheetState extends State<_MobileSheet>
   }
 }
 
-class _MeasureSize extends StatefulWidget {
-  final Widget child;
-  final ValueChanged<Size> onChange;
-
-  const _MeasureSize({required this.child, required this.onChange});
-
-  @override
-  State<_MeasureSize> createState() => _MeasureSizeState();
-}
-
-class _MeasureSizeState extends State<_MeasureSize> {
-  final _key = GlobalKey();
-  Size? _lastSize;
-
-  void _reportIfChanged() {
-    final size = _key.currentContext?.size;
-    if (size == null || size == _lastSize) return;
-    _lastSize = size;
-    widget.onChange(size);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reportIfChanged());
-    return SizedBox(key: _key, child: widget.child);
-  }
-}
-
 class _DragHandle extends StatelessWidget {
   final VoidCallback? onClose;
 
@@ -244,9 +216,7 @@ class _DragHandle extends StatelessWidget {
       width: VerifyDeviceViewStyle.dragHandleWidth,
       height: VerifyDeviceViewStyle.dragHandleHeight,
       decoration: BoxDecoration(
-        color: LinagoraStateLayer(
-          Theme.of(context).colorScheme.surfaceTint,
-        ).opacityLayer3,
+        color: Theme.of(context).colorScheme.outlineVariant,
         borderRadius: BorderRadius.circular(
           VerifyDeviceViewStyle.dragHandleHeight,
         ),

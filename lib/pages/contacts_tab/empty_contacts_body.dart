@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:linagora_design_flutter/buttons/linagora_button.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
 
 class EmptyContactBody extends StatelessWidget {
   const EmptyContactBody({super.key, this.onRetrySyncContacts});
@@ -31,7 +30,7 @@ class EmptyContactBody extends StatelessWidget {
           Text(
             L10n.of(context)!.searchSuggestion,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: LinagoraRefColors.material().neutral[40],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
             textAlign: TextAlign.center,
           ),

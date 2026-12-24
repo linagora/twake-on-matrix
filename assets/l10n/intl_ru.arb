@@ -82,12 +82,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "areYouSureYouWantToLogout": "Вы действительно хотите выйти?",
+  "areYouSureYouWantToLogout": "Выйти?",
   "@areYouSureYouWantToLogout": {
     "type": "text",
     "placeholders": {}
   },
-  "askSSSSSign": "Для подписи ключа другого пользователя, пожалуйста, введите вашу парольную фразу или ключ восстановления.",
+  "askSSSSSign": "Для верификации пользователя введите резервную парольную фразу или ключ восстановления.",
   "@askSSSSSign": {
     "type": "text",
     "placeholders": {}
@@ -104,7 +104,7 @@
     "type": "text",
     "placeholder": {}
   },
-  "badServerLoginTypesException": "Домашний сервер поддерживает следующие типы входа в систему:\n{serverVersions}\nНо это приложение поддерживает только:\n{supportedVersions}",
+  "badServerLoginTypesException": "Приложение и сервер поддерживают разные способы входа. На сервере: {serverVersions}. В приложении: {supportedVersions}.",
   "@badServerLoginTypesException": {
     "type": "text",
     "placeholders": {
@@ -252,7 +252,7 @@
       "username": {}
     }
   },
-  "changedTheRoomAliases": "{username} изменил(а) псевдонимы комнаты",
+  "changedTheRoomAliases": "{username} изменил(а) псевдонимы чата",
   "@changedTheRoomAliases": {
     "type": "text",
     "placeholders": {
@@ -306,7 +306,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "chatBackupDescription": "Старые сообщения защищены ключом восстановления. Пожалуйста, не потеряйте его.",
+  "chatBackupDescription": "Сохраните ключ восстановления, чтобы не потерять сообщения.",
   "@chatBackupDescription": {
     "type": "text",
     "placeholders": {}
@@ -332,7 +332,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "commandHint_ban": "Заблокировать данного пользователя в этой комнате",
+  "commandHint_ban": "Заблокировать указанного пользователя в чате",
   "@commandHint_ban": {
     "type": "text",
     "description": "Usage hint for the command /ban"
@@ -342,17 +342,17 @@
     "type": "text",
     "description": "Usage hint for the command /html"
   },
-  "commandHint_invite": "Пригласить данного пользователя в эту комнату",
+  "commandHint_invite": "Пригласить указанного пользователя в чат",
   "@commandHint_invite": {
     "type": "text",
     "description": "Usage hint for the command /invite"
   },
-  "commandHint_join": "Присоединиться к данной комнате",
+  "commandHint_join": "Присоединиться к указанному чату",
   "@commandHint_join": {
     "type": "text",
     "description": "Usage hint for the command /join"
   },
-  "commandHint_kick": "Удалить данного пользователя из этой комнаты",
+  "commandHint_kick": "Исключить указанного пользователя из чата",
   "@commandHint_kick": {
     "type": "text",
     "description": "Usage hint for the command /kick"
@@ -367,12 +367,12 @@
     "type": "text",
     "description": "Usage hint for the command /me"
   },
-  "commandHint_myroomavatar": "Установите свою фотографию для этой комнаты (автор: mxc-uri)",
+  "commandHint_myroomavatar": "Установить свой аватар для этого чата (через mxc-uri)",
   "@commandHint_myroomavatar": {
     "type": "text",
     "description": "Usage hint for the command /myroomavatar"
   },
-  "commandHint_myroomnick": "Задайте отображаемое имя для этой комнаты",
+  "commandHint_myroomnick": "Задать своё отображаемое имя для этого чата",
   "@commandHint_myroomnick": {
     "type": "text",
     "description": "Usage hint for the command /myroomnick"
@@ -397,7 +397,7 @@
     "type": "text",
     "description": "Usage hint for the command /send"
   },
-  "commandHint_unban": "Разблокировать данного пользователя в этой комнате",
+  "commandHint_unban": "Разблокировать указанного пользователя в чате",
   "@commandHint_unban": {
     "type": "text",
     "description": "Usage hint for the command /unban"
@@ -429,12 +429,12 @@
     "type": "text",
     "placeholders": {}
   },
-  "connect": "Присоединиться",
+  "connect": "Подключиться",
   "@connect": {
     "type": "text",
     "placeholders": {}
   },
-  "contactHasBeenInvitedToTheGroup": "Контакт был приглашен в чат",
+  "contactHasBeenInvitedToTheGroup": "Приглашение отправлено",
   "@contactHasBeenInvitedToTheGroup": {
     "type": "text",
     "placeholders": {}
@@ -449,7 +449,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "contentHasBeenReported": "Жалоба отправлена администраторам сервера",
+  "contentHasBeenReported": "Жалоба отправлена администраторам",
   "@contentHasBeenReported": {
     "type": "text",
     "placeholders": {}
@@ -537,7 +537,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "deleteAccount": "Удалить",
+  "deleteAccount": "Удалить аккаунт",
   "@deleteAccount": {
     "type": "text",
     "placeholders": {}
@@ -602,7 +602,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "emotePacks": "Наборы эмодзи для комнаты",
+  "emotePacks": "Наборы эмодзи для чата",
   "@emotePacks": {
     "type": "text",
     "placeholders": {}
@@ -709,7 +709,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "goToTheNewRoom": "В новую комнату",
+  "goToTheNewRoom": "Перейти в новый чат",
   "@goToTheNewRoom": {
     "type": "text",
     "placeholders": {}
@@ -789,7 +789,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "incorrectPassphraseOrKey": "Неверный пароль или ключ восстановления",
+  "incorrectPassphraseOrKey": "Неверная парольная фраза или ключ восстановления",
   "@incorrectPassphraseOrKey": {
     "type": "text",
     "placeholders": {}
@@ -834,7 +834,7 @@
       "username": {}
     }
   },
-  "joinRoom": "Присоединиться к комнате",
+  "joinRoom": "Присоединиться к чату",
   "@joinRoom": {
     "type": "text",
     "placeholders": {}
@@ -981,7 +981,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noEncryptionForPublicRooms": "Вы можете активировать шифрование только тогда, когда комната перестает быть общедоступной.",
+  "noEncryptionForPublicRooms": "Сделайте чат закрытым, чтобы включить шифрование.",
   "@noEncryptionForPublicRooms": {
     "type": "text",
     "placeholders": {}
@@ -1014,7 +1014,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "noRoomsFound": "Комнаты не найдены…",
+  "noRoomsFound": "Чаты не найдены",
   "@noRoomsFound": {
     "type": "text",
     "placeholders": {}
@@ -1067,7 +1067,7 @@
     "placeholders": {}
   },
   "newMessage": "Новое сообщение",
-  "enableNotificationsExplanation": "Включите уведомления, чтобы получать оповещения о новых сообщениях, даже когда Twake закрыт.",
+  "enableNotificationsExplanation": "Получайте уведомления о новых сообщениях, даже когда Twake Chat закрыт.",
   "openCamera": "Открыть камеру",
   "@openCamera": {
     "type": "text",
@@ -1088,7 +1088,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "passphraseOrKey": "пароль или ключ восстановления",
+  "passphraseOrKey": "Парольная фраза или ключ восстановления",
   "@passphraseOrKey": {
     "type": "text",
     "placeholders": {}
@@ -1180,14 +1180,14 @@
     "type": "text",
     "placeholders": {}
   },
-  "redactedAnEvent": "{username} удалил сообщение",
+  "redactedAnEvent": "{username} удалил(а) сообщение",
   "@redactedAnEvent": {
     "type": "text",
     "placeholders": {
       "username": {}
     }
   },
-  "redactMessage": "Отредактировать сообщение",
+  "redactMessage": "Удалить сообщение",
   "@redactMessage": {
     "type": "text",
     "placeholders": {}
@@ -1246,7 +1246,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "replaceRoomWithNewerVersion": "Заменить комнату более новой версией",
+  "replaceRoomWithNewerVersion": "Заменить чат новой версией",
   "@replaceRoomWithNewerVersion": {
     "type": "text",
     "placeholders": {}
@@ -1266,7 +1266,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "roomHasBeenUpgraded": "Комната обновлена",
+  "roomHasBeenUpgraded": "Групповой чат обновлён",
   "@roomHasBeenUpgraded": {
     "type": "text",
     "placeholders": {}
@@ -1281,19 +1281,19 @@
     "type": "text",
     "placeholders": {}
   },
-  "security": "Конфиденциальность",
+  "security": "Безопасность",
   "@security": {
     "type": "text",
     "placeholders": {}
   },
-  "seenByUser": "Просмотрено пользователем {username}",
+  "seenByUser": "Просмотрели: {username}",
   "@seenByUser": {
     "type": "text",
     "placeholders": {
       "username": {}
     }
   },
-  "seenByUserAndCountOthers": "{count, plural, other{Просмотрено пользователями {username} и {count} другими}}",
+  "seenByUserAndCountOthers": "{count, plural, one{Просмотрели: {username} и ещё {count} пользователь} few{Просмотрели: {username} и ещё {count} пользователя} many{Просмотрели: {username} и ещё {count} пользователей} other{Просмотрели: {username} и ещё {count} пользователя}}",
   "@seenByUserAndCountOthers": {
     "type": "text",
     "placeholders": {
@@ -1301,7 +1301,7 @@
       "count": {}
     }
   },
-  "seenByUserAndUser": "Просмотрено пользователями {username} и {username2}",
+  "seenByUserAndUser": "Просмотрели: {username} и {username2}",
   "@seenByUserAndUser": {
     "type": "text",
     "placeholders": {
@@ -1417,7 +1417,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "singlesignon": "Единая точка входа",
+  "singlesignon": "Единый вход (SSO)",
   "@singlesignon": {
     "type": "text",
     "placeholders": {}
@@ -1535,7 +1535,7 @@
     "type": "text",
     "placeholders": {}
   },
-  "unreadChats": "{unreadCount, plural, other{{unreadCount} непрочитанных чата(ов)}}",
+  "unreadChats": "{unreadCount, plural, one{{unreadCount} непрочитанный чат} few{{unreadCount} непрочитанных чата} many{{unreadCount} непрочитанных чатов} other{{unreadCount} непрочитанного чата}}",
   "@unreadChats": {
     "type": "text",
     "placeholders": {
@@ -1585,27 +1585,27 @@
       "type": {}
     }
   },
-  "verified": "Проверено",
+  "verified": "Подтверждено",
   "@verified": {
     "type": "text",
     "placeholders": {}
   },
-  "verify": "Проверить",
+  "verify": "Подтвердить",
   "@verify": {
     "type": "text",
     "placeholders": {}
   },
-  "verifyStart": "Начать проверку",
+  "verifyStart": "Начать подтверждение",
   "@verifyStart": {
     "type": "text",
     "placeholders": {}
   },
-  "verifySuccess": "Вы успешно проверены!",
+  "verifySuccess": "Подтверждение завершено",
   "@verifySuccess": {
     "type": "text",
     "placeholders": {}
   },
-  "verifyTitle": "Проверка другой учётной записи",
+  "verifyTitle": "Подтверждение другого аккаунта",
   "@verifyTitle": {
     "type": "text",
     "placeholders": {}
@@ -1706,16 +1706,16 @@
   "editBundlesForAccount": "Изменить пакеты для этой учетной записи",
   "addAccount": "Добавить учетную запись",
   "link": "Ссылка",
-  "oneClientLoggedOut": "Один из ваших клиентов вышел",
+  "oneClientLoggedOut": "Выполнен выход из одного из ваших аккаунтов.",
   "yourChatBackupHasBeenSetUp": "Резервное копирование чата настроено.",
-  "unverified": "Не проверено",
+  "unverified": "Не подтверждено",
   "passwordsDoNotMatch": "Пароли не совпадают!",
   "commandHint_clearcache": "Очистить кэш",
   "@commandHint_clearcache": {
     "type": "text",
     "description": "Usage hint for the command /clearcache"
   },
-  "commandHint_discardsession": "Удалить сеанс",
+  "commandHint_discardsession": "Удалить сессию",
   "@commandHint_discardsession": {
     "type": "text",
     "description": "Usage hint for the command /discardsession"
@@ -1761,7 +1761,7 @@
   "whoCanSeeMyStories": "Кто может видеть мои истории?",
   "unsubscribeStories": "Отписаться от историй",
   "thisUserHasNotPostedAnythingYet": "Этот пользователь еще ничего не опубликовал в своей истории",
-  "bubbleSize": "Размер пузыря",
+  "bubbleSize": "Размер сообщений",
   "@bubbleSize": {
     "type": "text",
     "placeholders": {}
@@ -1795,7 +1795,7 @@
   "widgetUrlError": "Этот URL не действителен.",
   "widgetNameError": "Пожалуйста, укажите отображаемое имя.",
   "errorAddingWidget": "Ошибка при добавлении виджета.",
-  "showDirectChatsInSpaces": "Показывать связанные Личные чаты в Пространствах",
+  "showDirectChatsInSpaces": "Показывать связанные личные чаты в пространствах",
   "@showDirectChatsInSpaces": {
     "type": "text",
     "placeholders": {}
@@ -1855,7 +1855,7 @@
   "users": "Пользователи",
   "storeInSecureStorageDescription": "Сохраните ключ восстановления в безопасном хранилище этого устройства.",
   "storeSecurlyOnThisDevice": "Сохранить на этом устройстве",
-  "saveKeyManuallyDescription": "Сохраните этот ключ вручную, вызвав диалог общего доступа системы или буфера обмена.",
+  "saveKeyManuallyDescription": "Скопируйте ключ восстановления или нажмите «Поделиться», чтобы сохранить его в безопасном месте.",
   "recoveryKey": "Ключ восстановления",
   "storeInAndroidKeystore": "Сохранить в Android KeyStore",
   "storeInAppleKeyChain": "Сохранить в Apple KeyChain",
@@ -1874,7 +1874,7 @@
   "enterSpace": "Войти в пространство",
   "screenSharingDetail": "Вы делитесь своим экраном в FuffyChat",
   "newSpace": "Новое пространство",
-  "commandHint_markasdm": "Пометить как комнату личных сообщений",
+  "commandHint_markasdm": "Пометить как личный чат",
   "appearOnTopDetails": "Позволяет приложению отображаться сверху (не требуется, если у вас уже настроен Fluffychat как аккаунт для звонков)",
   "foregroundServiceRunning": "Это уведомление появляется, когда запущена основная служба.",
   "newGroup": "Новый чат",
@@ -1912,7 +1912,7 @@
       "senderName": {}
     }
   },
-  "commandHint_googly": "Оправить эмоджи глаз",
+  "commandHint_googly": "Отправить эмодзи глаз",
   "commandHint_cuddle": "Крепко обнять",
   "commandHint_hug": "Отправить обнимашки",
   "hideUnimportantStateEvents": "Скрывать системные события",
@@ -1932,14 +1932,14 @@
   "disableEncryptionWarning": "В целях безопасности вы не можете отключить шифрование в чате, где оно было включено ранее.",
   "sorryThatsNotPossible": "Нам жаль... Это невозможно",
   "deviceKeys": "Ключи устройства",
-  "onlineHourAgo": "был(а) в сети {hour} ч",
+  "onlineHourAgo": "был(а) в сети {hour} ч назад",
   "@onlineHourAgo": {
     "placeholders": {
       "hour": {}
     }
   },
   "onlineStatus": "онлайн",
-  "onlineMinAgo": "был(а) в сети {min}м. назад",
+  "onlineMinAgo": "был(а) в сети {min} мин назад",
   "@onlineMinAgo": {
     "placeholders": {
       "min": {}
@@ -1951,7 +1951,7 @@
       "user": {}
     }
   },
-  "startNewChatMessage": "Всегда приятно пообщаться с друзьями или коллегами.\nНапишите им в личные сообщения, создайте групповой чат или получите приглашение в уже существующий.",
+  "startNewChatMessage": "Начните личный чат, создайте группу или вступите в существующую.",
   "inactive": "Не активирован",
   "newGroupChat": "Новый групповой чат",
   "expand": "Развернуть",
@@ -1979,7 +1979,7 @@
   "wrongServerName": "Неверное имя сервера",
   "more": "Больше",
   "tapToAllowAccessToYourGallery": "Нажмите, чтобы разрешить доступ к вашей галерее",
-  "changeChatAvatar": "Измените аватар в чате",
+  "changeChatAvatar": "Изменить аватар чата",
   "tapToAllowAccessToYourCamera": "Вы можете включить доступ к камере в приложении \"Настройки\", чтобы совершать видеозвонки в",
   "whoWouldYouLikeToAdd": "Кого бы вы хотели добавить?",
   "addAPhoto": "Добавить фото",
@@ -1990,24 +1990,24 @@
     }
   },
   "owner": "Владелец",
-  "serverNameWrongExplain": "Адрес сервера был отправлен вам администратором компании. Проверьте адрес электронной почты приглашения.",
+  "serverNameWrongExplain": "Администратор компании отправил вам адрес сервера. Проверьте письмо с приглашением.",
   "contacts": "Контакты",
   "soonThereHaveContacts": "Скоро будут контакты",
   "loadingContacts": "Загрузка контактов...",
   "recentlyChats": "Недавние чаты",
   "noConnection": "Нет связи",
-  "photoSelectedCounter": "Выбрано {count, plural, =1{1 фотография} other{{count} фотографии}}",
+  "photoSelectedCounter": "{count, plural, one{Выбрана {count} фотография} few{Выбрано {count} фотографии} many{Выбрано {count} фотографий} other{Выбрано {count} фотографии}}",
   "@photoSelectedCounter": {
     "placeholders": {
       "count": {}
     }
   },
   "allow": "Разрешить",
-  "explainStoragePermission": "Для предварительного просмотра файлов Twake требуется доступ к вашему хранилищу",
+  "explainStoragePermission": "Для предварительного просмотра файла разрешите Twake Chat доступ к файлам.",
   "gallery": "Галерея",
   "documents": "Документы",
   "twake": "Twake Chat",
-  "explainGoToStorageSetting": "Вам нужен доступ к вашему хранилищу для предварительного просмотра файла, перейдите в настройки, чтобы разрешить это разрешение",
+  "explainGoToStorageSetting": "Для предварительного просмотра файла разрешите Twake Chat доступ к файлам в настройках.",
   "contact": "Контакт",
   "file": "Файл",
   "recent": "Последние",
@@ -2021,7 +2021,7 @@
   "youAreUploadingPhotosDoYouWantToCancelOrContinue": "Не удалось загрузить изображение! Продолжить создание группового чата?",
   "today": "Сегодня",
   "yesterday": "Вчера",
-  "hasCreatedAGroupChat": "создал групповой чат “{groupName}”",
+  "hasCreatedAGroupChat": "создал(а) групповой чат «{groupName}»",
   "@hasCreatedAGroupChat": {
     "type": "text",
     "placeholders": {
@@ -2050,17 +2050,17 @@
     "placeholders": {}
   },
   "errorPreviewingFile": "Предварительный просмотр недоступен",
-  "unread": "В новые",
+  "unread": "Непрочитанные",
   "company": "Компания",
   "addMembers": "Добавить",
   "email": "Email",
-  "bio": "Био (опционально)",
+  "bio": "О себе (необязательно)",
   "downloads": "Загрузки",
   "errorPageButton": "Назад к чату",
   "copiedMatrixIdToClipboard": "Matrix ID скопирован в буфер обмена.",
   "privacyAndSecurity": "Конфиденциальность",
   "matrixId": "Matrix ID",
-  "roomCreationFailed": "Не удалось создать комнату",
+  "roomCreationFailed": "Не удалось создать чат",
   "mute": "Откл. звук",
   "notInAChatYet": "У вас еще нет чатов",
   "basicInfo": "ИНФОРМАЦИЯ ПРОФИЛЯ",
@@ -2073,7 +2073,7 @@
   "previous": "Назад",
   "files": "Файлы",
   "read": "Прочитано",
-  "displayName": "Имя пользователя",
+  "displayName": "Отображаемое имя",
   "select": "Выбрать",
   "blankChatTitle": "Выберите чат или нажмите на #EditIcon#, чтобы создать его.",
   "links": "Ссылки",
@@ -2108,7 +2108,7 @@
   "muteThisChat": "Откл. звук",
   "youNeedToAcceptTheInvitation": "Примите приглашение, чтобы начать общение",
   "changeProfileAvatar": "Изменить аватар",
-  "countMembers": "{count, plural, =0{нет участников} =1{1 участник} other{{count} участников}}",
+  "countMembers": "{count, plural, =0{нет участников} one{{count} участник} few{{count} участника} many{{count} участников} other{{count} участника}}",
   "@countMembers": {
     "type": "text",
     "placeholders": {
@@ -2118,7 +2118,7 @@
   "declineAndRemove": "Отклонить и удалить",
   "linagoraContactsCount": "Контакты Linagora ({count})",
   "contactsCount": "Контакты ({count})",
-  "countPinnedMessage": "{count, plural, =0{Закрепленное сообщение} other{Закрепленное сообщение #{count}}}",
+  "countPinnedMessage": "{count, plural, =0{Закреплённое сообщение} other{Закреплённое сообщение №{count}}}",
   "@countPinnedMessage": {
     "type": "text",
     "placeholders": {
@@ -2139,7 +2139,7 @@
   "selectedUsers": "Выбрано",
   "hasInvitedYouToAChat": "Вас пригласили в чат",
   "doYouReallyWantToDeclineThisInvitation": "Вы действительно хотите отклонить это приглашение и удалить чат? Это действие нельзя отменить.",
-  "pinnedMessages": "{count, plural, =1{1 закрепленное сообщение} other{{count} закрепленных сообщения}}",
+  "pinnedMessages": "{count, plural, one{{count} закреплённое сообщение} few{{count} закреплённых сообщения} many{{count} закреплённых сообщений} other{{count} закреплённого сообщения}}",
   "@pinnedMessages": {
     "type": "text",
     "placeholders": {
@@ -2152,7 +2152,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendImages": "{count, plural, =1{Отправлено 1 изображение} other{Отправлены {count} изображений}}",
+  "sendImages": "{count, plural, one{Отправить {count} изображение} few{Отправить {count} изображения} many{Отправить {count} изображений} other{Отправить {count} изображения}}",
   "activeNow": "Активен",
   "descriptionWelcomeTo": "мессенджер с открытым исходным кодом\nна Matrix-протоколе, который позволяет\nшифровать ваши данные",
   "startMessaging": "Начать общение",
@@ -2182,7 +2182,7 @@
   "createTwakeId": "Создать Twake ID",
   "useYourCompanyServer": "Корпоративный сервер",
   "descriptionTwakeId": "Безопасный мессенджер\nна основе протокола Matrix",
-  "countFilesSendPerDialog": "Максимальный размер файла: {count}.",
+  "countFilesSendPerDialog": "За раз можно отправить не более {count} файлов.",
   "sendFiles": "Отправить {count} файлов",
   "failedToSendFiles": "Ошибка отправки файлов",
   "groupInfo": "Сведения о чате",
@@ -2200,8 +2200,8 @@
   "noResults": "Нет результатов",
   "addAnotherAccount": "Добавить аккаунт",
   "accountSettings": "Настройки аккаунта",
-  "isSingleAccountOnHomeserver": "Мы еще не поддерживаем несколько акаунтов на одном домашнем сервере",
-  "messageSelected": "{count, plural, =0{Сообщения не} =1{1 сообщение} other{{count} сообщений}} выбрано(-ы)",
+  "isSingleAccountOnHomeserver": "Можно добавить только один аккаунт на сервер.",
+  "messageSelected": "{count, plural, =0{Нет выбранных сообщений} one{Выбрано {count} сообщение} few{Выбрано {count} сообщения} many{Выбрано {count} сообщений} other{Выбрано {count} сообщения}}",
   "@messageSelected": {
     "type": "text",
     "placeholders": {
@@ -2236,7 +2236,7 @@
   },
   "tapToAllowAccessToYourMicrophone": "Предоставьте доступ к микрофону в «Настройках», чтобы записывать голос",
   "phone": "Телефон",
-  "saveToGallery": "Скачать",
+  "saveToGallery": "Сохранить в галерею",
   "copiedPublicKeyToClipboard": "Открытый ключ скопирован в буфер обмена.",
   "removeFromGroup": "Удалить из группового чата",
   "loading": "Загрузка...",
@@ -2246,7 +2246,7 @@
     "placeholders": {}
   },
   "sendMessage": "Отправить сообщение",
-  "onlineDayAgo": "онлайн {day}д назад",
+  "onlineDayAgo": "был(а) в сети {day} дн назад",
   "@onlineDayAgo": {
     "placeholders": {
       "day": {}
@@ -2254,7 +2254,7 @@
   },
   "downloading": "Загрузка",
   "settingUpYourTwake": "Настройка аккаунта\nЭто может занять некоторое время",
-  "backingUpYourMessage": "Подготовка серверной среды для резервного копирования сообщений",
+  "backingUpYourMessage": "Настройка резервного копирования сообщений…",
   "recoveringYourEncryptedChats": "Восстановление зашифрованных чатов",
   "configureDataEncryption": "Настройка шифрования данных",
   "configurationNotFound": "Данные конфигурации не найдены",
@@ -2351,9 +2351,9 @@
     }
   },
   "disable_notifications": "Откл. звук",
-  "logoutDialogWarning": "Вы потеряете доступ к зашифрованным сообщениям. Рекомендуем активировать резервную копию чатов перед выходом",
-  "callViaCarrier": "Позвонить через Carrier",
-  "thisFieldCannotBeBlank": "Это поле не может быть пустым",
+  "logoutDialogWarning": "Если выйти без резервной копии, можно навсегда потерять доступ к зашифрованным сообщениям. Включите резервное копирование перед выходом.",
+  "callViaCarrier": "Позвонить по телефону",
+  "thisFieldCannotBeBlank": "Это обязательное поле.",
   "copyNumber": "Скопировать номер",
   "scanQrCodeToJoin": "Установка мобильного приложения позволит вам связаться с людьми из адресной книги телефона; ваши чаты синхронизируются между устройствами",
   "phoneNumberCopiedToClipboard": "Номер телефона скопирован",
@@ -2364,7 +2364,7 @@
   "selectAnEmailOrPhoneYouWantSendTheInvitationTo": "Выберите email или телефон, на который хотите отправить приглашение",
   "phoneNumber": "Номер телефона",
   "sendInvitation": "Отправить приглашение",
-  "contactLookupFailed": "Поиск контактов был прерван",
+  "contactLookupFailed": "Не удалось найти контакт.",
   "youAlreadySentAnInvitationToThisContact": "Вы уже отправили приглашение этому контакту",
   "invitationHasBeenSuccessfullySent": "Приглашение успешно отправлено!",
   "failedToSendInvitation": "Не удалось отправить приглашение.",
@@ -2421,8 +2421,8 @@
   },
   "selectRole": "Выбрать роль",
   "canReadMessages": "Может читать сообщения",
-  "canWriteMessagesSendReacts": "Может писать сообщения, отправлять реакции...",
-  "canRemoveUsersDeleteMessages": "Может удалять пользователей, удалять сообщения...",
+  "canWriteMessagesSendReacts": "Может отправлять сообщения и реакции",
+  "canRemoveUsersDeleteMessages": "Может управлять участниками и сообщениями",
   "canAccessAllFeaturesAndSettings": "Имеет доступ ко всем функциям и настройкам",
   "invitePeopleToTheRoom": "Приглашать людей в чат",
   "sendReactions": "Отправлять реакции",
@@ -2437,7 +2437,7 @@
   "changeGroupDescription": "Изменять описание группы",
   "changeGroupAvatar": "Изменять аватар группы",
   "changeGroupHistoryVisibility": "Изменять видимость истории группы",
-  "searchGroupMembers": "Искать участников группы",
+  "searchGroupMembers": "Поиск участников группы",
   "permissionErrorChangeRole": "У вас недостаточно прав, чтобы изменять роли. Обратитесь за помощью к администратору",
   "demoteAdminsModerators": "Понизить администраторов/модераторов",
   "deleteMessageConfirmationTitle": "Вы уверены, что хотите удалить это сообщение?",
@@ -2457,7 +2457,7 @@
     }
   },
   "transferOwnershipDescription": "Этот пользователь получит полный контроль над чатом, и у вас больше не будет прав полного управления. Это действие необратимо.",
-  "confirmTransfer": "Подтвердить перенос",
+  "confirmTransfer": "Подтвердить передачу",
   "unblockUser": "Разблокировать пользователя",
   "blockUser": "Заблокировать пользователя",
   "permissionErrorUnblockUser": "У вас недостаточно прав, чтобы разблокировать пользователя.",
@@ -2517,30 +2517,34 @@
   "invalidUsername": "Недействительный Matrix ID",
   "audioEncoderNotSupportedMessage": "Аудиозапись не поддерживается. Попробуйте использовать другой браузер или устройство.",
   "inviteUserErrorMessage": "Не удалось выполнить все действия. Проверьте данные чата и приглашения, а затем повторите попытку.",
-  "failedToAddMembers": "{count, plural, =1{Не удалось добавить 1 участника в чат. Проверьте его настройки или повторите попытку} other{Не удалось добавить {count} участников в чат. Проверьте их настройки или повторите попытку}}",
+  "failedToAddMembers": "{count, plural, one{Не удалось добавить {count} участника в чат.} few{Не удалось добавить {count} участников в чат.} many{Не удалось добавить {count} участников в чат.} other{Не удалось добавить {count} участника в чат.}} Попробуйте снова.",
   "@failedToAddMembers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddBannedUsers": "{count, plural, =1{1 участник не может быть добавлен, так как он был ранее забанен} other{{count} участников не могут быть добавлены, так как они были ранее забанены. Проверьте настройки и попробуйте снова}}",
+  "failedToAddBannedUsers": "{count, plural, one{Не удалось добавить {count} участника: он заблокирован.} few{Не удалось добавить {count} участников: они заблокированы.} many{Не удалось добавить {count} участников: они заблокированы.} other{Не удалось добавить {count} участника: они заблокированы.}}",
   "@failedToAddBannedUsers": {
     "type": "text",
     "placeholders": {
       "count": {}
     }
   },
-  "failedToAddMembersMixed": "{total, plural, =1{1 участник не может быть добавлен} other{{total} участников не могут быть добавлены}}. {bannedCount, plural, =1{1 был забанен} other{{bannedCount} были забанены}}, {otherCount, plural, =1{1 не добавлен} other{{otherCount} не добавлены}} по другим причинам. Пожалуйста, проверьте настройки и попробуйте снова",
+  "failedToAddMembersMixed": "{total, plural, one{Не удалось добавить {total} участника.} few{Не удалось добавить {total} участников.} many{Не удалось добавить {total} участников.} other{Не удалось добавить {total} участника.}} {bannedCount, plural, one{Заблокировано: {bannedCount}.} other{Заблокировано: {bannedCount}.}} {otherCount, plural, one{Другие причины: {otherCount}} other{Другие причины: {otherCount}}}.",
   "@failedToAddMembersMixed": {
     "type": "text",
     "placeholders": {
       "total": {},
-      "bannedCount": {},
-      "otherCount": {}
+      "bannedCount": {
+        "type": "num"
+      },
+      "otherCount": {
+        "type": "num"
+      }
     }
   },
-  "contactsVisibility": "Видимость профиля",
+  "contactsVisibility": "Видимость контактных данных",
   "whoCanFindMeByMyContacts": "Кто может найти меня по контактным данным",
   "whoCanSeeMyPhoneEmail": "КТО ВИДИТ МОЙ НОМЕР/EMAIL",
   "everyOne": "Все",
@@ -2553,13 +2557,13 @@
   "failedToGetContactsVisibility": "Не удалось загрузить настройки видимости",
   "unblockUserToSendMessages": "Разблокируйте, чтобы писать сообщения",
   "supportChat": "Чат поддержки",
-  "supportChatDescription": "Я готов помочь! Если вы столкнетесь с ошибками или сложностями в использовании Twake Workplace, отправьте сообщение в этот чат",
+  "supportChatDescription": "Нужна помощь с Twake Workplace или нашли ошибку? Напишите сообщение.",
   "inviteFriend": "Пригласить друга",
   "linkCopiedToClipboard": "Ссылка скопирована",
   "cannotCreateChatWithSelf": "Вы не можете начать чат с самим собой",
   "yourPersonalQr": "Ваш личный QR",
   "personalQrDescription": "Начните общение! Отправьте ссылку-приглашение в Twake Workplace",
-  "shareQrCode": "Поледиться QR",
+  "shareQrCode": "Поделиться QR-кодом",
   "copyLink": "Копировать ссылку",
   "downloadQrCode": "Скачать QR",
   "acceptedKeyVerification": "🔐 {senderName} принял(а) проверку ключа",
@@ -2567,7 +2571,7 @@
   "cancelledSend": "Отправка отменена",
   "changePermissions": "Изменить права доступа",
   "commandHint_ignore": "Игнорировать сообщения указанного пользователя",
-  "commandHint_logout": "Выйти из текущего аккаунта на этом устройстве",
+  "commandHint_logout": "Выйти из аккаунта на этом устройстве",
   "commandHint_logoutall": "Выйти из этого аккаунта на всех устройствах",
   "commandHint_roomupgrade": "Обновить текущую комнату до последней версии протокола/функций",
   "commandHint_sendraw": "Отправить необработанную команду на сервер",
@@ -2623,7 +2627,7 @@
     }
   },
   "available": "Доступно",
-  "clearCacheConfirmTitle": "Очистить?",
+  "clearCacheConfirmTitle": "Очистить кэш?",
   "clearCacheConfirmMessage": "Удалить временные файлы Twake Chat с телефона? Это действие нельзя отменить.",
   "cacheClearedSuccessfully": "Кэш успешно очищен",
   "cacheIsScanning": "Сканируем кэш. Подождите...",
@@ -2646,28 +2650,28 @@
     }
   },
   "gifAutoplay": "Проигрывать GIF",
-  "videoCallStartedTitle": "Начал(-а) звонок",
+  "videoCallStartedTitle": "Начал(а) видеозвонок",
   "@videoCallStartedTitle": {
     "type": "text",
     "placeholders": {}
   },
-  "startVideoCall": "Начать звонок",
+  "startVideoCall": "Начать видеозвонок",
   "@startVideoCall": {
     "type": "text",
     "placeholders": {}
   },
-  "videoCallCopyLink": "Ссылка",
+  "videoCallCopyLink": "Копировать ссылку",
   "@videoCallCopyLink": {
     "type": "text",
     "placeholders": {}
   },
-  "videoCallJoinCall": "Перейти",
+  "videoCallJoinCall": "Присоединиться к звонку",
   "@videoCallJoinCall": {
     "type": "text",
     "placeholders": {}
   },
   "webPushOnThisBrowser": "Уведомления в этом браузере",
-  "webPushPermissionDeniedHint": "Уведомления заблокированы. Разрешите их для этого сайта в настройках браузера, затем снова включите этот параметр.",
+  "webPushPermissionDeniedHint": "Разрешите уведомления для этого сайта в настройках браузера, а затем включите их здесь.",
   "removeDeviceConfirmationTitle": "Удалить устройство?",
   "@removeDeviceConfirmationTitle": {
     "type": "text",
@@ -2699,7 +2703,7 @@
   "useAnotherDevice": "Подтвердить с другого устройства",
   "useAnotherDeviceDescription": "Выполнить проверку при помощи другой активной сессии",
   "useRecoveryKeyTitle": "Использовать ключ восстановления",
-  "useRecoveryKeyDescription": "Используйте ключ из раздела Настройки → Конфиденциальность",
+  "useRecoveryKeyDescription": "Используйте ключ из раздела «Настройки → Конфиденциальность»",
   "notPossibleToVerify": "Не можете подтвердить?",
   "notPossibleToVerifyDescription": "Нет доступа к другим устройствам или ключу восстановления",
   "retryAutomatically": "Повторить попытку",
@@ -2722,9 +2726,9 @@
   "resetCompleteTitle": "Шифрование сброшено",
   "resetCompleteDescription": "Шифрование настроено заново. Ранее зашифрованные сообщения больше недоступны.",
   "verificationFailedTitle": "Не удалось подтвердить",
-  "verificationFailedDescription": "Запрос был отменен или отклонен. Попробуйте ещё раз.",
+  "verificationFailedDescription": "Запрос отменён или отклонён. Попробуйте ещё раз.",
   "retryFailedDescription": "Не удалось подтвердить устройство автоматически. Попробуйте другой способ.",
-  "chatBackupSetUpDescription": "Ключ сохранен. Он откроет доступ к зашифрованным сообщениям на любом устройстве.",
+  "chatBackupSetUpDescription": "Ключ восстановления сохранён. С его помощью можно восстановить зашифрованные сообщения на любом устройстве.",
   "messageCannotBeResent": "Не удалось отправить сообщение повторно: его содержимое недоступно",
   "@messageCannotBeResent": {
     "type": "text",
@@ -2757,6 +2761,2121 @@
   },
   "couldNotSaveChangesTryLater": "Не удалось сохранить изменения. Попробуйте позже",
   "@couldNotSaveChangesTryLater": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deviceIdentityRenewTitle": "Войдите в аккаунт снова",
+  "deviceIdentityRenewMessage": "Для безопасности сообщений войдите снова.",
+  "doNotDisturb": "Не беспокоить",
+  "@doNotDisturb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "serverNotResponding": "Сервер не отвечает. Попробуйте позже.",
+  "@serverNotResponding": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountDeactivated": "Этот аккаунт деактивирован.",
+  "@accountDeactivated": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenBy": "Прочитали",
+  "nobodyHasSeenThisMessage": "Это сообщение ещё никто не прочитал",
+  "seenByLastSeen": "Был(а) в сети: {time}",
+  "@seenByLastSeen": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "startedACallIn": "{senderName} начал(а) звонок в чате {room}",
+  "@startedACallIn": {
+    "type": "text",
+    "placeholders": {
+      "senderName": {
+        "type": "String"
+      },
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "setProfileAvatar": "Установить аватар",
+  "reportChatDesc": "О чем вы хотели бы сообщить?",
+  "reportConfirmTitle": "Отправить жалобу?",
+  "reportConfirmMessage": "Причина: {reason}",
+  "@reportConfirmMessage": {
+    "type": "text",
+    "placeholders": {
+      "reason": {}
+    }
+  },
+  "reportChat": "Пожаловаться",
+  "reportUser": "Пожаловаться",
+  "reportUserDesc": "О чем вы хотели бы сообщить?",
+  "reportNotSupported": "Ваш сервер пока не поддерживает этот тип жалобы",
+  "forwardedMessage": "Пересланное сообщение",
+  "failedToStartVideoCall": "Не удалось начать звонок",
+  "@failedToStartVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deviceHasNoEncryptionKeys": "Устройство нельзя подтвердить: у него нет ключей шифрования.",
+  "makeChatPublic": "Сделать чат публичным",
+  "makeChatPublicDescription": "Пользователи смогут найти чат в поиске и вступить без приглашения",
+  "encryptionUnavailableForPublicChat": "Чтобы включить шифрование, сначала отключите публичный доступ к чату.",
+  "publicUnavailableForEncryptedChat": "Зашифрованный чат не может быть публичным. Сначала отключите шифрование",
+  "reactionSemanticLabel": "{reaction}, {count, plural, one{{count} реакция} few{{count} реакции} many{{count} реакций} other{{count} реакции}}",
+  "@reactionSemanticLabel": {
+    "type": "text",
+    "placeholders": {
+      "reaction": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "customEmoji": "Пользовательские эмодзи",
+  "@customEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showAllReactions": "Показать все реакции",
+  "@showAllReactions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomAccessTitle": "Кто может вступить",
+  "roomAccessInvite": "Только по приглашению",
+  "roomAccessKnock": "По запросу",
+  "roomAccessPublic": "Публичный доступ",
+  "roomAccessHelp": "Публичные группы открыты для всех. При вступлении по запросу администратор должен одобрить каждый запрос.",
+  "roomAccessEncrypted": "Зашифрованный чат не может быть публичным или отображаться в каталоге.",
+  "roomAccessPublicPage": "Публичная веб-страница включена: чат остаётся публичным и доступным в каталоге.",
+  "roomAccessRestricted": "Участники пространства могут вступить в чат. Это нельзя изменить здесь.",
+  "roomAccessListed": "Показывать в каталоге",
+  "roomAccessListedHelp": "Любой пользователь сможет найти чат в публичном каталоге.",
+  "roomAccessForbidden": "Сервер отклонил изменение.",
+  "encryptionUnavailableInPublicRoom": "Публичный чат нельзя зашифровать.",
+  "browsePublicGroups": "Обзор публичных групп",
+  "@browsePublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroups": "Публичные группы",
+  "@publicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchPublicGroups": "Поиск",
+  "@searchPublicGroups": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupToJoin": "Здесь пока ничего нет",
+  "@noPublicGroupToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinPublicGroupMembers": "{count, plural, one{Вступить · {count} участник} few{Вступить · {count} участника} many{Вступить · {count} участников} other{Вступить · {count} участника}}",
+  "@joinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "publicGroupRequestSentMembers": "{count, plural, one{Запрос отправлен · {count} участник} few{Запрос отправлен · {count} участника} many{Запрос отправлен · {count} участников} other{Запрос отправлен · {count} участника}}",
+  "@publicGroupRequestSentMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "askToJoinPublicGroupMembers": "{count, plural, one{Запросить вступление · {count} участник} few{Запросить вступление · {count} участника} many{Запросить вступление · {count} участников} other{Запросить вступление · {count} участника}}",
+  "@askToJoinPublicGroupMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "joinRequestSentAdminMustApprove": "Запрос отправлен. Дождитесь одобрения администратора.",
+  "@joinRequestSentAdminMustApprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupRequestFailed": "Не удалось отправить запрос.",
+  "@publicGroupRequestFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noPublicGroupMatchesSearch": "Публичные группы не найдены.",
+  "@noPublicGroupMatchesSearch": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindBroadcast": "Лента",
+  "@roomKindBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPublic": "Публичная группа",
+  "@roomKindPublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsLoading": "Загрузка каналов",
+  "@spaceChannelsLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsEmpty": "Здесь пока ничего нет.",
+  "@spaceChannelsEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindSpace": "Пространство",
+  "@roomKindSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindPeople": "Группа",
+  "@roomKindPeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomKindVoice": "Голосовой чат",
+  "@roomKindVoice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupJoinFailed": "Не удалось вступить в группу.",
+  "@publicGroupJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "publicGroupsLoadFailed": "Не удалось загрузить публичные группы.",
+  "@publicGroupsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListBroadcasts": "Каналы",
+  "@roomListBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListDirects": "Личные",
+  "@roomListDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListSpaces": "Пространства",
+  "@roomListSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFavourites": "Избранное",
+  "@roomListFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListEmptyView": "Здесь ничего нет.",
+  "@roomListEmptyView": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListFilters": "Показать",
+  "@roomListFilters": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "hideRoomsOf": "Скрыть чаты {name}",
+  "@hideRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "showRoomsOf": "Показать чаты {name}",
+  "@showRoomsOf": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "spaceRoomCount": "{count, plural, one{{count} чат} few{{count} чата} many{{count} чатов} other{{count} чата}}",
+  "@spaceRoomCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceUnreadCount": "{count, plural, one{{count} непрочитанное} few{{count} непрочитанных} many{{count} непрочитанных} other{{count} непрочитанного}}",
+  "@spaceUnreadCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceAddRoom": "Создать в пространстве",
+  "@spaceAddRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "joinWithMembers": "{count, plural, one{Вступить · {count} участник} few{Вступить · {count} участника} many{Вступить · {count} участников} other{Вступить · {count} участника}}",
+  "@joinWithMembers": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "folderEdit": "Изменить папку",
+  "@folderEdit": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDelete": "Удалить папку",
+  "@folderDelete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteTitle": "Удалить эту папку?",
+  "@folderDeleteTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleteText": "Чаты из папки не будут удалены.",
+  "@folderDeleteText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderDeleted": "Папка удалена",
+  "@folderDeleted": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderSaveFailed": "Не удалось сохранить папку. Попробуйте снова.",
+  "@folderSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePublic": "Публичное пространство",
+  "@spacePublic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spacePrivate": "Закрытое пространство",
+  "@spacePrivate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInvitePeople": "Пригласить пользователей",
+  "@spaceInvitePeople": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannels": "Каналы пространства",
+  "@spaceChannels": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceMemberCount": "{count, plural, one{{count} участник} few{{count} участника} many{{count} участников} other{{count} участника}}",
+  "@spaceMemberCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spaceShowInfo": "Показать сведения о чате",
+  "@spaceShowInfo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createInTheSpace": "В пространстве",
+  "@createInTheSpace": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createNameRequired": "Это обязательное поле.",
+  "@createNameRequired": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "createFailed": "Не удалось создать.",
+  "createForbidden": "У вас нет прав на это действие.",
+  "@createForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomListUnread": "Непрочитанные",
+  "@roomListUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceNewGroup": "Новый групповой чат",
+  "@spaceNewGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceInfoTitle": "Сведения о пространстве",
+  "@spaceInfoTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeave": "Покинуть пространство",
+  "@spaceLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceLeaveSubtitle": "Пространство и его чаты сохранятся после вашего выхода.",
+  "@spaceLeaveSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersTitle": "Папки",
+  "@foldersTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersIntro": "Объединяйте чаты в папки, чтобы быстро переключаться между ними.",
+  "@foldersIntro": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersRecommended": "Рекомендуемые",
+  "@foldersRecommended": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "foldersYours": "Ваши папки",
+  "@foldersYours": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNew": "Новая папка",
+  "@folderNew": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderName": "Название папки",
+  "@folderName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTaken": "Папка с таким названием уже существует.",
+  "@folderTaken": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderEmoji": "Выбрать эмодзи",
+  "@folderEmoji": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderColor": "Цвет папки",
+  "@folderColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderNoColor": "Без цвета",
+  "@folderNoColor": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncluded": "Чаты в папке",
+  "@folderIncluded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderIncludedHelp": "Новые и существующие чаты этих типов добавляются автоматически.",
+  "@folderIncludedHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeDirect": "Личные чаты",
+  "@folderTypeDirect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeGroup": "Группы",
+  "@folderTypeGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBroadcast": "Каналы",
+  "@folderTypeBroadcast": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderTypeBot": "Боты",
+  "@folderTypeBot": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleUnread": "Чаты с непрочитанными сообщениями",
+  "@folderRuleUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleBroadcasts": "Ленты и каналы, где могут писать только модераторы",
+  "@folderRuleBroadcasts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleDirects": "Чаты с одним пользователем",
+  "@folderRuleDirects": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleSpaces": "Пространства и чаты в них",
+  "@folderRuleSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "folderRuleFavourites": "Чаты, добавленные в избранное",
+  "@folderRuleFavourites": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceJoinFailed": "Не удалось вступить.",
+  "@spaceJoinFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsFailed": "Не удалось загрузить каналы.",
+  "@spaceChannelsFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "spaceChannelsRetry": "Попробовать снова",
+  "@spaceChannelsRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "enterSpaceName": "Введите название пространства",
+  "@enterSpaceName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFromUnsupportedApp": "Звонок из приложения, которое не поддерживается Twake Chat",
+  "@callFromUnsupportedApp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedAt": "Встреча началась в {time}",
+  "@callStartedAt": {
+    "type": "text",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "publicGroupUnavailable": "Эта группа недоступна.",
+  "@publicGroupUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "tryToJoin": "Попробовать вступить",
+  "@tryToJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openInBrowser": "Открыть в браузере",
+  "@openInBrowser": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thread": "Ветка",
+  "@thread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startThread": "Создать ветку",
+  "@startThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyInThread": "Ответить в ветке",
+  "@replyInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMessagesCount": "{n, plural, one{{n} сообщение} few{{n} сообщения} many{{n} сообщений} other{{n} сообщения}}",
+  "@threadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "threadCommentsCount": "{n, plural, one{{n} комментарий} few{{n} комментария} many{{n} комментариев} other{{n} комментария}}",
+  "@threadCommentsCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "threadUnreadMessagesCount": "{n, plural, one{{n} непрочитанное сообщение} few{{n} непрочитанных сообщения} many{{n} непрочитанных сообщений} other{{n} непрочитанного сообщения}}",
+  "@threadUnreadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "newRepliesInThread": "Новые ответы в ветке",
+  "@newRepliesInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "openThread": "Открыть",
+  "@openThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "ageSecondsAgo": "{n, plural, one{{n} секунду назад} few{{n} секунды назад} many{{n} секунд назад} other{{n} секунды назад}}",
+  "@ageSecondsAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageMinutesAgo": "{n, plural, one{{n} минуту назад} few{{n} минуты назад} many{{n} минут назад} other{{n} минуты назад}}",
+  "@ageMinutesAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageHoursAgo": "{n, plural, one{{n} час назад} few{{n} часа назад} many{{n} часов назад} other{{n} часа назад}}",
+  "@ageHoursAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "ageDaysAgo": "{n, plural, one{{n} день назад} few{{n} дня назад} many{{n} дней назад} other{{n} дня назад}}",
+  "@ageDaysAgo": {
+    "type": "text",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "publicGroupsYouCanJoin": "Группы, в которые можно вступить",
+  "@publicGroupsYouCanJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadFollow": "Подписаться",
+  "@threadFollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnfollow": "Отписаться",
+  "@threadUnfollow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMute": "Отключить уведомления ветки",
+  "@threadMute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadUnmute": "Включить уведомления ветки",
+  "@threadUnmute": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadMarkResolved": "Отметить как решённую",
+  "@threadMarkResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadReopen": "Открыть повторно",
+  "@threadReopen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadResolved": "Решено",
+  "@threadResolved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "threadChangeFailed": "Не удалось изменить ветку.",
+  "@threadChangeFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activity": "Активность",
+  "@activity": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentions": "Упоминания",
+  "@activityMentions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReplies": "Ответы",
+  "@activityReplies": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMarkAllRead": "Отметить все как прочитанные",
+  "@activityMarkAllRead": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityUnread": "Непрочитанные",
+  "@activityUnread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNoThreadFollowed": "Вы пока не подписаны ни на одну ветку.",
+  "@activityNoThreadFollowed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingToShow": "Здесь пока ничего нет.",
+  "@activityNothingToShow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySentMessage": "отправил(а) сообщение",
+  "@activitySentMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityRepliedInThread": "ответил(а) в ветке",
+  "@activityRepliedInThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityMentionedYou": "упомянул(а) вас",
+  "@activityMentionedYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityReacted": "отреагировал(а) на ваше сообщение: {emoji}",
+  "@activityReacted": {
+    "type": "text",
+    "placeholders": {
+      "emoji": {
+        "type": "String"
+      }
+    }
+  },
+  "activityMentionsLoadFailed": "Не удалось загрузить упоминания.",
+  "@activityMentionsLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityTryAgain": "Попробовать снова",
+  "@activityTryAgain": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "addFromTwakeDrive": "Добавить из Drive",
+  "@addFromTwakeDrive": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveCouldNotOpen": "Не удалось открыть Twake Drive",
+  "@driveCouldNotOpen": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveSignInFailed": "Не удалось войти в Twake Drive",
+  "@driveSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveChatAppMissing": "Twake Chat ещё не установлен в вашем Twake Drive. Обратитесь к администратору.",
+  "@driveChatAppMissing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveDownloadFailed": "Не удалось добавить некоторые файлы из Twake Drive",
+  "@driveDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "driveShortcutsNotSent": "Ярлыки нельзя прикрепить. Отправьте ссылку.",
+  "@driveShortcutsNotSent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callConnecting": "Подключение…",
+  "@callConnecting": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophone": "Микрофон",
+  "@callMicrophone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMicrophoneOff": "Микрофон выключен",
+  "@callMicrophoneOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callCamera": "Камера",
+  "@callCamera": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callSpeaker": "Динамик",
+  "@callSpeaker": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorCameraChange": "Не удалось переключить камеру. Попробуйте снова.",
+  "@callErrorCameraChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLeave": "Покинуть звонок",
+  "@callLeave": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callRetry": "Попробовать снова",
+  "@callRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleInIt": "{count, plural, one{Идёт звонок · {count} участник} few{Идёт звонок · {count} участника} many{Идёт звонок · {count} участников} other{Идёт звонок · {count} участника}}",
+  "@callPeopleInIt": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callJoinPeople": "{count, plural, one{Присоединиться ({count} участник)} few{Присоединиться ({count} участника)} many{Присоединиться ({count} участников)} other{Присоединиться ({count} участника)}}",
+  "@callJoinPeople": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "callStartsAudioOnly": "При подключении микрофон будет включён, а камера выключена.",
+  "@callStartsAudioOnly": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoService": "Этот сервер не поддерживает звонки.",
+  "@callErrorNoService": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorNoPermission": "У вас нет прав на подключение к звонку в этом чате.",
+  "@callErrorNoPermission": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorRoomNotFound": "Этот чат ещё не загружен.",
+  "@callErrorRoomNotFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorTokenFailed": "Сервер звонков отклонил запрос. Попробуйте чуть позже.",
+  "@callErrorTokenFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMembershipFailed": "Не удалось подключиться к звонку. Попробуйте чуть позже.",
+  "@callErrorMembershipFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorConnectionFailed": "Не удалось подключиться к серверу звонков.",
+  "@callErrorConnectionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMediaFailed": "Разрешите доступ к микрофону в настройках приложения и повторите попытку.",
+  "@callErrorMediaFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callErrorMicrophoneChange": "Не удалось переключить микрофон. Попробуйте снова.",
+  "@callErrorMicrophoneChange": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "fileDownloadFailed": "Не удалось скачать файл. Возможно, он больше недоступен.",
+  "@fileDownloadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkCopied": "Ссылка скопирована",
+  "@linkCopied": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "linkToCopy": "Скопируйте ссылку: {link}",
+  "@linkToCopy": {
+    "type": "text",
+    "placeholders": {
+      "link": {}
+    }
+  },
+  "callErrorEncryptionTurnedOn": "Шифрование включено. Переподключитесь к звонку, чтобы зашифровать его.",
+  "@callErrorEncryptionTurnedOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectAllImages": "Выбрать все изображения",
+  "@selectAllImages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteAlbumConfirmationTitle": "{count, plural, one{Удалить {count} изображение?} few{Удалить {count} изображения?} many{Удалить {count} изображений?} other{Удалить {count} изображения?}}",
+  "@deleteAlbumConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteMessagesConfirmationTitle": "{count, plural, one{Удалить {count} сообщение?} few{Удалить {count} сообщения?} many{Удалить {count} сообщений?} other{Удалить {count} сообщения?}}",
+  "@deleteMessagesConfirmationTitle": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cannotJoinRoomEveryoneLeft": "Все участники покинули чат, поэтому вступить в него больше нельзя. Приглашение удалено.",
+  "@cannotJoinRoomEveryoneLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDeclined": "Звонок отклонён",
+  "@callDeclined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCalling": "звонит вам",
+  "@callIsCalling": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callIsCallingIn": "звонит вам в чате {room}",
+  "@callIsCallingIn": {
+    "type": "text",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Ответить",
+  "@callAnswer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callDecline": "Отклонить",
+  "@callDecline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "replyToName": "Ответить {name}",
+  "@replyToName": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scribe": "Scribe",
+  "@scribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeCorrect": "Исправить",
+  "@scribeCorrect": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeImprove": "Улучшить",
+  "@scribeImprove": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeMakeShorter": "Сократить",
+  "@scribeMakeShorter": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeExpand": "Расширить",
+  "@scribeExpand": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeAddEmojis": "Добавить эмодзи",
+  "@scribeAddEmojis": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeBulletPoints": "Оформить списком",
+  "@scribeBulletPoints": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTone": "Тон",
+  "@scribeTone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneProfessional": "Деловой",
+  "@scribeToneProfessional": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeToneCasual": "Неформальный",
+  "@scribeToneCasual": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTonePolite": "Вежливый",
+  "@scribeTonePolite": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslate": "Перевести",
+  "@scribeTranslate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateFrench": "Французский",
+  "@scribeTranslateFrench": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateEnglish": "Английский",
+  "@scribeTranslateEnglish": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateRussian": "Русский",
+  "@scribeTranslateRussian": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTranslateVietnamese": "Вьетнамский",
+  "@scribeTranslateVietnamese": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSummarize": "Кратко изложить",
+  "@scribeSummarize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSentOutsideEncryptionTo": "Отправлено на {host} вне сквозного шифрования этого чата",
+  "@scribeSentOutsideEncryptionTo": {
+    "type": "text",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "scribeSentOutsideEncryption": "Отправлено вне шифрования",
+  "@scribeSentOutsideEncryption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRewriteFailed": "Не удалось отредактировать сообщение. Попробуйте снова.",
+  "@scribeRewriteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeOffline": "Нет соединения. Сообщение не изменено.",
+  "@scribeOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeTimedOut": "Scribe не ответил вовремя. Попробуйте снова.",
+  "@scribeTimedOut": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeRateLimited": "Слишком много запросов к Scribe. Попробуйте чуть позже.",
+  "@scribeRateLimited": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSignInFailed": "Не удалось войти в Twake Workplace.",
+  "@scribeSignInFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeNotOffered": "Scribe отключён в этом чате.",
+  "@scribeNotOffered": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingTitle": "Помощь в написании текста (Scribe)",
+  "@scribeSettingTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOn": "При использовании Scribe выбранный черновик отправляется в ИИ-сервис вашей организации вне сквозного шифрования чата. Другие сообщения не отправляются.",
+  "@scribeSettingOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingOff": "Scribe отключён. Ваши черновики защищены сквозным шифрованием.",
+  "@scribeSettingOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeSettingFailed": "Не удалось изменить настройки Scribe. Попробуйте снова.",
+  "@scribeSettingFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedTyped": "Вы отредактировали сообщение, поэтому Scribe не стал его заменять.",
+  "@scribeResultDroppedTyped": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scribeResultDroppedClosed": "Поле ввода закрыто, поэтому текст Scribe не был вставлен.",
+  "@scribeResultDroppedClosed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessage": "Перевести",
+  "@translateMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageInto": "Перевести на",
+  "@translateMessageInto": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatingMessage": "Переводим…",
+  "@translatingMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translatedByScribe": "Переведено Scribe",
+  "@translatedByScribe": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showOriginalMessage": "Показать оригинал",
+  "@showOriginalMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateTitle": "Автоматически переводить входящие сообщения",
+  "@autoTranslateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateHelp": "Текст входящих сообщений отправляется в Scribe, ИИ-сервис вашего рабочего пространства. Автоперевод в зашифрованных чатах недоступен. Для первого входа в сервис переведите сообщение вручную.",
+  "@autoTranslateHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateLanguage": "Язык перевода",
+  "@autoTranslateLanguage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "autoTranslateSaveFailed": "Не удалось изменить настройки автоперевода. Попробуйте снова.",
+  "@autoTranslateSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageFailed": "Не удалось перевести сообщение. Попробуйте снова.",
+  "@translateMessageFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "translateMessageOffline": "Нет соединения. Сообщение не переведено.",
+  "@translateMessageOffline": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncoming": "Входящий звонок",
+  "@callLineIncoming": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineIncomingVideo": "Входящий видеозвонок",
+  "@callLineIncomingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoing": "Исходящий звонок",
+  "@callLineOutgoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOutgoingVideo": "Исходящий видеозвонок",
+  "@callLineOutgoingVideo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissed": "Пропущен",
+  "@callLineMissed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineCanceled": "Отменён",
+  "@callLineCanceled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedCall": "Пропущенный звонок",
+  "@callLineMissedCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineMissedVideoCall": "Пропущенный видеозвонок",
+  "@callLineMissedVideoCall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalization": "Персонализация",
+  "@personalization": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeMoreOptions": "Другие настройки",
+  "@personalizeMoreOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeHelp": "Эти параметры можно изменить в разделе «Настройки → Персонализация».",
+  "@personalizeHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeStepCounter": "{current} из {total}",
+  "@personalizeStepCounter": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "personalizeDensityQuestion": "Как должен выглядеть список чатов?",
+  "@personalizeDensityQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeOrderQuestion": "В каком порядке показывать чаты?",
+  "@personalizeOrderQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSeenStyleQuestion": "Как отмечать прочитанные сообщения?",
+  "@personalizeSeenStyleQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeSearchBarQuestion": "Где расположить поиск?",
+  "@personalizeSearchBarQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarBottom": "На нижней панели",
+  "@searchBarBottom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "searchBarCollapsing": "Вверху списка",
+  "@searchBarCollapsing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeComposerQuestion": "Как должно выглядеть поле ввода?",
+  "@personalizeComposerQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeAlignQuestion": "Где должны отображаться ваши сообщения?",
+  "@personalizeAlignQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityComfortable": "Удобный",
+  "@densityComfortable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "densityCompact": "Компактный",
+  "@densityCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderRecent": "По последней активности",
+  "@roomOrderRecent": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomOrderSections": "По типу",
+  "@roomOrderSections": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleTicks": "Галочки",
+  "@seenStyleTicks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleAvatars": "Аватары",
+  "@seenStyleAvatars": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seenStyleNames": "Имена",
+  "@seenStyleNames": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerCompact": "Компактное",
+  "@composerCompact": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "composerClassic": "Классическое",
+  "@composerClassic": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignOwnRight": "Мои справа",
+  "@bubbleAlignOwnRight": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "bubbleAlignLeft": "Все слева",
+  "@bubbleAlignLeft": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeTextSizeQuestion": "Какой размер текста выбрать?",
+  "@personalizeTextSizeQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeSmall": "Маленький",
+  "@textSizeSmall": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeMedium": "Средний",
+  "@textSizeMedium": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "textSizeLarge": "Большой",
+  "@textSizeLarge": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "roomSectionSpaces": "Пространства",
+  "@roomSectionSpaces": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "personalizeCompareHint": "Переключайтесь между вариантами, чтобы сравнить их.",
+  "@personalizeCompareHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mentionRoomHint": "Уведомить всех участников чата",
+  "@mentionRoomHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelp": "Используйте ключ восстановления, чтобы прочитать сообщение.",
+  "@undecryptableHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpBeforeJoined": "Сообщение недоступно, поскольку было отправлено до вашего вступления в чат.",
+  "@undecryptableHelpBeforeJoined": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "undecryptableHelpNoKey": "Не удалось расшифровать сообщение. Возможно, оно было отправлено до подключения этого устройства.",
+  "@undecryptableHelpNoKey": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistory": "История изменений",
+  "@editHistory": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "editHistoryCurrentVersion": "текущая версия",
+  "@editHistoryCurrentVersion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "thisChatContinuesAnOlderChat": "Этот чат − продолжение другого чата.",
+  "@thisChatContinuesAnOlderChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "seeOlderMessages": "Посмотреть предыдущие сообщения",
+  "@seeOlderMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "saveMessage": "Сохранить",
+  "@saveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unsaveMessage": "Удалить из сохранённых",
+  "@unsaveMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySaved": "Сохранённые",
+  "@activitySaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedVerb": "сохранено",
+  "@activitySavedVerb": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activitySavedNotLoaded": "Это сообщение ещё не загружено.",
+  "@activitySavedNotLoaded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "activityNothingSaved": "Пока нет сохранённых сообщений.",
+  "@activityNothingSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "notificationsAreOff": "Уведомления отключены",
+  "@notificationsAreOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOnNotificationsToNotMissMessages": "Включите их, чтобы не пропустить сообщения.",
+  "@turnOnNotificationsToNotMissMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "turnOn": "Включить",
+  "@turnOn": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToDate": "Перейти к дате",
+  "@jumpToDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToStart": "Перейти к началу",
+  "@jumpToStart": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageOnOrAfterThisDate": "Нет сообщений за эту дату или позже",
+  "@noMessageOnOrAfterThisDate": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "noMessageFound": "Сообщения не найдены",
+  "@noMessageFound": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "membersNotRemoved": "Не удалось удалить: {members}",
+  "@membersNotRemoved": {
+    "type": "text",
+    "placeholders": {
+      "members": {}
+    }
+  },
+  "callRingChannelName": "Входящие звонки",
+  "@callRingChannelName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenTitle": "Показывать звонки на экране блокировки",
+  "@callFullScreenTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callFullScreenBody": "Разрешите Twake Chat показывать входящие звонки на весь экран, даже когда телефон заблокирован.",
+  "@callFullScreenBody": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newGroupTitle": "Новая группа",
+  "@newGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "findPhoneContacts": "Найдите пользователей из контактов телефона",
+  "@findPhoneContacts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "existingChat": "Существующий чат",
+  "@existingChat": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "onThisServer": "На этом сервере",
+  "@onThisServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "couldNotSearchServer": "Не удалось выполнить поиск на сервере",
+  "@couldNotSearchServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "selectedCount": "Выбрано: {count}",
+  "@selectedCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "giveTheGroupAName": "Это обязательное поле.",
+  "@giveTheGroupAName": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "groupCreationFailed": "Не удалось создать группу.",
+  "@groupCreationFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionCannotBeTurnedOff": "После включения шифрование нельзя отключить.",
+  "@encryptionCannotBeTurnedOff": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "jumpToUnreadMention": "Перейти к непрочитанному упоминанию",
+  "@jumpToUnreadMention": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gif": "GIF",
+  "@gif": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchUnavailable": "GIF сейчас недоступны.",
+  "@gifSearchUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifSearchRetry": "Попробовать снова",
+  "@gifSearchRetry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "gifUntitled": "GIF без названия",
+  "@gifUntitled": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThread": "Перенести в ветку",
+  "@moveToThread": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "move": "Перенести",
+  "@move": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationTitle": "Перенести сообщение в ветку?",
+  "@moveToThreadConfirmationTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadConfirmationMessage": "Копия будет добавлена в ветку сообщения, на которое вы ответили, а исходное сообщение удалено. Реакции не сохранятся.",
+  "@moveToThreadConfirmationMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadFailed": "Не удалось перенести сообщение.",
+  "@moveToThreadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "moveToThreadOriginalKept": "Сообщение перенесено в ветку, но удалить оригинал не удалось.",
+  "@moveToThreadOriginalKept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "poll": "Опрос",
+  "@poll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "newPoll": "Новый опрос",
+  "@newPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestion": "Вопрос",
+  "@pollQuestion": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollQuestionHint": "Задайте вопрос",
+  "@pollQuestionHint": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptions": "Варианты ответа",
+  "@pollOptions": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollOptionHint": "Вариант {index}",
+  "@pollOptionHint": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "pollOptionPosition": "Вариант {index} из {count}",
+  "@pollOptionPosition": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addPollOption": "Добавить вариант",
+  "@addPollOption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removePollOption": "Удалить вариант {index}",
+  "@removePollOption": {
+    "type": "text",
+    "placeholders": {
+      "index": {}
+    }
+  },
+  "allowMultipleAnswers": "Разрешить несколько ответов",
+  "@allowMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPoll": "Завершить опрос",
+  "@endPoll": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmTitle": "Завершить этот опрос?",
+  "@endPollConfirmTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "endPollConfirmMessage": "После завершения голосовать будет нельзя. Итоговые результаты увидят все.",
+  "@endPollConfirmMessage": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEnded": "Опрос завершён",
+  "@pollEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollFinalResults": "Итоговые результаты",
+  "@pollFinalResults": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndedNotice": "Этот опрос завершён",
+  "@pollEndedNotice": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteCount": "{count, plural, =0{Нет голосов} one{{count} голос} few{{count} голоса} many{{count} голосов} other{{count} голоса}}",
+  "@pollVoteCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "pollResultsHidden": "Результаты будут видны после завершения опроса",
+  "@pollResultsHidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollMultipleAnswers": "Несколько ответов",
+  "@pollMultipleAnswers": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollCannotVote": "Вы не можете голосовать в этом чате",
+  "@pollCannotVote": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollUnavailable": "Не удалось отобразить опрос",
+  "@pollUnavailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollStartFailed": "Не удалось отправить опрос",
+  "@pollStartFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVoteFailed": "Не удалось отправить голос",
+  "@pollVoteFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollEndFailed": "Не удалось завершить опрос",
+  "@pollEndFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesLoading": "Загрузка голосов…",
+  "@pollVotesLoading": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "pollVotesIncomplete": "Не удалось загрузить все голоса",
+  "@pollVotesIncomplete": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "changeNotSaved": "Не удалось сохранить изменение.",
+  "@changeNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "retry": "Повторить",
+  "@retry": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatCouldNotBeRefreshed": "Не удалось обновить чат.",
+  "@chatCouldNotBeRefreshed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "chatNeedsConnection": "Для загрузки чата необходимо подключение к интернету.",
+  "@chatNeedsConnection": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerNoNetwork": "Нет интернета. Чат обновится после восстановления соединения.",
+  "@offlineBannerNoNetwork": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "offlineBannerServerUnreachable": "Сервер недоступен. Чат обновится, когда сервер снова заработает.",
+  "@offlineBannerServerUnreachable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsBannerText": "Twake Chat собирает данные об использовании приложения для его улучшения, не включая ваше имя и содержание сообщений. Данные не отправляются без вашего согласия. Изменить решение можно в разделе «Настройки → Персонализация».",
+  "@analyticsBannerText": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsAllow": "Разрешить",
+  "@analyticsAllow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsNoThanks": "Нет, спасибо",
+  "@analyticsNoThanks": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurement": "Сбор статистики использования",
+  "@analyticsUsageMeasurement": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsUsageMeasurementDescription": "Без вашего имени и содержания сообщений.",
+  "@analyticsUsageMeasurementDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "analyticsConsentNotSaved": "Не удалось сохранить ваш выбор. Попробуйте снова.",
+  "@analyticsConsentNotSaved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "sessionEndedOnServer": "Ваша сессия на сервере завершена. Войдите снова, чтобы продолжить.",
+  "@sessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "accountSessionEndedOnServer": "Сессия аккаунта {account} на сервере завершена. Войдите снова, чтобы продолжить.",
+  "@accountSessionEndedOnServer": {
+    "type": "text",
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "sendWithoutSound": "Отправить без звука",
+  "scheduleMessage": "Запланировать сообщение",
+  "messageScheduled": "Сообщение запланировано",
+  "scheduledMessages": "Запланированные сообщения",
+  "@scheduledMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledEmpty": "Нет запланированных сообщений",
+  "@scheduledEmpty": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledLoadFailed": "Не удалось загрузить запланированные сообщения",
+  "@scheduledLoadFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledInEncryptedRoom": "Эти сообщения запланированы до включения шифрования в чате и будут отправлены незашифрованными. Отмените их отправку.",
+  "@scheduledInEncryptedRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledChangeTime": "Изменить время",
+  "@scheduledChangeTime": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledSendNow": "Отправить сейчас",
+  "@scheduledSendNow": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledAlreadyGone": "Сообщение уже отправлено или отменено.",
+  "@scheduledAlreadyGone": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduledActionFailed": "Не удалось выполнить действие. Возможно, сообщение уже отправлено.",
+  "@scheduledActionFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "scheduleErrorTimeInPast": "Выберите время не менее чем через минуту.",
+  "scheduleErrorDateOutOfRange": "Выберите дату в пределах ближайшего года.",
+  "scheduleErrorDelayTooLong": "Выберите более раннюю дату.",
+  "scheduleErrorDelayTooLongMax": "Слишком большой интервал: не более {max}",
+  "@scheduleErrorDelayTooLongMax": {
+    "type": "text",
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "durationHoursShort": "{count} ч",
+  "@durationHoursShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutesShort": "{count} мин",
+  "@durationMinutesShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "durationSecondsShort": "{count} с",
+  "@durationSecondsShort": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "scheduleErrorLimitReached": "Слишком много запланированных сообщений. Отмените одно и попробуйте снова.",
+  "scheduleErrorTextTooLong": "Сообщение слишком длинное для отложенной отправки.",
+  "scheduleErrorEncrypted": "В зашифрованных чатах нельзя планировать сообщения.",
+  "scheduleErrorUnsupported": "Ваш сервер не поддерживает отложенную отправку.",
+  "scheduleErrorGeneric": "Не удалось запланировать сообщение. Попробуйте снова.",
+  "deleteGroup": "Удалить группу",
+  "@deleteGroup": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupSubtitle": "Удалить всех участников и группу навсегда",
+  "@deleteGroupSubtitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupTitle": "Удалить эту группу?",
+  "@deleteGroupTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupDescription": "Все участники будут удалены из группы {groupName}, а сама группа исчезнет из списка чатов. Это действие нельзя отменить.",
+  "@deleteGroupDescription": {
+    "type": "text",
+    "placeholders": {
+      "groupName": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteGroupMembersNotRemoved": "Не удалось удалить некоторых участников.",
+  "@deleteGroupMembersNotRemoved": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "deleteGroupRemovingMember": "Удаление участника {current} из {total}",
+  "@deleteGroupRemovingMember": {
+    "type": "text",
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteGroupFailed": "Не удалось удалить группу.",
+  "@deleteGroupFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceipts": "Скрывать отметки о прочтении",
+  "@privateReadReceipts": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsHelp": "Другие пользователи не увидят, что вы прочитали их сообщения.",
+  "@privateReadReceiptsHelp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "privateReadReceiptsSaveFailed": "Не удалось изменить видимость отметок о прочтении. Попробуйте снова.",
+  "@privateReadReceiptsSaveFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "discussionWith": "Переписка с {name}",
+  "@discussionWith": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "peerNoLongerAvailable": "Этот пользователь больше недоступен. Отправка сообщений и другие действия отключены.",
+  "@peerNoLongerAvailable": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateTitle": "Требуется обновление",
+  "@forceUpdateTitle": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "forceUpdateMessage": "Доступна версия Twake Chat {version}. Обновите приложение, чтобы продолжить пользоваться им.",
+  "@forceUpdateMessage": {
+    "type": "text",
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "forceUpdateButton": "Обновить",
+  "@forceUpdateButton": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "mobileNotifications": "Мобильные уведомления",
+  "@mobileNotifications": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingJoin": "Присоединиться",
+  "@meetingJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingSeeInCalendar": "Посмотреть в календаре",
+  "@meetingSeeInCalendar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "meetingTimeZone": "Время {zone} ({offset})",
+  "@meetingTimeZone": {
+    "type": "text",
+    "placeholders": {
+      "zone": {},
+      "offset": {}
+    }
+  },
+  "assistantRequestTitle": "{name} хочет добавить своего ассистента в этот чат. Вы согласны?",
+  "@assistantRequestTitle": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestHelp": "После добавления ассистент будет читать новые сообщения, чтобы предлагать действия только пользователю {name}. Он не будет писать в чат. Если хотя бы один участник откажется, ассистент не будет добавлен.",
+  "@assistantRequestHelp": {
+    "type": "text",
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "assistantRequestAccept": "Принять",
+  "@assistantRequestAccept": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestRefuse": "Отклонить",
+  "@assistantRequestRefuse": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerForbidden": "Не удалось сохранить ответ: участники чата пока не могут отвечать на этот запрос. Обратитесь к администратору чата.",
+  "@assistantRequestAnswerForbidden": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "assistantRequestAnswerFailed": "Не удалось сохранить ответ. Попробуйте снова.",
+  "@assistantRequestAnswerFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callMinimize": "Свернуть звонок",
+  "@callMinimize": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callBackTo": "Вернуться к звонку",
+  "@callBackTo": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callHangUp": "Завершить звонок",
+  "@callHangUp": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callPeopleIn": "{count, plural, one{{count} участник звонка} few{{count} участника звонка} many{{count} участников звонка} other{{count} участника звонка}}",
+  "@callPeopleIn": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentRefusedByServer": "Не отправлено · отклонено сервером",
+  "@notSentRefusedByServer": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoom": "Сохранённые сообщения",
+  "@savedMessagesRoom": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "savedMessagesRoomFailed": "Не удалось открыть сохранённые сообщения.",
+  "@savedMessagesRoomFailed": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callStartedBy": "{name} начал(а) звонок",
+  "@callStartedBy": {
+    "type": "text",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callStartedByYou": "Вы начали звонок",
+  "@callStartedByYou": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineOngoing": "Идёт звонок",
+  "@callLineOngoing": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineEnded": "Звонок завершён",
+  "@callLineEnded": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "callLineJoin": "Присоединиться",
+  "@callLineJoin": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "startCallWithoutRinging": "Начать без сигнала вызова",
+  "@startCallWithoutRinging": {
     "type": "text",
     "placeholders": {}
   }

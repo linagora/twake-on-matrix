@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
 import 'package:twake_chat/widgets/layouts/max_width_body.dart';
 import 'settings_notifications.dart';
@@ -22,7 +21,6 @@ class SettingsNotificationsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(matrixClientProvider);
     return Scaffold(
-      backgroundColor: LinagoraSysColors.material().onPrimary,
       appBar: TwakeAppBar(
         title: L10n.of(context)!.notifications,
         context: context,

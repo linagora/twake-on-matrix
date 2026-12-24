@@ -7,12 +7,13 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
+import 'package:twake_chat/data/hive/hive_collection_files.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
 
 class HiveCollectionToMDatabase {
   final String name;
-  final String? path;
+  final String path;
   final HiveCipher? key;
 
   late BoxCollection _collection;
@@ -90,17 +91,7 @@ class HiveCollectionToMDatabase {
       await _findDatabasePath(),
       key: hiverCipher,
     );
-    try {
-      await db.open();
-    } catch (e, s) {
-      Logs().w('Unable to open ToM Hive.', e, s);
-      secureStorage.delete(
-        key: FlutterHiveCollectionsDatabase.cipherStorageKey,
-      );
-      await db.clear().catchError((_) {});
-      await Hive.deleteFromDisk();
-      rethrow;
-    }
+    await db.open();
     Logs().d('Hive for ToM is ready');
     return db;
   }
@@ -129,21 +120,25 @@ class HiveCollectionToMDatabase {
   }
 
   Future<void> open() async {
-    _collection = await BoxCollection.open(
-      name,
-      {
-        _tomConfigurationsBoxName,
-        _federationConfigurationsBoxName,
-        _thirdPartyContactsBox,
-        _invitationStatusBox,
-        _unifiedContactsBoxName,
-      },
-      path: path,
-      key: key,
+    _collection = await openDroppingUndecodableBox(
+      '${name}_bad_keys',
+      () => BoxCollection.open(
+        name,
+        {
+          _tomConfigurationsBoxName,
+          _federationConfigurationsBoxName,
+          _thirdPartyContactsBox,
+          _invitationStatusBox,
+          _unifiedContactsBoxName,
+        },
+        path: path,
+        key: key,
+      ),
     );
-    tomConfigurationsBox = await _collection.openBox(
-      _tomConfigurationsBoxName,
-      preload: true,
+    tomConfigurationsBox = await openDroppingUndecodableBox(
+      '${name}_$_tomConfigurationsBoxName',
+      () => _collection.openBox(_tomConfigurationsBoxName, preload: true),
+      path: '$path$_tomConfigurationsBoxName',
     );
     federationConfigurationsBox = await _collection.openBox(
       _federationConfigurationsBoxName,

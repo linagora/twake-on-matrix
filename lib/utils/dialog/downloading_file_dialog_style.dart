@@ -13,8 +13,6 @@ class DownloadingFileDialogStyle {
 
   static const double borderRadiusLoading = 8.0;
 
-  static const Color backgroundColorLoading = Colors.white;
-
   static const EdgeInsetsGeometry paddingDialog = EdgeInsets.all(24.0);
 
   static const EdgeInsetsGeometry paddingButton = EdgeInsets.all(8.0);

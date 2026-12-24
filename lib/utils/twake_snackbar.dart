@@ -54,14 +54,16 @@ class TwakeSnackBar {
     });
   }
 
-  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason> show(
+  static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? show(
     BuildContext context,
     String message, {
     Duration? duration,
     TwakeToastKind? kind,
     TwakeToastAction? action,
   }) {
-    final messenger = ScaffoldMessenger.of(context);
+    if (!context.mounted) return null;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return null;
     final toast = TwakeToast(
       message: message,
       kind: kind,

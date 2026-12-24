@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
 class ChatBlank extends StatelessWidget {
   const ChatBlank({super.key});
@@ -21,12 +20,7 @@ class ChatBlank extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       // Add invisible appbar to make status bar on Android tablets bright.
-      backgroundColor: LinagoraSysColors.material().onPrimary,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        elevation: 0,
-        backgroundColor: LinagoraSysColors.material().onPrimary,
-      ),
+      appBar: AppBar(automaticallyImplyLeading: false, elevation: 0),
       extendBodyBehindAppBar: true,
       body: ValueListenableBuilder(
         valueListenable: Matrix.of(context).showToMBootstrap,

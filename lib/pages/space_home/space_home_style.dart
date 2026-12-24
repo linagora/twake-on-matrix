@@ -8,7 +8,6 @@ class SpaceHomeStyle {
   static const double channelAvatarSize = 32;
   static const double kindIconSize = 16;
   static const double barHeight = 56;
-  static const double barMaxTextScale = 1.3;
   static const double backPadding = 8;
   static const EdgeInsets barPadding = EdgeInsets.symmetric(horizontal: 16);
   static const double gap = 12;

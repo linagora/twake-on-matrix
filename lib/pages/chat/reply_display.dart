@@ -12,6 +12,8 @@ class ReplyDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final replyEvent = controller.replyEventNotifier.value;
+    final timeline = controller.timeline;
     return Padding(
       padding: controller.replyEventNotifier.value != null
           ? ReplyDisplayStyle.replyDisplayPadding
@@ -32,11 +34,8 @@ class ReplyDisplay extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Expanded(
-                child: controller.replyEventNotifier.value != null
-                    ? ReplyContent(
-                        controller.replyEventNotifier.value!,
-                        timeline: controller.timeline!,
-                      )
+                child: replyEvent != null && timeline != null
+                    ? ReplyContent(replyEvent, timeline: timeline)
                     : const SizedBox.shrink(),
               ),
               Padding(

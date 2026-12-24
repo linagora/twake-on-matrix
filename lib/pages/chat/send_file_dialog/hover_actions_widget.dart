@@ -1,4 +1,3 @@
-import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/pages/chat/send_file_dialog/send_file_dialog_style.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +20,7 @@ class SendFileDialogActionsWidget extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: TwakeThemes.backgroundColor(context),
+          color: Theme.of(context).colorScheme.surfaceContainerLowest,
         ),
         margin: SendFileDialogStyle.paddingRemoveButton,
         child: Row(

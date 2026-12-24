@@ -52,10 +52,9 @@ class SeenByRow extends StatelessWidget {
     List<User> seenByUsers, {
     EventStatus? eventStatus,
   }) {
-    final Color secondaryColor = MessageTimeStyle.seenByRowIconSecondaryColor(
-      timelineOverlayMessage,
-      colorScheme,
-    );
+    final Color secondaryColor = timelineOverlayMessage
+        ? Colors.white
+        : colorScheme.onSurfaceVariant;
     final l10n = L10n.of(context)!;
     final (IconData icon, Color color, String label) = switch (getMessageStatus(
       seenByUsers,
@@ -69,7 +68,7 @@ class SeenByRow extends StatelessWidget {
       MessageStatus.sent => (Icons.done, secondaryColor, l10n.messageSent),
       MessageStatus.hasBeenSeen => (
         Icons.done_all,
-        MessageTimeStyle.seenByRowIconPrimaryColor(timelineOverlayMessage),
+        timelineOverlayMessage ? Colors.white : colorScheme.primary,
         l10n.messageRead,
       ),
       MessageStatus.error => (

@@ -55,7 +55,7 @@ class ContactsAppBar extends StatelessWidget {
                   onPressed: () => showAddContactDialog(context),
                   icon: Icon(
                     Icons.person_add_alt,
-                    color: LinagoraSysColors.material().primary,
+                    color: Theme.of(context).colorScheme.primary,
                   ),
                   padding: const EdgeInsets.all(12),
                 ),
@@ -75,7 +75,7 @@ class ContactsAppBar extends StatelessWidget {
             );
             if (isPhone) return HeaderSearchBarSlot(child: field);
             return Container(
-              color: LinagoraSysColors.material().onPrimary,
+              color: Theme.of(context).colorScheme.surfaceContainerLowest,
               height: ContactsAppbarStyle.textFieldHeight,
               padding: ContactsAppbarStyle.searchFieldPadding,
               alignment: Alignment.center,

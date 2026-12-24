@@ -1,8 +1,7 @@
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:linagora_design_flutter/colors/linagora_ref_colors.dart';
-import 'package:linagora_design_flutter/colors/linagora_sys_colors.dart';
 
 class AddContactInfo extends StatefulWidget {
   const AddContactInfo({
@@ -18,6 +17,8 @@ class AddContactInfo extends StatefulWidget {
     this.textInputAction,
     this.onSubmitted,
     this.hintText,
+    this.readOnly = false,
+    this.maxLength,
   });
 
   final String title;
@@ -31,6 +32,8 @@ class AddContactInfo extends StatefulWidget {
   final TextInputAction? textInputAction;
   final void Function(String)? onSubmitted;
   final String? hintText;
+  final bool readOnly;
+  final int? maxLength;
 
   @override
   State<AddContactInfo> createState() => _AddContactInfoState();
@@ -60,14 +63,14 @@ class _AddContactInfoState extends State<AddContactInfo> {
       leadingIcon = Icon(
         widget.iconData,
         size: 24,
-        color: LinagoraRefColors.material().tertiary[30],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     } else if (widget.assetPath != null) {
       leadingIcon = SvgPicture.asset(
         widget.assetPath!,
         width: 24,
         height: 24,
-        color: LinagoraRefColors.material().tertiary[30],
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
     }
     if (leadingIcon != null) {
@@ -92,7 +95,7 @@ class _AddContactInfoState extends State<AddContactInfo> {
       style: textTheme.labelMedium?.copyWith(
         fontSize: 12,
         height: 16 / 12,
-        color: LinagoraRefColors.material().neutral,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
     );
 
@@ -105,6 +108,11 @@ class _AddContactInfoState extends State<AddContactInfo> {
 
     final textField = TextField(
       controller: _textController,
+      readOnly: widget.readOnly,
+      inputFormatters: [
+        if (widget.maxLength != null)
+          LengthLimitingTextInputFormatter(widget.maxLength),
+      ],
       onChanged: widget.onChanged,
       autofocus: widget.autoFocus,
       onSubmitted: widget.onSubmitted,
@@ -112,7 +120,7 @@ class _AddContactInfoState extends State<AddContactInfo> {
       style: textTheme.bodyLarge?.copyWith(
         fontSize: 17,
         height: 24 / 17,
-        color: LinagoraRefColors.material().neutral[10],
+        color: Theme.of(context).colorScheme.onSurface,
       ),
       decoration: InputDecoration(
         border: InputBorder.none,
@@ -123,18 +131,12 @@ class _AddContactInfoState extends State<AddContactInfo> {
         hintStyle: textTheme.bodyLarge?.copyWith(
           fontSize: 17,
           height: 24 / 17,
-          color: LinagoraRefColors.material().tertiary[30],
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
     );
 
-    final divider = Divider(
-      color: LinagoraSysColors.material().surfaceTint.withValues(alpha: 0.16),
-      height: 1,
-      thickness: 1,
-      indent: 64,
-      endIndent: 40,
-    );
+    const divider = Divider(height: 1, thickness: 1, indent: 64, endIndent: 40);
 
     return Column(
       children: [

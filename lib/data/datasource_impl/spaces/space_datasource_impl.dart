@@ -19,8 +19,11 @@ class SpaceDatasourceImpl implements SpaceDatasource {
     this._activeClient, {
     required ThreadUnreadAccess? threadUnread,
     required RoomAssistantConsentReader assistantConsent,
+    this.onForgotten,
   }) : _threadUnread = threadUnread,
        _assistantConsent = assistantConsent;
+
+  final Future<void> Function(Client client, String roomId)? onForgotten;
 
   /// One page: the home shows the first channels, as the React client.
   /// Spec: [`/hierarchy`](https://spec.matrix.org/v1.16/client-server-api/#get_matrixclientv1roomsroomidhierarchy).
@@ -216,7 +219,13 @@ class SpaceDatasourceImpl implements SpaceDatasource {
     if (parentId != null) _client.ensureMayAddToSpace(parentId);
     try {
       final roomId = await _createSpaceRoom(space);
-      if (parentId != null) await _client.listRoomInSpace(roomId, parentId);
+      if (parentId != null) {
+        await _client.listRoomInSpace(
+          roomId,
+          parentId,
+          onForgotten: onForgotten,
+        );
+      }
       // Opening the room fails if it has not reached the sync yet.
       if (_client.getRoomById(roomId) == null) {
         await _client.waitForRoomInSync(roomId, join: true);

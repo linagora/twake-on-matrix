@@ -1,9 +1,8 @@
 import 'dart:convert';
 
 /// A question of the personalization flow, in the order it is asked. [id] is
-/// what the device stores once the step is seen: never change it. The id
-/// `theme` is kept for a later step.
 enum PersonalizeStep {
+  theme('theme'),
   density('density'),
   order('order'),
   searchBar('search-bar'),
@@ -22,6 +21,7 @@ enum PersonalizeStep {
   bool isAskedOn({required bool isWide}) => switch (this) {
     PersonalizeStep.composer => isWide,
     PersonalizeStep.searchBar => !isWide,
+    PersonalizeStep.theme ||
     PersonalizeStep.density ||
     PersonalizeStep.order ||
     PersonalizeStep.seenStyle ||
@@ -31,6 +31,7 @@ enum PersonalizeStep {
 
   bool get isAskedAtLaunch => switch (this) {
     PersonalizeStep.textSize => false,
+    PersonalizeStep.theme ||
     PersonalizeStep.density ||
     PersonalizeStep.order ||
     PersonalizeStep.searchBar ||

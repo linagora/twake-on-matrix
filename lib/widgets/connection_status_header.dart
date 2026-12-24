@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 
@@ -89,7 +88,7 @@ class ConnectionStatusHeaderState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: LinagoraSysColors.material().secondary,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
     );

@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -13,6 +12,8 @@ import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
+import '../../fake_record_platform.dart';
+
 /// Desktop voice messages (PR #3725, nqhhdev and jbrnzl reviews): the WAV
 /// written to temp must never outlive the composer, and the 30-minute
 /// auto-stop must not lose the recording.
@@ -21,116 +22,6 @@ import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 /// which is where `flutter test` runs.
 
 class _Composer with AudioMixin {}
-
-/// The `record` plugin seen from Dart. `start` writes the WAV like the native
-/// recorder does, and every state change is reported on [onStateChanged] as
-/// the native side does (so the auto-stop is followed by `RecordState.stop`).
-class _FakeRecordPlatform extends RecordPlatform {
-  final _states = StreamController<RecordState>.broadcast();
-  final wavBytes = Uint8List.fromList(List.generate(64, (i) => i));
-
-  String? path;
-  bool recording = false;
-  bool disposed = false;
-
-  /// How long every call takes in REAL time, as on a loaded machine.
-  Duration ioDelay = Duration.zero;
-
-  Future<void> _slow() async {
-    if (ioDelay == Duration.zero) return;
-    await Zone.root.run(() => Future<void>.delayed(ioDelay));
-  }
-
-  @override
-  Future<void> create(String recorderId) async {}
-
-  @override
-  Future<void> start(
-    String recorderId,
-    RecordConfig config, {
-    required String path,
-  }) async {
-    File(path).writeAsBytesSync(wavBytes);
-    this.path = path;
-    recording = true;
-    _states.add(RecordState.record);
-  }
-
-  @override
-  Future<String?> stop(String recorderId) async {
-    await _slow();
-    if (!recording) return null;
-    recording = false;
-    _states.add(RecordState.stop);
-    return path;
-  }
-
-  @override
-  Future<void> cancel(String recorderId) async {
-    recording = false;
-    final current = path;
-    if (current != null && File(current).existsSync()) {
-      File(current).deleteSync();
-    }
-  }
-
-  @override
-  Future<void> dispose(String recorderId) async {
-    await _slow();
-    recording = false;
-    disposed = true;
-  }
-
-  @override
-  Future<bool> isRecording(String recorderId) async {
-    await _slow();
-    return recording;
-  }
-
-  @override
-  Future<bool> isPaused(String recorderId) async => false;
-
-  @override
-  Future<bool> hasPermission(String recorderId, {bool request = true}) async =>
-      true;
-
-  @override
-  Future<bool> isEncoderSupported(
-    String recorderId,
-    AudioEncoder encoder,
-  ) async => true;
-
-  @override
-  Future<Amplitude> getAmplitude(String recorderId) async =>
-      Amplitude(current: -20, max: 0);
-
-  @override
-  Future<List<InputDevice>> listInputDevices(String recorderId) async => [];
-
-  @override
-  Future<void> pause(String recorderId) async {}
-
-  @override
-  Future<void> resume(String recorderId) async {}
-
-  @override
-  Future<Stream<Uint8List>> startStream(
-    String recorderId,
-    RecordConfig config,
-  ) => throw UnimplementedError();
-
-  @override
-  Stream<RecordState> onStateChanged(String recorderId) => _states.stream;
-}
-
-class _FakePathProvider extends PathProviderPlatform {
-  _FakePathProvider(this.path);
-
-  final String path;
-
-  @override
-  Future<String?> getTemporaryPath() async => path;
-}
 
 const _thirtyMinutes = Duration(seconds: AudioMixin.maxRecordDurationInSeconds);
 
@@ -180,7 +71,7 @@ Finder _iconButton(String imagePath) => find.byWidgetPredicate(
 
 void main() {
   late Directory temp;
-  late _FakeRecordPlatform recorder;
+  late FakeRecordPlatform recorder;
   late RecordPlatform originalRecorder;
   late PathProviderPlatform originalPathProvider;
   late _Composer composer;
@@ -188,11 +79,11 @@ void main() {
 
   setUp(() {
     temp = Directory.systemTemp.createTempSync('voice_message_test_');
-    recorder = _FakeRecordPlatform();
+    recorder = FakeRecordPlatform();
     originalRecorder = RecordPlatform.instance;
     RecordPlatform.instance = recorder;
     originalPathProvider = PathProviderPlatform.instance;
-    PathProviderPlatform.instance = _FakePathProvider(temp.path);
+    PathProviderPlatform.instance = FakePathProvider(temp);
     composer = _Composer();
   });
 
@@ -291,6 +182,8 @@ void main() {
     testWidgets('keeps Send and Delete on screen', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (ctx) => ChatInputRowSendBtn(
