@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/drive/entities/drive_move_request.dart';
 import 'package:twake_chat/domain/drive/entities/drive_organize_outcome.dart';
@@ -10,6 +9,7 @@ import 'package:twake_chat/domain/drive/services/drive_run.dart';
 import 'package:twake_chat/domain/drive/usecases/organize_drive_file_usecase.provider.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_organize_state.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/providers/app_log_provider.dart';
 import 'package:twake_chat/providers/drive_session_provider.dart';
 
 part 'drive_organize_controller.g.dart';
@@ -53,6 +53,7 @@ class DriveOrganizeController extends _$DriveOrganizeController {
     DriveRun run,
     List<DriveSavedFile> files,
   ) async {
+    final log = ref.read(appLogProvider);
     final outcome = await ref
         .read(organizeDriveFileUseCaseProvider)
         .execute(
@@ -71,7 +72,7 @@ class DriveOrganizeController extends _$DriveOrganizeController {
         file,
         count: count,
       ),
-      DriveOrganizeFailed(:final cause) => _notOrganized(files, cause),
+      DriveOrganizeFailed(:final cause) => _notOrganized(files, cause, log),
       DriveOrganizeUnknown() => DriveOrganizeState.unconfirmed(
         count: files.length,
       ),
@@ -82,8 +83,9 @@ class DriveOrganizeController extends _$DriveOrganizeController {
   DriveOrganizeState _notOrganized(
     List<DriveSavedFile> files,
     Exception cause,
+    AppLog log,
   ) {
-    Logs().w('DriveOrganizeController::organize', cause);
+    log.warning('DriveOrganizeController::organize', cause);
     return DriveOrganizeState.notOrganized(files);
   }
 

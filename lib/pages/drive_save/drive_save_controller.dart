@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 
-import 'package:matrix/matrix_api_lite/utils/logs.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/domain/drive/entities/drive_attachment_ref.dart';
 import 'package:twake_chat/domain/drive/entities/drive_save_outcome.dart';
@@ -12,6 +11,7 @@ import 'package:twake_chat/pages/drive_save/providers/drive_save_batch.provider.
 import 'package:twake_chat/pages/drive_save/states/drive_save_batch.dart';
 import 'package:twake_chat/pages/drive_save/states/drive_save_state.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
+import 'package:twake_chat/providers/app_log_provider.dart';
 import 'package:twake_chat/providers/drive_session_provider.dart';
 import 'package:twake_chat/providers/report_failure_provider.dart';
 
@@ -66,6 +66,7 @@ class DriveSaveController extends _$DriveSaveController {
   Future<void> _saveOne(_SaveQueue queue, DriveAttachmentRef attachment) async {
     final running = Stopwatch()..start();
     final reportFailure = ref.read(reportFailureProvider);
+    final log = ref.read(appLogProvider);
     final run = _start(attachment, const DriveSaveState.saving());
     DriveSaveState? next = const DriveSaveState.unconfirmed();
     var outcomeName = 'threw';
@@ -84,7 +85,7 @@ class DriveSaveController extends _$DriveSaveController {
       outcomeName = _nameOf(outcome);
       next = _stateAfterSave(outcome);
     } finally {
-      Logs().i(
+      log.info(
         'DriveSaveController::save: $outcomeName after '
         '${running.elapsedMilliseconds} ms',
       );
