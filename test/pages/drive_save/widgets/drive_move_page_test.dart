@@ -274,6 +274,7 @@ void main() {
           builder: (context) => Theme(
             data: TwakeThemes.buildTheme(context, Brightness.light),
             child: DriveMovePage(
+              onDisposed: (_) {},
               request: DriveMoveRequest(
                 intent: moveIntent(1),
                 fileIds: const ['file-1'],
@@ -910,6 +911,39 @@ void main() {
         expect(chat, findsOneWidget);
       },
     );
+  }
+
+  for (final (phase, events, message) in [
+    ('while it waits for a folder', ['ready'], null),
+    (
+      'while Drive is busy',
+      ['ready', 'hideCross'],
+      "Couldn't confirm the move. Check Twake Drive.",
+    ),
+  ]) {
+    testWidgets('a picker whose app is replaced $phase ends the Organize, and '
+        'the next one opens', (tester) async {
+      final page = await openPicker(tester);
+      events.forEach(page.say);
+      await settle(tester);
+
+      drive.isAppReplaced.value = true;
+      await settle(tester);
+      expect(picker, findsNothing);
+      expect(toast, message == null ? findsNothing : findsOneWidget);
+      if (message != null) expect(find.text(message), findsOneWidget);
+
+      drive.isAppReplaced.value = false;
+      await tester.pump(_popupLimit);
+      await settle(tester);
+      await drive.controller.save(report);
+      await settle(tester);
+      expect(find.text('Saved to Drive'), findsOneWidget);
+      await tester.tap(find.text('Organize'));
+      await settle(tester);
+      expect(picker, findsOneWidget);
+      await tester.pump(_popupLimit);
+    });
   }
 
   testWidgets('an account switch closes the picker and drops the result', (

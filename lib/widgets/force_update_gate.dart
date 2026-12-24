@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/data/app_update/forced_store_update.provider.dart';
+import 'package:twake_chat/domain/app_update/entities/store_update.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 /// Replaces [child] by a blocking "update required" screen while the store
@@ -40,6 +41,10 @@ class _ForceUpdateGateState extends ConsumerState<ForceUpdateGate>
   Widget build(BuildContext context) {
     final update = ref.watch(forcedStoreUpdateProvider).value;
     if (update == null) return widget.child;
+    return Overlay.wrap(child: _updateScreen(context, update));
+  }
+
+  Widget _updateScreen(BuildContext context, StoreUpdate update) {
     final l10n = L10n.of(context)!;
     return Scaffold(
       body: SafeArea(

@@ -91,7 +91,7 @@ class TwakeSnackBar {
 
     messenger.clearSnackBars();
     _leaveLatest();
-    _latestLeft = Completer<void>();
+    final left = _latestLeft = Completer<void>();
     return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
@@ -100,7 +100,12 @@ class TwakeSnackBar {
         elevation: 0,
         duration: duration ?? TwakeToastStyle.autoCloseDuration,
         persist: duration == null && toast.isPersistent,
-        content: toast,
+        content: _DisposeNotifier(
+          onDisposed: () => scheduleMicrotask(() {
+            if (!messenger.mounted && !left.isCompleted) left.complete();
+          }),
+          child: toast,
+        ),
       ),
     );
   }
@@ -108,4 +113,25 @@ class TwakeSnackBar {
   static void _leaveLatest() {
     if (!_latestLeft.isCompleted) _latestLeft.complete();
   }
+}
+
+class _DisposeNotifier extends StatefulWidget {
+  const _DisposeNotifier({required this.onDisposed, required this.child});
+
+  final VoidCallback onDisposed;
+  final Widget child;
+
+  @override
+  State<_DisposeNotifier> createState() => _DisposeNotifierState();
+}
+
+class _DisposeNotifierState extends State<_DisposeNotifier> {
+  @override
+  void dispose() {
+    widget.onDisposed();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

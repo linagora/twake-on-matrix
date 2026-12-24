@@ -203,8 +203,14 @@ class _DriveSaveNoticesState extends ConsumerState<DriveSaveNotices> {
       );
       return;
     }
-    final route = DriveMovePage.route(request);
-    final waiting = ref.listenManual(
+    late final ProviderSubscription<bool> waiting;
+    void complete(DriveOrganizeOutcome outcome) {
+      waiting.close();
+      organizer.completeOrganize(request, outcome);
+    }
+
+    final route = DriveMovePage.route(request, onDisposed: complete);
+    waiting = ref.listenManual(
       driveOrganizeControllerProvider.select(
         (state) => state == DriveOrganizeState.choosingFolder(request),
       ),
@@ -212,11 +218,6 @@ class _DriveSaveNoticesState extends ConsumerState<DriveSaveNotices> {
         if (!isWaiting && route.isActive) navigator.removeRoute(route);
       },
     );
-    final outcome = await navigator.push(route);
-    waiting.close();
-    organizer.completeOrganize(
-      request,
-      outcome ?? const DriveOrganizeCancelled(),
-    );
+    complete(await navigator.push(route) ?? const DriveOrganizeCancelled());
   }
 }

@@ -157,6 +157,32 @@ void main() {
     expect(isClear, isTrue);
   });
 
+  testWidgets('tells that no toast is left when the screen that showed it in '
+      'its own ScaffoldMessenger closes', (tester) async {
+    var isClear = false;
+    await _pumpAndShow(
+      tester,
+      (context) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ScaffoldMessenger(
+            child: Scaffold(body: Text('own messenger')),
+          ),
+        ),
+      ),
+    );
+    final scoped = tester.element(find.text('own messenger'));
+    TwakeSnackBar.show(scoped, 'first');
+    unawaited(TwakeSnackBar.whenNoneLeft().then((_) => isClear = true));
+    await tester.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    expect(isClear, isFalse);
+
+    Navigator.of(scoped).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(TwakeToast), findsNothing);
+    expect(isClear, isTrue);
+  });
+
   testWidgets('hides the toast when its action runs', (tester) async {
     var retried = 0;
     await _pumpAndShow(

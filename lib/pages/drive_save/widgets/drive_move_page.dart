@@ -11,17 +11,24 @@ import 'package:twake_drive_picker/core.dart' show WorkplaceIntent;
 import 'package:twake_drive_picker/ui.dart';
 
 class DriveMovePage extends StatefulWidget {
-  const DriveMovePage({super.key, required this.request});
+  const DriveMovePage({
+    super.key,
+    required this.request,
+    required this.onDisposed,
+  });
 
   static const busyLimit = Duration(seconds: 30);
 
-  static Route<DriveOrganizeOutcome> route(DriveMoveRequest request) =>
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => DriveMovePage(request: request),
-      );
+  static Route<DriveOrganizeOutcome> route(
+    DriveMoveRequest request, {
+    required ValueChanged<DriveOrganizeOutcome> onDisposed,
+  }) => MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => DriveMovePage(request: request, onDisposed: onDisposed),
+  );
 
   final DriveMoveRequest request;
+  final ValueChanged<DriveOrganizeOutcome> onDisposed;
 
   @override
   State<DriveMovePage> createState() => _DriveMovePageState();
@@ -36,6 +43,11 @@ class _DriveMovePageState extends State<DriveMovePage> {
   @override
   void dispose() {
     _busyTimer?.cancel();
+    widget.onDisposed(
+      _leaving == _Leaving.cancels
+          ? const DriveOrganizeCancelled()
+          : const DriveOrganizeUnknown(),
+    );
     super.dispose();
   }
 

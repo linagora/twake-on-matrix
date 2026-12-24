@@ -40,6 +40,7 @@ class DriveSaveHarness {
   final intents = FakeFileIntentSource();
   final uploads = FakeUploadSource();
   final navigatorKey = GlobalKey<NavigatorState>();
+  final isAppReplaced = ValueNotifier(false);
 
   late final container = ProviderContainer.test(
     retry: (_, _) => null,
@@ -72,8 +73,14 @@ class DriveSaveHarness {
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: L10n.supportedLocales,
-        builder: (_, child) =>
-            DriveSaveNotices(navigatorKey: navigatorKey, child: child!),
+        builder: (_, child) => DriveSaveNotices(
+          navigatorKey: navigatorKey,
+          child: ValueListenableBuilder(
+            valueListenable: isAppReplaced,
+            builder: (_, isReplaced, _) =>
+                isReplaced ? Overlay.wrap(child: const Scaffold()) : child!,
+          ),
+        ),
         home: Scaffold(body: body),
       ),
     ),
