@@ -1,16 +1,12 @@
-import 'package:twake_chat/utils/secure_storage.dart';
-import 'dart:convert';
 import 'dart:io';
 
+import 'package:twake_chat/data/hive/hive_cipher.dart';
 import 'package:twake_chat/migrate_steps/migrate_v6_to_v7/migrate_v6_to_v7.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/hive_collections_database.dart';
 import 'package:flutter/foundation.dart' hide Key;
-import 'package:flutter/services.dart';
 import 'package:hive/hive.dart';
 import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
-
-import 'package:twake_chat/utils/platform_infos.dart';
 
 class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
   FlutterHiveCollectionsDatabase(
@@ -23,48 +19,41 @@ class FlutterHiveCollectionsDatabase extends HiveCollectionsDatabase {
   @override
   int get version => 8;
 
-  static const String cipherStorageKey = 'hive_encryption_key';
+  static const String cipherStorageKey = hiveCipherStorageKey;
+
+  static final _keyUnavailable = Expando<Object>();
+
+  /// The SDK opens this database to migrate an account that is not logged in,
+  /// and to clear it: at a logout, but also after a failed migration. That last
+  /// one must not erase what the migration could not read, even if the key can
+  /// be read again by then.
+  static Future<HiveCipher?> _openCipher(
+    Client client,
+    HiveCollectionFiles files,
+  ) async {
+    final loggingOut = client.isLogged();
+    if (loggingOut) _keyUnavailable[client] = null;
+    if (_keyUnavailable[client] case final failure?) throw failure;
+    try {
+      return await openHiveCipher(files, erasing: loggingOut);
+    } catch (e) {
+      _keyUnavailable[client] = e;
+      rethrow;
+    }
+  }
 
   static Future<FlutterHiveCollectionsDatabase> databaseBuilder(
     Client client,
   ) async {
     Logs().d('Open Hive...');
-    HiveAesCipher? hiverCipher;
-    try {
-      if (PlatformInfos.isIOS) {
-        // ignore: unawaited_futures
-        throw MissingPluginException();
-      }
-
-      final containsEncryptionKey =
-          await secureStorage.read(key: cipherStorageKey) != null;
-      if (!containsEncryptionKey) {
-        // do not try to create a buggy secure storage for new Linux users
-        if (Platform.isLinux) throw MissingPluginException();
-        final key = Hive.generateSecureKey();
-        await secureStorage.write(
-          key: cipherStorageKey,
-          value: base64UrlEncode(key),
-        );
-      }
-
-      // workaround for if we just wrote to the key and it still doesn't exist
-      final rawEncryptionKey = await secureStorage.read(key: cipherStorageKey);
-      if (rawEncryptionKey == null) throw MissingPluginException();
-
-      hiverCipher = HiveAesCipher(base64Url.decode(rawEncryptionKey));
-    } on MissingPluginException catch (_) {
-      secureStorage.delete(key: cipherStorageKey).catchError((_) {});
-      Logs().i('Hive encryption is not supported on this platform');
-    } catch (e, s) {
-      secureStorage.delete(key: cipherStorageKey).catchError((_) {});
-      Logs().w('Unable to init Hive encryption', e, s);
-    }
-
-    final db = FlutterHiveCollectionsDatabase(
+    final files = HiveCollectionFiles(
       'hive_collections_${client.clientName.replaceAll(' ', '_').toLowerCase()}',
       await _findDatabasePath(client),
-      key: hiverCipher,
+    );
+    final db = FlutterHiveCollectionsDatabase(
+      files.name,
+      files.path,
+      key: await _openCipher(client, files),
       onStartMigrating: _onStartMigrating,
     );
     Logs().i('FlutterHiveCollectionsDatabase()::databaseBuilder()::open()');
