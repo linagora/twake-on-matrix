@@ -993,6 +993,30 @@ Future<void> main() async {
             .isContainsSpecialHTMLTag(normalEvent);
         expect(isContainsSpecialHTMLTag, isFalse);
       });
+
+      test('GIVEN a long body with unclosed tags\n'
+          'THEN the answer comes quickly\n', () {
+        final event = Event(
+          content: {
+            'msgtype': 'm.text',
+            'body': 'x',
+            'format': 'org.matrix.custom.html',
+            'formatted_body': '<b ${'a' * 50000}<hr ${'b' * 50000}',
+          },
+          type: 'm.room.message',
+          eventId: '\$143273582443PhrSn:example.org',
+          senderId: '@example:example.org',
+          originServerTs: DateTime.fromMillisecondsSinceEpoch(1432735824653),
+          room: room,
+        );
+        final stopwatch = Stopwatch()..start();
+
+        expect(
+          mockUpMessageContentBuilder.isContainsSpecialHTMLTag(event),
+          isFalse,
+        );
+        expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)));
+      });
     });
     group('GIVEN event status is error\n', () {
       testWidgets('GIVEN event is text message\n'
