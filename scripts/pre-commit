@@ -1,12 +1,22 @@
 #!/bin/bash
+# Check the Dart files of this commit. The CI checks the whole project.
+files=()
+while IFS= read -r -d '' file; do
+    files+=("$file")
+done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.dart')
+
+if [ ${#files[@]} -eq 0 ]; then
+    exit 0
+fi
+
 # Run Dart analyze and check for errors
-if ! output=$(dart analyze --fatal-infos); then
+if ! output=$(dart analyze --fatal-infos "${files[@]}"); then
     echo "COMMIT REJECTED: Dart analyze found the following errors:"
     echo "$output"
     exit 1
 fi
 
-if ! output=$(dart format --set-exit-if-changed lib test); then
+if ! output=$(dart format --set-exit-if-changed "${files[@]}"); then
     echo "COMMIT REJECTED: Dart format found the following errors:"
     echo "$output"
     exit 1
