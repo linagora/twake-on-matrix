@@ -50,7 +50,7 @@ void main() {
     await _account.receiveRoomState(const []);
     _container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: activeAccountOverrides(_account),
+      overrides: [...activeAccountOverrides(_account), fastActivityRate],
     );
     addTearDown(_container.dispose);
     final repository = _container.listen(activityRepositoryProvider, (_, _) {});
@@ -690,7 +690,7 @@ void _markReadTests() {
     when(client.database).thenReturn(StoredEvents([reply, main]));
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: activeAccountOverrides(client),
+      overrides: [...activeAccountOverrides(client), fastActivityRate],
     );
     addTearDown(container.dispose);
   });
