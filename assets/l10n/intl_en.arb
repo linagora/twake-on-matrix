@@ -1691,6 +1691,15 @@
     "type": "text",
     "placeholders": {}
   },
+  "sharedFilesNotOpened": "{count, plural, =1{1 file could not be opened} other{{count} files could not be opened}}",
+  "@sharedFilesNotOpened": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "sharedTheLocation": "{username} shared their location",
   "@sharedTheLocation": {
     "type": "text",
