@@ -7,6 +7,8 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat/unread_mention_jump_button.dart';
 import 'package:twake_chat/pages/chat/unread_mention_jump_controller.dart';
 
+import '../../utils/accessible_name.dart';
+
 void main() {
   const roomId = '!room:example.com';
   late ProviderContainer container;
@@ -64,6 +66,29 @@ void main() {
     expect(find.text('2'), findsOneWidget);
     expect(find.byTooltip('Jump to unread mention'), findsOneWidget);
   });
+
+  for (final (ids, count) in [
+    (const [r'$a'], '1 unread mention'),
+    (const [r'$a', r'$b', r'$c'], '3 unread mentions'),
+  ]) {
+    testWidgets('a screen reader hears "$count" on one activatable button', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpButton(tester, ids);
+
+      final jump = byAccessibleName(RegExp('Jump to unread mention'));
+      expect(jump, findsOneWidget);
+      final node = jump.evaluate().single;
+      final name = accessibleName(node);
+      expect(name, matches(RegExp('$count\\b')));
+      expect(name, isNot(contains('message')));
+      expect(name.replaceFirst(count, ''), isNot(matches(RegExp(r'\d'))));
+      expect(isActivatableButton(node), isTrue);
+      expect(byAccessibleName(RegExp('^${ids.length}\$')), findsNothing);
+      handle.dispose();
+    });
+  }
 
   testWidgets('hides once no unread mention remains', (tester) async {
     await pumpButton(tester, const [r'$a']);

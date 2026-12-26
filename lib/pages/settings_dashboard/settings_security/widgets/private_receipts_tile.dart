@@ -17,17 +17,19 @@ class PrivateReceiptsTile extends ConsumerWidget {
     final onChanged = receipts.canChange
         ? (bool wanted) => _save(context, ref, enabled: wanted)
         : null;
-    return SettingsItemBuilder(
-      title: l10n.privateReadReceipts,
-      titleColor: Theme.of(context).colorScheme.onSurface,
-      subtitle: l10n.privateReadReceiptsHelp,
-      leading: Icons.done_all,
-      leadingIconColor: Theme.of(context).colorScheme.onSurfaceVariant,
-      onTap: () => onChanged?.call(!enabled),
-      trailingWidget: Switch.adaptive(
-        key: const ValueKey('private_receipts_switch'),
-        value: enabled,
-        onChanged: onChanged,
+    return MergeSemantics(
+      child: SettingsItemBuilder(
+        title: l10n.privateReadReceipts,
+        titleColor: Theme.of(context).colorScheme.onSurface,
+        subtitle: l10n.privateReadReceiptsHelp,
+        leading: Icons.done_all,
+        leadingIconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        onTap: onChanged == null ? null : () => onChanged(!enabled),
+        trailingWidget: Switch.adaptive(
+          key: const ValueKey('private_receipts_switch'),
+          value: enabled,
+          onChanged: onChanged,
+        ),
       ),
     );
   }

@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
+import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 import 'settings_security.dart';
 
@@ -150,6 +151,7 @@ class SettingsSecurityView extends ConsumerWidget {
                           title: l10n.recoveryKey,
                           titleColor: colorScheme.onSurface,
                           subtitle: '\u2022' * 32,
+                          subtitleSemanticsLabel: '',
                           subtitleStyle: linagoraTextStyleBodyMedium.copyWith(
                             color: refColorTertiary30,
                             letterSpacing: 2,
@@ -161,10 +163,12 @@ class SettingsSecurityView extends ConsumerWidget {
                               BlendMode.srcIn,
                             ),
                           ),
-                          trailingWidget: InkWell(
+                          trailingWidget: TwakeIconButton(
                             key: SettingsKeys.recoveryKeyCopyButton.key,
+                            tooltip: l10n.copyRecoveryKey,
                             onTap: controller.copyRecoveryKey,
-                            child: const Icon(Icons.content_copy),
+                            icon: Icons.content_copy,
+                            padding: EdgeInsets.zero,
                           ),
                           onTap: controller.copyRecoveryKey,
                         ),
@@ -219,9 +223,11 @@ class SettingsSecurityView extends ConsumerWidget {
                     leading: Icons.notifications_outlined,
                     onTap: controller.copyPublicKey,
                     leadingIconColor: refColorTertiary30,
-                    trailingWidget: InkWell(
+                    trailingWidget: TwakeIconButton(
+                      tooltip: l10n.copyPublicKey,
                       onTap: controller.copyPublicKey,
-                      child: const Icon(Icons.content_copy),
+                      icon: Icons.content_copy,
+                      padding: EdgeInsets.zero,
                     ),
                   ),
                 ),

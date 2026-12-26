@@ -153,8 +153,14 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                                   if (showScrollDownButton)
                                     ChatFloatingButtonBadge(
                                       count: unreadCount,
+                                      countLabel: L10n.of(
+                                        context,
+                                      )!.unreadMessagesCount(unreadCount),
                                       child: FloatingActionButton(
                                         onPressed: controller.scrollDown,
+                                        tooltip: L10n.of(
+                                          context,
+                                        )!.jumpToLatestMessages,
                                         mini: true,
                                         materialTapTargetSize:
                                             MaterialTapTargetSize.shrinkWrap,
@@ -236,6 +242,7 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                 hoverColor: Colors.transparent,
                 splashColor: Colors.transparent,
                 highlightColor: Colors.transparent,
+                tooltip: L10n.of(context)!.searchInConversation,
                 onPressed: controller.toggleSearch,
                 icon: const Icon(Icons.search),
               ),

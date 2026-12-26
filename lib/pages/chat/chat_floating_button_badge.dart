@@ -5,28 +5,36 @@ class ChatFloatingButtonBadge extends StatelessWidget {
   const ChatFloatingButtonBadge({
     super.key,
     required this.count,
+    required this.countLabel,
     required this.child,
   });
 
   final int count;
+  final String countLabel;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        child,
-        if (count > 0)
-          Positioned(
-            top: -10,
-            child: UnreadCountBadge(
-              count: count,
-              backgroundColor: Theme.of(context).colorScheme.primary,
+    return MergeSemantics(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          child,
+          if (count > 0)
+            Positioned(
+              top: -10,
+              child: Semantics(
+                label: countLabel,
+                excludeSemantics: true,
+                child: UnreadCountBadge(
+                  count: count,
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                ),
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

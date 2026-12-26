@@ -32,6 +32,9 @@ class ChatProfileInfoView extends StatelessWidget {
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: L10n.of(context)!.contactInfo,
         leading: IconButton(
+          tooltip: controller.widget.isInStack
+              ? L10n.of(context)!.back
+              : L10n.of(context)!.close,
           onPressed: controller.widget.onBack,
           icon: controller.widget.isInStack
               ? const Icon(Icons.arrow_back_ios)

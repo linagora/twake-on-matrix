@@ -144,6 +144,7 @@ class NewGroupChatInfoView extends StatelessWidget {
           hoverColor: Colors.transparent,
           highlightColor: Colors.transparent,
           onTap: () => Navigator.of(context).pop(),
+          tooltip: L10n.of(context)!.back,
           icon: Icons.arrow_back_ios,
         ),
       ),
@@ -151,25 +152,29 @@ class NewGroupChatInfoView extends StatelessWidget {
   }
 
   Widget _buildChangeProfileWidget(BuildContext context) {
-    return InkWell(
-      onTap: () => screen.showImagesPickerAction(context: context),
-      customBorder: const CircleBorder(),
-      child: Container(
-        width: NewGroupChatInfoStyle.profileSize(context),
-        height: NewGroupChatInfoStyle.profileSize(context),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.outlineVariant,
-          shape: BoxShape.circle,
+    return Semantics(
+      button: true,
+      label: L10n.of(context)!.chooseAvatar,
+      child: InkWell(
+        onTap: () => screen.showImagesPickerAction(context: context),
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: NewGroupChatInfoStyle.profileSize(context),
+          height: NewGroupChatInfoStyle.profileSize(context),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.outlineVariant,
+            shape: BoxShape.circle,
+          ),
+          alignment: Alignment.center,
+          child: NewGroupChatInfoStyle.responsive.isMobile(context)
+              ? _AvatarForMobileBuilder(
+                  avatarMobileNotifier: screen.avatarAssetEntityNotifier,
+                )
+              : _AvatarForWebBuilder(
+                  avatarWebNotifier: screen.pickAvatarUIState,
+                  onImageLoaded: screen.updateAvatarFilePicker,
+                ),
         ),
-        alignment: Alignment.center,
-        child: NewGroupChatInfoStyle.responsive.isMobile(context)
-            ? _AvatarForMobileBuilder(
-                avatarMobileNotifier: screen.avatarAssetEntityNotifier,
-              )
-            : _AvatarForWebBuilder(
-                avatarWebNotifier: screen.pickAvatarUIState,
-                onImageLoaded: screen.updateAvatarFilePicker,
-              ),
       ),
     );
   }
