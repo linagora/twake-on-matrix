@@ -148,6 +148,7 @@ void main() {
     MessageContextMenuAction.reply,
     MessageContextMenuAction.startThread,
     MessageContextMenuAction.forward,
+    MessageContextMenuAction.saveToGallery,
     MessageContextMenuAction.copy,
     MessageContextMenuAction.edit,
   ];
@@ -158,13 +159,13 @@ void main() {
     MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
-    MessageContextMenuAction.saveToGallery,
   ];
 
   const fullMenu = [
     MessageContextMenuAction.reply,
     MessageContextMenuAction.startThread,
     MessageContextMenuAction.forward,
+    MessageContextMenuAction.saveToGallery,
     MessageContextMenuAction.copy,
     MessageContextMenuAction.copyLink,
     MessageContextMenuAction.report,
@@ -172,7 +173,6 @@ void main() {
     MessageContextMenuAction.editHistory,
     MessageContextMenuAction.select,
     MessageContextMenuAction.pin,
-    MessageContextMenuAction.saveToGallery,
     MessageContextMenuAction.delete,
   ];
 

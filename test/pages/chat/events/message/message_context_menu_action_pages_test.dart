@@ -75,4 +75,31 @@ void main() {
       MessageContextMenuAction.delete,
     ]);
   });
+
+  for (final save in [
+    MessageContextMenuAction.saveToGallery,
+    MessageContextMenuAction.saveToDownload,
+  ]) {
+    test('${save.name} stays on the first page', () {
+      final pages = MessageContextMenuAction.pagesOf([
+        MessageContextMenuAction.reply,
+        MessageContextMenuAction.forward,
+        save,
+        MessageContextMenuAction.copy,
+        MessageContextMenuAction.pin,
+        MessageContextMenuAction.delete,
+      ]);
+
+      expect(pages, [
+        [
+          MessageContextMenuAction.reply,
+          MessageContextMenuAction.forward,
+          save,
+          MessageContextMenuAction.copy,
+          MessageContextMenuAction.delete,
+        ],
+        [MessageContextMenuAction.pin, MessageContextMenuAction.delete],
+      ]);
+    });
+  }
 }

@@ -60,13 +60,13 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.pin ||
     MessageContextMenuAction.select ||
     MessageContextMenuAction.selectAll ||
-    MessageContextMenuAction.saveToDownload ||
-    MessageContextMenuAction.saveToGallery ||
     MessageContextMenuAction.moveToThread ||
     MessageContextMenuAction.report => true,
     MessageContextMenuAction.reply ||
     MessageContextMenuAction.startThread ||
     MessageContextMenuAction.forward ||
+    MessageContextMenuAction.saveToDownload ||
+    MessageContextMenuAction.saveToGallery ||
     MessageContextMenuAction.copy ||
     MessageContextMenuAction.translate ||
     MessageContextMenuAction.edit ||
