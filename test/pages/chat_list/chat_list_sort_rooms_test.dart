@@ -56,6 +56,9 @@ class _Database extends Fake implements DatabaseApi {
 
   bool failsToReadTarget = false;
 
+  /// How long the messages of a room take to read, by room ID.
+  Duration Function(Room room) delay = (_) => Duration.zero;
+
   @override
   Future<Event?> getEventById(String eventId, Room room) async {
     if (failsToReadTarget) throw Exception('closed');
@@ -68,7 +71,11 @@ class _Database extends Fake implements DatabaseApi {
     int start = 0,
     bool onlySending = false,
     int? limit,
-  }) async => events;
+  }) async {
+    final wait = delay(room);
+    if (wait > Duration.zero) await Future<void>.delayed(wait);
+    return events;
+  }
 }
 
 class _MatrixState extends Mock implements MatrixState {
@@ -319,5 +326,39 @@ void main() {
 
     expect(await previewOfDeletedChat(tester), isA<RoomPreviewUnavailable>());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the previews of many rooms are read together', (tester) async {
+    client.database.delay = (_) => const Duration(milliseconds: 100);
+    final rooms = [
+      for (var i = 0; i < 40; i++)
+        Room(id: '!room$i:example.com', client: client),
+    ];
+
+    await tester.pumpWidget(sortRooms(rooms, hasMatrixState: true));
+    // Four seconds when read one after the other.
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(sortingRoomsNotifier.value, isFalse);
+  });
+
+  testWidgets('a slow room does not lose the previews already read when the '
+      'list changes', (tester) async {
+    final slow = Room(id: '!slow:example.com', client: client);
+    final reads = <String>[];
+    client.database.delay = (room) {
+      reads.add(room.id);
+      return room == slow ? const Duration(seconds: 2) : Duration.zero;
+    };
+
+    await tester.pumpWidget(sortRooms([slow, room], hasMatrixState: true));
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pumpWidget(sortRooms([slow, room], hasMatrixState: true));
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(sortingRoomsNotifier.value, isFalse);
+    expect(reads.where((id) => id == room.id), hasLength(1));
   });
 }
