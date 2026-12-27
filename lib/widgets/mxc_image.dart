@@ -17,6 +17,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/image_download_queue.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
+import 'package:twake_chat/utils/shared_image_downloads.dart';
 import 'package:twake_chat/widgets/hero_page_route.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -102,12 +103,11 @@ class MxcImage extends ConsumerStatefulWidget {
 class _MxcImageState extends ConsumerState<MxcImage>
     with AutomaticKeepAliveClientMixin {
   static const String placeholderKey = 'placeholder';
-  static const _downloadTimeout = Duration(seconds: 30);
   ImageData? _imageDataNoCache;
   bool isLoadDone = false;
   String? filePath;
   ImageDownloadTicket? _downloadTicket;
-  Completer<void>? _abortDownload;
+  SharedImageDownload? _download;
 
   ImageData? get _imageData {
     final cacheKey = widget.cacheKey;
@@ -226,30 +226,13 @@ class _MxcImageState extends ConsumerState<MxcImage>
     return (imageData: null, filePath: null);
   }
 
-  // A timeout only stops waiting: the abort closes the stalled connection.
   Future<http.Response> _get(Uri uri) async {
-    final abort = _abortDownload = Completer<void>();
-    final client = http.Client();
+    final download = _download = SharedImageDownloads.instance.join(uri);
     try {
-      final request = http.AbortableRequest(
-        'GET',
-        uri,
-        abortTrigger: abort.future,
-      );
-      return await client
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(_downloadTimeout);
-    } on TimeoutException {
-      _abort(abort);
-      rethrow;
+      return await download.response;
     } finally {
-      client.close();
+      download.leave();
     }
-  }
-
-  static void _abort(Completer<void>? abort) {
-    if (abort != null && !abort.isCompleted) abort.complete();
   }
 
   bool _notImageOrVideo(MatrixFile matrixFile, Event event) =>
@@ -281,6 +264,14 @@ class _MxcImageState extends ConsumerState<MxcImage>
           ImageDownloadQueue.instance.release(ticket);
           _downloadTicket = null;
         }
+        return;
+      }
+
+      // Another widget may have loaded the same image during the wait.
+      if (_imageData != null) {
+        isLoadDone = true;
+        _releaseDownloadTicket();
+        setState(() {});
         return;
       }
 
@@ -361,7 +352,7 @@ class _MxcImageState extends ConsumerState<MxcImage>
 
   @override
   void dispose() {
-    _abort(_abortDownload);
+    _download?.leave();
     _releaseDownloadTicket();
     _imageDataNoCache = null;
     super.dispose();
