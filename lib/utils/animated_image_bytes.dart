@@ -1,34 +1,42 @@
 import 'dart:convert';
-import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+
+const _shortestTell = 21;
 
 /// Whether an image that starts with [head] may be animated, or null when
 /// [head] is too short to tell. An unknown format counts as animated.
 bool? isAnimatedImage(Uint8List head) {
-  bool has(String text, int offset) {
-    final bytes = ascii.encode(text);
-    if (head.length < offset + bytes.length) return false;
-    for (var i = 0; i < bytes.length; i++) {
-      if (head[offset + i] != bytes[i]) return false;
-    }
-    return true;
+  if (head.length < _shortestTell) return null;
+  if (_has(head, const [0xFF, 0xD8], 0)) return false;
+  if (_hasText(head, 'RIFF', 0) && _hasText(head, 'WEBP', 8)) {
+    return _isAnimatedWebp(head);
   }
-
-  if (head.length < 21) return null;
-  if (head[0] == 0xFF && head[1] == 0xD8) return false;
-  if (has('RIFF', 0) && has('WEBP', 8)) {
-    return has('VP8X', 12) && head[20] & 0x02 != 0;
-  }
-  if (has('PNG', 1)) {
-    // Chunks: length, type, data, checksum. An animated PNG declares it
-    // before its first image data.
-    final data = ByteData.sublistView(head);
-    var offset = 8;
-    while (head.length >= offset + 8) {
-      if (has('acTL', offset + 4)) return true;
-      if (has('IDAT', offset + 4)) return false;
-      offset += 12 + data.getUint32(offset);
-    }
-    return null;
-  }
+  if (_hasText(head, 'PNG', 1)) return _isAnimatedPng(head);
   return true;
 }
+
+bool _isAnimatedWebp(Uint8List head) =>
+    _hasText(head, 'VP8X', 12) && head[20] & 0x02 != 0;
+
+/// Chunks: length, type, data, checksum. An animated PNG declares it before
+/// its first image data.
+bool? _isAnimatedPng(Uint8List head) {
+  final data = ByteData.sublistView(head);
+  for (
+    var offset = 8;
+    head.length >= offset + 8;
+    offset += 12 + data.getUint32(offset)
+  ) {
+    if (_hasText(head, 'acTL', offset + 4)) return true;
+    if (_hasText(head, 'IDAT', offset + 4)) return false;
+  }
+  return null;
+}
+
+bool _hasText(Uint8List bytes, String text, int offset) =>
+    _has(bytes, ascii.encode(text), offset);
+
+bool _has(Uint8List bytes, List<int> expected, int offset) =>
+    bytes.length >= offset + expected.length &&
+    listEquals(bytes.sublist(offset, offset + expected.length), expected);
