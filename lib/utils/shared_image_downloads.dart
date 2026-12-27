@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:twake_chat/utils/animated_image_bytes.dart';
 
 /// Downloads images, once per address however many widgets wait for it.
 ///
@@ -13,58 +15,96 @@ class SharedImageDownloads {
 
   static const _timeout = Duration(seconds: 30);
 
-  final Map<Uri, _Download> _running = {};
+  /// A smaller image is not worth a second request.
+  static const _heavyBytes = 100 * 1024;
+
+  final Map<_Address, _Download> _running = {};
   http.Client? _client;
 
   /// The caller must [SharedImageDownload.leave] once it stops waiting.
-  SharedImageDownload join(Uri uri) {
-    final download = _running[uri] ??= _start(uri);
+  ///
+  /// When [uri] turns out to be heavy and not animated, the rest of it is
+  /// dropped for [thumbnail]. Servers do not all keep a thumbnail animated,
+  /// and nothing tells an animated image before its first bytes.
+  SharedImageDownload join(Uri uri, {Uri? thumbnail}) {
+    final address = (uri: uri, thumbnail: thumbnail);
+    final download = _running[address] ??= _start(address);
     download.waiting++;
     return SharedImageDownload._(
       download.response,
       onLeave: () {
         if (--download.waiting > 0) return;
         download.abort();
-        _forget(uri, download);
+        _forget(address, download);
       },
     );
   }
 
-  _Download _start(Uri uri) {
+  _Download _start(_Address address) {
     final download = _Download();
     download.response = _get(
-      uri,
+      address,
       download,
-    ).whenComplete(() => _forget(uri, download));
+    ).whenComplete(() => _forget(address, download));
     return download;
   }
 
-  void _forget(Uri uri, _Download download) {
-    if (!identical(_running[uri], download)) return;
-    _running.remove(uri);
+  void _forget(_Address address, _Download download) {
+    if (!identical(_running[address], download)) return;
+    _running.remove(address);
     if (_running.isNotEmpty) return;
     _client?.close();
     _client = null;
   }
 
   // A timeout only stops waiting: the abort closes the stalled connection.
-  Future<http.Response> _get(Uri uri, _Download download) async {
-    final request = http.AbortableRequest(
-      'GET',
-      uri,
-      abortTrigger: download.abortTrigger.future,
-    );
+  Future<http.Response> _get(_Address address, _Download download) async {
     try {
-      return await (_client ??= http.Client())
-          .send(request)
-          .then(http.Response.fromStream)
-          .timeout(_timeout);
+      return await _choose(address, download).timeout(_timeout);
     } on TimeoutException {
       download.abort();
       rethrow;
     }
   }
+
+  Future<http.Response> _choose(_Address address, _Download download) async {
+    final original = await _send(address.uri, download);
+    final thumbnail = address.thumbnail;
+    if (thumbnail == null ||
+        original.statusCode != 200 ||
+        (original.contentLength ?? 0) <= _heavyBytes) {
+      return http.Response.fromStream(original);
+    }
+
+    final body = BytesBuilder(copy: false);
+    final chunks = StreamIterator(original.stream);
+    bool? animated;
+    while (await chunks.moveNext()) {
+      body.add(chunks.current);
+      animated ??= isAnimatedImage(body.toBytes());
+      if (animated != false) continue;
+
+      unawaited(chunks.cancel());
+      final small = await http.Response.fromStream(
+        await _send(thumbnail, download),
+      );
+      if (small.statusCode == 200) return small;
+      return http.Response.fromStream(await _send(address.uri, download));
+    }
+    return http.Response.bytes(body.takeBytes(), original.statusCode);
+  }
+
+  Future<http.StreamedResponse> _send(Uri uri, _Download download) {
+    final abort = download.abortTrigger;
+    // Nobody waits any more: do not open a client for the next request.
+    if (abort.isCompleted) throw http.RequestAbortedException(uri);
+    return (_client ??= http.Client()).send(
+      http.AbortableRequest('GET', uri, abortTrigger: abort.future),
+    );
+  }
 }
+
+typedef _Address = ({Uri uri, Uri? thumbnail});
 
 /// One widget's share in a download.
 class SharedImageDownload {

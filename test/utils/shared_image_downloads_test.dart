@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/utils/shared_image_downloads.dart';
@@ -31,5 +33,77 @@ void main() {
     await Future.wait([for (var i = 0; i < 4; i++) worker()]);
 
     expect(ports.length, lessThanOrEqualTo(8));
+  });
+
+  group('a heavy original with a thumbnail', () {
+    const heavy = 2 * 1024 * 1024;
+    late HttpServer server;
+    late List<String> requested;
+    late Uint8List original;
+    late int thumbnailStatus;
+
+    setUp(() async {
+      requested = [];
+      thumbnailStatus = 200;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        final path = request.uri.path;
+        requested.add(path);
+        final bytes = path == '/original' ? original : Uint8List(10);
+        final response = request.response..contentLength = bytes.length;
+        if (path == '/thumbnail') response.statusCode = thumbnailStatus;
+        response.add(bytes);
+        try {
+          await response.close();
+        } on Exception catch (_) {
+          // The app dropped the original.
+        }
+      });
+    });
+
+    Future<int> download() async {
+      final base = Uri.parse('http://127.0.0.1:${server.port}');
+      final download = SharedImageDownloads.instance.join(
+        base.replace(path: '/original'),
+        thumbnail: base.replace(path: '/thumbnail'),
+      );
+      final response = await download.response;
+      download.leave();
+      expect(response.statusCode, 200);
+      return response.bodyBytes.length;
+    }
+
+    Uint8List image(List<int> head, int length) =>
+        Uint8List(length)..setAll(0, head);
+
+    test('is dropped for the thumbnail when it is not animated', () async {
+      original = image([0xFF, 0xD8], heavy);
+
+      expect(await download(), 10);
+      expect(requested, ['/original', '/thumbnail']);
+    });
+
+    test('is kept when it is animated', () async {
+      original = image(ascii.encode('GIF89a'), heavy);
+
+      expect(await download(), heavy);
+      expect(requested, ['/original']);
+    });
+
+    test('is kept when it is small', () async {
+      original = image([0xFF, 0xD8], 50 * 1024);
+
+      expect(await download(), 50 * 1024);
+      expect(requested, ['/original']);
+    });
+
+    test('is asked again when the server has no thumbnail', () async {
+      original = image([0xFF, 0xD8], heavy);
+      thumbnailStatus = 404;
+
+      expect(await download(), heavy);
+      expect(requested, ['/original', '/thumbnail', '/original']);
+    });
   });
 }

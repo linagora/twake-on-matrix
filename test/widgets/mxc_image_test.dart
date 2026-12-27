@@ -377,6 +377,47 @@ void main() {
     }, () => httpClient);
   });
 
+  testWidgets('MxcImage_whenAStillThumbnailIsAllowed_asksForItsSize', (
+    tester,
+  ) async {
+    final requested = <Uri>[];
+    final heavyJpeg = Uint8List(200 * 1024)..setAll(0, [0xFF, 0xD8]);
+    final httpClient = MockClient((request) async {
+      requested.add(request.url);
+      return http.Response.bytes(
+        request.url.path.contains('thumbnail') ? _pngBytes : heavyJpeg,
+        200,
+      );
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: MxcImage(
+              uri: Uri.parse('mxc://localhost/avatar'),
+              isThumbnail: false,
+              stillThumbnailSize: 240,
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+      }
+
+      expect(requested, hasLength(2));
+      expect(requested.last.queryParameters, containsPair('width', '240'));
+      expect(requested.last.queryParameters, containsPair('method', 'scale'));
+      expect(find.byType(ClipRRect), findsOneWidget);
+    }, () => httpClient);
+  });
+
   group('MxcImage shared downloads', () {
     Future<void> showAvatars(WidgetTester tester, int count) =>
         tester.pumpWidget(

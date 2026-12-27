@@ -66,6 +66,10 @@ class MxcImage extends ConsumerStatefulWidget {
 
   final bool keepAlive;
 
+  /// With [isThumbnail] false: the side, in pixels, of the thumbnail shown
+  /// instead of an original that is heavy and not animated.
+  final int? stillThumbnailSize;
+
   const MxcImage({
     this.uri,
     this.event,
@@ -93,6 +97,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.enableHeroAnimation = true,
     this.heroFlightAtFullSize = false,
     this.keepAlive = false,
+    this.stillThumbnailSize,
     super.key,
   });
 
@@ -178,7 +183,18 @@ class _MxcImageState extends ConsumerState<MxcImage>
         _isCached = false;
       }
 
-      final response = await _get(httpUri);
+      final stillSize = widget.stillThumbnailSize;
+      final response = await _get(
+        httpUri,
+        thumbnail: widget.isThumbnail || stillSize == null
+            ? null
+            : uri.getThumbnail(
+                client,
+                width: stillSize,
+                height: stillSize,
+                method: ThumbnailMethod.scale,
+              ),
+      );
       if (response.statusCode != 200) {
         if (response.statusCode == 404) {
           return (imageData: null, filePath: null);
@@ -226,8 +242,11 @@ class _MxcImageState extends ConsumerState<MxcImage>
     return (imageData: null, filePath: null);
   }
 
-  Future<http.Response> _get(Uri uri) async {
-    final download = _download = SharedImageDownloads.instance.join(uri);
+  Future<http.Response> _get(Uri uri, {Uri? thumbnail}) async {
+    final download = _download = SharedImageDownloads.instance.join(
+      uri,
+      thumbnail: thumbnail,
+    );
     try {
       return await download.response;
     } finally {
