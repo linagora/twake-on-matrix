@@ -14,6 +14,7 @@ import 'package:twake_chat/pages/contacts_tab/providers/matrix_profile_providers
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/active_user_id_provider.dart';
 import 'package:twake_chat/providers/person_presence_provider.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
 
 import 'activity/activity_test_support.dart';
@@ -126,14 +127,34 @@ void main() {
     expect(activity.height, contacts.height);
   });
 
+  for (final (tab, pump) in [
+    ('Contacts', _contacts),
+    ('Chats', _chats),
+    ('Activity', _activity),
+  ]) {
+    testWidgets('on a phone, the search bar of $tab is 8 pt under the header '
+        'and keeps its 16 pt side margins', (tester) async {
+      final field = await pump(tester);
+      final screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+
+      expect(field.top - tester.getRect(find.byType(TwakeAppBar)).bottom, 8);
+      expect(field.left, 16);
+      expect(field.right, screenWidth - 16);
+    });
+  }
+
   testWidgets('on a phone with a status bar, the Contacts header fits '
       'without overflow', (tester) async {
     final contacts = await _contacts(tester, statusBar: 59);
 
     expect(tester.takeException(), isNull);
-    expect(contacts.top, 59 + 56);
+    expect(contacts.top, 59 + 56 + 8);
     expect(contacts.height, 40);
-    expect(tester.getTopLeft(find.byKey(_contactsBody)).dy, 59 + 56 + 48);
+    expect(
+      tester.getTopLeft(find.byKey(_contactsBody)).dy,
+      59 + 56 + 8 + 40 + 8,
+    );
   });
 
   testWidgets('on a wide screen, Contacts keeps its 56 pt search region', (
