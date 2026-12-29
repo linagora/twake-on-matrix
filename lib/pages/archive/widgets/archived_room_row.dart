@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
 
 class ArchivedRoomRow extends StatelessWidget {
@@ -25,6 +26,7 @@ class ArchivedRoomRow extends StatelessWidget {
       leading: Avatar(
         mxContent: avatarUrl == null ? null : Uri.tryParse(avatarUrl),
         name: room.displayName,
+        size: ChatListItemStyle.compactAvatarSize,
       ),
       title: Text(
         room.displayName,
