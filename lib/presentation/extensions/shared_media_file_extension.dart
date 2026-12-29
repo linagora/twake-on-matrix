@@ -38,6 +38,11 @@ extension SharedMediaFileExtension on SharedMediaFile {
     return PlatformInfos.isAndroid && type == SharedMediaType.text;
   }
 
+  bool isAndroidOpenedLink() {
+    return PlatformInfos.isAndroid &&
+        (type == SharedMediaType.url || type == SharedMediaType.mailto);
+  }
+
   bool isIOSTextAndUrl() {
     return PlatformInfos.isIOS &&
         (type == SharedMediaType.text || type == SharedMediaType.url);

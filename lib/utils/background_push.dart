@@ -686,12 +686,8 @@ class BackgroundPush {
         if (PlatformInfos.isIOS) {
           // Request iOS permission before getting the token
           await fcmSharedIsolate?.requestPermission();
-        } else if (Platform.isAndroid) {
-          await _flutterLocalNotificationsPlugin
-              .resolvePlatformSpecificImplementation<
-                AndroidFlutterLocalNotificationsPlugin
-              >()
-              ?.requestNotificationsPermission();
+        } else if (PlatformInfos.isAndroid) {
+          await _requestAndroidPermission();
         }
         _pushToken = await (Platform.isIOS
             ? apnChannel.invokeMethod("getToken")
@@ -715,6 +711,18 @@ class BackgroundPush {
         if (!additionalClient.isLogged()) continue;
         await setupPushForAdditionalClient(additionalClient);
       }
+    }
+  }
+
+  Future<void> _requestAndroidPermission() async {
+    try {
+      await _flutterLocalNotificationsPlugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
+    } on PlatformException catch (e, s) {
+      Logs().w('[Push] cannot ask for the notification permission', e, s);
     }
   }
 

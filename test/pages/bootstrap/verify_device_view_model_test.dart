@@ -67,9 +67,13 @@ class FakeBootstrapViewModel extends BootstrapViewModel {
     retryCalled = true;
   }
 
+  // ignore: riverpod_lint/avoid_public_notifier_properties
+  Future<void>? unlockGate;
+
   @override
   Future<bool> unlockWithRecoveryKey(String recoveryKey) async {
     unlockedWithRecoveryKey = recoveryKey;
+    await unlockGate;
     return unlockResult;
   }
 }
@@ -317,6 +321,21 @@ void main() {
     expect(success, isTrue);
     expect(setup.bootstrapNotifier.unlockedWithRecoveryKey, 'a-recovery-key');
     expect(setup.container.read(provider), isA<VerifyDeviceSuccessState>());
+  });
+
+  test('verifyRecoveryKey still answers when the screen is closed while it '
+      'unlocks', () async {
+    final setup = _containerWithFakeBootstrapNotifier(client: client);
+    final gate = Completer<void>();
+    setup.bootstrapNotifier.unlockGate = gate.future;
+    final provider = verifyDeviceViewModelProvider(client, wipe: false);
+    final notifier = setup.container.read(provider.notifier);
+
+    final unlocking = notifier.verifyRecoveryKey('a-recovery-key');
+    setup.container.dispose();
+    gate.complete();
+
+    expect(await unlocking, isTrue);
   });
 
   test('verifyRecoveryKey returns false and leaves the caller to surface '

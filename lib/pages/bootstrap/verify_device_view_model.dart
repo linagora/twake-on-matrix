@@ -171,7 +171,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
 
   Future<bool> verifyRecoveryKey(String recoveryKey) async {
     final success = await _bootstrapNotifier.unlockWithRecoveryKey(recoveryKey);
-    if (success) {
+    if (success && ref.mounted) {
       _recoveryKeyVerified = true;
       _recoveryKeyError = null;
       _refresh();

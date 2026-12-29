@@ -15,10 +15,11 @@ class HiveThirdPartyContactDatasourceImpl
     final updateContacts = <Contact>[];
     final hiveCollectionFederationDatabase = await getIt
         .getAsync<HiveCollectionToMDatabase>();
+    final prefix = TupleKey(userId, '').toString();
     final keys =
         (await hiveCollectionFederationDatabase.thirdPartyContactsBox
                 .getAllKeys())
-            .where((key) => TupleKey.fromString(key).parts.first == userId)
+            .where((key) => key.startsWith(prefix))
             .toList();
     final contacts = await hiveCollectionFederationDatabase
         .thirdPartyContactsBox

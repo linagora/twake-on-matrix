@@ -5,3 +5,7 @@ extension HomeserverInputExtension on String {
   Uri toHomeserverUri() =>
       Uri.parse(startsWith(_schemePrefix) ? this : 'https://$this');
 }
+
+extension HomeserverUriExtension on Uri {
+  bool get hasServerName => host.isNotEmpty && !host.contains('%');
+}

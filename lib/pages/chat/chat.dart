@@ -134,6 +134,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/event_list_extension.dart
 import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/timeline_last_event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_member_count_reconciliation_extension.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/album_timeline_index.dart';
@@ -1019,18 +1020,15 @@ class ChatController extends ConsumerState<Chat>
       // Do not move a list the user has been reading under the banner.
       if (opensOnUnread && !_showedCachedEvents) {
         // Log only when lastEvent is absent — scrolling to fullyRead may push it out of view.
-        final lastEventId = room?.lastEvent?.eventId;
-        final lastEventInTimeline =
-            lastEventId != null &&
-            (timeline?.events.any((e) => e.eventId == lastEventId) ?? false);
-        if (lastEventId != null && !lastEventInTimeline) {
+        if (timeline?.isLiveWithoutLastEvent ?? false) {
           final fullyReadInTimeline =
               timeline?.events.any((e) => e.eventId == fullyRead) ?? false;
           Logs().d(
             '${SentryTrackedEvents.missingLastMessage.message}: '
             '_tryLoadTimeline() lastEvent absent, will scroll to fullyRead '
             '(fullyRead=$fullyRead, fullyReadInTimeline=$fullyReadInTimeline, '
-            'lastEventId=$lastEventId, allowNewEvent=${timeline?.allowNewEvent})',
+            'lastEventId=${room?.lastEvent?.eventId}, '
+            'allowNewEvent=${timeline?.allowNewEvent})',
           );
         }
         _initUnreadLocation(fullyRead);
@@ -1748,19 +1746,14 @@ class ChatController extends ConsumerState<Chat>
     if (!isThread && room!.markedUnread) room?.markUnread(false);
 
     // Debug: log if room's lastEvent is absent from the freshly loaded timeline
-    final lastEvent = room?.lastEvent;
-    final loadedEvents = timeline?.events;
-    if (lastEvent != null && loadedEvents != null) {
-      final found = loadedEvents.any((e) => e.eventId == lastEvent.eventId);
-      if (!found) {
-        Logs().d(
-          '${SentryTrackedEvents.missingLastMessage.message}: '
-          '_getTimeline() timeline does not contain room lastEvent '
-          '(lastEventId=${lastEvent.eventId}, contextId=$eventContextId, '
-          'timelineCount=${loadedEvents.length}, '
-          'allowNewEvent=${timeline?.allowNewEvent})',
-        );
-      }
+    if (timeline?.isLiveWithoutLastEvent ?? false) {
+      Logs().d(
+        '${SentryTrackedEvents.missingLastMessage.message}: '
+        '_getTimeline() timeline does not contain room lastEvent '
+        '(lastEventId=${room?.lastEvent?.eventId}, contextId=$eventContextId, '
+        'timelineCount=${timeline?.events.length}, '
+        'allowNewEvent=${timeline?.allowNewEvent})',
+      );
     }
 
     return;
@@ -3233,15 +3226,12 @@ class ChatController extends ConsumerState<Chat>
     final canRequestHistory = visibleEvents.length < _defaultEventCountDisplay;
 
     // Log only when the room's lastEvent is absent — that's the actual anomaly.
-    final lastEventId = room?.lastEvent?.eventId;
-    final lastEventInTimeline =
-        lastEventId != null &&
-        timeline!.events.any((e) => e.eventId == lastEventId);
-    if (lastEventId != null && !lastEventInTimeline) {
+    if (timeline?.isLiveWithoutLastEvent ?? false) {
       Logs().d(
         '${SentryTrackedEvents.missingLastMessage.message}: '
         '_tryRequestHistory() lastEvent absent from timeline '
-        '(lastEventId=$lastEventId, visibleEvents=${visibleEvents.length}, '
+        '(lastEventId=${room?.lastEvent?.eventId}, '
+        'visibleEvents=${visibleEvents.length}, '
         'canRequestHistory=$canRequestHistory)',
       );
     }

@@ -22,7 +22,7 @@ void main() {
 
   tearDown(() async => GetIt.I.reset());
 
-  for (final typed in ['', '   ']) {
+  for (final typed in ['', '   ', 'matrix.linagora.comريتا']) {
     testWidgets('continuing with the server field holding "$typed" says the '
         'server name is wrong and contacts no server', (tester) async {
       await tester.binding.setSurfaceSize(const Size(400, 800));

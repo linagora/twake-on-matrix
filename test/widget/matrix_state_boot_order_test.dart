@@ -347,10 +347,14 @@ class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   _FakeUserInfoRepository(this.languages);
 
   final Map<String, String> languages;
+  final asked = <String>[];
 
   @override
-  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async =>
-      UserInfo(language: languages[Uri.decodeComponent(userId)]);
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
+    final decoded = Uri.decodeComponent(userId);
+    asked.add(decoded);
+    return UserInfo(language: languages[decoded]);
+  }
 }
 
 /// Once its [hold] is armed, the first read of the stored language waits for
@@ -2013,26 +2017,28 @@ void main() {
 
   testWidgets('a superseded switch does not write the locale it resolved '
       'late', (tester) async {
-    final stale = _BootClient('b', userID: '@b:s');
-    final newer = _BootClient('c', userID: '@c:s');
+    final stale = _ToMClient('b', userID: '@b:s');
+    final newer = _ToMClient('c', userID: '@c:s');
     final languages = _GatedLanguageCacheManager();
     getIt
       ..registerSingleton<UserInfoRepository>(
         _FakeUserInfoRepository({'@b:s': 'fr', '@c:s': 'vi'}),
       )
       ..registerSingleton<LanguageCacheManager>(languages);
+    final tomServer = _registerToM(_FakeToMConfigurationsRepository({}));
     addTearDown(
       () => LocalizationService.currentLocale.value =
           LocalizationService.defaultLocale,
     );
     final harness = _Harness(tester, [
-      _BootClient('a', userID: '@a:s'),
+      _ToMClient('a', userID: '@a:s'),
       stale,
       newer,
     ]);
 
     await harness.run(() async {
       final coordinator = await harness.switchingWith(_UserInfoOnlyEffects.new);
+      tomServer.changeBaseUrl('https://tom.example.com');
 
       await tester.runAsync(() async {
         languages.hold.armed = true;
@@ -2049,6 +2055,38 @@ void main() {
 
     expect(_languageCode(), 'vi');
   });
+
+  for (final (name, tomUrl, asked) in [
+    ('without a ToM server does not ask', null, <String>[]),
+    ('with a ToM server asks', 'https://tom.example.com', ['@b:s']),
+  ]) {
+    testWidgets('an account $name for its user info', (tester) async {
+      final userInfo = _FakeUserInfoRepository({});
+      getIt
+        ..registerSingleton<UserInfoRepository>(userInfo)
+        ..registerSingleton<LanguageCacheManager>(_GatedLanguageCacheManager());
+      final tomServer = _registerToM(_FakeToMConfigurationsRepository({}));
+      final target = _ToMClient('b', userID: '@b:s');
+      final harness = _Harness(tester, [
+        _ToMClient('a', userID: '@a:s'),
+        target,
+      ]);
+
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        tomServer.changeBaseUrl(tomUrl);
+        userInfo.asked.clear();
+        await tester.runAsync(() async {
+          unawaited(coordinator.apply(target));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        });
+      });
+
+      expect(userInfo.asked, asked);
+    });
+  }
 
   group('a switch that is overtaken stops writing the shared state', () {
     // The switch to `stale` is held and the one to `c` overtakes it; `stale`
