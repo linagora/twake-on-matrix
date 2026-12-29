@@ -124,6 +124,9 @@ class _AddContactInfoState extends State<AddContactInfo> {
       ),
       decoration: InputDecoration(
         border: InputBorder.none,
+        fillColor: Theme.of(context).brightness == Brightness.dark
+            ? Colors.transparent
+            : null,
         contentPadding: EdgeInsets.zero,
         isDense: true,
         errorText: widget.errorMessage,
