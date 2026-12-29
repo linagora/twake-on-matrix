@@ -1,9 +1,15 @@
 #!/bin/bash
 # Check the Dart files of this commit. The CI checks the whole project.
+# A file named on the command line is analyzed even when analysis_options.yaml
+# excludes it, so the excluded files that git tracks are left out here.
 files=()
 while IFS= read -r -d '' file; do
-    files+=("$file")
-done < <(git diff --cached --name-only --diff-filter=ACMR -z -- '*.dart')
+    # A staged file can be gone from the working tree, where dart reads it.
+    if [ -f "$file" ]; then
+        files+=("$file")
+    fi
+done < <(git diff --cached --name-only --diff-filter=ACMR -z -- \
+    '*.dart' ':(exclude)docs/migration/snippets/**')
 
 if [ ${#files[@]} -eq 0 ]; then
     exit 0
