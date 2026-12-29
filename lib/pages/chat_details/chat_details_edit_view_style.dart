@@ -54,7 +54,7 @@ class ChatDetailEditViewStyle {
   static TextStyle? textFieldHintStyle(BuildContext context) =>
       Theme.of(context).textTheme.bodyMedium?.copyWith(
         letterSpacing: -0.15,
-        color: Theme.of(context).colorScheme.outline,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
       );
 
   static TextStyle? textFieldStyle(BuildContext context) =>
