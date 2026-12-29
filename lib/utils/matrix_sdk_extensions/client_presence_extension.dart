@@ -1,4 +1,5 @@
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/presence/datasources_impl/own_do_not_disturb_rule.dart';
 import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
@@ -9,7 +10,7 @@ extension ClientPresenceExtension on Client {
     final preset = userId == null
         ? StatusPreset.available
         : await presets.read(StatusPresetOwner(userId));
-    return preset.presenceTypeWhen(isMuted: allPushNotificationsMuted);
+    return preset.presenceTypeWhen(isMuted: OwnDoNotDisturbRule.of(this).isOn);
   }
 
   Future<PresenceType?> syncPresenceFor(
