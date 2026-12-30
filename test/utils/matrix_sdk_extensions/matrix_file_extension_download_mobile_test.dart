@@ -7,6 +7,25 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 
+Future<BuildContext> _pumpHost(WidgetTester tester) async {
+  late BuildContext context;
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: L10n.localizationsDelegates,
+      supportedLocales: L10n.supportedLocales,
+      home: Scaffold(
+        body: Builder(
+          builder: (ctx) {
+            context = ctx;
+            return const SizedBox();
+          },
+        ),
+      ),
+    ),
+  );
+  return context;
+}
+
 void main() {
   const channel = MethodChannel('gal');
   late List<MethodCall> calls;
@@ -34,21 +53,7 @@ void main() {
         null,
       ),
     );
-    late BuildContext context;
-    await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (ctx) {
-              context = ctx;
-              return const SizedBox();
-            },
-          ),
-        ),
-      ),
-    );
+    final context = await _pumpHost(tester);
     await file.downloadImageInMobile(context);
     await tester.pump();
     return L10n.of(context)!;
