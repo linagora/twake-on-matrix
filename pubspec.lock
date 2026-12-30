@@ -724,11 +724,10 @@ packages:
   fcm_shared_isolate:
     dependency: "direct main"
     description:
-      path: "."
-      ref: main
-      resolved-ref: "958b5d1473d4e055a563275c1786770d627f5176"
-      url: "https://github.com/famedly/fcm_shared_isolate.git"
-    source: git
+      name: fcm_shared_isolate
+      sha256: ff61573b654d33f14da15c2c1a1c6a5093f34e7a7e63332b4923433ec66d9a58
+      url: "https://pub.dev"
+    source: hosted
     version: "3.0.0"
   ffi:
     dependency: transitive
@@ -1581,15 +1580,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.10.1"
-  image_gallery_saver:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: master
-      resolved-ref: "6485dcb9d98344e2fb96eab50cc78c739922a835"
-      url: "https://github.com/linagora/image_gallery_saver.git"
-    source: git
-    version: "2.0.3"
   image_picker:
     dependency: "direct main"
     description:
@@ -1984,13 +1974,12 @@ packages:
     source: hosted
     version: "13.0.0"
   matrix_api_lite:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "."
-      ref: main
-      resolved-ref: "0546d46d2f0fa9278cab29f5d95c02627374c50b"
-      url: "https://github.com/linagora/dart_matrix_api_lite.git"
-    source: git
+      name: matrix_api_lite
+      sha256: e78b333f49733f3ec4c014532ddcb5e9c68639b9b6ff0d89c094a6c284b80b74
+      url: "https://pub.dev"
+    source: hosted
     version: "1.7.4"
   matrix_homeserver_recommendations:
     dependency: "direct main"
@@ -2124,12 +2113,11 @@ packages:
   native_imaging:
     dependency: "direct main"
     description:
-      path: "."
-      ref: main
-      resolved-ref: c9625f986a5d2be6ea733f24697c5e16b42c6e19
-      url: "https://github.com/linagora/dart_native_imaging.git"
-    source: git
-    version: "0.2.0"
+      name: native_imaging
+      sha256: d2be04d39c6533f648831d832199b6d0289df4865655e2fa97bbdef3a38dd66d
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.0"
   native_toolchain_c:
     dependency: transitive
     description:
@@ -2253,12 +2241,11 @@ packages:
   overflow_view:
     dependency: "direct main"
     description:
-      path: "."
-      ref: master
-      resolved-ref: "4911398a0b738df77e9a9b7c64d8b9bf85f336bd"
-      url: "https://github.com/linagora/overflow_view.git"
-    source: git
-    version: "0.6.0"
+      name: overflow_view
+      sha256: "54d39cff0a852f6ddc2b3cd8ff94860cc5d26a21919c0c213e50a62b5d0efff5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.9.0"
   package_config:
     dependency: transitive
     description:

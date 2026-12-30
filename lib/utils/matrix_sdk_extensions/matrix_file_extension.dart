@@ -7,7 +7,7 @@ import 'package:twake_chat/data/drive/datasources_impl/drive_file_download_sourc
 import 'package:twake_chat/utils/stream_list_int_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
-import 'package:image_gallery_saver/image_gallery_saver.dart';
+import 'package:gal/gal.dart';
 import 'package:matrix/matrix.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twake_chat/utils/extension/share_position_origin_extension.dart';
@@ -15,6 +15,7 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/size_string.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:mime/mime.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:twake_chat/domain/model/extensions/string_extension.dart';
 import 'package:twake_chat/utils/manager/storage_directory_manager.dart';
@@ -63,7 +64,8 @@ extension MatrixFileExtension on MatrixFile {
     }
 
     if (PlatformInfos.isMobile) {
-      return await downloadImageInMobile(context);
+      await downloadImageInMobile(context);
+      return null;
     }
 
     throw UnsupportedError(
@@ -107,21 +109,31 @@ extension MatrixFileExtension on MatrixFile {
     return null;
   }
 
-  Future<String> downloadImageInMobile(BuildContext context) async {
+  Future<void> downloadImageInMobile(BuildContext context) async {
     Logs().d(
       "MatrixFileExtension()::downloadImageInMobile()::download on Mobile",
     );
 
-    final result = await ImageGallerySaver.saveImage(bytes, name: name);
+    final saved = await _saveImageToGallery();
+    if (!context.mounted) return;
 
     TwakeSnackBar.show(
       context,
-      result?['isSuccess'] == true
+      saved
           ? L10n.of(context)!.downloadImageSuccess
           : L10n.of(context)!.downloadImageError,
     );
+  }
 
-    return result?['filePath'] ?? '';
+  Future<bool> _saveImageToGallery() async {
+    if (msgType != MessageTypes.Image) return false;
+    try {
+      await Gal.putImageBytes(bytes, name: p.basenameWithoutExtension(name));
+      return true;
+    } catch (e) {
+      Logs().e('MatrixFileExtension()::_saveImageToGallery()::Error: $e');
+      return false;
+    }
   }
 
   FileType get filePickerFileType {
