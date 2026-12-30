@@ -1,10 +1,13 @@
 on:
   workflow_dispatch:
+  # A Dart change is covered by the analyzer and the tests of its pull request:
+  # one build of main a day is enough for it. This run also fills the Flutter
+  # cache, which pull requests can only read from main.
+  schedule:
+    - cron: "0 3 * * *"
   pull_request:
     paths:
-      - "lib/**"
       - "macos/**"
-      - "assets/**"
       - "pubspec.yaml"
       - "pubspec.lock"
       - ".fvmrc"
