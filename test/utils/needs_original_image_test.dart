@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twake_chat/utils/animated_image_bytes.dart';
+import 'package:twake_chat/utils/needs_original_image.dart';
 
 Uint8List _bytes(List<Object> parts) => Uint8List.fromList([
   for (final part in parts)
@@ -22,24 +22,30 @@ void main() {
     ..._chunk('IHDR', 13),
   ];
 
-  for (final (name, bytes, animated) in [
+  for (final (name, bytes, needsOriginal) in [
     ('a JPEG', _bytes(['\xFF\xD8', List.filled(30, 0)]), false),
     ('a GIF', _bytes(['GIF89a', List.filled(30, 0)]), true),
     ('a plain WebP', _bytes(['RIFF0000WEBPVP8 ', List.filled(9, 0xFF)]), false),
     (
-      'an extended WebP without animation',
+      'an extended WebP without animation or transparency',
+      _bytes(['RIFF0000WEBPVP8X0000', List.filled(10, 0)]),
+      false,
+    ),
+    (
+      'a transparent WebP',
       _bytes([
         'RIFF0000WEBPVP8X0000',
         [0x10],
         List.filled(9, 0),
       ]),
-      false,
+      true,
     ),
+    ('a lossless WebP', _bytes(['RIFF0000WEBPVP8L', List.filled(9, 0)]), true),
     (
       'an animated WebP',
       _bytes([
         'RIFF0000WEBPVP8X0000',
-        [0x12],
+        [0x02],
         List.filled(9, 0),
       ]),
       true,
@@ -54,8 +60,8 @@ void main() {
     ('an unknown format', Uint8List(40), true),
     ('too few bytes', _bytes(['\xFF\xD8']), null),
   ]) {
-    test('$name: animated is $animated', () {
-      expect(isAnimatedImage(bytes), animated);
+    test('$name: needs the original is $needsOriginal', () {
+      expect(needsOriginalImage(bytes), needsOriginal);
     });
   }
 }

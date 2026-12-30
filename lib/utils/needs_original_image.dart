@@ -4,20 +4,26 @@ import 'package:flutter/foundation.dart';
 
 const _shortestTell = 21;
 
-/// Whether an image that starts with [head] may be animated, or null when
-/// [head] is too short to tell. An unknown format counts as animated.
-bool? isAnimatedImage(Uint8List head) {
+/// Whether a thumbnail of the image that starts with [head] could lose its
+/// animation or its transparency, or null when [head] is too short to tell.
+/// An unknown format needs its original.
+bool? needsOriginalImage(Uint8List head) {
   if (head.length < _shortestTell) return null;
   if (_has(head, const [0xFF, 0xD8], 0)) return false;
   if (_hasText(head, 'RIFF', 0) && _hasText(head, 'WEBP', 8)) {
-    return _isAnimatedWebp(head);
+    return _webpNeedsOriginal(head);
   }
   if (_hasText(head, 'PNG', 1)) return _isAnimatedPng(head);
   return true;
 }
 
-bool _isAnimatedWebp(Uint8List head) =>
-    _hasText(head, 'VP8X', 12) && head[20] & 0x02 != 0;
+/// Synapse makes JPEG thumbnails of WebP images: the transparency is lost.
+bool _webpNeedsOriginal(Uint8List head) {
+  const animation = 0x02;
+  const alpha = 0x10;
+  return _hasText(head, 'VP8L', 12) ||
+      _hasText(head, 'VP8X', 12) && head[20] & (animation | alpha) != 0;
+}
 
 /// Chunks: length, type, data, checksum. An animated PNG declares it before
 /// its first image data.

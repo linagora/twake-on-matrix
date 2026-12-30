@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:twake_chat/utils/animated_image_bytes.dart';
+import 'package:twake_chat/utils/needs_original_image.dart';
 
 /// Downloads images, once per address however many widgets wait for it.
 ///
@@ -18,20 +18,23 @@ class SharedImageDownloads {
   /// A smaller image is not worth a second request.
   static const _heavyBytes = 100 * 1024;
 
+  /// An image that does not tell what it is by then keeps its original.
+  static const _maxHeadBytes = 64 * 1024;
+
   final Map<_Address, _Download> _running = {};
   http.Client? _client;
 
   /// The caller must [SharedImageDownload.leave] once it stops waiting.
   ///
-  /// When [uri] turns out to be heavy and not animated, the rest of it is
-  /// dropped for [thumbnail]. Servers do not all keep a thumbnail animated,
-  /// and nothing tells an animated image before its first bytes.
+  /// When [uri] turns out to be heavy, not animated and not transparent, the
+  /// rest of it is dropped for [thumbnail]. Servers do not all keep a thumbnail
+  /// animated, and nothing tells an animated image before its first bytes.
   SharedImageDownload join(Uri uri, {Uri? thumbnail}) {
     final address = (uri: uri, thumbnail: thumbnail);
     final download = _running[address] ??= _start(address);
     download.waiting++;
     return SharedImageDownload._(
-      download.response,
+      download,
       onLeave: () {
         if (--download.waiting > 0) return;
         download.abort();
@@ -78,20 +81,35 @@ class SharedImageDownloads {
 
     final body = BytesBuilder(copy: false);
     final chunks = StreamIterator(original.stream);
-    bool? animated;
+    bool? needsOriginal;
     while (await chunks.moveNext()) {
       body.add(chunks.current);
-      animated ??= isAnimatedImage(body.toBytes());
-      if (animated != false) continue;
+      needsOriginal ??= _needsOriginal(body);
+      if (needsOriginal != false) continue;
 
       unawaited(chunks.cancel());
-      final small = await http.Response.fromStream(
-        await _send(thumbnail, download),
-      );
-      if (small.statusCode == 200) return small;
-      return http.Response.fromStream(await _send(address.uri, download));
+      return _getThumbnail(thumbnail, address.uri, download);
     }
     return http.Response.bytes(body.takeBytes(), original.statusCode);
+  }
+
+  static bool? _needsOriginal(BytesBuilder body) =>
+      needsOriginalImage(body.toBytes()) ??
+      (body.length >= _maxHeadBytes ? true : null);
+
+  Future<http.Response> _getThumbnail(
+    Uri thumbnail,
+    Uri original,
+    _Download download,
+  ) async {
+    final small = await http.Response.fromStream(
+      await _send(thumbnail, download),
+    );
+    if (small.statusCode == 200) {
+      download.isThumbnail = true;
+      return small;
+    }
+    return http.Response.fromStream(await _send(original, download));
   }
 
   Future<http.StreamedResponse> _send(Uri uri, _Download download) {
@@ -108,12 +126,17 @@ typedef _Address = ({Uri uri, Uri? thumbnail});
 
 /// One widget's share in a download.
 class SharedImageDownload {
-  SharedImageDownload._(this.response, {required void Function() onLeave})
+  SharedImageDownload._(this._download, {required void Function() onLeave})
     : _onLeave = onLeave;
 
-  final Future<http.Response> response;
+  final _Download _download;
   final void Function() _onLeave;
   bool _left = false;
+
+  Future<http.Response> get response => _download.response;
+
+  /// Once [response] is there: whether it is the thumbnail.
+  bool get isThumbnail => _download.isThumbnail;
 
   /// Aborts the download when nobody else waits for it.
   void leave() {
@@ -127,6 +150,7 @@ class _Download {
   final abortTrigger = Completer<void>();
   late final Future<http.Response> response;
   int waiting = 0;
+  bool isThumbnail = false;
 
   void abort() {
     if (!abortTrigger.isCompleted) abortTrigger.complete();

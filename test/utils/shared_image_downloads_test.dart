@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:twake_chat/utils/shared_image_downloads.dart';
 
 void main() {
@@ -88,6 +90,31 @@ void main() {
       original = image(ascii.encode('GIF89a'), heavy);
 
       expect(await download(), heavy);
+      expect(requested, ['/original']);
+    });
+
+    test('is kept when it does not tell what it is early enough', () async {
+      // A PNG with a long metadata chunk before its image data.
+      original = image([
+        0x89,
+        ...ascii.encode('PNG\r\n\x1a\n'),
+        ...[0, 0x10, 0, 0],
+        ...ascii.encode('tEXt'),
+      ], heavy)..setAll(8 + 12 + 0x100000 + 4, ascii.encode('IDAT'));
+      const chunk = 16 * 1024;
+      final httpClient = MockClient.streaming((request, _) async {
+        requested.add(request.url.path);
+        return http.StreamedResponse(
+          Stream.fromIterable([
+            for (var i = 0; i < heavy; i += chunk)
+              Uint8List.sublistView(original, i, i + chunk),
+          ]),
+          200,
+          contentLength: heavy,
+        );
+      });
+
+      expect(await http.runWithClient(download, () => httpClient), heavy);
       expect(requested, ['/original']);
     });
 

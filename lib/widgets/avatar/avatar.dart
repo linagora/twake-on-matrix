@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:collection/collection.dart';
+import 'package:twake_chat/data/memory/mxc_image_cache_manager.dart';
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
@@ -27,18 +30,28 @@ class Avatar extends StatelessWidget {
     super.key,
   });
 
-  /// Sizes a Matrix server usually keeps. Null: too large, show the original.
+  /// Sizes a Matrix server usually keeps.
+  static const _thumbnailSizes = [240, 480, 600];
+
+  /// Null: too large, show the original.
   static int? _thumbnailSize(double pixels) =>
-      const [240, 480, 600].firstWhereOrNull((size) => size >= pixels);
+      _thumbnailSizes.firstWhereOrNull((size) => size >= pixels);
+
+  /// The largest thumbnail of [mxContent] that an [Avatar] already loaded.
+  static Uint8List? cachedThumbnail(Uri? mxContent) => _thumbnailSizes.reversed
+      .map(
+        (size) => MxcImageCacheManager.instance.getImage(
+          MxcImageCacheManager.thumbnailKey('$mxContent', size),
+        ),
+      )
+      .nonNulls
+      .firstOrNull;
 
   @override
   Widget build(BuildContext context) {
     final thumbnailSize = _thumbnailSize(
       size * MediaQuery.devicePixelRatioOf(context),
     );
-    final cacheKey = thumbnailSize == null
-        ? mxContent.toString()
-        : '$mxContent#$thumbnailSize';
     return Material(
       color: Colors.transparent,
       type: MaterialType.transparency,
@@ -49,15 +62,15 @@ class Avatar extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(size / 2),
           child: MxcImage(
-            // The image is read under this key: another size is another load.
-            key: Key(cacheKey),
+            // The image loads once per state: another size is another load.
+            key: Key('$mxContent#$thumbnailSize'),
             uri: mxContent,
             fit: BoxFit.cover,
             width: size,
             height: size,
             cacheWidth: (size * MediaQuery.devicePixelRatioOf(context) * 2)
                 .round(),
-            cacheKey: cacheKey,
+            cacheKey: mxContent.toString(),
             animated: true,
             isThumbnail: false,
             stillThumbnailSize: thumbnailSize,

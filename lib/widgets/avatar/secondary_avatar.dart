@@ -1,6 +1,7 @@
 import 'package:twake_chat/presentation/extensions/person_presence_extension.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_view_style.dart';
+import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/avatar/avatar_gradient_placeholder.dart';
 import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/mxc_image.dart';
@@ -71,22 +72,37 @@ class SecondaryAvatar extends StatelessWidget {
             cacheKey: mxContent.toString(),
             animated: true,
             isThumbnail: false,
-            placeholder: (_) => AvatarGradientPlaceholder(
-              name: name,
-              width: size,
-              height: size,
-              fontSize: fontSize,
-              borderRadius: BorderRadius.circular(
-                Tween<double>(
-                  begin: size / 2,
-                  end: 0,
-                ).transform(animationController.value),
-              ),
-            ),
+            placeholder: (_) => _placeholder(size),
             keepAlive: keepAlive,
           ),
         ),
       ),
+    );
+  }
+
+  /// The thumbnail of a list, if any, stands in while the original loads.
+  Widget _placeholder(double size) {
+    final initials = AvatarGradientPlaceholder(
+      name: name,
+      width: size,
+      height: size,
+      fontSize: fontSize,
+      borderRadius: BorderRadius.circular(
+        Tween<double>(
+          begin: size / 2,
+          end: 0,
+        ).transform(animationController.value),
+      ),
+    );
+    final thumbnail = Avatar.cachedThumbnail(mxContent);
+    if (thumbnail == null) return initials;
+    return Image.memory(
+      thumbnail,
+      width: size,
+      height: size,
+      fit: BoxFit.cover,
+      frameBuilder: (_, child, frame, _) => frame == null ? initials : child,
+      errorBuilder: (_, _, _) => initials,
     );
   }
 }

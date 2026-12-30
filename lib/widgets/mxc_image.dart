@@ -67,7 +67,8 @@ class MxcImage extends ConsumerStatefulWidget {
   final bool keepAlive;
 
   /// With [isThumbnail] false: the side, in pixels, of the thumbnail shown
-  /// instead of an original that is heavy and not animated.
+  /// instead of an original that is heavy, not animated and not transparent.
+  /// The memory cache keeps it apart from the original.
   final int? stillThumbnailSize;
 
   const MxcImage({
@@ -129,9 +130,23 @@ class _MxcImageState extends ConsumerState<MxcImage>
       ? widget.cacheMap![widget.cacheKey]
       : null;
 
-  ImageData? get _imageDataFromGlobalCache => widget.cacheKey != null
-      ? MxcImageCacheManager.instance.getImage(widget.cacheKey!)
-      : null;
+  ImageData? get _imageDataFromGlobalCache {
+    final cacheKey = widget.cacheKey;
+    if (cacheKey == null) return null;
+    final cache = MxcImageCacheManager.instance;
+    final original = cache.getImage(cacheKey);
+    final thumbnailKey = _thumbnailKey;
+    if (original != null || thumbnailKey == null) return original;
+    return cache.getImage(thumbnailKey);
+  }
+
+  String? get _thumbnailKey {
+    final cacheKey = widget.cacheKey;
+    final size = widget.stillThumbnailSize;
+    return cacheKey == null || size == null
+        ? null
+        : MxcImageCacheManager.thumbnailKey(cacheKey, size);
+  }
 
   set _imageData(ImageData? data) {
     if (data == null) return;
@@ -141,13 +156,16 @@ class _MxcImageState extends ConsumerState<MxcImage>
     } else if (widget.cacheMap != null) {
       widget.cacheMap![cacheKey] = data;
     } else {
-      MxcImageCacheManager.instance.cacheImage(cacheKey, data);
+      final thumbnailKey = _loadedThumbnail ? _thumbnailKey : null;
+      MxcImageCacheManager.instance.cacheImage(thumbnailKey ?? cacheKey, data);
     }
   }
 
   bool? _isCached;
 
   bool _loadedFromNetwork = false;
+
+  bool _loadedThumbnail = false;
 
   Future<({Uint8List? imageData, String? filePath})> _load(
     BuildContext context,
@@ -248,7 +266,9 @@ class _MxcImageState extends ConsumerState<MxcImage>
       thumbnail: thumbnail,
     );
     try {
-      return await download.response;
+      final response = await download.response;
+      _loadedThumbnail = download.isThumbnail;
+      return response;
     } finally {
       download.leave();
     }
