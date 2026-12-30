@@ -47,9 +47,10 @@ class SyncContactsUseCase {
 
     final existing = await _repository.getContacts(userId);
     if (stale()) return const <UnifiedContact>[];
+    final stored = {for (final contact in existing) contact.matrixId: contact};
     final outcome = _reconcile(
       fetched: _groupByMatrixId(results),
-      existing: {for (final contact in existing) contact.matrixId: contact},
+      existing: stored,
       failedKinds: failedKinds,
       refreshedKinds: {
         for (final source in _sources)
@@ -57,8 +58,13 @@ class SyncContactsUseCase {
       },
     );
 
-    if (outcome.contacts.isNotEmpty) {
-      await _repository.upsertAll(userId, outcome.contacts);
+    // Each write goes to the disk, and most refreshes change nothing.
+    final changed = [
+      for (final contact in outcome.contacts)
+        if (contact != stored[contact.matrixId]) contact,
+    ];
+    if (changed.isNotEmpty) {
+      await _repository.upsertAll(userId, changed);
     }
     for (final matrixId in outcome.removedMatrixIds) {
       if (stale()) break;
