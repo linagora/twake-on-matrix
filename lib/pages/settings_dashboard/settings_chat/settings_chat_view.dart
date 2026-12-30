@@ -1,5 +1,6 @@
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/setting_keys.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_chat/widgets/gif_autoplay_setting_tile.dart';
 import 'package:twake_chat/pages/translation/widgets/auto_translate_setting_tile.dart';
 import 'package:twake_chat/providers/drive_config_provider.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -70,12 +71,7 @@ class SettingsChatView extends ConsumerWidget {
                   storeKey: SettingKeys.autoplayImages,
                   defaultValue: AppConfig.autoplayImages,
                 ),
-              SettingsSwitchListTile.adaptive(
-                title: L10n.of(context)!.gifAutoplay,
-                onChanged: (value) => AppConfig.gifAutoplay = value,
-                storeKey: SettingKeys.gifAutoplay,
-                defaultValue: AppConfig.gifAutoplay,
-              ),
+              const GifAutoplaySettingTile(),
               if (ref.watch(driveConfigProvider.select((c) => c.isEnabled)))
                 const AutoTranslateSettingTile(),
               const Divider(),

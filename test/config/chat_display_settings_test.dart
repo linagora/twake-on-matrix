@@ -14,7 +14,6 @@ void main() {
       'hideUnknownEvents': AppConfig.hideUnknownEvents,
       'hideUnimportantStateEvents': AppConfig.hideUnimportantStateEvents,
       'autoplayImages': AppConfig.autoplayImages,
-      'gifAutoplay': AppConfig.gifAutoplay,
     };
   });
 
@@ -23,18 +22,16 @@ void main() {
     AppConfig.hideUnknownEvents = saved['hideUnknownEvents']!;
     AppConfig.hideUnimportantStateEvents = saved['hideUnimportantStateEvents']!;
     AppConfig.autoplayImages = saved['autoplayImages']!;
-    AppConfig.gifAutoplay = saved['gifAutoplay']!;
   });
 
   test(
-    'load restores every switch of Settings > Chat from the store',
+    'load restores the device switches of Settings > Chat from the store',
     () async {
       SharedPreferences.setMockInitialValues({
         SettingKeys.renderHtml: false,
         SettingKeys.hideUnknownEvents: false,
         SettingKeys.hideUnimportantStateEvents: false,
         SettingKeys.autoplayImages: false,
-        SettingKeys.gifAutoplay: false,
       });
 
       await ChatDisplaySettings.load(Store());
@@ -43,7 +40,6 @@ void main() {
       expect(AppConfig.hideUnknownEvents, isFalse);
       expect(AppConfig.hideUnimportantStateEvents, isFalse);
       expect(AppConfig.autoplayImages, isFalse);
-      expect(AppConfig.gifAutoplay, isFalse);
     },
   );
 
