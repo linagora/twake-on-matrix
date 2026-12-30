@@ -22,4 +22,39 @@ void main() {
 
     expect(failure, isA<AssistantUnavailable>());
   });
+
+  for (final (reason, status, outcome) in [
+    ('is missing', 404, completion(isNull)),
+    ('fails', 500, throwsA(isA<AssistantUnavailable>())),
+  ]) {
+    test(
+      'never asks an http homeserver when the server name $reason',
+      () async {
+        final asked = <Uri>[];
+        final locator = SideServiceLocator(
+          MockClient((request) async {
+            asked.add(request.url);
+            return request.url.isScheme('https')
+                ? http.Response('', status)
+                : http.Response(
+                    '{"app.twake.chat": {"side_service": '
+                    '{"base_url": "https://side.example.org"}}}',
+                    200,
+                  );
+          }),
+        );
+
+        await expectLater(
+          locator.locate(
+            userId: '@bob:example.com',
+            homeserver: Uri.parse('http://matrix.example.com'),
+          ),
+          outcome,
+        );
+        expect(asked, [
+          Uri.parse('https://example.com/.well-known/matrix/client'),
+        ]);
+      },
+    );
+  }
 }
