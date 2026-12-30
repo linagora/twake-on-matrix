@@ -338,6 +338,27 @@ void main() {
     expect(await unlocking, isTrue);
   });
 
+  test('a wrong key answered after the screen is closed does not write the '
+      'error', () async {
+    final setup = _containerWithFakeBootstrapNotifier(client: client);
+    final gate = Completer<void>();
+    setup.bootstrapNotifier
+      ..unlockResult = false
+      ..unlockGate = gate.future;
+    final provider = verifyDeviceViewModelProvider(client, wipe: false);
+    final notifier = setup.container.read(provider.notifier);
+
+    final unlocking = notifier.verifyRecoveryKey('wrong-key');
+    setup.container.dispose();
+    gate.complete();
+
+    expect(await unlocking, isFalse);
+    expect(
+      () => notifier.setRecoveryKeyError("doesn't match"),
+      returnsNormally,
+    );
+  });
+
   test('verifyRecoveryKey returns false and leaves the caller to surface '
       'the error when unlocking fails', () async {
     final setup = _containerWithFakeBootstrapNotifier(client: client);

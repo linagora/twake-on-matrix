@@ -165,6 +165,10 @@ Future<void> startVoicePlayer(
 
 void playOrWarn(BuildContext context, AudioPlayer player) {
   player.play().onError((e, s) {
+    if (e is PlayerInterruptedException) {
+      Logs().w('Audio playback was interrupted', e, s);
+      return;
+    }
     Logs().e('Could not play audio file', e, s);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

@@ -59,7 +59,10 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
     }
   }
 
-  void _refresh() => state = _computeState();
+  void _refresh() {
+    if (!ref.mounted) return;
+    state = _computeState();
+  }
 
   VerifyDeviceUiState _computeState() {
     if (_recoveryKeyVerified) return const VerifyDeviceSuccessState();
@@ -171,7 +174,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
 
   Future<bool> verifyRecoveryKey(String recoveryKey) async {
     final success = await _bootstrapNotifier.unlockWithRecoveryKey(recoveryKey);
-    if (success && ref.mounted) {
+    if (success) {
       _recoveryKeyVerified = true;
       _recoveryKeyError = null;
       _refresh();

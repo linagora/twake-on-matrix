@@ -76,6 +76,19 @@ void main() {
     },
   );
 
+  test('an account whose id starts the same keeps its own entries', () async {
+    const longerOwner = '$owner.org';
+    const contact = UnifiedContact(matrixId: '@jean:server');
+    await dataSource.upsert(owner, contact);
+    await dataSource.upsert(longerOwner, contact);
+
+    expect(await dataSource.getAll(owner), hasLength(1));
+    await dataSource.clear(owner);
+
+    expect(await dataSource.getAll(owner), isEmpty);
+    expect(await dataSource.getAll(longerOwner), hasLength(1));
+  });
+
   test('clear only wipes the given account', () async {
     await dataSource.upsert(owner, const UnifiedContact(matrixId: '@a:server'));
     await dataSource.upsert(

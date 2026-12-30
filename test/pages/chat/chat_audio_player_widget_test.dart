@@ -163,7 +163,7 @@ void main() {
       tester,
       audio({}),
       playing: false,
-      playError: PlayerInterruptedException('Connection aborted'),
+      playError: PlayerException(0, 'Source error', 0),
     );
 
     await tester.tap(find.byIcon(Icons.play_arrow));
@@ -171,5 +171,22 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('a resume interrupted by another tap stays silent', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      audio({}),
+      playing: false,
+      playError: PlayerInterruptedException('Connection aborted'),
+    );
+
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsNothing);
   });
 }
