@@ -48,6 +48,9 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
   /// If not, the result is discarded (a newer sort has been triggered).
   int _sortGeneration = 0;
 
+  /// The last [_sortGeneration] that sorted the list.
+  int _sortedGeneration = 0;
+
   DateTime? _previewTs(String roomId) {
     final result = _previewByRoomId[roomId];
     return result is RoomPreviewFound ? result.event.originServerTs : null;
@@ -89,6 +92,8 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
     final result = await preview.withoutDeleted();
     if (!mounted || !identical(_lastRefresh[room.id], refresh)) return;
     _previewByRoomId[room.id] = result;
+    // A refresh that an older sort started: the list was sorted without it.
+    if (_sortedGeneration == _sortGeneration) setState(_triggerSort);
   }
 
   Future<List<Room>> _sortRooms(int generation) async {
@@ -119,6 +124,7 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
     final client = mounted ? ref.read(activeMatrixClientProvider) : null;
     if (client == null) return _sortCache;
 
+    _sortedGeneration = generation;
     widget.sortingRoomsNotifier.value = false;
     return List.from(widget.rooms)..sort(sortRoomsBy(client));
   }

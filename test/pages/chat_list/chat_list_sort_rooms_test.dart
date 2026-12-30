@@ -52,6 +52,9 @@ class _Client extends Fake implements Client {
 class _Database extends Fake implements DatabaseApi {
   List<Event> events = [];
 
+  /// Replaces [events] when the rooms have different messages.
+  List<Event> Function(Room room)? eventsOf;
+
   Event? target;
 
   bool failsToReadTarget = false;
@@ -74,7 +77,7 @@ class _Database extends Fake implements DatabaseApi {
   }) async {
     final wait = delay(room);
     if (wait > Duration.zero) await Future<void>.delayed(wait);
-    return events;
+    return eventsOf?.call(room) ?? events;
   }
 }
 
@@ -360,5 +363,33 @@ void main() {
 
     expect(sortingRoomsNotifier.value, isFalse);
     expect(reads.where((id) => id == room.id), hasLength(1));
+  });
+
+  testWidgets('a preview that ends after a newer sort is shown and sorts the '
+      'list again', (tester) async {
+    final other = Room(id: '!other:example.com', client: client);
+    client.database.eventsOf = (r) => [
+      message(r'$old', r == room ? 1000 : 2000),
+    ];
+    await tester.pumpWidget(sortRooms([room, other], hasMatrixState: true));
+    await tester.pumpAndSettle();
+    expect(built, [other, room]);
+
+    client.database
+      ..eventsOf = ((_) => [message(r'$new', 3000)])
+      ..delay = (_) => const Duration(seconds: 2);
+    room.onUpdate.add(room.id);
+    await tester.pump();
+    await tester.pumpWidget(sortRooms([room, other], hasMatrixState: true));
+    await tester.pump(const Duration(milliseconds: 10));
+    // Another change of the list, while the new message is still read.
+    await tester.pumpWidget(sortRooms([room, other], hasMatrixState: true));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(built, [other, room]);
+
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(built, [room, other]);
   });
 }
