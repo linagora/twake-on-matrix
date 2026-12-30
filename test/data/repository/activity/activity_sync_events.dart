@@ -1,6 +1,11 @@
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/datasource_impl/activity/activity_datasource.provider.dart';
+import 'package:twake_chat/data/datasource_impl/activity/activity_datasource_impl.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
+import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 
 import '../../datasource_impl/thread/thread_account.dart';
 
@@ -118,14 +123,29 @@ final Map<String, Object?> teamNameEvent = {
   'content': {'name': 'Team'},
 };
 
+/// The Activity reads the lists again after 50 ms instead of 1 s, for the
+/// specs that do not check the rate.
+final Override fastActivityRate = activityDatasourceProvider.overrideWith((
+  ref,
+) {
+  final client = ref.watch(activeMatrixClientProvider);
+  final datasource = ActivityDatasourceImpl(
+    client,
+    threadUnread: ref.watch(threadUnreadStoreProvider(client)),
+    changesRate: const Duration(milliseconds: 50),
+  );
+  ref.onDispose(datasource.dispose);
+  return datasource;
+});
+
 /// Lets the lookups, the root reads and the streams run: returns once
-/// [seen] got nothing new for 1.2 s, longer than the 1 s rate limit of the
-/// Activity (8 s at most).
+/// [seen] got nothing new for 300 ms, longer than the rate limit of
+/// [fastActivityRate] (8 s at most).
 Future<void> settle(List<Object?> seen) async {
   final deadline = DateTime.now().add(const Duration(seconds: 8));
   var count = -1;
   var quiet = 0;
-  while (quiet < 60 && DateTime.now().isBefore(deadline)) {
+  while (quiet < 15 && DateTime.now().isBefore(deadline)) {
     await Future<void>.delayed(const Duration(milliseconds: 20));
     quiet = seen.length == count ? quiet + 1 : 0;
     count = seen.length;

@@ -21,9 +21,12 @@ class ActivityDatasourceImpl implements ActivityDatasource {
   ActivityDatasourceImpl(
     this._client, {
     required ThreadUnreadAccess? threadUnread,
-  }) : _threadUnread = threadUnread;
+    Duration changesRate = const Duration(seconds: 1),
+  }) : _threadUnread = threadUnread,
+       _changesRate = changesRate;
 
-  static const Duration _changesRate = Duration(seconds: 1);
+  /// At most one read of the lists in this time.
+  final Duration _changesRate;
 
   final Client? _client;
 

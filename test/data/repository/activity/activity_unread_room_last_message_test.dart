@@ -39,7 +39,7 @@ void main() {
     await _account.receiveRoomState(const []);
     final container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: activeAccountOverrides(_account),
+      overrides: [...activeAccountOverrides(_account), fastActivityRate],
     );
     addTearDown(container.dispose);
     _repository = container
