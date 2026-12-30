@@ -426,6 +426,29 @@ void main() {
       }, () => httpClient);
     });
 
+    testWidgets('MxcImage_whenASharedDownloadFails_sharesTheRetryToo', (
+      tester,
+    ) async {
+      var requests = 0;
+      final httpClient = MockClient((_) async {
+        requests++;
+        return requests == 1
+            ? http.Response('', 500)
+            : http.Response.bytes(_pngBytes, 200);
+      });
+
+      await http.runWithClient(() async {
+        await showAvatars(tester, 2);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump();
+        }
+
+        expect(requests, 2);
+        expect(find.byType(ClipRRect), findsNWidgets(2));
+        expect(queue.activeCount, 0);
+      }, () => httpClient);
+    });
+
     testWidgets('MxcImage_whenOneOfTwoIsDisposed_keepsTheSharedDownload', (
       tester,
     ) async {
