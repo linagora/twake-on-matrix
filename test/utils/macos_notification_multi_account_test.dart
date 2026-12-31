@@ -119,6 +119,26 @@ EventUpdate _textFrom(String sender) => EventUpdate(
   },
 );
 
+const _caption = 'Here is the plan, can you validate it before noon?';
+
+/// Bob sends a picture with [_caption] in [_roomId].
+final _pictureFromBob = EventUpdate(
+  roomID: _roomId,
+  type: EventUpdateType.timeline,
+  content: {
+    'type': EventTypes.Message,
+    'event_id': r'$e2',
+    'sender': _bob,
+    'origin_server_ts': 1,
+    'content': {
+      'msgtype': MessageTypes.Image,
+      'body': _caption,
+      'filename': 'plan.png',
+      'url': 'mxc://x.org/plan',
+    },
+  },
+);
+
 /// Bob writes [_secret] in [_roomId].
 final _fromBob = _textFrom(_bob);
 
@@ -203,6 +223,28 @@ final _textCases = <(String, _Setup, MacosNotificationState, Matcher)>[
   ),
 ];
 
+/// The same rules for the caption of a picture.
+final _captionCases = <(String, _Setup, MacosNotificationState, Matcher)>[
+  (
+    'the generic text is shown by default',
+    _bUnread,
+    _quiet,
+    isNot(contains(_caption)),
+  ),
+  (
+    'an encrypted room never shows the caption, even with previews on',
+    _bEncrypted,
+    _withPreview,
+    isNot(contains(_caption)),
+  ),
+  (
+    'an unencrypted room shows the caption when previews are on',
+    _bUnread,
+    _withPreview,
+    contains(_caption),
+  ),
+];
+
 @GenerateNiceMocks([MockSpec<Client>()])
 void main() {
   late _FakePort port;
@@ -231,6 +273,13 @@ void main() {
   for (final (behaviour, setup, state, body) in _textCases) {
     test(behaviour, () async {
       await _notify(port, _account(setup), _fromBob, state: state);
+      expect(port.shown.single.body, body);
+    });
+  }
+
+  for (final (behaviour, setup, state, body) in _captionCases) {
+    test('a picture with a caption: $behaviour', () async {
+      await _notify(port, _account(setup), _pictureFromBob, state: state);
       expect(port.shown.single.body, body);
     });
   }

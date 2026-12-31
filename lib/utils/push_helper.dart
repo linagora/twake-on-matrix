@@ -14,6 +14,7 @@ import 'package:twake_chat/utils/call_ring_notification.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/utils/logging/transient_error.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_text_content_extension.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -497,14 +498,7 @@ Future<void> _showNotificationNow(
 
   body ??= event.type == EventTypes.Encrypted
       ? l10n.newMessageInTwake
-      : await event.calcLocalizedBody(
-          matrixLocals,
-          plaintextBody: true,
-          withSenderNamePrefix: false,
-          hideReply: true,
-          hideEdit: true,
-          removeMarkdown: true,
-        );
+      : await event.calcNotificationBody(matrixLocals);
 
   // The person object for the android message style notification
   final avatar = event.room.avatar
