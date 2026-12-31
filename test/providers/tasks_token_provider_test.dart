@@ -56,7 +56,7 @@ class _FakeSession extends DriveSessionNotifier {
 class _FakeSso implements TwakeSsoSource {
   final asked = <(String, String)>[];
   Completer<void>? gate;
-  bool refuses = false;
+  DriveException? failure;
   String? rotated;
   late DateTime expiresAt;
 
@@ -71,9 +71,8 @@ class _FakeSso implements TwakeSsoSource {
     await gate?.future;
     final rotated = this.rotated;
     if (rotated != null) await onRotated(rotated);
-    if (refuses) {
-      throw const DriveSignInFailed(DriveSignInFailure.tokenEndpoint);
-    }
+    final failure = this.failure;
+    if (failure != null) throw failure;
     return SsoAccessToken(value: value, expiresAt: expiresAt);
   }
 
@@ -150,12 +149,26 @@ void main() {
 
   test('a refused exchange fails and is tried again next time', () async {
     final c = container();
-    sso.refuses = true;
+    sso.failure = const DriveSignInFailed(DriveSignInFailure.tokenEndpoint);
     await expectLater(obtain(c), throwsA(isA<TasksSignedOut>()));
-    sso.refuses = false;
+    sso.failure = null;
 
     expect(await obtain(c), 'token-2');
   });
+
+  for (final failure in const [
+    DriveOffline(),
+    DriveTimedOut(),
+    DriveRateLimited(),
+  ]) {
+    test('${failure.runtimeType} does not ask to sign in', () async {
+      sso.failure = failure;
+      await expectLater(
+        obtain(container()),
+        throwsA(isA<TasksRequestFailed>()),
+      );
+    });
+  }
 
   test('a token of the previous account is dropped', () async {
     final c = container();

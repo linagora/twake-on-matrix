@@ -206,6 +206,7 @@ class ChatEventListItem extends StatelessWidget {
       },
       onCopy: controller.copyEventsAction,
       onCopyLink: (event) => unawaited(controller.copyMessageLinkAction(event)),
+      onCreateTask: (event) => unawaited(controller.createTaskAction(event)),
       onPin: (event) {
         controller.pinEventAction(event);
       },

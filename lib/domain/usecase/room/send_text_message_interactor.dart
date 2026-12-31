@@ -35,6 +35,7 @@ final class SendTextMessageInteractor {
     Event? editVersion,
     ThreadSendTarget? thread,
     Map<String, Object?> extraContent = const {},
+    bool runsCommands = true,
   }) async {
     final ({Future<void> sent}) sending = await sendQueue.enqueue(
       room.id,
@@ -46,6 +47,7 @@ final class SendTextMessageInteractor {
         editVersion: editVersion,
         thread: thread,
         extraContent: extraContent,
+        runsCommands: runsCommands,
       ),
     );
     await sending.sent;
@@ -55,6 +57,7 @@ final class SendTextMessageInteractor {
     required Room room,
     required String text,
     required Map<String, Object?> extraContent,
+    required bool runsCommands,
     Event? inReplyTo,
     Event? editEvent,
     Event? editVersion,
@@ -70,7 +73,7 @@ final class SendTextMessageInteractor {
       return (sent: send.done);
     }
 
-    if (room.isKnownCommand(text)) {
+    if (runsCommands && room.isKnownCommand(text)) {
       final send = await room.startSend(
         () => room.sendTextEvent(
           text,

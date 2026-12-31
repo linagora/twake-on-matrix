@@ -111,6 +111,7 @@ class Message extends ConsumerStatefulWidget {
   final void Function(Event)? onForward;
   final void Function(Event)? onCopy;
   final void Function(Event)? onCopyLink;
+  final void Function(Event)? onCreateTask;
   final void Function(Event)? onReport;
   final void Function(Event)? onPin;
   final void Function(Event)? onSaveToDownload;
@@ -172,6 +173,7 @@ class Message extends ConsumerStatefulWidget {
     this.onForward,
     this.onCopy,
     this.onCopyLink,
+    this.onCreateTask,
     this.onReport,
     this.onPin,
     this.onSaveToDownload,
@@ -451,6 +453,7 @@ class _MessageState extends ConsumerState<Message> with MessageAvatarMixin {
                 onForward: widget.onForward,
                 onCopy: widget.onCopy,
                 onCopyLink: widget.onCopyLink,
+                onCreateTask: widget.onCreateTask,
                 onReport: widget.onReport,
                 onLongPressMessage: widget.onLongPressMessage,
                 onPin: widget.onPin,

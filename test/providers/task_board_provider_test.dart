@@ -110,6 +110,19 @@ void main() {
     expect(c.read(taskBoardProvider('b1')).hasValue, isTrue);
   });
 
+  test('a board that failed offline is read once the session opens', () async {
+    source.failure = const TasksRequestFailed();
+    final c = container();
+    c.listen(taskBoardProvider('b1'), (_, _) {});
+    await pumpEventQueue();
+    source.failure = null;
+
+    sessionOf(c).signIn();
+    await pumpEventQueue();
+
+    expect(c.read(taskBoardProvider('b1')).hasValue, isTrue);
+  });
+
   test('a renewed session does not read a refused board again', () async {
     source.failure = const TasksSignedOut();
     final c = container();

@@ -15,10 +15,10 @@ Future<TaskBoard> taskBoard(Ref ref, String boardId) async {
   ref.watch(activeUserIdProvider);
   final now = ref.watch(clockProvider);
   DateTime? readAt;
-  var isSignedOut = false;
+  var hasFailed = false;
   ref.listen(driveSessionProvider, (previous, session) {
     final signsIn = previous == null && session != null;
-    if (isSignedOut && signsIn) ref.invalidateSelf();
+    if (hasFailed && signsIn) ref.invalidateSelf();
   });
   ref.onAddListener(() {
     final last = readAt;
@@ -30,8 +30,8 @@ Future<TaskBoard> taskBoard(Ref ref, String boardId) async {
   });
   try {
     return await ref.watch(readTaskBoardUseCaseProvider).execute(boardId);
-  } on TasksSignedOut {
-    isSignedOut = true;
+  } on TasksException {
+    hasFailed = true;
     rethrow;
   } finally {
     readAt = now();

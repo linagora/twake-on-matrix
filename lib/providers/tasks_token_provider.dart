@@ -76,8 +76,13 @@ class TasksToken extends _$TasksToken {
       if (!isCurrent()) throw const TasksSignedOut();
       state = token;
       return token.value;
-    } on DriveException {
-      throw const TasksSignedOut();
+    } on DriveException catch (failure) {
+      throw switch (failure) {
+        DriveOffline() ||
+        DriveTimedOut() ||
+        DriveRateLimited() => const TasksRequestFailed(),
+        _ => const TasksSignedOut(),
+      };
     }
   }
 }
