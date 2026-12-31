@@ -619,6 +619,7 @@ class _ChatInputRowState extends State<ChatInputRow> {
       showEmojiPickerNotifier: controller.showEmojiPickerNotifier,
       decoration: InputDecoration(
         contentPadding: ChatInputRowStyle.contentPadding(context),
+        filled: false,
         hintText: controller.isThread
             ? L10n.of(context)!.replyInThread
             : L10n.of(context)!.message,

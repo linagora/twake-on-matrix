@@ -11,6 +11,8 @@ import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
 
+import '../../utils/app_theme.dart';
+
 class _InputRow {
   _InputRow(this.tester);
 
@@ -20,28 +22,31 @@ class _InputRow {
   final recordDuration = ValueNotifier(0);
   final focusSuggestionController = FocusSuggestionController();
 
-  Future<void> pump({required bool isSending}) => tester.pumpWidget(
-    MaterialApp(
-      theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-      localizationsDelegates: L10n.localizationsDelegates,
-      supportedLocales: L10n.supportedLocales,
-      home: Scaffold(
-        body: DraftChatInputRow(
-          onSendFileClick: (_) {},
-          inputText: inputText,
-          onInputBarSubmitted: () {},
-          isSending: isSending,
-          onEmojiAction: (_) {},
-          typeAheadKey: const ValueKey('draft-input-row-test'),
-          onInputBarChanged: (_) {},
-          textEditingController: TextEditingController(text: 'hello'),
-          focusSuggestionController: focusSuggestionController,
-          audioRecordStateNotifier: audioRecordState,
-          recordDurationWebNotifier: recordDuration,
+  Future<void> pump({required bool isSending, ThemeData? theme}) =>
+      tester.pumpWidget(
+        MaterialApp(
+          theme:
+              theme ??
+              ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          home: Scaffold(
+            body: DraftChatInputRow(
+              onSendFileClick: (_) {},
+              inputText: inputText,
+              onInputBarSubmitted: () {},
+              isSending: isSending,
+              onEmojiAction: (_) {},
+              typeAheadKey: const ValueKey('draft-input-row-test'),
+              onInputBarChanged: (_) {},
+              textEditingController: TextEditingController(text: 'hello'),
+              focusSuggestionController: focusSuggestionController,
+              audioRecordStateNotifier: audioRecordState,
+              recordDurationWebNotifier: recordDuration,
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   ValueNotifier<bool> get sendingNotifier => tester
       .widget<ChatInputRowSendBtn>(find.byType(ChatInputRowSendBtn))
@@ -53,12 +58,16 @@ class _InputRow {
   bool get showsSendButton => find.byTooltip('Send').evaluate().isNotEmpty;
 }
 
-Future<_InputRow> _open(WidgetTester tester, {required bool isSending}) async {
+Future<_InputRow> _open(
+  WidgetTester tester, {
+  required bool isSending,
+  ThemeData? theme,
+}) async {
   getIt.registerSingleton<ResponsiveUtils>(ResponsiveUtils());
   getIt.registerSingleton(const SearchEngine());
   addTearDown(getIt.reset);
   final row = _InputRow(tester);
-  await row.pump(isSending: isSending);
+  await row.pump(isSending: isSending, theme: theme);
   return row;
 }
 
@@ -102,5 +111,18 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     expect(() => notifier.addListener(() {}), throwsFlutterError);
+  });
+
+  testWidgets('the field of the dark theme leaves the frame visible', (
+    tester,
+  ) async {
+    addTearDown(getIt.reset);
+    final theme = await appThemeOf(tester, Brightness.dark);
+    await getIt.reset();
+
+    await _open(tester, isSending: false, theme: theme);
+
+    final field = tester.widget<InputDecorator>(find.byType(InputDecorator));
+    expect(field.decoration.filled, isFalse);
   });
 }

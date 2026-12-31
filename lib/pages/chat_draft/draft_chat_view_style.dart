@@ -22,6 +22,7 @@ class DraftChatViewStyle {
         isDense: true,
         hintMaxLines: 1,
         contentPadding: ChatInputRowStyle.contentPadding(context),
+        filled: false,
         hintStyle: InputBarStyle.getTypeAheadTextStyle(context).copyWith(
           color: responsive.isMobile(context)
               ? Theme.of(context).colorScheme.onSurfaceVariant
