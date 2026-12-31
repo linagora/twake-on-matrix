@@ -7,7 +7,6 @@ import 'package:twake_chat/data/drive/datasources_impl/drive_file_download_sourc
 import 'package:twake_chat/utils/stream_list_int_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:flutter/material.dart';
-import 'package:image_gallery_saver/image_gallery_saver.dart';
 import 'package:matrix/matrix.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:twake_chat/utils/extension/share_position_origin_extension.dart';
@@ -62,10 +61,6 @@ extension MatrixFileExtension on MatrixFile {
       return await downloadFileOnDesktop(context);
     }
 
-    if (PlatformInfos.isMobile) {
-      return await downloadImageInMobile(context);
-    }
-
     throw UnsupportedError(
       'Download feature is not supported on this platform',
     );
@@ -105,23 +100,6 @@ extension MatrixFileExtension on MatrixFile {
       Logs().e("MatrixFileExtension()::downloadFileOnDesktop()::Error: $e");
     }
     return null;
-  }
-
-  Future<String> downloadImageInMobile(BuildContext context) async {
-    Logs().d(
-      "MatrixFileExtension()::downloadImageInMobile()::download on Mobile",
-    );
-
-    final result = await ImageGallerySaver.saveImage(bytes, name: name);
-
-    TwakeSnackBar.show(
-      context,
-      result?['isSuccess'] == true
-          ? L10n.of(context)!.downloadImageSuccess
-          : L10n.of(context)!.downloadImageError,
-    );
-
-    return result?['filePath'] ?? '';
   }
 
   FileType get filePickerFileType {

@@ -35,11 +35,7 @@ dependencies:
   emojis: ^0.9.9
   equatable: ^2.0.5
   external_path: 2.2.0
-  # TODO: remove this after this PR is merged https://gitlab.com/famedly/company/frontend/libraries/native_imaging/-/merge_requests/22
-  fcm_shared_isolate:
-    git:
-      url: https://github.com/famedly/fcm_shared_isolate.git
-      ref: main
+  fcm_shared_isolate: ^3.0.0
   file_picker: ^10.1.7
   file_saver: ^0.2.12
   flutter:
@@ -97,10 +93,6 @@ dependencies:
   html_unescape: 2.0.0
   http: ^0.13.4
   image: ^4.0.15
-  image_gallery_saver:
-    git:
-      url: https://github.com/linagora/image_gallery_saver.git
-      ref: master
   image_picker: ^1.2.0
   # Direct deps so we can opt into the Android Photo Picker (useAndroidPhotoPicker)
   # in main.dart; both are already pulled in transitively by image_picker.
@@ -137,13 +129,10 @@ dependencies:
   media_kit_libs_video: ^1.0.7
   media_kit_video: ^2.0.1
   mime: ^1.0.4
-  native_imaging:
-    git:
-      url: https://github.com/linagora/dart_native_imaging.git
-      ref: main
+  native_imaging: ^1.0.0
   open_file: ^3.5.11
   opus_caf_converter_dart: ^1.0.1
-  overflow_view: 0.5.0
+  overflow_view: 0.9.0
   package_info_plus: ^8.0.0
   path: ^1.8.0
   path_provider: ^2.1.5
@@ -315,11 +304,6 @@ dependency_overrides:
     git:
       url: https://github.com/linagora/linkfy_text.git
       ref: main
-  # TODO: Remove this part when update matrix_homeserver_recommendations to same version as matrix_dart_sdk
-  matrix_api_lite:
-    git:
-      url: https://github.com/linagora/dart_matrix_api_lite.git
-      ref: main
   # TODO: Remove this part after upstream contribution is merged
   # https://github.com/Sorunome/matrix_link_text/pull/4
   # https://github.com/Sorunome/matrix_link_text/pull/5
@@ -327,11 +311,6 @@ dependency_overrides:
     git:
       url: https://github.com/linagora/matrix_link_text.git
       ref: twake-supported
-  # TODO: Remove when https://github.com/letsar/overflow_view/pull/13 is merged
-  overflow_view:
-    git:
-      url: https://github.com/linagora/overflow_view.git
-      ref: master
   # Fixes a compile error when comforming UIApplication to Launcher in iOS 18.
   url_launcher_ios: 6.3.1
   # Fixes a compile error when comforming missing header to Launcher in iOS 18.

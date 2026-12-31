@@ -1272,9 +1272,6 @@ class _MessageContentWithTimestampBuilderState
     BuildContext context, {
     bool isReversed = false,
   }) {
-    final listHorizontalActionMenu = isReversed
-        ? widget.listHorizontalActionMenu.reversed.toList()
-        : widget.listHorizontalActionMenu;
     return Flexible(
       child: ValueListenableBuilder(
         valueListenable: widget.isHoverNotifier,
@@ -1298,13 +1295,13 @@ class _MessageContentWithTimestampBuilderState
               ? const EdgeInsetsDirectional.only(end: 8)
               : const EdgeInsetsDirectional.only(start: 8),
           child: OverflowView.flexible(
-            reverse: !isReversed,
+            textDirection: isReversed ? TextDirection.ltr : TextDirection.rtl,
             spacing: 8,
             builder: (context, remainingItemCount) {
               someHorizontalActionHidden = remainingItemCount != 0;
               return const SizedBox();
             },
-            children: listHorizontalActionMenu.map((item) {
+            children: widget.listHorizontalActionMenu.reversed.map((item) {
               return TwakeIconButton(
                 onTapDown: (tapDownDetails) {
                   if (someHorizontalActionHidden &&
