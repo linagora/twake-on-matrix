@@ -48,6 +48,9 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
   /// If not, the result is discarded (a newer sort has been triggered).
   int _sortGeneration = 0;
 
+  /// The last [_sortGeneration] that sorted the list.
+  int _sortedGeneration = 0;
+
   DateTime? _previewTs(String roomId) {
     final result = _previewByRoomId[roomId];
     return result is RoomPreviewFound ? result.event.originServerTs : null;
@@ -76,30 +79,52 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
     );
   };
 
+  static const _previewsAtOnce = 8;
+
+  /// The last refresh started for each room: an older one that ends after it
+  /// must not replace its result.
+  final Map<String, Object> _lastRefresh = {};
+
+  Future<void> _refreshPreview(Room room) async {
+    final refresh = _lastRefresh[room.id] = Object();
+    _pendingRefresh.remove(room.id);
+    final preview = await room.lastEventAvailableInPreview();
+    final result = await preview.withoutDeleted();
+    if (!mounted || !identical(_lastRefresh[room.id], refresh)) return;
+    _previewByRoomId[room.id] = result;
+    // A refresh that an older sort started: the list was sorted without it.
+    if (_sortedGeneration == _sortGeneration) setState(_triggerSort);
+  }
+
   Future<List<Room>> _sortRooms(int generation) async {
     await Matrix.of(context).initSettingsCompleter.future;
-    for (final room in widget.rooms) {
-      // Bail out early if the widget was disposed or a newer sort was
-      // triggered while we were awaiting.
-      if (!mounted || generation != _sortGeneration) return _sortCache;
+    bool isStale() => !mounted || generation != _sortGeneration;
 
-      if (_previewByRoomId[room.id] != null &&
-          !_pendingRefresh.contains(room.id)) {
-        continue;
+    final toRefresh = widget.rooms
+        .where(
+          (room) =>
+              _previewByRoomId[room.id] == null ||
+              _pendingRefresh.contains(room.id),
+        )
+        .toList()
+        .iterator;
+    // Some previews ask the server: read one after the other, a slow room
+    // would delay all the others.
+    Future<void> refreshNext() async {
+      while (!isStale() && toRefresh.moveNext()) {
+        await _refreshPreview(toRefresh.current);
       }
-
-      _pendingRefresh.remove(room.id);
-      final preview = await room.lastEventAvailableInPreview();
-      final result = await preview.withoutDeleted();
-
-      if (!mounted || generation != _sortGeneration) return _sortCache;
-
-      _previewByRoomId[room.id] = result;
     }
+
+    await Future.wait([
+      for (var i = 0; i < _previewsAtOnce; i++) refreshNext(),
+    ]);
+    if (isStale()) return _sortCache;
 
     final client = mounted ? ref.read(activeMatrixClientProvider) : null;
     if (client == null) return _sortCache;
 
+    _sortedGeneration = generation;
     widget.sortingRoomsNotifier.value = false;
     return List.from(widget.rooms)..sort(sortRoomsBy(client));
   }
@@ -145,6 +170,7 @@ class _ChatListSortRoomsState extends ConsumerState<ChatListSortRooms> {
     for (final room in removedRooms) {
       _roomSubscriptions[room.id]?.cancel();
       _pendingRefresh.remove(room.id);
+      _lastRefresh.remove(room.id);
     }
     _roomSubscriptions = Map.fromEntries(
       widget.rooms.map(
