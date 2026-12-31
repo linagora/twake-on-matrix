@@ -993,6 +993,33 @@ Future<void> main() async {
             .isContainsSpecialHTMLTag(normalEvent);
         expect(isContainsSpecialHTMLTag, isFalse);
       });
+
+      test('GIVEN a tag with more than 500 characters of attributes\n'
+          'THEN return false\n', () {
+        for (final formattedBody in [
+          '<b ${'a' * 600}>Text</b>',
+          '<hr ${'a' * 600}>',
+        ]) {
+          final event = Event(
+            content: {
+              'msgtype': 'm.text',
+              'body': 'x',
+              'format': 'org.matrix.custom.html',
+              'formatted_body': formattedBody,
+            },
+            type: 'm.room.message',
+            eventId: '\$143273582443PhrSn:example.org',
+            senderId: '@example:example.org',
+            originServerTs: DateTime.fromMillisecondsSinceEpoch(1432735824653),
+            room: room,
+          );
+
+          expect(
+            mockUpMessageContentBuilder.isContainsSpecialHTMLTag(event),
+            isFalse,
+          );
+        }
+      });
     });
     group('GIVEN event status is error\n', () {
       testWidgets('GIVEN event is text message\n'
