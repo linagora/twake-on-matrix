@@ -73,9 +73,7 @@ class SharedImageDownloads {
   Future<http.Response> _choose(_Address address, _Download download) async {
     final original = await _send(address.uri, download);
     final thumbnail = address.thumbnail;
-    if (thumbnail == null ||
-        original.statusCode != 200 ||
-        (original.contentLength ?? 0) <= _heavyBytes) {
+    if (thumbnail == null || !_isHeavy(original)) {
       return http.Response.fromStream(original);
     }
 
@@ -92,6 +90,9 @@ class SharedImageDownloads {
     }
     return http.Response.bytes(body.takeBytes(), original.statusCode);
   }
+
+  static bool _isHeavy(http.StreamedResponse image) =>
+      image.statusCode == 200 && (image.contentLength ?? 0) > _heavyBytes;
 
   static bool? _needsOriginal(BytesBuilder body) =>
       needsOriginalImage(body.toBytes()) ??
