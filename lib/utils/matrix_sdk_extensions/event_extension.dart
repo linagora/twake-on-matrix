@@ -762,6 +762,9 @@ extension FutureEventExtension on Event {
   /// message is for a notification, or null when it has none.
   String? get mediaCaption {
     if (!_canHaveCaption || _captionAsSent == null) return null;
+    // The SDK also cuts the quote of a thread message, which is no reply.
+    final unquoted = calcUnlocalizedBody(hideReply: true, hideEdit: true);
+    if (unquoted == _shownContent.tryGet<String>('filename')) return null;
     final caption = calcUnlocalizedBody(
       hideReply: true,
       hideEdit: true,

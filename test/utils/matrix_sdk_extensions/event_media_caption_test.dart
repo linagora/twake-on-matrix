@@ -179,6 +179,23 @@ void main() {
       }
     });
 
+    test('reads what follows the quote of a thread message', () {
+      for (final (text, shown) in [(caption, caption), (name, null)]) {
+        final event = image({
+          'body': '$quote$text',
+          'filename': name,
+          'm.relates_to': {
+            'rel_type': RelationshipTypes.thread,
+            'event_id': r'$root:example.org',
+            'is_falling_back': true,
+            ...reply,
+          },
+        });
+
+        expect(event.mediaCaption, shown, reason: text);
+      }
+    });
+
     test('is a caption that only markdown tells from the file name', () {
       final event = image({'body': '**$name**', 'filename': name});
 
