@@ -335,7 +335,10 @@ extension LocalizedBody on Event {
   String getSelectedEventString(BuildContext context, Timeline timeline) {
     final display = getDisplayEventWithoutEditEvent(timeline);
     if (isCaptionModeOrReply()) {
-      return display.bodyWithoutReplyFallback;
+      final caption = display.bodyWithoutReplyFallback;
+      return caption.isEmpty
+          ? display.content.tryGet<String>('filename') ?? ''
+          : caption;
     }
     return display.calcLocalizedBodyFallback(
       MatrixLocals(L10n.of(context)!),
@@ -346,6 +349,7 @@ extension LocalizedBody on Event {
   /// Removes the leading reply fallback and its blank separator line only,
   /// so quote lines typed in the reply itself are preserved.
   String get bodyWithoutReplyFallback {
+    if (text.isEmpty && !redacted) return '';
     final isFallbackPresent =
         body.startsWith('> <@') || body.startsWith('> * <@');
     if (!isReplyEvent() || !isFallbackPresent) return body;
@@ -718,6 +722,11 @@ extension FutureEventExtension on Event {
   Map<String, Object?> get _latestContent =>
       content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
       content;
+
+  String get plaintextCaption =>
+      text.isEmpty || text == content.tryGet<String>('filename')
+      ? ''
+      : plaintextBody;
 
   String? get fileCaption {
     final shownFilename = _shownContent.tryGet<String>('filename');

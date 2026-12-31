@@ -1617,15 +1617,21 @@ class ChatController extends ConsumerState<Chat>
     }
     pendingText = sendController.text;
     editEventNotifier.value = eventToEdit;
-    sendController.text = eventToEdit.isCaptionModeOrReply()
-        ? eventToEdit.plaintextBody
-        : eventToEdit
-              .getDisplayEventWithoutEditEvent(timeline!)
-              .calcLocalizedBodyFallback(
-                MatrixLocals(L10n.of(context)!),
-                withSenderNamePrefix: false,
-                hideReply: true,
-              );
+    final timeline = this.timeline;
+    final displayEvent = timeline != null
+        ? eventToEdit.getDisplayEventWithoutEditEvent(timeline)
+        : eventToEdit;
+    final editsCaption =
+        displayEvent.isCaptionModeOrReply() ||
+        displayEvent.isVideoOrImage ||
+        displayEvent.messageType == MessageTypes.File;
+    sendController.text = editsCaption
+        ? displayEvent.plaintextCaption
+        : displayEvent.calcLocalizedBodyFallback(
+            MatrixLocals(L10n.of(context)!),
+            withSenderNamePrefix: false,
+            hideReply: true,
+          );
 
     _clearSelectEvent();
     _requestInputFocus();
