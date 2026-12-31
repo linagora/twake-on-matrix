@@ -2192,6 +2192,7 @@
   "expand": "Expand",
   "shrink": "Shrink",
   "more": "More",
+"moreReactions": "More reactions",
   "whoWouldYouLikeToAdd": "Who would you like to add?",
   "addAPhoto": "Add a photo",
   "maxImageSize": "Maximum file size: {max}MB",

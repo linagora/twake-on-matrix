@@ -417,4 +417,41 @@ void main() {
     expect(previewScrollOffset(tester), greaterThan(before));
     expect(previewClip(tester).borderRadius, BubbleRadius.all);
   });
+
+  group('the button opening the full emoji picker', () {
+    testWidgets('is named for screen readers and activates the picker', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpDialog(tester);
+
+      final more = find.bySemanticsLabel('More reactions');
+      expect(more, findsOneWidget);
+      expect(
+        tester.getSemantics(more),
+        isSemantics(
+          label: 'More reactions',
+          isButton: true,
+          hasTapAction: true,
+        ),
+      );
+
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+
+      expect(emojiPicker.value, isTrue);
+      expect(find.byKey(pickerKey), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('is at least 48 by 48', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpDialog(tester);
+
+      final size = tester.getSize(find.bySemanticsLabel('More reactions'));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+      semantics.dispose();
+    });
+  });
 }
