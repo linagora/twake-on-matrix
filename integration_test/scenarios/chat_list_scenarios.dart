@@ -67,6 +67,7 @@ class ChatListSearchScenario extends BaseTestScenario {
     // Full Matrix address -> the fixture group. On web the staged account is a
     // member of exactly one room; on the shared mobile account the receiver can
     // already belong to other rooms, so only presence is asserted there.
+    await robots.chatListRobot().openSearchScreen();
     await _search(searchByMatrixAddress);
     // Only presence is asserted, not the fixture title: the address-search
     // result row renders as a recent/contact item (avatar + highlighted display

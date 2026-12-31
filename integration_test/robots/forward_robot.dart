@@ -5,6 +5,7 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/forward/forward_recent_chat_list.dart';
 import 'package:twake_chat/pages/forward/forward_view.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,7 +107,7 @@ class ForwardRobot extends CoreRobot implements AbstractForwardRobot {
     // Search icon has tooltip L10n.search – tap it to reveal the TextField.
     final searchIcon = $(
       SearchableAppBar,
-    ).$(TwakeIconButton).containing(find.byTooltip(_l10n.search));
+    ).$(TwakeAppBarAction).containing(find.byTooltip(_l10n.search));
     if (searchIcon.exists) {
       // Use tester.tap to skip Patrol's internal waitUntilVisible overhead.
       await $.waitUntilVisible(searchIcon, timeout: const Duration(seconds: 5));
@@ -125,9 +126,7 @@ class ForwardRobot extends CoreRobot implements AbstractForwardRobot {
   /// Clears the search field to restore the full room list.
   @override
   Future<void> clearSearch() async {
-    final closeIcon = $(
-      SearchableAppBar,
-    ).$(TwakeIconButton).containing(find.byTooltip(_l10n.close));
+    final closeIcon = $(SearchableAppBar).$(find.byTooltip(_l10n.close));
     if (closeIcon.exists) {
       await closeIcon.tap();
       await $.pump(const Duration(milliseconds: 300));

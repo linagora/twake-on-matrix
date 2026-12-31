@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:twake_chat/widgets/matrix.dart';
 
 import '../base/base_test_scenario.dart';
+import '../base/throwaway_group.dart';
 
 /// Cross-platform scenario: an unsupported Matrix ID never creates a room.
 ///
@@ -12,7 +15,7 @@ import '../base/base_test_scenario.dart';
 ///   not persist a room.
 /// - Web offers no actionable tile, so no room can be created.
 ///
-/// In both cases the chat-list room count must be unchanged. The post-search
+/// In both cases the room count must be unchanged. The post-search
 /// reset also differs per state: mobile backs out of the search screen, web
 /// clears the inline search via a navigation round-trip.
 ///
@@ -26,8 +29,13 @@ class CreateDirectChatWithUnsupportedUserScenario extends BaseTestScenario {
   @override
   Future<void> runTestLogic() async {
     await robots.homeRobot().gotoChatListScreen();
-    final before = await robots.chatListRobot().getChatRoomCounts();
+    final client = Matrix.of(
+      $.tester.element(find.byType(Scaffold).first),
+    ).client;
+    await waitForSync(this, () => client.prevBatch != null, 'the first sync');
+    final before = client.rooms.length;
 
+    await robots.chatListRobot().openSearchScreen();
     await robots.searchRobot().enterSearchText(_unsupportedMxid);
     await _settleSearch();
 
@@ -40,17 +48,16 @@ class CreateDirectChatWithUnsupportedUserScenario extends BaseTestScenario {
       await robots.chatGroupDetailRobot().clickOnBackIcon();
       await robots.searchRobot().backToPreviousScreen();
     } else {
-      // No actionable result: clear the inline search so the full list is
-      // countable again. Tapping bottom-navigation icons is unsafe on mobile
-      // while the search field is focused (the keyboard covers them), so use
-      // the search field's own clear control instead.
+      // No actionable result: clear the inline search. Tapping
+      // bottom-navigation icons is unsafe on mobile while the search field is
+      // focused (the keyboard covers them), so use the search field's own
+      // clear control instead.
       await robots.searchRobot().deleteSearchPhrase();
     }
     await $.pump();
 
-    final after = await robots.chatListRobot().getChatRoomCounts();
     expect(
-      after,
+      client.rooms.length,
       lessThanOrEqualTo(before),
       reason: 'Messaging an unsupported user must not create a room',
     );

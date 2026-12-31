@@ -2,6 +2,7 @@ import '../base/base_test_scenario.dart';
 import '../base/mobile_group_fixture.dart';
 import '../help/soft_assertion_helper.dart';
 import '../robots/home_robot.dart';
+import '../robots/menu_robot.dart';
 import '../robots/message_context_menu_robot.dart';
 import 'chat_scenario.dart';
 
@@ -65,6 +66,8 @@ class MessageContextMenuSafeAreaScenario extends BaseTestScenario {
       'At least one menu item should be visible',
     );
 
+    await PullDownMenuRobot($).openMorePage();
+    await $.pumpAndSettle();
     await menuRobot.scrollDialogToBottom();
     await $.pumpAndSettle();
     s.softAssertEquals(
@@ -74,6 +77,7 @@ class MessageContextMenuSafeAreaScenario extends BaseTestScenario {
       'Select or Pin item should be visible after scrolling to bottom',
     );
 
+    await PullDownMenuRobot($).openMorePage();
     await menuRobot.scrollDialogToTop();
     await $.pumpAndSettle();
     s.softAssertEquals(

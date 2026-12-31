@@ -1,11 +1,11 @@
 import 'package:twake_chat/pages/new_group/new_group_chat_info_view.dart';
-import 'package:twake_chat/pages/new_group/widget/contact_item.dart';
-import 'package:twake_chat/widgets/twake_components/twake_fab.dart';
+import 'package:twake_chat/widgets/contacts/person_list_item.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import '../base/core_robot.dart';
 import 'twake_list_item_robot.dart';
@@ -30,7 +30,7 @@ class AddMemberRobot extends CoreRobot {
   }
 
   PatrolFinder getNextIcon() {
-    return $(TwakeFloatingActionButton).last;
+    return $(LinagoraButton).containing(find.text('Next'));
   }
 
   PatrolFinder getAgreeInviteMemberBtn() {
@@ -63,7 +63,7 @@ class AddMemberRobot extends CoreRobot {
     await typeSlowlyWithPatrol($, getSearchField(), searchKey);
     await waitForEitherVisible(
       $: $,
-      first: $(ContactItem),
+      first: $(PersonListItem),
       second: $("No Results"),
       timeout: const Duration(seconds: 10),
     );
@@ -77,14 +77,14 @@ class AddMemberRobot extends CoreRobot {
   Future<void> selectAllFilteredAccounts() async {
     final accounts = getListOfChatGroup();
     for (final account in accounts) {
-      await account.getCheckBox().tap();
+      await account.root.tap();
     }
   }
 
   List<TwakeListItemRobot> getListOfChatGroup() {
     final List<TwakeListItemRobot> groupList = [];
 
-    final matches = $(ContactItem).evaluate();
+    final matches = $(PersonListItem).evaluate();
     for (final element in matches) {
       final finder = $(element.widget.runtimeType);
       groupList.add(TwakeListItemRobot($, finder));

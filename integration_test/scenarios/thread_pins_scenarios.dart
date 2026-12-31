@@ -56,12 +56,14 @@ class _PinnedBar extends CoreRobot {
 
 Future<void> _pin(PatrolIntegrationTester $, ThreadText message) async {
   await ChatGroupDetailRobot($).openPullDownMenu(message.text);
+  await PullDownMenuRobot($).openMorePage();
   await PullDownMenuRobot($).getPinItem().tap();
   await $.pumpAndTrySettle();
 }
 
 Future<void> _unpin(PatrolIntegrationTester $, ThreadText message) async {
   await ChatGroupDetailRobot($).openPullDownMenu(message.text);
+  await PullDownMenuRobot($).openMorePage();
   await PullDownMenuRobot($).getUnpinItem().tap();
   await $.pumpAndTrySettle();
 }

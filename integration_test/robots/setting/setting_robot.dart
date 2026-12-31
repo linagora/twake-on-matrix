@@ -77,6 +77,10 @@ class SettingRobot extends HomeRobot implements AbstractSettingRobot {
 
   @override
   Future<void> openDevicesSetting() async {
+    await $.scrollUntilVisible(
+      finder: deviceSetting(),
+      view: $(SettingsKeys.listViewContent.key).$(Scrollable),
+    );
     await deviceSetting().tap();
     await $.waitUntilVisible($(DevicesSettings));
   }

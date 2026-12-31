@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_bar.dart';
+import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_folders/folders_screen.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_enum.dart';
 
@@ -50,7 +50,7 @@ class ManageFolderScenario extends BaseTestScenario {
       await robots.homeRobot().gotoChatListScreen();
       await $(name).scrollTo(
         view: find.descendant(
-          of: find.byType(RoomListFilterBar),
+          of: find.byType(RoomListFilterPills),
           matching: find.byType(Scrollable),
         ),
       );

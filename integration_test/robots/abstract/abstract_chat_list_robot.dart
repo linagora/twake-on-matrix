@@ -18,7 +18,6 @@ abstract class AbstractChatListRobot {
   Future<void> clickOnPinIcon();
   Future<void> clickOnUnPinIcon();
   int getUnreadMessage(String title);
-  Future<int> getChatRoomCounts();
 
   /// All chat rows currently rendered in the list.
   Future<List<TwakeListItemRobot>> getListOfChatGroup();

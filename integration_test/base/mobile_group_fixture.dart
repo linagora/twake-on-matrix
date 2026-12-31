@@ -6,6 +6,7 @@ import 'package:twake_chat/widgets/matrix.dart' as twake;
 
 import 'api_login_helper.dart';
 import 'base_test_scenario.dart';
+import 'throwaway_group.dart';
 
 const mobileGroupFixtureTitle = 'FTL Mobile Test Group';
 
@@ -88,6 +89,8 @@ Future<MobileGroupFixture> _prepareMobileRoomFixture(
   final context = scenario.$.tester.element(find.byType(Scaffold).first);
   final client = twake.Matrix.of(context).client;
   await client.roomsLoading;
+  // Before the first sync no room is known: a second fixture would be created.
+  await waitForSync(scenario, () => client.prevBatch != null, 'the first sync');
   final receiverMatrixId = _qualifiedMatrixId(receiver, client.userID);
 
   Room? room;

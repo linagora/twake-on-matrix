@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/pages/chat_list/chat_list_item.dart';
-import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_bar.dart';
+import 'package:twake_chat/pages/chat_list/room_list_filter/room_list_filter_pills.dart';
 import 'package:twake_chat/pages/chat/chat_view.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
@@ -80,7 +80,7 @@ class CreateSpaceScenario extends BaseTestScenario {
     const RoomsRoute().go($.tester.element(find.byType(Scaffold).first));
     await $('Spaces').scrollTo(
       view: find.descendant(
-        of: find.byType(RoomListFilterBar),
+        of: find.byType(RoomListFilterPills),
         matching: find.byType(Scrollable),
       ),
     );

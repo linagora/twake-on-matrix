@@ -7,6 +7,7 @@ import 'package:twake_chat/pages/chat_list/chat_list_item_title.dart';
 import 'package:twake_chat/pages/forward/recent_chat_list.dart';
 import 'package:twake_chat/pages/share/share_view.dart';
 import 'package:twake_chat/widgets/app_bars/searchable_app_bar.dart';
+import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 
 import '../base/core_robot.dart';
@@ -27,7 +28,7 @@ class ShareRobot extends CoreRobot {
   Future<void> searchChat(String query) async {
     final searchIcon = $(
       SearchableAppBar,
-    ).$(TwakeIconButton).containing(find.byTooltip(_l10n.search));
+    ).$(TwakeAppBarAction).containing(find.byTooltip(_l10n.search));
     await searchIcon.waitUntilVisible();
     await $.tester.tap(searchIcon.finder);
     await $.pump(const Duration(milliseconds: 300));

@@ -113,8 +113,6 @@ class ChatScenario extends CoreRobot {
     } else {
       expect((PullDownMenuRobot($).getEditItem()).exists, isFalse);
     }
-    expect((PullDownMenuRobot($).getSelectItem()).exists, isTrue);
-    expect((PullDownMenuRobot($).getPinItem()).exists, isTrue);
     expect((PullDownMenuRobot($).getDeleteItem()).exists, isTrue);
     expect((PullDownMenuRobot($).getHeartIcon()).exists, isTrue);
     expect((PullDownMenuRobot($).getLikeIcon()).exists, isTrue);
@@ -123,6 +121,9 @@ class ChatScenario extends CoreRobot {
     expect((PullDownMenuRobot($).getSadIcon()).exists, isTrue);
     expect((PullDownMenuRobot($).getSuppriseIcon()).exists, isTrue);
     expect((PullDownMenuRobot($).getExpandIcon()).exists, isTrue);
+    await PullDownMenuRobot($).openMorePage();
+    expect((PullDownMenuRobot($).getSelectItem()).exists, isTrue);
+    expect((PullDownMenuRobot($).getPinItem()).exists, isTrue);
     expect(($(MessageContent).containing(find.text(message))).exists, isTrue);
   }
 
@@ -200,6 +201,7 @@ class ChatScenario extends CoreRobot {
 
   Future<void> selectMessage(String message) async {
     await ChatGroupDetailRobot($).openPullDownMenu(message);
+    await PullDownMenuRobot($).openMorePage();
     await (PullDownMenuRobot($).getSelectItem()).tap();
   }
 
@@ -222,11 +224,13 @@ class ChatScenario extends CoreRobot {
 
   Future<void> pinMessage(String message) async {
     await ChatGroupDetailRobot($).openPullDownMenu(message);
+    await PullDownMenuRobot($).openMorePage();
     await (PullDownMenuRobot($).getPinItem()).tap();
   }
 
   Future<void> unpinMessage(String message) async {
     await ChatGroupDetailRobot($).openPullDownMenu(message);
+    await PullDownMenuRobot($).openMorePage();
     await (PullDownMenuRobot($).getUnpinItem()).tap();
   }
 
@@ -495,6 +499,7 @@ class ChatScenario extends CoreRobot {
   }
 
   Future<ChatGroupDetailRobot> openChatGroup(String title) async {
+    await ChatListRobot($).openSearchScreen();
     await enterSearchText(title);
     await (await ChatListRobot($).getListOfChatGroup())[0].root.tap();
     final chatGroupDetailRobot = ChatGroupDetailRobot($);

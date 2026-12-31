@@ -99,6 +99,7 @@ class MessageMenuRobot extends CoreRobot implements AbstractMessageMenuRobot {
   @override
   Future<void> openSelect(String message) async {
     await _openMenu(message);
+    await _menu.openMorePage();
     await _menu.getSelectItem().tap();
     await $.pump(const Duration(milliseconds: 300));
   }

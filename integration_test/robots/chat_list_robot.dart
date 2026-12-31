@@ -144,12 +144,6 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
   }
 
   @override
-  Future<int> getChatRoomCounts() async {
-    final listChat = await getListOfChatGroup();
-    return listChat.length;
-  }
-
-  @override
   Future<bool> isListScrollable() async {
     // No `root` filter: the chat list's scroll container differs by platform
     // (mobile `SingleChildScrollView`, web a different scrollable), so just
@@ -171,7 +165,8 @@ class ChatListRobot extends HomeRobot implements AbstractChatListRobot {
       await item.root.longPress();
       await $.pump(const Duration(milliseconds: 700));
     }
-    await $.waitUntilVisible(checkbox, timeout: const Duration(seconds: 15));
+    // The header pinned by selection mode may cover the row.
+    await $.waitUntilExists(checkbox, timeout: const Duration(seconds: 15));
   }
 
   Future<void> _waitForPinState(String title, {required bool pinned}) async {
