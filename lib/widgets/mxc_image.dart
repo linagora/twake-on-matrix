@@ -134,10 +134,13 @@ class _MxcImageState extends ConsumerState<MxcImage>
     final cacheKey = widget.cacheKey;
     if (cacheKey == null) return null;
     final cache = MxcImageCacheManager.instance;
-    final original = cache.getImage(cacheKey);
     final thumbnailKey = _thumbnailKey;
-    if (original != null || thumbnailKey == null) return original;
-    return cache.getImage(thumbnailKey);
+    // The thumbnail first: it must not give way to the original, heavier to
+    // decode, once another widget loads that one.
+    final thumbnail = thumbnailKey == null
+        ? null
+        : cache.getImage(thumbnailKey);
+    return thumbnail ?? cache.getImage(cacheKey);
   }
 
   String? get _thumbnailKey {

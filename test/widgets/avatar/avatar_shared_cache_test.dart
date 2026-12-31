@@ -100,6 +100,14 @@ void main() {
       await load(tester);
 
       expect(MxcImageCacheManager.instance.getImage('$_uri'), heavyJpeg);
+
+      // Back to the list: the avatar keeps its thumbnail.
+      await show(tester, Avatar(mxContent: _uri, name: 'Alice'));
+      final provider = tester.widget<Image>(find.byType(Image)).image;
+      expect(
+        ((provider as ResizeImage).imageProvider as MemoryImage).bytes,
+        _png,
+      );
     }, () => httpClient);
   });
 }
