@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:twake_chat/domain/app_state/recovery/self_verification_state.dart';
 import 'package:twake_chat/pages/bootstrap/bootstrap_providers.dart';
@@ -35,7 +36,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
 
   @override
   VerifyDeviceUiState build(Client client, {required bool wipe}) {
-    ref.onDispose(_cancelPendingRequest);
+    ref.onDispose(leaveRequest);
     // Keeps ref.watch confined to build (Riverpod 3 requirement) while still
     // reacting to BootstrapViewModel updates — _bootstrapState below reads
     // the current value with ref.read from callback contexts instead.
@@ -45,18 +46,13 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
     return _computeState();
   }
 
-  void _cancelPendingRequest() {
+  void leaveRequest() {
     _requestTimeout?.cancel();
     final request = _request;
     if (request == null) return;
     // Detach first so cancel() can't call back into a disposing notifier.
     request.onUpdate = null;
-    if (![
-      KeyVerificationState.error,
-      KeyVerificationState.done,
-    ].contains(request.state)) {
-      request.cancelEvenOffline(KeyVerificationCodeEnum.user);
-    }
+    unawaited(request.cancelWhenLeft());
   }
 
   void _refresh() => state = _computeState();
@@ -141,6 +137,7 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
     _request = request;
     request.onUpdate = () {
       request.refuseScanWithoutQrCode();
+      request.removeTrustOfFailedScan();
       _refresh();
     };
     _requestTimeout?.cancel();
@@ -163,6 +160,9 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
   void acceptSas() => _request?.acceptSas();
 
   Future<bool> startSas() async => await _request?.startSasInstead() ?? false;
+
+  Future<bool> verifyScannedCode(Uint8List code) async =>
+      await _request?.verifyScannedCode(code) ?? false;
 
   Future<bool> acceptQrScan() async => await _request?.confirmQrScan() ?? false;
 

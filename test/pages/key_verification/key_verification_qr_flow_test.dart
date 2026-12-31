@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -23,6 +24,8 @@ import 'package:twake_chat/pages/key_verification/key_verification_qr_view.dart'
 import 'package:twake_chat/presentation/enum/key_verification/key_verification_code_enum.dart';
 import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/key_verification_extension.dart';
+import 'package:twake_chat/widgets/qr_code_scanner/zxing_qr_code_scanner.provider.dart';
+import 'package:twake_chat/widgets/qr_code_scanner/qr_code_scanner.dart';
 import 'package:twake_chat/widgets/twake_components/twake_qr_code_view.dart';
 
 import '../../fake_client.dart';
@@ -41,7 +44,17 @@ const _allMethods = {
   KeyVerificationMethod.numbers,
   KeyVerificationMethod.emoji,
   KeyVerificationMethod.qrShow,
+  KeyVerificationMethod.qrScan,
 };
+
+const _scanLabel = "Scan the other device's code";
+const _scannedTitle = 'Code scanned successfully';
+
+const _displayerMethods = [
+  EventTypes.Sas,
+  EventTypes.QRShow,
+  EventTypes.Reciprocate,
+];
 
 const _scannerMethods = [
   EventTypes.Sas,
@@ -81,6 +94,55 @@ class _RecordingRequest extends KeyVerification {
     await afterSending?.call();
     if (failsAfterSending) throw Exception('signature not uploaded');
   }
+}
+
+class _FakeScanner implements QrCodeScanner {
+  ValueChanged<Uint8List>? onCode;
+  ValueChanged<QrCameraFailure>? onFailure;
+  bool isCameraOn = false;
+
+  @override
+  Widget buildCamera({
+    required ValueChanged<Uint8List> onCode,
+    required ValueChanged<QrCameraFailure> onFailure,
+  }) {
+    this.onCode = onCode;
+    this.onFailure = onFailure;
+    return _FakeCamera(scanner: this);
+  }
+}
+
+class _FakeCamera extends StatefulWidget {
+  final _FakeScanner scanner;
+
+  const _FakeCamera({required this.scanner});
+
+  @override
+  State<_FakeCamera> createState() => _FakeCameraState();
+}
+
+class _FakeCameraState extends State<_FakeCamera> {
+  @override
+  void initState() {
+    super.initState();
+    widget.scanner.isCameraOn = true;
+  }
+
+  @override
+  void dispose() {
+    widget.scanner.isCameraOn = false;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
+class _ScannedRequest extends _RecordingRequest {
+  _ScannedRequest({required super.encryption, required super.userId});
+
+  @override
+  KeyVerificationState get state => KeyVerificationState.showQRSuccess;
 }
 
 class _NumbersRequest extends _RecordingRequest {
@@ -142,11 +204,20 @@ enum _EntryPoint { deviceList, recovery }
 void main() {
   late Client client;
   final network = _SwitchableNetwork();
+  late _FakeScanner scanner;
+  late DeviceKeys listedSession;
 
   void makeSessionUnverified() {
-    final session =
-        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
-    session.signatures = {};
+    final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+    final session = devices[client.deviceID]!;
+    devices[client.deviceID!] = DeviceKeys.fromJson({
+      ...session.toJson(),
+      'keys': {
+        ...session.keys,
+        'ed25519:${client.deviceID}': client.fingerprintKey,
+      },
+      'signatures': <String, dynamic>{},
+    }, client)..setDirectVerified(session.directVerified);
   }
 
   setUpAll(() async {
@@ -176,6 +247,8 @@ void main() {
       newDeviceID: 'GHTYAJCE',
     );
     await client.updateUserDeviceKeys(additionalUsers: {_otherPerson});
+    listedSession =
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
     makeSessionUnverified();
   });
 
@@ -185,7 +258,44 @@ void main() {
       ..isOffline = false
       ..answering = null
       ..sentRoomEvents.clear();
+    scanner = _FakeScanner();
   });
+
+  Uint8List keyBytes(SignableKey key) =>
+      base64.decode(base64.normalize(key.ed25519Key!));
+
+  Uint8List codeWith({
+    required int mode,
+    required List<int> firstKey,
+    required List<int> secondKey,
+    String transactionId = _transactionId,
+  }) {
+    final transaction = utf8.encode(transactionId);
+    return Uint8List.fromList([
+      ...ascii.encode(KeyVerification.prefix),
+      KeyVerification.version,
+      mode,
+      0,
+      transaction.length,
+      ...transaction,
+      ...firstKey,
+      ...secondKey,
+      ...List.filled(11, 0xFF),
+    ]);
+  }
+
+  Uint8List codeOfTrustedPeer({
+    String transactionId = _transactionId,
+    int mode = 1,
+  }) {
+    final ownKeys = client.userDeviceKeys[client.userID]!;
+    return codeWith(
+      mode: mode,
+      firstKey: keyBytes(ownKeys.masterKey!),
+      secondKey: keyBytes(ownKeys.deviceKeys[client.deviceID]!),
+      transactionId: transactionId,
+    );
+  }
 
   _RecordingRequest newRequest({
     String? userId,
@@ -251,6 +361,7 @@ void main() {
         container: ProviderContainer.test(
           retry: (_, _) => null,
           overrides: [
+            qrCodeScannerProvider.overrideWithValue(scanner),
             bootstrapViewModelProvider(
               client,
               wipe: false,
@@ -321,6 +432,30 @@ void main() {
   Future<void> tapAndSettle(WidgetTester tester, String label) async {
     await tester.tap(find.text(label));
     await settleRealIo(tester);
+  }
+
+  Future<_RecordingRequest> openCamera(
+    WidgetTester tester,
+    _EntryPoint entryPoint,
+  ) async {
+    final request = newRequest();
+    await pumpEntryPoint(tester, entryPoint, request);
+    await receiveReady(tester, request, _displayerMethods);
+    await tester.tap(find.text(_scanLabel));
+    await tester.pump();
+    expect(scanner.isCameraOn, isTrue);
+    return request;
+  }
+
+  Future<void> scan(WidgetTester tester, List<int> code) async {
+    scanner.onCode!(Uint8List.fromList(code));
+    await settleRealIo(tester);
+  }
+
+  Future<void> trustOwnIdentity(WidgetTester tester) async {
+    final ownMasterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+    await tester.runAsync(() => ownMasterKey.setVerified(true, false));
+    addTearDown(() => ownMasterKey.setVerified(false, false));
   }
 
   Future<void> closeFlowAndStopTimeout(WidgetTester tester) async {
@@ -664,6 +799,366 @@ void main() {
 
         expect(request.canceledCode, 'm.user');
       });
+
+      flowTest('offers both directions to a peer that shows and scans', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+
+        await receiveReady(tester, request, [
+          ..._displayerMethods,
+          EventTypes.QRScan,
+        ]);
+
+        expect(find.byType(TwakeQrCodeView), findsOneWidget);
+        expect(find.text(_scanLabel), findsOneWidget);
+        expect(find.text('Compare emojis instead'), findsOneWidget);
+        expect(scanner.isCameraOn, isFalse);
+      });
+
+      flowTest('offers no scan to a peer that cannot show a code', (
+        tester,
+      ) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+
+        await receiveReady(tester, request);
+
+        expect(find.byType(TwakeQrCodeView), findsOneWidget);
+        expect(find.text(_scanLabel), findsNothing);
+      });
+
+      flowTest('shows no code to a peer that cannot scan it', (tester) async {
+        final request = newRequest();
+        await pumpEntryPoint(tester, entryPoint, request);
+
+        await receiveReady(tester, request, _displayerMethods);
+
+        expect(find.byType(TwakeQrCodeView), findsNothing);
+        expect(find.text(_scanLabel), findsOneWidget);
+        expect(find.text('Compare emojis instead'), findsOneWidget);
+      });
+
+      flowTest('a valid scan waits for the other device before success', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(scanner.isCameraOn, isFalse);
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(find.text('Device verified'), findsNothing);
+
+        await receive(tester, request, EventTypes.KeyVerificationDone, {});
+
+        expect(request.state, KeyVerificationState.done);
+        expect(find.text(_scannedTitle), findsNothing);
+        expect(find.text('Device verified'), findsOneWidget);
+
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('a No on the other device ends a scanned flow', (tester) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        await scan(tester, codeOfTrustedPeer());
+
+        await receive(tester, request, EventTypes.KeyVerificationCancel, {
+          'code': 'm.user',
+          'reason': 'refused',
+        });
+
+        expect(find.text('Verification failed'), findsOneWidget);
+        expect(find.text('Device verified'), findsNothing);
+        expect(masterKey.directVerified, isFalse);
+
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('an unrelated code keeps the request and the camera', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+
+        await scan(tester, utf8.encode('https://example.com/#/login'));
+
+        expect(find.textContaining("isn't a verification code"), findsOne);
+        expect(scanner.isCameraOn, isTrue);
+        expect(request.state, KeyVerificationState.askChoice);
+        expect(request.sentTypes, isEmpty);
+      });
+
+      for (final (name, code) in [
+        ('another request', () => codeOfTrustedPeer(transactionId: 'other')),
+        ('an unknown mode', () => codeOfTrustedPeer(mode: 9)),
+        ('a truncated', () => codeOfTrustedPeer().sublist(0, 20)),
+      ]) {
+        flowTest('the code of $name fails the request', (tester) async {
+          final request = await openCamera(tester, entryPoint);
+
+          await scan(tester, code());
+
+          expect(request.canceledCode, 'm.invalid_key');
+          expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+          expect(scanner.isCameraOn, isFalse);
+          expect(find.text('Verification failed'), findsOneWidget);
+          expect(find.text(_scannedTitle), findsNothing);
+        });
+      }
+
+      for (final (failure, message) in [
+        (QrCameraFailure.permissionDenied, 'Camera access is off'),
+        (QrCameraFailure.unavailable, "The camera isn't available"),
+      ]) {
+        flowTest('keeps the other options with a ${failure.name} camera', (
+          tester,
+        ) async {
+          final request = await openCamera(tester, entryPoint);
+
+          scanner.onFailure!(failure);
+          await tester.pump();
+
+          expect(find.textContaining(message), findsOneWidget);
+          expect(scanner.isCameraOn, isFalse);
+          expect(request.state, KeyVerificationState.askChoice);
+
+          await tapAndSettle(tester, 'Compare emojis instead');
+          expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        });
+      }
+
+      for (final (name, goBack) in <(String, WidgetTesterCallback)>[
+        ('Back', (tester) => tester.tap(find.text('Back'))),
+        ('the system back', (tester) => tester.binding.handlePopRoute()),
+      ]) {
+        flowTest('$name stops the camera and keeps the request', (
+          tester,
+        ) async {
+          final request = await openCamera(tester, entryPoint);
+
+          await goBack(tester);
+          await tester.pump();
+
+          expect(scanner.isCameraOn, isFalse);
+          expect(find.text(_scanLabel), findsOneWidget);
+          expect(request.state, KeyVerificationState.askChoice);
+          expect(request.sentTypes, isEmpty);
+        });
+      }
+
+      flowTest('a damaged code ends the flow offline', (tester) async {
+        final request = await openCamera(tester, entryPoint);
+        request.isOffline = true;
+
+        await scan(tester, codeOfTrustedPeer(mode: 9));
+
+        expect(request.canceledCode, 'm.invalid_key');
+        expect(scanner.isCameraOn, isFalse);
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      flowTest('a scan offline says so and can be tried again', (tester) async {
+        final request = await openCamera(tester, entryPoint);
+        network.isOffline = true;
+
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+        expect(scanner.isCameraOn, isFalse);
+        expect(request.sentTypes, isEmpty);
+        expect(request.state, KeyVerificationState.askChoice);
+
+        network.isOffline = false;
+        await tester.tap(find.text(_scanLabel));
+        await tester.pump();
+        expect(find.textContaining('Check your connection'), findsNothing);
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('a scan that cannot be sent leaves no key verified', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        request.isOffline = true;
+
+        await scan(tester, codeOfTrustedPeer());
+
+        expect(masterKey.directVerified, isFalse);
+        expect(find.text('Verification failed'), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('the system back waits for the check of a scanned code', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+
+        expect(find.text('Compare emojis instead'), findsNothing);
+        expect(request.sentTypes, isEmpty);
+
+        answering.complete();
+        await settleRealIo(tester);
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('an unanswered check never closes a newer camera', (
+        tester,
+      ) async {
+        await openCamera(tester, entryPoint);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.tap(find.text(_scanLabel), warnIfMissed: false);
+        await tester.pump();
+        final hasNewCamera = scanner.isCameraOn;
+
+        await tester.pump(KeyVerificationExtension.serverAnswerLimit);
+        await tester.pump();
+
+        expect(scanner.isCameraOn, hasNewCamera);
+        expect(find.textContaining('Check your connection'), findsOneWidget);
+        answering.complete();
+        await settleRealIo(tester);
+      });
+
+      flowTest('a last step that cannot be sent leaves no key verified', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        await scan(tester, codeOfTrustedPeer());
+        expect(masterKey.directVerified, isTrue);
+        request.afterSending = () async {
+          request.afterSending = null;
+          throw Exception('offline');
+        };
+
+        await receive(tester, request, EventTypes.KeyVerificationDone, {});
+        await settleRealIo(tester);
+
+        expect(find.text('Verification failed'), findsOneWidget);
+        expect(masterKey.directVerified, isFalse);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      testWidgets('closing after a last step sent offline leaves no trust', (
+        tester,
+      ) async {
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!;
+        await tester.runAsync(() => masterKey.setVerified(false, false));
+        final request = await openCamera(tester, entryPoint);
+        await scan(tester, codeOfTrustedPeer());
+        request.isOffline = true;
+        await receive(tester, request, EventTypes.KeyVerificationDone, {});
+        expect(tester.takeException(), isNotNull);
+
+        await closeFlowAndStopTimeout(tester);
+
+        expect(request.state, KeyVerificationState.error);
+        expect(masterKey.directVerified, isFalse);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
+
+      flowTest('a remote cancel while scanning stops the camera', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+
+        await receive(tester, request, EventTypes.KeyVerificationCancel, {
+          'code': 'm.user',
+          'reason': 'closed',
+        });
+
+        expect(scanner.isCameraOn, isFalse);
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      flowTest('an unfinished scan times out', (tester) async {
+        final request = await openCamera(tester, entryPoint);
+
+        await tester.pump(KeyVerificationExtension.requestLifetime);
+        await settleRealIo(tester);
+
+        expect(request.canceledCode, 'm.timeout');
+        expect(scanner.isCameraOn, isFalse);
+        expect(find.text('Verification failed'), findsOneWidget);
+      });
+
+      testWidgets('closing while scanning cancels and stops the camera', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+
+        await tester.tapAt(const Offset(200, 20));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        await settleRealIo(tester);
+
+        expect(request.canceledCode, 'm.user');
+        expect(scanner.isCameraOn, isFalse);
+      });
+
+      testWidgets('closing during the check of a code sends no scan', (
+        tester,
+      ) async {
+        final request = await openCamera(tester, entryPoint);
+        final masterKey = client.userDeviceKeys[client.userID]!.masterKey!
+          ..setDirectVerified(false);
+        final answering = network.answering = Completer();
+        scanner.onCode!(codeOfTrustedPeer());
+        await tester.pump();
+
+        await tester.tapAt(const Offset(200, 20));
+        await tester.pump();
+        answering.complete();
+        await settleRealIo(tester);
+
+        expect(find.text('Verification failed'), findsNothing);
+        await tester.pump(const Duration(seconds: 1));
+        await settleRealIo(tester);
+        expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+        expect(request.canceledCode, 'm.user');
+        expect(masterKey.directVerified, isFalse);
+        await tester.pump(_firstSecretRetry);
+        await settleRealIo(tester);
+        await tester.pump(_secondSecretRetry);
+      });
     });
   }
 
@@ -844,9 +1339,7 @@ void main() {
   flowTest('speaks of the other person when verifying someone else', (
     tester,
   ) async {
-    final ownMasterKey = client.userDeviceKeys[client.userID]!.masterKey!;
-    await tester.runAsync(() => ownMasterKey.setVerified(true, false));
-    addTearDown(() => ownMasterKey.setVerified(false, false));
+    await trustOwnIdentity(tester);
     final request = newRequest(
       userId: _otherPerson,
       deviceId: _otherPersonDevice,
@@ -954,6 +1447,255 @@ void main() {
     });
   });
 
+  group('A scanned code is validated', () {
+    SignableKey ownMasterKey() =>
+        client.userDeviceKeys[client.userID]!.masterKey!;
+    SignableKey ownSessionKey() =>
+        client.userDeviceKeys[client.userID]!.deviceKeys[client.deviceID]!;
+    SignableKey peerDeviceKey() =>
+        client.userDeviceKeys[client.userID]!.deviceKeys[_peerDevice]!;
+    SignableKey otherMasterKey() =>
+        client.userDeviceKeys[_otherPerson]!.masterKey!;
+
+    Future<_RecordingRequest> scanWith(
+      WidgetTester tester,
+      Uint8List code, {
+      required bool isSelfVerification,
+      required bool trustsOwnIdentity,
+    }) async {
+      final comparedKeys = [ownMasterKey(), peerDeviceKey(), otherMasterKey()];
+      for (final key in comparedKeys) {
+        key.setDirectVerified(false);
+        addTearDown(() => key.setDirectVerified(false));
+      }
+      ownMasterKey().setDirectVerified(trustsOwnIdentity);
+      final request = isSelfVerification
+          ? newRequest()
+          : newRequest(userId: _otherPerson, deviceId: _otherPersonDevice);
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request, _displayerMethods);
+      await tester.tap(find.text(_scanLabel));
+      await tester.pump();
+      await scan(tester, code);
+      return request;
+    }
+
+    Future<void> stopSecretRetries(WidgetTester tester) async {
+      await tester.pump(_firstSecretRetry);
+      await settleRealIo(tester);
+      await tester.pump(_secondSecretRetry);
+    }
+
+    for (final (mode, isSelf, trustsOwn, keys, verifiedKey)
+        in <
+          (
+            int,
+            bool,
+            bool,
+            (SignableKey, SignableKey) Function(),
+            SignableKey Function(),
+          )
+        >[
+          (
+            0x00,
+            false,
+            true,
+            () => (otherMasterKey(), ownMasterKey()),
+            otherMasterKey,
+          ),
+          (
+            0x01,
+            true,
+            false,
+            () => (ownMasterKey(), ownSessionKey()),
+            ownMasterKey,
+          ),
+          (
+            0x02,
+            true,
+            true,
+            () => (peerDeviceKey(), ownMasterKey()),
+            peerDeviceKey,
+          ),
+        ]) {
+      flowTest('mode $mode accepts the expected code', (tester) async {
+        final (first, second) = keys();
+        final request = await scanWith(
+          tester,
+          codeWith(
+            mode: mode,
+            firstKey: keyBytes(first),
+            secondKey: keyBytes(second),
+          ),
+          isSelfVerification: isSelf,
+          trustsOwnIdentity: trustsOwn,
+        );
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationStart]);
+        expect(verifiedKey().directVerified, isTrue);
+        expect(find.text(_scannedTitle), findsOneWidget);
+        await stopSecretRetries(tester);
+      });
+
+      for (final altered in ['first', 'second']) {
+        flowTest('mode $mode refuses an altered $altered key', (tester) async {
+          final (first, second) = keys();
+          final unexpected = List.filled(32, 0x42);
+          final request = await scanWith(
+            tester,
+            codeWith(
+              mode: mode,
+              firstKey: altered == 'first' ? unexpected : keyBytes(first),
+              secondKey: altered == 'second' ? unexpected : keyBytes(second),
+            ),
+            isSelfVerification: isSelf,
+            trustsOwnIdentity: trustsOwn,
+          );
+
+          expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+          expect(request.canceledCode, 'm.invalid_key');
+          expect(verifiedKey().directVerified, isFalse);
+          expect(find.text('Verification failed'), findsOneWidget);
+          await stopSecretRetries(tester);
+        });
+      }
+
+      flowTest('mode $mode refuses the other kind of request', (tester) async {
+        final (first, second) = keys();
+        final request = await scanWith(
+          tester,
+          codeWith(
+            mode: mode,
+            firstKey: keyBytes(mode == 0x00 ? ownMasterKey() : first),
+            secondKey: keyBytes(second),
+          ),
+          isSelfVerification: !isSelf,
+          trustsOwnIdentity: true,
+        );
+
+        expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+        expect(request.canceledCode, 'm.invalid_key');
+        await stopSecretRetries(tester);
+      });
+    }
+
+    flowTest('against the key of this session', (tester) async {
+      final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+      final session = devices[client.deviceID]!;
+      addTearDown(() => devices[client.deviceID!] = session);
+      final listedKey = devices[client.deviceID!] = DeviceKeys.fromJson({
+        ...session.toJson(),
+        'keys': {
+          ...session.keys,
+          'ed25519:${client.deviceID}': peerDeviceKey().ed25519Key,
+        },
+      }, client);
+
+      final request = await scanWith(
+        tester,
+        codeWith(
+          mode: 0x01,
+          firstKey: keyBytes(ownMasterKey()),
+          secondKey: keyBytes(listedKey),
+        ),
+        isSelfVerification: true,
+        trustsOwnIdentity: false,
+      );
+
+      expect(request.sentTypes, [EventTypes.KeyVerificationCancel]);
+      expect(ownMasterKey().directVerified, isFalse);
+      await stopSecretRetries(tester);
+    });
+  });
+
+  group('On a session that is already verified', () {
+    const secrets = [
+      EventTypes.CrossSigningSelfSigning,
+      EventTypes.CrossSigningUserSigning,
+    ];
+
+    Future<void> openChoice(WidgetTester tester) async {
+      await trustOwnIdentity(tester);
+      final devices = client.userDeviceKeys[client.userID]!.deviceKeys;
+      final unverified = devices[client.deviceID]!;
+      devices[client.deviceID!] = listedSession;
+      addTearDown(() => devices[client.deviceID!] = unverified);
+      expect(client.isUnknownSession, isFalse);
+      expect(client.encryption!.crossSigning.enabled, isTrue);
+      final request = newRequest();
+      await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+      await receiveReady(tester, request, _displayerMethods);
+      await settleRealIo(tester);
+    }
+
+    flowTest('offers no scan without the signing secrets', (tester) async {
+      await openChoice(tester);
+
+      expect(find.text(_scanLabel), findsNothing);
+      expect(find.text('Compare emojis instead'), findsOneWidget);
+    });
+
+    flowTest('offers the scan with the signing secrets', (tester) async {
+      await tester.runAsync(() async {
+        for (final type in secrets) {
+          final encrypted =
+              client.accountData[type]!.content['encrypted']! as Map;
+          final keyId = client.encryption!.ssss.keyIdsFromType(type)!.first;
+          await client.database.storeSSSSCache(
+            type,
+            keyId,
+            encrypted[keyId]['ciphertext'] as String,
+            'secret',
+          );
+        }
+      });
+      addTearDown(client.encryption!.ssss.clearCache);
+      await openChoice(tester);
+
+      expect(find.text(_scanLabel), findsOneWidget);
+    });
+  });
+
+  flowTest('scans the code of another person', (tester) async {
+    await trustOwnIdentity(tester);
+    final request = newRequest(
+      userId: _otherPerson,
+      deviceId: _otherPersonDevice,
+    );
+    await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+    await receiveReady(tester, request, _displayerMethods);
+
+    const instruction =
+        "Point the camera at the code on the other person's device.";
+    expect(find.text(instruction), findsOneWidget);
+
+    await tester.tap(find.text(_scanLabel));
+    await tester.pump();
+    expect(find.text(instruction), findsOneWidget);
+
+    await scan(tester, utf8.encode('https://example.com'));
+    expect(
+      find.textContaining("shown on the other person's device"),
+      findsOneWidget,
+    );
+    expect(find.textContaining('our other device'), findsNothing);
+  });
+
+  flowTest('asks the other person to confirm the scan', (tester) async {
+    final request = _ScannedRequest(
+      encryption: client.encryption!,
+      userId: _otherPerson,
+    );
+    await pumpEntryPoint(tester, _EntryPoint.deviceList, request);
+
+    expect(find.text(_scannedTitle), findsOneWidget);
+    expect(
+      find.text('Ask the other person to confirm on their device.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('our other device'), findsNothing);
+  });
+
   testWidgets('keeps the comparison when no code can be made', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -966,6 +1708,7 @@ void main() {
             isSelfVerification: true,
             comparesEmojis: true,
             onCompareSas: () async => true,
+            onScan: null,
           ),
         ),
       ),
