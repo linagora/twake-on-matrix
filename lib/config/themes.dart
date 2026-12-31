@@ -83,6 +83,16 @@ abstract class TwakeThemes {
   static Color _mix(Color token, double percent, Color paper) =>
       Color.alphaBlend(token.withValues(alpha: percent / 100), paper);
 
+  static Widget filledFields(BuildContext context, Widget child) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(filled: true),
+      ),
+      child: child,
+    );
+  }
+
   static ColorScheme _colorScheme(Brightness brightness, TwakeUiColors tw) {
     final isLight = brightness == Brightness.light;
     final other = isLight ? TwakeUiColors.dark : TwakeUiColors.light;
@@ -171,21 +181,8 @@ abstract class TwakeThemes {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
-        filled: true,
         fillColor: scheme.surface,
         border: UnderlineInputBorder(
-          borderSide: BorderSide.none,
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        ),
-        enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide.none,
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        ),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide.none,
-          borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
-        ),
-        errorBorder: UnderlineInputBorder(
           borderSide: BorderSide.none,
           borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
         ),

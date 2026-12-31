@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/threaded_read_receipt_extension.dart';
 import 'dart:async';
 import 'dart:io';
@@ -308,6 +309,7 @@ class StoryPageController extends ConsumerState<StoryPage> {
     final event = currentEvent;
     if (event == null) return;
     final reason = await showTextInputDialog(
+      builder: TwakeThemes.filledFields,
       useRootNavigator: false,
       context: context,
       title: L10n.of(context)!.whyDoYouWantToReportThis,

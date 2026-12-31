@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/utils/secure_storage.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -102,6 +103,7 @@ class SettingsSecurityController extends ConsumerState<SettingsSecurity> {
   void changePasswordAccountAction() async {
     final l10n = L10n.of(context)!;
     final input = await showTextInputDialog(
+      builder: TwakeThemes.filledFields,
       useRootNavigator: false,
       context: context,
       title: l10n.changePassword,
@@ -141,6 +143,7 @@ class SettingsSecurityController extends ConsumerState<SettingsSecurity> {
     }
     if (!mounted) return;
     final newLock = await showTextInputDialog(
+      builder: TwakeThemes.filledFields,
       useRootNavigator: false,
       context: context,
       title: l10n.pleaseChooseAPasscode,
