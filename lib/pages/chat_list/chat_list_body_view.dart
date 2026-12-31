@@ -83,7 +83,7 @@ class ChatListBodyView extends StatelessWidget {
     );
   }
 
-  Widget _roomsList(BuildContext context) {
+  Widget _roomsList(BuildContext context, GlobalKey headerKey) {
     return StreamBuilder(
       key: ValueKey(controller.activeClient.userID.toString()),
       stream: controller.activeClient.onSync.stream
@@ -171,7 +171,7 @@ class ChatListBodyView extends StatelessWidget {
                     flexibleSpace: FlexibleSpaceBar.createSettings(
                       currentExtent: 0,
                       isScrolledUnder: false,
-                      child: header!,
+                      child: KeyedSubtree(key: headerKey, child: header!),
                     ),
                   ),
                 ),
@@ -209,7 +209,7 @@ class ChatListBodyView extends StatelessWidget {
 class _RoomsLoaded extends StatefulWidget {
   final Client client;
   final Widget skeleton;
-  final Widget Function(BuildContext) builder;
+  final Widget Function(BuildContext context, GlobalKey headerKey) builder;
 
   const _RoomsLoaded({
     super.key,
@@ -223,6 +223,10 @@ class _RoomsLoaded extends StatefulWidget {
 }
 
 class _RoomsLoadedState extends State<_RoomsLoaded> {
+  // Keeps the header State when select mode swaps the sliver that wraps it.
+  // Only there: moved while a page covers it, it breaks the semantics tree.
+  final _headerKey = GlobalKey();
+
   late final Future<bool> _loaded =
       Future.wait([
         widget.client.roomsLoading ?? Future<void>.value(),
@@ -241,8 +245,9 @@ class _RoomsLoadedState extends State<_RoomsLoaded> {
     // A list mounted again once all is read: no skeleton for a frame.
     initialData:
         widget.client.rooms.isNotEmpty && widget.client.accountData.isNotEmpty,
-    builder: (context, loaded) =>
-        loaded.data == true ? widget.builder(context) : widget.skeleton,
+    builder: (context, loaded) => loaded.data == true
+        ? widget.builder(context, _headerKey)
+        : widget.skeleton,
   );
 }
 

@@ -46,8 +46,6 @@ class ChatListView extends StatefulWidget {
 
 class _ChatListViewState extends State<ChatListView> {
   final responsiveUtils = getIt.get<ResponsiveUtils>();
-  // Keeps the header State when select mode swaps the sliver that wraps it.
-  final _headerKey = GlobalKey();
 
   /// Collapsing style: whether the search field has scrolled away.
   final _scrolled = ValueNotifier(false);
@@ -90,7 +88,6 @@ class _ChatListViewState extends State<ChatListView> {
             searchOpen != null &&
             widget.searchStyle == ChatListSearchStyle.collapsing;
         final header = ChatListHeader(
-          key: _headerKey,
           onOpenSearchPageInMultipleColumns:
               widget.onOpenSearchPageInMultipleColumns,
           controller: widget.controller,
@@ -178,7 +175,6 @@ class _ChatListViewState extends State<ChatListView> {
               children: [
                 // The app bar alone: the search screen has no folders.
                 ChatListHeader(
-                  key: _headerKey,
                   controller: widget.controller,
                   showFilters: false,
                 ),
