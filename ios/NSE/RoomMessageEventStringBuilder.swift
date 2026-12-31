@@ -34,11 +34,11 @@ struct RoomMessageEventStringBuilder {
         case .audio:
             message = L10n.commonAudio
         case .image(content: let content):
-            message = captionOr(L10n.commonImage, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
+            message = captionOr(L10n.commonImage, filename: content.filename, caption: content.caption, isReply: isReply)
         case .video(content: let content):
-            message = captionOr(L10n.commonVideo, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
+            message = captionOr(L10n.commonVideo, filename: content.filename, caption: content.caption, isReply: isReply)
         case .file(content: let content):
-            message = captionOr(L10n.commonFile, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
+            message = captionOr(L10n.commonFile, filename: content.filename, caption: content.caption, isReply: isReply)
         case .location:
             message = L10n.commonSharedLocation
         case .notice(content: let content):
@@ -80,13 +80,11 @@ struct RoomMessageEventStringBuilder {
         formattedBody.flatMap { attributedStringBuilder.fromHTML($0.body) }
     }
 
-    /// A caption says more than the kind of media, which stays when there is none.
+    /// A caption says more than the kind of media, which stays when there is none. It shows as
+    /// written, as it does when the extension reads the event from the homeserver.
     /// The SDK finds a caption whenever `body` differs from `filename`, so the empty body
     /// that Twake Chat sends for a file without a caption comes here as an empty caption.
-    private func captionOr(_ kind: String, filename: String, caption: String?, formattedCaption: FormattedBody?, isReply: Bool) -> String {
-        guard let text = NotificationText.caption(fromSDK: caption, filename: filename, isReply: isReply) else { return kind }
-        // The formatted caption of a reply holds the quote too: the plain one stands in for it.
-        guard !isReply, let attributedCaption = attributedMessageFrom(formattedBody: formattedCaption) else { return text }
-        return String(attributedCaption.characters)
+    private func captionOr(_ kind: String, filename: String, caption: String?, isReply: Bool) -> String {
+        NotificationText.caption(fromSDK: caption, filename: filename, isReply: isReply) ?? kind
     }
 }
