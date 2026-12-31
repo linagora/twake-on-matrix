@@ -4,7 +4,8 @@ import 'dart:io' show SocketException;
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/data/drive/datasources_impl/twake_sso_source.provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show MethodChannel, PlatformException;
+import 'package:flutter/services.dart'
+    show MethodCall, MethodChannel, PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -77,6 +78,18 @@ class _FakeMatrixState extends Fake implements MatrixState {
   @override
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       '_FakeMatrixState';
+}
+
+void _mockWebAuth(Future<Object?> Function(MethodCall call) handler) {
+  const channel = MethodChannel('flutter_web_auth_2');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  ConnectPageMixin.debugUsesLoopbackRedirect = false;
+  messenger.setMockMethodCallHandler(channel, handler);
+  addTearDown(() {
+    ConnectPageMixin.debugUsesLoopbackRedirect = null;
+    messenger.setMockMethodCallHandler(channel, null);
+  });
 }
 
 class _Host with ConnectPageMixin {}
@@ -558,13 +571,7 @@ void main() {
       final source = _FakeTwakeSso(() async => tokens());
       final context = await pumpLogin(tester, source: source, providers: 2);
       client.homeserver = Uri.parse('https://matrix.example.com');
-      const channel = MethodChannel('flutter_web_auth_2');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async => 'twake://done');
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
-      );
+      _mockWebAuth((call) async => 'twake://done');
 
       final result = await host.ssoLoginActionMobile(context: context, id: 's');
 
@@ -577,13 +584,7 @@ void main() {
       final source = _FakeTwakeSso(() async => tokens());
       final context = await pumpLogin(tester, source: source, jwtFlow: false);
       client.homeserver = Uri.parse('https://matrix.example.com');
-      const channel = MethodChannel('flutter_web_auth_2');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async => 'twake://done');
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
-      );
+      _mockWebAuth((call) async => 'twake://done');
 
       final result = await host.ssoLoginActionMobile(context: context, id: 's');
 
@@ -613,13 +614,7 @@ void main() {
       ),
     );
     client.homeserver = Uri.parse('https://matrix.example.com');
-    const channel = MethodChannel('flutter_web_auth_2');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async => 'twake://done');
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
+    _mockWebAuth((call) async => 'twake://done');
 
     final result = await host.ssoLoginActionMobile(
       context: tester.element(find.byType(Scaffold)),
@@ -667,16 +662,7 @@ void main() {
       ),
     );
     client.homeserver = Uri.parse('https://matrix.example.com');
-    const channel = MethodChannel('flutter_web_auth_2');
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(
-          channel,
-          (call) async => 'twake://done?loginToken=abc',
-        );
-    addTearDown(
-      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null),
-    );
+    _mockWebAuth((call) async => 'twake://done?loginToken=abc');
 
     final result = host.ssoLoginActionMobile(
       context: tester.element(find.byType(Scaffold)),
@@ -722,13 +708,7 @@ void main() {
         ),
       );
       client.homeserver = Uri.parse('https://matrix.example.com');
-      const channel = MethodChannel('flutter_web_auth_2');
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, (call) async => throw error);
-      addTearDown(
-        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(channel, null),
-      );
+      _mockWebAuth((call) async => throw error);
       final context = tester.element(find.byType(Scaffold));
       final result = await host.ssoLoginActionMobile(
         context: context,

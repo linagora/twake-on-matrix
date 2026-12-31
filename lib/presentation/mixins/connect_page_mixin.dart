@@ -1,5 +1,8 @@
+import 'dart:math';
+
 import 'package:twake_chat/data/drive/datasources_impl/sso_refresh_token_store.provider.dart';
 import 'package:twake_chat/data/drive/datasources_impl/twake_sso_source.provider.dart';
+import 'package:twake_chat/data/drive/sources/pkce_generator.dart';
 import 'package:twake_chat/domain/drive/entities/drive_config.dart';
 import 'package:twake_chat/domain/model/extensions/homeserver_summary_extensions.dart';
 import 'package:twake_chat/domain/model/homeserver_summary.dart';
@@ -21,6 +24,8 @@ import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
+import 'package:flutter_web_auth_2_platform_interface/flutter_web_auth_2_platform_interface.dart'
+    show FlutterWebAuth2Platform;
 
 import 'package:matrix/matrix.dart';
 
@@ -56,9 +61,47 @@ mixin ConnectPageMixin {
       AppConfig.homeserver != AppConfig.sampleValue ||
       AppConfig.homeserver.isNotEmpty;
 
+  @visibleForTesting
+  static const loopbackRedirectPort = 29173;
+
+  static bool get usesLoopbackRedirect =>
+      debugUsesLoopbackRedirect ??
+      (PlatformInfos.isWindows || PlatformInfos.isLinux);
+
+  @visibleForTesting
+  static bool? debugUsesLoopbackRedirect;
+
   static String _getRedirectUrlScheme(String redirectUrl) {
     return Uri.parse(redirectUrl).scheme;
   }
+
+  @visibleForTesting
+  static ({String redirectUrl, String callbackUrlScheme}) loginRedirect({
+    required bool loopback,
+    String? state,
+  }) {
+    if (loopback) {
+      const origin = 'http://127.0.0.1:$loopbackRedirectPort';
+      return (
+        redirectUrl: state == null
+            ? '$origin/login'
+            : '$origin/login?state=${Uri.encodeQueryComponent(state)}',
+        callbackUrlScheme: origin,
+      );
+    }
+    final redirectUrl = '${AppConfig.appOpenUrlScheme.toLowerCase()}://login';
+    return (
+      redirectUrl: redirectUrl,
+      callbackUrlScheme: _getRedirectUrlScheme(redirectUrl),
+    );
+  }
+
+  @visibleForTesting
+  static bool callbackHasState(String callbackUrl, String state) =>
+      Uri.parse(callbackUrl).queryParameters['state'] == state;
+
+  static Future<void> cancelWebAuthenticate() =>
+      FlutterWebAuth2Platform.instance.clearAllDanglingCalls();
 
   static String _getAuthenticateUrl({
     required String homeserver,
@@ -75,6 +118,7 @@ mixin ConnectPageMixin {
   Future<String> authenticateWithWebAuth({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
     // Read before the await: `loginClient` waits for the cleanup retries and
     // the screen may be gone by then.
@@ -84,7 +128,15 @@ mixin ConnectPageMixin {
     if (homeserver.isEmpty) {
       throw StateError('Homeserver is not configured for SSO');
     }
-    return webAuthenticate(homeserver: homeserver, id: id);
+    if (!usesLoopbackRedirect) {
+      return webAuthenticate(homeserver: homeserver, id: id);
+    }
+    onBrowserWait?.call(true);
+    try {
+      return await webAuthenticate(homeserver: homeserver, id: id);
+    } finally {
+      onBrowserWait?.call(false);
+    }
   }
 
   /// Runs the SSO flow of [homeserver] with the identity provider [id] and
@@ -92,33 +144,55 @@ mixin ConnectPageMixin {
   static Future<String> webAuthenticate({
     required String homeserver,
     required String id,
-  }) {
-    final redirectUrl = _generateRedirectUrl(homeserver);
+  }) async {
+    final loopback = usesLoopbackRedirect;
+    final state = PkceGenerator(Random.secure()).randomToken();
+    final redirect = loginRedirect(loopback: loopback, state: state);
     final url = _getAuthenticateUrl(
       homeserver: homeserver,
       id: id,
-      redirectUrl: redirectUrl,
+      redirectUrl: redirect.redirectUrl,
     );
-    return FlutterWebAuth2.authenticate(
-      url: url,
-      callbackUrlScheme: _getRedirectUrlScheme(redirectUrl),
-      options: const FlutterWebAuth2Options(
-        intentFlags: ephemeralIntentFlags,
-        windowName: windowNameValue,
-      ),
+    final options = FlutterWebAuth2Options(
+      intentFlags: ephemeralIntentFlags,
+      windowName: windowNameValue,
+      useWebview: !loopback,
     );
+    final result = loopback
+        ? await FlutterWebAuth2Platform.instance.authenticate(
+            url: url,
+            callbackUrlScheme: redirect.callbackUrlScheme,
+            options: options.toJson(),
+          )
+        : await FlutterWebAuth2.authenticate(
+            url: url,
+            callbackUrlScheme: redirect.callbackUrlScheme,
+            options: options,
+          );
+    if (loopback && !callbackHasState(result, state)) {
+      throw const FormatException(
+        'SSO callback without the state of this login',
+      );
+    }
+    return result;
   }
 
   Future<SsoLoginState> ssoLoginAction({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
-    return ssoLoginActionMobile(context: context, id: id);
+    return ssoLoginActionMobile(
+      context: context,
+      id: id,
+      onBrowserWait: onBrowserWait,
+    );
   }
 
   Future<SsoLoginState> ssoLoginActionMobile({
     required BuildContext context,
     required String id,
+    ValueChanged<bool>? onBrowserWait,
   }) async {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
@@ -134,7 +208,11 @@ mixin ConnectPageMixin {
         token = tokens.value;
       } else {
         tokens = null;
-        final result = await authenticateWithWebAuth(context: context, id: id);
+        final result = await authenticateWithWebAuth(
+          context: context,
+          id: id,
+          onBrowserWait: onBrowserWait,
+        );
         if (!context.mounted) return SsoLoginState.error;
         final loginToken = Uri.parse(result).queryParameters['loginToken'];
         if (loginToken == null || loginToken.isEmpty) {
@@ -249,10 +327,6 @@ mixin ConnectPageMixin {
 
   String _generatePostLogoutRedirectUrl() {
     return '${AppConfig.appOpenUrlScheme.toLowerCase()}://redirect';
-  }
-
-  static String _generateRedirectUrl(String homeserver) {
-    return '${AppConfig.appOpenUrlScheme.toLowerCase()}://login';
   }
 
   List<IdentityProvider>? identityProviders({

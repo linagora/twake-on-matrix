@@ -56,6 +56,13 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   List<HomeserverBenchmarkResult>? benchmarkResults;
   bool displayServerList = false;
 
+  bool waitingForBrowser = false;
+
+  void _setWaitingForBrowser(bool waiting) {
+    waitingForBrowser = waiting;
+    if (mounted) setState(() {});
+  }
+
   bool get loadingHomeservers =>
       AppConfig.allowOtherHomeservers && benchmarkResults == null;
   String searchTerm = '';
@@ -119,6 +126,7 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
   /// well-known information and forwards to the login page depending on the
   /// login type.
   Future<void> checkHomeserverAction() async {
+    if (state == HomeserverState.loading) return;
     setState(() {
       homeserverFocusNode.unfocus();
       error = null;
@@ -185,6 +193,7 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
           final result = await ssoLoginAction(
             context: context,
             id: identitiesProvider!.single.id!,
+            onBrowserWait: _setWaitingForBrowser,
           );
           if (!mounted) return;
           if (result != SsoLoginState.success) {
