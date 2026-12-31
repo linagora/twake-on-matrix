@@ -142,7 +142,7 @@ class _NewPollSheetState extends State<NewPollSheet> {
     controller: controller,
     maxLength: NewPollRules.maxTextLength,
     textCapitalization: TextCapitalization.sentences,
-    decoration: InputDecoration(labelText: label, hintText: hint),
+    decoration: InputDecoration(labelText: label, hintText: hint, filled: true),
     onChanged: (_) => setState(() {}),
   );
 

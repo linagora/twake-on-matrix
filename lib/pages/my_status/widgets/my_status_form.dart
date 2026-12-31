@@ -116,6 +116,7 @@ class _MyStatusFormState extends ConsumerState<MyStatusForm> {
           decoration: InputDecoration(
             labelText: l10n.statusWhatAreYouUpTo,
             hintText: l10n.statusPlaceholder,
+            filled: true,
           ),
           buildCounter:
               (_, {required currentLength, required isFocused, maxLength}) =>

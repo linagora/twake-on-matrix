@@ -1,3 +1,4 @@
+import 'package:twake_chat/config/themes.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,7 @@ class Settings3Pid extends ConsumerStatefulWidget {
 class Settings3PidController extends ConsumerState<Settings3Pid> {
   void add3PidAction() async {
     final input = await showTextInputDialog(
+      builder: TwakeThemes.filledFields,
       useRootNavigator: false,
       context: context,
       title: L10n.of(context)!.enterAnEmailAddress,

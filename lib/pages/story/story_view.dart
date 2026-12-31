@@ -361,6 +361,7 @@ class StoryView extends StatelessWidget {
                                   onPressed: controller.replyAction,
                                   icon: const Icon(Icons.send_outlined),
                                 ),
+                          filled: true,
                           fillColor: TwakeThemes.backgroundColor(context),
                         ),
                       ),
