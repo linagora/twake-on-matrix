@@ -6,6 +6,7 @@ enum ChatDetailsPage {
   media,
   files,
   links,
+  meetings,
   downloads;
 
   String getTitle(BuildContext context) {
@@ -18,6 +19,8 @@ enum ChatDetailsPage {
         return L10n.of(context)!.files;
       case ChatDetailsPage.links:
         return L10n.of(context)!.links;
+      case ChatDetailsPage.meetings:
+        return L10n.of(context)!.roomMeetings;
       case ChatDetailsPage.downloads:
         return L10n.of(context)!.downloads;
     }
