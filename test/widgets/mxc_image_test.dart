@@ -377,6 +377,124 @@ void main() {
     }, () => httpClient);
   });
 
+  group('MxcImage shared downloads', () {
+    Future<void> showAvatars(WidgetTester tester, int count) =>
+        tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+            ],
+            child: MaterialApp(
+              home: Column(
+                children: [
+                  for (var i = 0; i < count; i++)
+                    MxcImage(
+                      key: ValueKey(i),
+                      uri: Uri.parse('mxc://localhost/shared'),
+                      cacheKey: 'mxc://localhost/shared',
+                      isThumbnail: false,
+                      width: 40,
+                      height: 40,
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    setUp(MxcImageCacheManager.instance.clear);
+    tearDown(MxcImageCacheManager.instance.clear);
+
+    testWidgets('MxcImage_whenTenShowTheSameImage_downloadsItOnce', (
+      tester,
+    ) async {
+      var requests = 0;
+      final httpClient = MockClient((_) async {
+        requests++;
+        return http.Response.bytes(_pngBytes, 200);
+      });
+
+      await http.runWithClient(() async {
+        await showAvatars(tester, 10);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump();
+        }
+
+        expect(requests, 1);
+        expect(find.byType(ClipRRect), findsNWidgets(10));
+        expect(queue.activeCount, 0);
+      }, () => httpClient);
+    });
+
+    testWidgets('MxcImage_whenASharedDownloadFails_sharesTheRetryToo', (
+      tester,
+    ) async {
+      var requests = 0;
+      final httpClient = MockClient((_) async {
+        requests++;
+        return requests == 1
+            ? http.Response('', 500)
+            : http.Response.bytes(_pngBytes, 200);
+      });
+
+      await http.runWithClient(() async {
+        await showAvatars(tester, 2);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump();
+        }
+
+        expect(requests, 2);
+        expect(find.byType(ClipRRect), findsNWidgets(2));
+        expect(queue.activeCount, 0);
+      }, () => httpClient);
+    });
+
+    testWidgets('MxcImage_whenOneOfTwoIsDisposed_keepsTheSharedDownload', (
+      tester,
+    ) async {
+      final events = <String>[];
+      final httpClient = _neverAnsweringClient(events);
+
+      await http.runWithClient(() async {
+        await showAvatars(tester, 2);
+        await tester.pump();
+        await tester.pump();
+        expect(events, ['send 1']);
+
+        await showAvatars(tester, 1);
+        await tester.pump();
+        expect(events, ['send 1']);
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+        expect(events, ['send 1', 'abort 1']);
+        await tester.pump(const Duration(minutes: 1));
+      }, () => httpClient);
+    });
+
+    testWidgets('MxcImage_whenShownAgainAfterAnAbort_startsANewDownload', (
+      tester,
+    ) async {
+      final events = <String>[];
+      final httpClient = _neverAnsweringClient(events);
+
+      await http.runWithClient(() async {
+        await showAvatars(tester, 1);
+        await tester.pump();
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox());
+        await showAvatars(tester, 1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(events, containsAllInOrder(['send 1', 'abort 1', 'send 2']));
+
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(minutes: 1));
+      }, () => httpClient);
+    });
+  });
+
   group('MxcImage fade', () {
     const cacheKey = 'mxc://localhost/cached';
 
