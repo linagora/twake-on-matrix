@@ -241,28 +241,21 @@ struct NSEHTTPSession: MediaProviderProtocol {
 
     private func messageText(_ content: [String: Any]?) -> String? {
         switch content?["msgtype"] as? String {
-        case "m.image": return L10n.commonImage
-        case "m.video": return L10n.commonVideo
+        case "m.image": return captionOr(L10n.commonImage, content)
+        case "m.video": return captionOr(L10n.commonVideo, content)
         case "m.audio": return L10n.commonAudio
-        case "m.file": return L10n.commonFile
+        case "m.file": return captionOr(L10n.commonFile, content)
         case "m.text", "m.notice", "m.emote":
-            let edited = content?["m.new_content"] as? [String: Any]
-            if let body = edited?["body"] as? String { return body }
-            guard let body = content?["body"] as? String else { return nil }
-            let isReply = (content?["m.relates_to"] as? [String: Any])?["m.in_reply_to"] != nil
-            return isReply ? withoutQuoteFallback(body) : body
+            return content.flatMap(NotificationText.body(of:))
         default:
             // Location, verification requests and unknown types stay neutral.
             return nil
         }
     }
 
-    /// A reply body starts with the quoted lines ("> ..."), then a blank line, then the real text.
-    private func withoutQuoteFallback(_ body: String) -> String {
-        let lines = body.components(separatedBy: "\n")
-        guard lines.first?.hasPrefix("> ") == true,
-              let blank = lines.firstIndex(of: "") else { return body }
-        return lines[(blank + 1)...].joined(separator: "\n")
+    /// A caption says more than the kind of media, which stays when there is none.
+    private func captionOr(_ kind: String, _ content: [String: Any]?) -> String {
+        content.flatMap(NotificationText.caption(of:)) ?? kind
     }
 
     private func roomEncryption(_ roomID: String) async -> RoomEncryption {

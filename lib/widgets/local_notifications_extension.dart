@@ -15,6 +15,7 @@ import 'package:matrix/matrix.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:twake_chat/config/app_config.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/utils/macos_message_notifier.dart';
 import 'package:twake_chat/utils/message_notification_decision.dart';
@@ -120,14 +121,10 @@ extension LocalNotificationsExtension on MatrixState {
       return;
     }
     final title = room.getLocalizedDisplayname(MatrixLocals(L10n.of(context)!));
-    final body = await event.calcLocalizedBody(
+    final body = await event.calcNotificationBody(
       MatrixLocals(L10n.of(context)!),
       withSenderNamePrefix:
           !room.isDirectChat || room.lastEvent?.senderId == client.userID,
-      plaintextBody: true,
-      hideReply: true,
-      hideEdit: true,
-      removeMarkdown: true,
     );
     if (Platform.isLinux) {
       final appIconUrl = room.avatar?.getThumbnail(

@@ -719,14 +719,21 @@ extension FutureEventExtension on Event {
       content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
       content;
 
-  String? get fileCaption {
+  String? get fileCaption =>
+      messageType == MessageTypes.File ? _captionAsSent : null;
+
+  /// The shown body without the quote of a reply, or null when it is no
+  /// caption: it is empty, or it is the file name.
+  ///
+  /// They are compared as sent, since a file name may read as markdown.
+  String? get _captionAsSent {
     final shownFilename = _shownContent.tryGet<String>('filename');
-    if (messageType != MessageTypes.File || shownFilename == null) return null;
-    final caption = _editContent == null
-        ? bodyWithoutReplyFallback
-        : _editContent!.tryGet<String>(MatrixEventFields.body) ?? '';
-    if (caption.trim().isEmpty || caption == shownFilename) return null;
-    return caption;
+    final shownBody = _shownContent.tryGet<String>(MatrixEventFields.body);
+    if (shownFilename == null || shownBody == null) return null;
+    if (shownBody.isEmpty) return null;
+    final text = _editContent == null ? bodyWithoutReplyFallback : shownBody;
+    if (text.trim().isEmpty || text == shownFilename) return null;
+    return text;
   }
 
   Map<String, Object?>? get _editContent =>
@@ -739,6 +746,62 @@ extension FutureEventExtension on Event {
   String get chatListFileText =>
       (fileCaption ?? _shownContent.tryGet<String>('filename') ?? filename)
           .replaceAll(RegExp(r'\n'), ' ');
+
+  static const Set<String> _captionedMessageTypes = {
+    MessageTypes.Image,
+    MessageTypes.Video,
+    MessageTypes.File,
+  };
+
+  bool get _canHaveCaption =>
+      type == EventTypes.Message &&
+      !redacted &&
+      _captionedMessageTypes.contains(messageType);
+
+  /// The caption of an image, a video or a file, read as the body of a text
+  /// message is for a notification, or null when it has none.
+  String? get mediaCaption {
+    if (!_canHaveCaption || _captionAsSent == null) return null;
+    // The SDK also cuts the quote of a thread message, which is no reply.
+    final unquoted = calcUnlocalizedBody(hideReply: true, hideEdit: true);
+    if (unquoted == _shownContent.tryGet<String>('filename')) return null;
+    final caption = calcUnlocalizedBody(
+      hideReply: true,
+      hideEdit: true,
+      plaintextBody: true,
+      removeMarkdown: true,
+    );
+    return caption.trim().isEmpty ? null : caption;
+  }
+
+  String? get chatListMediaCaption =>
+      mediaCaption?.replaceAll(RegExp(r'\n'), ' ');
+
+  /// What a notification says of this event: the caption of an image, a video
+  /// or a file when it has one, else the text the SDK gives.
+  Future<String> calcNotificationBody(
+    MatrixLocalizations i18n, {
+    bool withSenderNamePrefix = false,
+  }) async {
+    final caption = mediaCaption;
+    if (caption == null) {
+      return calcLocalizedBody(
+        i18n,
+        withSenderNamePrefix: withSenderNamePrefix,
+        plaintextBody: true,
+        hideReply: true,
+        hideEdit: true,
+        removeMarkdown: true,
+      );
+    }
+    if (!withSenderNamePrefix) return caption;
+    // The SDK prefixes the sender's name to the text messages only.
+    await fetchSenderUser();
+    final sender = senderId == room.client.userID
+        ? i18n.you
+        : senderFromMemoryOrFallback.calcDisplayname(i18n: i18n);
+    return '$sender: $caption';
+  }
 
   String get chatListFileIcon => mimeType.getIcon(fileType: fileType);
 

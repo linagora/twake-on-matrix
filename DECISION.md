@@ -1462,3 +1462,30 @@ that choice:
 - The cards of a board share one read. A card shown again after a minute reads
   the board again, and keeps the known one meanwhile.
 - Changing a task from its card (D932 of the web) is out of scope.
+
+## D72. A notification and the chat list say the caption of a picture, a video or a file (proposed, to be reviewed by the team, 2026-12-31; completes D11 and D20)
+
+- A picture, a video or a file sent with a caption says its caption in its
+  notification, where it said « sent a picture », « sent a video » or « sent a
+  file » (« Image », « Video » or « File » on iOS), on Android, iOS, macOS and
+  Linux. Without a caption the text does not change.
+- A message has a caption only when it carries a `filename` and its `body`
+  differs from it (Matrix 1.10). A client that does not know captions puts the
+  file name in `body` and sends no `filename`: that is never a caption. An
+  empty text is none either: a file sent without a caption, a reply with no
+  text of its own, an edit that removes the caption.
+- The caption goes the way of the body of a text message. Android, macOS and
+  Linux read it as plain text with the markdown removed, the quote of a reply
+  cut and the lines kept. iOS shows it as written, as it does a text. On macOS
+  and Linux a group names the sender before it, as for a text.
+- An edit is read from its new content alone: the file name and the caption
+  are those written there.
+- What hides a text hides its caption. An event that cannot be read keeps the
+  generic text on every platform. In an encrypted room, iOS and macOS never
+  show the text of a message, so never a caption; Android and Linux show both
+  once the message is decrypted. macOS shows neither while previews are off,
+  which they are until the app offers the setting.
+- In the chat list, a picture or a video with a caption shows the caption on
+  one line, after its thumbnail, where it said « Photo » or « Video ». A file
+  already showed its caption.
+- A voice message and an audio are left out for now.

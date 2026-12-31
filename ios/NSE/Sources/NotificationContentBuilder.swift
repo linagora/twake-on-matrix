@@ -92,10 +92,10 @@ struct NotificationContentBuilder {
             return processEmpty(notificationItem: notificationItem, body: encryptedBody)
         }
         guard case .timeline(let event) = notificationItem.event,
-              case .messageLike(content: .roomMessage(messageType: let messageType, inReplyToEventId: _)) = try? event.content() else {
+              case .messageLike(content: .roomMessage(messageType: let messageType, inReplyToEventId: let repliedEventID)) = try? event.content() else {
             return processEmpty(notificationItem: notificationItem)
         }
-        return try await processRoomMessage(notificationItem: notificationItem, messageType: messageType, mediaProvider: mediaProvider)
+        return try await processRoomMessage(notificationItem: notificationItem, messageType: messageType, isReply: repliedEventID != nil, mediaProvider: mediaProvider)
     }
 
     /// « Pierre is calling you », or « Clément · is calling you in General » for a group (DECISION.md D21).
@@ -164,11 +164,11 @@ struct NotificationContentBuilder {
         return notification
     }
 
-    private func processRoomMessage(notificationItem: NotificationItemProxyProtocol, messageType: MessageType, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
+    private func processRoomMessage(notificationItem: NotificationItemProxyProtocol, messageType: MessageType, isReply: Bool, mediaProvider: MediaProviderProtocol?) async throws -> UNMutableNotificationContent {
         var notification = try await processCommonRoomMessage(notificationItem: notificationItem, mediaProvider: mediaProvider)
         
         let senderDisplayName = notificationItem.senderDisplayName ?? notificationItem.roomDisplayName
-        notification.body = String(messageEventStringBuilder.buildAttributedString(for: messageType, senderDisplayName: senderDisplayName, prefixWithSenderName: false).characters)
+        notification.body = String(messageEventStringBuilder.buildAttributedString(for: messageType, isReply: isReply, senderDisplayName: senderDisplayName, prefixWithSenderName: false).characters)
         
         switch messageType {
         case .image(content: let content):

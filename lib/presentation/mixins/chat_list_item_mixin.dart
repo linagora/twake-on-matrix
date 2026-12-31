@@ -148,6 +148,10 @@ mixin ChatListItemMixin {
   }
 
   Widget chatListItemMediaPreviewSubTitle(BuildContext context, Event? event) {
+    final kindOfMedia = event?.messageType == MessageTypes.Image
+        ? L10n.of(context)!.photo
+        : L10n.of(context)!.video;
+    final label = event?.chatListMediaCaption ?? kindOfMedia;
     return Row(
       children: [
         if (event == null || event.status != EventStatus.synced)
@@ -175,13 +179,16 @@ mixin ChatListItemMixin {
               ),
             ),
           ),
-        Padding(
-          padding: SubtitleImagePreviewStyle.labelPadding,
-          child: Text(
-            event?.messageType == MessageTypes.Image
-                ? L10n.of(context)!.photo
-                : L10n.of(context)!.video,
-            style: TwakeThemes.listItemSubtitleStyle(context),
+        Flexible(
+          child: Padding(
+            padding: SubtitleImagePreviewStyle.labelPadding,
+            child: Text(
+              label,
+              softWrap: false,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TwakeThemes.listItemSubtitleStyle(context),
+            ),
           ),
         ),
       ],

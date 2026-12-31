@@ -257,4 +257,31 @@ void main() {
       );
     });
   });
+
+  group('the text of the local notification', () {
+    const caption = 'Here is the plan, can you validate it before noon?';
+    const picture = {
+      'msgtype': 'm.image',
+      'url': 'mxc://example.com/plan',
+      'filename': 'plan.png',
+    };
+
+    test('of a picture sent with a caption is the caption', () async {
+      await push(content: {...picture, 'body': caption});
+
+      expect(shown.single['body'], caption);
+    });
+
+    test('of a picture without a caption says it is a picture', () async {
+      await push(content: {...picture, 'body': ''});
+
+      expect(shown.single['body'], contains('sent a picture'));
+    });
+
+    test('of a picture whose body is its file name says it is one', () async {
+      await push(content: {...picture, 'body': 'plan.png'});
+
+      expect(shown.single['body'], contains('sent a picture'));
+    });
+  });
 }

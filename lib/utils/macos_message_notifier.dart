@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
+import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_locals.dart';
 import 'package:twake_chat/data/model/push/twake_local_notification_payload.dart';
 import 'package:twake_chat/utils/message_notification_decision.dart';
@@ -155,16 +156,7 @@ Future<bool> notifyMacosMessage(
   final event = Event.fromJson(eventUpdate.content, room);
   // The text is read only when it may be shown: never for an encrypted room.
   final withText = request.state.showPreview && !room.encrypted;
-  final body = withText
-      ? await event.calcLocalizedBody(
-          locals,
-          withSenderNamePrefix: false,
-          plaintextBody: true,
-          hideReply: true,
-          hideEdit: true,
-          removeMarkdown: true,
-        )
-      : '';
+  final body = withText ? await event.calcNotificationBody(locals) : '';
   return MacosMessageNotifier(
     port,
     receiverId: client.userID ?? '',
