@@ -33,12 +33,12 @@ struct RoomMessageEventStringBuilder {
         // Message types that should be prefixed with the sender's name.
         case .audio:
             message = L10n.commonAudio
-        case .image:
-            message = L10n.commonImage
-        case .video:
-            message = L10n.commonVideo
-        case .file:
-            message = L10n.commonFile
+        case .image(content: let content):
+            message = captionOr(L10n.commonImage, caption: content.caption, formattedCaption: content.formattedCaption)
+        case .video(content: let content):
+            message = captionOr(L10n.commonVideo, caption: content.caption, formattedCaption: content.formattedCaption)
+        case .file(content: let content):
+            message = captionOr(L10n.commonFile, caption: content.caption, formattedCaption: content.formattedCaption)
         case .location:
             message = L10n.commonSharedLocation
         case .notice(content: let content):
@@ -78,5 +78,16 @@ struct RoomMessageEventStringBuilder {
     
     private func attributedMessageFrom(formattedBody: FormattedBody?) -> AttributedString? {
         formattedBody.flatMap { attributedStringBuilder.fromHTML($0.body) }
+    }
+
+    /// A caption says more than the kind of media, which stays when there is none.
+    /// The SDK finds a caption whenever `body` differs from `filename`, so the empty body
+    /// that Twake Chat sends for a file without a caption comes here as an empty caption.
+    private func captionOr(_ kind: String, caption: String?, formattedCaption: FormattedBody?) -> String {
+        guard let caption = caption, !caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return kind }
+        if let attributedCaption = attributedMessageFrom(formattedBody: formattedCaption) {
+            return String(attributedCaption.characters)
+        }
+        return caption
     }
 }
