@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
 
       # subosito/flutter-action needs unzip, which windows-latest lacks
       - name: Setup Flutter
@@ -45,7 +45,9 @@ jobs:
 
       # flutter_vodozemac and super_native_extensions compile Rust through cargokit
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: stable
 
       - name: Get Flutter dependencies and run codegen
         shell: bash
@@ -58,7 +60,7 @@ jobs:
         run: flutter build windows --release -v
 
       - name: Upload Windows app
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: twake-chat-windows
           path: build/windows/x64/runner/Release/
@@ -87,7 +89,7 @@ jobs:
 
       - name: Upload smoke test screenshot
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: windows-smoke-screenshot
           path: windows-smoke.png
