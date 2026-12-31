@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:go_router/go_router.dart';
+import 'package:linagora_design_flutter/dialog/confirmation_dialog_builder.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
@@ -33,6 +34,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
+import '../../../data/chat_backup/fake_key_backup.dart';
 import '../../../domain/call/fake_call_repository.dart';
 import '../../call/call_controller_test.dart' show summaryWithFoci;
 
@@ -194,9 +196,16 @@ class _SettingsScreen {
 /// The last account: its logout lands the app on the welcome page, so the
 /// Settings page is gone before the logout flow ends.
 class _LastAccountClient extends _FakeClient {
-  _LastAccountClient(this.onLogout);
+  _LastAccountClient(this.onLogout, this._backup);
 
   final void Function() onLogout;
+  final FakeKeyBackup? _backup;
+
+  @override
+  Encryption? get encryption => _backup?.encryption;
+
+  @override
+  DatabaseApi get database => _backup!.database;
 
   @override
   String get clientName => 'last-account';
@@ -229,6 +238,8 @@ class _LogoutFlow {
   /// dialog with Settings before the logout settles.
   final uncaught = <Object>[];
 
+  late void Function() switchAccount;
+
   Future<void> logOut({
     String? loginType,
     String? authUrl,
@@ -236,6 +247,8 @@ class _LogoutFlow {
     bool leaveWhileReading = false,
     bool dropActiveClientBeforeDialog = false,
     FakeCallRepository? callRepository,
+    FakeKeyBackup? keyBackup,
+    FakeKeyBackup? switchToWhileConfirming,
     Duration logoutFor = const Duration(seconds: 2),
   }) async {
     final configurations = ToMConfigurations(
@@ -274,6 +287,10 @@ class _LogoutFlow {
       active = null;
       container.invalidate(activeMatrixClientProvider);
     });
+    switchAccount = () {
+      active = _FakeClient();
+      container.invalidate(activeMatrixClientProvider);
+    };
     final router = GoRouter(
       navigatorKey: TwakeApp.routerKey,
       observers: [if (dropActiveClientBeforeDialog) dropOnLoading],
@@ -299,7 +316,7 @@ class _LogoutFlow {
     final client = _LastAccountClient(() {
       callRepository?.calls.add('client logout');
       router.go('/home/twakeWelcome');
-    });
+    }, keyBackup);
     active = client;
     final readGate = leaveWhileReading ? Completer<void>() : null;
 
@@ -369,6 +386,11 @@ class _LogoutFlow {
       await tester.tap(find.text(l10n.logout));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
+      if (switchToWhileConfirming != null) {
+        active = _LastAccountClient(() {}, switchToWhileConfirming);
+        container.invalidate(activeMatrixClientProvider);
+        await tester.pump();
+      }
       // The confirmation dialog: its button carries the same label.
       await tester.tap(find.text(l10n.logout).last);
       if (readGate != null) {
@@ -559,6 +581,154 @@ void main() {
 
       expect(find.text('welcome'), findsOneWidget);
       expect(flow.opened, isEmpty);
+    });
+  });
+
+  group('logout from Settings with keys to back up', () {
+    Future<L10n> logOut(WidgetTester tester, FakeKeyBackup keyBackup) async {
+      final flow = _LogoutFlow(tester);
+      await flow.logOut(keyBackup: keyBackup);
+      expect(flow.uncaught, isEmpty);
+      return lookupL10n(const Locale('en'));
+    }
+
+    Future<void> choose(WidgetTester tester, Finder choice) async {
+      await tester.tap(choice);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    testWidgets('says nothing when they are saved', (tester) async {
+      final backup = FakeKeyBackup(waiting: 1);
+
+      await logOut(tester, backup);
+
+      expect(backup.waiting, isEmpty);
+      expect(find.text('welcome'), findsOneWidget);
+    });
+
+    testWidgets('says nothing when the account has no backup', (tester) async {
+      await logOut(tester, FakeKeyBackup(waiting: 1, enabled: false));
+
+      expect(find.text('welcome'), findsOneWidget);
+    });
+
+    testWidgets('stays signed in while the user has not chosen', (
+      tester,
+    ) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, accepts: false),
+      );
+
+      expect(find.text('welcome'), findsNothing);
+      expect(find.text(l10n.keyBackupFailedTitle), findsOneWidget);
+    });
+
+    testWidgets('a locked backup asks to unlock it, without a retry', (
+      tester,
+    ) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, unlocked: false),
+      );
+
+      expect(find.text(l10n.keyBackupLockedMessage), findsOneWidget);
+      expect(find.text(l10n.keyBackupFailedMessage), findsNothing);
+      expect(find.text(l10n.retry), findsNothing);
+
+      await choose(tester, find.text(l10n.cancel));
+
+      expect(find.text(l10n.keyBackupLockedMessage), findsNothing);
+      expect(find.byType(Settings), findsOneWidget);
+    });
+
+    testWidgets('closing the dialog keeps the session', (tester) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, accepts: false),
+      );
+
+      await choose(
+        tester,
+        find.descendant(
+          of: find.byType(ConfirmationDialogBuilder),
+          matching: find.byType(IconButton),
+        ),
+      );
+
+      expect(find.text(l10n.keyBackupFailedTitle), findsNothing);
+      expect(find.byType(Settings), findsOneWidget);
+    });
+
+    testWidgets('a tap outside keeps the session', (tester) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, accepts: false),
+      );
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(l10n.keyBackupFailedTitle), findsNothing);
+      expect(find.byType(Settings), findsOneWidget);
+    });
+
+    testWidgets('Sign out anyway signs out', (tester) async {
+      final l10n = await logOut(
+        tester,
+        FakeKeyBackup(waiting: 1, accepts: false),
+      );
+
+      await choose(tester, find.text(l10n.signOutAnyway));
+
+      expect(find.text('welcome'), findsOneWidget);
+    });
+
+    testWidgets('Sign out anyway leaves another account signed in', (
+      tester,
+    ) async {
+      final flow = _LogoutFlow(tester);
+      await flow.logOut(keyBackup: FakeKeyBackup(waiting: 1, accepts: false));
+
+      flow.switchAccount();
+      await choose(
+        tester,
+        find.text(lookupL10n(const Locale('en')).signOutAnyway),
+      );
+
+      expect(flow.failures, isEmpty);
+      expect(find.byType(Settings), findsOneWidget);
+      expect(find.text('welcome'), findsNothing);
+    });
+
+    testWidgets('an account switched while confirming is not backed up', (
+      tester,
+    ) async {
+      final other = FakeKeyBackup(waiting: 1, accepts: false);
+
+      await _LogoutFlow(tester).logOut(
+        keyBackup: FakeKeyBackup(waiting: 1),
+        switchToWhileConfirming: other,
+      );
+
+      expect(other.uploads, 0);
+      expect(find.byType(Settings), findsOneWidget);
+    });
+
+    testWidgets('Retry signs out once the keys are saved', (tester) async {
+      final backup = FakeKeyBackup(waiting: 1, accepts: false);
+      final l10n = await logOut(tester, backup);
+
+      await choose(tester, find.text(l10n.retry));
+      expect(find.text(l10n.keyBackupFailedTitle), findsOneWidget);
+
+      backup.accepts = true;
+      await choose(tester, find.text(l10n.retry));
+      expect(backup.waiting, isEmpty);
+      expect(find.text('welcome'), findsOneWidget);
     });
   });
 

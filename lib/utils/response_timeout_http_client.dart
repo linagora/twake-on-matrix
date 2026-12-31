@@ -13,13 +13,18 @@ class ResponseTimeoutHttpClient extends http.BaseClient {
 
   static final _slowPath = RegExp(
     r'/_matrix/(.+/)?(sync|media(?!(/v3)?/config$)|createRoom|invite|join'
-    r'|knock|messages|room_keys)(/|$)',
+    r'|knock|messages)(/|$)',
   );
+  static final _keyDownloadPath = RegExp(r'/_matrix/.+/room_keys/keys(/|$)');
+
+  static bool _isSlow(http.BaseRequest request) =>
+      _slowPath.hasMatch(request.url.path) ||
+      request.method == 'GET' && _keyDownloadPath.hasMatch(request.url.path);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) {
     final response = _inner.send(request);
-    if (_slowPath.hasMatch(request.url.path)) return response;
+    if (_isSlow(request)) return response;
     return response.timeout(
       timeout,
       onTimeout: () {
