@@ -66,6 +66,11 @@ class MxcImage extends ConsumerStatefulWidget {
 
   final bool keepAlive;
 
+  /// With [isThumbnail] false: the side, in pixels, of the thumbnail shown
+  /// instead of an original that is heavy, not animated and not transparent.
+  /// The memory cache keeps it apart from the original.
+  final int? stillThumbnailSize;
+
   const MxcImage({
     this.uri,
     this.event,
@@ -93,6 +98,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.enableHeroAnimation = true,
     this.heroFlightAtFullSize = false,
     this.keepAlive = false,
+    this.stillThumbnailSize,
     super.key,
   });
 
@@ -124,9 +130,26 @@ class _MxcImageState extends ConsumerState<MxcImage>
       ? widget.cacheMap![widget.cacheKey]
       : null;
 
-  ImageData? get _imageDataFromGlobalCache => widget.cacheKey != null
-      ? MxcImageCacheManager.instance.getImage(widget.cacheKey!)
-      : null;
+  ImageData? get _imageDataFromGlobalCache {
+    final cacheKey = widget.cacheKey;
+    if (cacheKey == null) return null;
+    final cache = MxcImageCacheManager.instance;
+    final thumbnailKey = _thumbnailKey;
+    // The thumbnail first: it must not give way to the original, heavier to
+    // decode, once another widget loads that one.
+    final thumbnail = thumbnailKey == null
+        ? null
+        : cache.getImage(thumbnailKey);
+    return thumbnail ?? cache.getImage(cacheKey);
+  }
+
+  String? get _thumbnailKey {
+    final cacheKey = widget.cacheKey;
+    final size = widget.stillThumbnailSize;
+    return cacheKey == null || size == null
+        ? null
+        : MxcImageCacheManager.thumbnailKey(cacheKey, size);
+  }
 
   set _imageData(ImageData? data) {
     if (data == null) return;
@@ -136,13 +159,16 @@ class _MxcImageState extends ConsumerState<MxcImage>
     } else if (widget.cacheMap != null) {
       widget.cacheMap![cacheKey] = data;
     } else {
-      MxcImageCacheManager.instance.cacheImage(cacheKey, data);
+      final thumbnailKey = _loadedThumbnail ? _thumbnailKey : null;
+      MxcImageCacheManager.instance.cacheImage(thumbnailKey ?? cacheKey, data);
     }
   }
 
   bool? _isCached;
 
   bool _loadedFromNetwork = false;
+
+  bool _loadedThumbnail = false;
 
   Future<({Uint8List? imageData, String? filePath})> _load(
     BuildContext context,
@@ -178,7 +204,18 @@ class _MxcImageState extends ConsumerState<MxcImage>
         _isCached = false;
       }
 
-      final response = await _get(httpUri);
+      final stillSize = widget.stillThumbnailSize;
+      final response = await _get(
+        httpUri,
+        thumbnail: widget.isThumbnail || stillSize == null
+            ? null
+            : uri.getThumbnail(
+                client,
+                width: stillSize,
+                height: stillSize,
+                method: ThumbnailMethod.scale,
+              ),
+      );
       if (response.statusCode != 200) {
         if (response.statusCode == 404) {
           return (imageData: null, filePath: null);
@@ -226,10 +263,15 @@ class _MxcImageState extends ConsumerState<MxcImage>
     return (imageData: null, filePath: null);
   }
 
-  Future<http.Response> _get(Uri uri) async {
-    final download = _download = SharedImageDownloads.instance.join(uri);
+  Future<http.Response> _get(Uri uri, {Uri? thumbnail}) async {
+    final download = _download = SharedImageDownloads.instance.join(
+      uri,
+      thumbnail: thumbnail,
+    );
     try {
-      return await download.response;
+      final response = await download.response;
+      _loadedThumbnail = download.isThumbnail;
+      return response;
     } finally {
       download.leave();
     }

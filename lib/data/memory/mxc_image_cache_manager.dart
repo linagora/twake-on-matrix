@@ -44,6 +44,9 @@ class MxcImageCacheManager {
     return data;
   }
 
+  /// The key of a thumbnail of [size] pixels, next to the original under [key].
+  static String thumbnailKey(String key, int size) => '$key#$size';
+
   static String roomScopedKey(String roomId, String key) => '$roomId/$key';
 
   void evictRoom(String roomId) {
