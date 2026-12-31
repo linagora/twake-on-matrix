@@ -45,13 +45,17 @@ void main() {
   Event image(Map<String, Object?> content) =>
       media(MessageTypes.Image, content);
 
-  Event captionEdit(String newCaption) => image({
+  Event captionEdit(
+    String newCaption, {
+    bool outerFilename = true,
+    bool newFilename = true,
+  }) => image({
     'body': '* $newCaption',
-    'filename': name,
+    if (outerFilename) 'filename': name,
     'm.new_content': {
       'msgtype': MessageTypes.Image,
       'body': newCaption,
-      'filename': name,
+      if (newFilename) 'filename': name,
     },
     'm.relates_to': {
       'rel_type': RelationshipTypes.edit,
@@ -170,6 +174,25 @@ void main() {
     test('is null when an edit removes the caption', () {
       expect(captionEdit('').mediaCaption, isNull);
     });
+
+    test('is the new caption of an edit with the file name only inside', () {
+      final event = captionEdit('new caption', outerFilename: false);
+
+      expect(event.mediaCaption, 'new caption');
+    });
+
+    test('is null for an edit with the file name only outside', () {
+      final event = captionEdit('new caption', newFilename: false);
+
+      expect(event.mediaCaption, isNull);
+    });
+
+    test('is null when the file name reads as markdown', () {
+      const script = '__init__.py';
+      final event = image({'body': script, 'filename': script});
+
+      expect(event.mediaCaption, isNull);
+    });
   });
 
   group('Event.chatListMediaCaption', () {
@@ -184,6 +207,12 @@ void main() {
         event.chatListMediaCaption,
         'Here is the plan. Can you validate it before noon?',
       );
+    });
+
+    test('is the new caption of an edit with the file name only inside', () {
+      final event = captionEdit('new caption', outerFilename: false);
+
+      expect(event.chatListMediaCaption, 'new caption');
     });
 
     test('is null when the image has no caption', () {

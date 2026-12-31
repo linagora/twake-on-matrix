@@ -1478,6 +1478,8 @@ that choice:
   Linux read it as plain text with the markdown removed, the quote of a reply
   cut and the lines kept. iOS shows it as written, as it does a text. On macOS
   and Linux a group names the sender before it, as for a text.
+- An edit is read from its new content alone: the file name and the caption
+  are those written there.
 - What hides a text hides its caption: the generic text stays for an encrypted
   room, an event that cannot be read, and on macOS while previews are off,
   which they are until the app offers the setting.

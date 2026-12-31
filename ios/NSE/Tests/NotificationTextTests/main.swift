@@ -28,6 +28,8 @@ let removal: [String: Any] = ["m.new_content": ["msgtype": "m.image", "body": ""
 check("edit that removes the caption: no caption", NotificationText.caption(of: media("m.image", body: "* ", more: removal)) == nil)
 let innerName: [String: Any] = ["m.new_content": ["msgtype": "m.image", "body": "new caption", "filename": "plan.png"]]
 check("edit with the filename only inside: the new caption", NotificationText.caption(of: media("m.image", body: "* new caption", filename: nil, more: innerName)) == "new caption")
+let outerName: [String: Any] = ["m.new_content": ["msgtype": "m.image", "body": "new caption"]]
+check("edit with the filename only outside: no caption", NotificationText.caption(of: media("m.image", body: "* new caption", more: outerName)) == nil)
 check("text body", NotificationText.body(of: ["msgtype": "m.text", "body": "hello"]) == "hello")
 check("text body without a body", NotificationText.body(of: ["msgtype": "m.text"]) == nil)
 check("text reply: the quote is dropped", NotificationText.body(of: ["msgtype": "m.text", "body": quote + "hello", "m.relates_to": ["m.in_reply_to": ["event_id": "$q"]]]) == "hello")

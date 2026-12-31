@@ -17,8 +17,8 @@ enum NotificationText {
     /// without captions puts the file name in `body` and sends no `filename`, and Twake Chat sends
     /// an empty `body` for a file without a caption.
     static func caption(of content: [String: Any]) -> String? {
-        let edited = content["m.new_content"] as? [String: Any]
-        guard let filename = (edited?["filename"] ?? content["filename"]) as? String,
+        let shown = content["m.new_content"] as? [String: Any] ?? content
+        guard let filename = shown["filename"] as? String,
               let text = body(of: content),
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               text != filename else { return nil }

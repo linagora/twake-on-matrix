@@ -757,15 +757,23 @@ extension FutureEventExtension on Event {
   /// The quote of a reply is cut before the text is compared with the file
   /// name: a reply without a caption has nothing in its body but the quote.
   String? get mediaCaption {
-    if (!_canHaveCaption || !isBodyDiffersFromFilename()) return null;
+    final shownFilename = _shownContent.tryGet<String>('filename');
+    if (!_canHaveCaption || !_shownBodyDiffersFrom(shownFilename)) return null;
     final caption = calcUnlocalizedBody(
       hideReply: true,
       hideEdit: true,
       plaintextBody: true,
       removeMarkdown: true,
     );
-    if (caption.trim().isEmpty || caption == filename) return null;
+    if (caption.trim().isEmpty || caption == shownFilename) return null;
     return caption;
+  }
+
+  /// Compares them as sent: a file name may read as markdown.
+  bool _shownBodyDiffersFrom(String? filename) {
+    final shownBody = _shownContent.tryGet<String>(MatrixEventFields.body);
+    if (filename == null || shownBody == null) return false;
+    return shownBody.isNotEmpty && shownBody != filename;
   }
 
   String? get chatListMediaCaption =>
