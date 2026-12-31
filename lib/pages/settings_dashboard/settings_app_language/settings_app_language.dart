@@ -38,7 +38,7 @@ class SettingsAppLanguageController extends ConsumerState<SettingsAppLanguage> {
       return;
     }
     if (!mounted) return;
-    LocalizationService.changeLocale(context, selectedLocale.languageCode);
+    LocalizationService.applyLocale(selectedLocale);
   }
 
   @override

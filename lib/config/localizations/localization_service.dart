@@ -18,19 +18,6 @@ class LocalizationService {
     Locale(LanguageCodeConstants.russian),
   ];
 
-  static Future<void> changeLocale(
-    BuildContext context,
-    String langCode,
-  ) async {
-    Logs().d('LocalizationService::changeLocale():langCode: $langCode');
-    final newLocale = await getLocaleFromLanguage(
-      langCode: langCode,
-      context: context,
-    );
-    Logs().d('LocalizationService::changeLocale():newLocale: $newLocale');
-    await applyLocale(newLocale);
-  }
-
   /// Writes [locale] before its first await, so a caller that checks it is
   /// still allowed to write right before this call is not raced.
   static Future<void> applyLocale(Locale locale) async {
@@ -64,34 +51,28 @@ class LocalizationService {
 
   static Future<void> initializeLanguage(
     BuildContext context, {
-    String? serverLanguage,
+    String? sharedLanguage,
   }) async {
     final locale = await resolveInitialLocale(
       context,
-      serverLanguage: serverLanguage,
+      sharedLanguage: sharedLanguage,
     );
     await applyLocale(locale);
   }
 
-  /// The locale [initializeLanguage] applies, without applying it: the server
-  /// language, else the stored one, else the device one, else English.
   static Future<Locale> resolveInitialLocale(
     BuildContext context, {
-    String? serverLanguage,
+    String? sharedLanguage,
   }) async {
-    final langCode = await _initialLanguageCode(context, serverLanguage);
+    final langCode = await _initialLanguageCode(context, sharedLanguage);
     Logs().d('LocalizationService::resolveInitialLocale():langCode: $langCode');
     return getLocaleFromLanguage(langCode: langCode, context: context);
   }
 
   static Future<String> _initialLanguageCode(
     BuildContext context,
-    String? serverLanguage,
+    String? sharedLanguage,
   ) async {
-    if (serverLanguage != null && _isLanguageSupported(serverLanguage)) {
-      return serverLanguage;
-    }
-
     final storedLanguage = await getIt
         .get<LanguageCacheManager>()
         .getStoredLanguage();
@@ -100,12 +81,22 @@ class LocalizationService {
       return storedLanguage.languageCode;
     }
 
+    final sharedLocale = supportedLocaleOf(sharedLanguage);
+    if (sharedLocale != null) return sharedLocale.languageCode;
+
     final deviceLanguage = View.of(context).platformDispatcher.locale;
     if (_isLanguageSupported(deviceLanguage.languageCode)) {
       return deviceLanguage.languageCode;
     }
 
     return LanguageCodeConstants.english;
+  }
+
+  static Locale? supportedLocaleOf(String? language) {
+    final languageCode = language?.split(RegExp('[-_]')).first.toLowerCase();
+    return supportedLocales.firstWhereOrNull(
+      (locale) => locale.languageCode == languageCode,
+    );
   }
 
   static bool _isLanguageSupported(String langCode) {

@@ -30,6 +30,8 @@ import 'package:twake_chat/config/localizations/localization_service.dart';
 import 'package:twake_chat/domain/app_state/room/create_support_chat_state.dart';
 import 'package:twake_chat/domain/usecase/room/create_support_chat_interactor.dart';
 import 'package:twake_chat/data/local/localizations/language_cache_manager.dart';
+import 'package:twake_chat/data/local/localizations/language_cache_manager.provider.dart';
+import 'package:twake_chat/data/repository/user_info_repository.provider.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/repository/user_info/user_info_repository.dart';
@@ -346,22 +348,55 @@ class _RecordingSupportChat extends Fake
 class _FakeUserInfoRepository extends Fake implements UserInfoRepository {
   _FakeUserInfoRepository(this.languages);
 
-  final Map<String, String> languages;
+  final Map<String, String?> languages;
+  bool fails = false;
+  final refreshes = <String>[];
+
+  final lookups = <String>[];
+
+  Completer<void>? firstRefreshHold;
+  Completer<void>? firstLookupHold;
 
   @override
-  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async =>
-      UserInfo(language: languages[Uri.decodeComponent(userId)]);
+  Future<UserInfo> getUserInfo(String userId, {bool refresh = false}) async {
+    final id = Uri.decodeComponent(userId);
+    (refresh ? refreshes : lookups).add(id);
+    if (fails) throw Exception('offline');
+    final language = languages[id];
+    if (refresh && refreshes.length == 1) await firstRefreshHold?.future;
+    if (!refresh && lookups.length == 1) await firstLookupHold?.future;
+    return UserInfo(language: language);
+  }
 }
 
 /// Once its [hold] is armed, the first read of the stored language waits for
 /// it.
 class _GatedLanguageCacheManager extends Fake implements LanguageCacheManager {
   final hold = _Hold();
+  final shared = <String, String>{};
+  Locale? stored;
+  bool writeFails = false;
+  bool readFails = false;
+
+  @override
+  Future<void> removeLanguage() async => stored = null;
+
+  @override
+  Future<void> persistSharedLanguage(String userId, String? language) async {
+    if (writeFails) throw Exception('disk full');
+    language == null ? shared.remove(userId) : shared[userId] = language;
+  }
+
+  @override
+  Future<String?> getSharedLanguage(String userId) async {
+    if (readFails) throw Exception('disk unreadable');
+    return shared[userId];
+  }
 
   @override
   Future<Locale?> getStoredLanguage() async {
     if (hold.armed && !hold.reached.isCompleted) await hold.pass();
-    return null;
+    return stored;
   }
 }
 
@@ -604,6 +639,14 @@ ToMConfigurations _toM(String url) => ToMConfigurations(
 
 String _languageCode() => LocalizationService.currentLocale.value.languageCode;
 
+List<Override> _languageOverrides(
+  UserInfoRepository userInfo,
+  LanguageCacheManager languages,
+) => [
+  userInfoRepositoryProvider.overrideWithValue(userInfo),
+  languageCacheManagerProvider.overrideWithValue(languages),
+];
+
 /// A service of the app wiring that these tests do not register, read
 /// directly or through a provider that failed on it.
 bool _isMissingWiring(Object error) {
@@ -688,12 +731,15 @@ _Harness _handoverHarness(
   WidgetTester tester,
   List<Client> clients, {
   ReportFailure? report,
+  LanguageCacheManager? languages,
 }) => _Harness(
   tester,
   clients,
   overrides: [
     phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
     if (report != null) reportFailureProvider.overrideWithValue(report),
+    if (languages != null)
+      languageCacheManagerProvider.overrideWithValue(languages),
   ],
 );
 
@@ -1088,6 +1134,14 @@ class _CountingSubscriptions extends ClientSubscriptions {
     return super.cancelAll();
   }
 }
+
+HomeserverSummary _summaryWithoutToM(String homeserver) => HomeserverSummary(
+  discoveryInformation: DiscoveryInformation(
+    mHomeserver: HomeserverInformation(baseUrl: Uri.parse(homeserver)),
+  ),
+  versions: GetVersionsResponse(versions: []),
+  loginFlows: [],
+);
 
 HomeserverSummary _loginSummaryWith(String issuer) => HomeserverSummary(
   discoveryInformation: DiscoveryInformation(
@@ -2016,20 +2070,19 @@ void main() {
     final stale = _BootClient('b', userID: '@b:s');
     final newer = _BootClient('c', userID: '@c:s');
     final languages = _GatedLanguageCacheManager();
-    getIt
-      ..registerSingleton<UserInfoRepository>(
+    getIt.registerSingleton<LanguageCacheManager>(languages);
+    addTearDown(() {
+      LocalizationService.currentLocale.value =
+          LocalizationService.defaultLocale;
+    });
+    final harness = _Harness(
+      tester,
+      [_BootClient('a', userID: '@a:s'), stale, newer],
+      overrides: _languageOverrides(
         _FakeUserInfoRepository({'@b:s': 'fr', '@c:s': 'vi'}),
-      )
-      ..registerSingleton<LanguageCacheManager>(languages);
-    addTearDown(
-      () => LocalizationService.currentLocale.value =
-          LocalizationService.defaultLocale,
+        languages,
+      ),
     );
-    final harness = _Harness(tester, [
-      _BootClient('a', userID: '@a:s'),
-      stale,
-      newer,
-    ]);
 
     await harness.run(() async {
       final coordinator = await harness.switchingWith(_UserInfoOnlyEffects.new);
@@ -2048,6 +2101,402 @@ void main() {
     });
 
     expect(_languageCode(), 'vi');
+  });
+
+  group('the language of the Common Settings', () {
+    late _GatedLanguageCacheManager languages;
+    late _FakeUserInfoRepository userInfo;
+
+    setUp(() {
+      languages = _GatedLanguageCacheManager();
+      userInfo = _FakeUserInfoRepository({});
+      getIt.registerSingleton<LanguageCacheManager>(languages);
+    });
+
+    tearDown(
+      () => LocalizationService.currentLocale.value =
+          LocalizationService.defaultLocale,
+    );
+
+    void resume(_Harness harness) =>
+        harness.matrix.didChangeAppLifecycleState(AppLifecycleState.resumed);
+
+    Future<void> withAApplied(
+      WidgetTester tester,
+      Future<void> Function(_Harness harness, AccountSwitchCoordinator c)
+      body, {
+      List<Client>? clients,
+    }) async {
+      final harness = _Harness(
+        tester,
+        clients ?? [_BootClient('a', userID: '@a:s')],
+        overrides: _languageOverrides(userInfo, languages),
+      );
+      await harness.run(() async {
+        final coordinator = await harness.switchingWith(
+          _UserInfoOnlyEffects.new,
+        );
+        final a = harness.clients.first;
+        await tester.runAsync(() async {
+          unawaited(coordinator.apply(a));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        });
+        for (var i = 0; i < 20 && !coordinator.isAppliedTo(a); i++) {
+          await tester.pump();
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+        }
+        expect(coordinator.isAppliedTo(a), isTrue);
+        await tester.runAsync(() => body(harness, coordinator));
+      });
+    }
+
+    Future<void> start(
+      AccountSwitchCoordinator coordinator,
+      Client client,
+    ) async {
+      final lookups = userInfo.lookups.length;
+      unawaited(coordinator.apply(client));
+      await _until(() => userInfo.lookups.length > lookups);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    Future<void> resumeAndSettle(_Harness harness) async {
+      final refreshes = userInfo.refreshes.length;
+      resume(harness);
+      await _until(() => userInfo.refreshes.length > refreshes);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('is the default at the first sign-in', (tester) async {
+      userInfo.languages['@a:s'] = 'fr-FR';
+
+      await withAApplied(tester, (_, _) async {});
+
+      expect(_languageCode(), 'fr');
+      expect(languages.shared, {'@a:s': 'fr'});
+    });
+
+    testWidgets('replaces the picked one when the app never received it', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+      languages.stored = const Locale('fr');
+
+      await withAApplied(tester, (_, _) async {});
+
+      expect(_languageCode(), 'vi');
+      expect(languages.stored, isNull);
+      expect(languages.shared, {'@a:s': 'vi'});
+    });
+
+    testWidgets('leaves a language picked since after a restart', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        languages.stored = const Locale('fr');
+        await start(coordinator, harness.clients.first);
+      });
+
+      expect(_languageCode(), 'fr');
+      expect(languages.stored, const Locale('fr'));
+    });
+
+    testWidgets('leaves a language picked since when the app resumes', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, _) async {
+        languages.stored = const Locale('fr');
+        LocalizationService.currentLocale.value = const Locale('fr');
+        await resumeAndSettle(harness);
+      });
+
+      expect(userInfo.refreshes, ['@a:s']);
+      expect(_languageCode(), 'fr');
+      expect(languages.stored, const Locale('fr'));
+    });
+
+    testWidgets('leaves the picked one when only its region changes', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        languages.stored = const Locale('fr');
+        userInfo.languages['@a:s'] = 'vi-VN';
+        await start(coordinator, harness.clients.first);
+      });
+
+      expect(_languageCode(), 'fr');
+    });
+
+    testWidgets('wins when it changed while the app was closed', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        languages.stored = const Locale('fr');
+        userInfo.languages['@a:s'] = 'ru';
+        await start(coordinator, harness.clients.first);
+      });
+
+      expect(_languageCode(), 'ru');
+      expect(languages.stored, isNull);
+      expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    testWidgets('wins when the app resumes after it changed', (tester) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, _) async {
+        languages.stored = const Locale('fr');
+        LocalizationService.currentLocale.value = const Locale('fr');
+        userInfo.languages['@a:s'] = 'ru';
+        await resumeAndSettle(harness);
+      });
+
+      expect(userInfo.refreshes, ['@a:s']);
+      expect(_languageCode(), 'ru');
+      expect(languages.stored, isNull);
+      expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    for (final (name, stored, shown) in [
+      ('its removal leaves the picked one', const Locale('ru'), 'ru'),
+      ('its removal brings back the one of the phone', null, 'en'),
+    ]) {
+      testWidgets(name, (tester) async {
+        userInfo.languages['@a:s'] = 'vi';
+
+        await withAApplied(tester, (harness, _) async {
+          languages.stored = stored;
+          userInfo.languages['@a:s'] = null;
+          await resumeAndSettle(harness);
+        });
+
+        expect(_languageCode(), shown);
+        expect(languages.stored, stored);
+        expect(languages.shared, isEmpty);
+      });
+    }
+
+    testWidgets('leaves the picked one when the app lacks the new one', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, _) async {
+        languages.stored = const Locale('fr');
+        userInfo.languages['@a:s'] = 'de';
+        await resumeAndSettle(harness);
+      });
+
+      expect(_languageCode(), 'fr');
+      expect(languages.shared, isEmpty);
+    });
+
+    testWidgets('is the one of each account, until one is picked', (
+      tester,
+    ) async {
+      userInfo.languages.addAll({'@a:s': 'fr', '@b:s': 'vi'});
+      final shown = <String>[];
+
+      await withAApplied(
+        tester,
+        clients: [
+          _BootClient('a', userID: '@a:s'),
+          _BootClient('b', userID: '@b:s'),
+        ],
+        (harness, coordinator) async {
+          final [a, b] = harness.clients;
+          for (final client in [b, a]) {
+            await start(coordinator, client);
+            shown.add(_languageCode());
+          }
+          languages.stored = const Locale('ru');
+          for (final client in [b, a]) {
+            await start(coordinator, client);
+            shown.add(_languageCode());
+          }
+        },
+      );
+
+      expect(shown, ['vi', 'fr', 'ru', 'ru']);
+      expect(languages.shared, {'@a:s': 'fr', '@b:s': 'vi'});
+    });
+
+    for (final (name, summary, kept) in [
+      ('is forgotten without ToM', _summaryWithoutToM('https://hs.b'), false),
+      (
+        'is kept while ToM is unreachable',
+        _summaryWithToM('https://tom.b', homeserver: 'https://hs.b'),
+        true,
+      ),
+      (
+        'is kept when only another homeserver is known to have no ToM',
+        _summaryWithoutToM('https://hs.a'),
+        true,
+      ),
+      ('is kept when the homeserver is unknown', null, true),
+    ]) {
+      testWidgets(name, (tester) async {
+        languages.shared['@b:s'] = 'fr';
+
+        await withAApplied(
+          tester,
+          clients: [
+            _BootClient('a', userID: '@a:s'),
+            _ToMClient('b', userID: '@b:s', server: Uri.parse('https://hs.b')),
+          ],
+          (harness, coordinator) async {
+            userInfo.fails = true;
+            harness.matrix.loginHomeserverSummary = summary;
+            await start(coordinator, harness.clients[1]);
+          },
+        );
+
+        expect(_languageCode(), kept ? 'fr' : 'en');
+        expect(languages.shared, kept ? {'@b:s': 'fr'} : isEmpty);
+      });
+    }
+
+    testWidgets('leaves the picked one while ToM is unreachable', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        languages.stored = const Locale('fr');
+        userInfo.fails = true;
+        await start(coordinator, harness.clients.first);
+        await resumeAndSettle(harness);
+      });
+
+      expect(_languageCode(), 'fr');
+      expect(languages.stored, const Locale('fr'));
+      expect(languages.shared, {'@a:s': 'vi'});
+    });
+
+    testWidgets('stays kept when neither ToM nor the device can tell it', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        userInfo.fails = true;
+        languages.readFails = true;
+        await start(coordinator, harness.clients.first);
+      });
+
+      expect(languages.shared, {'@a:s': 'vi'});
+    });
+
+    testWidgets('leaves the picked one when the last one cannot be read', (
+      tester,
+    ) async {
+      userInfo.languages['@a:s'] = 'vi';
+
+      await withAApplied(tester, (harness, coordinator) async {
+        languages
+          ..stored = const Locale('fr')
+          ..readFails = true;
+        await start(coordinator, harness.clients.first);
+      });
+
+      expect(_languageCode(), 'fr');
+      expect(languages.stored, const Locale('fr'));
+    });
+
+    testWidgets('is applied even when it cannot be kept', (tester) async {
+      userInfo.languages['@a:s'] = 'vi';
+      languages.writeFails = true;
+
+      await withAApplied(tester, (_, _) async {});
+
+      expect(_languageCode(), 'vi');
+    });
+
+    testWidgets('an older read on resume does not override a newer one', (
+      tester,
+    ) async {
+      await withAApplied(tester, (harness, _) async {
+        userInfo
+          ..languages['@a:s'] = 'vi'
+          ..firstRefreshHold = Completer<void>.sync();
+        resume(harness);
+        await _until(() => userInfo.refreshes.length == 1);
+        userInfo.languages['@a:s'] = 'ru';
+        resume(harness);
+        await _until(() => _languageCode() == 'ru');
+        userInfo.firstRefreshHold!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(_languageCode(), 'ru');
+    });
+
+    testWidgets('a resume answered after a newer lookup does not undo it', (
+      tester,
+    ) async {
+      await withAApplied(tester, (harness, coordinator) async {
+        userInfo
+          ..languages['@a:s'] = 'vi'
+          ..firstRefreshHold = Completer<void>.sync();
+        resume(harness);
+        await _until(() => userInfo.refreshes.length == 1);
+        userInfo.languages['@a:s'] = 'ru';
+        unawaited(coordinator.apply(harness.clients.first));
+        await _until(() => _languageCode() == 'ru');
+        userInfo.firstRefreshHold!.complete();
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(_languageCode(), 'ru');
+      expect(languages.shared, {'@a:s': 'ru'});
+    });
+
+    testWidgets('is not read on resume while its account is being applied', (
+      tester,
+    ) async {
+      await withAApplied(tester, (harness, coordinator) async {
+        userInfo.firstLookupHold = Completer<void>.sync();
+        final lookups = userInfo.lookups.length;
+        unawaited(coordinator.apply(harness.clients.first));
+        await _until(() => userInfo.lookups.length > lookups);
+        resume(harness);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+
+      expect(userInfo.refreshes, isEmpty);
+    });
+
+    testWidgets('is not read on resume while switching to another account', (
+      tester,
+    ) async {
+      await withAApplied(
+        tester,
+        clients: [
+          _BootClient('a', userID: '@a:s'),
+          _BootClient('b', userID: '@b:s'),
+        ],
+        (harness, coordinator) async {
+          userInfo.firstLookupHold = Completer<void>.sync();
+          final lookups = userInfo.lookups.length;
+          unawaited(coordinator.apply(harness.clients[1]));
+          await _until(() => userInfo.lookups.length > lookups);
+          resume(harness);
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        },
+      );
+
+      expect(userInfo.refreshes, isEmpty);
+    });
   });
 
   group('a switch that is overtaken stops writing the shared state', () {
@@ -2716,6 +3165,47 @@ void main() {
         );
         await hand.harness.unmount();
       });
+    });
+
+    testWidgets('the last logout forgets the shared language', (tester) async {
+      final languages = _GatedLanguageCacheManager()..shared['@a:s'] = 'fr';
+      final last = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [last], languages: languages);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        await _logoutAndWait(
+          harness,
+          last,
+          () => harness.container.read(accountsProvider) is LastLoggedOut,
+        );
+      });
+
+      expect(languages.shared, isEmpty);
+    });
+
+    testWidgets('logging out one of two accounts forgets only its language', (
+      tester,
+    ) async {
+      final languages = _GatedLanguageCacheManager()
+        ..shared.addAll({'@a:s': 'fr', '@b:s': 'vi'});
+      final active = _BootClient('a', userID: '@a:s');
+      final harness = _handoverHarness(tester, [
+        active,
+        _BootClient('b', userID: '@b:s'),
+      ], languages: languages);
+
+      await harness.run(() async {
+        await _recordedSwitch(harness);
+        await _logoutAndWait(
+          harness,
+          active,
+          () => !languages.shared.containsKey('@a:s'),
+        );
+        await harness.unmount();
+      });
+
+      expect(languages.shared, {'@b:s': 'vi'});
     });
 
     testWidgets('the last logout deletes the downloaded files', (tester) async {
