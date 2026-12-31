@@ -23,6 +23,9 @@ class UnreadMentionJumpButton extends ConsumerWidget {
     ref.watch(provider);
     return ChatFloatingButtonBadge(
       count: unreadMentionEventIds.length,
+      countLabel: L10n.of(
+        context,
+      )!.unreadMentionsCount(unreadMentionEventIds.length),
       child: FloatingActionButton(
         heroTag: null,
         onPressed: () => _jumpToNext(context, ref.read(provider.notifier)),

@@ -343,6 +343,9 @@ class _CopiableRow extends StatelessWidget {
             if (actionIcon != null) actionIcon!,
             if (enableCopy)
               IconButton(
+                tooltip: title == null
+                    ? L10n.of(context)!.copy
+                    : L10n.of(context)!.copyField(title!),
                 icon: Icon(
                   Icons.content_copy,
                   size: ChatProfileInfoStyle.copyIconSize,

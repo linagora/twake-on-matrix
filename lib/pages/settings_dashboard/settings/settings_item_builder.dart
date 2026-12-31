@@ -8,10 +8,11 @@ class SettingsItemBuilder extends StatelessWidget {
   final Color? leadingIconColor;
   final IconData? leading;
   final Widget? leadingWidget;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isHideTrailingIcon;
   final bool isSelected;
   final String? subtitle;
+  final String? subtitleSemanticsLabel;
   final TextStyle? subtitleStyle;
   final Color? subtitleColor;
   final Widget? trailingWidget;
@@ -30,6 +31,7 @@ class SettingsItemBuilder extends StatelessWidget {
     this.subtitleStyle,
     this.leadingWidget,
     this.subtitle,
+    this.subtitleSemanticsLabel,
     this.subtitleColor,
     this.trailingWidget,
     this.height,
@@ -89,6 +91,7 @@ class SettingsItemBuilder extends StatelessWidget {
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
                                 subtitle!,
+                                semanticsLabel: subtitleSemanticsLabel,
                                 style:
                                     subtitleStyle ??
                                     Theme.of(

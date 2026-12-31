@@ -4973,6 +4973,83 @@
     "type": "text",
     "placeholders": {}
   },
+  "closePreview": "Close preview",
+  "@closePreview": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAttachment": "Remove attachment",
+  "@removeAttachment": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "removeAttachmentOfTotal": "Remove attachment {index} of {total}",
+  "@removeAttachmentOfTotal": {
+    "type": "text",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "searchInConversation": "Search in conversation",
+  "@searchInConversation": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "unreadMessagesCount": "{count, plural, =1{1 unread message} other{{count} unread messages}}",
+  "@unreadMessagesCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "unreadMentionsCount": "{count, plural, =1{1 unread mention} other{{count} unread mentions}}",
+  "@unreadMentionsCount": {
+    "type": "text",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "jumpToLatestMessages": "Jump to latest messages",
+  "@jumpToLatestMessages": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "showProfileQrCode": "Show profile QR code",
+  "@showProfileQrCode": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "copyField": "Copy {field}",
+  "@copyField": {
+    "type": "text",
+    "placeholders": {
+      "field": {}
+    }
+  },
+  "chooseAvatar": "Choose avatar",
+  "@chooseAvatar": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "copyRecoveryKey": "Copy recovery key",
+  "@copyRecoveryKey": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "copyPublicKey": "Copy public key",
+  "@copyPublicKey": {
+    "type": "text",
+    "placeholders": {}
+  },
   "startCallWithoutRinging": "Start without ringing",
   "@startCallWithoutRinging": {
     "type": "text",
