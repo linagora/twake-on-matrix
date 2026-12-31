@@ -571,13 +571,16 @@ class _MessageContentWithTimestampBuilderState
         child: _withAlbumScope(
           albumMembers,
           Builder(
-            builder: (context) => _messageBuilder(
-              key: ValueKey(
-                '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
-              ),
-              context: context,
-              timelineText: timelineText,
-            ),
+            // The dialog may outlive the bubble, under the page of Forward.
+            builder: (context) => mounted
+                ? _messageBuilder(
+                    key: ValueKey(
+                      '$keyPrefix%${DateTime.now().millisecondsSinceEpoch}',
+                    ),
+                    context: context,
+                    timelineText: timelineText,
+                  )
+                : const SizedBox.shrink(),
           ),
         ),
       ),
@@ -632,7 +635,8 @@ class _MessageContentWithTimestampBuilderState
                 timelineText: timelineText,
               ),
               emojiPickerBuilder: _emojiPickerBuilder,
-              messageContextMenu: (event) => _messageContextMenu(event, album),
+              messageContextMenu: (event) =>
+                  mounted ? _messageContextMenu(event, album) : const [],
               themeContextMenu: _themeContextMenu,
               iconContextMenu: _iconContextMenu,
               onToggleEmojiReaction: (emoji, event) =>
@@ -672,7 +676,8 @@ class _MessageContentWithTimestampBuilderState
                 timelineText: timelineText,
               ),
               emojiPickerBuilder: _emojiPickerBuilder,
-              messageContextMenu: _errorMessageContextMenu,
+              messageContextMenu: (event) =>
+                  mounted ? _errorMessageContextMenu(event) : const [],
               themeContextMenu: _themeContextMenu,
               iconContextMenu: _iconContextMenu,
             ),

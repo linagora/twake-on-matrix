@@ -110,7 +110,13 @@ void main() {
     room: room,
   );
 
-  Future<void> pumpBubble(WidgetTester tester, Event event) async {
+  Future<void> pumpBubble(
+    WidgetTester tester,
+    Event event, {
+    ValueNotifier<bool>? onScreen,
+  }) async {
+    final shown = onScreen ?? ValueNotifier(true);
+    addTearDown(shown.dispose);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 900);
     addTearDown(tester.view.reset);
@@ -135,17 +141,22 @@ void main() {
             home: Scaffold(
               body: Align(
                 alignment: Alignment.bottomRight,
-                child: MessageContentWithTimestampBuilder(
-                  event: event,
-                  timeline: Timeline(
-                    room: room,
-                    chunk: TimelineChunk(events: [event]),
+                child: ValueListenableBuilder(
+                  valueListenable: shown,
+                  builder: (_, isShown, bubble) =>
+                      isShown ? bubble! : const SizedBox.shrink(),
+                  child: MessageContentWithTimestampBuilder(
+                    event: event,
+                    timeline: Timeline(
+                      room: room,
+                      chunk: TimelineChunk(events: [event]),
+                    ),
+                    isHoverNotifier: isHoverNotifier,
+                    listHorizontalActionMenu: const [],
+                    maxWidth: 400,
+                    listActions: const [],
+                    selectMode: false,
                   ),
-                  isHoverNotifier: isHoverNotifier,
-                  listHorizontalActionMenu: const [],
-                  maxWidth: 400,
-                  listActions: const [],
-                  selectMode: false,
                 ),
               ),
             ),
@@ -233,4 +244,20 @@ void main() {
     expect(find.text('Save'), findsNothing);
     expect(find.text('Remove from saved'), findsNothing);
   });
+
+  for (final status in [EventStatus.synced, EventStatus.error]) {
+    testWidgets('a menu laid out again after its $status message left the '
+        'screen does not throw', (tester) async {
+      final onScreen = ValueNotifier(true);
+      await pumpBubble(tester, textEvent(status: status), onScreen: onScreen);
+      await openMenu(tester);
+
+      onScreen.value = false;
+      await tester.pump();
+      tester.view.physicalSize = const Size(400, 600);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
