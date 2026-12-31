@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart' as http_testing;
 import 'package:matrix/matrix.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/presence/datasources_impl/matrix_own_presence_source.dart';
 import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
 import 'package:twake_chat/domain/presence/entities/status_preset.dart';
+import 'package:twake_chat/domain/presence/exceptions/own_status_exception.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/client_presence_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 
@@ -51,14 +54,19 @@ Future<void> _keepPresetOfA(StatusPreset preset) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late List<Uri> requests;
+  late bool refusesRules;
 
   http.Client server() => http_testing.MockClient((request) async {
+    if (request.method == 'PUT') {
+      return http.Response('{}', refusesRules ? 500 : 200);
+    }
     requests.add(request.url);
     return http.Response(jsonEncode({'next_batch': 's1'}), 200);
   });
 
   setUp(() {
     requests = [];
+    refusesRules = false;
     SharedPreferences.setMockInitialValues({});
   });
 
@@ -208,6 +216,91 @@ void main() {
       await sync(_AccountClient(server(), userId: '@b:s'));
 
       expect(presenceOfLastSync(), isNull);
+    });
+  });
+
+  group('a Do not disturb rule written here', () {
+    Future<_AccountClient> mutedAccount(String userId) async {
+      final client = _AccountClient(server(), userId: userId);
+      _setMasterRule(client, muted: true);
+      return client;
+    }
+
+    Future<void> write(Client client, {required bool isOn}) =>
+        MatrixOwnPresenceSource(
+          client,
+          Random(),
+          const StatusPresetStore(),
+        ).setDoNotDisturb(isOn);
+
+    Future<void> completeSync(Client client) async {
+      client.onSync.add(SyncUpdate(nextBatch: 'next'));
+      await pumpEventQueue();
+    }
+
+    for (final (preset, presence) in [
+      (StatusPreset.available, null),
+      (StatusPreset.offline, 'offline'),
+    ]) {
+      test('off syncs ${preset.name} as $presence before the rule syncs, '
+          'also after an older rule synced', () async {
+        await _keepPresetOfA(preset);
+        final client = await mutedAccount('@a:s');
+        await write(client, isOn: false);
+
+        await sync(client);
+        expect(presenceOfLastSync(), presence);
+
+        await completeSync(client);
+        await sync(client);
+        expect(presenceOfLastSync(), presence);
+      });
+    }
+
+    test('on syncs unavailable before the rule syncs', () async {
+      final client = await mutedAccount('@a:s');
+      _setMasterRule(client, muted: false);
+      await write(client, isOn: true);
+
+      await sync(client);
+
+      expect(presenceOfLastSync(), 'unavailable');
+    });
+
+    test('gives way to the rule of another device once synced', () async {
+      final client = await mutedAccount('@a:s');
+      await write(client, isOn: false);
+
+      await completeSync(client);
+      _setMasterRule(client, muted: true);
+      await completeSync(client);
+      await sync(client);
+
+      expect(presenceOfLastSync(), 'unavailable');
+    });
+
+    test('leaves the other account on its own rule', () async {
+      final a = await mutedAccount('@a:s');
+      final b = await mutedAccount('@b:s');
+      await write(a, isOn: false);
+
+      await sync(b);
+      expect(presenceOfLastSync(), 'unavailable');
+      await sync(a);
+      expect(presenceOfLastSync(), isNull);
+    });
+
+    test('changes nothing when the server refuses it', () async {
+      refusesRules = true;
+      final client = await mutedAccount('@a:s');
+
+      await expectLater(
+        write(client, isOn: false),
+        throwsA(isA<DoNotDisturbRuleException>()),
+      );
+      await sync(client);
+
+      expect(presenceOfLastSync(), 'unavailable');
     });
   });
 

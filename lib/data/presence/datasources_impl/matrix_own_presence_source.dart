@@ -5,6 +5,7 @@ import 'package:async/async.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/presence/datasources/own_status_datasource.dart';
 import 'package:twake_chat/data/presence/datasources_impl/do_not_disturb_reader.dart';
+import 'package:twake_chat/data/presence/datasources_impl/own_do_not_disturb_rule.dart';
 import 'package:twake_chat/data/presence/datasources_impl/status_preset_store.dart';
 import 'package:twake_chat/data/presence/extensions/loggable_exception_extension.dart';
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
@@ -25,7 +26,6 @@ class MatrixOwnPresenceSource
   static const _maxAttempts = 3;
   static const _maxServerDelay = Duration(seconds: 30);
   static const _requestTimeout = Duration(seconds: 35);
-  static const _syncsUntilOneAskedAfterTheWrite = 2;
   static final _queues = Expando<Future<void>>();
   static final _statusWrites = Expando<_StatusWrite>();
 
@@ -33,11 +33,13 @@ class MatrixOwnPresenceSource
   final Random _random;
   final StatusPresetStore _presets;
   var _owesPresence = false;
-  _WrittenRule? _writtenRule;
-  final _writtenRuleChanges = StreamController<void>.broadcast();
+  late final _rule = OwnDoNotDisturbRule.of(_client);
 
   @override
-  Stream<void> watchDoNotDisturbRule() => StreamGroup.merge([
+  Stream<void> watchDoNotDisturbRule() =>
+      StreamGroup.merge([_loadedPushRules(), _rule.writtenRuleEnds]);
+
+  Stream<void> _loadedPushRules() => StreamGroup.merge([
     Stream.fromFuture(_client.accountDataLoading ?? Future.value()),
     _pushRuleChanges(),
   ]);
@@ -50,30 +52,7 @@ class MatrixOwnPresenceSource
   Future<void> publishDoNotDisturb() => _serialize(_publishDoNotDisturb);
 
   @override
-  bool get isDoNotDisturbOn {
-    final written = _writtenRule;
-    return written != null && written.userId == _client.userID
-        ? written.isOn
-        : _client.allPushNotificationsMuted;
-  }
-
-  void _keepUntilLaterSync(_WrittenRule written) {
-    _setWrittenRule(written);
-    _client.onSync.stream
-        .where((sync) => sync.nextBatch.isNotEmpty)
-        .take(_syncsUntilOneAskedAfterTheWrite)
-        .listen(null, onDone: () => _dropWrittenRule(written));
-  }
-
-  void _dropWrittenRule(_WrittenRule written) {
-    if (!identical(_writtenRule, written)) return;
-    _setWrittenRule(null);
-  }
-
-  void _setWrittenRule(_WrittenRule? written) {
-    _writtenRule = written;
-    _writtenRuleChanges.add(null);
-  }
+  bool get isDoNotDisturbOn => _rule.isOn;
 
   @override
   Stream<bool> watchDoNotDisturb() => StreamGroup.merge([
@@ -81,13 +60,13 @@ class MatrixOwnPresenceSource
       (_client.accountDataLoading ?? Future.value()).timeout(_requestTimeout),
     ),
     _pushRuleChanges(),
-    _writtenRuleChanges.stream,
+    _rule.writtenRuleChanges,
   ]).map((_) => isDoNotDisturbOn).distinct();
 
   @override
   Stream<void> watchOwnStatusChanges() => StreamGroup.merge([
-    watchDoNotDisturbRule().skip(1),
-    _writtenRuleChanges.stream,
+    _loadedPushRules().skip(1),
+    _rule.writtenRuleChanges,
     _client.onPresenceChanged.stream.where(
       (presence) => presence.userid == _client.userID,
     ),
@@ -121,7 +100,7 @@ class MatrixOwnPresenceSource
     final userId = _client.userID;
     try {
       await _client.setMuteAllPushNotifications(isOn).timeout(_requestTimeout);
-      _keepUntilLaterSync(_WrittenRule(userId, isOn: isOn));
+      _rule.keepUntilLaterSync(userId, isOn: isOn);
     } on Exception catch (e) {
       Logs().w('Failed to change the Do not disturb rule', e);
       throw DoNotDisturbRuleException(e);
@@ -185,7 +164,7 @@ class MatrixOwnPresenceSource
     if (userId == null) return;
     final published = await _publishedField(userId);
     if (!_client.isLogged()) return;
-    final isOn = _client.allPushNotificationsMuted;
+    final isOn = isDoNotDisturbOn;
     final presenceNeeded = _presenceNeeded(published, isOn: isOn);
     final differs = _fieldDiffers(published, isOn: isOn);
     if (differs && await _writeFieldAndCheckRule(userId, isOn: isOn)) {
@@ -205,7 +184,7 @@ class MatrixOwnPresenceSource
     required bool isOn,
   }) async {
     await _writeField(userId, isOn: isOn);
-    return _client.isLogged() && _client.allPushNotificationsMuted != isOn;
+    return _client.isLogged() && isDoNotDisturbOn != isOn;
   }
 
   bool _fieldDiffers(_PublishedField published, {required bool isOn}) =>
@@ -330,13 +309,6 @@ class MatrixOwnPresenceSource
     final backoff = _firstRetry * pow(2, attempt - 1);
     return backoff * (1 - _random.nextDouble() / 2);
   }
-}
-
-class _WrittenRule {
-  _WrittenRule(this.userId, {required this.isOn});
-
-  final String? userId;
-  final bool isOn;
 }
 
 class _StatusWrite {

@@ -1442,6 +1442,96 @@ void main() {
     });
   });
 
+  group('publishDoNotDisturb while a written rule waits for its sync', () {
+    Future<void> publishOnRuleChanges() async {
+      final rule = datasource.watchDoNotDisturbRule().listen(
+        (_) => unawaited(datasource.publishDoNotDisturb()),
+      );
+      addTearDown(rule.cancel);
+      await pumpEventQueue();
+      client.writes.clear();
+    }
+
+    test(
+      'an older rule that syncs does not bring Do not disturb back',
+      () async {
+        await const StatusPresetStore().save(
+          const StatusPresetOwner(_me),
+          StatusPreset.offline,
+        );
+        client
+          ..isMuted = true
+          ..field = true;
+        await publishOnRuleChanges();
+        await datasource.setDoNotDisturb(false);
+
+        await _sync(client, isOn: true);
+
+        expect(client.writes, [
+          'rule false',
+          'delete $_me $_field',
+          'presence $_me offline In a meeting',
+        ]);
+      },
+    );
+
+    test('a rule another device changed is published once the written one '
+        'ends', () async {
+      await publishOnRuleChanges();
+      await datasource.setDoNotDisturb(false);
+
+      await _sync(client, isOn: true);
+      expect(client.writes, ['rule false']);
+      await _sync(client);
+
+      expect(client.writes, [
+        'rule false',
+        'set $_me $_field {$_field: true}',
+        'presence $_me unavailable In a meeting',
+      ]);
+    });
+
+    test('a publish over an older rule reads the field only once', () async {
+      client
+        ..isMuted = true
+        ..field = true;
+      await datasource.setDoNotDisturb(false);
+
+      await datasource.publishDoNotDisturb();
+
+      expect(client.fieldReads, 1);
+    });
+
+    test('a refused rule is not published', () async {
+      client
+        ..isMuted = true
+        ..field = true
+        ..ruleError = Exception('refused');
+      await publishOnRuleChanges();
+      await expectLater(
+        datasource.setDoNotDisturb(false),
+        throwsA(isA<DoNotDisturbRuleException>()),
+      );
+
+      await _sync(client, isOn: true);
+
+      expect(client.writes, isEmpty);
+    });
+  });
+
+  test('two sources of one client share the written rule', () async {
+    client.isMuted = true;
+    final other = MatrixOwnPresenceSource(
+      client,
+      _NoJitter(),
+      const StatusPresetStore(),
+    );
+
+    await datasource.setDoNotDisturb(false);
+
+    expect(other.isDoNotDisturbOn, isFalse);
+  });
+
   group('logout', () {
     test('while the kept preset is read writes no presence', () async {
       client.allPushNotificationsMuted = true;
