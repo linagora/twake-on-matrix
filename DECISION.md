@@ -1480,8 +1480,10 @@ that choice:
   and Linux a group names the sender before it, as for a text.
 - An edit is read from its new content alone: the file name and the caption
   are those written there.
-- What hides a text hides its caption: the generic text stays for an encrypted
-  room, an event that cannot be read, and on macOS while previews are off,
+- What hides a text hides its caption. An event that cannot be read keeps the
+  generic text on every platform. In an encrypted room, iOS and macOS never
+  show the text of a message, so never a caption; Android and Linux show both
+  once the message is decrypted. macOS shows neither while previews are off,
   which they are until the app offers the setting.
 - In the chat list, a picture or a video with a caption shows the caption on
   one line, after its thumbnail, where it said « Photo » or « Video ». A file
