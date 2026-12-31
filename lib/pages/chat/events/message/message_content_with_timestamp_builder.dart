@@ -214,6 +214,7 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       if (canReply) MessageContextMenuAction.reply,
       if (canStartThread) MessageContextMenuAction.startThread,
       MessageContextMenuAction.forward,
+      if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
       if (hasCaption) MessageContextMenuAction.copy,
       if (canReport) MessageContextMenuAction.report,
       if (hasCaption && canEditCaption) MessageContextMenuAction.edit,
@@ -221,7 +222,6 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
       MessageContextMenuAction.selectAll,
       MessageContextMenuAction.pin,
       if (offersSeenBy(members.last)) MessageContextMenuAction.seenBy,
-      if (PlatformInfos.isMobile) MessageContextMenuAction.saveToGallery,
       if (members.every((member) => member.canDelete))
         MessageContextMenuAction.delete,
     ];
@@ -262,6 +262,10 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     if (canStartThread) MessageContextMenuAction.startThread,
     if (canMoveToThread) MessageContextMenuAction.moveToThread,
     MessageContextMenuAction.forward,
+    if (PlatformInfos.isMobile && event.isVideoOrImage)
+      MessageContextMenuAction.saveToGallery,
+    if (PlatformInfos.isMobile && event.hasAttachment && !event.isVideoOrImage)
+      MessageContextMenuAction.saveToDownload,
     MessageContextMenuAction.copy,
     if (event.showsCopyLink(isMobile: PlatformInfos.isMobile))
       MessageContextMenuAction.copyLink,
@@ -274,16 +278,6 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
     if (event.status.isSent && !event.redacted)
       isSaved ? MessageContextMenuAction.unsave : MessageContextMenuAction.save,
     if (canSeeSeenBy) MessageContextMenuAction.seenBy,
-    if (PlatformInfos.isAndroid) ...[
-      if (event.hasAttachment && !event.isVideoOrImage)
-        MessageContextMenuAction.saveToDownload,
-    ],
-    if (PlatformInfos.isIOS &&
-        event.messageType == MessageTypes.Audio &&
-        event.hasAttachment)
-      MessageContextMenuAction.saveToDownload,
-    if (event.isVideoOrImage && PlatformInfos.isMobile)
-      MessageContextMenuAction.saveToGallery,
     if (event.canDelete) MessageContextMenuAction.delete,
   ];
 
