@@ -51,30 +51,28 @@ class ChatDetailsDownloadFileTile extends StatelessWidget {
                     maxLines: ChatDetailsFileTileStyle.downloadFilenameMaxLines,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  Flexible(
-                    child: Row(
-                      children: [
-                        if (sizeString != null) ...[
-                          Text(
-                            sizeString!,
-                            style: ChatDetailsFileTileStyle()
-                                .textInformationStyle(context),
-                          ),
-                          Text(
-                            " - ",
-                            style: ChatDetailsFileTileStyle()
-                                .textInformationStyle(context),
-                          ),
-                        ],
-                        Flexible(
-                          child: Text(
-                            sentDate.localizedTime(context),
-                            style: ChatDetailsFileTileStyle()
-                                .textInformationStyle(context),
-                          ),
+                  Row(
+                    children: [
+                      if (sizeString != null) ...[
+                        Text(
+                          sizeString!,
+                          style: ChatDetailsFileTileStyle()
+                              .textInformationStyle(context),
+                        ),
+                        Text(
+                          " - ",
+                          style: ChatDetailsFileTileStyle()
+                              .textInformationStyle(context),
                         ),
                       ],
-                    ),
+                      Flexible(
+                        child: Text(
+                          sentDate.localizedTime(context),
+                          style: ChatDetailsFileTileStyle()
+                              .textInformationStyle(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
