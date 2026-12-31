@@ -167,6 +167,24 @@ void main() {
       expect(event.mediaCaption, isNull);
     });
 
+    test('is null for a reply whose text is only the file name', () {
+      for (final filename in [name, '__init__.py']) {
+        final event = image({
+          'body': '$quote$filename',
+          'filename': filename,
+          'm.relates_to': reply,
+        });
+
+        expect(event.mediaCaption, isNull, reason: filename);
+      }
+    });
+
+    test('is a caption that only markdown tells from the file name', () {
+      final event = image({'body': '**$name**', 'filename': name});
+
+      expect(event.mediaCaption, name);
+    });
+
     test('is the new caption of a caption edit', () {
       expect(captionEdit('new caption').mediaCaption, 'new caption');
     });

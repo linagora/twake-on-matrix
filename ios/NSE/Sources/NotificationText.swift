@@ -19,10 +19,20 @@ enum NotificationText {
     static func caption(of content: [String: Any]) -> String? {
         let shown = content["m.new_content"] as? [String: Any] ?? content
         guard let filename = shown["filename"] as? String,
-              let text = body(of: content),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              text != filename else { return nil }
-        return text
+              let text = body(of: content) else { return nil }
+        return isCaption(text, besides: filename) ? text : nil
+    }
+
+    /// The same from the caption that the Rust SDK gives, which holds the quote of a reply:
+    /// the SDK cuts it off text messages alone.
+    static func caption(fromSDK caption: String?, filename: String, isReply: Bool) -> String? {
+        guard let caption = caption else { return nil }
+        let text = isReply ? withoutQuoteFallback(caption) : caption
+        return isCaption(text, besides: filename) ? text : nil
+    }
+
+    private static func isCaption(_ text: String, besides filename: String) -> Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text != filename
     }
 
     /// A reply body starts with the quoted lines ("> ..."), then a blank line, then the real text.

@@ -48,6 +48,10 @@ void main() {
       expect(file({'body': pdf}).fileCaption, isNull);
     });
 
+    test('is null for a file sent without a caption, whose body is empty', () {
+      expect(file({'body': '', 'filename': pdf}).fileCaption, isNull);
+    });
+
     test('is null for an image, which has its own preview', () {
       final image = file({
         'body': 'Look',

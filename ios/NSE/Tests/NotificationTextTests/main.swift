@@ -22,6 +22,14 @@ check("blank body: no caption", NotificationText.caption(of: media("m.image", bo
 check("no body at all: no caption", NotificationText.caption(of: media("m.image", body: nil)) == nil)
 check("reply with a caption: the quote is dropped", NotificationText.caption(of: media("m.image", body: quote + caption, more: reply)) == caption)
 check("reply without a caption: the quote is no caption", NotificationText.caption(of: media("m.image", body: quote, more: reply)) == nil)
+check("reply whose text is the file name: no caption", NotificationText.caption(of: media("m.image", body: quote + "plan.png", more: reply)) == nil)
+func sdk(_ caption: String?, isReply: Bool = false) -> String? { NotificationText.caption(fromSDK: caption, filename: "plan.png", isReply: isReply) }
+check("SDK: a caption", sdk(caption) == caption)
+check("SDK: none, empty, blank or the file name: no caption", [nil, "", " \n ", "plan.png"].allSatisfy { sdk($0) == nil })
+check("SDK: a reply with a caption: the quote is dropped", sdk(quote + caption, isReply: true) == caption)
+check("SDK: a reply without a caption: the quote is no caption", sdk(quote, isReply: true) == nil)
+check("SDK: a reply whose text is the file name: no caption", sdk(quote + "plan.png", isReply: true) == nil)
+check("SDK: a caption that starts with > and is no reply is kept", sdk("> a quote\n\nhello") == "> a quote\n\nhello")
 let edit: [String: Any] = ["m.new_content": ["msgtype": "m.image", "body": "new caption", "filename": "plan.png"]]
 check("edit: the new caption", NotificationText.caption(of: media("m.image", body: "* new caption", more: edit)) == "new caption")
 let removal: [String: Any] = ["m.new_content": ["msgtype": "m.image", "body": "", "filename": "plan.png"]]

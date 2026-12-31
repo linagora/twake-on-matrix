@@ -20,7 +20,7 @@ import MatrixRustSDK
 struct RoomMessageEventStringBuilder {
     let attributedStringBuilder: AttributedStringBuilderProtocol
     
-    func buildAttributedString(for messageType: MessageType, senderDisplayName: String, prefixWithSenderName: Bool) -> AttributedString {
+    func buildAttributedString(for messageType: MessageType, isReply: Bool, senderDisplayName: String, prefixWithSenderName: Bool) -> AttributedString {
         let message: String
         switch messageType {
         // Message types that don't need a prefix.
@@ -34,11 +34,11 @@ struct RoomMessageEventStringBuilder {
         case .audio:
             message = L10n.commonAudio
         case .image(content: let content):
-            message = captionOr(L10n.commonImage, caption: content.caption, formattedCaption: content.formattedCaption)
+            message = captionOr(L10n.commonImage, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
         case .video(content: let content):
-            message = captionOr(L10n.commonVideo, caption: content.caption, formattedCaption: content.formattedCaption)
+            message = captionOr(L10n.commonVideo, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
         case .file(content: let content):
-            message = captionOr(L10n.commonFile, caption: content.caption, formattedCaption: content.formattedCaption)
+            message = captionOr(L10n.commonFile, filename: content.filename, caption: content.caption, formattedCaption: content.formattedCaption, isReply: isReply)
         case .location:
             message = L10n.commonSharedLocation
         case .notice(content: let content):
@@ -83,11 +83,10 @@ struct RoomMessageEventStringBuilder {
     /// A caption says more than the kind of media, which stays when there is none.
     /// The SDK finds a caption whenever `body` differs from `filename`, so the empty body
     /// that Twake Chat sends for a file without a caption comes here as an empty caption.
-    private func captionOr(_ kind: String, caption: String?, formattedCaption: FormattedBody?) -> String {
-        guard let caption = caption, !caption.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return kind }
-        if let attributedCaption = attributedMessageFrom(formattedBody: formattedCaption) {
-            return String(attributedCaption.characters)
-        }
-        return caption
+    private func captionOr(_ kind: String, filename: String, caption: String?, formattedCaption: FormattedBody?, isReply: Bool) -> String {
+        guard let text = NotificationText.caption(fromSDK: caption, filename: filename, isReply: isReply) else { return kind }
+        // The formatted caption of a reply holds the quote too: the plain one stands in for it.
+        guard !isReply, let attributedCaption = attributedMessageFrom(formattedBody: formattedCaption) else { return text }
+        return String(attributedCaption.characters)
     }
 }

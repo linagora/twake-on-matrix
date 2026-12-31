@@ -719,14 +719,21 @@ extension FutureEventExtension on Event {
       content.tryGetMap<String, Object?>(MatrixEventFields.newContent) ??
       content;
 
-  String? get fileCaption {
+  String? get fileCaption =>
+      messageType == MessageTypes.File ? _captionAsSent : null;
+
+  /// The shown body without the quote of a reply, or null when it is no
+  /// caption: it is empty, or it is the file name.
+  ///
+  /// They are compared as sent, since a file name may read as markdown.
+  String? get _captionAsSent {
     final shownFilename = _shownContent.tryGet<String>('filename');
-    if (messageType != MessageTypes.File || shownFilename == null) return null;
-    final caption = _editContent == null
-        ? bodyWithoutReplyFallback
-        : _editContent!.tryGet<String>(MatrixEventFields.body) ?? '';
-    if (caption.trim().isEmpty || caption == shownFilename) return null;
-    return caption;
+    final shownBody = _shownContent.tryGet<String>(MatrixEventFields.body);
+    if (shownFilename == null || shownBody == null) return null;
+    if (shownBody.isEmpty) return null;
+    final text = _editContent == null ? bodyWithoutReplyFallback : shownBody;
+    if (text.trim().isEmpty || text == shownFilename) return null;
+    return text;
   }
 
   Map<String, Object?>? get _editContent =>
@@ -753,27 +760,15 @@ extension FutureEventExtension on Event {
 
   /// The caption of an image, a video or a file, read as the body of a text
   /// message is for a notification, or null when it has none.
-  ///
-  /// The quote of a reply is cut before the text is compared with the file
-  /// name: a reply without a caption has nothing in its body but the quote.
   String? get mediaCaption {
-    final shownFilename = _shownContent.tryGet<String>('filename');
-    if (!_canHaveCaption || !_shownBodyDiffersFrom(shownFilename)) return null;
+    if (!_canHaveCaption || _captionAsSent == null) return null;
     final caption = calcUnlocalizedBody(
       hideReply: true,
       hideEdit: true,
       plaintextBody: true,
       removeMarkdown: true,
     );
-    if (caption.trim().isEmpty || caption == shownFilename) return null;
-    return caption;
-  }
-
-  /// Compares them as sent: a file name may read as markdown.
-  bool _shownBodyDiffersFrom(String? filename) {
-    final shownBody = _shownContent.tryGet<String>(MatrixEventFields.body);
-    if (filename == null || shownBody == null) return false;
-    return shownBody.isNotEmpty && shownBody != filename;
+    return caption.trim().isEmpty ? null : caption;
   }
 
   String? get chatListMediaCaption =>
