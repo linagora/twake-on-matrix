@@ -422,13 +422,26 @@ void main() {
     tester,
   ) async {
     final requested = <String>[];
-    final heavyJpeg = Uint8List(200 * 1024)..setAll(0, [0xFF, 0xD8]);
-    final httpClient = MockClient((request) {
-      final isThumbnail = request.url.path.contains('thumbnail');
-      requested.add(isThumbnail ? 'thumbnail' : 'original');
-      return isThumbnail
-          ? Completer<http.Response>().future
-          : Future.value(http.Response.bytes(heavyJpeg, 200));
+    final aborted = <String>[];
+    // Decoders ignore what follows the end of a PNG.
+    final heavyPng = Uint8List(200 * 1024)..setAll(0, _pngBytes);
+    final httpClient = MockClient.streaming((request, _) {
+      final name = request.url.path.contains('thumbnail')
+          ? 'thumbnail'
+          : 'original';
+      requested.add(name);
+      (request as http.AbortableRequest).abortTrigger!.then(
+        (_) => aborted.add(name),
+      );
+      return name == 'thumbnail'
+          ? Completer<http.StreamedResponse>().future
+          : Future.value(
+              http.StreamedResponse(
+                Stream.value(heavyPng),
+                200,
+                contentLength: heavyPng.length,
+              ),
+            );
     });
 
     await http.runWithClient(() async {
@@ -452,6 +465,7 @@ void main() {
         await tester.pump();
       }
       expect(requested, ['original', 'thumbnail']);
+      expect(aborted, isEmpty);
 
       await tester.pump(const Duration(seconds: 11));
       for (var i = 0; i < 10; i++) {
@@ -459,7 +473,14 @@ void main() {
       }
 
       expect(requested, ['original', 'thumbnail', 'original']);
-      expect(find.byType(ClipRRect), findsOneWidget);
+      // The others end with the download, once the image is there.
+      expect(aborted.first, 'thumbnail');
+
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
+      expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
     }, () => httpClient);
   });
 

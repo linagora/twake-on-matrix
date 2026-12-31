@@ -106,27 +106,41 @@ class SharedImageDownloads {
     Uri original,
     _Download download,
   ) async {
+    final giveUp = Completer<void>();
     try {
       final small = await _send(
         thumbnail,
         download,
+        giveUp: giveUp.future,
       ).then(http.Response.fromStream).timeout(_thumbnailTimeout);
       if (small.statusCode == 200) {
         download.isThumbnail = true;
         return small;
       }
     } on Exception catch (_) {
+      // A timeout only stops waiting: this closes the stalled thumbnail alone.
+      giveUp.complete();
       // The original may still load. An aborted download throws again below.
     }
     return http.Response.fromStream(await _send(original, download));
   }
 
-  Future<http.StreamedResponse> _send(Uri uri, _Download download) async {
+  Future<http.StreamedResponse> _send(
+    Uri uri,
+    _Download download, {
+    Future<void>? giveUp,
+  }) async {
     final abort = download.abortTrigger;
     // Nobody waits any more: do not open a client for the next request.
     if (abort.isCompleted) throw http.RequestAbortedException(uri);
     return (_client ??= http.Client()).send(
-      http.AbortableRequest('GET', uri, abortTrigger: abort.future),
+      http.AbortableRequest(
+        'GET',
+        uri,
+        abortTrigger: giveUp == null
+            ? abort.future
+            : Future.any([abort.future, giveUp]),
+      ),
     );
   }
 }
