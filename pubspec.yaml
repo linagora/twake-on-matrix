@@ -160,7 +160,7 @@ dependencies:
   receive_sharing_intent:
     git:
       url: https://github.com/linagora/receive_sharing_intent.git
-      ref: fix/ios-share-unsaved-screenshot
+      ref: main
   record: 6.1.1
   riverpod_annotation: 4.0.7
   rxdart: ^0.27.7
