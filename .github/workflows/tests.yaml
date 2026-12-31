@@ -62,8 +62,12 @@ jobs:
         run: ./scripts/code_analyze.sh
 
   widget_test:
-    name: Widget test
+    name: Widget test (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4
@@ -129,10 +133,17 @@ jobs:
           echo "✅ Contents of ./vodozemac/debug/:"
           ls -l ./vodozemac/debug
 
+      # One file in three goes to each shard. `flutter test --total-shards` splits
+      # the tests, not the files: every shard would still compile all of them.
       - name: Run widget test
+        env:
+          SHARD: ${{ matrix.shard }}
         run: |
           flutter pub run build_runner build -d
-          flutter test
+          mapfile -t files < <(find test -name '*_test.dart' | LC_ALL=C sort | awk -v shard="$SHARD" 'NR % 3 == shard - 1')
+          echo "Shard $SHARD: ${#files[@]} files"
+          test "${#files[@]}" -gt 0
+          flutter test "${files[@]}"
 
   # integration_test:
   #   name: Integration test

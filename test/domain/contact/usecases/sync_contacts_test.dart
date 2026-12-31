@@ -3,6 +3,7 @@ import 'package:twake_chat/domain/contact/entities/contact_source_kind.dart';
 import 'package:twake_chat/domain/contact/entities/contact_source_value.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
 import 'package:twake_chat/domain/contact/policy/contact_resolution_policy.dart';
+import 'package:twake_chat/domain/contact/repositories/unified_contact_repository.dart';
 import 'package:twake_chat/domain/contact/sources/contact_source.dart';
 import 'package:twake_chat/domain/contact/usecases/sync_contacts.dart';
 
@@ -45,6 +46,24 @@ class _EndsSessionSource implements ContactSource {
         ),
       ),
     ];
+  }
+}
+
+/// Keeps what each [upsertAll] was given.
+class _RecordingRepository extends Fake implements UnifiedContactRepository {
+  _RecordingRepository(this._repository, this._writes);
+
+  final UnifiedContactRepository _repository;
+  final List<List<UnifiedContact>> _writes;
+
+  @override
+  Future<List<UnifiedContact>> getContacts(String userId) =>
+      _repository.getContacts(userId);
+
+  @override
+  Future<void> upsertAll(String userId, Iterable<UnifiedContact> contacts) {
+    _writes.add(contacts.toList());
+    return _repository.upsertAll(userId, contacts);
   }
 }
 
@@ -201,6 +220,32 @@ void main() {
     ]).execute(userId);
 
     expect(repository.store[bob]?.sources, contains(userInfo));
+  });
+
+  test('writes only the contacts that changed', () async {
+    final writes = <List<UnifiedContact>>[];
+    Future<void> syncWith(List<SourcedContact> contacts) => SyncContactsUseCase(
+      repository: _RecordingRepository(repository, writes),
+      policy: const ContactResolutionPolicy(),
+      sources: [source(ContactSourceKind.tomAddressBook, contacts)],
+    ).execute(userId);
+    const kind = ContactSourceKind.tomAddressBook;
+    final jean = sourced('@jean:server', kind, 'Jean');
+
+    await syncWith([jean, sourced('@eve:server', kind, 'Eve')]);
+    await syncWith([jean, sourced('@eve:server', kind, 'Eve')]);
+    await syncWith([jean, sourced('@eve:server', kind, 'Eve Martin')]);
+
+    expect(
+      [
+        for (final contacts in writes)
+          [for (final contact in contacts) contact.displayNameOrId],
+      ],
+      [
+        ['Jean', 'Eve'],
+        ['Eve Martin'],
+      ],
+    );
   });
 
   test('empty sources do not write to the repository', () async {

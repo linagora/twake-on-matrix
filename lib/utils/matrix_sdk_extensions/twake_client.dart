@@ -71,6 +71,26 @@ class TwakeClient extends Client
     this,
   );
 
+  Map<String, Object?>? _directChatsContent;
+  Map<String, List<String>> _directChats = const {};
+
+  /// The SDK copies the whole map at each read, and a row of the chat list
+  /// reads it several times. A sync replaces the content, never edits it.
+  @override
+  Map<String, List<String>> get directChats {
+    final content = accountData['m.direct']?.content;
+    if (!identical(content, _directChatsContent)) {
+      _directChatsContent = content;
+      _directChats = Map.unmodifiable(
+        super.directChats.map(
+          (userId, roomIds) =>
+              MapEntry(userId, List<String>.unmodifiable(roomIds)),
+        ),
+      );
+    }
+    return _directChats;
+  }
+
   /// The thread choices written here, until the sync echoes them.
   final threadPrefsWrites = ThreadPrefsLocalWrites();
 
