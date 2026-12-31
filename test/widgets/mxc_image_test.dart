@@ -418,6 +418,51 @@ void main() {
     }, () => httpClient);
   });
 
+  testWidgets('MxcImage_whenTheStillThumbnailNeverComes_showsTheOriginal', (
+    tester,
+  ) async {
+    final requested = <String>[];
+    final heavyJpeg = Uint8List(200 * 1024)..setAll(0, [0xFF, 0xD8]);
+    final httpClient = MockClient((request) {
+      final isThumbnail = request.url.path.contains('thumbnail');
+      requested.add(isThumbnail ? 'thumbnail' : 'original');
+      return isThumbnail
+          ? Completer<http.Response>().future
+          : Future.value(http.Response.bytes(heavyJpeg, 200));
+    });
+
+    await http.runWithClient(() async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            activeMatrixClientProvider.overrideWithValue(_FakeClient()),
+          ],
+          child: MaterialApp(
+            home: MxcImage(
+              uri: Uri.parse('mxc://localhost/avatar'),
+              isThumbnail: false,
+              stillThumbnailSize: 240,
+              width: 40,
+              height: 40,
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+      }
+      expect(requested, ['original', 'thumbnail']);
+
+      await tester.pump(const Duration(seconds: 11));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+      }
+
+      expect(requested, ['original', 'thumbnail', 'original']);
+      expect(find.byType(ClipRRect), findsOneWidget);
+    }, () => httpClient);
+  });
+
   group('MxcImage shared downloads', () {
     Future<void> showAvatars(WidgetTester tester, int count) =>
         tester.pumpWidget(

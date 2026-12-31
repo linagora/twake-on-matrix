@@ -15,6 +15,9 @@ class SharedImageDownloads {
 
   static const _timeout = Duration(seconds: 30);
 
+  /// Leaves time to ask for the original again within [_timeout].
+  static const _thumbnailTimeout = Duration(seconds: 10);
+
   /// A smaller image is not worth a second request.
   static const _heavyBytes = 100 * 1024;
 
@@ -103,17 +106,22 @@ class SharedImageDownloads {
     Uri original,
     _Download download,
   ) async {
-    final small = await http.Response.fromStream(
-      await _send(thumbnail, download),
-    );
-    if (small.statusCode == 200) {
-      download.isThumbnail = true;
-      return small;
+    try {
+      final small = await _send(
+        thumbnail,
+        download,
+      ).then(http.Response.fromStream).timeout(_thumbnailTimeout);
+      if (small.statusCode == 200) {
+        download.isThumbnail = true;
+        return small;
+      }
+    } on Exception catch (_) {
+      // The original may still load. An aborted download throws again below.
     }
     return http.Response.fromStream(await _send(original, download));
   }
 
-  Future<http.StreamedResponse> _send(Uri uri, _Download download) {
+  Future<http.StreamedResponse> _send(Uri uri, _Download download) async {
     final abort = download.abortTrigger;
     // Nobody waits any more: do not open a client for the next request.
     if (abort.isCompleted) throw http.RequestAbortedException(uri);

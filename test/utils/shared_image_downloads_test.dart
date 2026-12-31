@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -131,6 +132,58 @@ void main() {
 
       expect(await download(), heavy);
       expect(requested, ['/original', '/thumbnail', '/original']);
+    });
+
+    test('is asked again when the thumbnail request fails', () async {
+      original = image([0xFF, 0xD8], heavy);
+      final httpClient = MockClient((request) async {
+        requested.add(request.url.path);
+        if (request.url.path == '/thumbnail') {
+          throw http.ClientException('Connection reset', request.url);
+        }
+        return http.Response.bytes(original, 200);
+      });
+
+      expect(await http.runWithClient(download, () => httpClient), heavy);
+      expect(requested, ['/original', '/thumbnail', '/original']);
+    });
+
+    test('is not asked again once nobody waits', () async {
+      original = image([0xFF, 0xD8], heavy);
+      final thumbnailAsked = Completer<void>();
+      final httpClient = MockClient.streaming((request, _) {
+        requested.add(request.url.path);
+        if (request.url.path == '/original') {
+          return Future.value(
+            http.StreamedResponse(
+              Stream.value(original),
+              200,
+              contentLength: heavy,
+            ),
+          );
+        }
+        thumbnailAsked.complete();
+        return (request as http.Abortable).abortTrigger!.then(
+          (_) => throw http.RequestAbortedException(request.url),
+        );
+      });
+
+      await http.runWithClient(() async {
+        final base = Uri.parse('http://localhost');
+        final download = SharedImageDownloads.instance.join(
+          base.replace(path: '/original'),
+          thumbnail: base.replace(path: '/thumbnail'),
+        );
+        final aborted = expectLater(
+          download.response,
+          throwsA(isA<http.RequestAbortedException>()),
+        );
+        await thumbnailAsked.future;
+        download.leave();
+        await aborted;
+      }, () => httpClient);
+
+      expect(requested, ['/original', '/thumbnail']);
     });
   });
 }
