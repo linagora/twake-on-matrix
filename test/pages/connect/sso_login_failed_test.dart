@@ -341,32 +341,42 @@ void main() {
   group('ssoLoginActionMobile with a Twake SSO', () {
     late SsoTokenVault vault;
     late FakeSsoRefreshTokenStore store;
+    late FakeLoginSessions loginSessions;
 
-    HomeserverSummary summary({required bool jwtFlow, int providers = 1}) =>
-        HomeserverSummary(
-          discoveryInformation: DiscoveryInformation.fromJson({
-            'm.homeserver': {'base_url': 'https://matrix.example/'},
-            'm.authentication': {'issuer': 'https://sso.example'},
-            'app.twake.chat': {'enable_twake_drive': true},
-          }),
-          versions: GetVersionsResponse(versions: const ['v1.11']),
-          loginFlows: [
-            LoginFlow.fromJson({
-              'type': AuthenticationTypes.sso,
-              'identity_providers': [
-                for (var i = 0; i < providers; i++)
-                  {'id': 'idp$i', 'name': 'IdP $i'},
-              ],
-            }),
-            LoginFlow(type: LoginType.mLoginToken),
-            if (jwtFlow) LoginFlow(type: AppConstants.jwtLoginType),
+    HomeserverSummary summary({
+      required bool jwtFlow,
+      int providers = 1,
+      String baseUrl = 'https://matrix.example/',
+    }) => HomeserverSummary(
+      discoveryInformation: DiscoveryInformation.fromJson({
+        'm.homeserver': {'base_url': baseUrl},
+        'm.authentication': {'issuer': 'https://sso.example'},
+        'app.twake.chat': {'enable_twake_drive': true},
+      }),
+      versions: GetVersionsResponse(versions: const ['v1.11']),
+      loginFlows: [
+        LoginFlow.fromJson({
+          'type': AuthenticationTypes.sso,
+          'identity_providers': [
+            for (var i = 0; i < providers; i++)
+              {'id': 'idp$i', 'name': 'IdP $i'},
           ],
-        );
+        }),
+        LoginFlow(type: LoginType.mLoginToken),
+        if (jwtFlow) LoginFlow(type: AppConstants.jwtLoginType),
+      ],
+    );
 
-    DriveIdToken tokens() => DriveIdToken(
+    DriveIdToken tokens({
+      String? workplaceFqdn = 'alice.twake.example',
+      String? subject,
+      String? email,
+    }) => DriveIdToken(
       value: 'sso-id-token',
       expiresAt: DateTime.utc(2030),
-      workplaceFqdn: 'alice.twake.example',
+      workplaceFqdn: workplaceFqdn,
+      subject: subject,
+      email: email,
       refreshToken: 'sso-refresh-token',
     );
 
@@ -375,20 +385,27 @@ void main() {
       required TwakeSsoSource source,
       bool jwtFlow = true,
       int providers = 1,
+      String homeserver = 'https://matrix.twake.example',
+      String wellKnownHomeserver = 'https://matrix.example/',
     }) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
+      client.homeserver = Uri.parse(homeserver);
       vault = SsoTokenVault();
       store = FakeSsoRefreshTokenStore();
+      loginSessions = FakeLoginSessions(loginClient: () async => client);
       // The login reads the summary it checked, not the active account's.
-      final checked = summary(jwtFlow: jwtFlow, providers: providers);
+      final checked = summary(
+        jwtFlow: jwtFlow,
+        providers: providers,
+        baseUrl: wellKnownHomeserver,
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             loginSessionsProvider.overrideWithValue(
-              FakeLoginSessions(loginClient: () async => client)
-                ..homeserverSummary = checked,
+              loginSessions..homeserverSummary = checked,
             ),
             twakeSsoSourceProvider(
               checked.twakeDriveConfig,
@@ -589,6 +606,217 @@ void main() {
 
       expect(result, SsoLoginState.tokenEmpty);
       expect(source.signIns, 0);
+    });
+
+    group('the homeserver of the domain of the person', () {
+      void answerWebLogin() {
+        const channel = MethodChannel('flutter_web_auth_2');
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              channel,
+              (call) async => 'twake.chat://login?loginToken=web-login-token',
+            );
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null),
+        );
+      }
+
+      Future<SsoLoginState> logIn(
+        WidgetTester tester,
+        BuildContext context,
+      ) async {
+        final result = host.ssoLoginActionMobile(context: context, id: 'sso');
+        await tester.pump(const Duration(milliseconds: 100));
+        matrix.onClientLoginStateChanged.add(loggedIn());
+        await tester.pump(const Duration(seconds: 1));
+        return result;
+      }
+
+      void expectWebLogin() {
+        expect(client.loginTypes, [LoginType.mLoginToken]);
+        expect(vault.of('@a:example.com'), isNull);
+        expect(store.tokens, isEmpty);
+      }
+
+      final domainsOfTheToken = <String, DriveIdToken Function()>{
+        'the domain of its workplace': () => tokens(),
+        'the domain of its subject': () =>
+            tokens(workplaceFqdn: null, subject: 'alice@twake.example'),
+        'the domain of its email': () => tokens(
+          workplaceFqdn: 'aliceacme.platform.example',
+          email: 'Alice@Twake.Example',
+        ),
+      };
+      domainsOfTheToken.forEach((name, token) {
+        testWidgets('takes the id token, found by $name', (tester) async {
+          final source = _FakeTwakeSso(() async => token());
+          final context = await pumpLogin(tester, source: source);
+
+          expect(await logIn(tester, context), SsoLoginState.success);
+          expect(client.loginTypes, [AppConstants.jwtLoginType]);
+        });
+      });
+
+      testWidgets('takes the id token whatever the case of its address', (
+        tester,
+      ) async {
+        final source = _FakeTwakeSso(() async => tokens());
+        final context = await pumpLogin(
+          tester,
+          source: source,
+          homeserver: 'https://Matrix.Twake.Example/',
+        );
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expect(client.loginTypes, [AppConstants.jwtLoginType]);
+      });
+
+      testWidgets('another homeserver logs in through the web, with no id '
+          'token', (tester) async {
+        answerWebLogin();
+        final source = _FakeTwakeSso(() async => tokens());
+        final context = await pumpLogin(
+          tester,
+          source: source,
+          homeserver: 'https://matrix.other.example',
+        );
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expect(source.signIns, 1);
+        expectWebLogin();
+      });
+
+      testWidgets('a member of an organization logs in to the homeserver of '
+          'its domain with the id token', (tester) async {
+        final source = _FakeTwakeSso(
+          () async => tokens(email: 'alice@acme.example'),
+        );
+        final context = await pumpLogin(
+          tester,
+          source: source,
+          homeserver: 'https://matrix.acme.example',
+        );
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expect(client.loginTypes, [AppConstants.jwtLoginType]);
+      });
+
+      testWidgets('a member of an organization logs in to the homeserver of '
+          'the domain of its workplace through the web', (tester) async {
+        answerWebLogin();
+        final source = _FakeTwakeSso(
+          () async => tokens(email: 'alice@acme.example'),
+        );
+        final context = await pumpLogin(tester, source: source);
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expectWebLogin();
+      });
+
+      testWidgets('a token whose addresses name two domains logs in through '
+          'the web', (tester) async {
+        answerWebLogin();
+        final source = _FakeTwakeSso(
+          () async => tokens(
+            email: 'alice@twake.example',
+            subject: 'alice@other.example',
+          ),
+        );
+        final context = await pumpLogin(tester, source: source);
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expectWebLogin();
+      });
+
+      testWidgets('the id token logs in only while the homeserver is still '
+          'the one of the domain of the person', (tester) async {
+        final source = _FakeTwakeSso(() async => tokens());
+        final context = await pumpLogin(tester, source: source);
+        loginSessions.beforeLogin = () =>
+            client.homeserver = Uri.parse('https://matrix.other.example');
+
+        final result = host.ssoLoginActionMobile(context: context, id: 'sso');
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(await result, SsoLoginState.error);
+        expect(client.logins, 0);
+        expect(vault.of('@a:example.com'), isNull);
+      });
+
+      testWidgets('the address the login goes to decides, not the well-known '
+          'of the homeserver', (tester) async {
+        answerWebLogin();
+        final source = _FakeTwakeSso(() async => tokens());
+        final context = await pumpLogin(
+          tester,
+          source: source,
+          homeserver: 'https://matrix.other.example',
+          wellKnownHomeserver: 'https://matrix.twake.example/',
+        );
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expectWebLogin();
+      });
+
+      for (final homeserver in [
+        'https://matrix.twake.example.other.example',
+        'https://matrix.alice.twake.example',
+      ]) {
+        testWidgets('$homeserver logs in through the web, with no id token', (
+          tester,
+        ) async {
+          answerWebLogin();
+          final source = _FakeTwakeSso(() async => tokens());
+          final context = await pumpLogin(
+            tester,
+            source: source,
+            homeserver: homeserver,
+          );
+
+          expect(await logIn(tester, context), SsoLoginState.success);
+          expectWebLogin();
+        });
+      }
+
+      for (final homeserver in [
+        'https://chat.twake.example',
+        'https://matrix-twake.example',
+        'https://matrix.twake.example:8448',
+        'http://matrix.twake.example',
+      ]) {
+        testWidgets('$homeserver logs in through the web without the SSO '
+            'sign-in first', (tester) async {
+          answerWebLogin();
+          final source = _FakeTwakeSso(() async => tokens());
+          final context = await pumpLogin(
+            tester,
+            source: source,
+            homeserver: homeserver,
+          );
+
+          expect(await logIn(tester, context), SsoLoginState.success);
+          expect(source.signIns, 0);
+          expectWebLogin();
+        });
+      }
+
+      testWidgets('a token with no domain logs in through the web', (
+        tester,
+      ) async {
+        answerWebLogin();
+        final source = _FakeTwakeSso(
+          () async => tokens(workplaceFqdn: null, subject: 'alice'),
+        );
+        final context = await pumpLogin(tester, source: source);
+
+        expect(await logIn(tester, context), SsoLoginState.success);
+        expect(source.signIns, 1);
+        expectWebLogin();
+      });
     });
   });
 

@@ -12,6 +12,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/config/app_constants.dart';
 import 'package:twake_chat/domain/drive/entities/drive_id_token.dart';
 import 'package:twake_chat/domain/drive/exceptions/drive_exception.dart';
+import 'package:twake_chat/domain/drive/policy/sso_homeserver_policy.dart';
 import 'package:twake_chat/providers/sso_token_vault_provider.dart';
 import 'package:twake_chat/pages/connect/connect_page.dart';
 import 'package:twake_chat/pages/connect/sso_login_state.dart';
@@ -31,6 +32,8 @@ mixin ConnectPageMixin {
   static const saasRegistrationTimeout = Duration(seconds: 120);
 
   static const windowNameValue = '_self';
+
+  static const _ssoHomeserver = SsoHomeserverPolicy();
 
   LoginSessions _sessionsOf(BuildContext context) => ProviderScope.containerOf(
     context,
@@ -127,13 +130,18 @@ mixin ConnectPageMixin {
       final config = _loginSummaryOf(context).twakeDriveConfig;
       final signsInOnce = _signsInOnce(context, config);
       final issuer = config.ssoUrl;
-      final DriveIdToken? tokens;
+      final sessions = _sessionsOf(context);
+      final client = await sessions.loginClient();
+      // `loginClient` waits for the cleanup retries: the user may have left.
+      if (!context.mounted) return SsoLoginState.error;
+      final tokens = signsInOnce && _ssoHomeserver.mayTake(client.homeserver)
+          ? await _ssoTokensFor(container, config, client)
+          : null;
+      if (!context.mounted) return SsoLoginState.error;
       final String token;
-      if (signsInOnce) {
-        tokens = await container.read(twakeSsoSourceProvider(config)).signIn();
+      if (tokens != null) {
         token = tokens.value;
       } else {
-        tokens = null;
         final result = await authenticateWithWebAuth(context: context, id: id);
         if (!context.mounted) return SsoLoginState.error;
         final loginToken = Uri.parse(result).queryParameters['loginToken'];
@@ -143,16 +151,16 @@ mixin ConnectPageMixin {
         }
         token = loginToken;
       }
-      if (!context.mounted) return SsoLoginState.error;
-      final sessions = _sessionsOf(context);
-      final client = await sessions.loginClient();
-      // `loginClient` waits for the cleanup retries: the user may have left.
-      if (!context.mounted) return SsoLoginState.error;
       final state = await loginWithToken(
         sessions,
         client,
         token,
-        type: signsInOnce ? AppConstants.jwtLoginType : LoginType.mLoginToken,
+        type: tokens != null
+            ? AppConstants.jwtLoginType
+            : LoginType.mLoginToken,
+        stillTakesToken: tokens == null
+            ? null
+            : () => _ssoHomeserver.takes(client.homeserver, tokens),
       );
       final userId = client.userID;
       if (tokens != null && state == SsoLoginState.success && userId != null) {
@@ -190,6 +198,24 @@ mixin ConnectPageMixin {
     }
   }
 
+  /// The tokens of a sign-in at the Twake SSO, or null when [client] is not
+  /// the homeserver of the domain of the person: it then logs in on the web.
+  Future<DriveIdToken?> _ssoTokensFor(
+    ProviderContainer container,
+    DriveConfig config,
+    Client client,
+  ) async {
+    final tokens = await container
+        .read(twakeSsoSourceProvider(config))
+        .signIn();
+    if (_ssoHomeserver.takes(client.homeserver, tokens)) return tokens;
+    Logs().i(
+      'ConnectPageMixin:: ssoLoginActionMobile(): not the homeserver of the '
+      'domain of the person, web login',
+    );
+    return null;
+  }
+
   /// Keeps the refresh token for the next start. A store that fails does not
   /// fail the login: the next start signs in again for Drive.
   Future<void> _rememberRefreshToken(
@@ -210,8 +236,9 @@ mixin ConnectPageMixin {
 
   /// One sign-in at the SSO opens both the Matrix session and Drive, when the
   /// SSO is configured, the homeserver takes its id token and it offers no
-  /// choice of identity provider. Otherwise the login goes through the
-  /// homeserver SSO as before, with the provider the user chose.
+  /// choice of identity provider, and when the homeserver is the one of the
+  /// person's domain ([SsoHomeserverPolicy]). Otherwise the login goes through
+  /// the homeserver SSO, with the provider the user chose.
   bool _signsInOnce(BuildContext context, DriveConfig config) {
     return config.isEnabled &&
         supportsFlow(context: context, flowType: AppConstants.jwtLoginType) &&
@@ -298,16 +325,23 @@ mixin ConnectPageMixin {
     Client client,
     String token, {
     String type = LoginType.mLoginToken,
+    bool Function()? stillTakesToken,
   }) async {
     final dialogResult = await TwakeDialog.showStreamDialogFullScreen(
       account: client,
       future: () async => sessions.trackLogin(
         client,
-        () => client.login(
-          type,
-          token: token,
-          initialDeviceDisplayName: PlatformInfos.clientName,
-        ),
+        () {
+          // Read again at the last moment: the login waited for cleanups.
+          if (stillTakesToken != null && !stillTakesToken()) {
+            throw StateError('the homeserver of the login changed');
+          }
+          return client.login(
+            type,
+            token: token,
+            initialDeviceDisplayName: PlatformInfos.clientName,
+          );
+        },
         // The SSO logout is offered for every token login, JWT included.
         loginType: LoginType.mLoginToken,
       ),
