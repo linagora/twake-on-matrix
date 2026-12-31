@@ -51,6 +51,9 @@ class FakeLoginSessions extends Fake implements LoginSessions {
   /// The login type of each tracked login, in order.
   final loginTypes = <String>[];
 
+  /// Runs while a tracked login waits, before it starts.
+  void Function()? beforeLogin;
+
   @override
   Future<T> trackLogin<T>(
     Client client,
@@ -58,6 +61,7 @@ class FakeLoginSessions extends Fake implements LoginSessions {
     required String loginType,
   }) {
     loginTypes.add(loginType);
+    beforeLogin?.call();
     return login();
   }
 }

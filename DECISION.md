@@ -1462,3 +1462,21 @@ that choice:
 - The cards of a board share one read. A card shown again after a minute reads
   the board again, and keeps the known one meanwhile.
 - Changing a task from its card (D932 of the web) is out of scope.
+
+## D70. The SSO login is used with the homeserver of the person's domain (decided by Crash--, CTO, 2026-12-31)
+
+The one sign-in at the Twake SSO (`mobile-single-login` in the Twake docs)
+logs in to the homeserver of the person's domain, `https://matrix.<domain>`
+on its default port, where `<domain>` is read in the id token the SSO
+returned. Any other homeserver logs in through its own SSO in the browser,
+as one that offers no JWT login. The address compared is the one the login
+request goes to.
+
+### Reading the domain, and the browser at once (proposed by the agent, to be confirmed by Crash--, CTO, 2026-12-31)
+
+- The domain is the one of `email`, else of `sub` when it is an address.
+  When both are addresses of two domains, the login goes through the browser.
+  Only a token with neither gives the parent of `workplaceFqdn`.
+- A homeserver whose host is not `matrix.<domain>` goes to the browser at
+  once. Another one goes there after the sign-in at the Twake SSO, whose
+  tokens the app then drops.
