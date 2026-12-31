@@ -19,6 +19,7 @@ void main() {
         invite: anyNamed('invite'),
         isDirect: anyNamed('isDirect'),
         preset: anyNamed('preset'),
+        creationContent: anyNamed('creationContent'),
       ),
     ).thenAnswer((_) async => createdRoomId);
     when(
