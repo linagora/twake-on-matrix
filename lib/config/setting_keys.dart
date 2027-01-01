@@ -37,6 +37,7 @@ abstract class SettingKeys {
   static const String composerStyle = 'chat.twake.composer_style';
   static const String bubbleAlign = 'chat.twake.bubble_align';
   static const String textSize = 'chat.twake.text_size';
+  static const String highContrast = 'chat.twake.high_contrast';
 
   static const String analyticsVisit = 'chat.twake.analytics_visit';
   static const String analyticsSnapshotWeek =

@@ -80,6 +80,13 @@ final _options = [
     read: (preferences) => preferences.textSize.name,
     withOther: (p) => p.copyWith(textSize: TextSize.large),
   ),
+  _Option(
+    'high contrast',
+    other: 'true',
+    choose: (controller) => controller.setHighContrast(true),
+    read: (preferences) => '${preferences.highContrast}',
+    withOther: (p) => p.copyWith(highContrast: true),
+  ),
 ];
 
 /// Every option set to its other choice.

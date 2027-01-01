@@ -51,6 +51,9 @@ class DisplayPreferencesRepository {
         TextSize.values,
         defaults.textSize,
       ),
+      highContrast: bool.tryParse(
+        await _store.getItem(SettingKeys.highContrast) ?? '',
+      ),
     );
   }
 
@@ -74,6 +77,10 @@ class DisplayPreferencesRepository {
     );
     await _store.setItem(SettingKeys.bubbleAlign, preferences.bubbleAlign.name);
     await _store.setItem(SettingKeys.textSize, preferences.textSize.name);
+    await _store.setItem(
+      SettingKeys.highContrast,
+      preferences.highContrast?.toString(),
+    );
   }
 
   /// The ids of the steps seen; ids of a newer version are kept.

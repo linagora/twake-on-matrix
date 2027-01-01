@@ -27,6 +27,7 @@ const _allOther = DisplayPreferencesState(
   bubbleAlign: BubbleAlign.left,
   searchStyle: ChatListSearchStyle.collapsing,
   textSize: TextSize.large,
+  highContrast: true,
 );
 const _allOtherStored = {
   SettingKeys.chatListDensity: 'compact',
@@ -36,6 +37,7 @@ const _allOtherStored = {
   SettingKeys.bubbleAlign: 'left',
   SettingKeys.searchStyle: 'collapsing',
   SettingKeys.textSize: 'large',
+  SettingKeys.highContrast: 'true',
 };
 
 Future<Map<String, Object?>> _device() async {
@@ -144,6 +146,18 @@ void _choicesTests() {
       await repository.save(_allOther);
 
       expect(await _device(), _allOtherStored);
+    });
+
+    test('high contrast turned off is not the same as never chosen', () async {
+      final repository = _repository({});
+
+      await repository.save(const DisplayPreferencesState(highContrast: false));
+      expect((await _device())[SettingKeys.highContrast], 'false');
+      expect((await repository.load()).highContrast, isFalse);
+
+      await repository.save(const DisplayPreferencesState());
+      expect(await _device(), isNot(contains(SettingKeys.highContrast)));
+      expect((await repository.load()).highContrast, isNull);
     });
 
     test('what is saved is what the next load reads', () async {

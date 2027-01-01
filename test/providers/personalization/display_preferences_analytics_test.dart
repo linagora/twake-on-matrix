@@ -87,6 +87,11 @@ void main() {
     expectChange('text_size', 'normal');
   });
 
+  test('high contrast uses the value of the web', () {
+    controller.setHighContrast(true);
+    expectChange('high_contrast', 'true');
+  });
+
   test('choosing what is already chosen reports nothing', () {
     controller.setSearchStyle(ChatListSearchStyle.bottomBar);
 

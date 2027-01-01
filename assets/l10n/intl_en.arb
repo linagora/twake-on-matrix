@@ -5034,5 +5034,17 @@
   "@chatsInCommon": {
     "type": "text",
     "placeholders": {}
+  },
+  "accessibility": "Accessibility",
+  "@accessibility": {
+    "description": "Title of the accessibility section of Settings › Personalization",
+    "type": "text",
+    "placeholders": {}
+  },
+  "highContrast": "High contrast",
+  "@highContrast": {
+    "description": "Switch that turns on the high-contrast colours of the app",
+    "type": "text",
+    "placeholders": {}
   }
 }

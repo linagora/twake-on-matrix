@@ -37,5 +37,9 @@ abstract class DisplayPreferencesState with _$DisplayPreferencesState {
     @Default(ComposerStyle.classic) ComposerStyle composerStyle,
     @Default(BubbleAlign.ownRight) BubbleAlign bubbleAlign,
     @Default(TextSize.medium) TextSize textSize,
+
+    /// Null until chosen: the app follows the accessibility setting of the
+    /// system.
+    bool? highContrast,
   }) = _DisplayPreferencesState;
 }
