@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:twake_chat/data/group_info/repositories/group_info_repository_impl.provider.dart';
+import 'package:twake_chat/data/scheduled_message/datasources_impl/scheduled_message_source.provider.dart';
 import 'package:twake_chat/domain/group_info/entities/group_info_changes.dart';
 import 'package:twake_chat/domain/group_info/exceptions/group_info_exception.dart';
 import 'package:twake_chat/domain/group_info/repositories/group_info_repository.dart';
@@ -10,6 +11,7 @@ import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_controller.dart';
 import 'package:twake_chat/pages/chat_details/chat_details_edit_state.dart';
 
+import '../../domain/scheduled_message/usecases/fake_scheduled_message_source.dart';
 import 'chat_details_edit_controller_test.mocks.dart';
 
 @GenerateNiceMocks([MockSpec<GroupInfoRepository>()])
@@ -17,14 +19,19 @@ void main() {
   const roomId = '!room:example.com';
 
   late MockGroupInfoRepository repository;
+  late FakeScheduledMessageSource scheduled;
   late ProviderContainer container;
   ProviderSubscription<ChatDetailsEditState>? subscription;
 
   setUp(() {
     repository = MockGroupInfoRepository();
+    scheduled = FakeScheduledMessageSource();
     container = ProviderContainer.test(
       retry: (_, _) => null,
-      overrides: [groupInfoRepositoryProvider.overrideWithValue(repository)],
+      overrides: [
+        groupInfoRepositoryProvider.overrideWithValue(repository),
+        scheduledMessageSourceProvider.overrideWithValue(scheduled),
+      ],
     );
   });
 
@@ -77,6 +84,15 @@ void main() {
     // Assert
     verify(repository.enableEncryption(roomId)).called(1);
     expect(state().isEncrypted, isTrue);
+  });
+
+  test('enableEncryption_group_doesNotCheckScheduledMessages', () async {
+    // Act
+    await controller().enableEncryption();
+
+    // Assert
+    expect(scheduled.supportChecks, 0);
+    expect(scheduled.calls, isEmpty);
   });
 
   test('enableEncryption_refused_throwsAndKeepsItOff', () async {

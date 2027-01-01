@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mobile_notifications_switch.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_style.dart';
+import 'package:twake_chat/pages/chat_profile_info/encryption/direct_chat_encryption_switch.dart';
 import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_dialog.dart';
 import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
@@ -124,6 +125,14 @@ class ChatProfileInfoDetails extends StatelessWidget {
                     roomId: room!.id,
                     padding: const EdgeInsets.symmetric(
                       horizontal: ChatProfileInfoStyle.iconPadding,
+                    ),
+                  ),
+                  DirectChatEncryptionSwitch(
+                    key: ValueKey(room!.id),
+                    roomId: room!.id,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: ChatProfileInfoStyle.iconPadding,
+                      vertical: LinagoraSpacing.base * 2,
                     ),
                   ),
                   const SizedBox(height: ChatProfileInfoStyle.textSpacing),

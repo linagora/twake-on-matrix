@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:matrix/matrix.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:twake_chat/data/group_info/datasources/group_info_datasource.dart';
 import 'package:twake_chat/domain/account/exceptions/account_exception.dart';
+import 'package:twake_chat/domain/group_info/entities/room_encryption.dart';
+import 'package:twake_chat/domain/model/room/room_extension.dart';
 import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
 import 'package:twake_chat/event/twake_event_types.dart';
 
@@ -63,6 +66,26 @@ final class GroupInfoDatasourceImpl implements GroupInfoDatasource {
   @override
   bool isEncrypted(String roomId) =>
       _activeClient.getRoomById(roomId)?.encrypted ?? false;
+
+  @override
+  Stream<RoomEncryption> watchEncryption(String roomId) async* {
+    final room = _activeClient.getRoomById(roomId);
+    if (room == null) throw Exception('Unknown room $roomId');
+    await room.postLoad();
+    yield* room.client.onSync.stream
+        .map((_) => _encryptionOf(room))
+        .startWith(_encryptionOf(room))
+        .distinct();
+  }
+
+  RoomEncryption _encryptionOf(Room room) => RoomEncryption(
+    isEncrypted: room.encrypted,
+    canEnable:
+        !room.encrypted &&
+        room.client.encryptionEnabled &&
+        !room.isOpenToAnyone &&
+        room.canChangeStateEvent(EventTypes.Encryption),
+  );
 
   @override
   String? supportChatRoomId() {

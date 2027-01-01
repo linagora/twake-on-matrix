@@ -11,6 +11,7 @@ import 'package:twake_chat/data/room_notifications/repositories/mobile_notificat
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/user_info/get_user_info_state.dart';
 import 'package:twake_chat/domain/contact/entities/unified_contact.dart';
+import 'package:twake_chat/domain/group_info/entities/room_encryption.dart';
 import 'package:twake_chat/domain/model/user_info/user_info.dart';
 import 'package:twake_chat/domain/presence/entities/person_presence.dart';
 import 'package:twake_chat/domain/shared_chats/entities/shared_chat.dart';
@@ -21,6 +22,8 @@ import 'package:twake_chat/pages/chat_details/room_mobile_notifications/room_mob
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_app_bar_view.dart';
 import 'package:twake_chat/pages/chat_profile_info/chat_profile_info_details.dart';
+import 'package:twake_chat/pages/chat_profile_info/encryption/direct_chat_encryption_controller.dart';
+import 'package:twake_chat/pages/chat_profile_info/encryption/direct_chat_encryption_switch.dart';
 import 'package:twake_chat/pages/contacts_tab/contacts_controller.dart';
 import 'package:twake_chat/pages/shared_chats/providers/shared_chats_provider.dart';
 import 'package:twake_chat/pages/shared_chats/widgets/shared_chats_section.dart';
@@ -120,6 +123,13 @@ class _ProfileScreen {
           ),
           mobileNotificationsRepositoryProvider.overrideWithValue(
             FakeMobileNotificationsRepository(),
+          ),
+          directChatEncryptionControllerProvider(
+            '!dm:example.org',
+          ).overrideWithBuild(
+            (_, _) => Stream.value(
+              const RoomEncryption(isEncrypted: false, canEnable: true),
+            ),
           ),
           sharedChatsProvider(
             '@bob:example.org',
@@ -369,6 +379,20 @@ void _mobileNotificationsTests() {
     );
   });
 
+  testWidgets('a direct chat has an encryption switch in the header', (
+    tester,
+  ) async {
+    final screen = _ProfileScreen(tester, room: _room(isDirectChat: true));
+
+    await screen.pump();
+
+    expect(find.text('End-to-end encryption'), findsOneWidget);
+    expect(
+      tester.getRect(find.byType(DirectChatEncryptionSwitch)).bottom,
+      lessThanOrEqualTo(screen.tabs.top),
+    );
+  });
+
   for (final scale in [1.0, 2.0, 3.0]) {
     testWidgets('the longest direct chat profile still fits above the tabs '
         'at text scale $scale', (tester) async {
@@ -419,6 +443,7 @@ void _mobileNotificationsTests() {
     await screen.pump();
 
     expect(find.byType(RoomMobileNotificationsSwitch), findsNothing);
+    expect(find.byType(DirectChatEncryptionSwitch), findsNothing);
   });
 }
 
