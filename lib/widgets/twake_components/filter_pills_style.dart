@@ -13,6 +13,7 @@ class FilterPillsStyle {
   static const double spacing = 8;
   static const double dotRadius = 4;
   static const double dotGap = 6;
+  static const double checkSize = 16;
   static const double fadeWidth = 24;
   static const EdgeInsets padding = EdgeInsets.symmetric(horizontal: 16);
   static const EdgeInsets pillContentPadding = EdgeInsets.symmetric(

@@ -2,6 +2,7 @@ import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:flutter_highlight/themes/a11y-dark.dart';
 import 'package:flutter_highlight/themes/brown-paper.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
+import 'package:twake_chat/widgets/high_contrast/high_contrast_outline.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -184,10 +185,20 @@ abstract class TwakeThemes {
     );
   }
 
+  /// The focus of a keyboard: a ring of 3 px, 2 px away from the button, so
+  /// that it shows around a filled one too.
+  static WidgetStateProperty<BorderSide?> _focusRing(ColorScheme scheme) =>
+      WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.focused)
+            ? BorderSide(color: scheme.primary, width: 3, strokeAlign: 7 / 3)
+            : null,
+      );
+
   /// The theme of the app, in its high-contrast colours when the
   /// [MediaQuery] of [context] asks for them (see `ChosenHighContrast`).
   static ThemeData buildTheme(BuildContext context, Brightness brightness) {
-    final tokens = _tokens(highContrast: MediaQuery.highContrastOf(context));
+    final isHighContrast = MediaQuery.highContrastOf(context);
+    final tokens = _tokens(highContrast: isHighContrast);
     final (tw, other) = brightness == Brightness.light
         ? (tokens.light, tokens.dark)
         : (tokens.dark, tokens.light);
@@ -195,6 +206,7 @@ abstract class TwakeThemes {
     final paper = tw.background.paper;
     final textTheme = LinagoraTextTheme.material();
     final labelStyle = textTheme.labelSmall?.copyWith(fontSize: 11);
+    final focusRing = isHighContrast ? _focusRing(scheme) : null;
     final dialogShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
     );
@@ -206,6 +218,7 @@ abstract class TwakeThemes {
       colorScheme: scheme,
       textTheme: textTheme,
       extensions: [LinagoraTextThemeExtension.material(), tw],
+      adaptations: isHighContrast ? const [_SameSwitchOnApple()] : null,
       scaffoldBackgroundColor: paper,
       dividerColor: scheme.outlineVariant,
       dividerTheme: DividerThemeData(color: scheme.outlineVariant),
@@ -280,10 +293,15 @@ abstract class TwakeThemes {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConfig.borderRadius / 2),
           ),
-        ),
+        ).copyWith(side: focusRing),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: isHighContrast ? ButtonStyle(side: focusRing) : null,
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+        style: OutlinedButton.styleFrom(
+          shape: const StadiumBorder(),
+        ).copyWith(side: focusRing),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: paper,
@@ -297,7 +315,7 @@ abstract class TwakeThemes {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppConfig.borderRadius),
           ),
-        ),
+        ).copyWith(side: focusRing),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: scheme.primary,
@@ -307,6 +325,7 @@ abstract class TwakeThemes {
         style: ButtonStyle(
           iconSize: WidgetStateProperty.all(iconSize),
           iconColor: WidgetStateProperty.all(scheme.onSurfaceVariant),
+          side: focusRing,
         ),
       ),
       iconTheme: IconThemeData(size: iconSize, color: scheme.onSurface),
@@ -324,10 +343,18 @@ abstract class TwakeThemes {
       ),
       switchTheme: SwitchThemeData(
         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        trackOutlineColor: isHighContrast
+            ? WidgetStateProperty.resolveWith(
+                (states) => states.contains(WidgetState.selected)
+                    ? scheme.primary
+                    : scheme.outline,
+              )
+            : const WidgetStatePropertyAll(Colors.transparent),
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? scheme.onPrimary
+              : isHighContrast
+              ? scheme.outline
               : brightness == Brightness.light
               ? paper
               : tw.secondary.light,
@@ -335,6 +362,8 @@ abstract class TwakeThemes {
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? scheme.primary
+              : isHighContrast
+              ? paper
               : tw.action.disabled,
         ),
       ),
@@ -356,6 +385,9 @@ abstract class TwakeThemes {
       ),
       navigationRailTheme: NavigationRailThemeData(
         indicatorColor: tw.action.selected,
+        indicatorShape: isHighContrast
+            ? StadiumBorder(side: HighContrastOutline.selection(scheme))
+            : null,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: paper,
@@ -374,6 +406,16 @@ abstract class TwakeThemes {
       ),
     );
   }
+}
+
+/// `Switch.adaptive` drops the switch theme on iOS and macOS, and its own grey
+/// track hardly shows: in high contrast it keeps the theme.
+class _SameSwitchOnApple extends Adaptation<SwitchThemeData> {
+  const _SameSwitchOnApple();
+
+  @override
+  SwitchThemeData adapt(ThemeData theme, SwitchThemeData defaultValue) =>
+      defaultValue;
 }
 
 extension on Brightness {

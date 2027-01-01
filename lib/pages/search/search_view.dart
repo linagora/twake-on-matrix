@@ -4,7 +4,6 @@ import 'package:twake_chat/pages/search/recent_contacts_banner_widget.dart';
 import 'package:twake_chat/pages/search/recent_item_widget.dart';
 import 'package:twake_chat/pages/search/search.dart';
 import 'package:twake_chat/pages/search/search_external_contact.dart';
-import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/pages/dialer/pip/dismiss_keyboard.dart';
 import 'package:twake_chat/pages/search/search_view_style.dart';
@@ -17,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show Consumer;
 import 'package:twake_chat/providers/matrix_client_provider.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class SearchView extends StatelessWidget {
   final SearchScreenState searchController;
@@ -194,7 +194,7 @@ class SearchView extends StatelessWidget {
             ),
             const SizedBox(width: 4.0),
             Expanded(
-              child: LinagoraSearchBar(
+              child: TwakeSearchBar(
                 controller: searchController.textEditingController,
                 autofocus: true,
                 hintText: l10n.search,

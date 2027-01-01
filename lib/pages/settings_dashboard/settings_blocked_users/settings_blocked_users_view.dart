@@ -16,6 +16,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/find_direct_chat_usecase.provider.dart';
 import 'package:matrix/matrix.dart';
 import 'settings_blocked_user.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class SettingsBlockedUsersView extends StatelessWidget {
   final SettingsIgnoreListController controller;
@@ -50,7 +51,7 @@ class SettingsBlockedUsersView extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.all(16.0),
-                child: LinagoraSearchBar(
+                child: TwakeSearchBar(
                   controller: controller.textEditingController,
                   focusNode: controller.inputFocus,
                   autofocus: true,

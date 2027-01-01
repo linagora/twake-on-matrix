@@ -13,6 +13,7 @@ import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class AssignRolesView extends StatelessWidget {
   final AssignRolesController controller;
@@ -138,7 +139,7 @@ class AssignRolesView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: LinagoraSearchBar(
+                  child: TwakeSearchBar(
                     controller: controller.textEditingController,
                     focusNode: controller.inputFocus,
                     hintText: l10n.searchContacts,

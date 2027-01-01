@@ -13,6 +13,7 @@ import 'package:twake_chat/pages/chat/seen_readers.dart';
 import 'package:twake_chat/pages/personalize/personalize_choices.dart';
 import 'package:twake_chat/domain/personalization/chat_list_search_style.dart';
 import 'package:twake_chat/providers/personalization/display_preferences_controller.dart';
+import 'package:twake_chat/widgets/high_contrast/high_contrast_outline.dart';
 import 'package:twake_chat/widgets/layouts/adaptive_layout/floating_navigation_bar.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/option_cards/option_cards.dart';

@@ -28,6 +28,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class ChatSearchView extends StatelessWidget {
   final ChatSearchController controller;
@@ -303,7 +304,7 @@ class _ChatSearchAppBar extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: ChatSearchStyle.inputPadding,
-            child: LinagoraSearchBar(
+            child: TwakeSearchBar(
               controller: controller.textEditingController,
               focusNode: controller.inputFocus,
               autofocus: true,

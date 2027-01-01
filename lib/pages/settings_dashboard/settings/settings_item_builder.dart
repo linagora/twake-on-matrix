@@ -1,4 +1,5 @@
 import 'package:twake_chat/pages/settings_dashboard/settings/settings_view_style.dart';
+import 'package:twake_chat/widgets/twake_components/selectable_ink_well.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
@@ -38,7 +39,7 @@ class SettingsItemBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TwakeInkWell(
+    return SelectableInkWell(
       isSelected: isSelected,
       onTap: onTap,
       child: ConstrainedBox(

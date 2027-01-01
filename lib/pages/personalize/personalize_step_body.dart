@@ -327,21 +327,28 @@ class _Segment extends StatelessWidget {
       button: true,
       selected: choice.selected,
       inMutuallyExclusiveGroup: true,
-      child: Material(
-        color: choice.selected ? scheme.surface : Colors.transparent,
-        elevation: choice.selected ? 1 : 0,
+      child: HighContrastOutline(
+        side: HighContrastOutline.selectionOf(
+          context,
+          isSelected: choice.selected,
+        ),
         borderRadius: radius,
-        child: InkWell(
+        child: Material(
+          color: choice.selected ? scheme.surface : Colors.transparent,
+          elevation: choice.selected ? 1 : 0,
           borderRadius: radius,
-          onTap: choice.onSelected,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
-            child: Center(
-              child: Text(
-                choice.label,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: choice.selected ? scheme.primary : scheme.onSurface,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: choice.onSelected,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+              child: Center(
+                child: Text(
+                  choice.label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: choice.selected ? scheme.primary : scheme.onSurface,
+                  ),
                 ),
               ),
             ),

@@ -17,6 +17,7 @@ import 'package:twake_chat/widgets/avatar/avatar_style.dart';
 import 'package:twake_chat/widgets/avatar/ghost_avatar.dart';
 import 'package:twake_chat/widgets/avatar/person_presence_badge.dart';
 import 'package:twake_chat/widgets/avatar/saved_messages_avatar.dart';
+import 'package:twake_chat/widgets/twake_components/selectable_ink_well.dart';
 import 'package:twake_chat/domain/saved_messages_room/usecases/watch_saved_messages_room_usecase.provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,6 @@ import 'package:twake_chat/providers/personalization/display_preferences_control
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 import 'package:twake_chat/config/go_routes/app_routes.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:matrix/matrix.dart';
 
 enum ArchivedRoomAction { delete, rejoin }
@@ -102,7 +102,7 @@ class ChatListItem extends ConsumerWidget with ChatListItemMixin {
         : ChatListItemStyle.paddingBody;
     return Padding(
       padding: ChatListItemStyle.padding,
-      child: TwakeInkWell(
+      child: SelectableInkWell(
         isSelected: activeChat,
         onTap: () => clickAction(context),
         onSecondaryTapDown: onSecondaryTapDown,

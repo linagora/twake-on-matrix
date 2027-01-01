@@ -37,6 +37,7 @@ class CallBubble extends StatelessWidget {
     return MessageBubble(
       isOwnMessage: isOwnMessage,
       color: MessageStyle.bubbleColor(context, isOwnMessage),
+      shadows: MessageStyle.bubbleShadows(context),
       isAlignedToEnd: isAlignedToEnd,
       padding: const EdgeInsets.all(LinagoraSpacing.base * 1.5),
       child: Row(

@@ -1135,6 +1135,7 @@ class _MessageContentWithTimestampBuilderState
           key: key,
           isOwnMessage: widget.event.isOwnMessage,
           color: MessageStyle.bubbleColor(context, widget.event.isOwnMessage),
+          shadows: MessageStyle.bubbleShadows(context),
           tailDirection: tailDirection,
           contentType: bubbleContentType,
           padding: card != null ? EdgeInsets.zero : null,

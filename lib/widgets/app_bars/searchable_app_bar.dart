@@ -8,7 +8,7 @@ import 'package:twake_chat/widgets/app_bars/searchable_app_bar_style.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/config/go_routes/app_routes.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class SearchableAppBar extends StatelessWidget {
   final ValueNotifier<bool> searchModeNotifier;
@@ -164,7 +164,7 @@ class SearchableAppBar extends StatelessWidget {
     String? clearTooltip,
   }) {
     final l10n = L10n.of(context)!;
-    return LinagoraSearchBar(
+    return TwakeSearchBar(
       controller: textEditingController,
       focusNode: focusNode,
       autofocus: true,
