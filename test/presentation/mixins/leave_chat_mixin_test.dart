@@ -13,12 +13,16 @@ import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 import 'package:twake_chat/widgets/twake_app.dart';
 
 import '../../fixtures/fake_archive_client.dart';
+import '../../fixtures/fake_retry_time.dart';
 
 class _Keeper extends ArchivedRoomsKeeper {
   _Keeper()
     : super(
-        (client) =>
-            ArchivedRoomsDatasourceImpl(client, ArchivedRoomsSessions()),
+        (client) => ArchivedRoomsDatasourceImpl(
+          client,
+          ArchivedRoomsSessions(),
+          FakeRetryTime().retry,
+        ),
       );
 
   @override

@@ -18,6 +18,7 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/providers/archived_rooms_keeper_provider.dart';
 
 import '../fixtures/fake_archive_client.dart';
+import '../fixtures/fake_retry_time.dart';
 
 class _Accounts extends AccountClients {
   _Accounts(this.clients);
@@ -119,7 +120,11 @@ void main() {
 
   test('every datasource that forgets a room drops it through the keeper', () {
     final keeper = ArchivedRoomsKeeper(
-      (client) => ArchivedRoomsDatasourceImpl(client, ArchivedRoomsSessions()),
+      (client) => ArchivedRoomsDatasourceImpl(
+        client,
+        ArchivedRoomsSessions(),
+        FakeRetryTime().retry,
+      ),
     );
     final wired = ProviderContainer.test(
       retry: (_, _) => null,

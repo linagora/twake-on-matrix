@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/account_data/sources/account_data_write_retry.dart';
 import 'package:twake_chat/data/archived_rooms/datasources/archived_rooms_datasource.dart';
 import 'package:twake_chat/data/archived_rooms/models/archived_rooms_content.dart';
 import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_sessions.dart';
@@ -20,10 +21,11 @@ class ArchivedRoomsDatasourceImpl
         ArchivedRoomJoiner,
         ArchivedRoomForgetter,
         ArchivedRoomsWatcher {
-  const ArchivedRoomsDatasourceImpl(this._client, this._sessions);
+  const ArchivedRoomsDatasourceImpl(this._client, this._sessions, this._retry);
 
   final Client _client;
   final ArchivedRoomsSessions _sessions;
+  final AccountDataWriteRetry _retry;
 
   static const _type = ArchivedRoomsContent.accountDataType;
   static const _roomsPerRequest = 50;
@@ -222,9 +224,9 @@ class ArchivedRoomsDatasourceImpl
   Future<void> removeLocalRoom(String roomId, {bool Function()? onlyIf}) async {
     await _dropLeftRoom(roomId, onlyIf: onlyIf);
     if (_client.rooms.any((room) => room.id == roomId)) return;
-    final session = _sessions.of(_client);
-    await session.markForgotten(roomId);
-    session.announceForget();
+    _sessions.of(_client)
+      ..markForgotten(roomId)
+      ..announceForget();
   }
 
   Future<bool> _dropLeftRoom(String roomId, {bool Function()? onlyIf}) async {
@@ -241,43 +243,45 @@ class ArchivedRoomsDatasourceImpl
   }
 
   Future<bool> _dropLeftRoomIfForgotten(String roomId) async {
-    final session = _sessions.of(_client);
-    if (!await session.serialize(() async => isForgotten(roomId))) return false;
+    if (!isForgotten(roomId)) return false;
     try {
-      return await _dropLeftRoom(roomId);
+      return await _dropLeftRoom(roomId, onlyIf: () => isForgotten(roomId));
     } on Exception catch (exception, stackTrace) {
       Logs().w('ArchivedRooms: forgotten room kept', exception, stackTrace);
       return false;
     }
   }
 
+  /// The mark is read now, not when the write gets its turn: a later forget
+  /// queues its own removal, and a later join must not bring the record back.
   @override
   Future<void> addRecord(ArchiveEntry entry) async {
-    await _write(
-      'addRecord',
-      (content) => ArchivedRoomsContent.upsert(content, entry),
-      skipIf: (session) => session.isForgotten(entry.roomId),
-    );
+    if (!isForgotten(entry.roomId)) {
+      await _write(
+        'addRecord',
+        (content) => ArchivedRoomsContent.upsert(content, entry),
+      );
+    }
     if (await _dropLeftRoomIfForgotten(entry.roomId)) {
       _sessions.of(_client).announceForget();
     }
   }
 
+  /// The user is waiting: a retry of the removal, or of a write queued before
+  /// it, goes on in the background.
   @override
   Future<void> dropForgotten(String roomId) async {
-    final session = _sessions.of(_client);
-    try {
-      await Future.wait([session.markForgotten(roomId), removeRecord(roomId)]);
-    } finally {
-      await _dropLeftRoomIfForgotten(roomId);
-      session.announceForget();
-    }
+    final session = _sessions.of(_client)..markForgotten(roomId);
+    await Future.wait([
+      session.withoutRetries(removeRecord(roomId)),
+      _dropLeftRoomIfForgotten(roomId).then((_) => session.announceForget()),
+    ]);
   }
 
   @override
   Future<void> markRejoined(Iterable<String> roomIds) => _guard(
     'markRejoined',
-    () => _sessions.of(_client).clearForgotten(roomIds),
+    () async => _sessions.of(_client).clearForgotten(roomIds),
   );
 
   @override
@@ -293,24 +297,33 @@ class ArchivedRoomsDatasourceImpl
 
   Future<void> _write(
     String operation,
-    Map<String, Object?>? Function(Map<String, Object?>? content) change, {
-    bool Function(ArchivedRoomsSession session)? skipIf,
-  }) => _guard(operation, () async {
+    Map<String, Object?>? Function(Map<String, Object?>? content) change,
+  ) => _guard(operation, () async {
+    final userId = _userId;
     final session = _sessions.of(_client);
-    await session.serialize(() async {
-      if (skipIf?.call(session) ?? false) return;
-      final content = change(await _readContent());
-      if (content == null) return;
-      await _client
-          .setAccountData(_userId, _type, content)
-          .timeout(_requestTimeout);
-    });
+    await session.serialize(
+      () => _retry.run(() async {
+        final content = change(await _readContent(userId));
+        if (content == null) return;
+        _checkSignedInAs(userId);
+        await _client
+            .setAccountData(userId, _type, content)
+            .timeout(_requestTimeout);
+      }, onRetry: session.announceRetry),
+    );
   });
 
-  Future<Map<String, Object?>?> _readContent() async {
+  /// The next login reuses the client: a write that waited in the queue or
+  /// for a retry must not reach the list of another account.
+  void _checkSignedInAs(String userId) {
+    if (_client.userID != userId) throw const ArchivedRoomsNoAccountException();
+  }
+
+  Future<Map<String, Object?>?> _readContent(String userId) async {
+    _checkSignedInAs(userId);
     try {
       return await _client
-          .getAccountData(_userId, _type)
+          .getAccountData(userId, _type)
           .timeout(_requestTimeout);
     } on MatrixException catch (exception) {
       if (exception.error != MatrixError.M_NOT_FOUND) rethrow;

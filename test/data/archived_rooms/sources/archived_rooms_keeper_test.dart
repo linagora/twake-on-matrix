@@ -10,6 +10,7 @@ import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 
 import '../../../fixtures/fake_archive_client.dart';
+import '../../../fixtures/fake_retry_time.dart';
 
 SyncUpdate _left(String roomId, MatrixEvent event) => SyncUpdate(
   nextBatch: 'n',
@@ -61,7 +62,8 @@ class _Harness {
     client = FakeArchiveClient();
     final sessions = ArchivedRoomsSessions();
     keeper = ArchivedRoomsKeeper(
-      (client) => ArchivedRoomsDatasourceImpl(client, sessions),
+      (client) =>
+          ArchivedRoomsDatasourceImpl(client, sessions, FakeRetryTime().retry),
       now: () => DateTime.fromMillisecondsSinceEpoch(77),
     );
     addTearDown(keeper.dispose);
@@ -351,9 +353,10 @@ class _Harness {
     client.writeError = matrixError('M_LIMIT_EXCEEDED');
 
     await keeper.forgetAndDrop(room);
+    await pumpEventQueue();
 
     expect(room.calls, ['forget']);
-    expect(client.writeAttempts, 1);
+    expect(client.writeAttempts, 5);
     expect(records().single['roomId'], '!a');
   }
 
@@ -738,7 +741,11 @@ class _Harness {
 
   Future<void> aRejoinThatCannotBeMarkedIsLeftAlone() async {
     final refusing = _RejoinRefused(
-      ArchivedRoomsDatasourceImpl(client, ArchivedRoomsSessions()),
+      ArchivedRoomsDatasourceImpl(
+        client,
+        ArchivedRoomsSessions(),
+        FakeRetryTime().retry,
+      ),
     );
     keeper = ArchivedRoomsKeeper((_) => refusing);
     addTearDown(keeper.dispose);

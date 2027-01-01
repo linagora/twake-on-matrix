@@ -5,6 +5,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/data/account_data/sources/account_data_write_retry.dart';
 import 'package:twake_chat/data/archived_rooms/datasources_impl/archived_rooms_datasource_impl.dart';
 import 'package:twake_chat/data/archived_rooms/datasources_impl/signed_out_archived_rooms.dart';
 import 'package:twake_chat/data/archived_rooms/sources/archived_rooms_sessions.dart';
@@ -12,6 +13,7 @@ import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 
 import '../../../fixtures/fake_archive_client.dart';
+import '../../../fixtures/fake_retry_time.dart';
 
 class _SpySession extends ArchivedRoomsSession {
   final StreamController<void> controller = StreamController.broadcast();
@@ -37,7 +39,11 @@ class _Harness {
   void prepare() {
     client = FakeArchiveClient();
     sessions = ArchivedRoomsSessions();
-    datasource = ArchivedRoomsDatasourceImpl(client, sessions);
+    datasource = ArchivedRoomsDatasourceImpl(
+      client,
+      sessions,
+      FakeRetryTime().retry,
+    );
   }
 
   Matcher failedBy(Object? cause) => isA<ArchivedRoomActionFailedException>()
@@ -208,7 +214,7 @@ class _Harness {
   }
 
   Future<void> aRoomForgottenInTheAppReadsAsForgotten() async {
-    await sessions.of(client).markForgotten('!a');
+    sessions.of(client).markForgotten('!a');
 
     expect(datasource.isForgotten('!a'), isTrue);
     expect(datasource.isForgotten('!b'), isFalse);
@@ -284,7 +290,7 @@ class _Harness {
   }
 
   Future<void> aRefusedJoinKeepsTheMark() async {
-    await sessions.of(client).markForgotten('!a');
+    sessions.of(client).markForgotten('!a');
     client.joinError = matrixError('M_FORBIDDEN');
 
     await expectLater(
@@ -295,7 +301,7 @@ class _Harness {
   }
 
   Future<void> aJoinClearsTheMark() async {
-    await sessions.of(client).markForgotten('!a');
+    sessions.of(client).markForgotten('!a');
 
     await datasource.join('!a');
 
@@ -471,8 +477,21 @@ class _Harness {
     );
   }
 
-  void aRecordWriteWithNoAnswerFreesTheQueue() => fakeAsync((async) {
-    client.writeGate = Completer<void>().future;
+  ArchivedRoomsDatasourceImpl timedBy(FakeAsync async) =>
+      ArchivedRoomsDatasourceImpl(
+        client,
+        sessions,
+        AccountDataWriteRetry(
+          now: async.getClock(DateTime.utc(2026)).now,
+          random: FixedRandom(0),
+        ),
+      );
+
+  void aRequestWithNoAnswerFreesTheQueue(
+    void Function(Future<void>? gate) hold,
+  ) => fakeAsync((async) {
+    final datasource = timedBy(async);
+    hold(Completer<void>().future);
     Object? failure;
     var nextDone = false;
     datasource
@@ -486,8 +505,8 @@ class _Harness {
     datasource
         .addRecord(const ArchiveEntry(roomId: '!b'))
         .then((_) => nextDone = true);
-    async.flushMicrotasks();
-    client.writeGate = null;
+    async.elapse(const Duration(seconds: 31));
+    hold(null);
 
     async.elapse(const Duration(seconds: 30) - const Duration(milliseconds: 1));
     expect(nextDone, isFalse);
@@ -528,13 +547,6 @@ class _Harness {
         () => datasource.forget('!a'),
         timedOut,
       ),
-      (
-        'a record read with no answer in 30 s is a failed action',
-        () => client.requestGate = Completer<void>().future,
-        const Duration(seconds: 30),
-        () => datasource.addRecord(const ArchiveEntry(roomId: '!a')),
-        timedOut,
-      ),
     ]) {
       test(name, () {
         arrange();
@@ -542,10 +554,16 @@ class _Harness {
         expectFailsAfter(limit, action, failure);
       });
     }
-    test(
-      'a record write with no answer in 30 s fails and frees the queue',
-      aRecordWriteWithNoAnswerFreesTheQueue,
-    );
+    for (final (request, hold) in [
+      ('read', (Future<void>? gate) => client.requestGate = gate),
+      ('write', (Future<void>? gate) => client.writeGate = gate),
+    ]) {
+      test(
+        'a record $request with no answer fails after a second try of 30 s '
+        'and frees the queue',
+        () => aRequestWithNoAnswerFreesTheQueue(hold),
+      );
+    }
   }
 
   Future<void> aSyncIsAChange(
@@ -684,7 +702,7 @@ class _Harness {
     expect(client.rooms, hasLength(1));
   }
 
-  Future<void> aDropBehindAPendingWriteWaitsForItsMark() async {
+  Future<void> aDropBehindAPendingWriteIsAnnouncedAtOnce() async {
     final write = Completer<void>();
     client.writeGate = write.future;
     final added = datasource.addRecord(const ArchiveEntry(roomId: '!b'));
@@ -693,21 +711,23 @@ class _Harness {
       (_) => seenAtAnnounce.add(datasource.isForgotten('!a')),
     );
 
-    final drop = datasource.removeLocalRoom('!a');
-    await pumpEventQueue();
-    expect(seenAtAnnounce, isEmpty);
-
-    write.complete();
-    await Future.wait([added, drop]);
+    await datasource.removeLocalRoom('!a');
     await pumpEventQueue();
     expect(seenAtAnnounce, [true]);
+
+    write.complete();
+    await added;
   }
 
   Future<void> theForgetsStopWhenTheListenerStops({
     required bool syncEnds,
   }) async {
     final session = _SpySession();
-    final spied = ArchivedRoomsDatasourceImpl(client, _SpySessions(session));
+    final spied = ArchivedRoomsDatasourceImpl(
+      client,
+      _SpySessions(session),
+      FakeRetryTime().retry,
+    );
     final subscription = spied.watchChanges().listen((_) {}, onDone: () {});
     await pumpEventQueue();
     expect(session.controller.hasListener, isTrue);
@@ -875,8 +895,8 @@ class _Harness {
       );
     }
     test(
-      'a room dropped behind a pending write is announced once marked',
-      aDropBehindAPendingWriteWaitsForItsMark,
+      'a room dropped behind a pending write is marked and announced at once',
+      aDropBehindAPendingWriteIsAnnouncedAtOnce,
     );
     test('a listener that stops stops watching the forgets', () async {
       await theForgetsStopWhenTheListenerStops(syncEnds: false);
@@ -909,7 +929,11 @@ class _Harness {
 
   Future<void> twoAccountsKeepTheirOwnMarksAndWrites() async {
     final other = FakeArchiveClient()..userID = '@other:example.org';
-    final otherDatasource = ArchivedRoomsDatasourceImpl(other, sessions);
+    final otherDatasource = ArchivedRoomsDatasourceImpl(
+      other,
+      sessions,
+      FakeRetryTime().retry,
+    );
     final stuck = Completer<void>();
     client
       ..writeGate = stuck.future
