@@ -179,6 +179,7 @@ dependencies:
   # https://github.com/tekartik/sqflite/blob/master/sqflite_common_ffi/doc/using_ffi_instead_of_sqflite.md#setup
   storage_space: 1.3.0
   super_clipboard: 0.9.1
+  timezone: ^0.9.4
   twake_drive_picker:
     git:
       # HTTPS so CI runners work without an SSH key (public repo). A commit, not

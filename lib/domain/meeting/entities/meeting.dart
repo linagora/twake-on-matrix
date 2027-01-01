@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:twake_chat/domain/meeting/entities/meeting_recurrence.dart';
 
 part 'meeting.freezed.dart';
 
@@ -13,6 +14,8 @@ abstract class Meeting with _$Meeting {
     required bool isAllDay,
     Uri? videoConferenceUrl,
     Uri? calendarUrl,
+    @Default('') String timeZone,
+    MeetingRecurrence? recurrence,
   }) = _Meeting;
 
   static const contentKey = 'app.twake.chat.meeting';
@@ -36,6 +39,7 @@ abstract class Meeting with _$Meeting {
     final end = _dateOf(content['end'], isAllDay: isAllDay);
     if (start == null || end == null) return null;
     if (start.isAfter(end)) return null;
+    final timeZone = content['time_zone'];
     return Meeting(
       title: _oneLine(title),
       start: start,
@@ -43,6 +47,8 @@ abstract class Meeting with _$Meeting {
       isAllDay: isAllDay,
       videoConferenceUrl: _webLinkOf(content['video_conference_url']),
       calendarUrl: _webLinkOf(content['url']),
+      timeZone: timeZone is String ? timeZone : '',
+      recurrence: MeetingRecurrence.fromContent(content['recurrence']),
     );
   }
 
