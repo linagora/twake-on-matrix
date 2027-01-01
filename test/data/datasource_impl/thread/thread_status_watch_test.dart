@@ -44,6 +44,7 @@ void main() {
 
   group('following', _followTests);
   group('a change made on the web', _liveTests);
+  group('"Follow every thread" of the room', _followEveryThreadTests);
   group('who may resolve', _permissionTests);
   group('the server is asked about taking part', _lookupTests);
   group('the choices of the account', _choicesReadTests);
@@ -190,6 +191,45 @@ void _liveTests() {
     await _account.receiveRoomState([reopenedState(lunchThread)]);
 
     await _expectShows(_resolved(isFalse));
+  });
+}
+
+/// The web writes the option "Follow every thread" of the room.
+Future<void> _followEveryThreadOnTheWeb(bool isOn) => _account.receiveSync({
+  'account_data': {
+    'events': [
+      {
+        'type': 'app.twake.chat.room_notification_prefs',
+        'content': {
+          'rooms': {
+            teamRoomId: {if (isOn) 'follow_all_threads': true},
+          },
+        },
+      },
+    ],
+  },
+});
+
+/// As `fetchThreadFollow` of the web: the menu shows the thread followed.
+void _followEveryThreadTests() {
+  test('turned on, then off: shows followed, then not, the thread still '
+      'open', () async {
+    expect(await _shown(), _follow(_notFollowed));
+
+    await _followEveryThreadOnTheWeb(true);
+    await _expectShows(_follow(_followed));
+
+    await _followEveryThreadOnTheWeb(false);
+    await _expectShows(_follow(_notFollowed));
+  });
+
+  test('the thread can still be unfollowed from the menu', () async {
+    await _followEveryThreadOnTheWeb(true);
+    expect(await _shown(), _follow(_followed));
+
+    await _datasource.saveThreadPref(lunchThread, ThreadPref.unfollow);
+
+    await _expectShows(_follow(_notFollowed));
   });
 }
 

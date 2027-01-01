@@ -11,9 +11,11 @@ import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/data/thread/models/thread_unread_snapshot_json.dart';
+import 'package:twake_chat/domain/room_notifications/entities/room_notification_prefs.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/utils/every_message_badge/every_message_counts.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
+import 'package:twake_chat/utils/thread_unread/every_thread_follow.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_rules.dart';
@@ -52,6 +54,12 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   late final EveryMessageCounts everyMessage = EveryMessageCounts(
     client: _client,
     onChanged: _everyMessageChanged,
+  );
+
+  late final EveryThreadFollow _everyThread = EveryThreadFollow(
+    client: _client,
+    prefs: () => everyMessage.prefs,
+    onStoredReplies: _rememberStoredReplies,
   );
 
   final Map<String, Map<String, ThreadCounts>> _counts = {};
@@ -159,12 +167,13 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _persist();
   }
 
-  /// The one rule: an explicit choice wins over taking part; a muted thread
-  /// stays followed.
+  /// The one rule: an explicit choice wins over taking part and over "Follow
+  /// every thread"; a muted thread stays followed.
   @override
   ThreadFollow followOf(ThreadRef thread) => ThreadFollow.resolve(
     participated: _followed.contains(thread),
     pref: prefOf(thread),
+    followsAllThreads: _everyThread.isOn(thread.roomId),
   );
 
   bool isFollowed(ThreadRef thread) => followOf(thread).isFollowing;
@@ -192,14 +201,23 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   Map<String, Object?>? _prefsContent;
   ThreadPrefs _parsedPrefs = const ThreadPrefs.empty();
 
-  /// What a sync may have changed: when the choices were replaced, the
-  /// badges are computed again and the listeners told.
+  /// What a sync may have changed: when the choices or the options of the
+  /// rooms were replaced, the badges are computed again and the listeners
+  /// told.
   void refreshPrefs() {
-    final content = _client.accountData[threadPrefsAccountDataType]?.content;
-    if (identical(content, _announcedPrefsContent)) return;
-    _announcedPrefsContent = content;
+    final contents = (
+      _client.accountData[threadPrefsAccountDataType]?.content,
+      _client.accountData[roomNotificationPrefsAccountDataType]?.content,
+    );
+    if (contents == _announcedPrefsContents) return;
+    _announcedPrefsContents = contents;
     _prefsChanged();
+    unawaited(readStoredThreads());
   }
+
+  /// The threads stored on the device of the rooms with "Follow every
+  /// thread".
+  Future<void> readStoredThreads() => _everyThread.readStoredReplies();
 
   void _prefsChanged() {
     final rooms = {..._counts.keys, ...everyMessage.countedRooms};
@@ -207,7 +225,11 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     notifyListeners();
   }
 
-  Map<String, Object?>? _announcedPrefsContent;
+  /// Compared by identity: the SDK replaces a content, it never edits it.
+  (Map<String, Object?>?, Map<String, Object?>?) _announcedPrefsContents = (
+    null,
+    null,
+  );
 
   final _Signal _resolvedChanges = _Signal();
 
@@ -234,6 +256,12 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _persist();
   }
 
+  void _rememberStoredReplies(List<Event> replies) {
+    if (replies.isEmpty) return;
+    replies.forEach(rememberThreadReply);
+    notifyListeners();
+  }
+
   void _rememberLatestReply(Event reply) {
     final rootId = reply.threadRootId;
     if (rootId == null || !reply.status.isSynced) return;
@@ -253,7 +281,18 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   Iterable<ThreadRef> get followedThreads => {
     ..._followed,
     ..._prefs.threads,
+    for (final roomId in _everyThread.rooms) ..._knownThreadsOf(RoomId(roomId)),
   }.where((thread) => isFollowed(thread) && !isMuted(thread));
+
+  /// The threads of the room with unread replies or a reply seen.
+  Iterable<ThreadRef> _knownThreadsOf(RoomId room) => [
+    for (final rootId in {
+      ...?_counts[room.value]?.keys,
+      ...everyMessage.threadCountsOf(room.value).keys,
+    })
+      ThreadRef(room.value, rootId),
+    ..._latestReplies.keys.where(room.owns),
+  ];
 
   void _followIfOwnReply(Event reply) {
     final rootId = reply.threadRootId;
@@ -346,6 +385,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _persistTimer = null;
     _dirty = false;
     everyMessage.clear();
+    _everyThread.clear();
     _counts.clear();
     _followed.clear();
     _notFollowed.clear();
@@ -487,9 +527,11 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     }
   }
 
-  /// Whether the user follows the thread, once it is known: at once when it
-  /// is, else after the lookup (started when none runs). Null when the
-  /// lookup could not tell; nothing is thrown.
+  /// Whether the user took part in the thread, once it is known: at once when
+  /// it is, else after the lookup (started when none runs). Null when the
+  /// lookup could not tell; nothing is thrown. The notifications ask it, so
+  /// "Follow every thread" has no part in it: it changes what the app counts
+  /// and lists, not what it notifies.
   @override
   Future<bool?> followOnceKnown(ThreadRef thread) async {
     await _resolveFollowed(thread);

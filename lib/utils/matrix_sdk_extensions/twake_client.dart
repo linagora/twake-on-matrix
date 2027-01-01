@@ -166,8 +166,8 @@ class TwakeClient extends Client
         threadPrefsWrites.supersededBy(
           accountData[threadPrefsAccountDataType]?.content,
         );
-        threadUnread.refreshPrefs();
       }
+      threadUnread.refreshPrefs();
     });
     // The choices stored on the device apply before the first sync.
     onLoginStateChanged.stream
@@ -179,10 +179,12 @@ class TwakeClient extends Client
           super.accountDataLoading
               ?.then((_) => threadUnread.refreshPrefs())
               .ignore();
-          Future.wait<void>([
-            ?roomsLoading,
-            ?super.accountDataLoading,
-          ]).then((_) => threadUnread.everyMessage.refreshAll()).ignore();
+          Future.wait<void>([?roomsLoading, ?super.accountDataLoading]).then((
+            _,
+          ) {
+            unawaited(threadUnread.readStoredThreads());
+            return threadUnread.everyMessage.refreshAll();
+          }).ignore();
         });
     // A thread resolved elsewhere redraws its card, in any section of a sync.
     onRoomState.stream

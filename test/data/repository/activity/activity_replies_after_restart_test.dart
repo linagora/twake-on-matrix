@@ -52,6 +52,22 @@ void main() {
     ]);
   }
 
+  /// The web turns "Follow every thread" on for the team room.
+  Future<void> followEveryThread() => _account.receiveSync({
+    'account_data': {
+      'events': [
+        {
+          'type': 'app.twake.chat.room_notification_prefs',
+          'content': {
+            'rooms': {
+              teamRoomId: {'follow_all_threads': true},
+            },
+          },
+        },
+      ],
+    },
+  });
+
   /// A server that gives the root of the lunch thread with [latest] as its
   /// last reply.
   RecordingHomeserver serverGivingRoot(Map<String, Object?> latest) =>
@@ -89,6 +105,23 @@ void main() {
       expect(threads.single.quote, 'Ship it');
     },
   );
+
+  test('a stored thread the user never wrote in is listed once its room '
+      'follows every thread', () async {
+    await restart(
+      serverGivingRoot(_shipIt),
+      stored: [
+        _root(latest: _shipIt),
+        _shipIt,
+      ],
+    );
+    await _account.receiveThreadPrefs([]);
+    expect(_threads(await _shown()), isEmpty);
+
+    await followEveryThread();
+
+    expect(_threads(await _shown()).single.quote, 'Ship it');
+  });
 
   test('a root that could not be read is read again at the next sync, and '
       'the thread then shows', () async {

@@ -22,15 +22,17 @@ abstract class ThreadFollow with _$ThreadFollow {
     required bool isMuted,
   }) = _ThreadFollow;
 
-  /// An explicit choice wins over taking part; a muted thread stays followed.
+  /// An explicit choice wins over taking part and over the option "Follow
+  /// every thread" of the room; a muted thread stays followed.
   factory ThreadFollow.resolve({
     required bool participated,
     ThreadPref? pref,
+    bool followsAllThreads = false,
   }) => ThreadFollow(
     isFollowing: switch (pref) {
       ThreadPref.follow || ThreadPref.mute => true,
       ThreadPref.unfollow => false,
-      null => participated,
+      null => participated || followsAllThreads,
     },
     isMuted: pref == ThreadPref.mute,
   );
