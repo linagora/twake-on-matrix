@@ -9,6 +9,7 @@ import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 
 import '../../../fixtures/fake_archive_client.dart';
+import '../../../fixtures/fake_retry_time.dart';
 
 class _Harness {
   late FakeArchiveClient client;
@@ -18,7 +19,11 @@ class _Harness {
   void prepare() {
     client = FakeArchiveClient();
     sessions = ArchivedRoomsSessions();
-    datasource = ArchivedRoomsDatasourceImpl(client, sessions);
+    datasource = ArchivedRoomsDatasourceImpl(
+      client,
+      sessions,
+      FakeRetryTime().retry,
+    );
   }
 
   List<Object?> serverIds() => [
@@ -68,7 +73,7 @@ class _Harness {
         {'roomId': '!a'},
       ],
     };
-    client.writeError = matrixError(MatrixError.M_LIMIT_EXCEEDED.name);
+    client.writeError = matrixError('M_UNKNOWN');
 
     await expectLater(
       datasource.dropForgotten('!a'),
@@ -80,7 +85,11 @@ class _Harness {
 
   Future<void> aRoomForgottenInOneAccount() async {
     final other = FakeArchiveClient();
-    final otherDatasource = ArchivedRoomsDatasourceImpl(other, sessions);
+    final otherDatasource = ArchivedRoomsDatasourceImpl(
+      other,
+      sessions,
+      FakeRetryTime().retry,
+    );
     final otherGate = Completer<void>();
     other.writeGate = otherGate.future;
 
@@ -115,7 +124,7 @@ class _Harness {
   }
 
   Future<void> aForgetQueuedAfterAJoinKeeps() async {
-    await sessions.of(client).markForgotten('!a');
+    sessions.of(client).markForgotten('!a');
     final gate = holdQueue();
 
     final join = datasource.markRejoined(['!a']);
@@ -138,8 +147,8 @@ class _Harness {
   }
 
   Future<void> aJoinOfForgottenRoomsLetsOnly() async {
-    await sessions.of(client).markForgotten('!a');
-    await sessions.of(client).markForgotten('!c');
+    sessions.of(client).markForgotten('!a');
+    sessions.of(client).markForgotten('!c');
     final gate = holdQueue();
 
     final before = datasource.addRecord(const ArchiveEntry(roomId: '!a'));
@@ -351,16 +360,21 @@ class _Harness {
       ('join, departure, forget', [join, departure, forget], false, true),
       ('join, forget, departure', [join, forget, departure], false, true),
     ]) {
-      test('queued as $order apply in that order', () async {
-        final gate = holdQueue();
+      for (final isRetried in [false, true]) {
+        test('queued as $order apply in that order, '
+            '${isRetried ? 'behind a retry' : 'without a retry'}', () async {
+          final gate = holdQueue();
+          if (isRetried) client.nextWriteErrors.add(TimeoutException('write'));
 
-        final queued = [for (final step in steps) step()];
-        gate.complete();
-        await Future.wait(queued);
+          final queued = [for (final step in steps) step()];
+          gate.complete();
+          await Future.wait(queued);
+          await pumpEventQueue();
 
-        expect(serverIds().contains('!a'), recorded);
-        expect(sessions.of(client).isForgotten('!a'), forgotten);
-      });
+          expect(serverIds().contains('!a'), recorded);
+          expect(sessions.of(client).isForgotten('!a'), forgotten);
+        });
+      }
     }
   }
 }

@@ -35,6 +35,7 @@ import 'package:twake_chat/widgets/twake_app.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../fake_client.dart';
+import '../../fixtures/fake_retry_time.dart';
 
 const _roomId = '!room:example.org';
 const _archivePage = Key('archive');
@@ -66,8 +67,11 @@ class _Room extends Room {
 class _Keeper extends ArchivedRoomsKeeper {
   _Keeper()
     : super(
-        (client) =>
-            ArchivedRoomsDatasourceImpl(client, ArchivedRoomsSessions()),
+        (client) => ArchivedRoomsDatasourceImpl(
+          client,
+          ArchivedRoomsSessions(),
+          FakeRetryTime().retry,
+        ),
       );
 
   final List<String> forgotten = [];

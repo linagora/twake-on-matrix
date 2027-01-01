@@ -53,6 +53,7 @@ class FakeArchiveClient extends Fake implements Client {
   Map<String, Object?>? serverContent;
   Object? readError;
   Object? writeError;
+  final List<Object> nextWriteErrors = [];
   int writeAttempts = 0;
   Future<void>? writeGate;
   Future<void>? requestGate;
@@ -132,6 +133,7 @@ class FakeArchiveClient extends Fake implements Client {
   ) async {
     await writeGate;
     writeAttempts++;
+    if (nextWriteErrors.isNotEmpty) throw nextWriteErrors.removeAt(0);
     if (writeError != null) throw writeError!;
     serverContent = body;
   }

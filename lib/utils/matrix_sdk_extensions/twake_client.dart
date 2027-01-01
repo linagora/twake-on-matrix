@@ -328,6 +328,24 @@ class TwakeClient extends Client
     return super.sendMessage(roomId, eventType, txnId, body);
   }
 
+  /// The SDK builds the exception from the body only: the `Retry-After` header
+  /// of a rate limit would be lost.
+  @override
+  Never unexpectedResponse(http.BaseResponse response, Uint8List body) {
+    try {
+      super.unexpectedResponse(response, body);
+    } on MatrixException catch (exception) {
+      if (exception.error == MatrixError.M_LIMIT_EXCEEDED) {
+        exception.response ??= http.Response.bytes(
+          body,
+          response.statusCode,
+          headers: response.headers,
+        );
+      }
+      rethrow;
+    }
+  }
+
   @override
   Future<SyncUpdate> sync({
     String? filter,
