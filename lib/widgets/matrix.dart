@@ -1217,6 +1217,7 @@ class MatrixState extends ConsumerState<Matrix>
                   )
                 : secureStorage.read(key: SettingKeys.appLockKey))
             .then((lock) {
+              if (!mounted) return;
               if (lock?.isNotEmpty ?? false) {
                 AppLock.of(context)!.enable();
                 AppLock.of(context)!.showLockScreen();
@@ -1636,6 +1637,7 @@ class MatrixState extends ConsumerState<Matrix>
     SwitchToken? token,
   ]) async {
     if (newClient.userID == null) return;
+    if (!twakeSupported) return _applyInitialLocale(token);
     try {
       final result = await getIt.get<UserInfoRepository>().getUserInfo(
         Uri.encodeComponent(newClient.userID!),

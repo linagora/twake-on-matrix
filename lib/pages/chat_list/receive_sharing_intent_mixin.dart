@@ -63,6 +63,7 @@ mixin ReceiveSharingIntentMixin<T extends StatefulWidget> on State<T> {
     );
     if (files.isEmpty) return;
     if (isShortcutLink(files.first.path)) return;
+    if (files.first.isAndroidOpenedLink()) return;
     if (files.length == 1 &&
         (files.first.isAndroidText() || files.first.isIOSTextAndUrl())) {
       return _processIncomingSharedText(files.first.path, rawId);

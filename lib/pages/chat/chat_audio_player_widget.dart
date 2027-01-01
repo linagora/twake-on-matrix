@@ -241,7 +241,7 @@ class ChatAudioPlayerWidget extends StatelessWidget {
     if (audioPlayer.playing == true) {
       audioPlayer.pause();
     } else {
-      audioPlayer.play();
+      playOrWarn(context, audioPlayer);
     }
   }
 

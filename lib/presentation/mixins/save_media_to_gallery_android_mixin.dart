@@ -58,11 +58,15 @@ mixin SaveMediaToGalleryAndroidMixin
           downloadEvent,
           context,
           handleDownloadFileDone: (event, context) async {
-            await saveMediaToGallery(
-              context: context,
-              messageType: event.messageType,
-              fileInDownloadsInApp: fileInDownloadsInApp,
-            );
+            try {
+              await saveMediaToGallery(
+                context: context,
+                messageType: event.messageType,
+                fileInDownloadsInApp: fileInDownloadsInApp,
+              );
+            } catch (e, s) {
+              _warnNotSaved(context, e, s);
+            }
           },
         );
         return;
@@ -72,12 +76,15 @@ mixin SaveMediaToGalleryAndroidMixin
         messageType: downloadEvent.messageType,
         fileInDownloadsInApp: fileInDownloadsInApp,
       );
-    } catch (e) {
-      Logs().e('Chat::saveSelectedEventToGallery(): $e');
-      if (e is! StoragePermissionException) {
-        TwakeSnackBar.show(context, L10n.of(context)!.saveFileToDownloadsError);
-      }
+    } catch (e, s) {
+      _warnNotSaved(context, e, s);
     }
+  }
+
+  void _warnNotSaved(BuildContext context, Object error, StackTrace stack) {
+    Logs().e('Chat::saveSelectedEventToGallery()', error, stack);
+    if (error is StoragePermissionException || !context.mounted) return;
+    TwakeSnackBar.show(context, L10n.of(context)!.saveFileToDownloadsError);
   }
 
   Future<File> getCachedMediaFile(Event event) async {

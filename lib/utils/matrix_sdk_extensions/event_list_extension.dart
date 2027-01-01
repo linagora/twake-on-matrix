@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
-import 'package:twake_chat/utils/logging/sentry_tracked_events.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/filtered_timeline_extension.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -217,7 +216,6 @@ extension EventListExtension on List<Event> {
       final newNewest = newEvents.first.eventId;
       if (oldNewest != newNewest) {
         Logs().d(
-          '${SentryTrackedEvents.missingLastMessage.message}: '
           'syncEventLists() no common items — full reset '
           '(oldCount=${oldEvents.length}, newCount=${newEvents.length}, '
           'oldNewest=$oldNewest, newNewest=$newNewest)',

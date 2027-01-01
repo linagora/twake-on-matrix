@@ -132,7 +132,7 @@ class HomeserverPickerController extends ConsumerState<HomeserverPicker>
           .toLowerCase()
           .replaceAll(' ', '-');
       final homeserver = homeserverController.text.toHomeserverUri();
-      if (homeserver.host.isEmpty) {
+      if (!homeserver.hasServerName) {
         setState(() => state = HomeserverState.wrongServerName);
         return;
       }

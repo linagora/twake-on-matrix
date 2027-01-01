@@ -29,17 +29,16 @@ class ContactLocalDataSourceImpl implements ContactLocalDataSource {
   static String _key(String userId, String matrixId) =>
       TupleKey(userId, matrixId).toString();
 
-  static bool _isOwnedBy(String key, String userId) =>
-      TupleKey.fromString(key).parts.first == userId;
+  static bool Function(String) _isOwnedBy(String userId) {
+    final prefix = _key(userId, '');
+    return (key) => key.startsWith(prefix);
+  }
 
   @override
   Future<List<UnifiedContact>> getAll(String userId) async {
     final box = (await _db).unifiedContactsBox;
     final keys = await box.getAllKeys();
-    final values = await box.getAll([
-      for (final key in keys)
-        if (_isOwnedBy(key, userId)) key,
-    ]);
+    final values = await box.getAll(keys.where(_isOwnedBy(userId)).toList());
 
     final contacts = <UnifiedContact>[];
     for (final value in values) {
@@ -95,11 +94,8 @@ class ContactLocalDataSourceImpl implements ContactLocalDataSource {
   @override
   Future<void> clear(String userId) async {
     final box = (await _db).unifiedContactsBox;
-    final keys = [
-      for (final key in await box.getAllKeys())
-        if (_isOwnedBy(key, userId)) key,
-    ];
-    await box.deleteAll(keys);
+    final keys = await box.getAllKeys();
+    await box.deleteAll(keys.where(_isOwnedBy(userId)).toList());
     await _emit(userId);
   }
 

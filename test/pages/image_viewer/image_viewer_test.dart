@@ -10,6 +10,7 @@ import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
 import 'package:twake_chat/di/global/get_it_initializer.dart';
 import 'package:twake_chat/domain/app_state/download/download_file_state.dart';
+import 'package:twake_chat/domain/model/file_info/file_info.dart';
 import 'package:twake_chat/domain/usecase/room/download_media_file_interactor.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/image_viewer/image_viewer.dart';
@@ -95,6 +96,34 @@ void main() {
     expect(interactor.mainDownloads.last.hasListener, isTrue);
     expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
     expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('GIVEN the downloaded file is no longer in the cache '
+      'WHEN the viewer reads it '
+      'THEN the broken-image icon offers to download it again', (tester) async {
+    await pumpViewer(tester);
+
+    await tester.runAsync(() async {
+      for (final download in [
+        interactor.thumbnailDownloads.single,
+        interactor.mainDownloads.single,
+      ]) {
+        download.add(
+          Right(
+            DownloadMediaFileSuccess(
+              fileInfo: FileInfo('gone.jpg', filePath: '/nowhere/gone.jpg'),
+            ),
+          ),
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
   });

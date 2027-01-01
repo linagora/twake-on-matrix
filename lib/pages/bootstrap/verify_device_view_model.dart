@@ -59,7 +59,10 @@ class VerifyDeviceViewModel extends _$VerifyDeviceViewModel {
     }
   }
 
-  void _refresh() => state = _computeState();
+  void _refresh() {
+    if (!ref.mounted) return;
+    state = _computeState();
+  }
 
   VerifyDeviceUiState _computeState() {
     if (_recoveryKeyVerified) return const VerifyDeviceSuccessState();

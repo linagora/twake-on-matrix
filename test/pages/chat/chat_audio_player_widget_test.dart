@@ -21,7 +21,14 @@ class _Player extends Fake implements AudioPlayer {
   @override
   Duration get position => const Duration(seconds: 3);
 
-  _Player({this.playing = true});
+  _Player({this.playing = true, this.playError});
+
+  final Object? playError;
+
+  @override
+  Future<void> play() async {
+    if (playError case final error?) throw error;
+  }
 
   @override
   final bool playing;
@@ -85,9 +92,10 @@ void main() {
     WidgetTester tester,
     Event event, {
     bool playing = true,
+    Object? playError,
   }) async {
     final matrix = _FakeMatrix()
-      ..audioPlayer = _Player(playing: playing)
+      ..audioPlayer = _Player(playing: playing, playError: playError)
       ..voiceMessageEvent.value = event;
     await tester.pumpWidget(
       Builder(
@@ -148,5 +156,37 @@ void main() {
     expect(play, isNotEmpty);
     expect(play, isNot(pause));
     handle.dispose();
+  });
+
+  testWidgets('a player that cannot resume tells the user', (tester) async {
+    await pump(
+      tester,
+      audio({}),
+      playing: false,
+      playError: PlayerException(0, 'Source error', 0),
+    );
+
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+
+  testWidgets('a resume interrupted by another tap stays silent', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      audio({}),
+      playing: false,
+      playError: PlayerInterruptedException('Connection aborted'),
+    );
+
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SnackBar), findsNothing);
   });
 }

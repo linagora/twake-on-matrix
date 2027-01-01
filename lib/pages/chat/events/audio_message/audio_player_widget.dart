@@ -160,7 +160,15 @@ Future<void> startVoicePlayer(
   // Set up auto-dispose listener managed globally in MatrixState
   matrix.setupAudioPlayerAutoDispose(onCompleted: onEnded);
 
+  playOrWarn(context, player);
+}
+
+void playOrWarn(BuildContext context, AudioPlayer player) {
   player.play().onError((e, s) {
+    if (e is PlayerInterruptedException) {
+      Logs().w('Audio playback was interrupted', e, s);
+      return;
+    }
     Logs().e('Could not play audio file', e, s);
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -221,17 +229,7 @@ class AudioPlayerState extends ConsumerState<AudioPlayerWidget>
       if (matrix.audioPlayer.playing == true) {
         matrix.audioPlayer.pause();
       } else {
-        matrix.audioPlayer.play().onError((e, s) {
-          Logs().e('Could not play audio file', e, s);
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                e?.toLocalizedString(context) ??
-                    L10n.of(context)!.couldNotPlayAudioFile,
-              ),
-            ),
-          );
-        });
+        playOrWarn(context, matrix.audioPlayer);
       }
       return;
     }
