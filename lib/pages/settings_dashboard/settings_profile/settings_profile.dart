@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:adaptive_dialog/adaptive_dialog.dart';
-import 'package:collection/collection.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:twake_chat/app_state/failure.dart';
 import 'package:twake_chat/app_state/success.dart';
-import 'package:twake_chat/data/account/sources/account_client_registry.provider.dart';
 import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/domain/profile/entities/avatar_upload.dart';
 import 'package:twake_chat/presentation/extensions/settings/avatar_upload_extension.dart';
@@ -19,16 +17,13 @@ import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_pr
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_context_menu.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_edit_rules.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_profile/settings_profile_view.dart';
-import 'package:twake_chat/presentation/extensions/multiple_accounts/client_profile_extension.dart';
 import 'package:twake_chat/presentation/mixins/pick_avatar_mixin.dart';
 import 'package:twake_chat/presentation/model/pick_avatar_state.dart';
-import 'package:twake_chat/presentation/multiple_account/client_profile_presentation.dart';
 import 'package:twake_chat/presentation/enum/settings/settings_profile_enum.dart';
 import 'package:twake_chat/presentation/extensions/client_extension.dart';
 import 'package:twake_chat/presentation/mixins/common_media_picker_mixin.dart';
 import 'package:twake_chat/presentation/mixins/single_image_picker_mixin.dart';
 import 'package:twake_chat/providers/matrix_client_provider.dart';
-import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -261,12 +256,6 @@ class SettingsProfileScreenState extends ConsumerState<SettingsProfile>
     }
   }
 
-  static Profile _toSdkProfile(AccountProfile profile) => Profile(
-    userId: profile.userId,
-    displayName: profile.displayName,
-    avatarUrl: profile.avatarUrl,
-  );
-
   Future<void> onUploadProfileAction() async {
     displayNameFocusNode.unfocus();
     TwakeDialog.showLoadingDialog(context);
@@ -336,29 +325,17 @@ class SettingsProfileScreenState extends ConsumerState<SettingsProfile>
     }
   }
 
-  // TODO: [transitional] #3828 MultipleAccountsPickerController still takes Clients.
   void onBottomButtonTap(List<AccountProfile> accounts) {
     final profile = _profile;
-    final clients = ClientManager.loggedIn(
-      ref.read(accountClientRegistryProvider).clients,
-    );
     MultipleAccountsPickerController(
       context: context,
-      multipleAccounts: [
+      accounts: [
         for (final account in accounts)
-          if (clients.firstWhereOrNull((c) => c.userID == account.userId)
-              case final accountClient?)
-            ClientProfilePresentation(
-              client: accountClient,
-              profile: _toSdkProfile(
-                profile != null && account.userId == profile.userId
-                    ? profile
-                    : account,
-              ),
-            ).toTwakeChatPresentationAccount(client),
+          profile != null && account.userId == profile.userId
+              ? profile
+              : account,
       ],
     ).showMultipleAccountsPicker(
-      client,
       onGoToAccountSettings: () {
         const ProfileRoute().go(context);
       },

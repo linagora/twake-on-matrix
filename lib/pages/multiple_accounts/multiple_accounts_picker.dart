@@ -1,6 +1,9 @@
 import 'package:collection/collection.dart';
+import 'package:twake_chat/domain/profile/entities/account_profile.dart';
 import 'package:twake_chat/pages/twake_welcome/twake_welcome.dart';
+import 'package:twake_chat/presentation/extensions/multiple_accounts/account_profile_extension.dart';
 import 'package:twake_chat/presentation/multiple_account/twake_chat_presentation_account.dart';
+import 'package:twake_chat/utils/client_manager.dart';
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
 import 'package:twake_chat/widgets/layouts/agruments/switch_active_account_body_args.dart';
@@ -19,19 +22,34 @@ typedef OnGoToAccountSettings = void Function(TwakePresentationAccount account);
 
 class MultipleAccountsPickerController {
   final BuildContext context;
-  final List<TwakeChatPresentationAccount> multipleAccounts;
+  final List<AccountProfile> accounts;
 
   MultipleAccountsPickerController({
     required this.context,
-    required this.multipleAccounts,
+    required this.accounts,
   });
 
   MatrixState get _matrixState => Matrix.of(context);
 
-  void showMultipleAccountsPicker(
-    Client currentActiveClient, {
+  /// The [accounts] that hold a session, each with the client to switch to.
+  List<TwakeChatPresentationAccount> _presentationAccounts() {
+    final clients = ClientManager.loggedIn(_matrixState.accountClients);
+    final activeUserId = _matrixState.client.userID;
+    return [
+      for (final account in accounts)
+        if (clients.firstWhereOrNull((c) => c.userID == account.userId)
+            case final client?)
+          account.toTwakeChatPresentationAccount(
+            client: client,
+            activeUserId: activeUserId,
+          ),
+    ];
+  }
+
+  void showMultipleAccountsPicker({
     required VoidCallback onGoToAccountSettings,
   }) async {
+    final multipleAccounts = _presentationAccounts();
     multipleAccounts.sort((pre, next) {
       return pre.accountActiveStatus.index.compareTo(
         next.accountActiveStatus.index,
