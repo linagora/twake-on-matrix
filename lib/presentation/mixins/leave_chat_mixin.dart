@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:twake_chat/utils/dialog/twake_dialog.dart';
 import 'package:twake_chat/utils/exception/leave_room_exception.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
@@ -10,6 +12,8 @@ import 'package:matrix/matrix.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 
 mixin LeaveChatMixin {
+  static const _leftRoomSyncTimeout = Duration(seconds: 10);
+
   Future<void> leaveChat(BuildContext context, Room? room) async {
     if (!context.mounted) {
       return;
@@ -34,15 +38,19 @@ mixin LeaveChatMixin {
       );
       if (confirmResult == ConfirmResult.cancel) return;
 
+      final isDirectInvitation =
+          room.isDirectChat && room.membership == Membership.invite;
+      final isDirectConversation = room.isDirectChat && !isDirectInvitation;
       final result = await TwakeDialog.showFutureLoadingDialogFullScreen(
-        future: room.leave,
+        future: () async {
+          await room.leave();
+          if (isDirectConversation) await _waitUntilLeft(room);
+        },
       );
 
       if (result.error != null) return;
 
-      // For DMs the room would otherwise linger in the sidebar as a ghost
-      // until the next sync cycle; forget it immediately so it disappears.
-      if (room.isDirectChat) {
+      if (isDirectInvitation) {
         try {
           await room.client.forgetRoom(room.id);
           await keeper.dropForgotten(room.client, room.id);
@@ -70,6 +78,19 @@ mixin LeaveChatMixin {
       }
 
       TwakeSnackBar.show(context, L10n.of(context)!.leaveChatFailed);
+    }
+  }
+
+  Future<void> _waitUntilLeft(Room room) async {
+    final client = room.client;
+    bool isLeft() => client.getRoomById(room.id)?.membership != Membership.join;
+    if (isLeft()) return;
+    try {
+      await client.onSync.stream
+          .firstWhere((_) => isLeft())
+          .timeout(_leftRoomSyncTimeout);
+    } on TimeoutException catch (e) {
+      Logs().w('LeaveChatMixin: left room not synced', e);
     }
   }
 }
