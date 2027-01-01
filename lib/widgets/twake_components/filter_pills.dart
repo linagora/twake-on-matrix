@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/widgets/high_contrast/high_contrast_outline.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills_style.dart';
 
 /// One row of [FilterPill]s that scrolls under an end fade.
@@ -125,7 +126,7 @@ class FilterPill extends StatelessWidget {
             widthFactor: 1,
             child: Material(
               color: isSelected ? colors.primary : colors.surface,
-              shape: const StadiumBorder(),
+              shape: StadiumBorder(side: HighContrastOutline.edgeOf(context)),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: onTap,
@@ -153,6 +154,15 @@ class FilterPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Filled is not the only cue of the selected pill in high contrast.
+          if (isSelected && MediaQuery.highContrastOf(context)) ...[
+            Icon(
+              Icons.check,
+              size: FilterPillsStyle.checkSize,
+              color: colors.onPrimary,
+            ),
+            const SizedBox(width: FilterPillsStyle.dotGap),
+          ],
           if (dotColor != null) ...[
             CircleAvatar(
               radius: FilterPillsStyle.dotRadius,

@@ -10,12 +10,12 @@ import 'package:twake_chat/pages/search/search.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 import 'package:twake_chat/widgets/app_bars/header_search_bar_slot.dart';
 import 'package:twake_chat/widgets/connection_status_header.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 import 'package:twake_chat/widgets/twake_cupertino_page.dart';
 import 'package:twake_chat/widgets/twake_components/twake_header.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
-import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 
 class ChatListHeader extends StatelessWidget {
   final ChatListController controller;
@@ -122,7 +122,7 @@ class _OpeningSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = L10n.of(context)!;
-    return LinagoraSearchBar(
+    return TwakeSearchBar(
       hintText: l10n.search,
       clearTooltip: l10n.clear,
       onTap: onTap,

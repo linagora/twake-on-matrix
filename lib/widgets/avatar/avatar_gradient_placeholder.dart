@@ -51,7 +51,7 @@ class AvatarGradientPlaceholder extends StatelessWidget {
           textScaler: TextScaler.noScaling,
           style: TextStyle(
             fontSize: fontSize,
-            color: AvatarStyle.defaultTextColor(true),
+            color: AvatarStyle.initialsColor(context),
             fontFamily: AvatarStyle.fontFamily,
             fontWeight: AvatarStyle.fontWeight,
           ),

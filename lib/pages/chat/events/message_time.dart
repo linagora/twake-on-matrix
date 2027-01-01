@@ -31,6 +31,11 @@ class MessageTime extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    // A photo may have any colour: in high contrast the time sits on a plain
+    // surface, in the colours of a bubble.
+    final isOnMedia =
+        timelineOverlayMessage && !MediaQuery.highContrastOf(context);
     return Container(
       padding: timelineOverlayMessage
           ? const EdgeInsets.symmetric(vertical: 4, horizontal: 8)
@@ -38,9 +43,9 @@ class MessageTime extends StatelessWidget {
       decoration: timelineOverlayMessage
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              color: Theme.of(
-                context,
-              ).colorScheme.scrim.withValues(alpha: 0.16),
+              color: isOnMedia
+                  ? colorScheme.scrim.withValues(alpha: 0.16)
+                  : colorScheme.surfaceContainer,
             )
           : null,
       child: Row(
@@ -57,7 +62,7 @@ class MessageTime extends StatelessWidget {
                 size: MessageStyle.pushpinIconSize,
                 paddingAll: MessageStyle.paddingAllPushpin,
                 margin: EdgeInsets.zero,
-                iconColor: timelineOverlayMessage
+                iconColor: isOnMedia
                     ? MessageContentStyle.onMediaColor
                     : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -70,7 +75,7 @@ class MessageTime extends StatelessWidget {
               '${L10n.of(context)!.edited} ',
               textScaler: const TextScaler.linear(1.0),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: timelineOverlayMessage
+                color: isOnMedia
                     ? MessageContentStyle.onMediaColor
                     : Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -79,7 +84,7 @@ class MessageTime extends StatelessWidget {
             DateFormat("HH:mm").format(event.originServerTs),
             textScaler: const TextScaler.linear(1.0),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: timelineOverlayMessage
+              color: isOnMedia
                   ? MessageContentStyle.onMediaColor
                   : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
@@ -91,7 +96,7 @@ class MessageTime extends StatelessWidget {
           if (showSeenIcon) ...[
             SizedBox(width: MessageTimeStyle.paddingTimeAndIcon),
             SeenByRow(
-              timelineOverlayMessage: timelineOverlayMessage,
+              timelineOverlayMessage: isOnMedia,
               getSeenByUsers: room.getSeenByUsers(
                 timeline,
                 eventId: event.eventId,

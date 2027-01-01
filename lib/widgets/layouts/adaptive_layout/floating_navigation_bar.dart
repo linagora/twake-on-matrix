@@ -4,13 +4,14 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:linagora_design_flutter/search/linagora_search_bar.dart';
 import 'package:linagora_design_flutter/style/linagora_text_style.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/widget_keys/widget_keys.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
+import 'package:twake_chat/widgets/high_contrast/high_contrast_outline.dart';
 import 'package:twake_chat/widgets/layouts/enum/adaptive_destinations_enum.dart';
 import 'package:twake_chat/widgets/twake_components/floating_capsule.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 /// The phone tab bar: a capsule that hugs equal-width tabs and ignores the
 /// system text size, its labels shrinking instead of being cut.
@@ -345,7 +346,7 @@ class _SearchField extends StatelessWidget {
         horizontal: FloatingNavigationBar._searchFieldInset,
       ),
       child: Center(
-        child: LinagoraSearchBar(
+        child: TwakeSearchBar(
           key: NavigationKeys.searchField.key,
           controller: query,
           autofocus: true,
@@ -391,7 +392,12 @@ class _Items extends StatelessWidget {
               child: DecoratedBox(
                 decoration: ShapeDecoration(
                   color: Theme.of(context).colorScheme.surface,
-                  shape: const StadiumBorder(),
+                  shape: StadiumBorder(
+                    side: HighContrastOutline.selectionOf(
+                      context,
+                      isSelected: true,
+                    ),
+                  ),
                 ),
               ),
             ),

@@ -8,6 +8,7 @@ import 'package:twake_chat/pages/gif_picker/states/gif_picker_state.dart';
 import 'package:twake_chat/utils/adaptive_bottom_sheet.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/search/empty_search_widget.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class GifPickerSheet extends ConsumerWidget {
   const GifPickerSheet({super.key, required this.searchPlaceholder});
@@ -43,7 +44,7 @@ class GifPickerSheet extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          LinagoraSearchBar(
+          TwakeSearchBar(
             key: const ValueKey('gif_search_field'),
             hintText: searchPlaceholder,
             clearTooltip: L10n.of(context)!.clear,

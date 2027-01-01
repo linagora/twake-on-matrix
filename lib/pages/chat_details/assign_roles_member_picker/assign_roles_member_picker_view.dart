@@ -8,6 +8,7 @@ import 'package:twake_chat/widgets/avatar/avatar.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/search/empty_search_widget.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_text_button.dart';
 import 'package:flutter/material.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -69,7 +70,7 @@ class AssignRolesMemberPickerView extends StatelessWidget {
                   children: [
                     Padding(
                       padding: const EdgeInsets.all(16.0),
-                      child: LinagoraSearchBar(
+                      child: TwakeSearchBar(
                         controller: controller.textEditingController,
                         focusNode: controller.inputFocus,
                         hintText: l10n.searchGroupMembers,

@@ -9,7 +9,7 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:flutter/material.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 class ContactsAppBar extends StatelessWidget {
   final ValueNotifier<bool> isSearchModeNotifier;
@@ -65,7 +65,7 @@ class ContactsAppBar extends StatelessWidget {
         ValueListenableBuilder<bool>(
           valueListenable: isSearchModeNotifier,
           builder: (context, isSearchMode, child) {
-            final field = LinagoraSearchBar(
+            final field = TwakeSearchBar(
               controller: textEditingController,
               focusNode: searchFocusNode,
               hintText: l10n.search,

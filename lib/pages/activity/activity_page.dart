@@ -27,6 +27,7 @@ import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar_action.dart';
 import 'package:twake_chat/widgets/context_menu_builder_ios_paste_without_permission.dart';
 import 'package:twake_chat/widgets/twake_components/filter_pills.dart';
+import 'package:twake_chat/widgets/twake_components/twake_search_bar.dart';
 
 /// THR-M-12: the tab that gathers what happened in the rooms of the user.
 class ActivityPage extends ConsumerStatefulWidget {
@@ -191,7 +192,7 @@ class _ActivityPageState extends ConsumerState<ActivityPage> {
         children: [
           _searchRegion(
             isMobile: isMobile,
-            child: LinagoraSearchBar(
+            child: TwakeSearchBar(
               controller: _search,
               hintText: l10n.search,
               clearTooltip: l10n.clear,

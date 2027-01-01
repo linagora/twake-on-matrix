@@ -48,7 +48,7 @@ class Avatar extends StatelessWidget {
             cacheKey: mxContent.toString(),
             animated: true,
             isThumbnail: false,
-            placeholder: (context) => _fallbackAvatar(),
+            placeholder: _fallbackAvatar,
             keepAlive: keepAlive,
           ),
         ),
@@ -56,7 +56,7 @@ class Avatar extends StatelessWidget {
     );
   }
 
-  Widget _fallbackAvatar() {
+  Widget _fallbackAvatar(BuildContext context) {
     final fallbackLetters = name?.getShortcutNameForAvatar() ?? '@';
     return RoundAvatar(
       size: size,
@@ -64,7 +64,7 @@ class Avatar extends StatelessWidget {
       boxShadows: boxShadows,
       textStyle: TextStyle(
         fontSize: fontSize,
-        color: textColor ?? AvatarStyle.defaultTextColor(_havePicture),
+        color: textColor ?? AvatarStyle.defaultTextColor(context, _havePicture),
         fontFamily: AvatarStyle.fontFamily,
         fontWeight: AvatarStyle.fontWeight,
       ),

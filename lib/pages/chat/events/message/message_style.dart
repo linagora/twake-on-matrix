@@ -39,6 +39,18 @@ class MessageStyle {
         : colorScheme.surfaceContainerLowest;
   }
 
+  /// The shadow under a bubble; in high contrast a line around it instead. A
+  /// bubble takes no border, but its shadow follows its shape, tail included.
+  static List<BoxShadow> bubbleShadows(BuildContext context) =>
+      MediaQuery.highContrastOf(context)
+      ? [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.outline,
+            spreadRadius: 1,
+          ),
+        ]
+      : kBubbleShadow;
+
   static int get messageFlexMobile => 7;
 
   static int get replyIconFlexMobile => 2;
