@@ -122,6 +122,12 @@ class DisplayPreferencesController extends _$DisplayPreferencesController {
     (p) => textSizeValue(p.textSize),
     (p) => p.copyWith(textSize: size),
   );
+
+  void setHighContrast(bool enabled) => _choose(
+    'high_contrast',
+    (p) => '${p.highContrast}',
+    (p) => p.copyWith(highContrast: enabled),
+  );
 }
 
 /// The choices as they are now: the defaults until the storage has answered.

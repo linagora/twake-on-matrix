@@ -4,6 +4,7 @@ import 'package:twake_chat/domain/personalization/personalize_step.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/personalize/personalize_question.dart';
 import 'package:twake_chat/pages/settings_dashboard/settings_personalization/analytics_consent_tile.dart';
+import 'package:twake_chat/pages/settings_dashboard/settings_personalization/high_contrast_tile.dart';
 import 'package:twake_chat/pages/personalize/personalize_drawings.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
@@ -50,6 +51,20 @@ class SettingsPersonalization extends StatelessWidget {
                   ],
                 ),
               ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Text(
+                  l10n.accessibility,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const HighContrastTile(),
+              ],
+            ),
+          ),
           const AnalyticsConsentTile(),
         ],
       ),

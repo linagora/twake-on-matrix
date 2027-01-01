@@ -83,9 +83,67 @@ abstract class TwakeThemes {
   static Color _mix(Color token, double percent, Color paper) =>
       Color.alphaBlend(token.withValues(alpha: percent / 100), paper);
 
-  static ColorScheme _colorScheme(Brightness brightness, TwakeUiColors tw) {
+  /// The light colours with the text, the actions and the lines darkened.
+  static final TwakeUiColors _highContrastLight = TwakeUiColors.light.copyWith(
+    primary: const TwakeUiPalette(
+      main: Color(0xFF0055B8),
+      dark: Color(0xFF003F8A),
+      light: Color(0xFFD2E9FF),
+      contrastText: Colors.white,
+    ),
+    error: const TwakeUiStatusColor(
+      main: Color(0xFFB3001B),
+      contrastText: Colors.white,
+    ),
+    text: const TwakeUiTextColors(
+      primary: Color(0xFF1A1A1C),
+      secondary: Color(0xFF4A4A4F),
+      disabled: Color(0xFF6B6B70),
+      icon: Color(0xFF4A4A4F),
+    ),
+    divider: const Color(0xFF6B6B70),
+    border: const TwakeUiBorderColors(main: Color(0xFF6B6B70)),
+  );
+
+  /// The dark colours on black, with the text, the actions and the lines
+  /// lightened.
+  static final TwakeUiColors _highContrastDark = TwakeUiColors.dark.copyWith(
+    primary: TwakeUiPalette(
+      main: const Color(0xFF7CC0FF),
+      dark: TwakeUiColors.dark.primary.dark,
+      light: TwakeUiColors.dark.primary.light,
+      contrastText: Colors.black,
+    ),
+    error: const TwakeUiStatusColor(
+      main: Color(0xFFFF8A95),
+      contrastText: Colors.black,
+    ),
+    background: const TwakeUiBackgroundColors(
+      defaultColor: Colors.black,
+      paper: Color(0xFF121212),
+    ),
+    text: const TwakeUiTextColors(
+      primary: Colors.white,
+      secondary: Color(0xFFD0D0D0),
+      disabled: Color(0xFF9A9A9F),
+      icon: Colors.white,
+    ),
+    divider: const Color(0xFF9A9A9F),
+    border: const TwakeUiBorderColors(main: Color(0xFF9A9A9F)),
+  );
+
+  static ({TwakeUiColors light, TwakeUiColors dark}) _tokens({
+    required bool highContrast,
+  }) => highContrast
+      ? (light: _highContrastLight, dark: _highContrastDark)
+      : (light: TwakeUiColors.light, dark: TwakeUiColors.dark);
+
+  static ColorScheme _colorScheme(
+    Brightness brightness, {
+    required TwakeUiColors tw,
+    required TwakeUiColors other,
+  }) {
     final isLight = brightness == Brightness.light;
-    final other = isLight ? TwakeUiColors.dark : TwakeUiColors.light;
     final paper = tw.background.paper;
     return ColorScheme(
       brightness: brightness,
@@ -126,11 +184,14 @@ abstract class TwakeThemes {
     );
   }
 
+  /// The theme of the app, in its high-contrast colours when the
+  /// [MediaQuery] of [context] asks for them (see `ChosenHighContrast`).
   static ThemeData buildTheme(BuildContext context, Brightness brightness) {
-    final tw = brightness == Brightness.light
-        ? TwakeUiColors.light
-        : TwakeUiColors.dark;
-    final scheme = _colorScheme(brightness, tw);
+    final tokens = _tokens(highContrast: MediaQuery.highContrastOf(context));
+    final (tw, other) = brightness == Brightness.light
+        ? (tokens.light, tokens.dark)
+        : (tokens.dark, tokens.light);
+    final scheme = _colorScheme(brightness, tw: tw, other: other);
     final paper = tw.background.paper;
     final textTheme = LinagoraTextTheme.material();
     final labelStyle = textTheme.labelSmall?.copyWith(fontSize: 11);

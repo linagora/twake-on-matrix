@@ -18,18 +18,8 @@ class ChatInvitationBody extends StatelessWidget with MessageContentMixin {
     return Stack(
       children: <Widget>[
         const ChatBackground(),
-        if (Matrix.of(context).wallpaper != null)
-          Image.file(
-            Matrix.of(context).wallpaper!,
-            width: double.infinity,
-            height: double.infinity,
-            cacheWidth:
-                (MediaQuery.sizeOf(context).width *
-                        MediaQuery.devicePixelRatioOf(context))
-                    .round(),
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.medium,
-          ),
+        if (Matrix.of(context).wallpaper case final wallpaper?)
+          ChatWallpaper(wallpaper),
         SafeArea(
           child: Stack(
             children: [
