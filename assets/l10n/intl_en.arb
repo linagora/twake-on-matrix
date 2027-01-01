@@ -5034,5 +5034,25 @@
   "@chatsInCommon": {
     "type": "text",
     "placeholders": {}
+  },
+  "directChatEncryption": "End-to-end encryption",
+  "@directChatEncryption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "directChatEncryptionDescription": "Encryption protects new messages in this chat. Once enabled, it cannot be turned off. Previous unencrypted messages will not become encrypted.",
+  "@directChatEncryptionDescription": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "confirmEnableEncryption": "Enable encryption",
+  "@confirmEnableEncryption": {
+    "type": "text",
+    "placeholders": {}
+  },
+  "encryptionBlockedByScheduledMessages": "Messages are scheduled in this chat and would be sent unencrypted. Cancel them before enabling encryption.",
+  "@encryptionBlockedByScheduledMessages": {
+    "type": "text",
+    "placeholders": {}
   }
 }

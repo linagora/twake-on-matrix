@@ -78,6 +78,9 @@ extension LocalizedExceptionExtension on Object {
 String _groupInfoMessage(GroupInfoException error, BuildContext context) =>
     switch (error) {
       InvalidGroupNameException() => L10n.of(context)!.thisFieldCannotBeBlank,
+      PendingScheduledMessagesException() => L10n.of(
+        context,
+      )!.encryptionBlockedByScheduledMessages,
       SaveGroupInfoException() || EnableGroupEncryptionException() =>
         error.cause.toLocalizedString(context),
     };

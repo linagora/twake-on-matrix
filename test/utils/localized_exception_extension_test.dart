@@ -150,6 +150,12 @@ void _groupInfoErrors() {
       'No permission',
     );
     _expectLocalized(
+      'scheduled messages ask to be cancelled first',
+      const PendingScheduledMessagesException(),
+      'Messages are scheduled in this chat and would be sent unencrypted. '
+          'Cancel them before enabling encryption.',
+    );
+    _expectLocalized(
       'a refused save shows its cause',
       SaveGroupInfoException(forbidden),
       'No permission',
