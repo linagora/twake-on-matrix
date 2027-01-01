@@ -127,6 +127,12 @@ class ChatAudioPlayerWidget extends StatelessWidget {
                                         _displayAudioSpeed(
                                           audioPlayer?.speed ?? 1.0,
                                         ),
+                                        colorFilter: ColorFilter.mode(
+                                          Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                          BlendMode.srcIn,
+                                        ),
                                       ),
                                     ),
                                   ),
