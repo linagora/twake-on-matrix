@@ -20,6 +20,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/theme_builder.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 class _FakeUploadManager implements UploadManager {
   @override
@@ -95,6 +96,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          followFakeActiveUserId(),
           driveConfigProvider.overrideWithValue(
             const DriveConfig(ssoUrl: '', ssoClientId: ''),
           ),

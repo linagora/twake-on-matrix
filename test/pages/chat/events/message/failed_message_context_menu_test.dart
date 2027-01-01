@@ -21,6 +21,7 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 class _FakeUploadManager implements UploadManager {
   final retried = <Event>[];
@@ -127,6 +128,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          followFakeActiveUserId(),
           driveConfigProvider.overrideWithValue(
             const DriveConfig(ssoUrl: '', ssoClientId: ''),
           ),

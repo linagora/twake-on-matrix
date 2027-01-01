@@ -20,6 +20,7 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/models/timeline_chunk.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 class _FakeUploadManager implements UploadManager {
   MatrixFile? matrixFile;
@@ -45,6 +46,13 @@ class _FakeClient extends Client {
   @override
   String? get userID => '@alice:example.org';
 }
+
+const _localizationsDelegates = [
+  L10n.delegate,
+  GlobalMaterialLocalizations.delegate,
+  GlobalCupertinoLocalizations.delegate,
+  GlobalWidgetsLocalizations.delegate,
+];
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -93,6 +101,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
+            followFakeActiveUserId(),
             driveConfigProvider.overrideWithValue(
               const DriveConfig(ssoUrl: '', ssoClientId: ''),
             ),
@@ -101,12 +110,7 @@ void main() {
             builder: (context, themeMode) => MaterialApp(
               locale: const Locale('en'),
               scrollBehavior: CustomScrollBehavior(),
-              localizationsDelegates: const [
-                L10n.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-              ],
+              localizationsDelegates: _localizationsDelegates,
               supportedLocales: L10n.supportedLocales,
               theme: TwakeThemes.buildTheme(context, Brightness.light),
               home: Scaffold(

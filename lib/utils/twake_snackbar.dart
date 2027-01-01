@@ -21,6 +21,15 @@ class TwakeSnackBarStyle {
 
 class TwakeSnackBar {
   static ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _latest;
+  static var _latestLeft = Completer<void>();
+  static ScaffoldMessengerState? _latestMessenger;
+
+  static Future<void> whenNoneLeft() async {
+    final latest = _latest;
+    if (latest == null) return;
+    await Future.any([latest.closed, _latestLeft.future]);
+    if (!identical(latest, _latest)) await whenNoneLeft();
+  }
 
   static void showError(
     BuildContext context,
@@ -50,6 +59,7 @@ class TwakeSnackBar {
     scheduleMicrotask(() {
       if (messenger.mounted && identical(toast, _latest)) {
         messenger.clearSnackBars();
+        _leaveLatest();
       }
     });
   }
@@ -81,6 +91,9 @@ class TwakeSnackBar {
     );
 
     messenger.clearSnackBars();
+    _leaveLatest();
+    _latestLeft = Completer<void>();
+    _latestMessenger = messenger;
     return _latest = messenger.showSnackBar(
       SnackBar(
         width: TwakeSnackBarStyle.widthSnackBar(context),
@@ -89,8 +102,44 @@ class TwakeSnackBar {
         elevation: 0,
         duration: duration ?? TwakeToastStyle.autoCloseDuration,
         persist: duration == null && toast.isPersistent,
-        content: toast,
+        content: _DisposeNotifier(
+          onDisposed: () => _onToastDisposed(messenger),
+          child: toast,
+        ),
       ),
     );
   }
+
+  static void _onToastDisposed(ScaffoldMessengerState messenger) {
+    scheduleMicrotask(() {
+      if (!messenger.mounted && identical(messenger, _latestMessenger)) {
+        _leaveLatest();
+      }
+    });
+  }
+
+  static void _leaveLatest() {
+    if (!_latestLeft.isCompleted) _latestLeft.complete();
+  }
+}
+
+class _DisposeNotifier extends StatefulWidget {
+  const _DisposeNotifier({required this.onDisposed, required this.child});
+
+  final VoidCallback onDisposed;
+  final Widget child;
+
+  @override
+  State<_DisposeNotifier> createState() => _DisposeNotifierState();
+}
+
+class _DisposeNotifierState extends State<_DisposeNotifier> {
+  @override
+  void dispose() {
+    widget.onDisposed();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

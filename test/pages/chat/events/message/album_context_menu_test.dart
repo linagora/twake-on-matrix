@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_with_timestamp_builder.dart';
 import 'package:twake_chat/pages/chat/events/message/message_context_menu_action.dart';
+import 'package:twake_chat/pages/chat/events/message/message_context_menu_drive_entry.dart';
 import 'package:twake_chat/utils/platform_infos.dart';
 
 import '../../../../lenient_database.dart';
@@ -113,6 +114,26 @@ void main() {
     ];
 
     expect(_menuOf(members), isNot(contains(MessageContextMenuAction.seenBy)));
+  });
+
+  test('an album with an image that can be saved offers Save to Drive', () {
+    _setOwnPowerLevel(100);
+    final menu = _menuOf([_image('a'), _image('b')]);
+
+    expect(menu.withSaveToDrive(true).sublist(menu.length - 1), [
+      MessageContextMenuAction.saveToDrive,
+      MessageContextMenuAction.delete,
+    ]);
+    expect(menu.withSaveToDrive(false), menu);
+  });
+
+  test('a menu without Delete gets Save to Drive at its end', () {
+    _setOwnPowerLevel(0);
+
+    expect(
+      _menuOf([_image('a'), _image('b')]).withSaveToDrive(true).last,
+      MessageContextMenuAction.saveToDrive,
+    );
   });
 
   test('while one image is still sending, there is no album menu', () {

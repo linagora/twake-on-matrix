@@ -63,7 +63,10 @@ void main() {
     renewSession: () => renew(),
   );
 
-  for (final (action, name) in [(DriveFileIntentAction.upload, 'UPLOAD')]) {
+  for (final (action, name) in [
+    (DriveFileIntentAction.upload, 'UPLOAD'),
+    (DriveFileIntentAction.move, 'MOVE'),
+  ]) {
     test('creates the $name intent with the Drive token', () async {
       onIntents = (_) => jsonResponse(_intentAnswer(name));
 

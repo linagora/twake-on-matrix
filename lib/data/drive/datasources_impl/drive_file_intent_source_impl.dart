@@ -28,6 +28,7 @@ class DriveFileIntentSourceImpl implements DriveFileIntentSource {
           session.platformUrl,
           switch (action) {
             DriveFileIntentAction.upload => DriveFileAction.upload,
+            DriveFileIntentAction.move => DriveFileAction.move,
           },
         ),
       );

@@ -43,6 +43,7 @@ import 'package:twake_chat/widgets/matrix.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../../fake_client.dart';
+import '../../../../providers/fake_active_user_id.dart';
 
 const _roomId = '!room:example.org';
 
@@ -292,6 +293,7 @@ void main() {
         overrides: [
           connectivityProvider.overrideWithValue(_OnlineConnectivity()),
           activeMatrixClientProvider.overrideWithValue(client),
+          followFakeActiveUserId(),
           voiceMessageRepositoryProvider.overrideWithValue(_Repository()),
           driveConfigProvider.overrideWithValue(
             const DriveConfig(ssoUrl: '', ssoClientId: ''),

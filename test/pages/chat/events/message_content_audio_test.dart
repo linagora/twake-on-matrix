@@ -19,6 +19,7 @@ import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 
 import '../../../fake_client.dart';
+import '../../../providers/fake_active_user_id.dart';
 
 class _FakeDownloadManager implements DownloadManager {
   @override
@@ -76,6 +77,7 @@ void main() {
   Future<void> pump(WidgetTester tester, Event event) async {
     await tester.pumpWidget(
       ProviderScope(
+        overrides: [followFakeActiveUserId()],
         child: Provider<MatrixState>.value(
           value: _FakeMatrix(),
           child: Builder(

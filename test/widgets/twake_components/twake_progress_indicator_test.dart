@@ -63,6 +63,26 @@ void main() {
     expect(spinner.color, _primary);
   });
 
+  testWidgets('is a ring of the same size around a center, even on iOS', (
+    tester,
+  ) async {
+    const center = SizedBox.square(key: ValueKey('center'), dimension: 20);
+    await _pump(
+      tester,
+      const TwakeProgressIndicator(
+        size: TwakeProgressIndicatorSize.large,
+        center: center,
+      ),
+      platform: TargetPlatform.iOS,
+    );
+
+    final ring = find.byType(CircularProgressIndicator);
+    expect(find.byType(CupertinoActivityIndicator), findsNothing);
+    expect(tester.getSize(ring), const Size.square(32));
+    expect(tester.getSize(find.byWidget(center)), const Size.square(20));
+    expect(tester.getCenter(find.byWidget(center)), tester.getCenter(ring));
+  });
+
   testWidgets('stays a ring with a track when determinate, even on iOS', (
     tester,
   ) async {

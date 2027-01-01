@@ -27,6 +27,7 @@ enum MessageContextMenuAction {
   seenBy,
   saveToDownload,
   saveToGallery,
+  saveToDrive,
   trySendAgain,
   endPoll;
 
@@ -62,6 +63,7 @@ enum MessageContextMenuAction {
     MessageContextMenuAction.selectAll ||
     MessageContextMenuAction.saveToDownload ||
     MessageContextMenuAction.saveToGallery ||
+    MessageContextMenuAction.saveToDrive ||
     MessageContextMenuAction.moveToThread ||
     MessageContextMenuAction.report => true,
     MessageContextMenuAction.reply ||
@@ -76,6 +78,8 @@ enum MessageContextMenuAction {
   };
 
   bool get isOnEveryPage => this == MessageContextMenuAction.delete;
+
+  bool get keepsImageColors => this == MessageContextMenuAction.saveToDrive;
 
   void onTap(BuildContext context) {
     switch (this) {
@@ -126,6 +130,9 @@ enum MessageContextMenuAction {
         break;
       case MessageContextMenuAction.saveToGallery:
         Navigator.of(context).pop('saveToGallery');
+        break;
+      case MessageContextMenuAction.saveToDrive:
+        Navigator.of(context).pop('saveToDrive');
         break;
       case MessageContextMenuAction.edit:
         Navigator.of(context).pop('edit');
@@ -181,6 +188,8 @@ enum MessageContextMenuAction {
             : L10n.of(context)!.saveToDownloads;
       case MessageContextMenuAction.saveToGallery:
         return L10n.of(context)!.saveToGallery;
+      case MessageContextMenuAction.saveToDrive:
+        return L10n.of(context)!.saveToDrive;
       case MessageContextMenuAction.edit:
         return L10n.of(context)!.edit;
       case MessageContextMenuAction.editHistory:
@@ -235,6 +244,8 @@ enum MessageContextMenuAction {
         return Icons.download_outlined;
       case MessageContextMenuAction.saveToGallery:
         return Icons.save_outlined;
+      case MessageContextMenuAction.saveToDrive:
+        return null;
       case MessageContextMenuAction.edit:
         return Icons.edit_outlined;
       case MessageContextMenuAction.editHistory:
@@ -256,6 +267,8 @@ enum MessageContextMenuAction {
         return Assets.images.icReply.path;
       case MessageContextMenuAction.startThread:
         return Assets.images.icThread.path;
+      case MessageContextMenuAction.saveToDrive:
+        return Assets.images.icTwakeDrive.path;
       case MessageContextMenuAction.moveToThread:
       case MessageContextMenuAction.forward:
       case MessageContextMenuAction.edit:

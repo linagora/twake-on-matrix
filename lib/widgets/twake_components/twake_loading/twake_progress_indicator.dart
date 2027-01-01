@@ -39,6 +39,8 @@ class TwakeProgressIndicator extends StatelessWidget {
 
   final String? semanticsLabel;
 
+  final Widget? center;
+
   const TwakeProgressIndicator({
     super.key,
     this.value,
@@ -46,6 +48,7 @@ class TwakeProgressIndicator extends StatelessWidget {
     this.onFilled = false,
     this.color,
     this.semanticsLabel,
+    this.center,
   }) : assert(
          value == null || (value >= 0 && value <= 1),
          'Value must be between 0 and 1',
@@ -58,9 +61,10 @@ class TwakeProgressIndicator extends StatelessWidget {
         this.color ??
         (onFilled ? theme.colorScheme.onPrimary : theme.colorScheme.primary);
     final value = this.value;
+    final center = this.center;
 
     final Widget indicator;
-    if (value == null && _isApple(theme.platform)) {
+    if (value == null && center == null && _isApple(theme.platform)) {
       indicator = CupertinoActivityIndicator(
         color: color,
         radius: size.dimension / 2,
@@ -82,7 +86,18 @@ class TwakeProgressIndicator extends StatelessWidget {
       label: semanticsLabel,
       value: value == null ? null : '${(value * 100).round()}%',
       child: ExcludeSemantics(
-        child: SizedBox.square(dimension: size.dimension, child: indicator),
+        child: SizedBox.square(
+          dimension: size.dimension,
+          child: center == null
+              ? indicator
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    indicator,
+                    Center(child: center),
+                  ],
+                ),
+        ),
       ),
     );
   }
