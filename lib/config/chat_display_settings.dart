@@ -26,11 +26,6 @@ abstract final class ChatDisplaySettings {
       read: () => AppConfig.autoplayImages,
       write: (value) => AppConfig.autoplayImages = value,
     ),
-    (
-      key: SettingKeys.gifAutoplay,
-      read: () => AppConfig.gifAutoplay,
-      write: (value) => AppConfig.gifAutoplay = value,
-    ),
   ];
 
   static Future<void> load(Store store) => Future.wait([

@@ -1,10 +1,10 @@
 import 'dart:typed_data';
 
-import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/image_bubble.dart';
 import 'package:twake_chat/pages/chat/events/message_content_style.dart';
 import 'package:twake_chat/pages/chat/events/images_builder/sending_image_info_widget.dart';
 import 'package:twake_chat/presentation/model/file/display_image_info.dart';
+import 'package:twake_chat/providers/gif_autoplay_provider.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.provider.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/event_extension.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/matrix_file_extension.dart';
@@ -58,6 +58,9 @@ class _MessageImageBuilderState extends ConsumerState<MessageImageBuilder> {
 
   @override
   Widget build(BuildContext context) {
+    final playsGif =
+        widget.event.isGifImage &&
+        (ref.watch(gifAutoplayProvider).value ?? false);
     return FutureBuilder(
       future: _matrixFileFuture,
       builder: (context, snapshot) {
@@ -105,9 +108,10 @@ class _MessageImageBuilderState extends ConsumerState<MessageImageBuilder> {
         }
         // Use full image for GIFs only when gifAutoplay is enabled,
         // otherwise use thumbnail (no animation).
-        final isAnimatedGif = AppConfig.gifAutoplay && widget.event.isGifImage;
         return ImageBubble(
           widget.event,
+          // The image loads its file only once: a new choice needs a new one.
+          key: ValueKey(playsGif),
           bubbleMaxWidth: widget.maxWidth,
           width: displayImageInfo.size.width,
           height: displayImageInfo.size.height,
@@ -115,7 +119,7 @@ class _MessageImageBuilderState extends ConsumerState<MessageImageBuilder> {
           onTapSelectMode: widget.onTapSelectMode,
           onTapPreview: widget.onTapPreview,
           animated: true,
-          thumbnailOnly: !isAnimatedGif,
+          thumbnailOnly: !playsGif,
         );
       },
     );
