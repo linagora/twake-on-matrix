@@ -89,7 +89,7 @@ class DraftChatScreenState extends ConsumerState<DraftChat>
         MediaPickerMixin,
         SendFilesMixin,
         DragDrogFileMixin,
-        UnblockUserMixin,
+        UnblockUserMixin<DraftChat>,
         AudioMixin {
   EmojiData get emojiData => ref.read(emojiDataProvider).requireValue;
 
@@ -302,7 +302,6 @@ class DraftChatScreenState extends ConsumerState<DraftChat>
     _userProfile.dispose();
     inputFocus.dispose();
     keyboardFocus.dispose();
-    disposeUnblockUserSubscription();
     _captionsController.dispose();
     disposeAudioMixin();
     draggingNotifier.dispose();

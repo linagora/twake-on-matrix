@@ -6,7 +6,8 @@ import 'package:twake_chat/domain/direct_chat/repositories/ignored_users_reposit
 import 'package:twake_chat/pages/chat_draft/providers/is_user_blocked_provider.dart';
 import 'package:twake_chat/data/direct_chat/repositories/ignored_users_repository_impl.provider.dart';
 
-class _FakeIgnoredUsersRepository implements IgnoredUsersRepository {
+class _FakeIgnoredUsersRepository extends Fake
+    implements IgnoredUsersRepository {
   final controllers = <String, StreamController<bool>>{};
 
   @override
