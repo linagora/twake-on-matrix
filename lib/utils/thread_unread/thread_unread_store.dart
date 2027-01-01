@@ -12,6 +12,7 @@ import 'package:twake_chat/config/app_config.dart';
 import 'package:twake_chat/domain/matrix_events/call_event_types.dart';
 import 'package:twake_chat/data/thread/models/thread_unread_snapshot_json.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
+import 'package:twake_chat/utils/every_message_badge/every_message_counts.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_relation_extension.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
@@ -45,6 +46,13 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   /// The choices this client wrote, until the sync echoes them.
   @override
   final ThreadPrefsLocalWrites localWrites;
+
+  /// What the server does not count in the rooms with "Badge every new
+  /// message", threads included.
+  late final EveryMessageCounts everyMessage = EveryMessageCounts(
+    client: _client,
+    onChanged: _everyMessageChanged,
+  );
 
   final Map<String, Map<String, ThreadCounts>> _counts = {};
   final Set<ThreadRef> _followed = {};
@@ -133,6 +141,16 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     return true;
   }
 
+  void _everyMessageChanged(String roomId) {
+    if (AppConfig.threadsEnabled) {
+      for (final rootId in everyMessage.threadCountsOf(roomId).keys) {
+        _resolveFollowed(ThreadRef(roomId, rootId));
+      }
+    }
+    _refreshBadge(RoomId(roomId));
+    notifyListeners();
+  }
+
   /// The user wrote in this thread: it is followed from now on.
   void markFollowed(ThreadRef thread) {
     if (!_followed.add(thread)) return;
@@ -184,7 +202,8 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   }
 
   void _prefsChanged() {
-    _counts.keys.map(RoomId.new).forEach(_refreshBadge);
+    final rooms = {..._counts.keys, ...everyMessage.countedRooms};
+    rooms.map(RoomId.new).forEach(_refreshBadge);
     notifyListeners();
   }
 
@@ -326,6 +345,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     _persistTimer?.cancel();
     _persistTimer = null;
     _dirty = false;
+    everyMessage.clear();
     _counts.clear();
     _followed.clear();
     _notFollowed.clear();
@@ -392,7 +412,24 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   void _refreshBadge(RoomId room) {
     _badges[room.value] = roomUnreadBadge(
       mainNotificationCount: 0,
-      threads: _threadsIn(room),
+      threads: _badgedThreadsIn(room),
+    );
+  }
+
+  /// The threads as the badge counts them: with the replies the server does
+  /// not count in a room with "Badge every new message".
+  Iterable<ThreadUnread> _badgedThreadsIn(RoomId room) {
+    final replies = everyMessage.threadCountsOf(room.value);
+    if (replies.isEmpty) return _threadsIn(room);
+    final counts = _counts[room.value] ?? const <String, ThreadCounts>{};
+    return {...counts.keys, ...replies.keys}.map(
+      (rootId) => _unreadOf(ThreadRef(room.value, rootId), (
+        notificationCount: math.max(
+          counts[rootId]?.notificationCount ?? 0,
+          replies[rootId] ?? 0,
+        ),
+        highlightCount: counts[rootId]?.highlightCount ?? 0,
+      )),
     );
   }
 
@@ -476,7 +513,10 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
     final follow = await _lookupFollow(thread, epoch);
     if (follow == null || _isStale(epoch)) return;
     // The room was left meanwhile: nothing of it is recorded again.
-    if (!_counts.containsKey(thread.roomId)) return;
+    if (!_counts.containsKey(thread.roomId) &&
+        !everyMessage.countedRooms.contains(thread.roomId)) {
+      return;
+    }
     if (follow) {
       markFollowed(thread);
     } else {
@@ -591,10 +631,21 @@ extension ThreadUnreadClientExtension on Client {
 extension ThreadUnreadRoomExtension on Room {
   /// Room badge: main timeline, followed threads and mentions of any thread.
   int get unreadBadgeCount {
-    if (!AppConfig.threadsEnabled) return notificationCount;
+    if (!AppConfig.threadsEnabled) return mainUnreadCount;
     final store = client.threadUnread;
-    return notificationCount + (store?.badgeOf(this) ?? 0);
+    return mainUnreadCount + (store?.badgeOf(this) ?? 0);
   }
+
+  /// Unread messages of the main timeline: what the server counts, or all of
+  /// them with "Badge every new message".
+  int get mainUnreadCount => math.max(
+    notificationCount,
+    client.threadUnread?.everyMessage.mainCountOf(this) ?? 0,
+  );
+
+  /// The user chose "Badge every new message" for this room.
+  bool get badgesEveryMessage =>
+      client.threadUnread?.everyMessage.isOn(this) ?? false;
 }
 
 extension RoomPendingNotification on Room {
@@ -618,8 +669,14 @@ extension RoomUnreadWithThreads on Room {
   bool get isUnreadOrInvitedWithThreads =>
       isUnreadOrInvited || unreadBadgeCount > 0;
 
+  /// "Badge every new message" at Nothing: the room counts, without a mark
+  /// for its mentions.
+  bool get hidesMentions =>
+      badgesEveryMessage && pushRuleState == PushRuleState.dontNotify;
+
   /// Mentions of the room and of any of its threads.
   int get highlightCountWithThreads {
+    if (hidesMentions) return 0;
     if (!AppConfig.threadsEnabled) return highlightCount;
     final store = client.threadUnread;
     return highlightCount +

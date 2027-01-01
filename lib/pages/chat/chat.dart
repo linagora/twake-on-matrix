@@ -177,6 +177,7 @@ import 'package:scroll_to_index/scroll_to_index.dart';
 import 'package:super_clipboard/super_clipboard.dart' show ClipboardReader;
 import 'package:twake_chat/domain/voice_message/entities/shown_message.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/voice_message_extension.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 import 'events/audio_message/audio_player_widget.dart';
 import 'events/audio_message/voice_autoplay_controller.dart';
@@ -840,8 +841,7 @@ class ChatController extends ConsumerState<Chat>
       return;
     }
     if (isThread) return _markThreadRead();
-    if (room?.notificationCount == 0 &&
-        room?.hasNewMessagesWithThreads != true) {
+    if (room?.mainUnreadCount == 0 && room?.hasNewMessagesWithThreads != true) {
       return;
     }
     if (_markingLatestRead) return;

@@ -1,11 +1,12 @@
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/room_notifications/datasources/timed_mute_datasource.dart';
+import 'package:twake_chat/domain/room_notifications/entities/room_notification_prefs.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/room_local_echo_extension.dart';
 
 class TimedMuteDatasourceImpl implements TimedMuteDatasource {
   const TimedMuteDatasourceImpl(this._client);
 
-  static const prefsType = 'app.twake.chat.room_notification_prefs';
+  static const prefsType = roomNotificationPrefsAccountDataType;
   static const _muteUntilKey = 'mute_until';
 
   static final _lastAction = Expando<Future<void>>();

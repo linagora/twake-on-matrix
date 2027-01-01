@@ -15,6 +15,7 @@ import 'package:twake_chat/pages/chat/events/message_content_mixin.dart';
 import 'package:twake_chat/presentation/mixins/audio_mixin.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/pages/chat/room_update_builder.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:twake_chat/widgets/twake_components/twake_icon_button.dart';
 import 'package:flutter/material.dart';
@@ -136,7 +137,7 @@ class ChatView extends StatelessWidget with MessageContentMixin {
                             // The room's count is the main timeline's, not the thread's.
                             final unreadCount = controller.isThread
                                 ? 0
-                                : controller.room?.notificationCount ?? 0;
+                                : controller.room?.mainUnreadCount ?? 0;
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 56.0),
                               child: Column(
