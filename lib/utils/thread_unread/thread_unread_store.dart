@@ -50,7 +50,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   final ThreadPrefsLocalWrites localWrites;
 
   /// What the server does not count in the rooms with "Badge every new
-  /// message", threads included.
+  /// message" or with their pushes off, threads included.
   late final EveryMessageCounts everyMessage = EveryMessageCounts(
     client: _client,
     onChanged: _everyMessageChanged,
@@ -151,7 +151,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
 
   void _everyMessageChanged(String roomId) {
     if (AppConfig.threadsEnabled) {
-      for (final rootId in everyMessage.threadCountsOf(roomId).keys) {
+      for (final rootId in everyMessage.threadIdsOf(roomId)) {
         _resolveFollowed(ThreadRef(roomId, rootId));
       }
     }
@@ -288,7 +288,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   Iterable<ThreadRef> _knownThreadsOf(RoomId room) => [
     for (final rootId in {
       ...?_counts[room.value]?.keys,
-      ...everyMessage.threadCountsOf(room.value).keys,
+      ...everyMessage.threadIdsOf(room.value),
     })
       ThreadRef(room.value, rootId),
     ..._latestReplies.keys.where(room.owns),
@@ -461,7 +461,7 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
   Iterable<ThreadUnread> _badgedThreadsIn(RoomId room) {
     final replies = everyMessage.threadCountsOf(room.value);
     if (replies.isEmpty) return _threadsIn(room);
-    final counts = _counts[room.value] ?? const <String, ThreadCounts>{};
+    final counts = _notifiedIn(room);
     return {...counts.keys, ...replies.keys}.map(
       (rootId) => _unreadOf(ThreadRef(room.value, rootId), (
         notificationCount: math.max(
@@ -478,18 +478,30 @@ class ThreadUnreadStore extends ChangeNotifier implements ThreadUnreadAccess {
 
   /// Like the web: a muted thread has none.
   @override
-  int unreadCount(ThreadRef thread) => isMuted(thread)
-      ? 0
-      : _counts[thread.roomId]?[thread.rootEventId]?.notificationCount ?? 0;
+  int unreadCount(ThreadRef thread) {
+    if (isMuted(thread)) return 0;
+    final counts = _notifiedIn(RoomId(thread.roomId))[thread.rootEventId];
+    return counts?.notificationCount ?? 0;
+  }
 
   @override
   List<ThreadUnread> threadsOf(Room room) => _threadsIn(RoomId(room.id));
 
   List<ThreadUnread> _threadsIn(RoomId room) => [
-    for (final entry
-        in (_counts[room.value] ?? const <String, ThreadCounts>{}).entries)
+    for (final entry in _notifiedIn(room).entries)
       _unreadOf(ThreadRef(room.value, entry.key), entry.value),
   ];
+
+  Map<String, ThreadCounts> _notifiedIn(RoomId room) {
+    final server = _counts[room.value] ?? const <String, ThreadCounts>{};
+    final stored = everyMessage.threadsNotifiedOf(room.value);
+    if (stored.isEmpty) return server;
+    return {
+      ...server,
+      for (final MapEntry(key: rootId, value: counts) in stored.entries)
+        rootId: counts.orHigher(server[rootId]),
+    };
+  }
 
   ThreadUnread _unreadOf(ThreadRef thread, ThreadCounts counts) => ThreadUnread(
     rootEventId: thread.rootEventId,
@@ -678,12 +690,17 @@ extension ThreadUnreadRoomExtension on Room {
     return mainUnreadCount + (store?.badgeOf(this) ?? 0);
   }
 
-  /// Unread messages of the main timeline: what the server counts, or all of
-  /// them with "Badge every new message".
+  /// Unread messages of the main timeline: what the push rules count, or all
+  /// of them with "Badge every new message".
   int get mainUnreadCount => math.max(
-    notificationCount,
+    mainNotified.notificationCount,
     client.threadUnread?.everyMessage.mainCountOf(this) ?? 0,
   );
+
+  ThreadCounts get mainNotified => (
+    notificationCount: notificationCount,
+    highlightCount: highlightCount,
+  ).orHigher(client.threadUnread?.everyMessage.mainNotifiedOf(this));
 
   /// The user chose "Badge every new message" for this room.
   bool get badgesEveryMessage =>
@@ -719,9 +736,10 @@ extension RoomUnreadWithThreads on Room {
   /// Mentions of the room and of any of its threads.
   int get highlightCountWithThreads {
     if (hidesMentions) return 0;
-    if (!AppConfig.threadsEnabled) return highlightCount;
+    final mainCount = mainNotified.highlightCount;
+    if (!AppConfig.threadsEnabled) return mainCount;
     final store = client.threadUnread;
-    return highlightCount +
+    return mainCount +
         (store?.threadsOf(this).fold<int>(0, (n, t) => n + t.mentionCount) ??
             0);
   }

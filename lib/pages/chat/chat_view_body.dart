@@ -35,6 +35,7 @@ import 'package:twake_chat/pages/contacts_tab/widgets/add_contact/add_contact_di
 import 'package:twake_chat/presentation/model/chat/view_event_list_ui_state.dart';
 import 'package:twake_chat/generated/assets.gen.dart';
 import 'package:twake_chat/utils/date_time_extension.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_emoji_mart/flutter_emoji_mart.dart';
@@ -388,7 +389,7 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
         listenable: store,
         builder: (context, _) {
           final rootId = unreadThreadBannerTarget(
-            mainNotificationCount: room.notificationCount,
+            mainNotificationCount: room.mainNotified.notificationCount,
             threads: store.threadsOf(room),
           );
           if (rootId == null) return const SizedBox.shrink();

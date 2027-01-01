@@ -27,7 +27,9 @@ import 'package:twake_chat/providers/active_matrix_client_provider.dart';
 import 'package:twake_chat/utils/manager/upload_manager/upload_manager.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/search/search_engine.dart';
+import 'package:twake_chat/utils/every_message_badge/every_message_counts.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_access.dart';
+import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.provider.dart';
 import 'package:twake_chat/widgets/matrix.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -43,7 +45,7 @@ const _unreadThread = ThreadUnread(
   followed: true,
 );
 
-class _Client extends Client {
+class _Client extends Client implements ThreadUnreadStoreOwner {
   _Client()
     : super(
         'chat-unread-thread-banner-test',
@@ -54,10 +56,34 @@ class _Client extends Client {
   late final _Room room = _Room(this);
 
   @override
+  late final _StoredCounts threadUnread = _StoredCounts(this);
+
+  @override
   String? get userID => '@alice:example.org';
 
   @override
   Room? getRoomById(String id) => id == _roomId ? room : null;
+}
+
+class _StoredCounts extends ThreadUnreadStore {
+  _StoredCounts(Client client)
+    : _mainCounts = _MainCounts(client),
+      super(client: client);
+
+  final _MainCounts _mainCounts;
+
+  @override
+  _MainCounts get everyMessage => _mainCounts;
+}
+
+class _MainCounts extends EveryMessageCounts {
+  _MainCounts(Client client) : super(client: client, onChanged: (_) {});
+
+  int unread = 0;
+
+  @override
+  ThreadCounts mainNotifiedOf(Room room) =>
+      (notificationCount: unread, highlightCount: 0);
 }
 
 class _Room extends Room {
@@ -249,6 +275,16 @@ void main() {
     await openChat(tester);
 
     expect(find.byType(UnreadThreadBanner), findsOneWidget);
+  });
+
+  testWidgets('shows no banner while the main timeline has unread messages '
+      'only the device counts', (tester) async {
+    client.threadUnread.everyMessage.unread = 1;
+    given.value = _Store([_unreadThread]);
+
+    await openChat(tester);
+
+    expect(find.byType(UnreadThreadBanner), findsNothing);
   });
 
   testWidgets('shows no banner when the store has no unread thread', (

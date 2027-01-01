@@ -1,14 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
+import 'package:twake_chat/domain/model/thread/thread_unread.dart';
 import 'package:twake_chat/domain/room_notifications/entities/room_notification_prefs.dart';
+import 'package:twake_chat/utils/every_message_badge/push_off_rooms.dart';
 import 'package:twake_chat/utils/every_message_badge/stored_unread_tally.dart';
-import 'package:twake_chat/utils/matrix_sdk_extensions/push_off_rule_extension.dart';
 
-/// The unread messages of the rooms with "Badge every new message" which the
-/// server does not count. `notification_count` only holds the events a push
-/// rule notifies: none at Nothing, the mentions at Mentions only. These rooms
-/// are counted from the events stored on the device, as the web counts the
-/// events it holds: after a gap in the sync, the older ones are not counted.
+/// The unread messages which the server does not count. `notification_count`
+/// only holds the events a push rule notifies: none at Nothing, the mentions
+/// at Mentions only, none at all with the pushes of the room off. The rooms
+/// with "Badge every new message" or with their pushes off are counted from
+/// the events stored on the device, as the web counts the events it holds:
+/// after a gap in the sync, the older ones are not counted.
 class EveryMessageCounts {
   EveryMessageCounts({
     required Client client,
@@ -30,8 +32,10 @@ class EveryMessageCounts {
   final Client _client;
   final void Function(String roomId) _onChanged;
 
+  late final PushOffRooms _pushOffRooms = PushOffRooms(_client);
+
   /// By room, then by timeline, as [StoredUnreadTally.unread].
-  final Map<String, Map<String, int>> _counts = {};
+  final Map<String, Map<String, StoredUnread>> _counts = {};
 
   /// The counts running, by room: true when to run again.
   final Map<String, bool> _running = {};
@@ -58,12 +62,32 @@ class EveryMessageCounts {
 
   bool isOn(Room room) => prefs.badgesEveryMessage(room.id);
 
-  int mainCountOf(Room room) =>
-      _counts[room.id]?[StoredUnreadTally.mainTimeline] ?? 0;
+  int mainCountOf(Room room) => _mainOf(room).messages;
+
+  ThreadCounts mainNotifiedOf(Room room) => _mainOf(room).notified;
+
+  StoredUnread _mainOf(Room room) =>
+      _counts[room.id]?[StoredUnreadTally.mainTimeline] ??
+      StoredUnreadTally.none;
 
   /// The unread replies by thread, followed or not.
-  Map<String, int> threadCountsOf(String roomId) =>
-      {...?_counts[roomId]}..remove(StoredUnreadTally.mainTimeline);
+  Map<String, int> threadCountsOf(String roomId) => {
+    for (final MapEntry(key: rootId, value: unread) in _threadsOf(roomId))
+      if (unread.messages > 0) rootId: unread.messages,
+  };
+
+  Map<String, ThreadCounts> threadsNotifiedOf(String roomId) => {
+    for (final MapEntry(key: rootId, value: unread) in _threadsOf(roomId))
+      if (unread.notified.notificationCount > 0) rootId: unread.notified,
+  };
+
+  Iterable<String> threadIdsOf(String roomId) =>
+      _threadsOf(roomId).map((thread) => thread.key);
+
+  Iterable<MapEntry<String, StoredUnread>> _threadsOf(String roomId) =>
+      (_counts[roomId]?.entries ?? const []).where(
+        (timeline) => timeline.key != StoredUnreadTally.mainTimeline,
+      );
 
   /// Counts again the rooms a sync may have changed.
   Future<void> applySync(SyncUpdate update) {
@@ -77,14 +101,21 @@ class EveryMessageCounts {
       ...?update.rooms?.join?.keys,
       ...?update.rooms?.leave?.keys,
     };
-    return Future.wait(_rooms.where(touched.contains).map(_refresh));
+    return _refreshEach(_rooms.where(touched.contains));
   }
 
-  Future<void> refreshAll() => Future.wait(_rooms.map(_refresh));
+  Future<void> refreshAll() => _refreshEach(_rooms);
 
-  /// The rooms with the option, and those which just lost it.
+  Future<void> _refreshEach(Iterable<String> roomIds) async {
+    for (final roomId in roomIds.toList()) {
+      await _refresh(roomId);
+    }
+  }
+
+  /// The rooms to count, and those which were until now.
   Set<String> get _rooms => {
     ...prefs.roomsBadgingEveryMessage,
+    ..._pushOffRooms.ids,
     ..._counts.keys,
   };
 
@@ -114,7 +145,7 @@ class EveryMessageCounts {
     }
   }
 
-  void _store(String roomId, Map<String, int> counts) {
+  void _store(String roomId, Map<String, StoredUnread> counts) {
     if (mapEquals(_counts[roomId] ?? const {}, counts)) return;
     if (counts.isEmpty) {
       _counts.remove(roomId);
@@ -124,25 +155,36 @@ class EveryMessageCounts {
     _onChanged(roomId);
   }
 
-  Future<Map<String, int>> _countOf(String roomId) async {
+  Future<Map<String, StoredUnread>> _countOf(String roomId) async {
     final room = _client.getRoomById(roomId);
-    if (room == null || !_isToCount(room)) return const {};
+    if (room == null || room.membership != Membership.join) return const {};
+    final pushRules = _pushOffRooms.otherRulesOf(room);
+    final countsEveryMessage =
+        isOn(room) &&
+        (pushRules != null || room.pushRuleState != PushRuleState.notify);
+    if (pushRules == null && !countsEveryMessage) return const {};
+    if (pushRules != null) await _loadOwnMember(room);
     late StoredUnreadTally tally;
     // `onSync` fires before the events of the sync are written: a transaction
     // waits for them.
     await _client.database.transaction(() async {
-      tally = StoredUnreadTally(room);
+      tally = StoredUnreadTally(
+        room,
+        countsEveryMessage: countsEveryMessage,
+        pushRules: pushRules,
+      );
       await _readInto(tally, room);
     });
     return tally.unread;
   }
 
-  /// At All messages the server counts, unless the pushes of the room are off.
-  bool _isToCount(Room room) =>
-      room.membership == Membership.join &&
-      isOn(room) &&
-      (room.pushRuleState != PushRuleState.notify ||
-          _client.hasEnabledPushOffRule(room.id));
+  Future<void> _loadOwnMember(Room room) async {
+    final userId = _client.userID;
+    if (userId == null) return;
+    if (room.getState(EventTypes.RoomMember, userId) != null) return;
+    final member = await _client.database.getUser(userId, room);
+    if (member != null) room.setState(member);
+  }
 
   Future<void> _readInto(StoredUnreadTally tally, Room room) async {
     for (var start = 0; !_isOver(tally, start); start += _pageSize) {
