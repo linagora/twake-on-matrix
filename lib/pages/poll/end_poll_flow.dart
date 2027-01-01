@@ -14,7 +14,11 @@ class EndPollFlow {
   bool canEnd(WidgetRef ref, PollRef poll) =>
       ref.read(pollControllerProvider(poll)).value?.canEnd ?? false;
 
-  Future<void> run(BuildContext context, WidgetRef ref, PollRef poll) async {
+  Future<void> run(
+    BuildContext context,
+    ProviderContainer container,
+    PollRef poll,
+  ) async {
     final l10n = L10n.of(context)!;
     final answer = await showConfirmAlertDialog(
       context: context,
@@ -25,7 +29,7 @@ class EndPollFlow {
     );
     if (answer != ConfirmResult.ok || !context.mounted) return;
     try {
-      await ref.read(pollControllerProvider(poll).notifier).end();
+      await container.read(pollControllerProvider(poll).notifier).end();
     } on PollException catch (error) {
       if (!context.mounted) return;
       TwakeSnackBar.show(context, const PollFailureMessage().of(l10n, error));

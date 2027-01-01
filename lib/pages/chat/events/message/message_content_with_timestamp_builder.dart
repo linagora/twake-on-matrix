@@ -305,11 +305,11 @@ class MessageContentWithTimestampBuilder extends ConsumerStatefulWidget {
 class _MessageContentWithTimestampBuilderState
     extends ConsumerState<MessageContentWithTimestampBuilder>
     with TwakeContextMenuMixin {
-  final ValueNotifier<bool> _displayEmojiPicker = ValueNotifier(false);
   final ResponsiveUtils _responsiveUtils = getIt.get<ResponsiveUtils>();
   bool someHorizontalActionHidden = false;
   late bool _alignOwnRight;
   late SeenStyle _seenStyle;
+  late ProviderContainer _container;
 
   /// The album image under the finger, so that a long-press on an album opens
   /// the menu of that image and not of the leader.
@@ -411,8 +411,7 @@ class _MessageContentWithTimestampBuilderState
     Event event, {
     required bool isSaved,
   }) async {
-    if (!mounted) return;
-    final setMessageSaved = ref.read(setMessageSavedUseCaseProvider);
+    final setMessageSaved = _container.read(setMessageSavedUseCaseProvider);
     try {
       await setMessageSaved.execute(
         roomId: event.room.id,
@@ -448,14 +447,9 @@ class _MessageContentWithTimestampBuilderState
   ];
 
   @override
-  void dispose() {
-    _displayEmojiPicker.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     // The helpers read these: some also build the preview of a dialog.
+    _container = ProviderScope.containerOf(context, listen: false);
     _alignOwnRight = ref.watch(alignOwnMessagesRightProvider);
     _seenStyle = ref.watch(
       displayPreferencesProvider.select((preferences) => preferences.seenStyle),
@@ -611,7 +605,8 @@ class _MessageContentWithTimestampBuilderState
     }
     // for chat screen
     widget.onDisplayEmojiReaction?.call();
-    _displayEmojiPicker.value = false;
+    final displayEmojiPicker = ValueNotifier(false);
+    final navigator = Navigator.of(context);
     final albumMembers = context.albumMembersFor(widget.event);
     final album = MessageContentWithTimestampBuilder.sentAlbumMembersOf(
       albumMembers,
@@ -621,35 +616,36 @@ class _MessageContentWithTimestampBuilderState
     // chips; [event] is the pressed image, kept for Select.
     final menuEvent = album?.first ?? event;
     final menu = _messageContextMenu(menuEvent, album);
-    await Navigator.of(context)
-        .push(
-          HeroDialogRoute(
-            builder: (context) => MessageReactionDialog(
-              event: menuEvent,
-              timeline: widget.timeline,
-              displayEmojiPicker: _displayEmojiPicker,
-              dialogSafeAreaKey:
-                  MessageContentWithTimestampBuilder.dialogSafeAreaKey,
-              messageWidget: _buildHeroPreviewMessage(
-                albumMembers: albumMembers,
-                keyPrefix: 'PreviewReactionWidgetKey',
-                timelineText: timelineText,
-              ),
-              emojiPickerBuilder: _emojiPickerOf(albumMembers),
-              messageContextMenu: (_) => menu,
-              themeContextMenu: (action) => _themeContextMenu(context, action),
-              iconContextMenu: (event, action) =>
-                  _iconContextMenu(context, event, action),
-              onToggleEmojiReaction: (emoji, event) =>
-                  _toggleReaction(emoji, event, albumMembers),
-              albumEvents: albumMembers,
-            ),
-          ),
-        )
-        .then((result) {
-          _handleResultFromHeroPage(context, result, event, album: album);
-          widget.onHideEmojiReaction?.call();
-        });
+    final route = HeroDialogRoute(
+      builder: (context) => MessageReactionDialog(
+        event: menuEvent,
+        timeline: widget.timeline,
+        displayEmojiPicker: displayEmojiPicker,
+        dialogSafeAreaKey: MessageContentWithTimestampBuilder.dialogSafeAreaKey,
+        messageWidget: _buildHeroPreviewMessage(
+          albumMembers: albumMembers,
+          keyPrefix: 'PreviewReactionWidgetKey',
+          timelineText: timelineText,
+        ),
+        emojiPickerBuilder: _emojiPickerOf(albumMembers),
+        messageContextMenu: (_) => menu,
+        themeContextMenu: (action) => _themeContextMenu(context, action),
+        iconContextMenu: (event, action) =>
+            _iconContextMenu(context, event, action),
+        onToggleEmojiReaction: (emoji, event) =>
+            _toggleReaction(emoji, event, albumMembers),
+        albumEvents: albumMembers,
+      ),
+    );
+    unawaited(route.completed.whenComplete(displayEmojiPicker.dispose));
+    final result = await navigator.push(route);
+    _handleResultFromHeroPage(
+      context.mounted ? context : navigator.context,
+      result,
+      event,
+      album: album,
+    );
+    widget.onHideEmojiReaction?.call();
   }
 
   /// Opens the hero dialog for error messages (no emoji reactions).
@@ -659,39 +655,40 @@ class _MessageContentWithTimestampBuilderState
     required bool timelineText,
   }) async {
     widget.onDisplayEmojiReaction?.call();
-    _displayEmojiPicker.value = false;
+    final displayEmojiPicker = ValueNotifier(false);
+    final navigator = Navigator.of(context);
     final albumMembers = context.albumMembersFor(widget.event);
-    await Navigator.of(context)
-        .push(
-          HeroDialogRoute(
-            builder: (context) => MessageReactionDialog(
-              event: event,
-              timeline: widget.timeline,
-              displayEmojiPicker: _displayEmojiPicker,
-              dialogSafeAreaKey:
-                  MessageContentWithTimestampBuilder.dialogSafeAreaKey,
-              showReactions: false,
-              messageWidget: _buildHeroPreviewMessage(
-                albumMembers: albumMembers,
-                keyPrefix: 'PreviewErrorWidgetKey',
-                timelineText: timelineText,
-              ),
-              emojiPickerBuilder: _emojiPickerOf(albumMembers),
-              messageContextMenu: _errorMessageContextMenu,
-              themeContextMenu: (action) => _themeContextMenu(context, action),
-              iconContextMenu: (event, action) =>
-                  _iconContextMenu(context, event, action),
-            ),
-          ),
-        )
-        .then((result) {
-          _handleResultFromHeroPage(context, result, event);
-          widget.onHideEmojiReaction?.call();
-        });
+    final route = HeroDialogRoute(
+      builder: (context) => MessageReactionDialog(
+        event: event,
+        timeline: widget.timeline,
+        displayEmojiPicker: displayEmojiPicker,
+        dialogSafeAreaKey: MessageContentWithTimestampBuilder.dialogSafeAreaKey,
+        showReactions: false,
+        messageWidget: _buildHeroPreviewMessage(
+          albumMembers: albumMembers,
+          keyPrefix: 'PreviewErrorWidgetKey',
+          timelineText: timelineText,
+        ),
+        emojiPickerBuilder: _emojiPickerOf(albumMembers),
+        messageContextMenu: _errorMessageContextMenu,
+        themeContextMenu: (action) => _themeContextMenu(context, action),
+        iconContextMenu: (event, action) =>
+            _iconContextMenu(context, event, action),
+      ),
+    );
+    unawaited(route.completed.whenComplete(displayEmojiPicker.dispose));
+    final result = await navigator.push(route);
+    _handleResultFromHeroPage(
+      context.mounted ? context : navigator.context,
+      result,
+      event,
+    );
+    widget.onHideEmojiReaction?.call();
   }
 
   Future<void> _showEditHistory(BuildContext context, Event event) {
-    final getEditHistory = ref.read(getEditHistoryUseCaseProvider);
+    final getEditHistory = _container.read(getEditHistoryUseCaseProvider);
     final original = MessageVersion(
       body: event.calcUnlocalizedBody(hideReply: true, plaintextBody: true),
       sentAt: event.originServerTs,
@@ -708,7 +705,7 @@ class _MessageContentWithTimestampBuilderState
   }
 
   Future<void> _showSeenBy(BuildContext context, Event event) {
-    final getMessageReaders = ref.read(getMessageReadersUseCaseProvider);
+    final getMessageReaders = _container.read(getMessageReadersUseCaseProvider);
     final message = SeenByMessage(
       roomId: event.room.id,
       eventId: event.eventId,
@@ -826,7 +823,9 @@ class _MessageContentWithTimestampBuilderState
           _trySendAgain(context, event);
           break;
         case 'endPoll':
-          unawaited(const EndPollFlow().run(context, ref, _pollRefOf(event)));
+          unawaited(
+            const EndPollFlow().run(context, _container, _pollRefOf(event)),
+          );
           break;
       }
     }
@@ -834,19 +833,19 @@ class _MessageContentWithTimestampBuilderState
   }
 
   Future<void> _translate(BuildContext context, Event event) async {
-    final room = ref.read(scribeRoomProvider(event.room.id)).value;
+    final room = _container.read(scribeRoomProvider(event.room.id)).value;
     if (room == null) return;
     final language = await TranslationLanguageSheet.show(
       context,
       encryptionNotice: const TranslationEncryptionNotice().of(
         L10n.of(context)!,
         room,
-        host: ref.read(driveSessionProvider)?.platformUrl.host,
+        host: _container.read(driveSessionProvider)?.platformUrl.host,
       ),
     );
     if (language == null || !context.mounted) return;
     try {
-      await ref
+      await _container
           .read(messageTranslationControllerProvider(event.room.id).notifier)
           .translate(
             room: room,

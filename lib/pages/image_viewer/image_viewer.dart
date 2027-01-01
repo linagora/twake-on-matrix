@@ -86,15 +86,7 @@ class ImageViewerController extends State<ImageViewer> {
                 if (failure is DownloadMediaFileFailure) {
                   Logs().e('Error downloading file', failure.exception);
                 }
-                if (!mounted) return;
-                setState(() {
-                  downloadFailed = true;
-                });
-                TwakeSnackBar.show(
-                  context,
-                  L10n.of(context)!.fileDownloadFailed,
-                  kind: TwakeToastKind.error,
-                );
+                _showDownloadFailed();
               },
               (success) {
                 if (success is DownloadMediaFileSuccess) {
@@ -103,13 +95,11 @@ class ImageViewerController extends State<ImageViewer> {
                       bytes = success.fileInfo.bytes!;
                     });
                   } else if (success.fileInfo.filePath != null) {
-                    File(success.fileInfo.filePath!).readAsBytes().then((data) {
-                      if (mounted) {
-                        setState(() {
-                          bytes = data;
-                        });
-                      }
-                    });
+                    _readDownloaded(
+                      success.fileInfo.filePath!,
+                      onRead: (data) => bytes = data,
+                      onFailed: _showDownloadFailed,
+                    );
                   }
                 }
               },
@@ -118,6 +108,32 @@ class ImageViewerController extends State<ImageViewer> {
     } catch (e) {
       Logs().e('Error downloading file', e);
     }
+  }
+
+  Future<void> _readDownloaded(
+    String path, {
+    required void Function(Uint8List data) onRead,
+    VoidCallback? onFailed,
+  }) async {
+    try {
+      final data = await File(path).readAsBytes();
+      if (mounted) setState(() => onRead(data));
+    } on FileSystemException catch (e, s) {
+      Logs().w('Could not read the downloaded image', e, s);
+      onFailed?.call();
+    }
+  }
+
+  void _showDownloadFailed() {
+    if (!mounted) return;
+    setState(() {
+      downloadFailed = true;
+    });
+    TwakeSnackBar.show(
+      context,
+      L10n.of(context)!.fileDownloadFailed,
+      kind: TwakeToastKind.error,
+    );
   }
 
   /// Starts the main download again after a failure.
@@ -149,13 +165,10 @@ class ImageViewerController extends State<ImageViewer> {
                       thumbnailBytes = success.fileInfo.bytes!;
                     });
                   } else if (success.fileInfo.filePath != null) {
-                    File(success.fileInfo.filePath!).readAsBytes().then((data) {
-                      if (mounted) {
-                        setState(() {
-                          thumbnailBytes = data;
-                        });
-                      }
-                    });
+                    _readDownloaded(
+                      success.fileInfo.filePath!,
+                      onRead: (data) => thumbnailBytes = data,
+                    );
                   }
                 }
               },
