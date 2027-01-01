@@ -7,14 +7,16 @@ RoomNotificationPrefs _prefsOf(Object? rooms) =>
     RoomNotificationPrefs.fromAccountData({'rooms': rooms});
 
 void main() {
-  test('no account data: the option is off', () {
+  test('no account data: the options are off', () {
     final prefs = RoomNotificationPrefs.fromAccountData(null);
 
     expect(prefs.badgesEveryMessage(_room), isFalse);
     expect(prefs.roomsBadgingEveryMessage, isEmpty);
+    expect(prefs.followsAllThreads(_room), isFalse);
+    expect(prefs.roomsFollowingAllThreads, isEmpty);
   });
 
-  test('the option is read room by room, next to the other keys', () {
+  test('each option is read room by room, next to the other keys', () {
     final prefs = _prefsOf({
       _room: {'badge_every_message': true, 'mute_until': 1765450800000},
       '!other:example.org': {'follow_all_threads': true},
@@ -22,15 +24,18 @@ void main() {
 
     expect(prefs.roomsBadgingEveryMessage, [_room]);
     expect(prefs.badgesEveryMessage('!other:example.org'), isFalse);
+    expect(prefs.roomsFollowingAllThreads, ['!other:example.org']);
+    expect(prefs.followsAllThreads(_room), isFalse);
   });
 
   for (final value in [false, 'true', 1, null]) {
-    test('only true turns the option on, not $value', () {
+    test('only true turns an option on, not $value', () {
       final prefs = _prefsOf({
-        _room: {'badge_every_message': value},
+        _room: {'badge_every_message': value, 'follow_all_threads': value},
       });
 
       expect(prefs.badgesEveryMessage(_room), isFalse);
+      expect(prefs.followsAllThreads(_room), isFalse);
     });
   }
 

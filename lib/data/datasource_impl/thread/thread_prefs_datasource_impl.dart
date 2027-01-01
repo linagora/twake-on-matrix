@@ -7,6 +7,7 @@ import 'package:twake_chat/domain/exception/thread/thread_change_exception.dart'
 import 'package:twake_chat/domain/model/thread/thread_prefs.dart';
 import 'package:twake_chat/domain/model/thread/thread_ref.dart';
 import 'package:twake_chat/domain/model/thread/thread_resolved.dart';
+import 'package:twake_chat/domain/room_notifications/entities/room_notification_prefs.dart';
 import 'package:twake_chat/utils/matrix_sdk_extensions/thread/thread_resolved.dart';
 import 'package:twake_chat/domain/model/thread/thread_status.dart';
 import 'package:twake_chat/utils/thread_unread/thread_prefs_local_writes.dart';
@@ -22,6 +23,12 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
     this._client, {
     required ThreadUnreadAccess? threadUnread,
   }) : _threadUnread = threadUnread;
+
+  /// What the follow of a thread is read from.
+  static const _followAccountData = {
+    threadPrefsAccountDataType,
+    roomNotificationPrefsAccountDataType,
+  };
 
   final Client? _client;
 
@@ -55,7 +62,7 @@ class ThreadPrefsDatasourceImpl implements ThreadPrefsDatasource {
 
   bool _touches(SyncUpdate update, ThreadRef thread) =>
       (update.accountData?.any(
-            (data) => data.type == threadPrefsAccountDataType,
+            (data) => _followAccountData.contains(data.type),
           ) ??
           false) ||
       update.rooms?.join?[thread.roomId] != null;

@@ -12,6 +12,16 @@ const _prefsType = 'app.twake.chat.room_notification_prefs';
 /// The notification level of a room, by the push rule that carries it.
 enum RoomLevel { all, mentionsOnly, nothing }
 
+/// The options of a room, by their key on the wire.
+enum RoomOption {
+  badgeEveryMessage('badge_every_message'),
+  followEveryThread('follow_all_threads');
+
+  const RoomOption(this.key);
+
+  final String key;
+}
+
 /// An account on the real database of the SDK, in memory: what a sync brings
 /// is stored as in the app.
 class StoredAccount extends TwakeClient {
@@ -165,6 +175,14 @@ class StoredAccount extends TwakeClient {
   /// The web writes the option of the team room.
   Future<void> receiveBadgeEveryMessage(bool isOn) =>
       receiveAccountData(_prefsType, isOn ? _teamOption : {'rooms': {}});
+
+  /// The web writes [options] as the ones of the team room.
+  Future<void> receiveTeamOptions(Set<RoomOption> options) =>
+      receiveAccountData(_prefsType, {
+        'rooms': {
+          teamRoomId: {for (final option in options) option.key: true},
+        },
+      });
 
   Future<void> receiveLevel(RoomLevel level, {bool pushesOff = false}) =>
       receiveAccountData('m.push_rules', {

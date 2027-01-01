@@ -4,7 +4,8 @@ const roomNotificationPrefsAccountDataType =
     'app.twake.chat.room_notification_prefs';
 
 /// The options of `app.twake.chat.room_notification_prefs`:
-/// `{ "rooms": { "<roomId>": { "badge_every_message": true } } }`.
+/// `{ "rooms": { "<roomId>": { "badge_every_message": true,
+/// "follow_all_threads": true } } }`.
 class RoomNotificationPrefs {
   const RoomNotificationPrefs.empty() : _rooms = const {};
 
@@ -21,6 +22,7 @@ class RoomNotificationPrefs {
   }
 
   static const _badgeEveryMessageKey = 'badge_every_message';
+  static const _followAllThreadsKey = 'follow_all_threads';
 
   final Map<String, Map<Object?, Object?>> _rooms;
 
@@ -31,6 +33,14 @@ class RoomNotificationPrefs {
 
   Iterable<String> get roomsBadgingEveryMessage =>
       _rooms.keys.where(badgesEveryMessage);
+
+  /// "Follow every thread": every thread of the room is followed, unless the
+  /// user chose otherwise for the thread.
+  bool followsAllThreads(String roomId) =>
+      _isOn(_rooms[roomId], _followAllThreadsKey);
+
+  Iterable<String> get roomsFollowingAllThreads =>
+      _rooms.keys.where(followsAllThreads);
 
   /// An option is `true` or absent.
   static bool _isOn(Map<Object?, Object?>? room, String key) =>

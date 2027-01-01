@@ -42,8 +42,9 @@ class EveryMessageCounts {
   Map<String, Object?>? _prefsContent;
   RoomNotificationPrefs _prefs = const RoomNotificationPrefs.empty();
 
-  /// Parsed again only when the content was replaced.
-  RoomNotificationPrefs get _currentPrefs {
+  /// The options of every room, as last synced. Parsed again only when the
+  /// content was replaced.
+  RoomNotificationPrefs get prefs {
     final content =
         _client.accountData[roomNotificationPrefsAccountDataType]?.content;
     if (!identical(content, _prefsContent)) {
@@ -55,7 +56,7 @@ class EveryMessageCounts {
 
   Iterable<String> get countedRooms => _counts.keys;
 
-  bool isOn(Room room) => _currentPrefs.badgesEveryMessage(room.id);
+  bool isOn(Room room) => prefs.badgesEveryMessage(room.id);
 
   int mainCountOf(Room room) =>
       _counts[room.id]?[StoredUnreadTally.mainTimeline] ?? 0;
@@ -83,7 +84,7 @@ class EveryMessageCounts {
 
   /// The rooms with the option, and those which just lost it.
   Set<String> get _rooms => {
-    ..._currentPrefs.roomsBadgingEveryMessage,
+    ...prefs.roomsBadgingEveryMessage,
     ..._counts.keys,
   };
 
