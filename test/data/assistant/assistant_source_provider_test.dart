@@ -8,12 +8,22 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:matrix/matrix.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:twake_chat/data/account/datasources_impl/client_manager_account_data_source.provider.dart';
 import 'package:twake_chat/data/assistant/datasources_impl/assistant_source.provider.dart';
+import 'package:twake_chat/domain/account/entities/account.dart';
+import 'package:twake_chat/domain/account/entities/account_boot_snapshot.dart';
+import 'package:twake_chat/domain/account/entities/account_id.dart';
+import 'package:twake_chat/domain/account/entities/accounts_state.dart';
 import 'package:twake_chat/domain/assistant/exceptions/assistant_exception.dart';
 import 'package:twake_chat/domain/assistant/sources/assistant_source.dart';
 import 'package:twake_chat/pages/assistant/providers/my_assistant_user_id_provider.dart';
+import 'package:twake_chat/providers/account_boot_snapshot_provider.dart';
+import 'package:twake_chat/providers/accounts_provider.dart';
 import 'package:twake_chat/providers/active_matrix_client_provider.dart';
+import 'package:twake_chat/providers/boot_clients_provider.dart';
 
+import '../account/fakes.dart';
 import '../drive/support/fake_http_adapter.dart';
 
 class _Source implements AssistantSource {
@@ -72,7 +82,7 @@ class _Account extends Fake implements Client {
   var tokenRequests = 0;
 
   @override
-  String get userID => '@$name:example.com';
+  String? get userID => '@$name:example.com';
 
   @override
   Uri get homeserver => Uri.parse('https://$name.example.com');
@@ -97,6 +107,22 @@ class _Account extends Fake implements Client {
       expiresIn: 3600,
     );
   }
+}
+
+/// A client the SDK logs in and out in place, with no signal to the app.
+class _ReusedAccount extends _Account {
+  _ReusedAccount(super.name);
+
+  var signedIn = true;
+
+  @override
+  String get clientName => name;
+
+  @override
+  String? get userID => signedIn ? super.userID : null;
+
+  @override
+  bool isLogged() => signedIn;
 }
 
 void main() {
@@ -209,6 +235,19 @@ void main() {
         retry: (_, _) => null,
         overrides: [
           accountClientsProvider.overrideWith(() => accounts),
+          accountsProvider.overrideWithBuild(
+            (ref, _) => AccountsState.active(
+              accounts: [
+                for (final client in ref.watch(accountClientsProvider))
+                  Account(
+                    id: client.userID!,
+                    userId: client.userID,
+                    status: AccountStatus.loggedIn,
+                  ),
+              ],
+              activeId: bob,
+            ),
+          ),
           assistantDioProvider.overrideWithValue(
             Dio()..httpClientAdapter = adapter,
           ),
@@ -380,6 +419,92 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 10));
 
       expect(subscription.read().value, '@bot:example.com');
+    });
+  });
+
+  group('when a client logs out and in again in place', () {
+    late List<String> assistants;
+    late FakeHttpAdapter adapter;
+
+    ProviderContainer boot(List<_ReusedAccount> clients) {
+      SharedPreferences.setMockInitialValues({});
+      assistants = ['@first-bot:example.com', '@second-bot:example.com'];
+      adapter = FakeHttpAdapter(
+        (_) => jsonResponse({'userId': assistants.removeAt(0)}, 200),
+      );
+      return ProviderContainer.test(
+        retry: (_, _) => null,
+        overrides: [
+          accountClientDataSourceProvider.overrideWithValue(
+            FakeAccountClientDataSource(),
+          ),
+          bootClientsProvider.overrideWithValue(clients),
+          bootAccountSnapshotProvider.overrideWithValue(
+            const AccountBootSnapshot(),
+          ),
+          assistantDioProvider.overrideWithValue(
+            Dio()..httpClientAdapter = adapter,
+          ),
+        ],
+      );
+    }
+
+    Future<void> logOutLast(
+      ProviderContainer container,
+      _ReusedAccount account,
+    ) async {
+      account.signedIn = false;
+      await container.read(accountsProvider.notifier).logoutLast();
+    }
+
+    Future<void> logIn(
+      ProviderContainer container,
+      _ReusedAccount account,
+    ) async {
+      account.signedIn = true;
+      await container
+          .read(accountsProvider.notifier)
+          .addAccount(AccountId(account.clientName));
+    }
+
+    test('drops the assistant at the last logout', () async {
+      final account = _ReusedAccount('bob');
+      final container = boot([account]);
+      expect(await lookUp(container, bob), '@first-bot:example.com');
+
+      await logOutLast(container, account);
+
+      expect(await lookUp(container, bob), isNull);
+    });
+
+    for (final readLoggedOut in [false, true]) {
+      test('looks up again for the next session, '
+          '${readLoggedOut ? 'also' : 'not'} read while logged out', () async {
+        final account = _ReusedAccount('bob');
+        final container = boot([account]);
+        await lookUp(container, bob);
+
+        await logOutLast(container, account);
+        if (readLoggedOut) await lookUp(container, bob);
+        await logIn(container, account);
+
+        expect(await lookUp(container, bob), '@second-bot:example.com');
+        expect(account.tokenRequests, 2);
+      });
+    }
+
+    test('keeps the assistant of the other account', () async {
+      final leaving = _ReusedAccount('alice');
+      final container = boot([leaving, _ReusedAccount('bob')]);
+      expect(await lookUp(container, bob), '@first-bot:example.com');
+
+      leaving.signedIn = false;
+      await container
+          .read(accountsProvider.notifier)
+          .removeAccount(const AccountId('alice'));
+
+      expect(await lookUp(container, bob), '@first-bot:example.com');
+      expect(adapter.requests, hasLength(1));
     });
   });
 }

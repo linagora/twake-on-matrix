@@ -21,7 +21,8 @@ class SideServiceLocator {
     var failed = false;
     for (final origin in [
       if (serverName != null) Uri.parse('https://$serverName'),
-      ?homeserver,
+      // Whoever can alter a plaintext answer could name their own service.
+      if (homeserver != null && homeserver.isScheme('https')) homeserver,
     ]) {
       try {
         final url = await _serviceUrlAt(origin);
