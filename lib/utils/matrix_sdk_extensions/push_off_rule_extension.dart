@@ -14,16 +14,24 @@ extension PushOffRuleExtension on Client {
   PushruleEvaluator get inAppPushruleEvaluator {
     final rules = globalPushRules;
     if (rules == null) return pushruleEvaluator;
-    return PushruleEvaluator.fromRuleset(
-      PushRuleSet(
-        content: rules.content,
-        override: rules.override
-            ?.where((rule) => !rule.ruleId.startsWith(_pushOffRulePrefix))
-            .toList(),
-        room: rules.room,
-        sender: rules.sender,
-        underride: rules.underride,
-      ),
-    );
+    return PushruleEvaluator.fromRuleset(rules.withoutPushOff);
   }
+}
+
+extension PushOffRuleSetExtension on PushRuleSet {
+  Set<String> get pushOffRoomIds => {
+    for (final rule in this.override ?? const <PushRule>[])
+      if (rule.enabled && rule.ruleId.startsWith(_pushOffRulePrefix))
+        rule.ruleId.substring(_pushOffRulePrefix.length),
+  };
+
+  PushRuleSet get withoutPushOff => PushRuleSet(
+    content: content,
+    override: this.override
+        ?.where((rule) => !rule.ruleId.startsWith(_pushOffRulePrefix))
+        .toList(),
+    room: room,
+    sender: sender,
+    underride: underride,
+  );
 }

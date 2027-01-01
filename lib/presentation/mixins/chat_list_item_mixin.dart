@@ -193,7 +193,7 @@ mixin ChatListItemMixin {
 
   bool showsMentionMarker(Room room, {required int waitingAssistantRequests}) =>
       hasWaitingAssistantRequest(waitingAssistantRequests) ||
-      (room.highlightCount > 0 &&
+      (room.mainNotified.highlightCount > 0 &&
           !room.hidesMentions &&
           room.isUnreadOrInvitedWithThreads);
 

@@ -5,6 +5,7 @@ import 'package:twake_chat/utils/matrix_sdk_extensions/twake_client.dart';
 import 'package:twake_chat/utils/thread_unread/thread_unread_store.dart';
 
 import '../../data/datasource_impl/thread/thread_account.dart';
+import 'server_push_rules.dart';
 
 const bob = '@bob:example.org';
 const _prefsType = 'app.twake.chat.room_notification_prefs';
@@ -113,6 +114,46 @@ class StoredAccount extends TwakeClient {
     },
   });
 
+  Future<void> receiveMembers(
+    Map<String, String> displayNames, {
+    int? joined,
+  }) => receive({
+    'rooms': {
+      'join': {
+        teamRoomId: {
+          'summary': {'m.joined_member_count': joined ?? displayNames.length},
+          'state': {
+            'events': [
+              for (final MapEntry(key: userId, value: name)
+                  in displayNames.entries)
+                {
+                  ...message('\$member-$userId', type: EventTypes.RoomMember),
+                  'sender': userId,
+                  'state_key': userId,
+                  'content': {'membership': 'join', 'displayname': name},
+                },
+            ],
+          },
+        },
+      },
+    },
+  });
+
+  Future<void> decrypt(Map<String, Object?> event) async {
+    await database.transaction(
+      () => database.storeEventUpdate(
+        teamRoomId,
+        Event.fromMatrixEvent(
+          MatrixEvent.fromJson({...event, 'room_id': teamRoomId}),
+          team,
+        ),
+        EventUpdateType.timeline,
+        this,
+      ),
+    );
+    await receiveInTeam([]);
+  }
+
   /// The receipt another client of the user sent on [eventId].
   Future<void> receiveRead(String eventId, {String? threadId = 'main'}) =>
       receive({
@@ -184,23 +225,29 @@ class StoredAccount extends TwakeClient {
         },
       });
 
-  Future<void> receiveLevel(RoomLevel level, {bool pushesOff = false}) =>
-      receiveAccountData('m.push_rules', {
-        'global': {
-          'override': [
-            if (level == RoomLevel.nothing) _silentRule(teamRoomId),
-            if (pushesOff) _silentRule('app.twake.chat.push_off.$teamRoomId'),
-          ],
-          'room': [
-            if (level == RoomLevel.mentionsOnly) _silentRule(teamRoomId),
-          ],
-        },
-      });
+  Future<void> receiveLevel(
+    RoomLevel level, {
+    bool pushesOff = false,
+    List<Object?> underride = ServerPushRules.underride,
+  }) => receiveAccountData('m.push_rules', {
+    'global': {
+      'override': [
+        if (level == RoomLevel.nothing) _silentRule(teamRoomId),
+        if (pushesOff) _silentRule('app.twake.chat.push_off.$teamRoomId'),
+        ...ServerPushRules.override,
+      ],
+      'room': [if (level == RoomLevel.mentionsOnly) _silentRule(teamRoomId)],
+      'underride': underride,
+    },
+  });
 
   static Map<String, Object?> _silentRule(String id) => {
     'rule_id': id,
     'default': false,
     'enabled': true,
+    'conditions': [
+      {'kind': 'event_match', 'key': 'room_id', 'pattern': teamRoomId},
+    ],
     'actions': <Object?>[],
   };
 }
@@ -229,6 +276,16 @@ Map<String, Object?> message(
 
 Map<String, Object?> reply(String id, {String root = r'$lunch'}) =>
     message(id, relatesTo: {'rel_type': 'm.thread', 'event_id': root});
+
+Map<String, Object?> mentioning(Map<String, Object?> event) => {
+  ...event,
+  'content': {
+    ...event['content']! as Map<String, Object?>,
+    'm.mentions': {
+      'user_ids': [threadOwner],
+    },
+  },
+};
 
 Map<String, Object?> redactionOf(String id) => {
   ...message('${id}_redaction', type: EventTypes.Redaction),

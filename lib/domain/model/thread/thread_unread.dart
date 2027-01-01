@@ -1,4 +1,16 @@
+import 'dart:math' as math;
+
 typedef ThreadCounts = ({int notificationCount, int highlightCount});
+
+extension HigherThreadCounts on ThreadCounts {
+  ThreadCounts orHigher(ThreadCounts? other) => (
+    notificationCount: math.max(
+      notificationCount,
+      other?.notificationCount ?? 0,
+    ),
+    highlightCount: math.max(highlightCount, other?.highlightCount ?? 0),
+  );
+}
 
 /// Unread counters of one thread of a room.
 class ThreadUnread {
