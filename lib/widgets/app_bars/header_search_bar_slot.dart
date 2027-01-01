@@ -6,11 +6,13 @@ class HeaderSearchBarSlot extends StatelessWidget {
   final Widget child;
 
   static const double fieldHeight = 40;
+  static const double _topSpacing = 8;
   static const double _bottomSpacing = 8;
-  static const double extent = fieldHeight + _bottomSpacing;
+  static const double extent = _topSpacing + fieldHeight + _bottomSpacing;
   static const EdgeInsetsDirectional padding = EdgeInsetsDirectional.only(
     start: 16,
     end: 16,
+    top: _topSpacing,
     bottom: _bottomSpacing,
   );
 
