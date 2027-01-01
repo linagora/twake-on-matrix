@@ -100,7 +100,11 @@ void main() {
 
   tearDown(() => draft.dispose());
 
-  Future<void> pumpView(WidgetTester tester, {bool encrypted = false}) async {
+  Future<void> pumpView(
+    WidgetTester tester, {
+    bool encrypted = false,
+    Brightness brightness = Brightness.light,
+  }) async {
     when(
       repository.watchRoomAccess(roomId),
     ).thenAnswer((_) => Stream.value(invite));
@@ -127,7 +131,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: L10n.localizationsDelegates,
             supportedLocales: L10n.supportedLocales,
-            theme: TwakeThemes.buildTheme(context, Brightness.light),
+            theme: TwakeThemes.buildTheme(context, brightness),
             home: ChatDetailsEditView(controller),
           ),
         ),
@@ -256,6 +260,27 @@ void main() {
     expect(find.text('Enter chat name'), findsOneWidget);
   });
 
+  testWidgets('build_emptyFieldsInDarkTheme_hintsAreReadable', (tester) async {
+    // Arrange
+    when(
+      controller.groupNameTextEditingController,
+    ).thenReturn(TextEditingController());
+
+    // Act
+    await pumpView(tester, brightness: Brightness.dark);
+
+    // Assert
+    // The fields are filled with the surface colour.
+    final background = Theme.of(
+      tester.element(find.byType(ChatDetailsEditView)),
+    ).colorScheme.surface;
+    for (final text in ['Enter chat name', 'Add description']) {
+      final color = tester.widget<Text>(find.text(text)).style!.color!;
+      final hint = Color.alphaBlend(color, background);
+      expect(_contrast(hint, background), greaterThanOrEqualTo(4.5));
+    }
+  });
+
   testWidgets('build_cannotChangeRoomName_hidesGroupNameHint', (tester) async {
     // Arrange
     when(room.ownPowerLevel).thenReturn(PowerLevel(0));
@@ -269,4 +294,11 @@ void main() {
     // Assert
     expect(find.text('Enter chat name'), findsNothing);
   });
+}
+
+double _contrast(Color a, Color b) {
+  final (hi, lo) = a.computeLuminance() > b.computeLuminance()
+      ? (a, b)
+      : (b, a);
+  return (hi.computeLuminance() + 0.05) / (lo.computeLuminance() + 0.05);
 }
