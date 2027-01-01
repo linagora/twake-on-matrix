@@ -11,6 +11,7 @@ import 'package:twake_chat/config/setting_keys.dart';
 import 'package:twake_chat/config/themes.dart';
 
 import 'layouts/login_scaffold.dart';
+import 'theme_builder.dart';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -29,6 +30,7 @@ class LockScreenState extends State<LockScreen> {
     return MaterialApp(
       // The app above decides whether Back stays in Flutter.
       onNavigationNotification: (_) => false,
+      themeMode: ThemeController.watchMode(context),
       theme: TwakeThemes.buildTheme(context, Brightness.light),
       darkTheme: TwakeThemes.buildTheme(context, Brightness.dark),
       localizationsDelegates: L10n.localizationsDelegates,
@@ -63,7 +65,16 @@ class LockScreenState extends State<LockScreen> {
               controller: _textEditingController,
               focusNode: _focusNode,
               pinBoxRadius: AppConfig.borderRadius,
-              pinTextStyle: const TextStyle(fontSize: 32),
+              pinBoxColor: Theme.of(context).colorScheme.surfaceContainer,
+              defaultBorderColor: Theme.of(context).colorScheme.outline,
+              hasTextBorderColor: Theme.of(context).colorScheme.outline,
+              highlight: true,
+              highlightColor: Theme.of(context).colorScheme.primary,
+              errorBorderColor: Theme.of(context).colorScheme.error,
+              pinTextStyle: TextStyle(
+                fontSize: 32,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
               hideCharacter: true,
               hasError: _wrongInput,
               onDone: (String input) async {
