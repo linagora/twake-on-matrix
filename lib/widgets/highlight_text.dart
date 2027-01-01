@@ -1,5 +1,6 @@
 import 'package:twake_chat/utils/string_extension.dart';
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/twake_ui/twake_ui_colors.dart';
 
 class HighlightText extends StatelessWidget {
   final String text;
@@ -25,8 +26,11 @@ class HighlightText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final highlightColor = Theme.of(context).brightness == Brightness.dark
+        ? TwakeUiColors.of(context).warning.main
+        : Colors.amber[900];
     final actualHighlightStyle =
-        highlightStyle ?? style?.copyWith(color: Colors.amber[900]);
+        highlightStyle ?? style?.copyWith(color: highlightColor);
     final spans = text.buildHighlightTextSpans(
       searchWord ?? '',
       style: style,
