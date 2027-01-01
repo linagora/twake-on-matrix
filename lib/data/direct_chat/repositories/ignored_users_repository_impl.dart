@@ -9,4 +9,7 @@ class IgnoredUsersRepositoryImpl implements IgnoredUsersRepository {
   @override
   Stream<bool> watchIsIgnored(String userId) =>
       _datasource.watchIsIgnored(userId);
+
+  @override
+  Future<void> unblock(String userId) => _datasource.unblock(userId);
 }

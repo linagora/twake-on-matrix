@@ -190,8 +190,6 @@ class ChatViewBody extends StatelessWidget with MessageContentMixin {
                           children: [
                             TwakeInkWell(
                               onTap: () async => controller.onTapUnblockUser(
-                                context: context,
-                                client: controller.client,
                                 userID: controller.user?.id ?? '',
                                 displayName: controller.user?.displayName ?? '',
                               ),

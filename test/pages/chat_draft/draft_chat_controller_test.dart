@@ -17,7 +17,6 @@ import 'package:twake_chat/data/direct_chat/repositories/direct_chat_repository_
 import 'package:twake_chat/domain/direct_chat/repositories/direct_chat_repository.dart';
 import 'package:twake_chat/domain/model/file_info/file_info.dart';
 import 'package:twake_chat/domain/model/file_info/image_file_info.dart';
-import 'package:twake_chat/domain/usecase/room/unblock_user_interactor.dart';
 import 'package:twake_chat/pages/chat/send_media_native_dialog/send_media_native_dialog.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat.dart';
 import 'package:twake_chat/pages/chat_draft/draft_chat_controller.dart';
@@ -112,8 +111,6 @@ class _GatedRepository extends Fake implements DirectChatRepository {
   @override
   String? findDirectChat({required String contactMxId}) => null;
 }
-
-class _FakeUnblock extends Fake implements UnblockUserInteractor {}
 
 class _FakeUpload extends Fake implements UploadManager {
   @override
@@ -240,7 +237,6 @@ class _Harness {
   late final DraftChatScreenState controller;
 
   Future<void> pump(Client client) async {
-    getIt.registerSingleton<UnblockUserInteractor>(_FakeUnblock());
     getIt.registerSingleton<ResponsiveUtils>(ResponsiveUtils());
     container.read(_activeClient.notifier).set(client);
     final router = GoRouter(

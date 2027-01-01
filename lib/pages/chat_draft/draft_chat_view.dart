@@ -132,8 +132,6 @@ class DraftChatView extends StatelessWidget {
                       children: [
                         TwakeInkWell(
                           onTap: () async => controller.onTapUnblockUser(
-                            context: context,
-                            client: controller.client,
                             displayName:
                                 controller.presentationContact.matrixId ?? '',
                             userID:

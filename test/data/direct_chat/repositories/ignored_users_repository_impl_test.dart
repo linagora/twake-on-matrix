@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/data/direct_chat/datasources/ignored_users_datasource.dart';
 import 'package:twake_chat/data/direct_chat/repositories/ignored_users_repository_impl.dart';
 
-class _FakeDatasource implements IgnoredUsersDatasource {
+class _FakeDatasource extends Fake implements IgnoredUsersDatasource {
   @override
   Stream<bool> watchIsIgnored(String userId) =>
       Stream.value(userId == '@blocked:s');

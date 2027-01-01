@@ -233,7 +233,7 @@ class ChatController extends ConsumerState<Chat>
         LeaveChatMixin,
         DeleteEventMixin,
         MoveToThreadMixin<Chat>,
-        UnblockUserMixin,
+        UnblockUserMixin<Chat>,
         RetryTextMessageMixin,
         AudioMixin,
         AutoMarkAsReadMixin,
@@ -4243,7 +4243,6 @@ class ChatController extends ConsumerState<Chat>
     showFullEmojiPickerOnWebNotifier.dispose();
     showEmojiPickerComposerNotifier.removeListener(_emojiPickerListener);
     showEmojiPickerComposerNotifier.dispose();
-    disposeUnblockUserSubscription();
     isBlockedUserNotifier.dispose();
     ignoredUsersStreamSub?.cancel();
     sendingClient = null;

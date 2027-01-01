@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:twake_chat/domain/direct_chat/repositories/ignored_users_repository.dart';
 import 'package:twake_chat/domain/direct_chat/usecases/watch_user_blocked_usecase.dart';
 
-class _FakeIgnoredUsersRepository implements IgnoredUsersRepository {
+class _FakeIgnoredUsersRepository extends Fake
+    implements IgnoredUsersRepository {
   final controller = StreamController<bool>();
   int watchCalls = 0;
 
