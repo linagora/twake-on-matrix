@@ -9,6 +9,8 @@ import 'package:twake_chat/domain/archived_rooms/entities/archive_entry.dart';
 import 'package:twake_chat/domain/archived_rooms/exceptions/archived_rooms_exception.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/archive/archive.dart';
+import 'package:twake_chat/pages/archive/widgets/archived_room_row.dart';
+import 'package:twake_chat/pages/chat_list/chat_list_item_style.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/widgets/app_bars/twake_app_bar.dart';
 import 'package:twake_chat/widgets/avatar/avatar.dart';
@@ -106,6 +108,11 @@ class _Page {
   Future<void> letToastsGo() =>
       tester.pumpAndSettle(const Duration(seconds: 10));
 
+  List<Rect> rects(Finder finder) => [
+    for (var i = 0; i < finder.evaluate().length; i++)
+      tester.getRect(finder.at(i)),
+  ];
+
   List<bool> rowActionsEnabled() => [
     for (final button in tester.widgetList<IconButton>(
       find.widgetWithIcon(IconButton, Icons.delete_outline),
@@ -148,6 +155,51 @@ void _listTests() {
       },
     );
   }
+
+  _pageTest('keeps compact, centered avatars apart from row to row', (
+    page,
+  ) async {
+    page.source.records = const [
+      ArchiveEntry(roomId: '!a', name: 'Room a'),
+      ArchiveEntry(roomId: '!b', name: 'Room b'),
+      ArchiveEntry(roomId: '!c', name: _longName),
+    ];
+    await page.openSettled();
+
+    final rows = page.rects(find.byType(ArchivedRoomRow));
+    final avatars = page.rects(find.byType(Avatar));
+    expect(rows, hasLength(3));
+    expect(avatars, hasLength(3));
+    for (final (index, row) in rows.indexed) {
+      expect(row.height, ChatListItemStyle.compactChatItemHeight);
+      expect(
+        avatars[index].size,
+        const Size.square(ChatListItemStyle.compactAvatarSize),
+      );
+      expect(avatars[index].center.dy, row.center.dy);
+    }
+    const gap =
+        ChatListItemStyle.compactChatItemHeight -
+        ChatListItemStyle.compactAvatarSize;
+    expect(avatars[1].top - avatars[0].bottom, gap);
+    expect(avatars[2].top - avatars[1].bottom, gap);
+
+    final titles = page.rects(
+      find.descendant(
+        of: find.byType(ListTile),
+        matching: find.textContaining(RegExp('^(Room|A very)')),
+      ),
+    );
+    final buttons = page.rects(
+      find.widgetWithIcon(IconButton, Icons.delete_outline),
+    );
+    expect(titles, hasLength(3));
+    expect(buttons, hasLength(3));
+    for (final (index, row) in rows.indexed) {
+      expect(titles[index].center.dy, row.center.dy);
+      expect(buttons[index].center.dy, row.center.dy);
+    }
+  });
 
   _pageTest('has the header of every page, with a back button that leaves', (
     page,
