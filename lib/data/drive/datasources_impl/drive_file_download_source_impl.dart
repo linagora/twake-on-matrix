@@ -235,15 +235,20 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
     StreamSubscription<Uint8List>? subscription;
     Timer? timer;
     Timer? idle;
-    void giveUp(String reason) {
+    // Dio keeps reading the response when only its stream is cancelled. The
+    // error comes first, so the one of the cancel does not replace it.
+    void giveUp(Object error, [StackTrace? stack]) {
       if (done.isCompleted) return;
-      done.completeError(TimeoutException(reason));
+      done.completeError(error, stack);
       cancelToken.cancel();
     }
 
     void waitForNextChunk() {
       idle?.cancel();
-      idle = Timer(_idleTimeout, () => giveUp('Drive download stalled'));
+      idle = Timer(
+        _idleTimeout,
+        () => giveUp(TimeoutException('Drive download stalled')),
+      );
     }
 
     try {
@@ -254,7 +259,7 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
           waitForNextChunk();
           received += chunk.length;
           if (received > maxBytes) {
-            if (!done.isCompleted) done.completeError(const _TooLarge());
+            giveUp(const _TooLarge());
             return;
           }
           sink.add(chunk);
@@ -263,9 +268,7 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
           subscription?.pause();
           pendingWrite = sink.flush().then<void>(
             (_) => subscription?.resume(),
-            onError: (Object error, StackTrace stack) {
-              if (!done.isCompleted) done.completeError(error, stack);
-            },
+            onError: giveUp,
           );
         },
         onError: (Object error, StackTrace stack) {
@@ -276,7 +279,10 @@ class DriveFileDownloadSourceImpl implements DriveFileDownloadSource {
         },
         cancelOnError: true,
       );
-      timer = Timer(timeout, () => giveUp('Drive download deadline exceeded'));
+      timer = Timer(
+        timeout,
+        () => giveUp(TimeoutException('Drive download deadline exceeded')),
+      );
       return await done.future;
     } finally {
       timer?.cancel();

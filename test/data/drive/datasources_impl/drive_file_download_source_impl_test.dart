@@ -227,6 +227,65 @@ void main() {
       },
     );
 
+    test('stops reading a file that grows over the limit', () async {
+      final cancelled = Completer<void>();
+      late final StreamController<Uint8List> stream;
+      stream = StreamController<Uint8List>(
+        onListen: () => stream.add(Uint8List(11)),
+        onCancel: cancelled.complete,
+      );
+      answer = (options) => options.path.endsWith('/big')
+          ? ResponseBody(stream.stream, 200)
+          : _bytes([1, 2, 3]);
+
+      final outcomes = await source().downloadAll([
+        _file('big'),
+        _file('small'),
+      ], maxBytes: 10);
+
+      expect(outcomes, [
+        _rejected(DriveDownloadFailure.tooLarge),
+        isA<DriveDownloaded>(),
+      ]);
+      await expectLater(
+        cancelled.future.timeout(const Duration(seconds: 1)),
+        completes,
+      );
+    });
+
+    test('stops reading a file that cannot be written', () async {
+      final cancelled = Completer<void>();
+      final written = Completer<void>()..future.ignore();
+      late final StreamController<Uint8List> stream;
+      stream = StreamController<Uint8List>(
+        onListen: () {
+          stream.add(Uint8List.fromList([1]));
+          written.completeError(const FileSystemException('disk full'));
+        },
+        onCancel: cancelled.complete,
+      );
+      answer = (options) => options.path.endsWith('/unwritable')
+          ? ResponseBody(stream.stream, 200)
+          : _bytes([1, 2, 3]);
+
+      final outcomes = await IOOverrides.runWithIOOverrides(
+        () => source().downloadAll([
+          _file('unwritable'),
+          _file('ok'),
+        ], maxBytes: null),
+        _SlowDiskFor('_unwritable', _SlowDisk(written.future, onClose: () {})),
+      );
+
+      expect(outcomes, [
+        _rejected(DriveDownloadFailure.failed),
+        isA<DriveDownloaded>(),
+      ]);
+      await expectLater(
+        cancelled.future.timeout(const Duration(seconds: 1)),
+        completes,
+      );
+    });
+
     test('a file exactly at the limit is saved', () async {
       answer = (options) => _bytes(List.filled(10, 1));
 
