@@ -187,7 +187,8 @@ class ChatListItemSubtitle extends ConsumerWidget with ChatListItemMixin {
       return (background: Colors.transparent, foreground: Colors.transparent);
     }
     if (room.membership != Membership.invite &&
-        room.pushRuleState == PushRuleState.mentionsOnly) {
+        room.pushRuleState == PushRuleState.mentionsOnly &&
+        !room.badgesEveryMessage) {
       final tw = TwakeUiColors.of(context);
       return (
         background: tw.action.disabledBackground,

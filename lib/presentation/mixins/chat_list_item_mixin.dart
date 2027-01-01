@@ -193,7 +193,9 @@ mixin ChatListItemMixin {
 
   bool showsMentionMarker(Room room, {required int waitingAssistantRequests}) =>
       hasWaitingAssistantRequest(waitingAssistantRequests) ||
-      (room.highlightCount > 0 && room.isUnreadOrInvitedWithThreads);
+      (room.highlightCount > 0 &&
+          !room.hidesMentions &&
+          room.isUnreadOrInvitedWithThreads);
 
   bool showsUnreadBadge(Room room, {int waitingAssistantRequests = 0}) =>
       room.membership == Membership.invite ||

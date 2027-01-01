@@ -153,6 +153,7 @@ class TwakeClient extends Client
     // then land with the room counters and receipts, and a failed sync never
     // applies them.
     onSync.stream.listen((update) {
+      unawaited(threadUnread.everyMessage.applySync(update));
       if (!AppConfig.threadsEnabled) return;
       final counts = _pendingThreadCounts[update];
       final left = update.rooms?.leave?.keys ?? const <String>[];
@@ -178,6 +179,10 @@ class TwakeClient extends Client
           super.accountDataLoading
               ?.then((_) => threadUnread.refreshPrefs())
               .ignore();
+          Future.wait<void>([
+            ?roomsLoading,
+            ?super.accountDataLoading,
+          ]).then((_) => threadUnread.everyMessage.refreshAll()).ignore();
         });
     // A thread resolved elsewhere redraws its card, in any section of a sync.
     onRoomState.stream
