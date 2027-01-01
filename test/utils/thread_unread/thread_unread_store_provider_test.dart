@@ -199,6 +199,8 @@ void _activityTests() {
   setUp(() {
     account = _account('account-a');
     when(account.rooms).thenReturn([]);
+    when(account.onTimelineEvent).thenReturn(CachedStreamController<Event>());
+    when(account.onHistoryEvent).thenReturn(CachedStreamController<Event>());
     store = _SpyStore();
   });
 

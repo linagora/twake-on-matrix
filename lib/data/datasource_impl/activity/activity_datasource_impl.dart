@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:matrix/matrix.dart';
 import 'package:twake_chat/data/datasource/activity/activity_datasource.dart';
+import 'package:twake_chat/data/datasource_impl/activity/activity_missed_calls.dart';
 import 'package:twake_chat/utils/activity/activity_event_extension.dart';
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/model/room/room_extension.dart';
@@ -23,7 +24,8 @@ class ActivityDatasourceImpl implements ActivityDatasource {
     required ThreadUnreadAccess? threadUnread,
     Duration changesRate = const Duration(seconds: 1),
   }) : _threadUnread = threadUnread,
-       _changesRate = changesRate;
+       _changesRate = changesRate,
+       _missedCalls = _client == null ? null : ActivityMissedCalls(_client);
 
   /// At most one read of the lists in this time.
   final Duration _changesRate;
@@ -31,6 +33,8 @@ class ActivityDatasourceImpl implements ActivityDatasource {
   final Client? _client;
 
   final ThreadUnreadAccess? _threadUnread;
+
+  final ActivityMissedCalls? _missedCalls;
 
   /// The root of each followed thread, once read. A root that could not be
   /// read is not kept: it is asked again at the next change.
@@ -45,7 +49,10 @@ class ActivityDatasourceImpl implements ActivityDatasource {
   final Set<ThreadRef> _givenUp = {};
   final StreamController<void> _rootsRead = StreamController.broadcast();
 
-  void dispose() => unawaited(_rootsRead.close());
+  void dispose() {
+    unawaited(_rootsRead.close());
+    _missedCalls?.dispose();
+  }
 
   @override
   Stream<List<ActivityItem>> watchActivity() async* {
@@ -68,7 +75,9 @@ class ActivityDatasourceImpl implements ActivityDatasource {
       return;
     }
     await _loaded(client);
-    yield* _changes(client).map((_) => _unreadMentionCount(client)).distinct();
+    yield* _changes(
+      client,
+    ).asyncMap((_) => _unreadMentionCount(client)).distinct();
   }
 
   @override
@@ -86,18 +95,20 @@ class ActivityDatasourceImpl implements ActivityDatasource {
   Future<void> _loaded(Client client) async {
     await client.accountDataLoading?.then((_) {}, onError: (_) {});
     await client.roomsLoading;
+    _missedCalls?.start();
   }
 
   /// Now, then after each sync that changes what the lists read (as the room
   /// list does) and each change of the thread counters, choices and resolved
-  /// marks, and when a root has been read; at most once a second, the last
-  /// state always following.
+  /// marks, when a root has been read and when a ring ends; at most once a
+  /// second, the last state always following.
   Stream<void> _changes(Client client) {
     final store = _threadUnread;
     return StreamGroup.merge([
       Stream<void>.value(null),
       client.onSync.stream.where(_changesLists),
       _rootsRead.stream,
+      ?_missedCalls?.changes,
       if (store != null)
         _notifications(Listenable.merge([store, store.resolvedChanges])),
     ]).rateLimit(_changesRate);
@@ -127,9 +138,18 @@ class ActivityDatasourceImpl implements ActivityDatasource {
     return controller.stream;
   }
 
-  int _unreadMentionCount(Client client) => client.rooms
-      .where((room) => room.membership == Membership.join)
-      .fold(0, (count, room) => count + room.highlightCountWithThreads);
+  /// The server counts a ring that mentions the user as a mention, whether or
+  /// not the call was missed: the missed calls count in its place.
+  Future<int> _unreadMentionCount(Client client) async {
+    final missed = await _missedCalls?.read() ?? const [];
+    final mentions = client.rooms
+        .where((room) => room.membership == Membership.join)
+        .fold(0, (count, room) => count + room.highlightCountWithThreads);
+    return missed.fold<int>(
+      mentions,
+      (count, room) => count + room.countCorrection,
+    );
+  }
 
   Future<List<ActivityItem>> _read(Client client) async {
     final rooms = client.rooms.where(_isUnreadRoom);
@@ -137,6 +157,9 @@ class ActivityDatasourceImpl implements ActivityDatasource {
     final items = [
       for (final room in rooms) await _unreadRoomItem(room),
       for (final thread in threads) ?await _threadItem(client, thread),
+      for (final room
+          in await _missedCalls?.read() ?? const <RoomMissedCalls>[])
+        ...room.items,
     ];
     return items..sort((a, b) => b.time.compareTo(a.time));
   }

@@ -1,7 +1,7 @@
 import 'package:equatable/equatable.dart';
 
 /// What an item of the Activity tab tells (THR-M-12).
-enum ActivityKind { unreadRoom, mention, reply, reaction, saved }
+enum ActivityKind { unreadRoom, mention, reply, reaction, missedCall, saved }
 
 /// One line of the Activity tab: [authorName] did something in [roomName]
 /// at [time]. [quote] is the message the line shows.
@@ -21,6 +21,7 @@ class ActivityItem extends Equatable {
     this.isResolved = false,
     this.emoji,
     this.isInLoadedHistory = true,
+    this.isVideoCall = false,
   });
 
   final ActivityKind kind;
@@ -46,6 +47,9 @@ class ActivityItem extends Equatable {
   final String? emoji;
   final bool isInLoadedHistory;
 
+  /// For a missed call.
+  final bool isVideoCall;
+
   @override
   List<Object?> get props => [
     kind,
@@ -62,5 +66,6 @@ class ActivityItem extends Equatable {
     isResolved,
     emoji,
     isInLoadedHistory,
+    isVideoCall,
   ];
 }

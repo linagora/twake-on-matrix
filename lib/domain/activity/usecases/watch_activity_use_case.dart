@@ -1,7 +1,8 @@
 import 'package:twake_chat/domain/model/activity/activity_item.dart';
 import 'package:twake_chat/domain/repository/activity/activity_repository.dart';
 
-/// The unread rooms and the followed threads, now then at each change.
+/// The unread rooms, the followed threads and the missed calls, now then at
+/// each change.
 final class WatchActivityUseCase {
   const WatchActivityUseCase(this._repository);
 
