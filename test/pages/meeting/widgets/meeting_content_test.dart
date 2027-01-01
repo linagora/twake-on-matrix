@@ -14,6 +14,7 @@ import 'package:twake_chat/domain/translation/entities/translatable_message.dart
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/pages/meeting/widgets/meeting_content.dart';
 import 'package:twake_chat/presentation/extensions/meeting/meeting_time_zone_extension.dart';
+import 'package:twake_chat/providers/clock_provider.dart';
 import 'package:twake_chat/pages/chat/events/message/message_container.dart';
 import 'package:twake_chat/pages/chat/events/message/message_content_builder.dart';
 import 'package:twake_chat/pages/chat/events/message_content.dart';
@@ -114,31 +115,35 @@ void main() {
     double width = 600,
     bool use24Hour = false,
   }) async {
+    final now = DateTime.utc(2026, 11, 20);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
-        locale: locale,
-        localizationsDelegates: L10n.localizationsDelegates,
-        supportedLocales: L10n.supportedLocales,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(alwaysUse24HourFormat: use24Hour),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: SizedBox(
-              width: width,
-              child: MessageContent(
-                event,
-                videoCallBaseUrl: meetBaseUrl,
-                textColor: Colors.black,
-                endOfBubbleWidget: const SizedBox.shrink(),
-                ownMessage: false,
-                timeline: Timeline(
-                  room: event.room,
-                  chunk: TimelineChunk(events: [event]),
+      ProviderScope(
+        overrides: [clockProvider.overrideWithValue(() => now)],
+        child: MaterialApp(
+          theme: ThemeData(extensions: [LinagoraTextThemeExtension.material()]),
+          locale: locale,
+          localizationsDelegates: L10n.localizationsDelegates,
+          supportedLocales: L10n.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(alwaysUse24HourFormat: use24Hour),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SizedBox(
+                width: width,
+                child: MessageContent(
+                  event,
+                  videoCallBaseUrl: meetBaseUrl,
+                  textColor: Colors.black,
+                  endOfBubbleWidget: const SizedBox.shrink(),
+                  ownMessage: false,
+                  timeline: Timeline(
+                    room: event.room,
+                    chunk: TimelineChunk(events: [event]),
+                  ),
                 ),
               ),
             ),
@@ -187,6 +192,32 @@ void main() {
       await pump(tester, morningMessage(), locale: locale);
 
       expect(find.text(line), findsOneWidget);
+    });
+  }
+
+  for (final (rule, month, day) in const [
+    ('FREQ=WEEKLY', 'Nov', '26'),
+    ('FREQ=WEEKLY;COUNT=2', 'Nov', '19'),
+    ('FREQ=HOURLY', 'Nov', '12'),
+  ]) {
+    testWidgets('shows the occurrence of the day for $rule', (tester) async {
+      await pump(
+        tester,
+        message(
+          key: meeting({
+            'start': '2026-11-12T12:00:00Z',
+            'end': '2026-11-12T12:30:00Z',
+            'time_zone': 'UTC',
+            'recurrence': {'rrule': rule, 'exdates': [], 'overrides': []},
+          }),
+        ),
+      );
+
+      final tile = tester.widget<LinagoraEventDateIcon>(
+        find.byType(LinagoraEventDateIcon),
+      );
+      expect((tile.month, tile.day), (month, day));
+      expect(find.textContaining('November $day, 2026'), findsOneWidget);
     });
   }
 

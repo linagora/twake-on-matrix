@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show Consumer;
 import 'package:intl/intl.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:twake_chat/domain/meeting/entities/meeting.dart';
+import 'package:twake_chat/domain/meeting/policy/meeting_occurrence_policy.provider.dart';
 import 'package:twake_chat/generated/l10n/app_localizations.dart';
 import 'package:twake_chat/presentation/extensions/meeting/meeting_time_zone_extension.dart';
+import 'package:twake_chat/providers/clock_provider.dart';
 import 'package:twake_chat/utils/clipboard.dart';
 import 'package:twake_chat/utils/responsive/responsive_utils.dart';
 import 'package:twake_chat/utils/twake_snackbar.dart';
@@ -40,7 +43,13 @@ class MeetingContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _MeetingBand(meeting: meeting),
+          Consumer(
+            builder: (context, ref, _) => _MeetingBand(
+              meeting: ref
+                  .watch(meetingOccurrencePolicyProvider)
+                  .shownAt(meeting, ref.watch(clockProvider)()),
+            ),
+          ),
           if (hasLinks)
             _MeetingLinks(meeting: meeting, meetBaseUrl: meetBaseUrl),
         ],
