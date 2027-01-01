@@ -8,7 +8,8 @@ part 'watch_unread_mention_count_use_case.provider.g.dart';
 WatchUnreadMentionCountUseCase watchUnreadMentionCountUseCase(Ref ref) =>
     WatchUnreadMentionCountUseCase(ref.watch(activityRepositoryProvider));
 
-/// The unread mentions: the badge of the tab and the count of the title.
+/// The unread mentions and missed calls: the badge of the tab and the count of
+/// the title.
 @riverpod
 Stream<int> unreadMentionCount(Ref ref) =>
     ref.watch(watchUnreadMentionCountUseCaseProvider).execute();

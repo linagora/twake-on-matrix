@@ -63,7 +63,8 @@ class ActivityRow extends StatelessWidget {
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                TextSpan(text: ' ${_verb(l10n)}'),
+                                if (_verb(l10n) case final verb?)
+                                  TextSpan(text: ' $verb'),
                               ],
                             ],
                           ),
@@ -96,6 +97,8 @@ class ActivityRow extends StatelessWidget {
                         Semantics(container: true, child: const ResolvedMark()),
                     ],
                   ),
+                  if (item.kind == ActivityKind.missedCall)
+                    _MissedCall(isVideo: item.isVideoCall),
                   if (quote != null && quote.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -130,16 +133,53 @@ class ActivityRow extends StatelessWidget {
   String? _action(L10n l10n) => switch (item.kind) {
     ActivityKind.unreadRoom => l10n.markAsRead,
     ActivityKind.saved => l10n.unsaveMessage,
-    ActivityKind.mention || ActivityKind.reply || ActivityKind.reaction => null,
+    ActivityKind.mention ||
+    ActivityKind.reply ||
+    ActivityKind.reaction ||
+    ActivityKind.missedCall => null,
   };
 
-  String _verb(L10n l10n) => switch (item.kind) {
+  /// None for a missed call, told on a line of its own as in the chat.
+  String? _verb(L10n l10n) => switch (item.kind) {
     ActivityKind.unreadRoom => l10n.activitySentMessage,
     ActivityKind.mention => l10n.activityMentionedYou,
     ActivityKind.reply => l10n.activityRepliedInThread,
     ActivityKind.reaction => l10n.activityReacted(item.emoji ?? ''),
     ActivityKind.saved => l10n.activitySavedVerb,
+    ActivityKind.missedCall => null,
   };
+}
+
+/// The icon, the words and the colour of a missed call in the chat.
+class _MissedCall extends StatelessWidget {
+  const _MissedCall({required this.isVideo});
+
+  final bool isVideo;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = L10n.of(context)!;
+    final color = TwakeUiColors.of(context).error.main;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        children: [
+          Icon(Icons.call_missed, size: 16, color: color),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              isVideo ? l10n.callLineMissedVideoCall : l10n.callLineMissedCall,
+              style: LinagoraTextStyle.material().bodyMedium.copyWith(
+                color: color,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _UnreadCount extends StatelessWidget {

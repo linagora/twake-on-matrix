@@ -294,6 +294,18 @@ class _SyncDatabase extends MockDatabase {
     ];
   }
 
+  /// Newest first, as [getEventList].
+  @override
+  Future<List<String>> getEventIdList(
+    Room room, {
+    int start = 0,
+    bool includeSending = false,
+    int? limit,
+  }) async => [
+    for (final json in (_timelines?[room.id] ?? const []).reversed)
+      json['event_id']! as String,
+  ];
+
   /// The states of [teamRoomId] stored on the device; none: no room stored.
   final List<StrippedStateEvent> teamRoomStates;
 

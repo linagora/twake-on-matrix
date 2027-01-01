@@ -95,7 +95,7 @@ class CallRingTracker {
     final room = _client.getRoomById(_rings[ringId]?.room.id ?? '');
     if (room == null) return;
     if (room.membership != Membership.join) return _remove(ringId);
-    if (!await _isLoaded(room)) return;
+    if (!await isLoaded(room)) return;
     if (!_rings.containsKey(ringId)) return;
     final live = _liveMembers(room);
     if (live.any((member) => member.senderId == _client.userID)) {
@@ -123,7 +123,7 @@ class CallRingTracker {
 
   /// A partial room keeps no call member in its states: no member is not
   /// known to be none until it is loaded.
-  static Future<bool> _isLoaded(Room room) async {
+  static Future<bool> isLoaded(Room room) async {
     try {
       await room.postLoad();
       return true;
@@ -255,6 +255,12 @@ class CallRingTracker {
           },
     );
   }
+
+  /// When [event] stops ringing; null when it is no ring.
+  static DateTime? endOfRing(Event event) =>
+      CallEventTypes.isCallNotification(event.type) && _isRing(event)
+      ? event.originServerTs.add(_lifetimeOf(event))
+      : null;
 
   static bool _isRing(Event event) {
     final key = event.type == CallEventTypes.callNotify

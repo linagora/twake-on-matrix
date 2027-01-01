@@ -15,7 +15,10 @@ void openActivityItem(BuildContext context, ActivityItem item) {
     ActivityKind.saved when !item.isInLoadedHistory => RoomRoute(
       roomid: item.roomId,
     ),
-    ActivityKind.mention || ActivityKind.reaction || ActivityKind.saved =>
+    ActivityKind.mention ||
+    ActivityKind.reaction ||
+    ActivityKind.missedCall ||
+    ActivityKind.saved =>
       rootId == null
           ? RoomRoute(roomid: item.roomId, event: item.eventId)
           : ThreadRoute(

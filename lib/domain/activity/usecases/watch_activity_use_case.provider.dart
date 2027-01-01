@@ -9,7 +9,7 @@ part 'watch_activity_use_case.provider.g.dart';
 WatchActivityUseCase watchActivityUseCase(Ref ref) =>
     WatchActivityUseCase(ref.watch(activityRepositoryProvider));
 
-/// The unread rooms and the followed threads, at each change of the sync.
+/// The unread rooms, the followed threads and the missed calls, at each change.
 @riverpod
 Stream<List<ActivityItem>> activityItems(Ref ref) =>
     ref.watch(watchActivityUseCaseProvider).execute();
