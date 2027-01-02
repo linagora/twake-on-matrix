@@ -192,19 +192,29 @@ void main() {
     },
   );
 
-  test('a newer request supersedes the older one', () async {
+  test('a second send during the first creates no other room', () async {
     final draft = _Draft();
-    final older = draft.createRoom();
-    final olderCall = draft.lastCall;
-    final newer = draft.createRoom();
+    final first = draft.createRoom();
 
-    olderCall.complete('!old:s');
-    expect(await older, isA<DraftChatRoomStale>());
+    expect(await draft.createRoom(), isA<DraftChatRoomStale>());
+    expect(draft.repository.requestedFor, [_bob]);
     expect(draft.state().isSending, isTrue);
 
-    draft.lastCall.complete('!new:s');
-    expect(await newer, _created('!new:s'));
+    draft.lastCall.complete('!r:s');
+    expect(await first, _created('!r:s'));
     expect(draft.state().isSending, isFalse);
+  });
+
+  test('a failed send can be tried again', () async {
+    final draft = _Draft();
+    final failed = draft.createRoom();
+    draft.lastCall.completeError(const CreateDirectChatForbiddenException());
+    await failed;
+
+    final retried = draft.createRoom();
+    draft.lastCall.complete('!r:s');
+
+    expect(await retried, _created('!r:s'));
   });
 
   test('a request that ends after its draft is gone is stale', () async {

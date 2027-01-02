@@ -324,24 +324,21 @@ void main() {
   });
 
   group('a request that is no longer current reports nothing', () {
-    testWidgets('a newer request supersedes the older one', (tester) async {
-      final harness = await _start(
-        tester,
-        rooms: {'!old:s': _FakeRoom('!old:s'), '!new:s': _FakeRoom('!new:s')},
-      );
-      var oldFailed = false;
-      await harness.send(onFailed: () => oldFailed = true);
-      final older = harness.lastCall;
+    testWidgets('a second send during the first opens one room', (
+      tester,
+    ) async {
+      final harness = await _start(tester, rooms: {'!r:s': _FakeRoom('!r:s')});
+      var secondFailed = false;
       await harness.send();
+      final first = harness.lastCall;
+      await harness.send(onFailed: () => secondFailed = true);
 
-      older.complete('!old:s');
+      expect(harness.lastCall, same(first));
+      first.complete('!r:s');
       await harness.settle();
-      expect(harness.visited, isEmpty);
-      expect(oldFailed, isFalse);
 
-      harness.lastCall.complete('!new:s');
-      await harness.settle();
-      expect(harness.visited, ['!new:s']);
+      expect(harness.visited, ['!r:s']);
+      expect(secondFailed, isFalse);
     });
 
     testWidgets('a screen closed during the request is left alone', (
