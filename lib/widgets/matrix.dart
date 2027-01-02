@@ -876,9 +876,9 @@ class MatrixState extends ConsumerState<Matrix>
   Future<void> _listenLoginStateChanged(LoginState state, Client client) async {
     final name = client.clientName;
     if (state == LoginState.loggedIn && _refreshingTokens.remove(name)) {
-      if (ref.read(activeMatrixClientProvider) == client) {
-        setUpAuthorization(client);
-      }
+      // Not the active account: during a switch the connection may already
+      // belong to the other one.
+      if (_connectionOwner == client) setUpAuthorization(client);
       return;
     }
     if (state == LoginState.loggedOut) _refreshingTokens.remove(name);
@@ -1320,6 +1320,7 @@ class MatrixState extends ConsumerState<Matrix>
 
     // Matrix APIs must remain available even when no optional ToM
     // configuration has been stored for the current user yet.
+    _dropConnectionOfOther(account);
     setUpAuthorization(account);
     if (account.homeserver != null) {
       _setUpHomeServer(account.homeserver!);
@@ -1406,6 +1407,7 @@ class MatrixState extends ConsumerState<Matrix>
     final loginSummary = summary;
     final tomServer = loginSummary?.tomServer;
     Logs().d('MatrixState::setUpToMServicesInLogin: $tomServer');
+    _dropConnectionOfOther(client);
     if (tomServer != null) {
       _setUpToMServer(tomServer);
     }
@@ -1448,6 +1450,7 @@ class MatrixState extends ConsumerState<Matrix>
       ref.read(dynamicUrlInterceptorsProvider(name)).changeBaseUrl(null);
     }
     ref.read(authorizationInterceptorProvider).accessToken = null;
+    _connectionOwner = null;
   }
 
   Future<void> setUpFederationServicesInLogin(
@@ -1531,6 +1534,18 @@ class MatrixState extends ConsumerState<Matrix>
     }
   }
 
+  /// The account whose token the shared interceptors send.
+  Client? _connectionOwner;
+
+  /// Call before the token of [client] replaces the one of another account,
+  /// with no await in between: until the servers of [client] are known, no
+  /// request may carry its token to the servers of the other.
+  void _dropConnectionOfOther(Client client) {
+    if (_connectionOwner == null || _connectionOwner == client) return;
+    _setUpToMServer(null);
+    _setUpIdentityServer(null);
+  }
+
   void setUpAuthorization(Client client) {
     final authorizationInterceptor = ref.read(authorizationInterceptorProvider);
     Logs().d(
@@ -1538,6 +1553,7 @@ class MatrixState extends ConsumerState<Matrix>
       '${client.accessToken == null ? 'cleared' : 'set'}',
     );
     authorizationInterceptor.accessToken = client.accessToken;
+    _connectionOwner = client;
   }
 
   void _setUpToMServer(ToMServerInformation? tomServer) {

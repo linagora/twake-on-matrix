@@ -10,9 +10,12 @@ class AuthorizationInterceptor extends InterceptorsWrapper {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    options.headers[HttpHeaders.authorizationHeader] = _bearerToken;
+    applyTo(options);
     super.onRequest(options, handler);
   }
+
+  void applyTo(RequestOptions options) =>
+      options.headers[HttpHeaders.authorizationHeader] = _bearerToken;
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {

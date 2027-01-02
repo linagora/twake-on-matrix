@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:twake_chat/data/network/dio_client.dart';
+import 'package:twake_chat/data/network/interceptor/account_request_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.provider.dart';
 import 'package:twake_chat/data/network/interceptor/dynamic_url_interceptor.provider.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.provider.dart';
@@ -21,8 +22,10 @@ DioClient tomDioClient(Ref ref) {
     ),
   );
   dio.interceptors.addAll([
-    ref.watch(tomServerUrlInterceptorProvider),
-    ref.watch(authorizationInterceptorProvider),
+    AccountRequestInterceptor(
+      server: ref.watch(tomServerUrlInterceptorProvider),
+      authorization: ref.watch(authorizationInterceptorProvider),
+    ),
     if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
     ref.watch(memCacheDioInterceptorProvider),
   ]);

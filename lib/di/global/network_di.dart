@@ -6,6 +6,7 @@ import 'package:twake_chat/data/network/dio_cache_option.dart';
 import 'package:twake_chat/data/network/dio_client.dart';
 import 'package:twake_chat/data/network/homeserver_endpoint.dart';
 import 'package:twake_chat/data/network/identity_endpoint.dart';
+import 'package:twake_chat/data/network/interceptor/account_request_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/authorization_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/download_file_interceptor.dart';
 import 'package:twake_chat/data/network/interceptor/matrix_dio_cache_interceptor.dart';
@@ -92,14 +93,19 @@ class NetworkDI extends BaseDI {
     _bindDioForHomeServer(get);
   }
 
+  AccountRequestInterceptor _accountRequestInterceptor(
+    GetIt get,
+    String serverName,
+  ) => AccountRequestInterceptor(
+    server: get.get<DynamicUrlInterceptors>(instanceName: serverName),
+    authorization: get.get<AuthorizationInterceptor>(),
+  );
+
   void _bindDioForTomServer(GetIt get) {
     final dio = Dio(get.get<BaseOptions>());
     dio.interceptors.add(
-      get.get<DynamicUrlInterceptors>(
-        instanceName: tomServerUrlInterceptorName,
-      ),
+      _accountRequestInterceptor(get, tomServerUrlInterceptorName),
     );
-    dio.interceptors.add(get.get<AuthorizationInterceptor>());
     if (kDebugMode) {
       dio.interceptors.add(
         LogInterceptor(requestBody: true, responseBody: true),
@@ -120,11 +126,8 @@ class NetworkDI extends BaseDI {
   void _bindDioForIdentityServer(GetIt get) {
     final dio = Dio(get.get<BaseOptions>());
     dio.interceptors.add(
-      get.get<DynamicUrlInterceptors>(
-        instanceName: identityServerUrlInterceptorName,
-      ),
+      _accountRequestInterceptor(get, identityServerUrlInterceptorName),
     );
-    dio.interceptors.add(get.get<AuthorizationInterceptor>());
     if (kDebugMode) {
       dio.interceptors.add(
         LogInterceptor(requestBody: true, responseBody: true),
@@ -148,11 +151,8 @@ class NetworkDI extends BaseDI {
   void _bindDioForHomeServer(GetIt get) {
     final dio = Dio(get.get<BaseOptions>());
     dio.interceptors.add(
-      get.get<DynamicUrlInterceptors>(
-        instanceName: homeServerUrlInterceptorName,
-      ),
+      _accountRequestInterceptor(get, homeServerUrlInterceptorName),
     );
-    dio.interceptors.add(get.get<AuthorizationInterceptor>());
     dio.interceptors.add(get.get<DownloadFileInterceptor>());
     if (kDebugMode) {
       dio.interceptors.add(

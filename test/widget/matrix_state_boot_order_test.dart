@@ -1659,6 +1659,65 @@ void main() {
     expect(authorization.accessToken, 'token-b');
   });
 
+  testWidgets('the token of the target never meets the ToM server of the '
+      'account being left', (tester) async {
+    final left = _ToMClient('a', userID: '@a:s');
+    final target = _ToMClient('b', userID: '@b:s');
+    final authorization = AuthorizationInterceptor();
+    late final DynamicUrlInterceptors tomServer;
+    final seen = <(String?, String?)>[];
+    final repository = _HookedToMConfigurationsRepository(
+      {'@a:s': _toM('https://tom.a')},
+      userId: '@b:s',
+      onRead: (_) => seen.add((authorization.accessToken, tomServer.baseUrl)),
+    );
+    tomServer = _registerToM(repository, authorization: authorization);
+    final harness = _Harness(
+      tester,
+      [left, target],
+      overrides: [
+        phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+      ],
+    );
+
+    await harness.run(() async {
+      final coordinator = await harness.switchingWith(_ToMOnlyEffects.new);
+      await tester.runAsync(() => coordinator.apply(left));
+      await tester.runAsync(() => coordinator.apply(target));
+    });
+
+    expect(seen, [('token-a', 'https://tom.a'), ('token-b', null)]);
+  });
+
+  testWidgets('a login to a server without ToM does not send its token to the '
+      'ToM server of the active account', (tester) async {
+    final authorization = AuthorizationInterceptor();
+    final tomServer = _registerToM(
+      _FakeToMConfigurationsRepository({'@a:s': _toM('https://tom.a')}),
+      authorization: authorization,
+    );
+    final active = _ToMClient('a', userID: '@a:s');
+    final harness = _Harness(
+      tester,
+      [active],
+      overrides: [
+        phonebookResolverProvider.overrideWithValue(_NoopPhonebookResolver()),
+      ],
+    );
+
+    await harness.run(() async {
+      final coordinator = await harness.switchingWith(_ToMOnlyEffects.new);
+      await tester.runAsync(() => coordinator.apply(active));
+      expect(tomServer.baseUrl, 'https://tom.a');
+      await harness.matrix.setUpToMServicesInLogin(
+        _ToMClient('b', userID: '@b:s'),
+      );
+    });
+
+    expect(authorization.accessToken, 'token-b');
+    expect(tomServer.baseUrl, isNull);
+  });
+
   testWidgets('a switch does not write the access token to the logs', (
     tester,
   ) async {
@@ -2580,6 +2639,37 @@ void main() {
         await _pumpUntil(hand.harness, () => false);
 
         expect(authorization.accessToken, 'new');
+        await hand.harness.unmount();
+      });
+    });
+
+    testWidgets('a token refreshed during a switch does not replace the one of '
+        'the target', (tester) async {
+      final authorization = AuthorizationInterceptor();
+      _registerToM(
+        _FakeToMConfigurationsRepository({}),
+        authorization: authorization,
+      );
+      final hand = expiring(tester, authorization: authorization);
+
+      await hand.harness.run(() async {
+        final coordinator = await hand.harness.switchingWith(
+          _ToMOnlyEffects.new,
+        );
+        hand.next.accessToken = 'token-b';
+        await tester.runAsync(() => coordinator.apply(hand.next));
+        expect(
+          hand.harness.container.read(activeMatrixClientProvider),
+          hand.active,
+        );
+
+        hand.active.onLoginStateChanged.add(LoginState.softLoggedOut);
+        await _pumpUntil(hand.harness, () => false);
+        hand.active.accessToken = 'new-a';
+        hand.active.onLoginStateChanged.add(LoginState.loggedIn);
+        await _pumpUntil(hand.harness, () => false);
+
+        expect(authorization.accessToken, 'token-b');
         await hand.harness.unmount();
       });
     });
