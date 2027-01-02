@@ -23,6 +23,7 @@ void main() {
   late MatrixDioCacheInterceptor cache;
   late DioClient client;
   late AuthorizationInterceptor authorization;
+  late DynamicUrlInterceptors tomServer;
   late ProviderContainer container;
 
   final userInfoPath = TomEndpoint.userInfoServicePath
@@ -48,13 +49,12 @@ void main() {
       ),
     );
     authorization = AuthorizationInterceptor()..accessToken = 'token';
+    tomServer = DynamicUrlInterceptors()
+      ..changeBaseUrl('http://${server.address.host}:${server.port}');
     container = ProviderContainer.test(
       retry: (_, _) => null,
       overrides: [
-        tomServerUrlInterceptorProvider.overrideWithValue(
-          DynamicUrlInterceptors()
-            ..changeBaseUrl('http://${server.address.host}:${server.port}'),
-        ),
+        tomServerUrlInterceptorProvider.overrideWithValue(tomServer),
         authorizationInterceptorProvider.overrideWithValue(authorization),
         memCacheDioInterceptorProvider.overrideWithValue(cache),
       ],
@@ -94,6 +94,33 @@ void main() {
     authorization.accessToken = 'token';
     await api.getUserInfo('@alice:example.com');
     expect(requests, hasLength(2));
+  });
+
+  test('a switch while a request leaves never mixes two accounts', () async {
+    final address = 'http://${server.address.host}:${server.port}';
+    void connect(String account) {
+      tomServer.changeBaseUrl('$address/$account');
+      authorization.accessToken = account;
+    }
+
+    // Dio runs each interceptor in its own turn of the event loop: the switch
+    // lands in each of them.
+    for (var turn = 0; turn < 8; turn++) {
+      connect('a');
+      final answer = client.get(userInfoPath);
+      for (var i = 0; i < turn; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      connect('b');
+      await answer;
+
+      final sent = requests.last;
+      expect(
+        sent.headers.value(HttpHeaders.authorizationHeader),
+        'Bearer ${sent.uri.pathSegments.first}',
+        reason: 'switch in turn $turn',
+      );
+    }
   });
 
   test('sends every video call room creation to the server', () async {

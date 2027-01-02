@@ -14,10 +14,14 @@ class DynamicUrlInterceptors extends InterceptorsWrapper {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    applyTo(options);
+    super.onRequest(options, handler);
+  }
+
+  void applyTo(RequestOptions options) {
     final baseUrl = _baseUrl.value;
     if (baseUrl != null) {
       options.baseUrl = baseUrl;
     }
-    super.onRequest(options, handler);
   }
 }
