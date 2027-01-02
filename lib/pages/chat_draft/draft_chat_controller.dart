@@ -10,19 +10,17 @@ part 'draft_chat_controller.g.dart';
 
 @riverpod
 class DraftChatController extends _$DraftChatController {
-  int _latestRequest = 0;
-
   @override
   DraftChatState build(String contactMxId) => const DraftChatState();
 
+  /// A call made while a room is being created is stale: the screen can send
+  /// twice before it redraws, and each request would create its own room.
   Future<DraftChatRoomResult> createRoom() async {
-    final request = ++_latestRequest;
+    if (state.isSending) return const DraftChatRoomStale();
     final client = ref.read(activeMatrixClientProvider);
     state = state.copyWith(isSending: true);
     final result = await _createDirectChat();
-    if (!ref.mounted || request != _latestRequest) {
-      return const DraftChatRoomStale();
-    }
+    if (!ref.mounted) return const DraftChatRoomStale();
     state = state.copyWith(isSending: false);
     if (!identical(ref.read(activeMatrixClientProvider), client)) {
       return const DraftChatRoomStale();
